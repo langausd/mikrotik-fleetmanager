@@ -10,6 +10,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 
 ## Verlauf
 
+* **Am 2026-11-28:** Bekannter Fehler „Backup-Manager: Einspielen der Manager-Module scheitert“ geschlossen (vier
+  Framework-Updates am Backup auf Flash ohne Fehler, DM1.1.1); neu in TODO.md: 103 (Dateinamen der Geräte klein).
 * **Am 2026-11-26 (Tag):** **TODO 102** umgesetzt (DN1.3, Admin-Guide 8.22): feste Leases von außen über das Skript
   `cfm-lease` am Primary (User `cfm-lease`, SSH oder REST), `tools/cfm-lease.sh`, Proxmox-Gäste mit Tag `cfm` per
   Timer und Hook der Community Scripts (`tools/pve/`); Rest (Hardware, REST über https, acme-dns) bleibt in TODO 102.
@@ -1313,6 +1315,15 @@ Stand 2026-11-03, bevor die Punkte in TODO.md auf ihren offenen Rest gekürzt wu
       RouterOS-Update/Firmware aus dem Agent (DG4.3: heikelster Pfad).
 
 ## Behobene Fehler
+
+* ~~**Backup-Manager: Einspielen der Manager-Module scheitert**~~ – *erledigt 2026-11-27 (Hardware):* seit DM1.1.1
+  liefen v108, v110, v119 und v122 (10 Module ersetzt/neu, `add=3;rem=0;set=7`) an einem Backup-Manager (hAP be³
+  Media, 7.25.1, Flash) ohne Fehler und ohne Rollback. Text bis dahin:
+  (`roles/manager.rsc`, hAP be³ Media 7.25.1,
+  2026-11-08): zweimal `no such item (/file/get; line 26)` gleich nach dem Ersetzen eines anderen Modul-Skripts,
+  Rollback mit Neustart; von Hand nicht nachgestellt. Abwehr seit DM1.1.1 (erst lesen, dann setzen, Wiederholung,
+  Log-Zeile mit Dateiname). Bleibt hier, bis ein Framework-Update an einem Backup auf Flash durchläuft; tritt es
+  wieder auf, steht die Datei im Log.
 
 * ~~**98 – VLAN-ID über 255 mit VRRP ohne `vrid`**~~ – *behoben 2026-11-26 (DR1.6, Labor `e2e.sh` Schritt 9):*
   `$cfmCheck` meldet als Fehler: VID über 255 mit Netz und VRRP ohne `vrid`, `vrid` außerhalb 1–255, doppelte

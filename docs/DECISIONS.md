@@ -306,7 +306,7 @@ vorhanden. Von Hand (großes `set`, danach alle Module lesen; dazu die Dateizugr
 1 s Pause, unlesbare Datei mit Namen und Fehler im Log** · den Backup vorerst auf dem alten Stand lassen · weiter
 untersuchen ohne Codeänderung
 
-**Entscheidung:** Abwehr (Nutzer); ein Versuch über 1 kommt als Warnung ins Log. Ursache offen.
+**Entscheidung:** Abwehr (Nutzer); ein Versuch über 1 kommt als Warnung ins Log. Ursache offen. *Hardware bis 2026-11-26: vier Framework-Updates am Backup auf Flash ohne Fehler (ERLEDIGT, Behobene Fehler).*
 
 **Begründung:** Jeder Fehlschlag kostet am Gerät einen Neustart; die Abwehr trennt Lesen und Schreiben und macht den
 nächsten Fall eindeutig. Labor: `e2e.sh` (Module auf cm1/cm2), die Falle selbst tritt auf CHR nicht auf.

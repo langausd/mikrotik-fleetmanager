@@ -1,6 +1,6 @@
 # TODO – geplante Verbesserungen
 
-## Übersicht offener Punkte (Stand 2026-11-25)
+## Übersicht offener Punkte (Stand 2026-11-28)
 
 Erledigtes steht in [ERLEDIGT.md](ERLEDIGT.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
@@ -28,6 +28,7 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)).
+* **Neu 2026-11-28:** 103 (Dateinamen der Geräte klein schreiben, Nachtrag zu DM1.3; vor dem Bau Übergang klären).
 * **Neu 2026-11-26:** 102 (neue Systeme von außen als Lease eintragen) *umgesetzt am selben Tag (DN1.3, Admin-Guide
   8.22, Labor `e2e.sh` 14p)*: Skript `cfm-lease` am Primary (SSH/REST), `tools/cfm-lease.sh`, Proxmox per Timer und Hook
   der Community Scripts (`tools/pve/`). Rest siehe 102.
@@ -188,12 +189,6 @@ Eigenheiten von RouterOS stehen in [ROUTEROS-EIGENHEITEN.md](ROUTEROS-EIGENHEITE
 Die drei WLAN-Fehler aus den Hardware-Tests vom 2026-11-04 und 2026-11-16 (Gast-Kopie im Fallback, normale Passphrase
 bei PPSK, `cfm-iso` nach dem Neuverbinden) sind seit 2026-11-23 auf Hardware behoben:
 [ERLEDIGT.md](ERLEDIGT.md#behobene-fehler).
-
-* **Backup-Manager: Einspielen der Manager-Module scheitert** (`roles/manager.rsc`, hAP be³ Media 7.25.1,
-  2026-11-08): zweimal `no such item (/file/get; line 26)` gleich nach dem Ersetzen eines anderen Modul-Skripts,
-  Rollback mit Neustart; von Hand nicht nachgestellt. Abwehr seit DM1.1.1 (erst lesen, dann setzen, Wiederholung,
-  Log-Zeile mit Dateiname). Bleibt hier, bis ein Framework-Update an einem Backup auf Flash durchläuft; tritt es
-  wieder auf, steht die Datei im Log.
 
 * **Labor-Wackler MNDP mit Quelle 0.0.0.0** (`e2e.sh` Abschnitt 14, DR2.5): Die Prüfung „cm1: MNDP mit Quelle
   0.0.0.0 still verworfen“ wartet auf einen Treffer im Zähler der Drop-Regel. Fehlschläge 2026-10-31, 2026-11-06 und
@@ -491,3 +486,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     Passwort für REST aus dem Vault statt von Hand; gelöschte Gäste aus `leases.rsc` entfernen (Sweep mit
     `del`?); acme-dns: CNAME beim Anbieter per API anlegen bzw. eigenes Konto je System (Änderungen am produktiven
     acme-dns nur nach Freigabe und Snapshot); Editor-Hinweis, wenn `cfm-lease` während einer Bearbeitung schreibt.
+103. **Dateinamen der Geräte klein schreiben** (Nutzer, 2026-11-28; Nachtrag zu [DM1.3](DECISIONS.md#dm1.3)): Pfade
+    unter `state/`, `meta/` und `hosts/` mit `$cfmLower` aus dem Inventarnamen bilden (`state/hap-flur/`,
+    `hosts/hap-flur.rsc`); Identity, Inventar und Meldungen behalten die Schreibweise des Nutzers. Offen vor dem Bau:
+    Übergang bestehender Ordner/Dateien (Manager benennt um, Backup-Spiegel, Site-Overlays im Repo, `upload-seed.sh`,
+    `pull-site.sh`, Tools mit Pfaden wie `netbox-abgleich.py`), Schlüssel `meta/keys/<name>.pem` und `cfmd-<name>`.
+    Anlass: An einem Standort lag neben `state/<Name>/` noch eine Altlast in anderer Schreibweise (gelöscht).

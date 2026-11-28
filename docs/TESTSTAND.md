@@ -321,6 +321,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (`system,error,critical`) in rund 25 min, auch im Syslog-Server – seither abgewiesen ohne Anmeldung (DS2.5.1).
   Nach dem Neustart des CHR fehlten die Manager-Funktionen bis zum ersten Takt bzw. `/system script run cfm-mgr` –
   seither `cfm-mgr-boot` (DM2.1.1). Beides im Labor, auf Hardware mit dem nächsten Release.
+  Framework-Updates am Backup auf Flash (DM1.1.1, Module erst lesen, dann setzen): v108, v110, v119 und v122 bis
+  2026-11-26 ohne Fehler und ohne Rollback – der Fehler `no such item (/file/get; line 26)` ist geschlossen.
 * **Umschaltbarer Port aus Home Assistant** (DP1.4.1, TODO 76) – 2026-11-07 am ersten Standort (hAP be³ Media,
   7.25.1, v102): Release ohne Rollback (Gruppe `cfm-api`, User, Regelblock `capi`, Dienst `api` nur für HA; auf den
   vier Routern die Forward-Freigabe in die MGMT-Zone); das API-Passwort kam mit dem Secret-Push, nachdem der Manager

@@ -13,7 +13,8 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
   Netinstall/Branding: Plan in [NETINSTALL.md](NETINSTALL.md), Umsetzung 79.
   *Nachtrag 2026-11-12:* Der LAN-LAN-Tunnel der Fritz!Boxen bleibt vorerst (DR3.2.1: `asymRouting` mit Netzen, damit
   Hosts mit Gateway VIP darüber erreichbar sind; DR4.3.1: Standort ohne `pubkey` nur vorbereitet). Reihenfolge des
-  Nutzers: erst die offenen Tests an Standort B (74), dann cfm-Tunnel vorbereiten, A/B-Messung gegen den Fritz-Tunnel (81).
+  Nutzers: erst die offenen Tests an Standort B (74, *erledigt 2026-11-28*), dann cfm-Tunnel vorbereiten, A/B-Messung
+  gegen den Fritz-Tunnel (81).
 * **Neu 2026-11-16 (Hardware), abends umgesetzt (unbeaufsichtigt, Labor):** Fallback weiterer SSIDs über eigene lokale
   virtuelle APs und das Skript `cfm-fallback`, `slaves-static` entfällt samt Resten (84, 85 → DW1.12); `txPower`, Pool
   je AP und Band aus (72 → DW3.7); 5-GHz-Pool der Vorlage mit DFS (87 → DW3.6); Hinweis in `upload-seed.sh` (86).
@@ -28,7 +29,9 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)).
-* **Neu 2026-11-28:** 103 (Dateinamen der Geräte klein schreiben, Nachtrag zu DM1.3; vor dem Bau Übergang klären).
+* **Neu 2026-11-28:** 103 (Dateinamen der Geräte klein schreiben, Nachtrag zu DM1.3; vor dem Bau Übergang klären);
+  97 und 74 erledigt (Hardware, zweiter Standort); Fehler „PPSK-Passphrase vor dem Release“ am selben Tag behoben
+  (Labor; ERLEDIGT, Behobene Fehler).
 * **Neu 2026-11-26:** 102 (neue Systeme von außen als Lease eintragen) *umgesetzt am selben Tag (DN1.3, Admin-Guide
   8.22, Labor `e2e.sh` 14p)*: Skript `cfm-lease` am Primary (SSH/REST), `tools/cfm-lease.sh`, Proxmox per Timer und Hook
   der Community Scripts (`tools/pve/`). Rest siehe 102.
@@ -64,14 +67,8 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
     Kanal-Objekte je AP aus `radios` erben den Wert (bisher ohne `skip-dfs-channels`). **Breaking Change:** Vor dem
     nächsten Release mit diesem Stand an beiden Standorten `"skipDfs"="10min-cac"` → `"dfs"="1min-cac"` (sonst Fehler
     in `$cfmCheck`). Hardware: `cfm-5g-<AP>` mit `skip-dfs-channels=10min-cac` nach dem Release.
-  * **97 – 5-GHz-Steering erreicht das Handy nicht** (*Befund 21.11. aus den Dauermessungen, Test offen*): Ein Samsung
-    S24U (`ft-wpa3-psk`) lag am 20.11. 44 min am Stück unter `threshold` −74 (5-s-Proben −75 … −86) – im Debug-Puffer
-    keine einzige Zeile `transition requests`, kein Kick. In allen Messungen seit 26.10. bekam es auf keinem Band
-    Vorschläge (nur „0 transition requests sent“ als Kandidat auf 6 GHz), andere Clients schon (Laptop ohne FT:
-    Vorschläge und Kick auf 5 GHz; ein OnePlus mit FT: Vorschläge auf 2,4 GHz). Vermutung: Das Handy meldet kein BSS
-    Transition (802.11v) – RouterOS schickt dann nichts, und der Kick trennt FT-Clients ohnehin nicht (DW2.5). Test vor
-    Ort: Handy und Laptop nebeneinander unter der Schwelle, Puffer live mitlesen, dazu ein Mitschnitt am Funk (62). Bestätigt sich das, hilft bei
-    solchen Clients nur die Trennschwelle (`drop`/`join`/`hold`) auch auf 5 GHz.
+  * **97 – 5-GHz-Steering erreicht das Handy nicht**: *erledigt 2026-11-28 (Hardware, Ursache am Client: Samsung
+    stellt 802.11v je SSID selbst ab)*, siehe [ERLEDIGT.md](ERLEDIGT.md#erledigte-punkte).
 * **Neu 2026-11-17 (Hardware, Entscheidungen des Nutzers), Umsetzung über Nacht:**
   * **88 – Index unter `/interface/wifi`** (DW1.12): RouterOS zeigt dort den Kommentar des Datapaths an jedem
     Interface ohne eigenen (`cfm:wdp…`); der Plan wollte Radios und Slaves entfernen. Fix im Arbeitsstand
@@ -115,9 +112,9 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
     kein DFS; Test an einem Standort mit zwei 6-GHz-Radios). **Umgesetzt** wie entschieden; abweichend vom Entwurf
     oben: Kandidaten aus dem Pool, `all=yes` für alle EU-Kanäle (der Pool aus TODO 90 enthält 5660 nicht mehr);
     Suche über die je AP besten K Kandidaten statt aller ~3400 Pläne, danach zwei Runden reihum.
-* **Rest von 74 am Wochenende 28./29.11. am zweiten Standort:** zwei Gäste an verschiedenen APs (kein Ping untereinander, Zähler
-  `cfm:iso` am AP: `ip` oder `vlan`?) und die Tests von 74 am zweiten Standort. Am ersten Standort bestanden: Fallback weiterer
-  SSIDs (18.11.), Isolation nach der Rückkehr (94, 23.11.), normale Passphrase und FT-Roaming mit PPSK (17.11.).
+* **74 erledigt 2026-11-28** (Hardware, zweiter Standort; am ersten Standort schon vorher): Fallback der Gast-SSID mit
+  Rückkehr und Isolation, zwei Gäste an verschiedenen APs, PPSK mit normaler und eigener Passphrase samt AP-Wechsel,
+  siehe [ERLEDIGT.md](ERLEDIGT.md#erledigte-punkte).
 * **Vorbereitet, Test nur mit Hardware vor Ort** (Code fertig, standardmäßig aus): 39 (Steering je Band +
   Mindestsignal, DW2.4) läuft seit 2026-10-17 an einem Standort ([TESTSTAND.md](TESTSTAND.md#bestanden)).
 * **Nur mit Hardware:** die Punkte unter „Offen auf Hardware“ in [TESTSTAND.md](TESTSTAND.md#offen-auf-hardware). Das eingebaute Update
@@ -409,6 +406,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     Fassung getrennt (Quelle und SSID), urteilt nur nach dem Association Request und leitet FT nicht mehr aus Probe
     Requests ab (vorher eine Fassung je Client, pauschal „BTM nein“). **Offen:** Mitschnitt mit Association Request
     (WLAN am Handy aus/an neben dem Mitschneider), zusammen mit 97.
+    *2026-11-28:* Für 97 nicht mehr nötig – das Handy zeigt die Ursache selbst an (Samsung-Schalter je SSID, siehe
+    ERLEDIGT 97), und mit Schalter aus folgte es den Vorschlägen. Offen nur noch optional: ein Mitschnitt mit
+    Association Request, um das BTM-Bit mit und ohne Schalter direkt zu sehen.
 63. **NTP-Umleitung – Rest** (umgesetzt: DN2.2, seit 2026-10-24 an einem Standort): Uhrzeit in der
     Weboberfläche einer OpenBeken-Lampe prüfen.
 65. **Fremdgerät mit der Haupt-SSID bzw. am gemeinsamen Dock ins Gäste-VLAN** (Wunsch des Nutzers, 2026-10-26)
@@ -450,12 +450,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     * *2026-11-04:* WLAN-Prüfung aus `mgr-check.rsc` nach `mgr-checkw.rsc` ausgelagert (DM1.1; 57,4 → 47,1 KB),
       Labor 7.25 ok (Gesamttest und Übergang, TESTSTAND), Hardware offen: erstes Release nach dem Update (der WLAN-Teil kommt aus `work/`). Nicht empfohlen:
       RouterOS-Update/Firmware aus dem Agent (DG4.3: heikelster Pfad).
-74. **Hardware-Test WLAN nach den Fixes vom 2026-11-04 – Rest** (bestanden am ersten Standort, siehe
-    [ERLEDIGT.md](ERLEDIGT.md#frühere-fassungen) und [TESTSTAND.md](TESTSTAND.md#bestanden)): **(c)** zwei Gäste an
-    *verschiedenen* APs – kein Ping untereinander, Gateway und Internet gehen, Zähler `cfm:iso` an beiden APs (sieht der
-    Bridge-Filter WLAN-Frames als `ip` oder `vlan`?); bisher nur an den Radios des CAPsMAN geprüft (12.11.). **Zweiter
-    Standort** (hAP be³ als CAPsMAN): Fallback weiterer SSIDs mit Rückkehr, PPSK mit normaler Passphrase und
-    FT-Roaming zwischen zwei CAPs. Geplant: Wochenende 28./29.11. am zweiten Standort.
 75. **`$cfmSniff` bei gebrücktem Verkehr – Rest** (umgesetzt 2026-11-05: `mirror=<Port>`, DU2.3.1): auf Hardware
     prüfen – Eigenschaftsnamen je Switch-Chip (CRS3xx/5xx je Port, ältere Chips am Switch), geht die CPU als Ziel,
     CPU-Last, sieht der Sniffer die gespiegelten Frames. Erster Test: CRS418 an dem Standort, der nur brückt.

@@ -10,6 +10,10 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 
 ## Verlauf
 
+* **Am 2026-11-28 (Hardware, zweiter Standort, 7.25.2):** **TODO 74** erledigt (Gast-Fallback mit Rückkehr und
+  Isolation, zwei Gäste an verschiedenen APs, PPSK mit normaler und eigener Passphrase samt AP-Wechsel); **TODO 97**
+  erledigt (Samsung stellt 802.11v je SSID selbst ab); Fehler „PPSK-Passphrase vor dem Release“ gefunden und behoben
+  (neuer Eintrag fordert den Secret-Push an, Labor).
 * **Am 2026-11-28:** Bekannter Fehler „Backup-Manager: Einspielen der Manager-Module scheitert“ geschlossen (vier
   Framework-Updates am Backup auf Flash ohne Fehler, DM1.1.1); neu in TODO.md: 103 (Dateinamen der Geräte klein).
 * **Am 2026-11-26 (Tag):** **TODO 102** umgesetzt (DN1.3, Admin-Guide 8.22): feste Leases von außen über das Skript
@@ -853,6 +857,20 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     Standort (CRS418 als CAPsMAN, zwei hAP ax², 7.25, v40) senden im Fallback beide `fb-guest-…` (2,4 GHz ~33 s, 5 GHz
     nach der CAC ~83 s nach dem Abriss), Laptop mit fester BSSID an beiden, Lease im Gast-VLAN, Internet; Rückkehr ohne
     Aussetzer. Die Isolation nach der Rückkehr folgte mit 94. Frühere Fassungen unten.
+74. ~~**Hardware-Test WLAN nach den Fixes vom 2026-11-04**~~ – *erledigt 2026-11-28 (Hardware an beiden Standorten):*
+    Am zweiten Standort (hAP be³ als CAPsMAN, fünf APs, 7.25.2): Fallback der Gast-SSID mit Rückkehr, auch wenn sie am
+    CAPsMAN ausgeschaltet ist; Isolation im Fallback, nach dem Einschalten (`cfm-iso` nach 9 s) und zwischen zwei Gästen
+    am selben und an verschiedenen APs (die Schlussregel `drop` des Blocks verwirft die Antwort am AP des Empfängers);
+    PPSK mit normaler Passphrase (VLAN der SSID) und eigener (VLAN des Eintrags), fünf AP-Wechsel ohne FT mit
+    gleichbleibendem VLAN und Lease; `$cfmSecretPush` trennt keine Clients. Befund: Secret vor dem Release erreicht den
+    neuen Eintrag nicht (TODO.md, Bekannte Fehler). Frühere Fassungen unter [Frühere Fassungen](#frühere-fassungen).
+    Text bis dahin:
+
+74. **Hardware-Test WLAN nach den Fixes vom 2026-11-04 – Rest** (bestanden an beiden Standorten, siehe
+    [ERLEDIGT.md](ERLEDIGT.md#frühere-fassungen) und [TESTSTAND.md](TESTSTAND.md#bestanden)): am zweiten Standort ein
+    PPSK-Client mit eigener Passphrase, der bei bestehender Verbindung den AP wechselt (SSID ohne FT) – bleibt das
+    VLAN des Eintrags?
+
 94. ~~**Gast-Isolation nach dem Wiederverbinden und im Fallback**~~ – *erledigt 2026-11-23 (DW1.12.2, Hardware v42):*
     `cfm-fallback` gleicht `cfm-iso` in jedem Takt ab. Test an einem AP per Bridge-Filter (3 min): Fallback-SSIDs an
     nach ~20 s, bei der Rückkehr beide Gast-Slaves in derselben Sekunde in `cfm-iso` („nachgetragen (cfm-fallback)“),
@@ -863,6 +881,28 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     Hardware offen, Testplan in TESTSTAND*): `cfm-fallback` trug `cfm-iso` nur zwei Takte nach dem Verbinden nach – der
     Gast-Slave am 5-GHz-Radio entsteht erst nach der CAC und blieb bis zum Agent-Lauf (bis 15 min) offen, die `fb-…`
     im Fallback ebenso. Jetzt Abgleich in jedem Takt.
+
+97. ~~**5-GHz-Steering erreicht das Handy nicht**~~ – *erledigt 2026-11-28 (Hardware, zweiter Standort, Ursache am
+    Client):* Samsung-Handys (One UI) stellen 802.11v je SSID selbst ab, wenn sie ein Kompatibilitätsproblem mit dem
+    Router vermuten: Einstellungen → Verbindungen → WLAN → Intelligentes WLAN → Connectivity Labs (versteckt, erscheint
+    nach mehrfachem Tippen auf die Versionsnummer) → „Enhanced Wi-Fi compatibility“, Abschnitt „BTM compatibility
+    detected“: je SSID „BTM option changed“ (Schalter an) bzw. „Default BTM option“. Mit Schalter an meldet das Handy
+    für die SSID kein BSS Transition – RouterOS schickt dann weder Vorschläge noch kickt es (zwei Tests unter der
+    Schwelle ohne eine Zeile); passend dazu fehlte das BTM-Bit in den gezielten Probes (62). Wahrscheinlicher Auslöser:
+    6 GHz mit `transition-request-count=unlimited` am 2026-11-08 – Vorschläge alle 5 s über 10 h, alle ignoriert;
+    seitdem bekam das Handy keine mehr. Schalter aus, WLAN neu verbunden: binnen 2 min ein Steering-Kick auf 6 GHz und
+    `all 3 transition requests sent` auf 5 GHz, das Handy wechselte 1 s später per FT. Folgen: Admin-Guide 8.16
+    (Hinweis), `count` begrenzen statt `unlimited`; ob Samsung den Schalter wieder umstellt, beobachtet der Standort.
+    Text bis dahin:
+
+  * **97 – 5-GHz-Steering erreicht das Handy nicht** (*Befund 21.11. aus den Dauermessungen, Test offen*): Ein Samsung
+    S24U (`ft-wpa3-psk`) lag am 20.11. 44 min am Stück unter `threshold` −74 (5-s-Proben −75 … −86) – im Debug-Puffer
+    keine einzige Zeile `transition requests`, kein Kick. In allen Messungen seit 26.10. bekam es auf keinem Band
+    Vorschläge (nur „0 transition requests sent“ als Kandidat auf 6 GHz), andere Clients schon (Laptop ohne FT:
+    Vorschläge und Kick auf 5 GHz; ein OnePlus mit FT: Vorschläge auf 2,4 GHz). Vermutung: Das Handy meldet kein BSS
+    Transition (802.11v) – RouterOS schickt dann nichts, und der Kick trennt FT-Clients ohnehin nicht (DW2.5). Test vor
+    Ort: Handy und Laptop nebeneinander unter der Schwelle, Puffer live mitlesen, dazu ein Mitschnitt am Funk (62). Bestätigt sich das, hilft bei
+    solchen Clients nur die Trennschwelle (`drop`/`join`/`hold`) auch auf 5 GHz.
 
 99. ~~**Flottenzustand für Home Assistant**~~ – *erledigt 2026-11-26 (DU4.5, Labor `e2e.sh` 14c und 18):* Der Primary
     schreibt in `$cfmNotifyTick` (auch ohne `notify.url`) den Zustand als JSON in den Quelltext des Skripts `cfm-fleet`
@@ -918,6 +958,15 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     `scheduler`) sofort mit Anleitung abbrechen; Admin-Guide 7.1 um den Schritt ergänzen.
 
 ## Frühere Fassungen
+
+### 74 · Hardware-Test WLAN nach den Fixes vom 2026-11-04 – Rest (Stand bis 2026-11-28)
+
+74. **Hardware-Test WLAN nach den Fixes vom 2026-11-04 – Rest** (bestanden am ersten Standort, siehe
+    [ERLEDIGT.md](ERLEDIGT.md#frühere-fassungen) und [TESTSTAND.md](TESTSTAND.md#bestanden)): **(c)** zwei Gäste an
+    *verschiedenen* APs – kein Ping untereinander, Gateway und Internet gehen, Zähler `cfm:iso` an beiden APs (sieht der
+    Bridge-Filter WLAN-Frames als `ip` oder `vlan`?); bisher nur an den Radios des CAPsMAN geprüft (12.11.). **Zweiter
+    Standort** (hAP be³ als CAPsMAN): Fallback weiterer SSIDs mit Rückkehr, PPSK mit normaler Passphrase und
+    FT-Roaming zwischen zwei CAPs. Geplant: Wochenende 28./29.11. am zweiten Standort.
 
 ### 74 · Hardware-Test WLAN nach den Fixes vom 2026-11-04 (Stand bis 2026-11-24)
 
@@ -1315,6 +1364,15 @@ Stand 2026-11-03, bevor die Punkte in TODO.md auf ihren offenen Rest gekürzt wu
       RouterOS-Update/Firmware aus dem Agent (DG4.3: heikelster Pfad).
 
 ## Behobene Fehler
+
+* ~~**PPSK-Passphrase aus dem Vault erreicht neue Einträge erst mit `$cfmSecretPush`**~~ – *behoben 2026-11-28
+  (Labor `e2e.sh` Schritt 14):* Legt die Rolle einen PPSK-Eintrag neu an, fordert sie den Secret-Push an (SV 0, wie bei
+  einer neuen SNMP-Community oder einem neuen API-User); der Manager schiebt die Passphrase mit dem nächsten Tick, am
+  CAPsMAN über das Nachfassen nach 30 s. Hardware: beim nächsten neuen PPSK-Eintrag. Befund bis dahin (Hardware
+  2026-11-28, zweiter Standort, 7.25.2): Die Rolle legt einen PPSK-Eintrag (`cfm:mpp:<SSID>.<Name>`) mit einem Zufallswert an, die echte
+  Passphrase bringt der Secret-Push. Wird das Secret wie empfohlen **vor** dem Release gesetzt, läuft der Push, bevor es
+  den Eintrag gibt (`ok false`), und wiederholt sich danach nicht – Clients bekommen „falsches Passwort“ (Log `key
+  handshake timeout (wrong pass)`). Abhilfe bis dahin: nach dem Release `$cfmSecretPush` (trennt keine Clients).
 
 * ~~**Backup-Manager: Einspielen der Manager-Module scheitert**~~ – *erledigt 2026-11-27 (Hardware):* seit DM1.1.1
   liefen v108, v110, v119 und v122 (10 Module ersetzt/neu, `add=3;rem=0;set=7`) an einem Backup-Manager (hAP be³

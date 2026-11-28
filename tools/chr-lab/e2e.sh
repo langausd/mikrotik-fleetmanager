@@ -689,6 +689,8 @@ mgr ':global e2eW [/file/get [/file/find name="cfm/work/wifi.rsc"] contents]; /f
 rv=$(mgr '$cfmRelease msg=" PPSK" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 1 "$rv" cm1 && ok "cm1 hat v$rv (PPSK) angewendet" || { bad "cm1 Apply v$rv"; r 1 '/log/print where message~"^cfm: "' | tail -6; }
 expect 1 '[:len [/interface/wifi/security/multi-passphrase/find where comment="cfm:mpp:iot.gast" and vlan-id=40]] = 1 and [/interface/wifi/security/get [find name="cfm-iot"] multi-passphrase-group] = "cfm-iot"' "cm1: Multi-Passphrase für VLAN 40 an der IoT-SSID"
+# Neuer PPSK-Eintrag fordert den Secret-Push an (Hardware 2026-11-28: Secret vor dem Release kam sonst nie an)
+expect 1 '[:len [/log/find where message~"PPSK-Eintrag iot.gast neu - Secret-Push angefordert"]] >= 1' "cm1: neuer PPSK-Eintrag fordert den Secret-Push an"
 mgr '$cfmSecret key=ppsk.iot.gast value="PPSK-Gast-2026"; :global cfmSecretPush; $cfmSecretPush host=cm1' >/dev/null
 expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot.gast"] passphrase] = "PPSK-Gast-2026"' "PPSK-Passphrase per Secret-Push gesetzt"
 # Normale Passphrase der SSID als Gruppeneintrag ohne VLAN (DW2.2.1): RouterOS ignoriert sonst die des Profils

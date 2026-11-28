@@ -249,6 +249,12 @@
       :local mp ({"group"=("cfm-" . $k);"vlan-id"=($o->"vlan");"isolation"="no"})
       :if ([:len [:tostr ($o->"isolation")]] > 0) do={ :set ($mp->"isolation") ($o->"isolation") }
       :if ([:len [:tostr ($o->"expires")]] > 0) do={ :set ($mp->"expires") ($o->"expires") }
+      # Neuer Eintrag: Secret-Push anfordern (SV 0) - ein Push vor dem Release (Secret wie empfohlen vorher gesetzt)
+      # fand den Eintrag noch nicht und wiederholt sich nicht (Hardware 2026-11-28: "wrong pass" bis $cfmSecretPush)
+      :if ($cfmDry != true and [:len [/interface/wifi/security/multi-passphrase/find where comment=("cfm:mpp:" . $k . "." . $e)]] = 0) do={
+        :onerror err in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={}
+        $cfmLog ("PPSK-Eintrag " . $k . "." . $e . " neu - Secret-Push angefordert")
+      }
       $cfmEnsure m="/interface/wifi/security/multi-passphrase" k=("mpp:" . $k . "." . $e) p=$mp a=({"passphrase"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
     }
     # Normale Passphrase der SSID als Eintrag ohne vlan-id (VLAN der SSID): Mit multi-passphrase-group nimmt

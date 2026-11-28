@@ -22,7 +22,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   ([ERLEDIGT.md](ERLEDIGT.md#behobene-fehler)) oder stehen in [TODO.md](TODO.md#bekannte-fehler) unter „Bekannte Fehler“.
 * **Noch nicht auf Hardware:** Beförderung und Rekey mit dem Backup-Manager (Spiegel und Ausfallmeldung am
   2026-11-08 bestanden), Onboarding gegen Werks-Configs von Routern
-  und CRS-Switches, zwei Gäste an verschiedenen APs und der zweite Standort für die WLAN-Fixes (Rest von TODO 74), `txPower`/Band aus je AP
+  und CRS-Switches, `txPower`/Band aus je AP
   (DW3.7), LACP-Bonds, MLAG und isolierte VLANs an Switches (DP2.1, DP2.2, DP3.1), dazu Einzelfragen unter [Offen auf Hardware](#offen-auf-hardware). Plane für jeden weiteren
   Gerätetyp einen Pilotbetrieb mit einem Testgerät ein. Neu seit 2026-11-05: `$cfmSniff mirror=` (DU2.3.1), Pakete
   auf dem Backup (TODO 7); der umschaltbare Port (DP1.4) nur an einem hAP be³ Media, nicht an einem CRS.
@@ -192,6 +192,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   ohne WLAN-Teil angewendet, Folgeprüfungen ebenso). Nicht nachstellbar: derselbe Rollenwechsel am Labor danach
   dreimal hintereinander richtig angewendet. Vermutung: Zeitfehler mit dem Spiegel des Backups (Warnung „Spiegel
   unvollstaendig“ zur selben Zeit; `invrole` baut die Manifeste ohne neues Release), im ersten Lauf grün.
+  2026-11-28 (Fix „PPSK-Passphrase vor dem Release“, CHR-Image 7.25.1): `e2e.sh fresh` bis vor 14b (`E2E_BIS`)
+  **320 von 320**, darunter die neue Prüfung „neuer PPSK-Eintrag fordert den Secret-Push an“. Kein voller Lauf
+  (Änderung nur im PPSK-Teil der Rolle `capsman`/`ap`).
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware
@@ -306,6 +309,20 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Einschalten mit Ablauf, Aus/Ein startet das Radio nicht neu, andere SSIDs laufen ohne Unterbrechung. **PPSK**
   (DW2.2): Eintrag mit eigener Passphrase landet im VLAN des Eintrags, auch mit FT. Drei Fehler gefunden (Fallback,
   normale Passphrase bei PPSK, `cfm-iso` nach `slaves-static`), Fixes DW1.8.1, DW2.2.1, DP3.1.1 (TODO 74).
+* **WLAN-Fixes am zweiten Standort** (DW1.12, DW2.2, DW2.2.1, DP3.1, TODO 74) – 2026-11-28 (hAP be³ als CAPsMAN, fünf
+  APs, 7.25.2): **Gast-Fallback** – Verbindung eines AP zum CAPsMAN gesperrt (Bridge-Filter `output` auf dessen MAC,
+  löscht sich nach 3 min selbst): nach 15 s sendet der AP die Gast-SSID lokal, obwohl sie am CAPsMAN ausgeschaltet ist
+  (5 GHz mit DFS erst nach der CAC); zwei Gäste mit Lease aus dem Gast-VLAN und Internet, untereinander kein Ping;
+  nach der Rückkehr Fallback-SSIDs aus. **Isolation** – Gast eingeschaltet: die Gast-Interfaces aller APs stehen nach
+  9 s in `cfm-iso`; zwei Gäste am selben AP und an verschiedenen APs erreichen einander nicht, Gateway und Internet
+  gehen. Die ARP-Anfrage (Broadcast) passiert, verworfen wird die Antwort am AP des Empfängers von der Schlussregel
+  `drop` des Blocks. **PPSK** (WPA2-SSID, ohne FT): normale Passphrase → VLAN der SSID, eigene → VLAN des Eintrags,
+  auch nach fünf AP-Wechseln beim Rundgang (Ping ohne Unterbrechung); der Secret-Push trennt keine verbundenen Clients. Befund: Ein Secret, das vor dem Release gesetzt wird, erreichte den neuen
+  Eintrag erst mit `$cfmSecretPush` – behoben am selben Tag ([ERLEDIGT.md](ERLEDIGT.md#behobene-fehler)).
+* **802.11v an einem Samsung-Handy** (DW2.5, TODO 97) – 2026-11-28 am zweiten Standort: Das Handy bekam nie
+  Vorschläge, weil es selbst für die SSID „BTM option changed“ eingestellt hatte (Connectivity Labs, „Enhanced Wi-Fi
+  compatibility“). Schalter aus: Steering-Kick auf 6 GHz, auf 5 GHz `all 3 transition requests sent` und Wechsel per FT
+  nach 1 s (Admin-Guide 8.16).
 * **WPA3-only und Steering nur per 802.11v** (DW2.4, DW2.5) – 2026-11-08 am ersten Standort (CAPsMAN hAP be³, fünf
   APs, 7.25.1), über Nacht und mit einem Rundgang: Kein Client scheiterte dauerhaft an WPA3-only (Fehler nur am
   Rand: `authentication timeout`, `FT failed`, `no cached PMK`); ein Linux-Client mit NetworkManager brauchte das
@@ -437,7 +454,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   getaggten Frames an (cfm startet die Ports dann neu). Betrifft das auch Geräte mit Switch-Chip? Auf Hardware
   prüfen, ob die Log-Meldung „Bridge-Ports werden neu gestartet“ auftritt (bisher ein Datenpunkt ohne, siehe oben).
 * **PPSK – Rest** (DW2.2): `ppskOnly`; SSIDs mit `ppsk` nur WPA2 (Daten oder `$cfmCheck`-Warnung, nicht entschieden –
-  MikroTik: multi-passphrase nicht mit WPA3-PSK); zweiter Standort (TODO 74).
+  MikroTik: multi-passphrase nicht mit WPA3-PSK); zweiter Standort bestanden 2026-11-28 (TODO 74).
 * **Backup-Manager** (`manager-backup`, DM3.1/DM3.2/DS2.5) – bisher nur im Labor (`e2e.sh`: cm2, auch als
   `manager-backup,ap`). *2026-11-08 an einem Standort bestanden (siehe oben):* Spiegel, gesperrte Geräte-User,
   `primary/on`/`off` am Webhook, Geräte ziehen nicht vom Backup. Offen: Platz auf dem Backup über längere Zeit,
@@ -486,10 +503,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **Isolierte VLANs** (DP3.1) an echten APs: Der CAPsMAN gibt `interface-list` nicht an die CAPs weiter, und
   Client-Isolation trennt nicht zwischen den Radios eines AP (beides 2026-11-04). *2026-11-12 (v37):* zwei Gäste an
   verschiedenen Radios des CAPsMAN (CRS418, 2,4 und 5 GHz) erreichen einander nicht mehr (Bridge-Filter, letzte
-  Regel `drop`), Gateway und Internet gehen; `cfm-iso` an den APs enthält die Gast-Interfaces. Offen (TODO 74, geplant
-  28./29.11. am zweiten Standort): zwei Gäste an verschiedenen APs und die Zähler am AP. Sieht der
-  Bridge-Filter WLAN-Frames als `ip` oder als `vlan` (Labor: virtio `ip`, e1000 `vlan`; die MAC-Regeln greifen in
-  beiden Fällen)? An Switches: `hw=no` an isolierten
+  Regel `drop`), Gateway und Internet gehen; `cfm-iso` an den APs enthält die Gast-Interfaces. *2026-11-28 am zweiten
+  Standort bestanden:* zwei Gäste an verschiedenen APs (siehe [Bestanden](#bestanden)); es greift die Schlussregel
+  `drop` ohne Protokoll, die Frage `ip` oder `vlan` stellt sich dafür nicht. Offen an Switches: `hw=no` an isolierten
   Access-Ports (Durchsatz über die CPU).
 * **Bandbreitenlimit** (DR2.7): zwei Clients gleichzeitig (Aufteilung, Gesamtgrenze); Gegenprobe der Annahme aus der
   MikroTik-Doku – Ausnahme kurz abschalten, läuft der Gast dann ungebremst?; CPU-Last der CRS418 unter Volllast.

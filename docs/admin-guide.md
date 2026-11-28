@@ -419,7 +419,8 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
 * `ppsk`: mehrere Passphrasen mit eigenem VLAN je SSID, z.B.
   `"ppsk"={"iot"={"kameras"={"vlan"=31;"isolation"="yes"}}}` (optional `expires`). Geht nur mit
   `sec="wpa2-psk"`, die VLAN-Zuordnung nur auf wifi-qcom-APs (RouterOS ≥ 7.17). Passphrase:
-  `$cfmSecret key=ppsk.iot.kameras value=…`. Die normale Passphrase der SSID (`psk.<ssid>`) gilt weiter
+  `$cfmSecret key=ppsk.iot.kameras value=…` (vor oder nach dem Release: Legt ein Apply einen Eintrag neu an, fordert
+  er den Secret-Push an – bis dahin, höchstens einen Manager-Tick, gilt ein Zufallswert). Die normale Passphrase der SSID (`psk.<ssid>`) gilt weiter
   und führt ins VLAN der SSID: cfm legt sie als eigenen Eintrag in die Gruppe, weil RouterOS die Passphrase
   des Profils mit PPSK sonst ignoriert (DW2.2.1). Soll eine SSID **nur** PPSK-Passphrasen annehmen:
   `"ppskOnly"="yes"` an der SSID (nicht an der Master-SSID; `psk.<ssid>` ist dann nicht nötig).
@@ -2021,6 +2022,13 @@ setzen (z.B. 15). Ob der Client sie bekommt und warum er ablehnt, zeigt nur ein 
 wpa_supplicant im Debug-Modus); in der Luft sind die Vorschläge mit PMF verschlüsselt, mit WPA3 (SAE) lässt
 sich das aus der Passphrase nicht entschlüsseln. Danach `wifiDebug` wieder leeren und releasen.
 
+**Bekommt ein Samsung-Handy nie Vorschläge** (keine Zeile `transition requests`, kein Kick, obwohl es lange unter
+`threshold` liegt): One UI stellt 802.11v je SSID selbst ab, wenn es ein Kompatibilitätsproblem vermutet. Zu sehen
+unter Einstellungen → Verbindungen → WLAN → Intelligentes WLAN → Connectivity Labs (versteckt, erscheint nach
+mehrfachem Tippen auf die Versionsnummer) → „Enhanced Wi-Fi compatibility“: „BTM option changed“ bei der SSID.
+Schalter aus und WLAN neu verbinden – danach kamen im Test Vorschläge, und das Handy folgte ihnen per FT. Ausgelöst
+hat es vermutlich eine Nacht mit `count=unlimited` (Vorschläge alle 5 s, alle ignoriert); deshalb `count` begrenzen.
+
 **Reichweite am Rand:** Die Radios mit wifi-qcom können kein 802.11b. Ihre Beacons gehen mit mindestens
 6 Mbit/s hinaus, ein alter AP mit 802.11b (1 Mbit/s) ist am Rand daher noch einige dB länger sichtbar. Einstellen
 lässt sich das nicht.
@@ -2780,6 +2788,7 @@ sowie die Freischaltungen `dnsui:tmp:<Ablauf> <IP>` und `dnsui:perm <IP> <Datum>
 | `$cfmFind`: Gerät steht unter „nur ARP/Lease“ | keine Bridge hat die MAC gerade gelernt (Gerät still, Eintrag nach einigen Minuten verfallen) | Gerät ansprechen (Ping), erneut suchen |
 | cfm-Monitor, Reiter Suche: „Fehler … 401/403“ oder kein Ergebnis | User ohne Gruppe `full` (die Suche startet `$cfmFind` per `:execute`) bzw. WebFig nicht die des Managers | mit einem User der Gruppe `full` in WebFig des Managers anmelden |
 | cfm-Monitor, Reiter Suche: „Dieser Manager hat die Suche noch nicht“ | die Manager-Module auf dem Manager sind älter als DU1.4 (Framework hochgeladen, aber der Ring des Managers hat die neue Version noch nicht angewendet) | Framework-Update zu Ende bringen: `$cfmRelease`, Ringe befördern, bis der Manager selbst sie anwendet |
+| PPSK-Client: „falsches Passwort“ (Log `key handshake timeout (wrong pass)`) kurz nach dem Release | neuer Eintrag trägt noch den Zufallswert, der angeforderte Secret-Push kommt mit dem nächsten Manager-Tick | warten oder `$cfmSecretPush`; fehlt `ppsk.<ssid>.<name>` im Vault, meldet es `$cfmCheck` |
 | PPSK-Client landet nicht im richtigen VLAN | VLAN fehlt auf dem AP-Uplink (`trunk-ap`) oder AP ohne wifi-qcom | Warnung von `$cfmCheck` beachten, Profil erweitern |
 | „Hash stimmt nicht“ / „Download fehlgeschlagen“ | unvollständiges Archiv (z.B. auf dem Backup) | Primary prüfen, neu releasen |
 | Ergebnis `failed <datei>: …`, Version `bad` | Fehler in Daten/Template, Gerät hat zurückgerollt | Meldung lesen, beheben, releasen |

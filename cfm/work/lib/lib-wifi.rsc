@@ -325,7 +325,10 @@
       :if ($wn = "80") do={ :set wd "20/40/80mhz" }
       :if ($wn = "160") do={ :set wd "20/40/80/160mhz" }
     }
-    :local cp ({"name"=$chn;"band"=($c->"band");"width"=$wd})
+    # Wi-Fi 7 je AP (DW3.11): be auf den Bändern aus "be" (abwärtskompatibel zu a/n/ac/ax)
+    :local bd ($c->"band")
+    :if (("," . [:tostr ($w->"be"->$apn)] . ",") ~ ("," . $b . ",")) do={ :set bd ($b . "ghz-be") }
+    :local cp ({"name"=$chn;"band"=$bd;"width"=$wd})
     # nur dfs je AP ohne Pin/Liste: Pool aus channels; ohne Pool wählt RouterOS aus allen Kanälen des Bands
     :if ([:len $fq] = 0) do={ :set fq [:tostr ($c->"freq")] }
     :if ([:len $fq] > 0) do={ :set ($cp->"frequency") $fq }
@@ -350,7 +353,8 @@
       :local f [:tostr ($w->"radios"->$ap->$b)]
       # dfs je AP ohne Pin (DW3.10): eigenes Kanal-Objekt mit dem Pool des Bands
       :local dv ($b = "5" and [:len [:tostr ($w->"dfs"->$ap)]] > 0)
-      :if (([:len $f] > 0 and $f != "off") or ([:len $f] = 0 and $dv)) do={ :set chn [$pinch b=$b apn=$ap c=$c f=$f w=$w] }
+      :local be (("," . [:tostr ($w->"be"->$ap)] . ",") ~ ("," . $b . ","))
+      :if (([:len $f] > 0 and $f != "off") or ([:len $f] = 0 and ($dv or $be))) do={ :set chn [$pinch b=$b apn=$ap c=$c f=$f w=$w] }
       $mcfg key=("l" . $b) name=("cfm-l" . $b) s=$ms mk=$mk country=($w->"country") ch=$chn sec=($msec->$b) stg=($stn->$b) dp=($mdp->$b) tx=[:tostr ($w->"txPower"->$ap->$b)]
       :set ($cf->$b) ("cfm-l" . $b)
       :if ($f = "off") do={ :set ($cf->$b) "off" }
@@ -364,19 +368,24 @@
   :foreach apn,x in=($w->"radios") do={ :set ($own->$apn) 1 }
   :foreach apn,x in=($w->"txPower") do={ :set ($own->$apn) 1 }
   :foreach apn,x in=($w->"dfs") do={ :set ($own->$apn) 1 }
+  :foreach apn,x in=($w->"be") do={ :set ($own->$apn) 1 }
   :foreach apn,x in=$own do={
     :foreach b,c in=($w->"channels") do={
       :local f [:tostr ($w->"radios"->$apn->$b)]
       :local tx [:tostr ($w->"txPower"->$apn->$b)]
       :local dv ($b = "5" and [:len [:tostr ($w->"dfs"->$apn)]] > 0)
+      # Wi-Fi 7 (DW3.11): Regel nur für Radios mit be - ein AP ohne be fällt auf die generische Regel (ax) zurück
+      :local be (("," . [:tostr ($w->"be"->$apn)] . ",") ~ ("," . $b . ","))
       :if ($f = "off") do={
         :set ($rules->[:len $rules]) ({"b"=$b;"cfg"="";"re"=("^" . $apn . "\$");"off"=true})
       } else={
-        :if ([:len $f] > 0 or [:len $tx] > 0 or $dv) do={
+        :if ([:len $f] > 0 or [:len $tx] > 0 or $dv or $be) do={
           :local chn ("cfm-" . $b . "g")
-          :if ([:len $f] > 0 or $dv) do={ :set chn [$pinch b=$b apn=$apn c=$c f=$f w=$w] }
+          :if ([:len $f] > 0 or $dv or $be) do={ :set chn [$pinch b=$b apn=$apn c=$c f=$f w=$w] }
           $mcfg key=("m" . $b . "-" . $apn) name=("cfm-m" . $b . "-" . $apn) s=$ms mk=$mk country=($w->"country") ch=$chn sec=($msec->$b) stg=($stn->$b) dp=($mdp->$b) tx=$tx
-          :set ($rules->[:len $rules]) ({"b"=$b;"cfg"=("cfm-m" . $b . "-" . $apn);"re"=("^" . $apn . "\$")})
+          :local sb ($w->"channels"->$b->"band")
+          :if ($be) do={ :set sb ($b . "ghz-be") }
+          :set ($rules->[:len $rules]) ({"b"=$b;"cfg"=("cfm-m" . $b . "-" . $apn);"re"=("^" . $apn . "\$");"sb"=$sb})
         }
       }
     }
@@ -430,7 +439,9 @@
     # anschalten - eine SSID schaltet so, ohne alle Radios neu zu provisionieren. Interface-Namen aus
     # Identity und Band (z.B. ap1-2g) statt cap-wifiN - so ist in Registration-Tabelle und Monitoring der
     # AP erkennbar (DU2.1)
-    :local pr ({"action"="create-enabled";"supported-bands"=($w->"channels"->$b->"band");"master-configuration"=($r->"cfg");"slave-configurations"=$sl;"name-format"=("%I-" . $b . "g")})
+    :local sb ($w->"channels"->$b->"band")
+    :if ([:len [:tostr ($r->"sb")]] > 0) do={ :set sb ($r->"sb") }
+    :local pr ({"action"="create-enabled";"supported-bands"=$sb;"master-configuration"=($r->"cfg");"slave-configurations"=$sl;"name-format"=("%I-" . $b . "g")})
     :if ($mlOk) do={ :set ($pr->"multi-link-mode") [$cfmMloMode w=$w ml=$mlx sk=$slk] }
     :if ([:len ($r->"re")] > 0) do={ :set ($pr->"identity-regexp") ($r->"re") }
     :set ($pl->[:len $pl]) $pr

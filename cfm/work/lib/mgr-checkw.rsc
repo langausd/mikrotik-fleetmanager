@@ -254,6 +254,19 @@
     }
     :if ([:len $wl] > 0) do={ :set ($warn->[:len $warn]) ("wifi.rsc: dfs 10min-cac an APs mit Fallback (" . $wl . "): auf Wetterradar-Kanälen (5600-5650) ist 5 GHz nach jedem Neuprovisionieren und im Fallback bis zu 10 min still") }
   }
+  # Wi-Fi 7 je AP (DW3.11): "be"={"<AP>"="5,6"} - bekannte APs, Bänder aus channels und nicht off
+  :foreach apn,bl in=($cfmWifi->"be") do={
+    :if ([:typeof ($inv->$apn)] != "array") do={ :set ($warn->[:len $warn]) ("wifi.rsc: be nennt " . $apn . ", nicht im Inventar") } else={
+      :if ([:typeof ($radio->$apn)] = "nothing") do={ :set ($warn->[:len $warn]) ("wifi.rsc: be nennt " . $apn . " ohne Rolle ap oder capsman und ist nicht der CAPsMAN") }
+    }
+    :if ([:typeof $bl] = "array" or [:len [:tostr $bl]] = 0) do={ :set ($err->[:len $err]) ("wifi.rsc: be " . $apn . ": Bänder als Text, z.B. \"" . $apn . "\"=\"5,6\"") } else={
+      :foreach bb in=[:toarray [:tostr $bl]] do={
+        :if ([:typeof ($cfmWifi->"channels"->[:tostr $bb])] != "array") do={ :set ($err->[:len $err]) ("wifi.rsc: be " . $apn . ": Band " . [:tostr $bb] . " fehlt in channels") } else={
+          :if ([:tostr ($cfmWifi->"radios"->$apn->[:tostr $bb])] = "off") do={ :set ($warn->[:len $warn]) ("wifi.rsc: be " . $apn . " " . [:tostr $bb] . " wirkt nicht, das Band ist dort off") }
+        }
+      }
+    }
+  }
   # Sendeleistung je AP und Band (TODO 72, DW3.7): bekannte APs, Bänder aus channels, ganze dBm 1-30
   :foreach apn,tp in=($cfmWifi->"txPower") do={
     :if ([:typeof ($inv->$apn)] != "array") do={ :set ($warn->[:len $warn]) ("wifi.rsc: txPower nennt " . $apn . ", nicht im Inventar") } else={

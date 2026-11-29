@@ -347,6 +347,13 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
   Angaben im Kanal-Eintrag (`sec`, `ft`, `ftOverDs`, `pmf`) gelten für alle SSIDs auf dem Band und
   ergeben ein eigenes Profil `cfm-<schlüssel>-6g` mit derselben Passphrase (DW2.3). Die `master`-SSID
   sendet auf allen Bändern aus `channels`, weitere SSIDs nur laut `bands` (z.B. `"2,5,6"`).
+* `be` (DW3.11): Wi-Fi 7 (802.11be) je AP und Band, z.B. `"be"={"ap1"="5,6"}` für einen hAP be³. Ohne Eintrag
+  sendet jeder AP mit `band` aus `channels` (meist `…-ax`), auch ein Wi-Fi-7-AP – dann ohne 802.11be und ohne echtes
+  MLO. Mit Eintrag bekommt der AP auf diesen Bändern ein eigenes Kanal-Objekt (`cfm-<Band>g-<AP>`, `band=<Band>ghz-be`)
+  und eine eigene Regel mit `supported-bands=<Band>ghz-be`; be ist abwärtskompatibel (a/n/ac/ax). Ein AP ohne
+  be-Radio passt nicht auf diese Regel und bekommt die normale (ax). Bestehende CAP-Radios danach mit
+  `cfm-reprov-alle` neu provisionieren (6.8). 2,4 GHz mit WPA2-SSIDs (IoT, PPSK) lieber auf ax lassen, bis geprüft.
+  `$cfmCheck`: Fehler bei Band nicht in `channels` oder Wert nicht als Text, Warnung bei Band `off` oder AP ohne Rolle.
 * `mlo`: Wi-Fi 7 Multi-Link, Standard `"disabled"` (DW2.3). Bis RouterOS 7.24 bot ein MLD kein FT an, Clients im
   FT-Verbund mieden den AP dann (7.25: „add fast transition support for MLD devices“, auf Hardware noch zu prüfen,
   TODO 48). Außerdem gibt es nur ein `mld-datapath` je CAP (`cfm-mld`, VLAN der `master`-SSID, DW1.4) – SSIDs in
@@ -356,7 +363,7 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
   Master-SSID (`multi-link-mode=master`) oder alle SSIDs der Regel (`all`) ins MLD nehmen; `$cfmCheck` meldet einen
   Fehler, wenn eine weitere SSID MLO ohne die Master-SSID hat, in einem anderen VLAN liegt oder auf einem Band nur
   einige SSIDs MLO haben, und einen Hinweis, sobald MLO an ist. Nach dem Umschalten am CAPsMAN `cfm-reprov-alle` (alle
-  Radios neu provisionieren, 6.8; `cfm-reprov` sieht `multi-link-mode` nicht). Für einen Test: erst nur die Master-SSID.
+  Radios neu provisionieren, 6.8; `cfm-reprov` sieht `multi-link-mode` nicht). Für einen Test: erst nur die Master-SSID. Echtes MLO braucht `be` an den Wi-Fi-7-APs.
 * Interface-Namen am CAPsMAN: `<Identity>-2g` bzw. `<Identity>-5g` (Provisioning `name-format`, DU2.1)
   statt `cap-wifiN`; neu vergeben erst beim nächsten Provisionieren eines Radios
   (`cfm-reprov`, siehe 6.8, oder `/interface/wifi/radio/provision [find where !local]` am CAPsMAN, alle

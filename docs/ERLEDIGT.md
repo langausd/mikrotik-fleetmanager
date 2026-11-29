@@ -10,6 +10,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 
 ## Verlauf
 
+* **Am 2026-11-29 (abends):** Wi-Fi 7 je AP und Band (DW3.11, `"be"={"<AP>"="5,6"}` in `wifi.rsc`): Befund vor
+  dem MLO-Test – die hAP be³ sendeten mit `band` aus `channels` (`…-ax`), also ohne 802.11be und ohne echtes MLO.
 * **Am 2026-11-29:** `cfm-reprov-alle` (DW4.3.1): provisioniert alle CAPs und mit `capsmanRadios` die eigenen
   Radios neu – für Änderungen, die die Prüfung auf veraltete Interfaces nicht sieht (`multi-link-mode` beim
   Umschalten von MLO, Befund bei der Vorbereitung des MLO-Tests); Labor `e2e.sh` 599/599. Admin-Guide 8.21: Überblick

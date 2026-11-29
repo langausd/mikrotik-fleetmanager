@@ -1990,6 +1990,28 @@ String) · `skipDfs` weiter lesen mit Warnung (beide Standorte stellen beim näc
 Abwägung, die der Admin trifft. Am CAPsMAN-Gerät (ohne Fallback, CAC nur beim Start) lohnt Wetterradar eher als an einem
 AP, der nach jedem Neuprovisionieren und im Fallback wartet.
 
+#### <a id="dw3.11"></a>DW3.11 · Wi-Fi 7 (be) je AP und Band
+
+*2026-11-29 · Nutzer, Befund vor dem MLO-Test am zweiten Standort*
+
+**Frage:** `band` kommt aus `channels` und gilt für alle APs, im Bestand `…-ax`. Auch die hAP be³ sendeten deshalb
+nur 802.11ax (`channel.band=5ghz-ax`, Radios können `…-be`) – MLO ist ein Teil von 802.11be, der MLO-Test hätte so
+nur die MLD-Einstellung geprüft.
+
+**Optionen (gewählt fett):** **Bänder je AP in `wifi.rsc` (`"be"={"ap1"="5,6"}`)** · ganzer AP (`"yes"`) ·
+automatisch nach den Bändern, die das Radio meldet
+
+**Entscheidung:** Ein AP in `be` ist wie bei `radios`/`txPower`/`dfs` ein AP mit eigener Einstellung: je genanntem
+Band eigenes Kanal-Objekt `cfm-<Band>g-<AP>` mit `band=<Band>ghz-be`, eigene Master-Konfiguration und eine Regel
+vor den generischen mit `supported-bands=<Band>ghz-be` (auch die lokale Kopie für den Fallback). Die generischen
+Regeln bleiben beim Band aus `channels`.
+
+**Begründung:** Je Band, damit 2,4 GHz mit WPA2-SSIDs (IoT, PPSK) ax bleiben kann, bis geprüft ist, wie RouterOS
+be dort behandelt; gleiche Form wie `bands` bei den SSIDs. `supported-bands=…-be` macht den Eintrag fehlertolerant:
+Ein AP ohne be-Radio passt nicht und nimmt die generische Regel (ax). Automatisch verworfen: hinge davon ab, ob der
+AP beim Apply verbunden ist, und ließe sich je Band nicht abschalten. Labor: `e2e.sh` (Kanal und Regel be, generisch
+ax; `$cfmCheck`), RouterOS nimmt `2ghz-be`/`5ghz-be`/`6ghz-be` auch auf CHR an.
+
 #### <a id="dw4.1"></a>DW4.1 · Gast-SSID per Home Assistant schalten
 
 *2026-10-03 · alt D64*

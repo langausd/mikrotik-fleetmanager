@@ -18,7 +18,8 @@
 #            "auto" | "all" | "master" (nur die Master-SSID). Je SSID (DW2.3.1) besser im ssids-Eintrag:
 #            "main"={...;"mlo"="enabled"} - nur die Master-SSID oder alle SSIDs einer Regel, nur im VLAN der
 #            Master-SSID (ein mld-datapath je CAP), $cfmCheck prüft das. FT am MLD erst ab RouterOS 7.25.
-#            Nach dem Umschalten am CAPsMAN /system/script/run cfm-reprov-alle (~3 s ohne WLAN je AP).
+#            Echtes MLO braucht be an den Wi-Fi-7-APs (be). Nach dem Umschalten am CAPsMAN
+#            /system/script/run cfm-reprov-alle (~3 s ohne WLAN je AP).
 #  reselect  Uhrzeit der nächtlichen Kanal-Neuwahl (reselect-time), leer = nur beim Start
 #  ppsk      mehrere Passphrasen mit eigenem VLAN je SSID (RouterOS ≥ 7.17, nur WPA2-PSK,
 #            VLAN nur mit wifi-qcom). Beispiel für die IoT-SSID:
@@ -37,6 +38,9 @@
 #  dfs       optional je AP-Identity (nur 5 GHz, DW3.10): höchste erlaubte CAC, Werte wie dfs unter channels, z.B.
 #            {"cm1"="10min-cac";"ap2"="no-cac"} - am CAPsMAN selbst (ohne Fallback) kostet Wetterradar nur beim
 #            Start 10 min; an einem AP mit Fallback bei jedem Neuprovisionieren und im Fallback ($cfmCheck warnt)
+#  be        optional Wi-Fi 7 je AP-Identity (DW3.11): Bänder mit 802.11be statt band aus channels, z.B.
+#            {"ap1"="5,6"} (hAP be³). Abwärtskompatibel zu a/n/ac/ax; Voraussetzung für echtes MLO (mlo). Ein AP
+#            ohne be-Radio fällt auf die normale Regel zurück. Neue Regeln erst mit cfm-reprov-alle an den CAPs.
 #  txPower   optional Sendeleistung je AP-Identity und Band in dBm am Anschluss (TODO 72, DW3.7), z.B. bei externen
 #            Antennen: {"cm1"={"2"=14;"5"=17}}. antenna-gain wirkt nicht (CRS418, 2026-11-16) - die EIRP-Grenze
 #            (Sendeleistung + Antennengewinn - Kabeldämpfung) selbst einhalten. Ohne Eintrag: Landeslimit.

@@ -10,6 +10,9 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 
 ## Verlauf
 
+* **Am 2026-11-28 (spät):** NetBox-Start-Import am zweiten Standort gegen die echte NetBox (TODO 55): gemeinsam
+  genutzte Netze in einer VRF (DT2.6, `netbox-import.py --vrf/--vrf-netz`, Abgleich liest Adressen je VRF), Geräte
+  außerhalb von cfm und Ports ohne Ethernet-Typ nur Hinweis bzw. ausgenommen (DT2.7); Abgleich danach 0 Abweichungen.
 * **Am 2026-11-28 (Hardware, zweiter Standort, 7.25.2):** **TODO 74** erledigt (Gast-Fallback mit Rückkehr und
   Isolation, zwei Gäste an verschiedenen APs, PPSK mit normaler und eigener Passphrase samt AP-Wechsel); **TODO 97**
   erledigt (Samsung stellt 802.11v je SSID selbst ab); Fehler „PPSK-Passphrase vor dem Release“ gefunden und behoben

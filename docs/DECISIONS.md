@@ -2445,6 +2445,43 @@ im Container liegt; so gibt es die Logik nur einmal. Die ORM-Abbildung ist gegen
 
 **Begründung:** Der Admin sieht den Vorschlag als Diff und übernimmt ihn bewusst (`upload-seed.sh --site`, Release). Lease-MAC: NetBox kennt MACs nur am Interface; was der Start-Import anlegt, trägt sie in der Beschreibung. Grenzen: neue Geräte, Bonds/MLAG, WireGuard und Zonen/DHCP neuer VLANs bleiben Handarbeit; eine Lease, die das VLAN wechselt, nur als Hinweis. Tests `netbox-uebernahme-test.py` (9). TODO 55
 
+#### <a id="dt2.6"></a>DT2.6 · NetBox: Netze mehrerer Standorte in einer VRF
+
+*2026-11-28 · Nutzer, Start-Import am zweiten Standort*
+
+**Frage:** Beide Standorte nutzen dieselben Netze für Onboarding (VLAN 88) und WireGuard-Admin. Der Start-Import suchte
+Prefixe und Adressen ohne VRF und hätte die Adressen des zweiten Standorts auf die Objekte des ersten gelegt (Rolle
+geändert); doppelte Adressen in der globalen Tabelle lehnt NetBox ab. Wie trennen?
+
+**Optionen (gewählt fett):** VRF je Standort für alle Netze · **nur die gemeinsam genutzten Netze je Standort in eine
+VRF** · Import ohne diese Netze
+
+**Entscheidung:** `netbox-import.py --vrf <name> --vrf-netz <cidr>` (mehrfach): Prefixe und Adressen in diesen Netzen
+sucht und legt der Import in der VRF an (legt sie an, `enforce_unique`), alle anderen in der globalen Tabelle
+(`vrf_id=null`). Ohne die Option überspringt er einen globalen Prefix einer anderen Site samt seinen Adressen und nennt
+die Option. Der Abgleich (REST und Custom Script) liest die Adressen eines Prefix nur aus dessen VRF – braucht keine
+Option.
+
+**Begründung:** Nur zwei Netze überschneiden sich; alles andere bleibt global und wie bisher. Der Abgleich leitet die
+VRF aus den Prefixen der Site ab, so findet er ohne Einstellung die richtigen Adressen, auch für den ersten Standort,
+dessen Netze global bleiben. Tests `netbox-import-test.py` 22, `netbox-abgleich-test.py` 38. TODO 55
+
+#### <a id="dt2.7"></a>DT2.7 · NetBox: Geräte außerhalb von cfm, Ports ohne Ethernet
+
+*2026-11-28 · Nutzer*
+
+**Frage:** NetBox führt auch Server und NAS (keine cfm-Geräte), und Typen der Device-Type-Library bringen Ports mit, die
+RouterOS nicht als Ethernet meldet (USB des hEX als `lte`). Der Abgleich meldete beides als Abweichung.
+
+**Entscheidung:** Ein Gerät ohne `cfm_role`, das nicht im Inventar steht, ist ein Hinweis („Gerät außerhalb von cfm“),
+mit `cfm_role` bleibt es eine Abweichung. NetBox-Interfaces, die cfm nicht meldet und deren Typ kein Ethernet ist
+(Kupfer, SFP/QSFP …), bleiben in NetBox und sind aus dem Abgleich ausgenommen, auch beim Profil; meldet cfm sie
+einmal (z.B. ein USB-Netzwerkadapter), zählen sie (Nutzer: USB-Ports samt Verbindungen wie dem Stream Deck sollen in
+NetBox abbildbar bleiben).
+
+**Verworfen:** Fremdgeräte weiter als Abweichung; das USB-Interface in NetBox löschen (kommt mit jedem neuen Gerät des
+Typs wieder).
+
 ### <a id="dt3"></a>DT3 · Browser-Werkzeuge
 
 #### <a id="dt3.1"></a>DT3.1 · Editor im Browser: Lesezeichen für WebFig

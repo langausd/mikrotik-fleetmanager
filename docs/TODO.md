@@ -25,13 +25,14 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
   per Custom Script auslösbar, das im NetBox-Container läuft; Tunnel als NetBox-Objekte; einmaliger Start-Import;
   NetBox schreibt nicht in die Site-Daten (DT2.2). *Baustein 1 umgesetzt (DT2.3, Labor 562/563):* `$cfmNetbox` (Soll als JSON),
   Ethernet-Ports im Agent-Status, `tools/netbox-abgleich.py` (Admin-Guide 8.21). *Baustein 2 vorbereitet (25.11.):*
-  `tools/netbox-import.py`. Offen: Baustein 3, beide Bausteine gegen die echte NetBox.
+  `tools/netbox-import.py`. *2026-11-28:* Start-Import und Abgleich am zweiten Standort gegen die echte NetBox (DT2.6,
+  DT2.7, siehe 55).
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)).
 * **Neu 2026-11-28:** 103 (Dateinamen der Geräte klein schreiben, Nachtrag zu DM1.3; vor dem Bau Übergang klären);
   97 und 74 erledigt (Hardware, zweiter Standort); Fehler „PPSK-Passphrase vor dem Release“ am selben Tag behoben
-  (Labor; ERLEDIGT, Behobene Fehler).
+  (Labor; ERLEDIGT, Behobene Fehler); 55: NetBox-Start-Import am zweiten Standort (DT2.6 VRF, DT2.7).
 * **Neu 2026-11-26:** 102 (neue Systeme von außen als Lease eintragen) *umgesetzt am selben Tag (DN1.3, Admin-Guide
   8.22, Labor `e2e.sh` 14p)*: Skript `cfm-lease` am Primary (SSH/REST), `tools/cfm-lease.sh`, Proxmox per Timer und Hook
   der Community Scripts (`tools/pve/`). Rest siehe 102.
@@ -370,8 +371,12 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
         (DT2.4):* `netbox-import.py --ist` pflegt Ist-Felder regelmäßig, zeigt Neues und Abweichungen,
         `--plan-uebernehmen` legt Neues an. (5) *umgesetzt 2026-11-26 (DT2.5):* Gegenrichtung
         NetBox → Site-Daten, `tools/netbox-uebernahme.py` (Diff für `hosts/*.rsc`, `leases.rsc`, `vlans.rsc`,
-        `--schreiben` ändert das Overlay lokal; Tests 9). *Offen:* erster Lauf gegen die echte NetBox (beide
-        Richtungen); Bonds/MLAG und WireGuard in der Übernahme; bei `--plan-uebernehmen`
+        `--schreiben` ändert das Overlay lokal; Tests 9). *Echte NetBox 2026-11-28 (zweiter Standort, NetBox 4.6):*
+        Start-Import 236 angelegt, 88 ergänzt, zweiter Lauf 0, Abgleich 0 Abweichungen – dafür DT2.6 (gemeinsam
+        genutzte Netze in einer VRF, `--vrf`/`--vrf-netz`) und DT2.7 (Geräte ohne `cfm_role` und Ports ohne
+        Ethernet-Typ nur Hinweis bzw. ausgenommen). Befund: NetBox konnte Gerätetypen mit Foto nicht löschen
+        (`Permission denied` im media-Ordner des Containers). *Offen:* Übernahme (NetBox → Site-Daten) gegen die
+        echte NetBox; Bonds/MLAG und WireGuard in der Übernahme; bei `--plan-uebernehmen`
         abweichende Plan-Werte auf Wunsch überschreiben; `--ist` als geplanter Job im Custom Script.
 <!-- -->
 58. **Schaltbare SSID – Rest** (umgesetzt: feste Interfaces DW4.2, Neuprovisionieren DW4.3; Umstieg und

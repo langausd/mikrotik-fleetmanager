@@ -43,6 +43,11 @@ import urllib.request
 PHYS_SKIP = ("virtual", "bridge", "lag")
 
 
+def _ethernet_typ(t):
+    """NetBox-Interface-Typ eines Ethernet-Ports (Kupfer, SFP/QSFP/...), wie ihn cfm in eth meldet"""
+    return bool(re.search(r"base-|sfp|xfp|cfp|osfp|gbase|ethernet", str(t or "")))
+
+
 # ---------------------------------------------------------------- Ist: Export (terse)
 
 def _tokens(line):
@@ -432,7 +437,10 @@ def plan_from_netbox(nb, site, vlan_group=None):
                             "if": ao.get("name") if dev else None, "role": _v(a.get("role"))})
     for p in nb.get("ipam/prefixes", site_id=sid):
         plan["prefixes"][p["prefix"]] = (p.get("vlan") or {}).get("vid")
-        for a in nb.get("ipam/ip-addresses", parent=p["prefix"]):
+        # Adressen nur aus der VRF des Prefix (DT2.6): Netze, die mehrere Standorte gleich nutzen, liegen je Standort
+        # in einer eigenen VRF - ohne den Filter kämen die Adressen des anderen Standorts mit
+        vrf = (p.get("vrf") or {}).get("id")
+        for a in nb.get("ipam/ip-addresses", parent=p["prefix"], vrf_id=vrf if vrf else "null"):
             addip(a)
     if ids:
         for a in nb.get("ipam/ip-addresses", device_id=list(ids)):
@@ -552,7 +560,11 @@ def abgleich(plan, soll, ist, alle=False):
     for n in sorted(set(pdev) | set(inv)):
         p, s, i = pdev.get(n), inv.get(n), (ist.get(n) or {}).get("status") or {}
         if p and not s:
-            B.abw("Geräte", n, "in NetBox, nicht im cfm-Inventar")
+            # ohne cfm_role ein Gerät außerhalb von cfm (Server, NAS, ...) - nur Hinweis (DT2.7)
+            if p.get("role") is None:
+                B.hinweis("Geräte", n, "in NetBox ohne cfm_role, nicht im cfm-Inventar (Gerät außerhalb von cfm)")
+            else:
+                B.abw("Geräte", n, "in NetBox, nicht im cfm-Inventar")
             continue
         if s and not p:
             B.abw("Geräte", n, "im cfm-Inventar, nicht in NetBox (Site %s)" % plan.get("site"))
@@ -592,6 +604,9 @@ def abgleich(plan, soll, ist, alle=False):
         bonds |= set((sh.get("slaves") or {}).values())
         phys = {k: v for k, v in pif.items() if v["type"] not in ("virtual", "bridge") and
                 not str(v["type"]).startswith("ieee802.11")}
+        # Ports, die cfm nicht meldet und die keine Ethernet-Ports sind (USB als "lte" aus der Device-Type-Library,
+        # Mobilfunk, "other"): bleiben in NetBox, aus dem Abgleich ausgenommen (DT2.7); meldet cfm sie, zählen sie
+        phys = {k: v for k, v in phys.items() if k in eth or v["type"] == "lag" or _ethernet_typ(v["type"])}
         if eth:
             for p in sorted(set(phys) - set(eth) - bonds):
                 if phys[p]["type"] != "lag":

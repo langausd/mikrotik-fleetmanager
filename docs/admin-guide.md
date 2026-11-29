@@ -2246,6 +2246,37 @@ Du planst Geräte, Verkabelung, Ports, VLANs, Prefixe und Adressen in NetBox (ab
 vergleicht diesen Plan mit dem Soll in cfm und dem Ist auf den Geräten und nennt die Unterschiede. Übernehmen musst du
 sie selbst: im cfm-Editor oder in den Site-Daten, wie jede andere Änderung. NetBox schreibt nichts in cfm (DT2.2).
 
+**So hängt es zusammen.** Es gibt drei Stände: den **Plan** in NetBox (was sein soll, aus Sicht der Planung), das
+**Soll** in cfm (Site-Daten bzw. letztes Release) und das **Ist** auf den Geräten (Status und Export, den der Agent an
+den Manager meldet). Die Tools laufen auf einem Rechner mit Zugang zu NetBox (REST-API, Token) und zum
+Primary-Manager (SSH); auf den Geräten selbst ändert keines etwas.
+
+| Tool | Richtung | schreibt | Token |
+|---|---|---|---|
+| `netbox-import.py` | cfm → NetBox, einmal am Anfang | NetBox (nur Neues und leere Felder) | mit Schreibrecht |
+| `netbox-import.py --ist` | Ist → NetBox, regelmäßig | nur die Ist-Felder `cfm_ist_*` | mit Schreibrecht |
+| `netbox-abgleich.py` | vergleicht Plan, Soll, Ist | nichts | lesend |
+| `netbox-uebernahme.py` | NetBox → Site-Daten | nur mit `--schreiben`, ins lokale Overlay | lesend |
+| Custom Script `cfm_abgleich.py` | wie der Abgleich, aus NetBox | nichts | keins (Datenbank), SSH als `cfm-netbox` |
+
+**Einführung an einem Standort**, Schritt für Schritt (so am zweiten Standort gegen NetBox 4.6 gelaufen, TESTSTAND):
+
+1. NetBox: ab 4.5 `API_TOKEN_PEPPERS` setzen (siehe *Token anlegen*). Gerätetypen der MikroTik-Geräte aus der
+   Device-Type-Library importieren; Site, Custom Fields und fehlende Typen legt der Import an (Slug = `--site`).
+   Der media-Ordner (`/opt/netbox/netbox/media`, im Docker-Image ein Volume) muss dem User des NetBox-Prozesses
+   gehören, sonst lassen sich Typen mit Foto nicht mehr löschen (`Permission denied`).
+2. Ein Token **mit** Schreibrecht anlegen, Probelauf `netbox-import.py` ohne `--schreiben` lesen, dann mit
+   `--schreiben`. Nutzt schon ein anderer Standort dieselben Netze (Onboarding, WireGuard-Admin), meldet der Probelauf
+   das: dann mit `--vrf`/`--vrf-netz` (siehe *Start-Import*). Ein zweiter Lauf zeigt nichts Neues mehr.
+3. Das Schreib-Token sperren oder löschen, außer `--ist` soll regelmäßig laufen (dann eigenes Token dafür).
+4. `netbox-abgleich.py` mit dem lesenden Token: Direkt nach dem Import 0 Abweichungen. Die Hinweise (`!`) lesen:
+   fehlende `links` (fertige Zeile fürs Hostfile), abgeschaltete Ports, Geräte außerhalb von cfm, Geräte ohne Ist.
+5. Ab jetzt planst du in NetBox. Ändern geht immer über die Site-Daten: `netbox-uebernahme.py` zeigt den Vorschlag,
+   `--schreiben` trägt ihn ins Overlay, dann `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`. Danach
+   wieder abgleichen. Umgekehrt: Was du direkt in cfm änderst, zeigt der Abgleich als Abweichung, bis es in NetBox
+   nachgetragen ist (oder `--ist --plan-uebernehmen` es anlegt).
+6. Optional: Abgleich per Knopf in NetBox (*Aus NetBox auslösen*, `tools/netbox/README.md`), `--ist` per Timer.
+
 **NetBox vorbereiten.** Eine Site je cfm-Standort. Gerätenamen wie im Inventar. Drei Custom Fields (Typ Text):
 
 | Objekt | Feld | Inhalt |
@@ -2290,6 +2321,8 @@ zusammen mit dem Status und dem Export jedes Geräts und vergleicht. `✘` ist e
 bzw. Gerät, `!` ein Hinweis, z.B. „im Hostfile fehlt links“ mit fertiger Zeile oder „Release noch nicht angewendet“,
 wenn ein Gerät vom Soll abweicht. Ein Gerät, das noch nichts gemeldet hat, fehlt im Ist (`kein Ist vom Gerät`). Einen
 Port, den BPDU-Guard gesperrt hat, nennt der Abgleich als Abweichung „am Gerät von BPDU-Guard gesperrt“ (TODO 100).
+Geräte ohne `cfm_role` (Server, NAS …) sind nur ein Hinweis, Ports ohne Ethernet-Typ, die cfm nicht meldet (z.B. USB
+aus der Device-Type-Library), lässt der Abgleich aus (DT2.7).
 
 **Start-Import.** Einmal am Anfang überträgt `tools/netbox-import.py` den Stand von cfm nach NetBox, danach pflegst du
 dort. Es liest dieselben Daten wie der Abgleich und legt an, was fehlt: die drei Custom Fields, Site, Hersteller
@@ -2319,8 +2352,14 @@ mehrere (z.B. `…RM` und `…IN`), nimmt es den ersten und sagt das; ein Treffe
 Namen geschätzt: `ether` = 1000base-t). `--typ-yaml <verzeichnis>` schreibt dazu je neuem Typ einen Entwurf im
 Format der Library – Grundlage für einen Pull-Request, nach dem Datenblatt zu ergänzen (Geschwindigkeit, PoE, wifi,
 Netzteil). Ein Gerät, das noch nichts
-gemeldet hat, kommt nur mit MGMT-Adresse an `vlan<mgmtVlan>`. Danach `tools/netbox-abgleich.py`: Direkt nach dem
-Import sollte es keine Abweichung melden.
+gemeldet hat, kommt nur mit MGMT-Adresse an `vlan<mgmtVlan>`.
+
+**Netze, die mehrere Standorte gleich nutzen** (z.B. Onboarding-VLAN 88, WireGuard-Admin, DT2.6): Gibt es den
+Prefix schon global an einer anderen Site, überspringt der Import ihn samt Adressen und nennt die Option. Mit
+`--vrf <standort> --vrf-netz 192.168.88.0/24 --vrf-netz 192.168.250.0/24` legt er diese Netze und ihre Adressen in
+einer eigenen VRF an, alles andere bleibt global. Der Abgleich findet die VRF selbst über die Prefixe der Site.
+
+Danach `tools/netbox-abgleich.py`: Direkt nach dem Import sollte es keine Abweichung melden.
 
 **Regelmäßiges Update (`--ist`, DT2.4).** Nach dem Start-Import hält `netbox-import.py --ist` die Ist-Felder in NetBox
 aktuell, z.B. per Timer im NetBox-Container (Token mit Schreibrecht):

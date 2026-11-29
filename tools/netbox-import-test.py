@@ -98,8 +98,14 @@ class MemNB:
                 r[side] = [{"object_type": "dcim.interface", "object": self._ifref(t["object_id"])} for t in o[side]]
         elif path == "ipam/prefixes":
             r["vlan"] = {"vid": self.obj("ipam/vlans", o["vlan"])["vid"]} if o.get("vlan") else None
+            r["vrf"] = {"id": o["vrf"]} if o.get("vrf") else None
+            if o.get("scope_id"):
+                r["scope"] = {"id": o["scope_id"]}
+            elif o.get("site"):
+                r["site"] = {"id": o["site"]}
         elif path == "ipam/ip-addresses":
             r["role"] = val(o.get("role"))
+            r["vrf"] = {"id": o["vrf"]} if o.get("vrf") else None
             if o.get("assigned_object_id"):
                 r["assigned_object"] = self._ifref(o["assigned_object_id"])
         elif path == "vpn/tunnel-terminations":
@@ -132,6 +138,8 @@ class MemNB:
                 return self.obj("dcim/interfaces", o["termination_id"])["device"] in vs
         if k == "group_id":
             return o.get("group") in vs
+        if k == "vrf_id":   # "null" = globale Tabelle (REST)
+            return o.get("vrf") is None if vs == ["null"] else o.get("vrf") in vs
         if k == "tunnel_id":
             return o.get("tunnel") in vs
         if k == "address":
@@ -396,6 +404,46 @@ class ImportTest(unittest.TestCase):
         t = list(nb._all("vpn/tunnels").values())[0]
         self.assertEqual(t["encapsulation"], "ip-ip")
 
+    def _fremde_site(self, nb, net="192.168.250.0/24", host="192.168.250.1/24"):
+        """anderer Standort mit demselben Netz (Pilot 2026-11-28: Onboarding und WireGuard-Admin an beiden gleich)"""
+        s2 = nb.post("dcim/sites", {"name": "s2", "slug": "s2", "status": "active"})
+        p = nb.post("ipam/prefixes", {"prefix": net, "status": "active", "scope_type": "dcim.site", "scope_id": s2["id"]})
+        ip = nb.post("ipam/ip-addresses", {"address": host, "status": "active"})
+        return s2, p, ip
+
+    def test_fremder_prefix_wird_uebersprungen(self):
+        """DT2.6: ohne --vrf-netz bleibt das Netz eines anderen Standorts unberührt (vorher: Rolle an dessen Adresse)"""
+        nb = MemNB()
+        _, p, ip = self._fremde_site(nb)
+        i, out = self.importiere(nb)
+        self.assertIn("! Prefix 192.168.250.0/24 gehört zu einer anderen Site", out)
+        self.assertIn("--vrf-netz 192.168.250.0/24", out)
+        self.assertEqual(nb.obj("ipam/ip-addresses", ip["id"]), {"address": "192.168.250.1/24", "status": "active",
+                                                                  "id": ip["id"]})
+        self.assertFalse([x for x in nb._all("ipam/ip-addresses").values() if x["address"].startswith("192.168.250.")
+                          and x["id"] != ip["id"]])
+        self.assertNotIn("~ Prefix 192.168.250.0/24", out)
+
+    def test_vrf_netz(self):
+        """DT2.6: das gemeinsame Netz und seine Adressen landen in der VRF, der andere Standort bleibt, Rundlauf ohne
+        Abweichung, und der Plan des anderen Standorts sieht die Adressen der VRF nicht"""
+        nb = MemNB("4.2.0")
+        _, p, ip = self._fremde_site(nb)
+        i, out = self.importiere(nb, vrf="s1", vrf_netze=["192.168.250.0/24"])
+        self.assertIn("+ VRF s1", out)
+        vrf = next(v["id"] for v in nb._all("ipam/vrfs").values())
+        mine = [x for x in nb._all("ipam/prefixes").values() if x["prefix"] == "192.168.250.0/24" and x.get("vrf")]
+        self.assertEqual(len(mine), 1)
+        self.assertEqual(mine[0]["vrf"], vrf)
+        a = [x for x in nb._all("ipam/ip-addresses").values() if x["address"] == "192.168.250.1/24"]
+        self.assertEqual(sorted(str(x.get("vrf")) for x in a), sorted(["None", str(vrf)]))
+        self.assertFalse(any(x.get("vrf") for x in nb._all("ipam/prefixes").values() if x["prefix"] != "192.168.250.0/24"))
+        self.assertEqual(abweichungen(ab.plan_from_netbox(nb, "s1"), self.soll, self.ist), [])
+        p2 = ab.plan_from_netbox(nb, "s2")
+        self.assertEqual([x["addr"] for x in p2["ips"]], ["192.168.250.1/24"])
+        i2, _ = self.importiere(nb, vrf="s1", vrf_netze=["192.168.250.0/24"])
+        self.assertEqual((i2.neu, i2.ergaenzt), (0, 0))
+
     def test_prefix_scope_ab_42(self):
         nb = MemNB("4.2.0")
         self.importiere(nb)
@@ -412,6 +460,12 @@ class ImportTest(unittest.TestCase):
 
 
 class MainTest(unittest.TestCase):
+    def test_vrf_nur_mit_netz(self):
+        for args in (["--vrf", "x"], ["--vrf-netz", "192.168.88.0/24"]):
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                imp.main(["--site", "s1", "--state", HERE, "--netbox", "https://nb", "--token-file", __file__] + args)
+
     def test_main_ohne_netbox(self):
         import json
         import tempfile

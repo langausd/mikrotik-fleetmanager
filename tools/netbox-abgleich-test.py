@@ -262,7 +262,7 @@ class NetBoxTest(unittest.TestCase):
             ],
             "ipam/vlans": [{"vid": 10, "name": "MGMT"}],
             "ipam/prefixes": [{"prefix": "192.168.10.0/24", "vlan": {"vid": 10}}],
-            "ipam/ip-addresses?parent=192.168.10.0/24": [
+            "ipam/ip-addresses?parent=192.168.10.0/24&vrf_id=null": [
                 {"id": 11, "address": "192.168.10.251/24", "dns_name": "", "assigned_object_type": "dcim.interface",
                  "assigned_object": {"name": "vlan10", "device": {"name": "rtr1"}}, "role": None},
                 {"id": 12, "address": "192.168.10.1/24", "dns_name": "gw", "assigned_object_type": None,
@@ -292,6 +292,16 @@ class NetBoxTest(unittest.TestCase):
         self.assertEqual(sorted(a["addr"] for a in p["ips"]), ["10.0.0.2/30", "192.168.10.1/24", "192.168.10.251/24"])
         self.assertEqual(p["tunnels"], {"wg-site-b": ["rtr1"]})
         self.assertIn(("ipam/vlans", {"site_id": 5}), f.calls)
+
+    def test_plan_adressen_aus_der_vrf_des_prefix(self):
+        """DT2.6: Adressen eines Prefix nur aus seiner VRF (globale Prefixe: vrf_id=null)"""
+        d = self.daten()
+        d["ipam/prefixes"] = [{"prefix": "192.168.10.0/24", "vlan": {"vid": 10}, "vrf": {"id": 7}}]
+        d["ipam/ip-addresses?parent=192.168.10.0/24&vrf_id=7"] = d.pop("ipam/ip-addresses?parent=192.168.10.0/24&vrf_id=null")[1:]
+        f = FakeNB(d)
+        p = nb.plan_from_netbox(f, "s1")
+        self.assertIn(("ipam/ip-addresses", {"parent": "192.168.10.0/24", "vrf_id": 7}), f.calls)
+        self.assertEqual(sorted(a["addr"] for a in p["ips"]), ["10.0.0.2/30", "192.168.10.1/24", "192.168.10.251/24"])
 
     def test_plan_vlan_gruppe_und_ohne_vpn(self):
         f = FakeNB(self.daten(), vpn=False)
@@ -355,6 +365,26 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(finde(items, "Geräte", "rtr1", "abweichung", "MGMT-IP NetBox 192.168.10.250"))
         # Modell CRS326-24G-2S+RM passt zu board-name CRS326-24G-2S+
         self.assertFalse(finde(items, "Geräte", "sw1", text="Modell"))
+
+    def test_fremdgeraet_ohne_cfm_role(self):
+        """DT2.7: Server/NAS in NetBox ohne cfm_role = Hinweis, mit cfm_role weiter Abweichung"""
+        p = plan_basis()
+        p["devices"]["nas"] = dict(p["devices"]["sw1"], role=None)
+        p["devices"]["sw9"] = dict(p["devices"]["sw1"])
+        items = self.run_(p)
+        self.assertTrue(finde(items, "Geräte", "nas", "hinweis", "ohne cfm_role"))
+        self.assertFalse(finde(items, "Geräte", "nas", "abweichung"))
+        self.assertTrue(finde(items, "Geräte", "sw9", "abweichung", "nicht im cfm-Inventar"))
+
+    def test_nicht_ethernet_port_ausgenommen(self):
+        """DT2.7: USB-Port der Library (Typ lte) - cfm meldet ihn nicht: kein Befund, auch kein Profil-Befund"""
+        p = plan_basis()
+        p["interfaces"]["sw1"]["usb"] = iface("lte")
+        p["interfaces"]["sw1"]["usb2"] = iface("other")
+        items = self.run_(p)
+        self.assertFalse([x for x in items if x["objekt"].startswith("sw1 usb")])
+        p["interfaces"]["sw1"]["ether9"] = iface("2.5gbase-t")
+        self.assertTrue(finde(self.run_(p), "Ports", "sw1 ether9", "abweichung", "keinen solchen Port"))
 
     def test_inventar_ohne_netbox(self):
         p = plan_basis()

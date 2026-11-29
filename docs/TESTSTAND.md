@@ -323,6 +323,12 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Vorschläge, weil es selbst für die SSID „BTM option changed“ eingestellt hatte (Connectivity Labs, „Enhanced Wi-Fi
   compatibility“). Schalter aus: Steering-Kick auf 6 GHz, auf 5 GHz `all 3 transition requests sent` und Wechsel per FT
   nach 1 s (Admin-Guide 8.16).
+* **NetBox-Start-Import und Abgleich** (DT2.3–DT2.7, TODO 55) – gegen eine echte NetBox 4.6: 2026-11-25 am ersten
+  Standort (44 angelegt, 38 ergänzt), 2026-11-28 am zweiten (12 Geräte, 140 Interfaces, 8 Kabel, 138 Adressen: 236
+  angelegt, 88 ergänzt, zweiter Lauf 0). Gerätetypen vorher aus der Device-Type-Library, der hAP be³ Media als
+  eigene Vorlage. Die gemeinsam genutzten Netze (Onboarding, WireGuard-Admin) liegen am zweiten Standort in einer VRF
+  (DT2.6); der Plan des ersten Standorts sieht danach unverändert nur seine Adressen. Abgleich: 0 Abweichungen (Hinweise:
+  Geräte außerhalb von cfm, abgeschaltete Ports, fehlende `links`).
 * **WPA3-only und Steering nur per 802.11v** (DW2.4, DW2.5) – 2026-11-08 am ersten Standort (CAPsMAN hAP be³, fünf
   APs, 7.25.1), über Nacht und mit einem Rundgang: Kein Client scheiterte dauerhaft an WPA3-only (Fehler nur am
   Rand: `authentication timeout`, `FT failed`, `no cached PMK`); ein Linux-Client mit NetworkManager brauchte das

@@ -308,17 +308,29 @@ def typ_yaml(t):
     return "\n".join(L) + "\n"
 
 
+def _prefix_site(o):
+    """Site-ID eines Prefix (ab NetBox 4.2 über scope, davor site); None ohne Site"""
+    if o.get("scope_type") == "dcim.site" or (o.get("scope") and not o.get("scope_type")):
+        return (o.get("scope") or {}).get("id") or o.get("scope_id")
+    s = o.get("site")
+    return s.get("id") if isinstance(s, dict) else s
+
+
 def _yq(s):
     s = str(s)
     return "'%s'" % s.replace("'", "''") if re.search(r"[:#'\"{}\[\],&*?|<>=!%@`]|^\s|\s$", s) else s
 
 
 class Importer:
-    def __init__(self, nb, site, schreiben=False, vlan_group=None, out=None):
+    def __init__(self, nb, site, schreiben=False, vlan_group=None, out=None, vrf=None, vrf_netze=()):
         self.nb = nb
         self.site = site
         self.schreiben = schreiben
         self.vlan_group = vlan_group
+        # DT2.6: Netze, die mehrere Standorte gleich nutzen (z.B. Onboarding, WireGuard-Admin), je Standort in eine VRF
+        self.vrf = vrf
+        self.vrf_netze = [ipaddress.ip_network(n, strict=False) for n in vrf_netze]
+        self.vrf_id = None
         self.out = out or sys.stdout
         self.neu = 0
         self.ergaenzt = 0
@@ -355,6 +367,14 @@ class Importer:
         if not self.schreiben or obj["id"] < 0:
             return obj
         return self.nb.patch(path, obj["id"], data)
+
+    def in_vrf(self, addr):
+        """Prefix oder Adresse in einem der --vrf-netz-Netze?"""
+        n = ipaddress.ip_network(addr, strict=False)
+        return any(n.version == v.version and n.subnet_of(v) for v in self.vrf_netze)
+
+    def vrf_filter(self, addr):
+        return {"vrf_id": self.vrf_id} if self.in_vrf(addr) else {"vrf_id": "null"}
 
     def get_or_create(self, path, filt, data, was):
         o = self.one(path, **filt)
@@ -434,14 +454,30 @@ class Importer:
             data = {"vid": int(vid), "name": name or "VLAN %s" % vid, "status": "active"}
             data.update({"group": gid} if gid else {"site": sid})
             vl[int(vid)] = self.get_or_create("ipam/vlans", f, data, "VLAN %s %s" % (vid, name))["id"]
-        # Prefixe
+        # VRF für die Netze mehrerer Standorte (DT2.6)
+        if self.vrf_netze:
+            self.vrf_id = self.get_or_create("ipam/vrfs", {"name": self.vrf},
+                                             {"name": self.vrf, "enforce_unique": True,
+                                              "description": "cfm: Netze, die auch andere Standorte nutzen"},
+                                             "VRF %s" % self.vrf)["id"]
+        # Prefixe; ein globaler Prefix einer anderen Site = Netz eines anderen Standorts: weder ihn noch seine
+        # Adressen anfassen (sonst landeten die Adressen auf dessen Objekten), Hinweis auf --vrf-netz
+        self.fremd = []
         for p, vid in sorted(plan["prefixes"].items()):
-            o = self.one("ipam/prefixes", prefix=p)
+            o = self.one("ipam/prefixes", prefix=p, **self.vrf_filter(p))
+            os_ = _prefix_site(o) if o else None
+            if o and os_ is not None and os_ != sid:
+                self.fremd.append(ipaddress.ip_network(p, strict=False))
+                self.log("!", "Prefix %s gehört zu einer anderen Site - Prefix und Adressen übersprungen; nutzen "
+                         "mehrere Standorte das Netz: --vrf <name> --vrf-netz %s (DT2.6)" % (p, p))
+                continue
             if o:
                 if vid is not None and vid in vl and not o.get("vlan"):
                     self.fill("ipam/prefixes", o, {"vlan": vl[vid]}, "Prefix %s (VLAN %s)" % (p, vid))
                 continue
             data = {"prefix": p, "status": "active"}
+            if self.in_vrf(p):
+                data["vrf"] = self.vrf_id
             if vid is not None and vid in vl:
                 data["vlan"] = vl[vid]
             else:
@@ -518,10 +554,14 @@ class Importer:
         ipid = {}
         for e in plan["ips"]:
             h = ab._host(e["addr"])
-            o = self.one("ipam/ip-addresses", address=h)
+            if any(ipaddress.ip_address(h) in n for n in self.fremd):
+                continue
+            o = self.one("ipam/ip-addresses", address=h, **self.vrf_filter(h))
             iid = ifid.get((e["dev"], e["if"])) if e["dev"] else None
             if not o:
                 data = {"address": e["addr"], "status": "active"}
+                if self.in_vrf(h):
+                    data["vrf"] = self.vrf_id
                 if e["dns"]:
                     data["dns_name"] = e["dns"]
                 if e["role"]:
@@ -644,6 +684,9 @@ def main(argv=None):
     ap.add_argument("--ca")
     ap.add_argument("--unsicher", action="store_true")
     ap.add_argument("--vlan-group")
+    ap.add_argument("--vrf", help="VRF für Netze, die auch andere Standorte nutzen (DT2.6), mit --vrf-netz")
+    ap.add_argument("--vrf-netz", action="append", default=[], metavar="CIDR",
+                    help="Netz in die VRF legen (mehrfach), z.B. 192.168.88.0/24")
     ap.add_argument("--schreiben", action="store_true", help="wirklich anlegen (sonst Probelauf)")
     ap.add_argument("--typ-yaml", metavar="VERZ", help="für neu angelegte Gerätetypen je einen Entwurf im Format der "
                     "Device-Type-Library schreiben (auch im Probelauf)")
@@ -659,6 +702,8 @@ def main(argv=None):
     ap.add_argument("--key", help="SSH-Schlüssel (z.B. für cfm-netbox)")
     ap.add_argument("--known-hosts", help="known_hosts-Datei für --lesend")
     a = ap.parse_args(argv)
+    if bool(a.vrf) != bool(a.vrf_netz):
+        ap.error("--vrf und --vrf-netz nur zusammen")
     tmp = None
     try:
         if a.state:
@@ -699,7 +744,7 @@ def main(argv=None):
         nbc = ab.NetBox(a.netbox, tok, a.ca, a.unsicher)
         if a.ist:
             # 1. neue Objekte (gezeigt bzw. angelegt), 2. Ist-Felder (schreibt immer), 3. Abweichungen des Plans
-            imp = Importer(nbc, a.site, a.plan_uebernehmen, a.vlan_group)
+            imp = Importer(nbc, a.site, a.plan_uebernehmen, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz)
             print("NetBox %d.%d, Site %s - neue Objekte und leere Plan-Felder %s" % (
                 imp.ver[0], imp.ver[1], a.site, "(lege an)" if a.plan_uebernehmen else "(nur gezeigt, --plan-uebernehmen legt an)"))
             imp.run(plan)
@@ -708,14 +753,14 @@ def main(argv=None):
             if not imp.one("dcim/sites", slug=a.site):
                 print("Site %s fehlt in NetBox - erst der Start-Import (--schreiben) oder --plan-uebernehmen" % a.site)
                 return 0
-            ii = Importer(nbc, a.site, True, a.vlan_group)
+            ii = Importer(nbc, a.site, True, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz)
             print("Ist-Felder")
             print("%d Objekte mit neuem Ist" % ist_update(ii, ist))
             items = ab.abgleich(ab.plan_from_netbox(nbc, a.site, a.vlan_group), soll, ist)
             src = "v%s" % soll.get("v") if soll.get("v") else "work/"
             sys.stdout.write("\n" + ab.bericht(items, "Plan in NetBox <-> cfm %s (Abweichungen bleiben im Plan stehen)" % src))
             return 1 if any(x["art"] == "abweichung" for x in items) else 0
-        imp = Importer(nbc, a.site, a.schreiben, a.vlan_group)
+        imp = Importer(nbc, a.site, a.schreiben, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz)
         print("NetBox %d.%d, Site %s - %s" % (imp.ver[0], imp.ver[1], a.site,
                                                "schreibe" if a.schreiben else "Probelauf (nichts wird angelegt)"))
         imp.run(plan)

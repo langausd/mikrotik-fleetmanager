@@ -121,7 +121,7 @@ def plan_from_orm(site, vlan_group=None):  # pragma: no cover - braucht NetBox
         prefixes = list(Prefix.objects.filter(site=site))
     ips = []
     for p in prefixes:
-        ips.extend(IPAddress.objects.filter(address__net_host_contained=str(p.prefix)))
+        ips.extend(IPAddress.objects.filter(address__net_host_contained=str(p.prefix), vrf=p.vrf))  # DT2.6
     ct = ContentType.objects.get_for_model(Interface)
     ids = [i.pk for i in interfaces]
     ips.extend(IPAddress.objects.filter(assigned_object_type=ct, assigned_object_id__in=ids))

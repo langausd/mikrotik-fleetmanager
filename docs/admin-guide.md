@@ -355,8 +355,8 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
   `mlo` (`master` = nur die Master-SSID, `all`/`auto` = alle). RouterOS kann je Provisioning-Regel nur die
   Master-SSID (`multi-link-mode=master`) oder alle SSIDs der Regel (`all`) ins MLD nehmen; `$cfmCheck` meldet einen
   Fehler, wenn eine weitere SSID MLO ohne die Master-SSID hat, in einem anderen VLAN liegt oder auf einem Band nur
-  einige SSIDs MLO haben, und einen Hinweis, sobald MLO an ist. Nach dem Umschalten am CAPsMAN `cfm-reprov` (die
-  Radios der Wi-Fi-7-CAPs neu provisionieren, siehe unten). Für einen Test: erst nur die Master-SSID.
+  einige SSIDs MLO haben, und einen Hinweis, sobald MLO an ist. Nach dem Umschalten am CAPsMAN `cfm-reprov-alle` (alle
+  Radios neu provisionieren, 6.8; `cfm-reprov` sieht `multi-link-mode` nicht). Für einen Test: erst nur die Master-SSID.
 * Interface-Namen am CAPsMAN: `<Identity>-2g` bzw. `<Identity>-5g` (Provisioning `name-format`, DU2.1)
   statt `cap-wifiN`; neu vergeben erst beim nächsten Provisionieren eines Radios
   (`cfm-reprov`, siehe 6.8, oder `/interface/wifi/radio/provision [find where !local]` am CAPsMAN, alle
@@ -908,6 +908,11 @@ erkennt veraltete CAP-Radios und warnt (`CAP-Radio … veraltet`, im Probelauf a
 einer ruhigen Zeit am CAPsMAN `/system/script/run cfm-reprov`. Das Skript provisioniert die betroffenen
 APs nacheinander (je etwa 3 s ohne WLAN, 30 s Abstand) und setzt danach gleich den Schaltzustand durch:
 Neu provisionierte feste Interfaces entstehen eingeschaltet, auch die einer ausgeschalteten SSID.
+
+**Alle neu provisionieren (DW4.3.1):** Manches sieht die Prüfung nicht, vor allem das Umschalten von MLO
+(`multi-link-mode` der Regeln; `cfm-reprov` meldet dann „keine veralteten CAPs“). Dafür
+`/system/script/run cfm-reprov-alle`: alle CAPs, die gerade am CAPsMAN hängen, nacheinander wie oben, mit
+`capsmanRadios` zuletzt auch die eigenen Radios. Im Log `cfm: reprov-alle: <n> CAPs … neu provisioniert`.
 
 In HA: **Anleitung [home-assistant.md](home-assistant.md)**, ein `command_line`-Schalter mit dem
 Hilfsskript `tools/home-assistant/cfm_ssid.py` (nur Python-Standardbibliothek). Es startet die

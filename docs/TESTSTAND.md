@@ -195,6 +195,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   2026-11-28 (Fix „PPSK-Passphrase vor dem Release“, CHR-Image 7.25.1): `e2e.sh fresh` bis vor 14b (`E2E_BIS`)
   **320 von 320**, darunter die neue Prüfung „neuer PPSK-Eintrag fordert den Secret-Push an“. Kein voller Lauf
   (Änderung nur im PPSK-Teil der Rolle `capsman`/`ap`).
+  2026-11-29 (`cfm-reprov-alle`, DW4.3.1, CHR-Image 7.25.1): `e2e.sh fresh` **599 von 599**, darunter Skript
+  angelegt (ohne `capsmanRadios` ohne eigene Radios) und Lauf mit 0 CAPs; an CAPs mit echten Radios offen
+  (MLO-Test am zweiten Standort).
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

@@ -136,7 +136,7 @@
       }
       :if ([:len $on] > 0 and [:len $off] > 0) do={ :set ($err->[:len $err]) ("wifi.rsc: MLO auf Band " . $b . " nur an" . $on . ", nicht an" . $off . " - RouterOS nimmt je Regel nur die Master-SSID oder alle (DW2.3.1)") }
     }
-    :set ($note->[:len $note]) ("wifi.rsc: MLO an der Master-SSID " . $mmk . " - FT am MLD erst ab RouterOS 7.25 (vorher mieden FT-Clients die Wi-Fi-7-APs); nach dem Umschalten am CAPsMAN cfm-reprov")
+    :set ($note->[:len $note]) ("wifi.rsc: MLO an der Master-SSID " . $mmk . " - FT am MLD erst ab RouterOS 7.25 (vorher mieden FT-Clients die Wi-Fi-7-APs); nach dem Umschalten am CAPsMAN cfm-reprov-alle (cfm-reprov sieht multi-link-mode nicht)")
   }
   # PPSK (Multi-Passphrase, DW2.2): nur WPA2-PSK, VLAN vorhanden und auf den AP-Uplinks (trunk-ap)
   :local apTag [:tostr ($cfmProfiles->"trunk-ap"->"tag")]

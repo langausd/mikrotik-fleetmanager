@@ -821,6 +821,10 @@ expect 1 '[:typeof [:find [:tostr [/system/script/get [find name="cfm-ssid-check
 expect 1 '[:typeof [:find [:tostr [/system/script/get [find name="cfm-reprov"] source]] ":local aps ({})"]] = "num"' "cm1: cfm-reprov ohne veraltete CAPs"
 r 1 '/system/script/run cfm-reprov' >/dev/null
 expect 1 '[:len [/log/find where message="cfm: reprov: keine veralteten CAPs"]] > 0' "cfm-reprov läuft und meldet: nichts zu tun"
+# DW4.3.1: cfm-reprov-alle (alle CAPs, ohne capsmanRadios keine eigenen Radios)
+expect 1 '[:typeof [:find [:tostr [/system/script/get [find name="cfm-reprov-alle"] source]] "alle=\"yes\" own=\"no\""]] = "num"' "cm1: cfm-reprov-alle angelegt (own=no ohne capsmanRadios)"
+r 1 '/system/script/run cfm-reprov-alle' >/dev/null
+expect 1 '[:len [/log/find where message="cfm: reprov-alle: 0 CAPs neu provisioniert"]] > 0' "cfm-reprov-alle läuft (CHR: 0 CAPs)"
 r 1 ':global cfmSsidguest; :put ("S=" . $cfmSsidguest)' | grep -q "S=off" && ok "Zustand für die Konsole: cfmSsidguest=off" || bad "cfmSsidguest: $(r 1 ':global cfmSsidguest; :put $cfmSsidguest' | tail -1)"
 s0=$(r 1 "$sig" | tail -1)
 r 1 '/system/script/run cfm-ssid-guest-on' >/dev/null

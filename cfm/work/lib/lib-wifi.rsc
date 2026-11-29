@@ -622,6 +622,13 @@
   # wieder aus: cfm-Regeln kurz abschalten und neu provisionieren -> Radios unkonfiguriert (Doku).
   :global cfmHost
   :local lr ([:tostr ($cfmHost->"capsmanRadios")] = "yes")
+  # cfm-reprov-alle: alle CAPs und (mit capsmanRadios) die eigenen Radios - für Änderungen, die die Prüfung
+  # oben nicht sieht (multi-link-mode beim Umschalten von MLO), selten, vom Menschen gestartet
+  :local ow "no"
+  :if ($lr) do={ :set ow "yes" }
+  :local rpa ("# cfm (Rolle capsman): ALLE CAPs nacheinander neu provisionieren (~3 s ohne WLAN je AP), mit capsmanRadios\n# zuletzt die eigenen Radios; danach den Schaltzustand der SSIDs durchsetzen. Z.B. nach dem Umschalten von MLO.\n:local aps ({})\n")
+  :set rpa ($rpa . [$cfmBody "capsman.reprov"] . "\n\$reprov aps=\$aps alle=\"yes\" own=\"" . $ow . "\"\n")
+  $cfmEnsure m="/system/script" k="sys:reprov-alle" n=({"name"="cfm-reprov-alle"}) p=({"name"="cfm-reprov-alle";"source"=$rpa;"policy"="read,write,test"})
   :local sf ($cfmDir . "/wifi-local.txt")
   :local old ""
   :onerror e in={ :set old [/file/get $sf contents] } do={}

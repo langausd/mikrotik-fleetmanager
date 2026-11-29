@@ -18,6 +18,7 @@
 #            "auto" | "all" | "master" (nur die Master-SSID). Je SSID (DW2.3.1) besser im ssids-Eintrag:
 #            "main"={...;"mlo"="enabled"} - nur die Master-SSID oder alle SSIDs einer Regel, nur im VLAN der
 #            Master-SSID (ein mld-datapath je CAP), $cfmCheck prüft das. FT am MLD erst ab RouterOS 7.25.
+#            Nach dem Umschalten am CAPsMAN /system/script/run cfm-reprov-alle (~3 s ohne WLAN je AP).
 #  reselect  Uhrzeit der nächtlichen Kanal-Neuwahl (reselect-time), leer = nur beim Start
 #  ppsk      mehrere Passphrasen mit eigenem VLAN je SSID (RouterOS ≥ 7.17, nur WPA2-PSK,
 #            VLAN nur mit wifi-qcom). Beispiel für die IoT-SSID:

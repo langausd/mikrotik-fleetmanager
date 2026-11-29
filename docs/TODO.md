@@ -286,7 +286,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     Läufe: [TESTSTAND.md](TESTSTAND.md)): **FT für MLD-Geräte** („wifi - add fast transition support for MLD
     devices“): DW2.3 hat MLO abgeschaltet, weil der hAP be³ als MLD kein FT anbot. Mit einem Client prüfen, ob
     MLO mit FT jetzt geht – seit DW2.3.1 je SSID (`"mlo"="enabled"` nur an der Master-SSID); geplant: direkt
-    hintereinander ohne und mit MLO, im Haus und an den Messpunkten am Rand (Dauermessung). Danach ggf. MLO für
+    hintereinander ohne und mit MLO, im Haus und an den Messpunkten am Rand (Dauermessung). Nach dem Umschalten
+    `cfm-reprov-alle` (DW4.3.1; `cfm-reprov` sieht `multi-link-mode` nicht). Danach ggf. MLO für
     weitere SSIDs oder lokal (32).
 49. **RouterOS 7.26beta1 (Kanal development, 2026-10-01)** – `e2e.sh` im Labor grün ([TESTSTAND.md](TESTSTAND.md)).
     Punkte aus dem Changelog, die cfm berühren können:

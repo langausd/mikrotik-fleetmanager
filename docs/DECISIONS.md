@@ -2024,6 +2024,25 @@ AP, der nach jedem Neuprovisionieren und im Fallback wartet.
 
 **Begründung:** Neuprovisionieren bei vorhandenen festen Interfaces (offene Frage aus DW4.2/TODO 58, Hardware 2026-10-26): RouterOS löscht sie und legt sie neu an – gleiche Namen, neue Nummern, keine Reste, Konfigurationen nach den aktuellen Regeln. Sie entstehen eingeschaltet, eine ausgeschaltete SSID sendet also bis zum nächsten `cfm-ssid-check` (bis zu 10 min); deshalb startet das Skript ihn gleich. Slaves werden nach Namen verglichen, also in der Folge aus `slave-configurations` (bis 9 Slaves je Radio). Die Liste im Skript stammt vom letzten Apply; ein zweiter Lauf provisioniert dieselben APs noch einmal. Labor (CHR ohne Radios): `e2e.sh` Schritt 14 (Skript mit leerer Liste); Erkennung auf Hardware mit echten und verfälschten Regeln geprüft.
 
+#### <a id="dw4.3.1"></a>DW4.3.1 · Alle Radios neu provisionieren (`cfm-reprov-alle`)
+
+*2026-11-29 · Nutzer, Vorbereitung MLO-Test am zweiten Standort*
+
+**Frage:** Die Prüfung aus DW4.3 vergleicht nur die Konfigurationen der Interfaces. Eine geänderte `multi-link-mode`
+(MLO an/aus) sieht sie nicht; `cfm-reprov` meldet dann „keine veralteten CAPs“, die Wi-Fi-7-CAPs bleiben ohne MLD.
+
+**Optionen (gewählt fett):** Prüfung um `multi-link-mode`/MLD erweitern · **zweites Skript, das alles neu
+provisioniert** · nur Doku (Befehl von Hand)
+
+**Entscheidung:** Der Apply schreibt neben `cfm-reprov` das Skript `cfm-reprov-alle` (gleicher Rumpf
+`capsman.reprov`): alle CAPs, die gerade Radios am CAPsMAN haben, nacheinander, mit `capsmanRadios` zuletzt die
+eigenen Radios, jeweils danach `cfm-ssid-check`. `$cfmCheck` nennt es im MLO-Hinweis.
+
+**Begründung:** MLO schaltet man selten um; eigene Erkennung dafür wäre Code für einen Sonderfall (Nutzer). Ein
+„force“ deckt auch andere Änderungen ab, die die Prüfung nicht sieht. Die eigenen Radios nur mit `capsmanRadios`,
+sonst schalteten die Regeln ohne `identity-regexp` sie als AP ein. Labor: `e2e.sh` Schritt 14 (CHR ohne Radios:
+Skript läuft, 0 CAPs).
+
 ## <a id="du"></a>DU · Überwachung
 
 ### <a id="du1"></a>DU1 · Anzeige am Manager

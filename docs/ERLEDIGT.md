@@ -10,6 +10,10 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 
 ## Verlauf
 
+* **Am 2026-11-29:** `cfm-reprov-alle` (DW4.3.1): provisioniert alle CAPs und mit `capsmanRadios` die eigenen
+  Radios neu – für Änderungen, die die Prüfung auf veraltete Interfaces nicht sieht (`multi-link-mode` beim
+  Umschalten von MLO, Befund bei der Vorbereitung des MLO-Tests); Labor `e2e.sh` 599/599. Admin-Guide 8.21: Überblick
+  und Einführung der NetBox-Anbindung Schritt für Schritt.
 * **Am 2026-11-28 (spät):** NetBox-Start-Import am zweiten Standort gegen die echte NetBox (TODO 55): gemeinsam
   genutzte Netze in einer VRF (DT2.6, `netbox-import.py --vrf/--vrf-netz`, Abgleich liest Adressen je VRF), Geräte
   außerhalb von cfm und Ports ohne Ethernet-Typ nur Hinweis bzw. ausgenommen (DT2.7); Abgleich danach 0 Abweichungen.

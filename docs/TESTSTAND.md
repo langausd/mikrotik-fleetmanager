@@ -200,8 +200,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (MLO-Test am zweiten Standort).
   2026-11-29 abends (DW3.11, `be` je AP): `$cfmCheck`-Prüfungen grün; Kanal und Regel `…-be` mit den Site-Daten
   eines Standorts im Probe-Labor gerendert (nur die be³ auf 5/6 GHz `…-be`, sonst ax), RouterOS nimmt `2/5/6ghz-be`
-  auf CHR an. Der Gesamttest lief mit einer falsch formulierten Prüfung (`identity-regexp=""` trifft eine nicht
-  gesetzte Eigenschaft nicht; korrigiert zu `!identity-regexp`).
+  auf CHR an. `e2e.sh fresh` **600 von 601** – rot nur die falsch formulierte Prüfung (`identity-regexp=""` trifft
+  eine nicht gesetzte Eigenschaft nicht; korrigiert zu `!identity-regexp`).
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware
@@ -330,6 +330,13 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Vorschläge, weil es selbst für die SSID „BTM option changed“ eingestellt hatte (Connectivity Labs, „Enhanced Wi-Fi
   compatibility“). Schalter aus: Steering-Kick auf 6 GHz, auf 5 GHz `all 3 transition requests sent` und Wechsel per FT
   nach 1 s (Admin-Guide 8.16).
+* **Wi-Fi 7 (be) je AP und `cfm-reprov-alle`** (DW3.11, DW4.3.1) – 2026-11-29 am zweiten Standort (hAP be³ als
+  CAPsMAN mit eigenen Radios und als CAP, 7.25.2): `"be"="5,6"` an beiden – 5 und 6 GHz senden be (CAPs übernehmen
+  die geänderten Kanal-Objekte live), 2,4 GHz bleibt ax. Handy mit Wi-Fi 7 per FT ax↔be in beide Richtungen, je
+  höchstens ein verlorener Ping (1/s); an 6 GHz be rx 1,9–2,4 Gbit/s. Ältere Clients (2,4 GHz n, WPA2) unberührt.
+  `cfm-reprov-alle`: vier CAPs je ~30 s nacheinander, danach die eigenen Radios. **MLO** (`multi-link-mode=master`)
+  am selben Tag abgebrochen: Die eigenen Radios des CAPsMAN hingen danach am statischen, abgeschalteten Werks-MLD
+  und blieben aus (~3 min, Rückweg per Release) – TODO 48.
 * **NetBox-Start-Import und Abgleich** (DT2.3–DT2.7, TODO 55) – gegen eine echte NetBox 4.6: 2026-11-25 am ersten
   Standort (44 angelegt, 38 ergänzt), 2026-11-28 am zweiten (12 Geräte, 140 Interfaces, 8 Kabel, 138 Adressen: 236
   angelegt, 88 ergänzt, zweiter Lauf 0). Gerätetypen vorher aus der Device-Type-Library, der hAP be³ Media als

@@ -288,7 +288,13 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     MLO mit FT jetzt geht – seit DW2.3.1 je SSID (`"mlo"="enabled"` nur an der Master-SSID); geplant: direkt
     hintereinander ohne und mit MLO, im Haus und an den Messpunkten am Rand (Dauermessung). Nach dem Umschalten
     `cfm-reprov-alle` (DW4.3.1; `cfm-reprov` sieht `multi-link-mode` nicht). Echtes MLO braucht `be` an den
-    Wi-Fi-7-APs (DW3.11, 2026-11-29: bis dahin sendeten die be³ nur ax). Danach ggf. MLO für
+    Wi-Fi-7-APs (DW3.11, 2026-11-29: bis dahin sendeten die be³ nur ax). *Hardware 2026-11-29 (zweiter Standort,
+    7.25.2):* be an den be³ läuft, FT ax↔be beidseitig. MLO abgebrochen: Mit `multi-link-mode=master` legt der
+    CAPsMAN seine eigenen Radios an das statische, abgeschaltete Werks-MLD `mld1`, sie bleiben aus (kein
+    `mld-datapath` für eigene Radios; der Apply löst `mld-interface` nur ohne MLO). **Ziel (Nutzer): MLO an allen
+    MLO-fähigen APs, auch an den eigenen Radios des CAPsMAN.** Offen: wie das MLD der eigenen Radios eingeschaltet
+    und in die Bridge (VLAN der Master-SSID) kommt – erst von Hand am CAPsMAN erproben; MLO am CAP (mit
+    `mld-datapath`) seit 7.25 noch ungetestet. Danach ggf. MLO für
     weitere SSIDs oder lokal (32).
 49. **RouterOS 7.26beta1 (Kanal development, 2026-10-01)** – `e2e.sh` im Labor grün ([TESTSTAND.md](TESTSTAND.md)).
     Punkte aus dem Changelog, die cfm berühren können:

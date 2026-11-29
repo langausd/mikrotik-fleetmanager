@@ -2010,7 +2010,9 @@ Regeln bleiben beim Band aus `channels`.
 be dort behandelt; gleiche Form wie `bands` bei den SSIDs. `supported-bands=…-be` macht den Eintrag fehlertolerant:
 Ein AP ohne be-Radio passt nicht und nimmt die generische Regel (ax). Automatisch verworfen: hinge davon ab, ob der
 AP beim Apply verbunden ist, und ließe sich je Band nicht abschalten. Labor: `e2e.sh` (Kanal und Regel be, generisch
-ax; `$cfmCheck`), RouterOS nimmt `2ghz-be`/`5ghz-be`/`6ghz-be` auch auf CHR an.
+ax; `$cfmCheck`), RouterOS nimmt `2ghz-be`/`5ghz-be`/`6ghz-be` auch auf CHR an. Hardware 2026-11-29 (hAP be³ als CAPsMAN und CAP,
+7.25.2): be auf 5/6 GHz, FT zwischen ax- und be-APs in beide Richtungen; MLO an den eigenen Radios des CAPsMAN geht so
+noch nicht (TODO 48).
 
 #### <a id="dw4.1"></a>DW4.1 · Gast-SSID per Home Assistant schalten
 
@@ -2063,7 +2065,7 @@ eigenen Radios, jeweils danach `cfm-ssid-check`. `$cfmCheck` nennt es im MLO-Hin
 **Begründung:** MLO schaltet man selten um; eigene Erkennung dafür wäre Code für einen Sonderfall (Nutzer). Ein
 „force“ deckt auch andere Änderungen ab, die die Prüfung nicht sieht. Die eigenen Radios nur mit `capsmanRadios`,
 sonst schalteten die Regeln ohne `identity-regexp` sie als AP ein. Labor: `e2e.sh` Schritt 14 (CHR ohne Radios:
-Skript läuft, 0 CAPs).
+Skript läuft, 0 CAPs). Hardware 2026-11-29: vier CAPs nacheinander (~30 s Abstand), danach die eigenen Radios.
 
 ## <a id="du"></a>DU · Überwachung
 

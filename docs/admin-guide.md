@@ -336,8 +336,8 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
   Fallback und wartet nur beim Start, ap2 bleibt ganz ohne DFS. Der Wert gilt auch für Pins und Listen aus `radios`
   (Kanal-Objekt `cfm-5g-<AP>`). `$cfmCheck`: Fehler bei einem Pin, den `dfs` ausschließt (in einer Liste Warnung:
   RouterOS lässt den Kanal aus), Warnung bei `10min-cac` an APs mit Fallback (Rolle `ap`: bis zu 10 min kein 5 GHz
-  nach jedem Neuprovisionieren und im Fallback). Das frühere `skipDfs` lehnt `$cfmCheck` mit der Übersetzung ab:
-  `skipDfs` `10min-cac` → `dfs` `1min-cac`, `all` → `no-cac`, `disabled` → `10min-cac`.
+  nach jedem Neuprovisionieren und im Fallback). Das frühere `skipDfs` gibt es nicht mehr (cfm ignoriert den
+  Schlüssel): `10min-cac` → `dfs` `1min-cac`, `all` → `no-cac`, `disabled` → `10min-cac`.
 * **5-GHz-Pool bewusst wählen** (TODO 87): Mit `country=Germany` sendet ein Radio auf 5745–5825 MHz nur mit
   14 dBm, auf 5180–5240 mit 23 dBm und im DFS-Bereich 5470–5725 bis 30 dBm EIRP (Pegelmessung 2026-11-16: −70 → −51 dBm
   am Nachbar-AP nach dem Wechsel von 5745 auf DFS). Aus einem gemischten Pool nahm RouterOS zweimal den oberen Bereich.
@@ -632,11 +632,10 @@ Die Rolle `base` gleicht auf **jedem** Gerät die Keys jedes Users ab, für den 
   dort vergleicht `base` näherungsweise über den Kommentar (`Admin-SSH-Keys alice: 1 neu,
   0 entfernt`).
 
-Die frühere gemeinsame Datei `authorized_keys` für alle User (DS3.2) gilt nicht mehr: `$cfmCheck`
-lehnt sie ab, `tools/upload-seed.sh` lädt sie nicht hoch. Umstellen: Keys je Person nach
-`authorized_keys.<user>` verschieben, hochladen, die alte Datei auf dem Manager löschen
-(`/file/remove cfm/work/authorized_keys`), dann `$cfmRelease`. Die Keys, die schon auf den Geräten
-sind, bleiben dabei stehen (gleicher Fingerprint).
+Die frühere gemeinsame Datei `authorized_keys` für alle User (DS3.2) gilt nicht mehr; `tools/upload-seed.sh`
+lädt sie nicht hoch, der Manager liest sie nicht. Umstellen: Keys je Person nach `authorized_keys.<user>`
+verschieben, hochladen, die alte Datei auf dem Manager löschen (`/file/remove cfm/work/authorized_keys`), dann
+`$cfmRelease`. Die Keys, die schon auf den Geräten sind, bleiben dabei stehen (gleicher Fingerprint).
 
 Das ist eine **Zusatzoption**, kein Ersatz für das Passwort: `$cfmSecret key=user.<name> value=…`
 gilt unabhängig davon weiter. Aber: Hat ein User einen Key, lehnt RouterOS **SSH**-Anmeldungen
@@ -2851,7 +2850,6 @@ sowie die Freischaltungen `dnsui:tmp:<Ablauf> <IP>` und `dnsui:perm <IP> <Datum>
 | `cfm-mgr: aus work/lib/ (weicht vom installierten Stand ab): …` | nach einem Framework-Upload: neuer Manager-Code in `work/`, noch nicht releast (DM1.4) | normal; mit dem nächsten Release sind beide gleich. Bleibt die Zeile nach dem Apply auf dem Manager, wurde `work/lib/` danach geändert |
 | `cfm-mgr: Rollback von vN auf diesem Manager - es gilt der installierte Code` bzw. Warnung beim Release | der letzte Apply auf dem Manager selbst scheiterte oder der Watchdog rollte zurück (DM1.4) | Ursache im Log des Managers suchen (`cfm: Apply vN fehlgeschlagen` bzw. `Watchdog`), beheben, releasen – das Flag geht weg, sobald eine neuere Version durchläuft (oder `$cfmPush host=<manager> force=yes`) |
 | cfm-Editor „WLAN-Schild“: „Vault: cfm:psk.<key> fehlt“, Druck gesperrt | Passphrase nicht im Vault dieses Managers | `$cfmSecret key=psk.<key> value=…` (bzw. `ppsk.<key>.<name>`), Schild neu öffnen |
-| Prüfung: „authorized_keys: die gemeinsame Datei gilt nicht mehr (DS3.3)“ | alte Key-Datei für alle User in `work/` | Keys je Person nach `authorized_keys.<user>`, hochladen, `/file/remove cfm/work/authorized_keys` |
 | Log `cfm: authorized_keys.<user>: Key N nicht angelegt …`, danach „vorhandene Keys bleiben stehen“ | Zeile ist kein Key, den RouterOS annimmt (nur rsa, ed25519, ed25519-sk) | Zeile korrigieren, releasen; bis dahin entfernt cfm für diesen User keine Keys |
 | Warnung „Paket wifi-qcom-ac“ (Log des AP bzw. `$cfmCheck`) | AP mit altem Treiber übernimmt das VLAN einer SSID nicht vom CAPsMAN (TODO 23) | Gerät nicht als `ap` unter cfm betreiben |
 | Secret-Push: „Identitätsprüfung fehlgeschlagen“ (Log: „Identitaetspruefung …“) | Geräteschlüssel passt nicht, oder ein anderes Gerät antwortet unter der IP | Gerät prüfen; nach einem Reset `$cfmEnroll … rekey=yes` |

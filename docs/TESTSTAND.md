@@ -207,6 +207,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `tools/lower-names.sh` umbenannt, `del` mit MAC, Warnung ohne REST-Passwort), Onboarding 14/15/18, `e2e-vrrp.sh`
   184, `e2e-mlag.sh` 72. `lower-names.sh` zusätzlich gegen ein CHR mit Zusammenführen und Konflikt; MLO-Schutz und
   Kleinschreibung mit den Site-Daten eines Standorts im Probe-Labor.
+  2026-11-30 (`$cfmPlan` nach `mgr-show.rsc`, Übergangsprüfungen `authorized_keys`/`skipDfs` entfernt): `e2e.sh fresh`
+  **608/608** mit 7.25.1 und mit 7.25.2 (ein erster Lauf mit 7.25.2 hatte 7 Fehler im Block cm2 als AP – der Agent
+  meldete `ok` mit einem älteren Stand; in beiden Wiederholungen grün, kein Zusammenhang mit der Änderung).
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

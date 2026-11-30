@@ -5,9 +5,9 @@
 # work/lib/, das davon abweicht oder neu ist ($cfmMgrFromWork, DM1.4; nicht nach einem Rollback auf dem Manager).
 #   mgr-core     Hilfsfunktionen, Daten, Release/Ringe, Archiv, Push, Status, Audit
 #   mgr-vault    Vault, Secrets und Secret-Push, Identitätsprüfung, Geräteschlüssel ($cfmRekey)
-#   mgr-check    inhaltliche Prüfung von work/ ($cfmCheck), Probelauf ($cfmPlan)
+#   mgr-check    inhaltliche Prüfung von work/ ($cfmCheck)
 #   mgr-checkw   WLAN-Teil der Prüfung ($cfmCheckWifi, lädt $cfmCheck aus demselben Stand nach)
-#   mgr-show     effektive Konfiguration ($cfmShow) und Unterschiede zweier Stände ($cfmDiff)
+#   mgr-show     effektive Konfiguration ($cfmShow), Probelauf ($cfmPlan), Unterschiede zweier Stände ($cfmDiff)
 #   mgr-enroll   Geräte aufnehmen, Bootstrap-Datei, Manager-Schlüssel verteilen
 #   mgr-onboard  Onboarding per Push in die Werks-Config
 #   mgr-ros      RouterOS-Pakete und -Updates ($cfmUpgrade)

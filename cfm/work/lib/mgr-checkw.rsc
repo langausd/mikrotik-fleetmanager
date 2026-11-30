@@ -214,16 +214,9 @@
     :if ($noff > 0 and $noff >= [:len ($cfmWifi->"channels")]) do={ :set ($warn->[:len $warn]) ("wifi.rsc: radios " . $apn . ": alle Bänder off - der AP sendet nichts") }
   }
   # DFS (DW3.10): dfs = höchste erlaubte CAC (no-cac | 1min-cac | 10min-cac), unter channels nur bei 5 GHz, je AP als
-  # eigene Map ohne Band. skipDfs gibt es nicht mehr (Breaking Change 2026-11-21) - Übersetzung in der Meldung
+  # eigene Map ohne Band
   :local dfsV ({"no-cac"=1;"1min-cac"=1;"10min-cac"=1})
   :foreach bb,c in=($cfmWifi->"channels") do={
-    :local sk [:tostr ($c->"skipDfs")]
-    :if ([:len $sk] > 0) do={
-      :local nv "10min-cac"
-      :if ($sk = "all") do={ :set nv "no-cac" }
-      :if ($sk = "10min-cac") do={ :set nv "1min-cac" }
-      :set ($err->[:len $err]) ("wifi.rsc: channels " . $bb . ": skipDfs gibt es nicht mehr - \"skipDfs\"=\"" . $sk . "\" heißt jetzt \"dfs\"=\"" . $nv . "\" (höchste erlaubte CAC, DW3.10)")
-    }
     :local dv [:tostr ($c->"dfs")]
     :if ([:len $dv] > 0) do={
       :if ($bb != "5") do={ :set ($err->[:len $err]) ("wifi.rsc: channels " . $bb . ": dfs nur bei 5 GHz") }

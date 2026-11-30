@@ -1,9 +1,11 @@
 # ============================================================
-# cfm lib/mgr-show.rsc – Manager: effektive Konfiguration und Unterschiede (TODO 12, DU1.2)
+# cfm lib/mgr-show.rsc – Manager: effektive Konfiguration, Probelauf und Unterschiede (TODO 12, DU1.2)
 #   $cfmShow host=<n> [ver=<N>] [objects=yes]
 #     ohne objects: zusammengeführte Daten des Geräts aus work/ (ver=N: aus Release N) - Inventar,
 #     Rollen, Hostfile, Ports mit aufgelösten Profilen, VLANs auf dem Gerät, WLAN-Anteil, Leases
 #     objects=yes: Soll-Objekte per Probelauf auf dem Gerät (wie $cfmPlan: Stand work/, ohne post.rsc)
+#   $cfmPlan host=<n> [from=<verz>] [role=<rollen>]
+#     Probelauf: das Gerät zeigt, was ein Release von work/ ändern würde (DG3.4; aus mgr-check.rsc, 2026-11-30)
 #   $cfmDiff [ver=<A>] [to=<B>|work]
 #     Dateien, die sich zwischen zwei Ständen unterscheiden (Standard: letztes Release -> work/, also
 #     "was ändert das nächste Release"), betroffene Geräte, für Datendateien die geänderten Zeilen
@@ -367,4 +369,91 @@
     }
   }
   :return true
+}
+
+# ---------- Probelauf (DG3.4) ----------
+# Schnappschuss von work/ nach plan/, signiertes Plan-Manifest für den Host; das Gerät führt
+# die Rollen im Trockenlauf aus (cfmDry, *.post.rsc übersprungen) und schreibt die Änderungen
+# nach cfm/out/plan.txt. Gestartet per :execute (ssh-exec bricht lange Befehle ab), das
+# Ergebnis holt der Manager per SFTP ab und erkennt es an einer Kennung (id).
+# from=<verzeichnis>: Schnappschuss aus <mgrPath>/<verzeichnis>/ statt work/ (ein vollständiger
+# Stand wie work/, z.B. das Zielbild eines Umbaus), role=<rollen>: statt der Rollen aus dem Inventar.
+# Beides wirkt nur auf diesen Probelauf; work/ und das Inventar bleiben unberührt.
+:global cfmPlan do={
+  :global cfmLower
+  :global cfmMB; :global cfmInvLoad; :global cfmWrite; :global cfmExec; :global cfmManifests
+  :global cfmCheck; :global cfmParseWork; :global cfmFileEx; :global cfmHostName
+  :if ([:len $host] = 0) do={ :error "Aufruf: \$cfmPlan host=<name> [from=<verzeichnis>] [role=<rollen>]" }
+  :local hn [$cfmHostName $host]; :local host $hn
+  :local d ([$cfmInvLoad]->$host)
+  :if ([:typeof $d] != "array") do={ :error ("unbekannter Host " . $host) }
+  :local b [$cfmMB]
+  :local src "work"
+  :if ([:len $from] > 0) do={
+    :if (!($from ~ "^[A-Za-z0-9_-]+\$") or $from ~ "^(work|plan|archive|live|meta|state|pkg|out|dl)\$") do={ :error ("from=" . $from . ": nur ein eigenes Verzeichnis unter " . $b . "/ (Buchstaben, Ziffern, - und _)") }
+    :if (![$cfmFileEx ($b . "/" . $from . "/lib/mgr-core.rsc")] or ![$cfmFileEx ($b . "/" . $from . "/global.rsc")]) do={ :error ($b . "/" . $from . "/ ist kein vollständiger Stand (lib/mgr-core.rsc, global.rsc fehlen)") }
+    :set src $from
+  }
+  :if ([:len $role] > 0 and !($role ~ "^[a-z-]+(,[a-z-]+)*\$")) do={ :error ("role=" . $role . ": Rollen kommagetrennt, z.B. switch,router") }
+  :if ($src != "work" or [:len $role] > 0) do={
+    :local rr [:tostr ($d->"role")]
+    :if ([:len $role] > 0) do={ :set rr $role }
+    :put ("Probelauf aus " . $b . "/" . $src . "/, Rollen " . $rr . " (work/ und Inventar bleiben unberührt)")
+  }
+  :local bad [$cfmParseWork dir=$src]
+  :if ([:len $bad] > 0) do={ :error ("Probelauf abgebrochen:" . $bad) }
+  :local ck [$cfmCheck dir=$src quiet=yes]
+  :foreach e in=($ck->"err") do={ :put ("Fehler (ein Release würde abbrechen): " . $e) }
+  :foreach w in=($ck->"warn") do={ :put ("Warnung: " . $w) }
+  # Schnappschuss work/ (bzw. from=) -> plan/
+  :foreach f in=[/file/find where name~("^" . $b . "/plan/") and type!="directory"] do={ /file/remove $f }
+  :local idx ({})
+  :foreach f in=[/file/find where name~("^" . $b . "/" . $src . "/") and type!="directory"] do={
+    :local n [/file/get $f name]
+    :local rel [:pick $n ([:len $b] + [:len $src] + 2) [:len $n]]
+    :local c [/file/get $f contents]
+    $cfmWrite ($b . "/plan/" . $rel) $c
+    :set ($idx->$rel) [:convert $c transform=sha512 to=hex]
+  }
+  $cfmWrite ($b . "/plan/index.dat") [:serialize to=json ({"v"=0;"msg"="plan";"files"=$idx})]
+  :if ([$cfmManifests plan=$host role=$role] = 0) do={ :error ("kein Plan-Manifest für " . $host . " (Geräteschlüssel oder Pflichtdateien fehlen, siehe Log)") }
+  :local id [:rndstr length=12 from="0123456789abcdef"]
+  # show=yes: alle Soll-Objekte statt der Änderungen ($cfmShow objects=yes, DU1.2)
+  :local sh ""
+  :if ($show = "yes") do={ :set sh ";\\\"show\\\"=\\\"yes\\\"" }
+  :local c (":execute \":global cfmArg {\\\"mode\\\"=\\\"plan\\\";\\\"id\\\"=\\\"" . $id . "\\\"" . $sh . "}; /system script run cfm-agent\"")
+  :local r [$cfmExec ip=($d->"ip") cmd=$c]
+  :if (($r->"exit-code") != 0) do={ :error ("Gerät nicht erreichbar: " . ($r->"output")) }
+  :put ("Probelauf auf " . $host . " läuft ...")
+  :local lf ($b . "/state/" . [$cfmLower $host] . "/plan.txt")
+  :local got false
+  :local i 0
+  :while (!$got and $i < 60) do={
+    :delay 3s
+    :set i ($i + 1)
+    :foreach p in={"cfm/out";"flash/cfm/out"} do={
+      :if (!$got) do={
+        :onerror e in={
+          /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $p . "/plan.txt") user="cfm" dst-path=$lf as-value
+          :if ([:pick [/file/get [find where name=$lf] contents] 0 17] = ("# id=" . $id)) do={ :set got true }
+        } do={}
+      }
+    }
+  }
+  :if (!$got) do={
+    # Grund aus dem Log des Geräts: Ein Agent vor TODO 6 scheitert an Plänen über ~60 KB ("contents too long")
+    :local le ""
+    :onerror e in={
+      :local r2 [$cfmExec ip=($d->"ip") cmd=(":local l [/log/find where topics~\"error\" and message~\"^cfm: \"]; :if ([:len \$l] > 0) do={ :put [/log/get [:pick \$l ([:len \$l] - 1)] message] }")]
+      :set le [:tostr ($r2->"output")]
+      :while ([:len $le] > 0 and [:pick $le ([:len $le] - 1)] ~ "[\r\n]") do={ :set le [:pick $le 0 ([:len $le] - 1)] }
+    } do={}
+    :if ($le ~ "contents too long") do={ :error ("Bericht des Probelaufs größer als eine Datei fasst (~60 KB) - der Agent auf " . $host . " kürzt ihn erst nach dem nächsten Release (TODO 6); bis dahin kleinere Schritte planen") }
+    :if ([:len $le] > 0) do={ :error ("keine Antwort vom Probelauf - letzter cfm-Fehler im Log von " . $host . " (evtl. älter): " . [:pick $le 0 200]) }
+    :error "keine Antwort vom Probelauf (Agent beschäftigt?) - später erneut"
+  }
+  :local pc [/file/get [find where name=$lf] contents]
+  :global cfmPutLines; $cfmPutLines $pc
+  :if ($show = "yes" and [:typeof [:find $pc "# Soll-Objekte"]] = "nil") do={ :put ("Hinweis: Der Agent auf " . $host . " kennt die Objektliste noch nicht (erst nach dem nächsten Release) - oben steht der normale Plan") }
+  :return ""
 }

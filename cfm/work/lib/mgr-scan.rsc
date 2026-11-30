@@ -534,6 +534,7 @@
   :return true
 }
 :global cfmWifiScan do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmPad; :global cfmExec; :global cfmEnrolled
   :global cfmWrite; :global cfmCapsmen; :global cfmLoadData; :global cfmWifi; :global cfmScanW; :global cfmScanOv
   :global cfmOthCost; :global cfmOthSig; :global cfmOthOv; :global cfmOthNear; :global cfmHostName; :global cfmScanBlk
@@ -723,7 +724,7 @@
   :global cfmChLive
   :local live [$cfmChLive inv=$inv]
   :for i from=0 to=($na - 1) do={
-    :local st [$cfmJson ($b . "/state/" . ($aps->$i) . "/status.dat")]
+    :local st [$cfmJson ($b . "/state/" . [$cfmLower ($aps->$i)] . "/status.dat")]
     :local cq ""
     :foreach r in=($st->"radios") do={
       :local ch [:pick [:tostr ($r->1)] 1 99]

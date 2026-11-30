@@ -6,7 +6,8 @@
 #     dem DHCP-Pool, sonst darunter (ohne Gateway, dhcpGw, .251-.254 und vergebene Leases). Name, MAC oder IP schon
 #     vergeben -> Abbruch; dieselbe Lease (Name, VLAN und MAC gleich) noch einmal -> "vorhanden", nichts geändert.
 #     acme=yes: gibt den CNAME für acme-dns aus (Ziel aus global.rsc lease.acme), ändert dort nichts.
-#   $cfmLease del name=<n> [release=no]     Lease entfernen (gleiche Regeln für das Release)
+#   $cfmLease del name=<n> [mac=<MAC>] [release=no]  Lease entfernen (gleiche Regeln für das Release); mit mac nur,
+#                                           wenn die Lease diese MAC hat (Sweep gelöschter Gäste, TODO 102)
 #   $cfmLease list [vlan=<vid>]             Leases aus work/leases.rsc
 #   $cfmLeaseRun "<befehl> k=v …"           für das Skript cfm-lease (global.rsc lease): Argumente als Text aus
 #                                           $cfmLeaseArg (SSH oder REST /execute), nichts davon wird ausgeführt
@@ -187,6 +188,11 @@
 
   :if ($cmd = "del") do={
     :if ([:len $hasV] = 0) do={ :return [$fail ("Lease " . $nm . " gibt es nicht")] }
+    :if ([:len [:tostr $mac]] > 0) do={
+      # $cfmMacUp mit leerem Text liefe rückwärts (:for … to=-1)
+      :local lm [:tostr ($cur->$hasV->$nm->"mac")]
+      :if ([:len $lm] = 0 or [$cfmMacUp $lm] != [$cfmMacUp [:tostr $mac]]) do={ :return [$fail ("Lease " . $nm . " hat eine andere MAC - nicht entfernt")] }
+    }
     :local nc [$cfmLeaseCut $c vid=$hasV name=$nm]
     :if ([:len $nc] = 0) do={ :return [$fail ("Lease " . $nm . " steht nicht als eigene Zeile in leases.rsc - bitte im Editor löschen")] }
     :local chk [$cfmLeaseEval $nc]
@@ -368,6 +374,8 @@
     }
     :local r [:tostr ($lc->"rest")]
     :if ([:len $r] > 0 and $r != "yes" and $r != "no") do={ :set ($err->[:len $err]) "global.rsc: lease rest nur \"yes\" oder \"no\"" }
+    :global cfmVaultGet
+    :if ($r = "yes" and [:len [$cfmVaultGet "user.cfm-lease"]] = 0) do={ :set ($warn->[:len $warn]) "Vault: REST-Passwort des Lease-Users fehlt, \$cfmSecret key=user.cfm-lease value=... (dann \$cfmSecretPush)" }
     :if ($r = "yes" and [:len [:tostr ($cfmG->"services"->"www-ssl")]] = 0) do={ :set ($warn->[:len $warn]) "global.rsc: lease rest=yes ohne www-ssl in services - REST geht nur über https" }
     :local ok false
     :onerror e in={ :set ok ([:len [/file/get ($w . "/authorized_keys.cfm-lease") name]] > 0) } do={}

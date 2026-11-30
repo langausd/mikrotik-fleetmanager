@@ -213,13 +213,15 @@ def load_state(d):
     soll["hosts"] = {}
     ist = {}
     for n in soll.get("inv", {}):
-        h = _readjson(os.path.join(d, n, "netbox.json"))
+        # Ordner je Gerät klein (TODO 103); eine ältere lokale Kopie trägt noch die Schreibweise des Inventars
+        dn = n.lower() if os.path.isdir(os.path.join(d, n.lower())) or not os.path.isdir(os.path.join(d, n)) else n
+        h = _readjson(os.path.join(d, dn, "netbox.json"))
         if h is not None:
             soll["hosts"][n] = h
-        st = _readjson(os.path.join(d, n, "status.dat"))
+        st = _readjson(os.path.join(d, dn, "status.dat"))
         ex = None
         try:
-            with open(os.path.join(d, n, "export.rsc"), encoding="utf-8", errors="replace") as f:
+            with open(os.path.join(d, dn, "export.rsc"), encoding="utf-8", errors="replace") as f:
                 ex = parse_export(f.read())
         except OSError:
             pass
@@ -251,6 +253,7 @@ def fetch_state(dest, port, base, ver, out, key=None):
     soll = _readjson(os.path.join(out, "netbox.json")) or {}
     b = []
     for n in soll.get("inv", {}):
+        n = n.lower()  # state/<gerät>/ klein (TODO 103)
         os.makedirs(os.path.join(out, n), exist_ok=True)
         for f in ("netbox.json", "status.dat", "export.rsc"):
             b.append("-get %s/state/%s/%s %s/%s/%s" % (base, n, f, out, n, f))
@@ -586,7 +589,7 @@ def abgleich(plan, soll, ist, alle=False):
         if p["ip"] and s.get("ip") and p["ip"] != s.get("ip"):
             B.abw("Geräte", n, "MGMT-IP NetBox %s (primary IPv4), Inventar %s" % (p["ip"], s.get("ip")))
         if n in inv and n not in ist:
-            B.hinweis("Geräte", n, "kein Ist vom Gerät (state/%s fehlt - nicht aufgenommen oder nicht erreichbar)" % n)
+            B.hinweis("Geräte", n, "kein Ist vom Gerät (state/%s fehlt - nicht aufgenommen oder nicht erreichbar)" % n.lower())
 
     # --- Ports ---
     for n in sorted(set(pdev) & set(inv)):

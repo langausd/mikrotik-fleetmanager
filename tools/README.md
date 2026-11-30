@@ -12,6 +12,7 @@ Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vo
 |---|---|
 | [`upload-seed.sh`](#upload-seedsh) | Framework-Code (und beim ersten Mal die Site-Daten) auf den Manager laden |
 | [`pull-site.sh`](#pull-sitesh) | Site-Daten vom Manager als Sicherung ins lokale Overlay holen |
+| [`lower-names.sh`](#lower-namessh) | einmal: Dateinamen der Geräte auf dem Manager klein schreiben (TODO 103) |
 | [`new-site.py`](#new-sitepy) | eine neue Site (Overlay) aus den Beispieldaten anlegen |
 | [`rsc-check.py`](#rsc-checkpy) | RouterOS-Fallen in `.rsc`-Dateien finden, ohne Gerät |
 | [`feature-module.py`](#feature-modulepy) | welche Feature-Module eine Site braucht (nutzt `upload-seed.sh`) |
@@ -24,7 +25,7 @@ Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vo
 | [`netbox-abgleich.py`](#netbox-abgleichpy) | Planung in NetBox mit cfm (Soll) und den Geräten (Ist) abgleichen |
 | [`netbox-import.py`](#netbox-importpy) | Einmaliger Start-Import cfm → NetBox |
 | [`netbox-uebernahme.py`](#netbox-uebernahmepy) | Plan aus NetBox als Vorschlag (Diff) für die Site-Daten |
-| [`netbox/`](netbox/README.md) | NetBox Custom Script „cfm-Abgleich“: Abgleich aus NetBox heraus (eigene Anleitung) |
+| [`netbox/`](netbox/README.md) | NetBox Custom Scripts „cfm-Abgleich“ und „cfm-Ist“ (Ist-Felder als Job): aus NetBox heraus (eigene Anleitung) |
 | [`cfm-lease.sh`](#cfm-leasesh) | feste Lease von außen eintragen (SSH oder REST, DN1.3) |
 | [`pve/`](pve/README.md) | Proxmox-Gäste mit Tag `cfm` automatisch als Lease (Timer, Hook der Community Scripts) |
 | [`wg-client-setup.sh`](#wg-client-setupsh) | WireGuard-Zugang am Linux-Laptop einrichten |
@@ -107,9 +108,29 @@ tools/pull-site.sh admin@192.168.10.2 --overlay site              # holen
 * Eine lokale Datei, die anders war, bleibt als `datei~` liegen. `upload-seed.sh` lädt solche
   Dateien nie hoch, du kannst sie vergleichen und dann löschen.
 * Dateien, die es nur im Overlay gibt, nennt das Skript, löscht sie aber nicht.
+* Hostfiles mit Großbuchstaben im Overlay (`hosts/hAP-Flur.rsc`) benennt es klein um, wenn der Manager sie klein
+  führt (TODO 103); `upload-seed.sh` lädt sie ohnehin klein hoch.
 * `--port` (SSH) und `--base flash/cfm` wie bei `upload-seed.sh`.
 * Wann: nach Änderungen am Manager, vor einem Upload mit `--site` und regelmäßig als Sicherung.
   `site/` und `site-*/` sind von Git ausgenommen. Sichere sie selbst, z.B. in einem privaten Repo.
+
+## `lower-names.sh`
+
+Einmal beim Update eines Standorts auf das Framework vom 2026-11-30 (TODO 103, Admin-Guide 8.23): Der Manager sucht
+`state/<name>/`, `meta/keys/<name>.pem` und `work/hosts/<name>.rsc` nur noch klein. Das Skript benennt vorhandene
+Ordner und Dateien per SFTP um.
+
+```bash
+tools/lower-names.sh admin@192.168.10.2 --dry-run    # zeigen, was umbenannt würde
+tools/lower-names.sh admin@192.168.10.2              # Manager-Module neu laden, umbenennen, Rest prüfen
+```
+
+* Reihenfolge: `upload-seed.sh`, dieses Skript am Primary, `$cfmRelease`; danach am Backup-Manager, sobald er das
+  Release hat. Bis dahin meldet `$cfmCheck` einen Fehler und das Release bricht ab.
+* Ordner in beiden Schreibweisen führt es zusammen (der kleine gewinnt); zwei Dateien mit verschiedenem Inhalt
+  bleiben stehen und gelten als Konflikt (Exit-Code 1). `archive/` fasst es nicht an.
+* `--port`, `--base` wie bei `upload-seed.sh`, `--no-reload` ohne Neuladen der Module. SSH-Optionen in
+  `SSH_OPTS`, SFTP-Optionen in `SFTP_OPTS`.
 
 ## `new-site.py`
 

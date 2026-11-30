@@ -17,6 +17,7 @@
 # ============================================================
 
 :global cfmNetbox do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmLoadData; :global cfmMB; :global cfmRings; :global cfmFileEx; :global cfmG
   :global cfmVlans; :global cfmHost; :global cfmProfile; :global cfmLeases; :global cfmNet; :global cfmMlagOf
   :global cfmVids; :global cfmWg; :global cfmWrite; :global cfmEnrolled; :global cfmNow
@@ -78,7 +79,7 @@
   :foreach hn,hd in=$inv do={
     :if ($n > 0) do={ $cfmLoadData ver=$v hold="yes" }
     :set cfmHost ({})
-    :local hf ($dir . "/hosts/" . $hn . ".rsc")
+    :local hf ($dir . "/hosts/" . [$cfmLower $hn] . ".rsc")
     :local hasHf [$cfmFileEx $hf]
     :if ($hasHf) do={ [[:parse [/file/get $hf contents]]] }
     :local h ({"hostfile"=$hasHf})
@@ -118,7 +119,7 @@
     }
     :set ($h->"ports") $po
     :set ($h->"slaves") $slv
-    $cfmWrite ($b . "/state/" . $hn . "/netbox.json") [:serialize to=json $h]
+    $cfmWrite ($b . "/state/" . [$cfmLower $hn] . "/netbox.json") [:serialize to=json $h]
     :set n ($n + 1)
   }
   :global cfmMgrData; :set cfmMgrData 0
@@ -126,13 +127,14 @@
 }
 
 :global cfmNetboxOut do={
+  :global cfmLower
   :global cfmNetbox; :global cfmMB; :global cfmInvLoad
   :local n [$cfmNetbox]
   :put ("CFMNB=" . $n)
   :local b [$cfmMB]
   :local fl ({($b . "/state/netbox.json")})
   :foreach hn,hd in=[$cfmInvLoad] do={
-    :foreach f in={"netbox.json";"status.dat";"export.rsc"} do={ :set ($fl->[:len $fl]) ($b . "/state/" . $hn . "/" . $f) }
+    :foreach f in={"netbox.json";"status.dat";"export.rsc"} do={ :set ($fl->[:len $fl]) ($b . "/state/" . [$cfmLower $hn] . "/" . $f) }
   }
   :foreach f in=$fl do={
     :local sz -1

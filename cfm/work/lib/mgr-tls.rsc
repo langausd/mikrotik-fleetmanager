@@ -16,6 +16,7 @@
 }
 
 :global cfmTlsPull do={
+  :global cfmLower
   :global cfmG; :global cfmInvLoad; :global cfmMB; :global cfmFileEx; :global cfmEnrolled; :global cfmWrite
   :global cfmManifests; :global cfmPush; :global cfmLoadData; :global cfmTlsCn; :global cfmHostName
   :local hn [$cfmHostName $host]; :local host $hn
@@ -29,7 +30,7 @@
   :local nn 0
   :foreach name,d in=[$cfmInvLoad] do={
     :if (([:len $host] = 0 or $host = $name) and [$cfmEnrolled $d]) do={
-      :local sd ($b . "/state/" . $name)
+      :local sd ($b . "/state/" . [$cfmLower $name])
       :if ($all = "yes" or [:len $host] > 0 or [$cfmFileEx ($sd . "/tls.csr")]) do={
         :set nn ($nn + 1)
         :local cn [$cfmTlsCn $name]
@@ -67,14 +68,15 @@
 }
 
 :global cfmTlsStatus do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmMB; :global cfmJson; :global cfmPad; :global cfmFileEx; :global cfmEnrolled
   :local b [$cfmMB]
   :put ([$cfmPad "Geraet" 12] . [$cfmPad "Name" 28] . [$cfmPad "Tage" 6] . [$cfmPad "Zustand" 9] . "CSR am Manager / Fehler")
   :foreach name,d in=[$cfmInvLoad] do={
     :if ([$cfmEnrolled $d]) do={
-      :local t ([$cfmJson ($b . "/state/" . $name . "/status.dat")]->"tls")
+      :local t ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"tls")
       :local cs "-"
-      :if ([$cfmFileEx ($b . "/state/" . $name . "/tls.csr")]) do={ :set cs "ja" }
+      :if ([$cfmFileEx ($b . "/state/" . [$cfmLower $name] . "/tls.csr")]) do={ :set cs "ja" }
       :if ([:typeof $t] = "array") do={
         :local dd [:tostr ($t->"d")]
         :if ($dd = "-1") do={ :set dd "-" }

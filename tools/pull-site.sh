@@ -28,11 +28,22 @@ tr -d '\r' < "$tmp/ls" | grep -v '^sftp>' | sed "s|^/*$base/work/||" \
 mkdir -p "$tmp/work/hosts" "$tmp/meta"
 { sed "s|.*|get $base/work/& $tmp/work/&|" "$tmp/liste"; echo "-get $base/meta/inventory.rsc $tmp/meta/inventory.rsc"; } \
   | sf >/dev/null 2>&1 || { echo "FEHLER beim Holen der Dateien" >&2; exit 1; }
-neu=""; anders=""; gleich=0
+neu=""; anders=""; gleich=0; klein=""
 while IFS= read -r f; do
   case $f in meta/*) src="$tmp/$f";; *) src="$tmp/work/$f";; esac
   [ -f "$src" ] || continue
   dst="$overlay/$f"
+  # Hostfiles klein (TODO 103): liegt im Overlay noch hosts/hAP-Flur.rsc, wird es zu hosts/hap-flur.rsc
+  case $f in hosts/*)
+    if [ ! -f "$dst" ]; then
+      for o in "$overlay"/hosts/*; do
+        [ -f "$o" ] || continue
+        if [ "$(basename "$o" | tr 'A-Z' 'a-z')" = "${f#hosts/}" ]; then
+          klein="$klein ${o#"$overlay"/}"; [ -n "$dry" ] || mv "$o" "$dst"; [ -n "$dry" ] && dst="$o"; break
+        fi
+      done
+    fi;;
+  esac
   if [ ! -f "$dst" ]; then neu="$neu $f"
   elif cmp -s "$src" "$dst"; then gleich=$((gleich + 1)); continue
   else anders="$anders $f"; [ -n "$dry" ] || cp -p "$dst" "$dst~"
@@ -45,10 +56,12 @@ for d in "$overlay"/*.rsc "$overlay"/authorized_keys.* "$overlay"/hosts/*; do
   [ -f "$d" ] || continue
   f=${d#"$overlay"/}
   case $f in *~|bootstrap*.rsc) continue;; esac
-  grep -qxF "$f" "$tmp/liste" || nurlokal="$nurlokal $f"
+  case $f in hosts/*) fl="hosts/$(printf '%s' "${f#hosts/}" | tr 'A-Z' 'a-z')";; *) fl=$f;; esac
+  grep -qxF "$fl" "$tmp/liste" || nurlokal="$nurlokal $f"
 done
 pre=""; [ -n "$dry" ] && pre="(--dry-run) "
 echo "${pre}$gleich Dateien unverändert"
 if [ -n "$anders" ]; then echo "${pre}geändert auf dem Manager:$anders"; [ -n "$dry" ] || echo "  alte lokale Fassung jeweils als <datei>~"; fi
+if [ -n "$klein" ]; then echo "${pre}Hostfiles klein umbenannt (TODO 103):$klein"; fi
 if [ -n "$neu" ]; then echo "${pre}neu vom Manager:$neu"; fi
 if [ -n "$nurlokal" ]; then echo "nur im Overlay (nicht auf dem Manager):$nurlokal"; fi

@@ -329,6 +329,32 @@ nächsten Fall eindeutig. Labor: `e2e.sh` (Module auf cm1/cm2), die Falle selbst
 
 **Umsetzung:** RouterOS-Script kennt kein `tolower` – `$cfmLower` ersetzt A–Z einzeln (leere Zeichenkette vorab abfangen: `:for … to=-1` läuft rückwärts). Ein Funktionsargument lässt sich nicht per `:set` ändern (Syntaxfehler), und in `:local host [… $host]` ist `$host` schon die neue, leere Variable; daher in jedem Befehl `:local hn [$cfmHostName $host]; :local host $hn`. `$cfmEnroll`/`$cfmRegister` nennen eine Umschreibung („hap-flur -> hAP-Flur“): ein Name in anderer Schreibweise ist dasselbe Gerät, sonst entstünden genau die Dubletten, die `$cfmCheck` ablehnt.
 
+##### <a id="dm1.3.1"></a>DM1.3.1 · Dateinamen der Geräte klein (TODO 103)
+
+*2026-11-29 · Nutzer*
+
+**Frage:** Pfade aus dem Inventarnamen (`state/hAP-Flur/`, `hosts/hAP-Flur.rsc`, `meta/keys/hAP-Flur.pem`) tragen
+die Schreibweise des Nutzers; an einem Standort lag daneben eine Altlast in anderer Schreibweise. Wie umsteigen?
+
+**Optionen (gewählt fett):** Übergang: automatisch beim ersten Lauf · **einmal von Hand mit einem Skript unter
+`tools/`** · nur neue klein; im Framework: **ohne Rückgriff auf die alte Schreibweise** · tolerant lesen (klein,
+sonst alt); Overlays: **`upload-seed.sh`/`pull-site.sh` passen an** · Einmal-Skript für Overlays
+
+**Entscheidung:** Der Manager bildet `state/<name>/`, `meta/keys/<name>.pem`, `work/hosts/<name>.rsc` und
+`onb/<name>-bootstrap.rsc` mit `$cfmLower` (62 Stellen, `bootstrap-manager.rsc` eigene Kleinschreibung); Inventar,
+Identity, Meldungen und User `cfmd-<name>` bleiben, wie sie sind. `$cfmCheck` (`$cfmCheckLower`, `lib/mgr-checkn.rsc`)
+meldet Großbuchstaben in diesen Pfaden als Fehler. `tools/lower-names.sh` benennt einmal per SFTP um (lädt vorher die
+Manager-Module neu; Ordner in beiden Schreibweisen zusammenführen, Dateien mit verschiedenem Inhalt = Konflikt).
+`$cfmRollback` schreibt die Hostfiles einer älteren Version klein nach `work/` (das Archiv bleibt unverändert).
+`upload-seed.sh` lädt Hostfiles klein hoch, `pull-site.sh` benennt sie im Overlay um, der cfm-Editor legt neue klein
+an, `new-site.py` und die NetBox-Tools nutzen klein.
+
+**Begründung:** Toleranz kostete an jeder lesenden Stelle ein zusätzliches `/file/find` (DG4.1) und später einen
+zweiten Umbau; das Skript macht den Übergang an einem Standort in einem Schritt, `$cfmCheck` verhindert ein
+Release davor. Rollback auf alte Versionen bleibt möglich, ohne das Archiv anzufassen. Labor: `e2e.sh` 14q (alte
+Schreibweise gemeldet, Skript benennt um, Gerät meldet weiter), Skript gegen ein CHR mit Zusammenführen und
+Konflikt.
+
 #### <a id="dm1.4"></a>DM1.4 · Manager-Module aus `work/` laden, Sperre nach einem Rollback
 
 *2026-11-16 · Nutzer (TODO 78)*
@@ -1391,6 +1417,24 @@ Hardware: offen.
 
 **Begründung:** Labor 7.25.2: Eine `:global`, die ein User mit `ssh,read` in derselben SSH-Sitzung bzw. im selben `/execute` setzt, sieht das danach gestartete Skript mit `dont-require-permissions`; das Skript darf schreiben, der User selbst nicht. Ein Release nur bei sonst unverändertem `work/` verhindert, dass halbfertige Änderungen aus dem Editor mit hinausgehen. Die Adresse über dem Pool, weil unterhalb oft Geräte mit fester Adresse außerhalb von cfm stehen. Der Rückweg ins Site-Overlay bleibt `pull-site.sh`. Grenzen: Die erste DHCP-Anfrage eines neuen Gasts kann noch eine Adresse aus dem Pool bekommen (Release und Apply dauern etwa eine Minute); gelöschte Gäste bleiben in `leases.rsc`; REST bisher nur über `/execute` per SSH nachgestellt. Labor: `e2e.sh` Schritt 14p. TODO 102
 
+##### <a id="dn1.3.1"></a>DN1.3.1 · Gelöschte Gäste und REST-Passwort aus dem Vault (TODO 102)
+
+*2026-11-29 · Nutzer*
+
+**Entscheidung:** `cfm-lease-pve.py sweep` entfernt die Lease eines Gasts, den es eingetragen hat (`STATE/<vmid>.done`),
+sobald es ihn im ganzen Cluster nicht mehr gibt (`pvesh get /cluster/resources`; scheitert die Abfrage, entfernt es
+nichts): `del name=<n> mac=<MAC>`. `$cfmLease del` nimmt `mac=` und lehnt ab, wenn die Lease eine andere MAC hat.
+Trägt ein noch vorhandener Gast denselben Namen, bleibt die Lease, nur der alte Zustand geht. Abschaltbar
+(`DEL_GONE=no`). Das REST-Passwort des Users `cfm-lease` kommt aus dem Vault (`user.cfm-lease`): Der Secret-Push setzt
+es am Primary, die Rolle `manager` fordert den Push an, wenn sie den User neu anlegt; `$cfmCheck` warnt bei
+`rest=yes` ohne Passwort.
+
+**Begründung:** Nur „im Cluster weg“ zählt als gelöscht – ein migrierter Gast oder ein abgezogener Tag soll keine
+Adresse verlieren. Die MAC beim Entfernen schützt eine Lease, die inzwischen ein anderes Gerät trägt. Das Passwort
+von Hand ging bei einem neu angelegten User verloren und war in keinem Backup; im Vault gilt es wie die übrigen
+API-User. Tests `cfm-lease-pve-test.py` (9), Labor `e2e.sh` 14p (del mit fremder MAC abgewiesen, mit richtiger
+entfernt, Warnung ohne Passwort).
+
 ### <a id="dn2"></a>DN2 · Zeit
 
 #### <a id="dn2.1"></a>DN2.1 · Zeitquelle der Router
@@ -1711,13 +1755,34 @@ Standard** · das globale `mlo` gilt nur noch für die Master-SSID
 affiliated MLD link“) oder `all`/`auto` (alle SSIDs der Regel). `$cfmCheck`: Fehler bei MLO an einer weiteren SSID ohne
 die Master-SSID, in einem anderen VLAN als die Master-SSID, oder wenn auf einem Band nur einige weitere SSIDs MLO haben
 (RouterOS kann je Regel nur Master oder alle); Hinweis, sobald MLO an ist. Der CAPsMAN löst die statischen MLDs seiner
-eigenen Radios nur, wenn die Master-SSID kein MLO hat.
+eigenen Radios nur, wenn die Master-SSID kein MLO hat (seit DW2.3.2 immer).
 
 **Verworfen:** MLO je SSID und Band (RouterOS kennt es nicht je Slave) · ein `mld-datapath` je SSID (gibt es nicht).
 
 **Begründung:** Der Test braucht nur MLO an der Master-SSID; RouterOS bietet dafür `master`. Das alte globale `mlo`
 bleibt gültig, eine Site ohne Änderung verhält sich wie vorher. Hardware-Test (Handy mit Wi-Fi 7, im Haus und am
 Rand, ohne und mit MLO hintereinander) steht aus.
+
+##### <a id="dw2.3.2"></a>DW2.3.2 · MLO-Schutz: eigene Radios des CAPsMAN ohne MLO
+
+*2026-11-29 · Nutzer, Hardware-Befund am zweiten Standort (TODO 48)*
+
+**Frage:** Mit `multi-link-mode=master` legte der CAPsMAN (hAP be³, `capsmanRadios`) seine eigenen Radios an das
+statische, abgeschaltete Werks-MLD `mld1`; alle drei blieben aus. Für eigene Radios gibt es kein `mld-datapath`, und
+`mld1` hat keine Eigenschaft `datapath`. Ziel des Nutzers bleibt MLO an allen MLO-fähigen APs.
+
+**Optionen (gewählt fett):** **bis zur Lösung: eigene Regeln für den CAPsMAN ohne MLO** · MLO nur abraten (Doku) ·
+`mld1` gleich einschalten und als Bridge-Port anlegen (auf Hardware noch nicht erprobt)
+
+**Entscheidung:** Hat eine SSID MLO und das Hostfile des CAPsMAN `capsmanRadios="yes"`, bekommt der CAPsMAN in
+`$cfmWifiRender` eigene Regeln (`^<Identity>$`, wie bei `radios`) mit `multi-link-mode=disabled`; die übrigen APs
+behalten MLO. Der Apply löst die eigenen Radios jetzt immer vom statischen MLD (`mld-interface` leer), nicht mehr nur
+ohne MLO. `$cfmCheck` nennt das im MLO-Hinweis.
+
+**Begründung:** Ein Ausfall aller eigenen Radios ist schlimmer als ein CAPsMAN ohne MLO. Der Schutz ist eine
+Zwischenlösung: Lässt sich `mld1` von Hand als Bridge-Port mit der PVID der Master-SSID einschalten (Versuch am
+Standort vorbereitet), baut das Framework das nach und der Schutz entfällt. Labor: `e2e.sh` (Render mit
+`capsmanRadios` und MLO: eigene Regeln `disabled`, übrige `master`), Probe mit Standortdaten.
 
 #### <a id="dw2.4"></a>DW2.4 · Steering für Clients an schwachen APs
 
@@ -2524,6 +2589,20 @@ NetBox abbildbar bleiben).
 
 **Verworfen:** Fremdgeräte weiter als Abweichung; das USB-Interface in NetBox löschen (kommt mit jedem neuen Gerät des
 Typs wieder).
+
+#### <a id="dt2.8"></a>DT2.8 · Ist-Felder als Job in NetBox
+
+*2026-11-29 · Nutzer (TODO 55)*
+
+**Frage:** `netbox-import.py --ist` braucht einen Timer und ein Token mit Schreibrecht. Geht es in NetBox selbst?
+
+**Entscheidung:** Zweites Custom Script *cfm-Ist* in `tools/netbox/cfm_abgleich.py`: Soll und Ist wie der Abgleich
+(User `cfm-netbox`, nur lesend), die Werte aus `ist_soll` von `netbox-import.py`, geschrieben über das ORM (mit
+`snapshot()` fürs Änderungsprotokoll) nur bei Änderung. Neue Objekte legt es nicht an. Planbar als wiederkehrender Job
+(*Recurs every*); ohne Commit ein Probelauf.
+
+**Begründung:** Kein zusätzliches Token im Container, dieselbe Berechnung wie der REST-Weg (Test: gleiche Änderungen,
+danach keine mehr; `cfm_abgleich-test.py`), NetBox plant und protokolliert die Läufe selbst.
 
 ### <a id="dt3"></a>DT3 · Browser-Werkzeuge
 

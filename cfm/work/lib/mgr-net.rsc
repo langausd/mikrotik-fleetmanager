@@ -16,12 +16,13 @@
 # Links aus den gemeldeten Nachbarn. Schlüssel "a:pa|b:pb" (verwaltete Geräte, jede Richtung nur
 # einmal) bzw. "a:pa|~name" (fremde Geräte) -> {"a";"pa";"b";"pb";"ext";"beide"}
 :global cfmLinkScan do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmJson; :global cfmMB
   :local b [$cfmMB]
   :local inv [$cfmInvLoad]
   :local lk ({})
   :foreach name,d in=$inv do={
-    :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+    :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
     :foreach e in=($s->"nb") do={
       :local pt [:tostr ($e->0)]
       :local peer [:tostr ($e->1)]
@@ -45,17 +46,18 @@
 # Angaben "links" aus work/hosts/<name>.rsc gegen die gemeldeten Nachbarn -> Liste von Meldungen.
 # Wert "gerät:port", "gerät" (beliebiger Port) oder "-" (dort darf nichts hängen)
 :global cfmLinkExpect do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmHost; :global cfmLoadData; :global cfmFileEx
   :local b [$cfmMB]
   :local out ({})
   :foreach name,d in=[$cfmInvLoad] do={
-    :local hf ($b . "/work/hosts/" . $name . ".rsc")
+    :local hf ($b . "/work/hosts/" . [$cfmLower $name] . ".rsc")
     :if ([$cfmFileEx $hf]) do={
       :set cfmHost ({})
       :onerror e in={ [[:parse [/file/get $hf contents]]] } do={}
       :local ex ($cfmHost->"links")
       :if ([:typeof $ex] = "array") do={
-        :local nb ([$cfmJson ($b . "/state/" . $name . "/status.dat")]->"nb")
+        :local nb ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"nb")
         :foreach pt,want in=$ex do={
           :local w [:tostr $want]
           :local got ""
@@ -227,6 +229,7 @@
 }
 
 :global cfmChannels do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmPad
   :local b [$cfmMB]
   :local inv [$cfmInvLoad]
@@ -243,7 +246,7 @@
   :local live [$cfmChLive inv=$inv]
   :foreach name,d in=$inv do={
     :if ((("," . ($d->"role") . ",") ~ ",ap,") or [:typeof ($cmSet->$name)] != "nothing") do={
-      :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
       # Switch am Uplink = verwalteter Nachbar des APs, kein anderer AP; der CAPsMAN mit eigenen Radios hängt an sich selbst
       :local sw ""
       :foreach e in=($s->"nb") do={
@@ -363,6 +366,7 @@
 # Rückgabe (cfm-Monitor): Liste {"mac";"ip"=(..);"name"=(..);"best"={Gerät;Port;VLAN;Nachbar;MACs};
 # "uplink"=true|false;"links"=Links per LLDP (eigenes Gerät);"w"={"ap";"band";"ssid";"sig";"up";"vid";"rate"};"src"=Gerät mit ARP/Lease}
 :global cfmFind do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmEnrolled; :global cfmExec; :global cfmCapsmen; :global cfmPad
   :global cfmCiRe; :global cfmMB; :global cfmJson; :global cfmG; :global cfmNet; :global cfmHostName
   :local q [:tostr $1]; :local fh [$cfmHostName $host]; :local fp [:tostr $port]; :local fa [$cfmHostName $ap]
@@ -416,7 +420,7 @@
   # eigene Geräte: Bridge-MAC aus dem Status (inm: Name -> Schlüssel, für den Ort per LLDP)
   :local inm ({})
   :foreach name,d in=$inv do={
-    :local m [:tostr ([$cfmJson ([$cfmMB] . "/state/" . $name . "/status.dat")]->"mac")]
+    :local m [:tostr ([$cfmJson ([$cfmMB] . "/state/" . [$cfmLower $name] . "/status.dat")]->"mac")]
     :if ([:len $m] > 0) do={
       :local k ("m" . $m)
       :if ([:typeof ($rec->$k)] = "nothing") do={ :set ($rec->$k) $nr; :set ($rec->$k->"mac") $m }

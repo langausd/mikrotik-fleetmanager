@@ -7,7 +7,8 @@ global.rsc lease). Der Manager wählt die Adresse (erste freie außerhalb des DH
 ein Release heraus. Ist die Lease schon da (gleicher Name, VLAN und MAC), ändert er nichts.
 
 Aufruf:
-  cfm-lease-pve.py sweep              alle Gäste mit dem Tag (systemd-Timer cfm-lease-pve.timer)
+  cfm-lease-pve.py sweep              alle Gäste mit dem Tag (systemd-Timer cfm-lease-pve.timer); Leases gelöschter
+                                      Gäste (im ganzen Cluster weg) entfernt es wieder (del mit MAC, DEL_GONE=no: aus)
   cfm-lease-pve.py hook               für var_post_install der Proxmox Community Scripts (Umgebung CTID, HN):
                                       setzt beim neuen Container den Tag und trägt ihn sofort ein
   cfm-lease-pve.py add <vmid>         einen Gast eintragen (auch ohne Tag)
@@ -30,7 +31,7 @@ import sys
 CONF = os.environ.get("CFM_LEASE_CONF", "/etc/cfm-lease-pve.conf")
 DEFAULTS = {"MANAGER": "", "PORT": "22", "KEY": "/etc/cfm-lease-pve/id_ed25519", "KNOWN_HOSTS": "/etc/cfm-lease-pve/known_hosts",
             "TAG": "cfm", "DEFAULT_VLAN": "", "VLAN_MAP": "", "ACME": "no", "STATE": "/var/lib/cfm-lease-pve",
-            "NODE": ""}
+            "NODE": "", "DEL_GONE": "yes"}
 
 
 def load_conf(path=CONF):
@@ -130,6 +131,63 @@ def list_guests(c):
     return sorted(out, key=lambda x: int(x[1]))
 
 
+def cluster_vmids():
+    """-> Menge aller VMIDs im Cluster (alle Knoten) oder None, wenn pvesh scheitert (dann nichts entfernen)."""
+    rc, so, se = run(["pvesh", "get", "/cluster/resources", "--type", "vm", "--output-format", "json"])
+    if rc != 0:
+        print("Fehler: pvesh /cluster/resources: %s - gelöschte Gäste nicht geprüft" % se.strip(), file=sys.stderr)
+        return None
+    try:
+        return {str(g.get("vmid")) for g in json.loads(so or "[]") if g.get("vmid") is not None}
+    except ValueError:
+        return None
+
+
+def done_args(text):
+    """'add name=x vlan=30 mac=AA:..' -> {name, vlan, mac, ...}"""
+    return dict(t.split("=", 1) for t in text.split()[1:] if "=" in t)
+
+
+def sweep_gone(c, probe=False):
+    """Leases von Gästen, die es im Cluster nicht mehr gibt, entfernen (TODO 102). Eingetragen hat sie dieses
+    Werkzeug (STATE/<vmid>.done). Gleicher Name bei einem noch vorhandenen Gast: nur den Zustand vergessen.
+    del mit mac= - der Manager entfernt nur, wenn die Lease noch diese MAC hat."""
+    if c.get("DEL_GONE", "yes") != "yes" or not os.path.isdir(c["STATE"]):
+        return True
+    alle = cluster_vmids()
+    if alle is None:
+        return True
+    done = {}
+    for fn in sorted(os.listdir(c["STATE"])):
+        if fn.endswith(".done") and fn[:-5].isdigit():
+            with open(os.path.join(c["STATE"], fn)) as f:
+                done[fn[:-5]] = done_args(f.read().strip())
+    ok = True
+    for vmid, a in sorted(done.items(), key=lambda x: int(x[0])):
+        if vmid in alle or not a.get("name"):
+            continue
+        sf = state_file(c, vmid)
+        if any(v != vmid and o.get("name") == a["name"] and v in alle for v, o in done.items()):
+            print("%s: gelöscht, Lease %s gehört jetzt einem anderen Gast - bleibt" % (vmid, a["name"]))
+            if not probe:
+                os.remove(sf)
+            continue
+        args = "del name=%s" % a["name"] + (" mac=%s" % a["mac"] if a.get("mac") else "")
+        if probe:
+            print("%s: gelöscht, würde entfernen: %s" % (vmid, args))
+            continue
+        good, lines = remote(c, args)
+        for l in lines:
+            if l.startswith(("LEASE", "RELEASE", "ERGEBNIS", "Warnung", "Hinweis")):
+                print("%s: %s" % (vmid, l))
+        gibts_nicht = any("gibt es nicht" in l for l in lines)
+        if good or gibts_nicht:
+            os.remove(sf)
+        else:
+            ok = False
+    return ok
+
+
 def guest_config(kind, vmid):
     rc, so, se = run(["pct" if kind == "lxc" else "qm", "config", vmid])
     if rc != 0:
@@ -219,6 +277,7 @@ def main(argv=None):
                 continue
             if c["TAG"] in guest_tags(cfg):
                 ok = do_guest(c, kind, vmid, cfg, probe, force) and ok
+        ok = sweep_gone(c, probe) and ok
     elif argv[0] == "hook":
         vmid = os.environ.get("CTID", "")
         if not re.match(r"^[0-9]+$", vmid):

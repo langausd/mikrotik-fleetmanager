@@ -6,6 +6,7 @@
 # ---------- Vertrauen: alle Manager-Schlüssel auf Geräte verteilen ----------
 # (nötig, damit ein später enrollter Backup-Manager im DR-Fall steuern kann)
 :global cfmTrust do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmMB; :global cfmRead; :global cfmExec; :global cfmEnrolled; :global cfmPemEsc; :global cfmHostName
   :local hn [$cfmHostName $host]; :local host $hn
   :local b [$cfmMB]
@@ -14,7 +15,7 @@
   :local i 0
   :foreach n,d in=$inv do={
     :if (("," . ($d->"role") . ",") ~ ",manager") do={
-      :local k [$cfmRead ($b . "/meta/keys/" . $n . ".pem")]
+      :local k [$cfmRead ($b . "/meta/keys/" . [$cfmLower $n] . ".pem")]
       :if ([:len $k] > 0) do={
         :set i ($i + 1)
         :set c ($c . "/file/add name=cfm-trust" . $i . ".pem contents=\"" . [$cfmPemEsc $k] . "\"; :delay 300ms; :onerror x in={ /user/ssh-keys/import user=cfm public-key-file=cfm-trust" . $i . ".pem } do={ :set ok false };")
@@ -42,9 +43,10 @@
 # aus, sobald der Primary kurz nicht antwortet (Labor: ein Gerät wandte v6 statt v12 an). Frei schaltet
 # sie erst $cfmPromoteManager ($cfmDevUsersOn).
 :global cfmDevUser do={
+  :global cfmLower
   :global cfmMB; :global cfmRead
   :local k [:tostr $pem]
-  :if ([:len $k] = 0) do={ :set k [$cfmRead ([$cfmMB] . "/meta/keys/" . $name . ".pem")] }
+  :if ([:len $k] = 0) do={ :set k [$cfmRead ([$cfmMB] . "/meta/keys/" . [$cfmLower $name] . ".pem")] }
   :if (!($k ~ "BEGIN PUBLIC KEY")) do={ :return false }
   :local du ("cfmd-" . $name)
   :local cm ("cfm-sys:dev " . $serial . " k=" . [:pick [:convert $k transform=md5 to=hex] 0 12])
@@ -117,6 +119,7 @@
 #  4. meta/keys/<name>.pem, cfmd-<name> nur noch mit dem neuen Schlüssel; Manager: $cfmTrust (alter
 #     Schlüssel überall weg), Bootstrap-Datei neu. Der Backup-Manager zieht mit seinem nächsten Spiegel nach.
 :global cfmRekeySsh do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmChallenge; :global cfmExec; :global cfmEnrolled; :global cfmDevUser
   :global cfmPemEsc; :global cfmBetween; :global cfmTrust; :global cfmMB; :global cfmWrite; :global cfmFileEx
   :global cfmBootstrap; :global cfmG; :global cfmLoadData
@@ -173,14 +176,14 @@
     :return false
   }
   # 4) neuer Schlüssel ist maßgeblich
-  $cfmWrite ([$cfmMB] . "/meta/keys/" . $host . ".pem") $pub
+  $cfmWrite ([$cfmMB] . "/meta/keys/" . [$cfmLower $host] . ".pem") $pub
   $cfmDevUser name=$host serial=($d->"serial")
   :if ($mgr) do={
     :local tc [$cfmTrust]
     :put ("Rekey SFTP " . $host . ": Manager-Schlüssel auf " . $tc . " Geräten, alter entfernt")
     :if ([$cfmFileEx ([$cfmMB] . "/cfm-bootstrap.rsc")]) do={ $cfmBootstrap }
     :if ([:typeof $cfmG] != "array") do={ $cfmLoadData }
-    :if ([:len [:tostr ($cfmG->"hook"->"host")]] > 0) do={ :put ("Hinweis: Git-Host " . ($cfmG->"hook"->"host") . " kennt noch den alten Manager-Schlüssel - neuen aus meta/keys/" . $host . ".pem eintragen (ssh-keygen -i -m PKCS8 -f <datei>)") }
+    :if ([:len [:tostr ($cfmG->"hook"->"host")]] > 0) do={ :put ("Hinweis: Git-Host " . ($cfmG->"hook"->"host") . " kennt noch den alten Manager-Schlüssel - neuen aus meta/keys/" . [$cfmLower $host] . ".pem eintragen (ssh-keygen -i -m PKCS8 -f <datei>)") }
   }
   :put ("Rekey SFTP " . $host . ": neuer SFTP-/Host-Schlüssel aktiv")
   :log info ("cfm: SFTP-/Host-Schluessel " . $host . " erneuert")
@@ -189,6 +192,7 @@
 
 # ---------- Onboarding ----------
 :global cfmEnroll do={
+  :global cfmLower
   :global cfmMB; :global cfmExec; :global cfmInvLoad; :global cfmInvSave; :global cfmVaultSet
   :global cfmManifests; :global cfmWrite; :global cfmRings; :global cfmG; :global cfmLoadData; :global cfmHostName
   :local nn [$cfmHostName $name]
@@ -208,7 +212,7 @@
   :set r [$cfmExec ip=$ip cmd=(":if ([:len [/user/ssh-keys/private/find where user=cfm]] = 0 or \"" . $rk . "\" = \"yes\") do={ /ip/ssh/set host-key-type=ed25519; /ip/ssh/regenerate-host-key; :delay 1s; /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; /user/ssh-keys/private/remove [find where user=cfm]; /user/ssh-keys/private/import user=cfm private-key-file=cfm-id_ed25519.pem } else={ /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s }; :put [/file/get cfm-id_ed25519_pub.pem contents]; /file/remove [find where name~\"^cfm-id\"]")]
   :local pub ($r->"output")
   :if (!($pub ~ "BEGIN PUBLIC KEY")) do={ :error ("Schlüsselexport fehlgeschlagen: " . $pub) }
-  :local kf ($b . "/meta/keys/" . $name . ".pem")
+  :local kf ($b . "/meta/keys/" . [$cfmLower $name] . ".pem")
   $cfmWrite $kf [:pick $pub [:find $pub "-----BEGIN"] [:len $pub]]
   :local du ("cfmd-" . $name)
   :global cfmDevUser
@@ -268,6 +272,7 @@
 
 # ---------- Bootstrap-Datei für neue Geräte ----------
 :global cfmBootstrap do={
+  :global cfmLower
   :global cfmMB; :global cfmWrite; :global cfmInvLoad; :global cfmG; :global cfmLoadData; :global cfmRead
   :global cfmPemEsc
   $cfmLoadData
@@ -275,7 +280,7 @@
   :local keys ""
   :foreach n,d in=[$cfmInvLoad] do={
     :if (("," . ($d->"role") . ",") ~ ",manager") do={
-      :local k [$cfmRead ($b . "/meta/keys/" . $n . ".pem")]
+      :local k [$cfmRead ($b . "/meta/keys/" . [$cfmLower $n] . ".pem")]
       :if ([:len $k] > 0) do={ :set keys ($keys . ";\"" . [$cfmPemEsc $k] . "\"") }
     }
   }
@@ -301,7 +306,7 @@
     :if ([:typeof $d] != "array") do={ :error ("unbekanntes Gerät " . $name) }
     :set ipx (($d->"ip") . "/" . $pfx)
     :set up "*"
-    :set out ($b . "/onb/" . $name . "-bootstrap.rsc")
+    :set out ($b . "/onb/" . [$cfmLower $name] . "-bootstrap.rsc")
     :set hint ("# gerätespezifisch für " . $name . " (Onboarding-Push, läuft per run-after-reset)\n")
   }
   :local s ("# cfm bootstrap – erzeugt am " . [/system/clock/get date] . " von " . [/system/identity/get name] . "\n" . $hint)

@@ -15,3 +15,5 @@ DEFAULT_VLAN=
 ACME=no
 # hier merkt sich das Tool, was es schon eingetragen hat (ein Gast wird nur bei einer Änderung erneut gefragt)
 STATE=/var/lib/cfm-lease-pve
+# Leases gelöschter Gäste (im ganzen Cluster weg) wieder entfernen
+DEL_GONE=yes

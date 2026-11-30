@@ -369,6 +369,21 @@
   :foreach apn,x in=($w->"txPower") do={ :set ($own->$apn) 1 }
   :foreach apn,x in=($w->"dfs") do={ :set ($own->$apn) 1 }
   :foreach apn,x in=($w->"be") do={ :set ($own->$apn) 1 }
+  # MLO-Schutz (TODO 48, Hardware 2026-11-29): Mit multi-link-mode an den eigenen Radios legte der CAPsMAN sie an
+  # das statische, abgeschaltete Werks-MLD (mld1), sie blieben aus - für eigene Radios gibt es kein mld-datapath.
+  # Bis das gelöst ist: mit MLO und capsmanRadios eigene Regeln für den CAPsMAN selbst, ohne MLO
+  :local nomlo ""
+  :if (!$loc) do={
+    :global cfmHost; :global cfmMloOf
+    :if ([:tostr ($cfmHost->"capsmanRadios")] = "yes") do={
+      :local any false
+      :foreach k,v in=[$cfmMloOf w=$w] do={ :if ($v = true) do={ :set any true } }
+      :if ($any) do={
+        :onerror e in={ :set nomlo [/system/identity/get name] } do={}
+        :if ([:len $nomlo] > 0) do={ :set ($own->$nomlo) 1 }
+      }
+    }
+  }
   :foreach apn,x in=$own do={
     :foreach b,c in=($w->"channels") do={
       :local f [:tostr ($w->"radios"->$apn->$b)]
@@ -376,16 +391,17 @@
       :local dv ($b = "5" and [:len [:tostr ($w->"dfs"->$apn)]] > 0)
       # Wi-Fi 7 (DW3.11): Regel nur für Radios mit be - ein AP ohne be fällt auf die generische Regel (ax) zurück
       :local be (("," . [:tostr ($w->"be"->$apn)] . ",") ~ ("," . $b . ","))
+      :local nm ($apn = $nomlo)
       :if ($f = "off") do={
         :set ($rules->[:len $rules]) ({"b"=$b;"cfg"="";"re"=("^" . $apn . "\$");"off"=true})
       } else={
-        :if ([:len $f] > 0 or [:len $tx] > 0 or $dv or $be) do={
+        :if ([:len $f] > 0 or [:len $tx] > 0 or $dv or $be or $nm) do={
           :local chn ("cfm-" . $b . "g")
           :if ([:len $f] > 0 or $dv or $be) do={ :set chn [$pinch b=$b apn=$apn c=$c f=$f w=$w] }
           $mcfg key=("m" . $b . "-" . $apn) name=("cfm-m" . $b . "-" . $apn) s=$ms mk=$mk country=($w->"country") ch=$chn sec=($msec->$b) stg=($stn->$b) dp=($mdp->$b) tx=$tx
           :local sb ($w->"channels"->$b->"band")
           :if ($be) do={ :set sb ($b . "ghz-be") }
-          :set ($rules->[:len $rules]) ({"b"=$b;"cfg"=("cfm-m" . $b . "-" . $apn);"re"=("^" . $apn . "\$");"sb"=$sb})
+          :set ($rules->[:len $rules]) ({"b"=$b;"cfg"=("cfm-m" . $b . "-" . $apn);"re"=("^" . $apn . "\$");"sb"=$sb;"nomlo"=$nm})
         }
       }
     }
@@ -442,7 +458,10 @@
     :local sb ($w->"channels"->$b->"band")
     :if ([:len [:tostr ($r->"sb")]] > 0) do={ :set sb ($r->"sb") }
     :local pr ({"action"="create-enabled";"supported-bands"=$sb;"master-configuration"=($r->"cfg");"slave-configurations"=$sl;"name-format"=("%I-" . $b . "g")})
-    :if ($mlOk) do={ :set ($pr->"multi-link-mode") [$cfmMloMode w=$w ml=$mlx sk=$slk] }
+    :if ($mlOk) do={
+      :set ($pr->"multi-link-mode") [$cfmMloMode w=$w ml=$mlx sk=$slk]
+      :if (($r->"nomlo") = true) do={ :set ($pr->"multi-link-mode") "disabled" }
+    }
     :if ([:len ($r->"re")] > 0) do={ :set ($pr->"identity-regexp") ($r->"re") }
     :set ($pl->[:len $pl]) $pr
     }
@@ -654,14 +673,12 @@
         :if ($lr) do={ $cfmLog ("eigene Radios (" . $nr . ") wuerden ueber den eigenen CAPsMAN provisioniert") } else={ $cfmLog ("eigene Radios (" . $nr . ") wuerden zurueckgesetzt (capsmanRadios aus)") }
       } else={
         :if ($lr) do={
-          # Wi-Fi 7 (hAP be³): ab Werk hängen die Radios am statischen, abgeschalteten MLD - ohne MLO
-          # blieben sie aus ("mld-interface not enabled"), wie bei den APs (DW1.6) lösen
-          :global cfmMloOf
-          :if (([$cfmMloOf w=$cfmWifi]->[:tostr ($cfmWifi->"master")]) != true) do={
-            :local smld false
-            :foreach x in=[/interface/wifi/find where !dynamic] do={ :if ([:len [:tostr ([/interface/wifi/get $x]->"mld-name")]] > 0) do={ :set smld true } }
-            :if ($smld) do={ :foreach i in=[/interface/wifi/find where default-name~"^wifi" and !dynamic] do={ :onerror e in={ /interface/wifi/unset $i value-name=mld-interface } do={} } }
-          }
+          # Wi-Fi 7 (hAP be³): ab Werk hängen die Radios am statischen, abgeschalteten MLD - so blieben sie aus
+          # ("mld-interface not enabled"), wie bei den APs (DW1.6) lösen. Seit 2026-11-29 immer, auch mit MLO:
+          # die eigenen Radios bleiben ohne MLO (MLO-Schutz in $cfmWifiRender, TODO 48)
+          :local smld false
+          :foreach x in=[/interface/wifi/find where !dynamic] do={ :if ([:len [:tostr ([/interface/wifi/get $x]->"mld-name")]] > 0) do={ :set smld true } }
+          :if ($smld) do={ :foreach i in=[/interface/wifi/find where default-name~"^wifi" and !dynamic] do={ :onerror e in={ /interface/wifi/unset $i value-name=mld-interface } do={} } }
           /interface/wifi/radio/provision [find where local]
           :if ([:len $old] = 0) do={ /file/add name=$sf contents=$h } else={ /file/set $sf contents=$h }
           $cfmLog ("eigene Radios (" . $nr . ") ueber den eigenen CAPsMAN provisioniert")

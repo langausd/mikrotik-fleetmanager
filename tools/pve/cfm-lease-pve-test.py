@@ -35,6 +35,10 @@ class Fake:
 
     def __call__(self, cmd, inp=None):
         self.calls.append(cmd)
+        if cmd[0] == "pvesh" and cmd[2] == "/cluster/resources":
+            if getattr(self, "cluster_fail", False):
+                return 1, "", "kaputt"
+            return 0, json.dumps([{"vmid": int(v)} for k, v in self.guests + getattr(self, "elsewhere", [])]), ""
         if cmd[0] == "pvesh":
             kind = cmd[2].rsplit("/", 1)[1]
             return 0, json.dumps([{"vmid": int(v)} for k, v in self.guests if k == kind]), ""
@@ -121,6 +125,49 @@ class T(unittest.TestCase):
         self.assertEqual(len([c for c in f.calls if c[0] == "ssh"]), 1)
         rc, out = self.run_main(f, ["hook"])
         self.assertEqual(rc, 2)
+
+    def test_sweep_entfernt_geloeschte(self):
+        f = Fake([("qemu", "101")], {"101": VM})
+        self.run_main(f, ["sweep"])
+        self.assertTrue(os.path.exists(os.path.join(self.d, "101.done")))
+        # 101 gelöscht, 104 auf einem anderen Knoten (migriert) -> nur 101 entfernen, mit MAC
+        with open(os.path.join(self.d, "104.done"), "w") as fh:
+            fh.write("add name=mig vlan=30 mac=02:00:00:AA:BB:04\n")
+        f.guests, f.elsewhere = [], [("qemu", "104")]
+        f.calls.clear()
+        f.answer = "LEASE entfernt vlan=30 name=web-01-lab\nRELEASE v10\nERGEBNIS ok\n"
+        rc, out = self.run_main(f, ["sweep", "--probe"])
+        self.assertIn("101: gelöscht, würde entfernen: del name=web-01-lab mac=02:00:00:AA:BB:01", out)
+        self.assertEqual([c for c in f.calls if c[0] == "ssh"], [])
+        rc, out = self.run_main(f, ["sweep"])
+        self.assertEqual(rc, 0, out)
+        ssh = [c for c in f.calls if c[0] == "ssh"]
+        self.assertEqual(len(ssh), 1)
+        self.assertIn(':global cfmLeaseArg "del name=web-01-lab mac=02:00:00:AA:BB:01"', ssh[0][-1])
+        self.assertFalse(os.path.exists(os.path.join(self.d, "101.done")))
+        self.assertTrue(os.path.exists(os.path.join(self.d, "104.done")))
+        # Manager kennt die Lease nicht mehr -> Zustand trotzdem weg; pvesh kaputt -> nichts entfernen
+        with open(os.path.join(self.d, "105.done"), "w") as fh:
+            fh.write("add name=alt vlan=30 mac=02:00:00:AA:BB:05\n")
+        f.cluster_fail = True
+        f.calls.clear()
+        rc, out = self.run_main(f, ["sweep"])
+        self.assertEqual([c for c in f.calls if c[0] == "ssh"], [])
+        f.cluster_fail = False
+        f.answer = "ERGEBNIS fehler: Lease alt gibt es nicht\n"
+        rc, out = self.run_main(f, ["sweep"])
+        self.assertFalse(os.path.exists(os.path.join(self.d, "105.done")))
+
+    def test_sweep_name_neu_vergeben(self):
+        # 101 gelöscht, 106 heißt genauso (neue VM) -> Lease bleibt, nur der alte Zustand geht
+        for v, mac in (("101", "01"), ("106", "06")):
+            with open(os.path.join(self.d, v + ".done"), "w") as fh:
+                fh.write("add name=web-01-lab vlan=30 mac=02:00:00:AA:BB:%s\n" % mac)
+        f = Fake([("qemu", "106")], {"106": VM.replace("02:00:00:aa:bb:01", "02:00:00:aa:bb:06")})
+        rc, out = self.run_main(f, ["sweep"])
+        self.assertIn("101: gelöscht, Lease web-01-lab gehört jetzt einem anderen Gast - bleibt", out)
+        self.assertEqual([c for c in f.calls if c[0] == "ssh" and "del" in c[-1]], [])
+        self.assertFalse(os.path.exists(os.path.join(self.d, "101.done")))
 
     def test_probe(self):
         f = Fake([("qemu", "101")], {"101": VM})

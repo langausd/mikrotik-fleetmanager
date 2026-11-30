@@ -94,7 +94,8 @@ def main(argv=None):
 
     # Manager-Name: Inventar-Schlüssel, Hostfile, Verweise in den Daten
     if name != old:
-        os.replace(os.path.join(ziel, "hosts", old + ".rsc"), os.path.join(ziel, "hosts", name + ".rsc"))
+        # Dateiname klein (TODO 103), Inventar und Identity behalten die Schreibweise
+        os.replace(os.path.join(ziel, "hosts", old + ".rsc"), os.path.join(ziel, "hosts", name.lower() + ".rsc"))
         word = re.compile(r"(?<![A-Za-z0-9_-])" + re.escape(old) + r"(?![A-Za-z0-9_-])")
         for d, _, fs in os.walk(ziel):
             for f in fs:
@@ -102,7 +103,7 @@ def main(argv=None):
                     p = os.path.join(d, f)
                     write(p, word.sub(name, read(p)))
     # Manager-Hostfile: nur der Uplink als Trunk (Ports, die es nicht gibt, ließen den Apply scheitern)
-    hp = os.path.join(ziel, "hosts", name + ".rsc")
+    hp = os.path.join(ziel, "hosts", name.lower() + ".rsc")
     write(hp, sub1(read(hp), r'"ports"=\{[^}]*\}', f'"ports"={{"{a.uplink}"="trunk"}}', "ports im Manager-Hostfile"))
     # global.rsc: Admin-User, mgmtExtra
     gp = os.path.join(ziel, "global.rsc")
@@ -187,7 +188,7 @@ Mit `tools/new-site.py` aus den neutralen Beispieldaten angelegt: Manager `{name
 - [ ] **Inventar:** nur die Geräte des Tests behalten, Namen, Rollen, Ringe und MGMT-IPs anpassen.
       Seriennummern trägt die Aufnahme ein.
 - [ ] **Hostfiles** in `hosts/`: je Gerät eins, Uplink immer mit Trunk-Profil, nur Ports, die es auf
-      dem Gerät gibt. `hosts/{name}.rsc` enthält nur den Uplink `{a.uplink}`.
+      dem Gerät gibt. `hosts/{name.lower()}.rsc` enthält nur den Uplink `{a.uplink}`.
 - [ ] **WLAN** in `wifi.rsc`: Land, SSIDs (im Test eigene Namen), Kanäle.
 - [ ] **Domain** in `global.rsc` (`domain`, Standard `internal`; nicht `.local`, das gehört mDNS).
 - [ ] **Optional:** `wireguard.rsc` (Fernzugang, nur mit Rolle `router`, Admin-Guide 8.8),

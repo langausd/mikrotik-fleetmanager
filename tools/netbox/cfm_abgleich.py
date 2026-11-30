@@ -1,11 +1,15 @@
-"""NetBox Custom Script „cfm-Abgleich“ (TODO 55 Baustein 3, DT2.3; Anleitung: tools/netbox/README.md).
+"""NetBox Custom Scripts „cfm-Abgleich“ und „cfm-Ist“ (TODO 55, DT2.3, DT2.8; Anleitung: tools/netbox/README.md).
 
-Vergleicht die Planung einer Site in NetBox mit cfm (Soll) und den Geräten (Ist), auf Knopfdruck aus NetBox. Den Plan
-liest es über das ORM (kein API-Token), Soll und Ist holt tools/netbox-abgleich.py als User cfm-netbox vom Manager
-(SSH, nur Lesen: global.rsc netbox). Es ändert nichts, weder in NetBox noch in cfm. Läuft unter NetBox 3.7 bis 4.6.
+cfm-Abgleich vergleicht die Planung einer Site in NetBox mit cfm (Soll) und den Geräten (Ist), auf Knopfdruck aus
+NetBox. Den Plan liest es über das ORM (kein API-Token), Soll und Ist holt tools/netbox-abgleich.py als User cfm-netbox
+vom Manager (SSH, nur Lesen: global.rsc netbox). Es ändert nichts, weder in NetBox noch in cfm.
+cfm-Ist hält die Ist-Felder aktuell wie netbox-import.py --ist (cfm_ist_ros, cfm_ist_seen, cfm_ist_nachbar, leere
+Seriennummer), über das ORM statt REST; in NetBox als wiederkehrender Job planbar („Recurs every“). Ändert nur diese
+Felder, nie den Plan. Läuft unter NetBox 3.7 bis 4.6.
 
 Einstellungen in /etc/cfm-netbox.json (anderer Ort: Umgebungsvariable CFM_NETBOX_CONFIG):
-  {"tool": "/opt/cfm/netbox-abgleich.py", "key": "/opt/cfm/cfm-netbox.key", "known_hosts": "/opt/cfm/known_hosts",
+  {"tool": "/opt/cfm/netbox-abgleich.py", "import_tool": "/opt/cfm/netbox-import.py", "key": "/opt/cfm/cfm-netbox.key",
+   "known_hosts": "/opt/cfm/known_hosts",
    "sites": {"<slug>": {"manager": "cfm-netbox@192.168.10.2", "port": 22, "vlan_group": null}}}
 """
 import importlib.util
@@ -30,8 +34,8 @@ except ImportError:  # pragma: no cover
 CONFIG = os.environ.get("CFM_NETBOX_CONFIG", "/etc/cfm-netbox.json")
 
 
-def lade_tool(path):
-    spec = importlib.util.spec_from_file_location("cfm_netbox_abgleich", path)
+def lade_tool(path, name="cfm_netbox_abgleich"):
+    spec = importlib.util.spec_from_file_location(name, path)
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     return m
@@ -169,3 +173,98 @@ class CfmAbgleich(Script):
         if not na:
             self.log_success("Keine Abweichung (%d Geräte, cfm v%s)" % (n, ab._s(soll.get("v"))))
         return ab.bericht(items, "NetBox-Abgleich: Site %s <-> cfm v%s" % (site.slug, ab._s(soll.get("v"))))
+
+
+def ist_aenderungen(devs, soll):
+    """Was cfm-Ist schreiben würde (DT2.8, wie ist_update in netbox-import.py). devs = {Gerätename: {"cf": {..},
+    "serial": .., "ifs": {Port: cfm_ist_nachbar}}} aus NetBox, soll = ist_soll(ist) aus netbox-import.py.
+    -> (änderungen, hinweise): [("dev", name, {Feld: Wert}, serial|None) | ("if", name, port, wert)]"""
+    ch, hin = [], []
+    for n, w in sorted(soll.items()):
+        d = devs.get(n)
+        if d is None:
+            continue  # neues Gerät: Start-Import bzw. --plan-uebernehmen
+        cf = {k: v for k, v in w["cf"].items() if ((d.get("cf") or {}).get(k) or None) != v}
+        ser = None
+        if w["serial"] and not d.get("serial"):
+            ser = w["serial"]
+        elif w["serial"] and d.get("serial") != w["serial"]:
+            hin.append("Gerät %s: Seriennummer in NetBox %s, am Gerät %s (Plan bleibt)" % (n, d.get("serial"), w["serial"]))
+        if cf or ser:
+            ch.append(("dev", n, cf, ser))
+        for p, have in sorted((d.get("ifs") or {}).items()):
+            want = w["nachbar"].get(p) or None
+            if (have or None) != want:
+                ch.append(("if", n, p, want))
+    return ch, hin
+
+
+def _ist_cf_anlegen(imp_mod):  # pragma: no cover - braucht NetBox
+    """Custom Fields cfm_ist_* anlegen, falls sie fehlen (NetBox 4: object_types, 3.7: content_types)."""
+    from django.contrib.contenttypes.models import ContentType
+    from extras.models import CustomField
+    for name, label, ot in imp_mod.IST_CF:
+        cf, neu = CustomField.objects.get_or_create(name=name, defaults={"label": label, "type": "text"})
+        if neu:
+            app, model = ot.split(".")
+            try:
+                from core.models import ObjectType
+                cf.object_types.add(ObjectType.objects.get(app_label=app, model=model))
+            except ImportError:
+                cf.content_types.add(ContentType.objects.get(app_label=app, model=model))
+
+
+class CfmIst(Script):
+    class Meta:
+        name = "cfm-Ist"
+        description = "Ist-Felder (RouterOS, zuletzt gemeldet, Nachbarn, leere Seriennummer) aus cfm nachziehen – als Job planbar"
+        commit_default = True
+
+    site = ObjectVar(model=Site, description="Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)")
+
+    def run(self, data, commit):  # pragma: no cover - braucht NetBox
+        from dcim.models import Device, Interface
+        with open(CONFIG, encoding="utf-8") as f:
+            cfg = json.load(f)
+        site = data["site"]
+        sc = (cfg.get("sites") or {}).get(site.slug)
+        if not sc:
+            self.log_failure("Site %s fehlt in %s (sites)" % (site.slug, CONFIG))
+            return
+        ab = lade_tool(cfg.get("tool", "/opt/cfm/netbox-abgleich.py"))
+        im = lade_tool(cfg.get("import_tool", "/opt/cfm/netbox-import.py"), "cfm_netbox_import")
+        tmp = tempfile.mkdtemp(prefix="cfm-nb-")
+        try:
+            ab.fetch_state_lesend(sc["manager"], int(sc.get("port", 22)), tmp, cfg.get("key"), cfg.get("known_hosts"))
+            soll_cfm, ist = ab.load_state(tmp)
+        except Exception as e:
+            self.log_failure("Soll/Ist vom Manager %s: %s" % (sc["manager"], e))
+            return
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        _ist_cf_anlegen(im)
+        objs = {d.name: d for d in Device.objects.filter(site=site)}
+        devs = {}
+        for n, d in objs.items():
+            ifs = {i.name: (i.custom_field_data or {}).get("cfm_ist_nachbar") for i in Interface.objects.filter(device=d)}
+            devs[n] = {"cf": dict(d.custom_field_data or {}), "serial": d.serial or "", "ifs": ifs}
+        ch, hin = ist_aenderungen(devs, im.ist_soll(ist))
+        for h in hin:
+            self.log_warning(h)
+        for c in ch:
+            d = objs[c[1]]
+            if c[0] == "dev":
+                d.snapshot()
+                d.custom_field_data.update(c[2])
+                if c[3]:
+                    d.serial = c[3]
+                d.save()
+                self.log_info("Ist %s: %s" % (c[1], ", ".join(sorted(list(c[2]) + (["serial"] if c[3] else [])))))
+            else:
+                i = Interface.objects.get(device=d, name=c[2])
+                i.snapshot()
+                i.custom_field_data["cfm_ist_nachbar"] = c[3]
+                i.save()
+                self.log_info("Ist %s %s: Nachbar %s" % (c[1], c[2], c[3] or "(keiner)"))
+        self.log_success("%d Ist-Änderungen%s (cfm v%s)" % (len(ch), "" if commit else " – Probelauf, nichts gespeichert",
+                                                           ab._s(soll_cfm.get("v"))))

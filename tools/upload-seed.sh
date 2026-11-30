@@ -104,6 +104,18 @@ if [ -n "$seed_inventory" ] && [ -z "$force" ]; then
   fi
   rm -f "$remote"
 fi
+# Hostfiles klein (TODO 103): Der Manager sucht hosts/<name>.rsc in Kleinschreibung; ein Overlay mit
+# hosts/hAP-Flur.rsc geht als hosts/hap-flur.rsc hoch (tools/pull-site.sh holt es so zurück)
+lower_hosts() {
+  local f n l gross=""
+  for f in "$stage/work/hosts"/*; do
+    [ -f "$f" ] || continue
+    n=$(basename "$f"); l=$(printf '%s' "$n" | tr 'A-Z' 'a-z')
+    if [ "$n" != "$l" ]; then mv "$f" "$stage/work/hosts/$l"; gross="$gross $n"; fi
+  done
+  [ -n "$gross" ] && echo "Hostfiles klein hochgeladen (TODO 103):$gross"
+  return 0
+}
 # Site-Daten (DT2.2): Dateien direkt in work/ und hosts/. Ohne --site bleiben sie auf dem Manager, wie
 # sie sind; mit --site nennen, welche dort anders sind und ersetzt werden.
 if [ -z "$site" ]; then
@@ -131,6 +143,7 @@ elif [ -z "$seed_inventory" ]; then
       [ -n "$fehlt" ] && echo "--site: Profile der Vorlage fehlen in profiles.rsc des Overlays: ${fehlt% } (bei Bedarf nachtragen, Admin-Guide 4)"
     fi
   fi
+  lower_hosts
   remote=$(mktemp -d)
   (cd "$stage/work" && { find . -maxdepth 1 -type f; find ./hosts -type f 2>/dev/null; }) | sed 's|^\./||' | sort > "$remote/liste"
   mkdir -p "$remote/hosts"
@@ -143,6 +156,7 @@ elif [ -z "$seed_inventory" ]; then
   if [ -n "$anders" ]; then echo "--site ersetzt auf dem Manager (dort anders):$anders"; fi
   if [ -n "$neu" ]; then echo "--site legt auf dem Manager neu an:$neu"; fi
 fi
+[ -n "$site" ] && [ -n "$seed_inventory" ] && lower_hosts
 # Feature-Module (DG4.6): Site-Daten des Managers holen (wie tools/pull-site.sh), mit --site die hochgeladenen
 # darüberlegen, dann entscheidet tools/feature-module.py. Im Zweifel (keine Site-Daten, kein python3) alle.
 feat_unused=""; feat_weg=""

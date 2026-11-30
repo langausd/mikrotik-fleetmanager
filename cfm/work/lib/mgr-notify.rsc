@@ -182,6 +182,7 @@
 # gehört dem Primary). cfmMirLast setzt $cfmMirror nach jedem erfolgreichen Abruf; nach einem Neustart des
 # Backups gilt der Start als letzter Erfolg. skew= (Sekunden) nur fürs Labor.
 :global cfmNotifyBackupTick do={
+  :global cfmLower
   :global cfmG; :global cfmLoadData; :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmNow
   :global cfmEnrolled; :global cfmWrite; :global cfmNotifySync; :global cfmMirLast
   # Spiegel noch unvollständig (neueste Version fehlt): mit den zuletzt geladenen Daten weiter, sonst ohne
@@ -205,7 +206,7 @@
     :local nw 0
     :foreach name,d in=$inv do={
       :if ([$cfmEnrolled $d]) do={
-        :local sn [:tonum ([$cfmJson ($b . "/state/" . $name . "/status.dat")]->"seen")]
+        :local sn [:tonum ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"seen")]
         :if ([:typeof $sn] = "num" and $sn > $nw) do={ :set nw $sn }
       }
     }
@@ -297,6 +298,7 @@
   :return $n
 }
 :global cfmNotifyTick0 do={
+  :global cfmLower
   :global cfmG; :global cfmLoadData; :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmNow
   :global cfmEnrolled; :global cfmRings; :global cfmWrite; :global cfmNotify; :global cfmNotifyLic
   :global cfmRosLatest; :global cfmVerGe; :global cfmNotifySync
@@ -317,7 +319,7 @@
   :local fl ({})
   :foreach name,d in=[$cfmInvLoad] do={
     :if ([$cfmEnrolled $d]) do={
-      :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
       :local res [:tostr ($s->"res")]
       :local p ""
       :if ([:len $res] > 0 and $res != "ok") do={ :set p $res }
@@ -360,11 +362,12 @@
   # "7.24.5" eine IP-Adresse. rosv = zuletzt gesehene, roso = gemeldet und offen ("" = keine).
   # Geräte älter als Version $1 (aufgenommen, mit bekannter Version) -> " name=ver …"
   :local older do={
+    :global cfmLower
     :global cfmInvLoad; :global cfmEnrolled; :global cfmJson; :global cfmVerGe
     :local o ""
     :foreach name,d in=[$cfmInvLoad] do={
       :if ([$cfmEnrolled $d]) do={
-        :local rv [:tostr ([$cfmJson ($b . "/state/" . $name . "/status.dat")]->"ros")]
+        :local rv [:tostr ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"ros")]
         :set rv [:pick $rv 0 [:find ($rv . " ") " "]]
         :if ([:len $rv] > 0 and ![$cfmVerGe $rv $1]) do={ :set o ($o . " " . $name . "=" . $rv) }
       }

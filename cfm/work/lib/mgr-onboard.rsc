@@ -62,6 +62,7 @@
 }
 
 :global cfmRegister do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmInvSave; :global cfmVaultSet; :global cfmMB; :global cfmRings; :global cfmHostName
   :local nn [$cfmHostName $name]
   :if ([:len $nn] > 0 and $nn != $name) do={ :put ("cfmRegister: " . $name . " -> " . $nn . " (Schreibweise im Inventar)") }
@@ -79,8 +80,8 @@
   :if ([:len $pw] > 0) do={ $cfmVaultSet ("init." . $serial) $pw }
   :local v ([$cfmRings]->"latest")
   :global cfmFileEx
-  :if (![$cfmFileEx ([$cfmMB] . "/archive/v" . $v . "/hosts/" . $name . ".rsc")]) do={
-    :put ("Hinweis: hosts/" . $name . ".rsc fehlt in v" . $v . " - anlegen und releasen, sonst fehlt das Port-Profil des Uplinks")
+  :if (![$cfmFileEx ([$cfmMB] . "/archive/v" . $v . "/hosts/" . [$cfmLower $name] . ".rsc")]) do={
+    :put ("Hinweis: hosts/" . [$cfmLower $name] . ".rsc fehlt in v" . $v . " - anlegen und releasen, sonst fehlt das Port-Profil des Uplinks")
   }
   :put ("Registriert: " . $name . " (" . $serial . ", " . ($d->"role") . ", Ring " . ($d->"ring") . ", " . $ip . ")")
 }
@@ -242,6 +243,7 @@
 #   update -> wait -> probe -> eval -> (update | pending | devmode | push) -> enroll -> Ende
 #   devmode -> wait (erneute Probe, bis device-mode fetch und scheduler erlaubt, TODO 101)
 :global cfmOnbTick do={
+  :global cfmLower
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmNow; :global cfmG; :global cfmLoadData
   :global cfmInvLoad; :global cfmVaultGet; :global cfmOnbVid; :global cfmNet; :global cfmOnboardEnd
   :global cfmVerGe; :global cfmExec; :global cfmEnroll; :global cfmBootstrap; :global cfmRings
@@ -411,7 +413,7 @@
     } else={
       :local r [$cfmExec ip=$fip cmd=":put ok"]
       :if (($r->"output") ~ "ok") do={
-        :onerror e in={ /file/remove [find where name=($b . "/state/" . $nm . "/status.dat")] } do={}
+        :onerror e in={ /file/remove [find where name=($b . "/state/" . [$cfmLower $nm] . "/status.dat")] } do={}
         :local ee ""
         :onerror e in={ $cfmEnroll name=$nm ip=$fip } do={ :set ee $e }
         :if ([:len $ee] > 0) do={ :set fail ("Enroll: " . $ee) } else={
@@ -428,7 +430,7 @@
   # enroll: erster Apply bestätigt -> Port zurück aufs Profil, fertig
   :if ($st = "enroll") do={
     :local nm ($s->"dev")
-    :local sd [$cfmJson ($b . "/state/" . $nm . "/status.dat")]
+    :local sd [$cfmJson ($b . "/state/" . [$cfmLower $nm] . "/status.dat")]
     :local want ([$cfmRings]->("r" . [:tostr ($inv->$nm->"ring")]))
     :if (($sd->"res") = "ok" and [:tostr ($sd->"v")] = [:tostr $want]) do={
       :set cfmOnbBusy

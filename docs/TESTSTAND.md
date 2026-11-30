@@ -202,6 +202,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   eines Standorts im Probe-Labor gerendert (nur die be³ auf 5/6 GHz `…-be`, sonst ax), RouterOS nimmt `2/5/6ghz-be`
   auf CHR an. `e2e.sh fresh` **600 von 601** – rot nur die falsch formulierte Prüfung (`identity-regexp=""` trifft
   eine nicht gesetzte Eigenschaft nicht; korrigiert zu `!identity-regexp`).
+  2026-11-30 (Nachtschicht: DW2.3.2 MLO-Schutz, DM1.3.1 Dateinamen klein, DN1.3.1, DT2.8; CHR-Image 7.25.1): **alle
+  Skripte grün** – `e2e.sh fresh` 609/609 (neu: MLO-Schutz im Render, 14q alte Schreibweise gemeldet und von
+  `tools/lower-names.sh` umbenannt, `del` mit MAC, Warnung ohne REST-Passwort), Onboarding 14/15/18, `e2e-vrrp.sh`
+  184, `e2e-mlag.sh` 72. `lower-names.sh` zusätzlich gegen ein CHR mit Zusammenführen und Konflikt; MLO-Schutz und
+  Kleinschreibung mit den Site-Daten eines Standorts im Probe-Labor.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

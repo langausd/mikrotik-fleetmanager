@@ -10,6 +10,12 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 
 ## Verlauf
 
+* **Am 2026-11-30 (Nachtschicht):** MLO-Schutz (DW2.3.2): mit `capsmanRadios` und MLO eigene Regeln des CAPsMAN
+  ohne MLO, eigene Radios immer vom Werks-MLD gelöst (Befund 29.11.). TODO 103 Dateinamen klein (DM1.3.1): 62
+  Pfadstellen mit `$cfmLower`, `$cfmCheckLower`, `tools/lower-names.sh`, Rollback schreibt Hostfiles klein,
+  `upload-seed.sh`/`pull-site.sh`/Editor/`new-site.py`/NetBox-Tools; Admin-Guide 8.23. TODO 102 (DN1.3.1): Sweep
+  entfernt Leases gelöschter Gäste (`del` mit MAC), REST-Passwort `user.cfm-lease` aus dem Vault. TODO 55 (DT2.8):
+  Custom Script *cfm-Ist* als Job in NetBox.
 * **Am 2026-11-29 (abends):** Wi-Fi 7 je AP und Band (DW3.11, `"be"={"<AP>"="5,6"}` in `wifi.rsc`): Befund vor
   dem MLO-Test – die hAP be³ sendeten mit `band` aus `channels` (`…-ax`), also ohne 802.11be und ohne echtes MLO.
   Hardware am selben Abend: be an den be³ und `cfm-reprov-alle` bestanden, MLO abgebrochen (TODO 48).

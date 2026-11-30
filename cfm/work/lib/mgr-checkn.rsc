@@ -4,6 +4,8 @@
 #                            und asymRouting in vlans.rsc (DR3.2, DR3.2.1 - Netze im Vergleich mit den Standorten)
 #              [vrr=<router>]  VRRP-IDs der VLANs (DR1.6), vrr = ein Router mit routerId (leer: ohne VRRP)
 #                            -> {"err"={..};"warn"={..}}
+#   $cfmCheckLower b=<Basis> w=<work>  Dateinamen der Geräte klein (TODO 103, DM1.3.1): Fehler je Ordner/Datei unter
+#                            state/, meta/keys/ und work/hosts/ mit Großbuchstaben -> {Meldung;..}
 #   Aufruf nur aus $cfmCheck (lib/mgr-check.rsc), nachdem der die Daten geladen hat. Eigene Datei,
 #   weil /file get nur ca. 60 KB liest (wie lib/mgr-checkw.rsc, DM1.1); $cfmCheck lädt sie aus demselben Stand nach.
 # ============================================================
@@ -159,4 +161,19 @@
     }
   }
   :return ({"err"=$err;"warn"=$warn})
+}
+
+# Dateinamen der Geräte klein (TODO 103, DM1.3.1): Pfade bildet der Manager seit 2026-11-30 mit $cfmLower aus dem
+# Inventarnamen, ohne Rückgriff auf die alte Schreibweise. Was noch Großbuchstaben trägt, benennt tools/lower-names.sh
+# einmal um (Primary und Backup-Manager) - bis dahin fänden Status, Schlüssel und Hostfiles nichts.
+:global cfmCheckLower do={
+  :local r ({}); :local l ""; :local n 0
+  :foreach f in=[/file/find where (type=directory and name~("^" . $b . "/state/[^/]*[A-Z][^/]*\$")) or name~("^" . $b . "/meta/keys/[^/]*[A-Z][^/]*\\.pem\$") or name~("^" . $w . "/hosts/[^/]*[A-Z][^/]*\\.rsc\$")] do={
+    :local p [/file/get $f name]
+    :set n ($n + 1)
+    :if ($n <= 5) do={ :if ([:len $l] > 0) do={ :set l ($l . ", ") }; :set l ($l . [:pick $p ([:len $b] + 1) [:len $p]]) }
+  }
+  :if ($n > 5) do={ :set l ($l . " und " . ($n - 5) . " weitere") }
+  :if ($n > 0) do={ :set ($r->0) ("Dateinamen mit Großbuchstaben (TODO 103): " . $l . " - der Manager sucht sie klein; einmal tools/lower-names.sh <user>@<manager> laufen lassen (auch am Backup-Manager)") }
+  :return $r
 }

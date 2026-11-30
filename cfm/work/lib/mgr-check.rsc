@@ -384,25 +384,25 @@
     # AP mit wifi-qcom-ac (TODO 23): übernimmt vlan-id nicht vom CAPsMAN - Pakete aus dem letzten Status
     :if (("," . [:tostr ($d->"role")] . ",") ~ ",ap,") do={
       :local sp ""
-      :onerror e in={ :set sp [:tostr ([:deserialize from=json [/file/get ($b . "/state/" . $n . "/status.dat") contents]]->"pkgs")] } do={}
+      :onerror e in={ :set sp [:tostr ([:deserialize from=json [/file/get ($b . "/state/" . [$cfmLower $n] . "/status.dat") contents]]->"pkgs")] } do={}
       :if ($sp ~ "wifi-qcom-ac") do={ :set ($warn->[:len $warn]) ("inventory: " . $n . " hat das Paket wifi-qcom-ac - SSIDs bekommen dort ihr VLAN nicht vom CAPsMAN (TODO 23)") }
     }
-    :local hf ($w . "/hosts/" . $n . ".rsc")
-    :if (![$fex $hf]) do={ :set ($warn->[:len $warn]) ("inventory: " . $n . " hat kein hosts/" . $n . ".rsc") } else={
+    :local hf ($w . "/hosts/" . [$cfmLower $n] . ".rsc")
+    :if (![$fex $hf]) do={ :set ($warn->[:len $warn]) ("inventory: " . $n . " hat kein hosts/" . [$cfmLower $n] . ".rsc") } else={
       :set cfmMgrData ([:tonsec [:timestamp]] / 1000000000)
       :set cfmHost ({})
       :local he ""
       :onerror e in={ [[:parse [/file/get $hf contents]]] } do={ :set he $e }
-      :if ([:len $he] > 0) do={ :set ($err->[:len $err]) ("hosts/" . $n . ".rsc: " . $he) } else={
+      :if ([:len $he] > 0) do={ :set ($err->[:len $err]) ("hosts/" . [$cfmLower $n] . ".rsc: " . $he) } else={
         :if ([:len $vrr] = 0 and (("," . [:tostr ($d->"role")] . ",") ~ ",router,") and [:len [:tostr ($cfmHost->"routerId")]] > 0) do={ :set vrr $n }
-        :if ([:len ($cfmHost->"bonds")] > 0) do={ :set ($fneed->"base.bond") ("hosts/" . $n . ".rsc bonds") }
+        :if ([:len ($cfmHost->"bonds")] > 0) do={ :set ($fneed->"base.bond") ("hosts/" . [$cfmLower $n] . ".rsc bonds") }
         # umschaltbare Ports (DP1.4): Name a-z0-9, Port mit Profil, alt-Profil gültig (unten mit den übrigen)
         :local psx ({})
         :if ([:typeof ($cfmHost->"portSwitch")] = "array") do={ :set psx ($cfmHost->"portSwitch") }
-        :if ([:len $psx] > 0) do={ :set ($fneed->"base.portsw") ("hosts/" . $n . ".rsc portSwitch") }
+        :if ([:len $psx] > 0) do={ :set ($fneed->"base.portsw") ("hosts/" . [$cfmLower $n] . ".rsc portSwitch") }
         :local nbt 0
         :foreach nm,x in=$psx do={
-          :local pw ("hosts/" . $n . ".rsc: portSwitch " . $nm . ": ")
+          :local pw ("hosts/" . [$cfmLower $n] . ".rsc: portSwitch " . $nm . ": ")
           :if (!($nm ~ "^[a-z0-9]+\$")) do={ :set ($err->[:len $err]) ($pw . "Name nur a-z0-9") }
           :local pp [:tostr ($x->"port")]
           :if ([:len $pp] = 0) do={ :set ($err->[:len $err]) ($pw . "port fehlt") } else={
@@ -413,7 +413,7 @@
           :if ([:len $bt] > 0 and $bt != "mode" and $bt != "reset" and $bt != "no") do={ :set ($err->[:len $err]) ($pw . "button = mode, reset oder no") }
           :if ($bt = "mode" or $bt = "reset") do={ :set nbt ($nbt + 1) }
         }
-        :if ($nbt > 1) do={ :set ($err->[:len $err]) ("hosts/" . $n . ".rsc: portSwitch: button nur an einem Eintrag") }
+        :if ($nbt > 1) do={ :set ($err->[:len $err]) ("hosts/" . [$cfmLower $n] . ".rsc: portSwitch: button nur an einem Eintrag") }
         # stp="none" (Bridge ohne RSTP, DP1.2): Dann faengt niemand eine Schleife ab. Zwei Ports im
         # selben VLAN oder mehrere Trunks sind dort ein Fehler - auf einem normalen Switch dagegen
         # ueblich, deshalb nur bei stp="none" pruefen.
@@ -430,14 +430,14 @@
           :local c [:find $sp ":"]
           :if ([:typeof $c] != "nil") do={ :set pn [:pick $sp 0 $c]; :set arg [:pick $sp ($c + 1) [:len $sp]] }
           :local pr ($cfmProfiles->$pn)
-          :if ([:typeof $pr] != "array") do={ :set ($err->[:len $err]) ("hosts/" . $n . ".rsc: " . ($ps->0) . ": unbekanntes Port-Profil " . $sp . " - fehlt in profiles.rsc (Profile einer neueren Vorlage nachtragen, Admin-Guide 4 \"profiles.rsc\")") } else={
-            :if ([:tostr ($pr->"untag")] = "arg" and [:typeof ($cfmVlans->$arg)] != "array") do={ :set ($err->[:len $err]) ("hosts/" . $n . ".rsc: " . ($ps->0) . ": VLAN " . $arg . " fehlt in vlans.rsc") }
+          :if ([:typeof $pr] != "array") do={ :set ($err->[:len $err]) ("hosts/" . [$cfmLower $n] . ".rsc: " . ($ps->0) . ": unbekanntes Port-Profil " . $sp . " - fehlt in profiles.rsc (Profile einer neueren Vorlage nachtragen, Admin-Guide 4 \"profiles.rsc\")") } else={
+            :if ([:tostr ($pr->"untag")] = "arg" and [:typeof ($cfmVlans->$arg)] != "array") do={ :set ($err->[:len $err]) ("hosts/" . [$cfmLower $n] . ".rsc: " . ($ps->0) . ": VLAN " . $arg . " fehlt in vlans.rsc") }
             # isoliertes VLAN ungetaggt an einem Port mit weiteren getaggten VLANs: kein Client-Port (DP3.1)
-            :if ([:tostr ($pr->"untag")] = "arg" and [:tostr ($cfmVlans->$arg->"isolate")] = "yes" and [:len [:tostr ($pr->"tag")]] > 0) do={ :set ($warn->[:len $warn]) ("hosts/" . $n . ".rsc: " . ($ps->0) . ": isoliertes VLAN " . $arg . " an einem Port mit getaggten VLANs - dort wird nicht isoliert (nur reine Access-Ports)") }
+            :if ([:tostr ($pr->"untag")] = "arg" and [:tostr ($cfmVlans->$arg->"isolate")] = "yes" and [:len [:tostr ($pr->"tag")]] > 0) do={ :set ($warn->[:len $warn]) ("hosts/" . [$cfmLower $n] . ".rsc: " . ($ps->0) . ": isoliertes VLAN " . $arg . " an einem Port mit getaggten VLANs - dort wird nicht isoliert (nur reine Access-Ports)") }
             :if ($nostp) do={
               :if ([:tostr ($pr->"untag")] = "arg") do={
                 :if ([:typeof ($uvid->$arg)] != "nothing") do={
-                  :set ($warn->[:len $warn]) ("hosts/" . $n . ".rsc: " . ($uvid->$arg) . " und " . ($ps->0) . " liegen beide untagged in VLAN " . $arg . "; mit stp=none faengt keine Bridge die Schleife ab")
+                  :set ($warn->[:len $warn]) ("hosts/" . [$cfmLower $n] . ".rsc: " . ($uvid->$arg) . " und " . ($ps->0) . " liegen beide untagged in VLAN " . $arg . "; mit stp=none faengt keine Bridge die Schleife ab")
                 } else={ :set ($uvid->$arg) ($ps->0) }
               }
               :if ([:len [:tostr ($pr->"tag")]] > 0) do={ :set ($trunks->($ps->0)) 1 }
@@ -445,12 +445,12 @@
           }
         }
         :if ([:len $trunks] > 1) do={
-          :set ($warn->[:len $warn]) ("hosts/" . $n . ".rsc: mehrere Ports mit getaggten VLANs bei stp=none; mit stp=none faengt keine Bridge die Schleife ab")
+          :set ($warn->[:len $warn]) ("hosts/" . [$cfmLower $n] . ".rsc: mehrere Ports mit getaggten VLANs bei stp=none; mit stp=none faengt keine Bridge die Schleife ab")
         }
         # Bonds (DP2.1): Modus, Slaves (nicht doppelt, nicht zugleich unter ports), Profil unter ports
         :local hsl ({})
         :foreach bn,bd in=($cfmHost->"bonds") do={
-          :local bw ("hosts/" . $n . ".rsc: bonds " . $bn . ": ")
+          :local bw ("hosts/" . [$cfmLower $n] . ".rsc: bonds " . $bn . ": ")
           :local md [:tostr ($bd->"mode")]
           :if ([:len $md] > 0 and $md != "802.3ad" and $md != "active-backup") do={ :set ($err->[:len $err]) ($bw . "mode " . $md . " (802.3ad oder active-backup)") }
           :if ([:len [:tostr ($bd->"slaves")]] = 0) do={ :set ($err->[:len $err]) ($bw . "slaves fehlt") }
@@ -490,12 +490,12 @@
           :local pe [:tostr $lw]
           :local c2 [:find $pe ":"]
           :if ([:typeof $c2] != "nil") do={ :set pe [:pick $pe 0 $c2] }
-          :if ($pe != "-" and [:typeof ($inv->$pe)] != "array") do={ :set ($warn->[:len $warn]) ("hosts/" . $n . ".rsc: links " . $lp . ": " . $pe . " steht nicht im Inventar") }
+          :if ($pe != "-" and [:typeof ($inv->$pe)] != "array") do={ :set ($warn->[:len $warn]) ("hosts/" . [$cfmLower $n] . ".rsc: links " . $lp . ": " . $pe . " steht nicht im Inventar") }
         }
         # eigene Radios des CAPsMAN (TODO 24): wirken nur auf dem CAPsMAN
         :if ([:tostr ($cfmHost->"capsmanRadios")] = "yes") do={
           :local rl ("," . [:tostr ($d->"role")] . ",")
-          :if (!($rl ~ ",capsman,") and !($rl ~ ",manager,")) do={ :set ($warn->[:len $warn]) ("hosts/" . $n . ".rsc: capsmanRadios ohne Rolle capsman - wirkt nur auf dem CAPsMAN") }
+          :if (!($rl ~ ",capsman,") and !($rl ~ ",manager,")) do={ :set ($warn->[:len $warn]) ("hosts/" . [$cfmLower $n] . ".rsc: capsmanRadios ohne Rolle capsman - wirkt nur auf dem CAPsMAN") }
         }
       }
     }
@@ -638,6 +638,8 @@
     :local cn [$cfmCheckNet z=$zones vrr=$vrr]
     :foreach x in=($cn->"err") do={ :set ($err->[:len $err]) $x }
     :foreach x in=($cn->"warn") do={ :set ($warn->[:len $warn]) $x }
+    :global cfmCheckLower
+    :foreach x in=[$cfmCheckLower b=$b w=$w] do={ :set ($err->[:len $err]) $x }
   }
   # Persönliche Admin-SSH-Keys je User (work/authorized_keys.<user>, OpenSSH-Format, DS3.3): optional,
   # grobe Zeilenprüfung (kein RouterOS-Skript, daher kein :parse möglich). RouterOS kennt nur
@@ -685,6 +687,7 @@
 # Stand wie work/, z.B. das Zielbild eines Umbaus), role=<rollen>: statt der Rollen aus dem Inventar.
 # Beides wirkt nur auf diesen Probelauf; work/ und das Inventar bleiben unberührt.
 :global cfmPlan do={
+  :global cfmLower
   :global cfmMB; :global cfmInvLoad; :global cfmWrite; :global cfmExec; :global cfmManifests
   :global cfmCheck; :global cfmParseWork; :global cfmFileEx; :global cfmHostName
   :if ([:len $host] = 0) do={ :error "Aufruf: \$cfmPlan host=<name> [from=<verzeichnis>] [role=<rollen>]" }
@@ -729,7 +732,7 @@
   :local r [$cfmExec ip=($d->"ip") cmd=$c]
   :if (($r->"exit-code") != 0) do={ :error ("Gerät nicht erreichbar: " . ($r->"output")) }
   :put ("Probelauf auf " . $host . " läuft ...")
-  :local lf ($b . "/state/" . $host . "/plan.txt")
+  :local lf ($b . "/state/" . [$cfmLower $host] . "/plan.txt")
   :local got false
   :local i 0
   :while (!$got and $i < 60) do={

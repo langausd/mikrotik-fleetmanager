@@ -38,8 +38,12 @@
     :error ("myname \"" . $myname . "\" steht nicht im Inventar (" . $invf . "). Bekannt:" . $known)
   }
 }
-:if ([:len [/file/find where name=($b . "/work/hosts/" . $myname . ".rsc")]] = 0) do={
-  :put ("WARNUNG: " . $b . "/work/hosts/" . $myname . ".rsc fehlt - dieses Gerät bekommt keine Ports/Parameter")
+# Dateinamen klein (TODO 103): hosts/<name>.rsc und meta/keys/<name>.pem wie $cfmLower (lib/mgr-core.rsc)
+:local myfile ""
+:local lo "abcdefghijklmnopqrstuvwxyz"; :local up "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+:for i from=0 to=([:len $myname] - 1) do={ :local c [:pick $myname $i]; :local p [:find $up $c]; :if ([:typeof $p] = "num") do={ :set c [:pick $lo $p] }; :set myfile ($myfile . $c) }
+:if ([:len [/file/find where name=($b . "/work/hosts/" . $myfile . ".rsc")]] = 0) do={
+  :put ("WARNUNG: " . $b . "/work/hosts/" . $myfile . ".rsc fehlt - dieses Gerät bekommt keine Ports/Parameter")
 }
 
 # Ablauf mit clean="yes" in Stufen, erkannt an Markierungsdateien unter cfm/:
@@ -190,7 +194,7 @@
     :foreach d in={"work";"meta";"meta/keys";"live";"live/m";"archive";"state";"vault"} do={
       :if ([:len [/file/find where name=($b . "/" . $d)]] = 0) do={ /file/add name=($b . "/" . $d) type=directory }
     }
-    /file/add name=($b . "/meta/keys/" . $myname . ".pem") contents=$pub
+    /file/add name=($b . "/meta/keys/" . $myfile . ".pem") contents=$pub
 
     # 3) Manager-Funktionen laden (je Modul lib/mgr-*.rsc ein Skript cfm-mgr-<modul>, das Skript
     #    cfm-mgr lädt alle, ab dem ersten Release auch abweichende aus work/lib/, DM1.4), erstes Release, sich selbst enrollen

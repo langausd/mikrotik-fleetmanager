@@ -93,6 +93,32 @@ class OrmTest(unittest.TestCase):
         self.assertEqual(sorted(orm["ips"], key=key), sorted(rest["ips"], key=key))
         self.assertEqual([x for x in ab.abgleich(orm, self.soll, self.ist) if x["art"] == "abweichung"], [])
 
+    def test_ist_job_wie_rest(self):
+        """cfm-Ist (DT2.8): dieselben Änderungen wie netbox-import.py --ist über REST, danach nichts mehr"""
+        nb = it.MemNB()
+        self.t.importiere(nb)
+        self.ist["sw1"]["status"].update({"ros": "7.25.2", "seen": 1795000000})
+        sw1 = next(d for d in nb._all("dcim/devices").values() if d["name"] == "sw1")
+        nb.patch("dcim/devices", sw1["id"], {"serial": "HANDPLAN"})
+
+        def devs():
+            r = {}
+            for d in nb._all("dcim/devices").values():
+                ifs = {i["name"]: (i.get("custom_fields") or {}).get("cfm_ist_nachbar")
+                       for i in nb._all("dcim/interfaces").values() if i.get("device") == d["id"]}
+                r[d["name"]] = {"cf": dict(d.get("custom_fields") or {}), "serial": d.get("serial") or "", "ifs": ifs}
+            return r
+        ch, hin = cs.ist_aenderungen(devs(), it.imp.ist_soll(self.ist))
+        self.assertIn("Gerät sw1: Seriennummer in NetBox HANDPLAN, am Gerät BBB222 (Plan bleibt)", hin)
+        dev = {c[1]: c for c in ch if c[0] == "dev"}
+        self.assertEqual(dev["sw1"][2], {"cfm_ist_ros": "7.25.2", "cfm_ist_seen": "2026-11-18 11:06 UTC"})
+        self.assertIsNone(dev["sw1"][3])  # abweichende Seriennummer nur gemeldet
+        self.assertIn(("if", "sw1", "uplink", "rtr1:ether1"), ch)
+        # REST-Weg schreibt dasselbe -> danach meldet auch der Job nichts mehr
+        out = it.io.StringIO()
+        it.imp.ist_update(it.imp.Importer(nb, "s1", True, out=out), self.ist)
+        self.assertEqual(cs.ist_aenderungen(devs(), it.imp.ist_soll(self.ist))[0], [])
+
     def test_netbox_37_device_role_ohne_vpn(self):
         nb = it.MemNB("3.7.8")
         self.t.importiere(nb)

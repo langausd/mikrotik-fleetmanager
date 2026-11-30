@@ -1,4 +1,4 @@
-# NetBox Custom Script „cfm-Abgleich“
+# NetBox Custom Scripts „cfm-Abgleich“ und „cfm-Ist“
 
 Startet den Abgleich (TODO 55, DT2.3, Admin-Guide 8.21) aus NetBox heraus: *Anpassen → Skripte → cfm-Abgleich*,
 Site wählen, ausführen. Das Ergebnis steht im Job-Log (je Befund eine Zeile: Fehler = Abweichung, Warnung = Hinweis)
@@ -19,7 +19,7 @@ So arbeitet es:
 
 ```bash
 mkdir -p /opt/cfm
-cp netbox-abgleich.py /opt/cfm/              # aus tools/ dieses Repos, bei jedem Framework-Update mit erneuern
+cp netbox-abgleich.py netbox-import.py /opt/cfm/   # aus tools/ dieses Repos, bei jedem Framework-Update erneuern
 ssh-keygen -t ed25519 -N "" -C cfm-netbox@netbox -f /opt/cfm/cfm-netbox.key
 touch /opt/cfm/known_hosts
 chown -R netbox:netbox /opt/cfm && chmod 600 /opt/cfm/cfm-netbox.key
@@ -29,7 +29,8 @@ cat /opt/cfm/cfm-netbox.key.pub              # -> authorized_keys.cfm-netbox (Sc
 `/etc/cfm-netbox.json`, ein Eintrag je Site (Slug in NetBox) mit ihrem Primary-Manager:
 
 ```json
-{"tool": "/opt/cfm/netbox-abgleich.py", "key": "/opt/cfm/cfm-netbox.key", "known_hosts": "/opt/cfm/known_hosts",
+{"tool": "/opt/cfm/netbox-abgleich.py", "import_tool": "/opt/cfm/netbox-import.py",
+ "key": "/opt/cfm/cfm-netbox.key", "known_hosts": "/opt/cfm/known_hosts",
  "sites": {"<slug>": {"manager": "cfm-netbox@192.168.10.2", "port": 22, "vlan_group": null}}}
 ```
 
@@ -61,6 +62,18 @@ sudo -u netbox python3 /opt/cfm/netbox-abgleich.py --netbox … --site <slug> --
 * NetBox 3.7: Datei nach `SCRIPTS_ROOT` kopieren, Standard `/opt/netbox/netbox/scripts/`.
 
 Ein anderer Ort für die Einstellungen geht über die Umgebungsvariable `CFM_NETBOX_CONFIG` des Workers.
+
+## Ist-Felder als Job: „cfm-Ist“ (DT2.8)
+
+Dieselbe Datei bringt ein zweites Skript mit: *cfm-Ist* hält die Ist-Felder aktuell wie `netbox-import.py --ist`
+(`cfm_ist_ros`, `cfm_ist_seen` am Gerät, `cfm_ist_nachbar` am Interface, eine leere Seriennummer), aber über das ORM –
+ohne API-Token. Soll und Ist holt es wie der Abgleich als `cfm-netbox`. Den Plan (Ports, Kabel, Adressen …) ändert
+es nie; eine abweichende Seriennummer steht nur im Log. Fehlen die Custom Fields, legt es sie an.
+
+* Einmal ausführen: *Anpassen → Skripte → cfm-Ist*, Site wählen; „Commit“ aus = Probelauf.
+* Regelmäßig: beim Ausführen *Schedule at* und *Recurs every* (Minuten, z.B. 60) setzen – NetBox legt dann einen
+  wiederkehrenden Job an (*Jobs*, ab NetBox 3.5). Je Site ein Job.
+* Neue Geräte, Ports oder Adressen legt es nicht an – dafür `netbox-import.py --ist --plan-uebernehmen` (Admin-Guide 8.21).
 
 ## Fehler
 

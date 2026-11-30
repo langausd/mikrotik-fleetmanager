@@ -9,7 +9,10 @@ Release heraus.
   (`web_01` → `web-01`). MAC und VLAN aus `net0` (`tag=`); ohne Tag aus `VLAN_MAP` (`vmbr1=40`) oder `DEFAULT_VLAN`.
   Container mit fester Adresse in `net0` werden übersprungen.
 * **Wann:** systemd-Timer alle 2 Minuten (`sweep`). Was eingetragen ist, merkt sich das Tool in `STATE`; ein Gast wird
-  erst wieder gefragt, wenn sich Name, MAC oder VLAN ändern (`--force` fragt alle).
+  erst wieder gefragt, wenn sich Name, MAC oder VLAN ändern (`--force` fragt alle). Gibt es einen eingetragenen Gast
+  im ganzen Cluster nicht mehr (`pvesh get /cluster/resources`), entfernt der Sweep die Lease (`del` mit der MAC –
+  der Manager lehnt ab, wenn die Lease inzwischen eine andere MAC hat). Migrierte Gäste bleiben, `DEL_GONE=no`
+  schaltet das Entfernen ab.
 * **Community Scripts:** Proxmox selbst kennt keinen Hook beim Anlegen eines Gasts. Die Proxmox Community Scripts
   rufen nach dem Anlegen eines Containers `var_post_install` auf dem Host auf (Umgebung `CTID`, `HN`, …);
   `cfm-lease-hook.sh` setzt dann den Tag und trägt den Container sofort ein. Für VMs gibt es diesen Hook nicht – sie
@@ -43,6 +46,6 @@ Ausgabe je Gast: `<vmid>: LEASE ok … ip=…`, `<vmid>: RELEASE v<N>`; Fehler (
 vergeben) im Journal (`journalctl -u cfm-lease-pve`), der Timer fragt dann beim nächsten Lauf wieder.
 
 **Grenzen:** Die erste DHCP-Anfrage des neuen Gasts kann noch eine Pool-Adresse bekommen (Release und Apply brauchen
-etwa eine Minute) – dann im Gast die Lease erneuern. Ein gelöschter Gast bleibt in `leases.rsc`. Nur `net0` zählt.
+etwa eine Minute) – dann im Gast die Lease erneuern. Ohne Tag (Gast bleibt) bleibt auch die Lease. Nur `net0` zählt.
 
 Tests: `python3 tools/pve/cfm-lease-pve-test.py`.

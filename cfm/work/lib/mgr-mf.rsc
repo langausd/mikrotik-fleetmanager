@@ -10,6 +10,7 @@
 # ============================================================
 
 :global cfmMfWant do={
+  :global cfmLower
   :local rl ("," . [:tostr $role] . ",")
   :local want ({})
   :set ($want->[:len $want]) ({"lib/lib.rsc";1;1})
@@ -52,10 +53,10 @@
       :if ($rs ~ ("," . $r . ",") and ($p != "lib/base.sshkeys.rsc" or $ak)) do={ :set ($want->[:len $want]) ({$p;0;0}) }
     }
   }
-  :set ($want->[:len $want]) ({("hosts/" . $name . ".rsc");1;0})
+  :set ($want->[:len $want]) ({("hosts/" . [$cfmLower $name] . ".rsc");1;0})
   :set ($want->[:len $want]) ({"roles/base.rsc";1;1})
   :if ($rl ~ ",manager-backup,") do={ :set ($want->[:len $want]) ({"roles/manager.rsc";0;1}) }
   :foreach r in=[:toarray $role] do={ :set ($want->[:len $want]) ({("roles/" . $r . ".rsc");1;1}) }
-  :set ($want->[:len $want]) ({("hosts/" . $name . ".post.rsc");1;0})
+  :set ($want->[:len $want]) ({("hosts/" . [$cfmLower $name] . ".post.rsc");1;0})
   :return $want
 }

@@ -6,6 +6,7 @@
 # ============================================================
 # ---------- Automatik (Scheduler cfm-mgr-tick) ----------
 :global cfmAutoPromote do={
+  :global cfmLower
   :global cfmRings; :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmNow; :global cfmPromote
   :global cfmG; :global cfmEnrolled
   :local rg [$cfmRings]
@@ -20,7 +21,7 @@
         # nicht aufgenommene Geräte (Platzhalter) melden nie einen Status und hielten den Ring sonst auf
         :foreach name,d in=[$cfmInvLoad] do={
           :if ([:tonum ($d->"ring")] = ($r - 1) and [$cfmEnrolled $d]) do={
-            :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+            :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
             :if (($s->"v") != $prev or ($s->"res") != "ok" or [:len [:tostr ($s->"pending")]] > 0) do={ :set ok false }
           }
         }
@@ -32,6 +33,7 @@
 }
 
 :global cfmSecretSync do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmSecretPush; :global cfmNow; :global cfmSpTry
   :local b [$cfmMB]
   :local vv [:tonum ([$cfmJson ($b . "/meta/vault.dat")]->"ver")]
@@ -39,7 +41,7 @@
   :if ([:typeof $cfmSpTry] != "array") do={ :set cfmSpTry ({}) }
   :local now [$cfmNow]
   :foreach name,d in=[$cfmInvLoad] do={
-    :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+    :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
     :local sv [:tostr ($s->"sv")]
     :local p [:find $sv "sv="]
     :if ([:typeof $p] != "nil") do={ :set sv [:pick $sv ($p + 3) [:len $sv]] }
@@ -68,6 +70,7 @@
 }
 
 :global cfmFollow do={
+  :global cfmLower
   :global cfmMB; :global cfmJson; :global cfmWrite; :global cfmNow; :global cfmCollect; :global cfmSecretPush
   :global cfmSpTry; :global cfmFileEx
   :local b [$cfmMB]
@@ -80,7 +83,7 @@
     :local done (($now - [:tonum $t]) > 600)
     :if (!$done) do={
       $cfmCollect host=$name
-      :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
       # seen = Start des Laufs, der den Status geschrieben hat: erst ein Lauf nach dem Push zählt
       :if ([:tonum ($s->"seen")] >= [:tonum $t]) do={
         :set done true
@@ -126,6 +129,7 @@
 # dieselbe Datei - z.B. ein großes Paket - löschen sich gegenseitig die Teildatei, Labor 2026-11-05). Der Tick
 # überspringt den Lauf dann, wait=yes (Aufruf von Hand) wartet; eine Sperre älter als 30 min gilt als liegengeblieben
 :global cfmMirror do={
+  :global cfmLower
   :global cfmFileEx; :global cfmMB; :global cfmConf; :global cfmJson; :global cfmInvLoad; :global cfmNow; :global cfmMirT; :global cfmRings
   :global cfmDevUser; :global cfmMirBusy
   :local now [$cfmNow]
@@ -173,8 +177,8 @@
     # Primary, ein Gerät darf daraus nur nach $cfmPromoteManager ziehen. Nicht für dieses Gerät selbst -
     # sein Agent überspringt die eigenen Adressen, solange der User fehlt (TODO 44)
     :local own ([:len [/ip/address/find where address~("^" . [:tostr ($d->"ip")] . "/")]] > 0)
-    :if ([$get s=$src u=$u r=("meta/keys/" . $name . ".pem") l=($b . "/meta/keys/" . $name . ".pem")] and !$own) do={ $cfmDevUser name=$name serial=($d->"serial") dis=yes }
-    :foreach f in={"status.dat";"export.rsc";"audit.txt"} do={ $get s=$src u=$u r=("state/" . $name . "/" . $f) l=($b . "/state/" . $name . "/" . $f) }
+    :if ([$get s=$src u=$u r=("meta/keys/" . [$cfmLower $name] . ".pem") l=($b . "/meta/keys/" . [$cfmLower $name] . ".pem")] and !$own) do={ $cfmDevUser name=$name serial=($d->"serial") dis=yes }
+    :foreach f in={"status.dat";"export.rsc";"audit.txt"} do={ $get s=$src u=$u r=("state/" . [$cfmLower $name] . "/" . $f) l=($b . "/state/" . [$cfmLower $name] . "/" . $f) }
   }
   # RouterOS-Aufträge und ihre Pakete (TODO 7): Nach einer Beförderung bauen die Manifeste auf meta/upgrade.dat
   # auf, die Geräte laden die Pakete dann hier. Pfad im Auftrag auf die eigene Ablage umschreiben (pkgPath kann

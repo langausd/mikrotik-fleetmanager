@@ -667,6 +667,9 @@ expect 1 '[:tostr [/interface/wifi/channel/get [find name="cfm-5g-cm1"] frequenc
 expect 1 '[/interface/wifi/channel/get [find name="cfm-5g-cm1"] skip-dfs-channels] = "10min-cac"' "cm1: Pin ohne dfs je AP erbt dfs des Bands (1min-cac -> skip-dfs-channels 10min-cac)"
 # Wi-Fi 7 je AP (DW3.11): be am eigenen Kanal und in der Regel des AP, die generischen bleiben ax
 expect 1 '[/interface/wifi/channel/get [find name="cfm-5g-cm1"] band] = "5ghz-be" and [/interface/wifi/channel/get [find name="cfm-5g"] band] = "5ghz-ax" and [:len [/interface/wifi/provisioning/find where comment~"^cfm:wprov" and identity-regexp="^cm1\$" and supported-bands=5ghz-be and master-configuration="cfm-m5-cm1"]] = 1 and [:len [/interface/wifi/provisioning/find where comment~"^cfm:wprov" and !identity-regexp and supported-bands=5ghz-ax]] = 1' "cm1: be je AP -> Kanal 5ghz-be und Regel supported-bands=5ghz-be, generische Regel 5ghz-ax (DW3.11)"
+# MLO-Schutz (TODO 48): mit capsmanRadios und MLO eigene Regeln des CAPsMAN ohne MLO, die übrigen mit (Probelauf-Render)
+out=$(r 1 ':global cfmHost; :global cfmWifi; :global cfmDry; :global cfmWifiRender; :local h $cfmHost; :local w $cfmWifi; :local d $cfmDry; :set ($cfmHost->"capsmanRadios") "yes"; :set ($cfmWifi->"ssids"->($cfmWifi->"master")->"mlo") "enabled"; :set cfmDry true; :local pl [$cfmWifiRender]; :set cfmDry $d; :set cfmHost $h; :set cfmWifi $w; :local me [/system/identity/get name]; :local a 0; :local b 0; :local c 0; :foreach p in=$pl do={ :if (($p->"identity-regexp") = ("^" . $me . "\$")) do={ :if (($p->"multi-link-mode") = "disabled") do={ :set a ($a + 1) } else={ :set c ($c + 1) } } else={ :if (($p->"multi-link-mode") = "master") do={ :set b ($b + 1) } } }; :put ("NOMLO " . $a . " MLO " . $b . " FALSCH " . $c)' | tr -d '\r' | grep "^NOMLO")
+echo "$out" | grep -Eq "^NOMLO [1-9][0-9]* MLO [1-9][0-9]* FALSCH 0$" && ok "MLO-Schutz: mit capsmanRadios eigene Regeln des CAPsMAN ohne MLO, übrige master ($out)" || bad "MLO-Schutz: $out"
 out=$(mgr ':global cfmCheck; :global e2eW7; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eW7 . ":set (\$cfmWifi->\"radios\") {\"cm1\"={\"2\"=\"off\";\"5\"=\"off\"};\"sw1\"={\"5\"=\"2412\";\"2\"=\"kanal1\"}}\n:set (\$cfmWifi->\"txPower\") {\"cm1\"={\"5\"=40;\"2\"=10}}\n:set (\$cfmWifi->\"others\") {\"zb\"={\"type\"=\"zigbee\";\"ch\"=18}}\n:set (\$cfmWifi->\"radios\"->\"cm2\") {\"2\"=\"2412,2437\";\"5\"=\"5660/80\"}\n:set (\$cfmWifi->\"radios\"->\"ph1\") {\"5\"=\"5660/40\";\"2\"=\"2437/80\"}\n:set (\$cfmWifi->\"channels\"->\"5\"->\"freq\") \"5180,5500,5660\"\n:set (\$cfmWifi->\"be\") {\"cm1\"=\"5\";\"sw1\"=\"5,7\";\"cm2\"={\"5\"=\"yes\"}}\n"); :local ck [$cfmCheck]')
 echo "$out" | grep -q "Fehler: wifi.rsc: be sw1: Band 7 fehlt in channels" && echo "$out" | grep -q "Fehler: wifi.rsc: be cm2: Bänder als Text" && echo "$out" | grep -q "Warnung: wifi.rsc: be cm1 5 wirkt nicht, das Band ist dort off" && echo "$out" | grep -q "Warnung: wifi.rsc: be nennt sw1 ohne Rolle" && ok "\$cfmCheck: be je AP - Band fehlt, kein Text, Band off, AP ohne Rolle (DW3.11)" || { bad "Prüfung be"; echo "$out" | grep -i " be "; }
 echo "$out" | grep -q "Fehler: wifi.rsc: radios sw1 5: 2412 MHz liegt nicht im Band" && echo "$out" | grep -q "Fehler: wifi.rsc: radios sw1 2=kanal1: weder Frequenz" && ok "\$cfmCheck: radios mit falscher Frequenz und falschem Wert" || { bad "Prüfung radios"; echo "$out" | grep -i radios; }
@@ -1606,14 +1609,34 @@ o=$("${LK[@]}" ':global cfmLeaseArg "add name=e2e-y vlan=30 ip=201"; /system scr
 echo "$o" | grep -q "^ERGEBNIS fehler: ip .201 schon bei e2e-ct" && ok "IP doppelt: Abbruch" || { bad "IP doppelt"; echo "$o" | tail -3; }
 o=$("${LK[@]}" ':global cfmLeaseArg "add name=e2e-z vlan=30 ip=1;/system/identity/set name=boese"; /system script run cfm-lease' 2>&1 | tr -d '\r')
 expect 1 '[/system/identity/get name] != "boese"' "Argumente werden nicht ausgeführt"
-# wie REST: /execute in einem Aufruf (die :global gilt in derselben Sitzung)
-o=$("${LK[@]}" ':put [/execute script=":global cfmLeaseArg \"del name=e2e-ct release=no\"; /system script run cfm-lease" as-string]' 2>&1 | tr -d '\r')
-echo "$o" | grep -q "LEASE entfernt vlan=30 name=e2e-ct" && ok "cfm-lease del per /execute (Weg von REST)" || { bad "cfm-lease del per /execute"; echo "$o" | tail -4; }
+# del mit mac (Sweep gelöschter Gäste, TODO 102): andere MAC -> nichts entfernt
+o=$("${LK[@]}" ':global cfmLeaseArg "del name=e2e-ct mac=02:00:00:00:00:99 release=no"; /system script run cfm-lease' 2>&1 | tr -d '\r')
+echo "$o" | grep -q "^ERGEBNIS fehler: Lease e2e-ct hat eine andere MAC - nicht entfernt" && ok "cfm-lease del mit fremder MAC: abgewiesen" || { bad "cfm-lease del mit fremder MAC"; echo "$o" | tail -3; }
+# wie REST: /execute in einem Aufruf (die :global gilt in derselben Sitzung), mit der richtigen MAC
+o=$("${LK[@]}" ":put [/execute script=\":global cfmLeaseArg \\\"del name=e2e-ct mac=$mac release=no\\\"; /system script run cfm-lease\" as-string]" 2>&1 | tr -d '\r')
+echo "$o" | grep -q "LEASE entfernt vlan=30 name=e2e-ct" && ok "cfm-lease del mit MAC per /execute (Weg von REST)" || { bad "cfm-lease del per /execute"; echo "$o" | tail -4; }
 # aufräumen: lease aus -> GC entfernt User, Skript und Freigabe
 mgr ':global e2eG14p; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14p; /file/remove [find name="cfm/work/authorized_keys.cfm-lease"]' >/dev/null
 rv=$(mgr '$cfmRelease msg=" ohne Leases von aussen" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 1 "$rv" cm1 || bad "Apply v$rv (ohne lease): cm1 $(stat cm1 res)"
 expect 1 '[:len [/user/find where name="cfm-lease"]] = 0 and [:len [/system/script/find where name="cfm-lease"]] = 0 and [:len [/ip/firewall/filter/find where comment~"lsext"]] = 0' "cm1: ohne lease User, Skript und Freigabe weg"
+# REST-Passwort aus dem Vault (TODO 102): rest=yes ohne user.cfm-lease -> Warnung
+out=$(mgr ':global e2eG14p; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG14p . ":set (\$cfmG->\"lease\") {\"from\"={\"10.0.2.2\"};\"rest\"=\"yes\"}\n"); :global cfmCheck; :foreach e in=([$cfmCheck]->"warn") do={ :put ("WARN " . $e) }; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14p')
+echo "$out" | grep -q "WARN Vault: REST-Passwort des Lease-Users fehlt" && ok "\$cfmCheck: lease rest=yes ohne user.cfm-lease im Vault gewarnt" || { bad "Warnung REST-Passwort fehlt"; echo "$out" | grep -i lease; }
+
+step "14q. Dateinamen der Geräte klein (TODO 103): \$cfmCheck meldet alte Schreibweise, tools/lower-names.sh benennt um"
+# alte Schreibweise nachstellen: state/sw1 -> state/Sw1, meta/keys/sw1.pem -> Sw1.pem
+r 1 '/file/set [find name="cfm/state/sw1"] name="cfm/state/Sw1"; /file/set [find name="cfm/meta/keys/sw1.pem"] name="cfm/meta/keys/Sw1.pem"' >/dev/null
+out=$(mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
+echo "$out" | grep -q "ERR Dateinamen mit Großbuchstaben (TODO 103): .*state/Sw1" && echo "$out" | grep -q "meta/keys/Sw1.pem" && ok "\$cfmCheck: state/Sw1 und meta/keys/Sw1.pem gemeldet (TODO 103)" || { bad "\$cfmCheck ohne Meldung zur Schreibweise"; echo "$out" | grep -i "ERR" | head -3; }
+lo=$(SFTP_OPTS="-i $LAB/lab_key ${O[*]}" SSH_OPTS="-i $LAB/lab_key ${O[*]}" SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUIRE=force \
+  "$ROOT/tools/lower-names.sh" admin@127.0.0.1 --port $((LABPORT+10)) 2>&1) && echo "$lo" | grep -q "übrig, 0 Konflikte" && ok "tools/lower-names.sh: $(echo "$lo" | tail -1)" || { bad "tools/lower-names.sh"; echo "$lo" | tail -5; }
+out=$(mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
+expect 1 '[:len [/file/find where name~"^cfm/(state/Sw1|meta/keys/Sw1[.]pem)\$"]] = 0 and [:len [/file/find where name="cfm/state/sw1/status.dat"]] = 1 and [:len [/file/find where name="cfm/meta/keys/sw1.pem"]] = 1' "cm1: state/sw1 und meta/keys/sw1.pem wieder klein (Inhalt erhalten)"
+! echo "$out" | grep -q "Großbuchstaben" && ok "\$cfmCheck danach ohne Meldung zur Schreibweise" || bad "\$cfmCheck meldet nach lower-names.sh noch Großbuchstaben"
+t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
+for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+[ "$(stat sw1 t)" != "$t0" ] && ok "sw1 meldet weiter in state/sw1 (Status nach dem Umbenennen)" || bad "sw1: kein neuer Status in state/sw1"
 
 step "15. Werks-User admin abschalten (zuletzt: danach kein admin-SSH mehr auf sw1)"
 # Antwort mit Markierung, weil die ssh-exec-Ausgabe mit Zeilenumbruch endet (tail -1 wäre leer)

@@ -30,6 +30,9 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)).
+* **Neu/erledigt 2026-11-30 (Nachtschicht):** MLO-Schutz für die eigenen Radios des CAPsMAN (48, DW2.3.2); 103
+  umgesetzt (DM1.3.1, `tools/lower-names.sh`, Umstieg je Standort offen); 102 Rest teilweise (DN1.3.1: Sweep
+  gelöschter Gäste, REST-Passwort aus dem Vault); 55: `--ist` als Job in NetBox (DT2.8, Custom Script *cfm-Ist*).
 * **Neu 2026-11-28:** 103 (Dateinamen der Geräte klein schreiben, Nachtrag zu DM1.3; vor dem Bau Übergang klären);
   97 und 74 erledigt (Hardware, zweiter Standort); Fehler „PPSK-Passphrase vor dem Release“ am selben Tag behoben
   (Labor; ERLEDIGT, Behobene Fehler); 55: NetBox-Start-Import am zweiten Standort (DT2.6 VRF, DT2.7).
@@ -294,7 +297,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     `mld-datapath` für eigene Radios; der Apply löst `mld-interface` nur ohne MLO). **Ziel (Nutzer): MLO an allen
     MLO-fähigen APs, auch an den eigenen Radios des CAPsMAN.** Offen: wie das MLD der eigenen Radios eingeschaltet
     und in die Bridge (VLAN der Master-SSID) kommt – erst von Hand am CAPsMAN erproben; MLO am CAP (mit
-    `mld-datapath`) seit 7.25 noch ungetestet. Danach ggf. MLO für
+    `mld-datapath`) seit 7.25 noch ungetestet. *Bis dahin (DW2.3.2, 2026-11-30):* mit `capsmanRadios` bleiben die
+    eigenen Radios des CAPsMAN ohne MLO (eigene Regeln `disabled`), die übrigen APs bekommen es. Danach ggf. MLO für
     weitere SSIDs oder lokal (32).
 49. **RouterOS 7.26beta1 (Kanal development, 2026-10-01)** – `e2e.sh` im Labor grün ([TESTSTAND.md](TESTSTAND.md)).
     Punkte aus dem Changelog, die cfm berühren können:
@@ -385,7 +389,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
         Ethernet-Typ nur Hinweis bzw. ausgenommen). Befund: NetBox konnte Gerätetypen mit Foto nicht löschen
         (`Permission denied` im media-Ordner des Containers). *Offen:* Übernahme (NetBox → Site-Daten) gegen die
         echte NetBox; Bonds/MLAG und WireGuard in der Übernahme; bei `--plan-uebernehmen`
-        abweichende Plan-Werte auf Wunsch überschreiben; `--ist` als geplanter Job im Custom Script.
+        abweichende Plan-Werte auf Wunsch überschreiben. *`--ist` als Job umgesetzt 2026-11-30 (DT2.8):* Custom Script
+        *cfm-Ist* (ORM, planbar in NetBox).
 <!-- -->
 58. **Schaltbare SSID – Rest** (umgesetzt: feste Interfaces DW4.2, Neuprovisionieren DW4.3; Umstieg und
     Rückweg im Admin-Guide 6.8; *Hardware 2026-11-04:* Grundzustand aus, Einschalten mit Ablauf nach 8 h, Aus/Ein
@@ -490,12 +495,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
 102. **Neue Systeme von außen eintragen – Rest** (umgesetzt 2026-11-26: DN1.3, Admin-Guide 8.22, `e2e.sh` 14p;
     Fragen und Entscheidungen in DECISIONS): Hardware-Test am Primary eines Standorts mit einem PVE-Host
     (`tools/pve/README.md`); REST (`/rest/execute`) bisher nur per `/execute` über SSH nachgestellt, nicht über https;
-    Passwort für REST aus dem Vault statt von Hand; gelöschte Gäste aus `leases.rsc` entfernen (Sweep mit
-    `del`?); acme-dns: CNAME beim Anbieter per API anlegen bzw. eigenes Konto je System (Änderungen am produktiven
-    acme-dns nur nach Freigabe und Snapshot); Editor-Hinweis, wenn `cfm-lease` während einer Bearbeitung schreibt.
-103. **Dateinamen der Geräte klein schreiben** (Nutzer, 2026-11-28; Nachtrag zu [DM1.3](DECISIONS.md#dm1.3)): Pfade
-    unter `state/`, `meta/` und `hosts/` mit `$cfmLower` aus dem Inventarnamen bilden (`state/hap-flur/`,
-    `hosts/hap-flur.rsc`); Identity, Inventar und Meldungen behalten die Schreibweise des Nutzers. Offen vor dem Bau:
-    Übergang bestehender Ordner/Dateien (Manager benennt um, Backup-Spiegel, Site-Overlays im Repo, `upload-seed.sh`,
-    `pull-site.sh`, Tools mit Pfaden wie `netbox-abgleich.py`), Schlüssel `meta/keys/<name>.pem` und `cfmd-<name>`.
-    Anlass: An einem Standort lag neben `state/<Name>/` noch eine Altlast in anderer Schreibweise (gelöscht).
+    *umgesetzt 2026-11-30 (DN1.3.1):* Passwort für REST aus dem Vault (`user.cfm-lease`), gelöschte Gäste per Sweep
+    entfernen (`del` mit MAC). *Offen:* acme-dns: CNAME beim Anbieter per API anlegen bzw. eigenes Konto je System
+    (Änderungen am produktiven acme-dns nur nach Freigabe und Snapshot); Editor-Hinweis, wenn `cfm-lease` während einer Bearbeitung schreibt.
+103. **Dateinamen der Geräte klein schreiben** – *umgesetzt 2026-11-30 (DM1.3.1, Admin-Guide 8.23, Labor `e2e.sh`
+    14q)*: Pfade unter `state/`, `meta/keys/`, `work/hosts/` aus `$cfmLower`, ohne Rückgriff auf die alte
+    Schreibweise; Umstieg einmal mit `tools/lower-names.sh`. Offen: an beiden Standorten umsteigen (Hardware).

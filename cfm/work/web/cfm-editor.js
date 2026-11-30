@@ -632,8 +632,10 @@ await loadList(); status();
 } catch (e) { out.textContent = 'FEHLER beim Speichern: ' + e.message; }
 }
 async function newFile() {
-const rel = prompt('Neue Datei unter ' + S.base + '/work/ (z.B. hosts/ap3.rsc, authorized_keys.anna):');
+let rel = prompt('Neue Datei unter ' + S.base + '/work/ (z.B. hosts/ap3.rsc, authorized_keys.anna):');
 if (!rel) return;
+// Hostfiles klein (TODO 103): der Manager sucht hosts/<name>.rsc in Kleinschreibung
+if (/^hosts\//.test(rel)) rel = rel.toLowerCase();
 if (!/^(hosts\/)?[A-Za-z0-9][A-Za-z0-9._-]*$/.test(rel) || /^(lib|roles|web)\//.test(rel)) { alert('Name nicht erlaubt: nur Site-Daten, z.B. hosts/<name>.rsc'); return; }
 try {
 await rest('PUT', '/file', { name: S.base + '/work/' + rel, contents: '' });

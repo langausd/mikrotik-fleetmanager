@@ -126,7 +126,8 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
 }
 
 # --- Leases von außen (DN1.3, global.rsc lease): User cfm-lease nur mit ssh,read (rest=yes: dazu api,rest-api),
-#     nur von lease.from, per Key (authorized_keys.cfm-lease) bzw. Passwort von Hand (REST), und das Skript
+#     nur von lease.from, per Key (authorized_keys.cfm-lease) bzw. Passwort aus dem Vault (REST, user.cfm-lease,
+#     Secret-Push; TODO 102), und das Skript
 #     cfm-lease (dont-require-permissions): liest die Argumente als Text aus $cfmLeaseArg (in derselben Sitzung
 #     gesetzt) und ruft $cfmLeaseRun. Nur auf dem Primary. Ohne lease räumt die GC auf ---
 :local lsc ($cfmG->"lease")
@@ -136,6 +137,11 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
   :local lpol "ssh,read"
   :if ([:tostr ($lsc->"rest")] = "yes") do={ :set lpol "ssh,read,api,rest-api" }
   $cfmEnsure m="/user/group" k="grp:lease" n=({"name"="cfm-lease"}) p=({"name"="cfm-lease";"policy"=$lpol})
+  # REST: Neu angelegt trägt der User ein Zufallspasswort - Secret-Push anfordern (SV 0), der setzt user.cfm-lease
+  :if ([:tostr ($lsc->"rest")] = "yes" and [:len [/user/find where name="cfm-lease"]] = 0 and $cfmDry != true) do={
+    :onerror e in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={}
+    $cfmLog "Lease-User cfm-lease neu (REST) - Secret-Push angefordert"
+  }
   $cfmEnsure m="/user" k="user:cfm-lease" n=({"name"="cfm-lease"}) p=({"name"="cfm-lease";"group"="cfm-lease";"address"=$fa;"disabled"="no"}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
   :local src ":global cfmLeaseArg; :local a [:tostr \$cfmLeaseArg]; :set cfmLeaseArg; :if ([:len [/system/script/job/find where script=\"cfm-lease\"]] > 1) do={ :put \"ERGEBNIS fehler: cfm-lease laeuft bereits\"; :error \"cfm-done\" }; /system script run cfm-mgr; :global cfmLeaseRun; \$cfmLeaseRun \$a"
   $cfmEnsure m="/system/script" k="sys:lease" n=({"name"="cfm-lease"}) p=({"name"="cfm-lease";"source"=$src;"policy"=$pol;"dont-require-permissions"="yes"})

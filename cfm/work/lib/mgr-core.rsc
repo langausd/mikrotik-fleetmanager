@@ -351,6 +351,7 @@
 # (DG2.5): je Version einmal geladen. Versionen ohne die Datei baut die installierte Fassung (Skript
 # cfm-mgr-mf), fehlt auch die, die der neuesten Version (Übergang vom Manager-Code vor DG2.5).
 :global cfmManifests do={
+  :global cfmLower
   :global cfmMB; :global cfmRings; :global cfmInvLoad; :global cfmVaultGet; :global cfmWrite
   :global cfmJson; :global cfmG; :global cfmLoadData; :global cfmCapsmen; :global cfmFileEx
   :local b [$cfmMB]
@@ -391,7 +392,7 @@
     :foreach rn,rd in=$inv do={
       :if (("," . [:tostr ($rd->"role")] . ",") ~ ",router,") do={
         :local rm ""
-        :onerror e in={ :set rm [:tostr ([$cfmJson ($b . "/state/" . $rn . "/status.dat")]->"mac")] } do={}
+        :onerror e in={ :set rm [:tostr ([$cfmJson ($b . "/state/" . [$cfmLower $rn] . "/status.dat")]->"mac")] } do={}
         :if ([:len $rm] > 0) do={ :set ($rmac->[:len $rmac]) $rm } else={ :log warning ("cfm: isoliertes VLAN, aber keine MAC von Router " . $rn . " im Status") }
       }
     }
@@ -594,7 +595,7 @@
 }
 
 :global cfmRollback do={
-  :global cfmMB; :global cfmRelease; :global cfmWrite; :global cfmHook; :global cfmFileEx
+  :global cfmMB; :global cfmRelease; :global cfmWrite; :global cfmHook; :global cfmFileEx; :global cfmLower
   :local b [$cfmMB]
   :if (![$cfmFileEx ($b . "/archive/v" . $ver . "/index.dat")]) do={ :error ("Version v" . $ver . " nicht im Archiv") }
   # work/ sichern und durch den alten Stand ersetzen, dann normal releasen
@@ -602,6 +603,8 @@
   :foreach f in=[/file/find where name~("^" . $b . "/archive/v" . $ver . "/") and type!="directory"] do={
     :local n [/file/get $f name]
     :local rel [:pick $n ([:len ($b . "/archive/v" . $ver)] + 1) [:len $n]]
+    # Hostfiles aus Versionen vor TODO 103 tragen noch Großbuchstaben: in work/ klein (das Archiv bleibt, wie es ist)
+    :if ([:pick $rel 0 6] = "hosts/") do={ :set rel ("hosts/" . [$cfmLower [:pick $rel 6 [:len $rel]]]) }
     :if ($rel != "index.dat") do={ :onerror e in={ /file/copy $f name=($b . "/work/" . $rel) } do={ $cfmWrite ($b . "/work/" . $rel) [/file/get $f contents] } }
   }
   # force: ein alter, bewährter Stand soll nicht an neueren Prüfregeln scheitern
@@ -640,6 +643,7 @@
 
 # ---------- Status ----------
 :global cfmStatus do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmRings; :global cfmJson; :global cfmMB; :global cfmPad; :global cfmNow
   :global cfmEnrolled; :global cfmCollect; :global cfmStColT
   :local b [$cfmMB]
@@ -654,7 +658,7 @@
   :local fr ""
   :foreach name,d in=$inv do={
     :if ([$cfmEnrolled $d]) do={
-      :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
       :local want [:tostr ($rg->("r" . [:tostr ($d->"ring")]))]
       :if (([:tostr ($s->"v")] != $want or [:len [:tostr ($s->"pending")]] > 0) and ($now - [:tonum ($cfmStColT->$name)]) > 60) do={
         :set ($cfmStColT->$name) $now
@@ -671,7 +675,7 @@
   :local bw ({})
   :put ([$cfmPad "NAME" $nw] . [$cfmPad "RING" 5] . [$cfmPad "SOLL" 6] . [$cfmPad "IST" 6] . [$cfmPad "ERGEBNIS" 26] . [$cfmPad "SV" 4] . [$cfmPad "ROUTEROS" 16] . "ZULETZT")
   :foreach name,d in=$inv do={
-    :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+    :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
     :local ros [:tostr ($s->"ros")]
     :set ros [:pick $ros 0 [:find ($ros . " ") " "]]
     :if ([:typeof ($ord->$name)] = "array") do={ :set ros ($ros . "->" . [:pick [:tostr ($ord->$name->"rv")] 1 99]) }
@@ -704,6 +708,7 @@
 
 # ---------- Audit (Hand-Objekte auf einem Gerät) ----------
 :global cfmAudit do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmExec; :global cfmHook; :global cfmHostName
   :local hn [$cfmHostName $host]; :local host $hn
   :local d ([$cfmInvLoad]->$host)
@@ -714,7 +719,7 @@
   :local r [$cfmExec ip=($d->"ip") cmd=(":global cfmArg {\"mode\"=\"audit\";\"op\"=\"" . $o . "\";\"sel\"=\"" . $s . "\"}; /system script run cfm-agent")]
   :put ($r->"output")
   :global cfmWrite; :global cfmMB
-  $cfmWrite ([$cfmMB] . "/state/" . $host . "/audit.txt") ($r->"output")
+  $cfmWrite ([$cfmMB] . "/state/" . [$cfmLower $host] . "/audit.txt") ($r->"output")
   $cfmHook ev="audit" host=$host
 }
 
@@ -722,6 +727,7 @@
 # Geräte haben am Manager nur Lesezugriff; der Manager (User cfm auf dem Gerät)
 # holt cfm/out/status.json und – wenn neu – cfm/out/export.rsc nach state/<name>/.
 :global cfmCollect do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmMB; :global cfmJson; :global cfmEnrolled; :global cfmFileEx; :global cfmHostName
   :local hn [$cfmHostName $host]; :local host $hn
   :local b [$cfmMB]
@@ -729,7 +735,7 @@
   :foreach name,d in=[$cfmInvLoad] do={
     :if (([:len $host] = 0 or $host = $name) and [:len [:tostr ($d->"ip")]] > 0 and [$cfmEnrolled $d]) do={
       :if ([:typeof ([/ping ($d->"ip") count=1 as-value]->"time")] = "time") do={
-        :local sd ($b . "/state/" . $name)
+        :local sd ($b . "/state/" . [$cfmLower $name])
         :local old [$cfmJson ($sd . "/status.dat")]
         :local got ""
         :foreach p in={"cfm/out";"flash/cfm/out"} do={
@@ -763,6 +769,7 @@
 # Behält die letzten archiveKeep Versionen (global.rsc, Standard 5) und alle Versionen, die ein
 # Ring nutzt oder die ein Gerät meldet (angewendet, ausstehend, als fehlerhaft markiert).
 :global cfmArchivePrune do={
+  :global cfmLower
   :global cfmMB; :global cfmRings; :global cfmInvLoad; :global cfmJson; :global cfmG
   :local b [$cfmMB]
   :local rg [$cfmRings]
@@ -773,7 +780,7 @@
   :local used ({})
   :foreach r in={"r0";"r1";"r2";"latest"} do={ :set ($used->[:tostr ($rg->$r)]) 1 }
   :foreach name,d in=[$cfmInvLoad] do={
-    :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+    :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
     :foreach f in={"v";"pending";"bad";"target"} do={ :if ([:len [:tostr ($s->$f)]] > 0) do={ :set ($used->[:tostr ($s->$f)]) 1 } }
   }
   :local lim ([:tonum ($rg->"latest")] - $k)

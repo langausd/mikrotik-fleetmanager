@@ -121,6 +121,10 @@ einem Bestandsgerät zeigt `$cfmAudit` von Hand angelegte feste Leases, Bonds od
   `capsman`, `router`, `manager` oder `manager-backup`, auch kombiniert (`"router,manager"`).
 * Das **Hostfile** `hosts/<name>.rsc` enthält die Gerätespezifika (Ports, Router-ID, WAN …).
   Optional kommt `hosts/<name>.post.rsc` mit freien Befehlen nach allen Rollen hinzu.
+* **Dateinamen klein** (TODO 103, DM1.3.1): `<name>` in Pfaden ist der Inventarname in Kleinbuchstaben
+  (`hAP-Flur` → `hosts/hap-flur.rsc`, `state/hap-flur/`, `meta/keys/hap-flur.pem`); Inventar, Identity und
+  Meldungen behalten deine Schreibweise. `upload-seed.sh` und `pull-site.sh` schreiben Hostfiles des Overlays klein,
+  der cfm-Editor legt neue klein an. Umstieg eines Standorts mit älterem Framework: siehe 8.23.
 * Das **Inventar** `meta/inventory.rsc` ordnet Name ↔ Seriennummer, Rolle, Ring und MGMT-IP zu.
   Es ist Metadatum und wirkt sofort, ohne Release.
 
@@ -364,6 +368,8 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
   Fehler, wenn eine weitere SSID MLO ohne die Master-SSID hat, in einem anderen VLAN liegt oder auf einem Band nur
   einige SSIDs MLO haben, und einen Hinweis, sobald MLO an ist. Nach dem Umschalten am CAPsMAN `cfm-reprov-alle` (alle
   Radios neu provisionieren, 6.8; `cfm-reprov` sieht `multi-link-mode` nicht). Für einen Test: erst nur die Master-SSID. Echtes MLO braucht `be` an den Wi-Fi-7-APs.
+  Die eigenen Radios des CAPsMAN (`capsmanRadios`) bleiben vorerst ohne MLO (DW2.3.2): Mit MLO hingen sie am
+  abgeschalteten Werks-MLD und blieben aus (TODO 48).
 * Interface-Namen am CAPsMAN: `<Identity>-2g` bzw. `<Identity>-5g` (Provisioning `name-format`, DU2.1)
   statt `cap-wifiN`; neu vergeben erst beim nächsten Provisionieren eines Radios
   (`cfm-reprov`, siehe 6.8, oder `/interface/wifi/radio/provision [find where !local]` am CAPsMAN, alle
@@ -2389,6 +2395,8 @@ tools/netbox-import.py … --ist --plan-uebernehmen                             
   an und füllt leere Plan-Felder. Abweichende Plan-Werte (z.B. ein anderes `cfm_port`) bleiben in NetBox stehen und
   erscheinen danach im Bericht des Abgleichs – die Planung gehört NetBox.
 * Exit-Code 1, wenn der Plan abweicht.
+* Ohne Timer und Token geht es auch in NetBox: Custom Script *cfm-Ist* (`tools/netbox/cfm_abgleich.py`, DT2.8) als
+  wiederkehrender Job (*Recurs every*), Einrichtung wie der Abgleich in `tools/netbox/README.md`.
 
 **Plan übernehmen (NetBox → cfm, DT2.5).** Was in NetBox geplant ist, kommt als Vorschlag in die Site-Daten:
 `tools/netbox-uebernahme.py` zeigt einen unified diff gegen das Site-Overlay, `--schreiben` trägt ihn dort ein.
@@ -2449,19 +2457,47 @@ Ein Skript am Primary-Manager trägt sie in `work/leases.rsc` ein, prüft und gi
 3. Aufruf: `tools/cfm-lease.sh -k <key> cfm-lease@<manager> add name=web1 vlan=30` oder direkt
    `ssh cfm-lease@<manager> ':global cfmLeaseArg "add name=web1 vlan=30"; /system script run cfm-lease'`.
    Die Ausgabe nennt `LEASE ok … ip=…`, `RELEASE v<N>` und am Ende `ERGEBNIS ok` bzw. `ERGEBNIS fehler: …`.
-4. REST (z.B. Home Assistant): `"rest"="yes"` und `www-ssl` in `services`; Passwort einmal am Primary setzen
-   (`/user/set cfm-lease password=…`, es bleibt bei jedem Apply), dann `CFM_LEASE_PW=… tools/cfm-lease.sh -r cfm-lease@<manager> add …`
+4. REST (z.B. Home Assistant): `"rest"="yes"` und `www-ssl` in `services`; Passwort in den Vault
+   (`$cfmSecret key=user.cfm-lease value=…`), der Secret-Push setzt es am Primary (auch nach dem Neuanlegen des Users,
+   `$cfmCheck` warnt, solange es fehlt), dann `CFM_LEASE_PW=… tools/cfm-lease.sh -r cfm-lease@<manager> add …`
    (POST `/rest/execute` mit demselben Befehl).
+5. Entfernen: `del name=<n>`; mit `mac=<MAC>` nur, wenn die Lease noch diese MAC hat (so arbeitet der Proxmox-Sweep).
 
 **Proxmox** (`tools/pve/`, Anleitung in `tools/pve/README.md`): `cfm-lease-pve.py` läuft als systemd-Timer alle zwei
 Minuten und trägt jeden Gast mit dem Tag `cfm` ein – Name = VM-Name bzw. Hostname des Containers, MAC und VLAN
 (`tag=`) aus `net0`, ohne Tag das VLAN aus `VLAN_MAP`/`DEFAULT_VLAN`. Container mit fester Adresse in `net0` lässt es aus.
 Für die Proxmox Community Scripts gibt es zusätzlich den Hook `cfm-lease-hook.sh` (`var_post_install` in
 `/usr/local/community-scripts/default.vars`): Er setzt beim neuen Container den Tag und trägt ihn sofort ein.
+Gibt es einen Gast, den das Tool eingetragen hat, im ganzen Cluster nicht mehr, entfernt der Sweep seine Lease wieder
+(`del` mit seiner MAC; ein migrierter Gast bleibt, ein neuer Gast mit gleichem Namen behält die Lease; `DEL_GONE=no`
+schaltet das ab).
 
 **Grenzen.** Die erste DHCP-Anfrage eines neuen Gasts kann noch eine Adresse aus dem Pool bekommen (Release und Apply
-brauchen etwa eine Minute); dann im Gast die Lease erneuern oder neu starten. Ein gelöschter Gast bleibt in
-`leases.rsc` (`del` von Hand). Nur `net0` zählt.
+brauchen etwa eine Minute); dann im Gast die Lease erneuern oder neu starten. Nimmt man einem Gast nur den Tag weg,
+bleibt seine Lease (`del` von Hand). Nur `net0` zählt.
+
+### 8.23 Dateinamen klein: Umstieg eines Standorts (TODO 103, DM1.3.1)
+
+Seit dem Framework vom 2026-11-30 sucht der Manager `state/<name>/`, `meta/keys/<name>.pem` und
+`work/hosts/<name>.rsc` nur noch in Kleinbuchstaben. Ein Standort mit Namen wie `hAP-Flur` braucht beim Update einmal
+`tools/lower-names.sh`, sonst fände der Manager Status, Schlüssel und Hostfiles nicht. `$cfmCheck` meldet einen
+Fehler (und das Release bricht ab), solange in diesen Pfaden Großbuchstaben stehen.
+
+```bash
+tools/upload-seed.sh admin@<primary> --overlay site --site     # Hostfiles gehen klein hoch (Hinweis)
+tools/lower-names.sh admin@<primary> --dry-run                 # zeigt, was umbenannt wird
+tools/lower-names.sh admin@<primary>                           # lädt die Manager-Module neu, benennt um
+# am Manager: $cfmCheck (ohne Meldung zur Schreibweise), $cfmRelease ...
+tools/lower-names.sh admin@<backup>                            # wenn der Backup-Manager das Release hat
+tools/pull-site.sh admin@<primary> --overlay site              # Overlay: hosts/ klein (alte Namen umbenannt)
+```
+
+* Das Skript benennt per SFTP um (User mit `ftp`-Recht, wie `upload-seed.sh`). Gibt es einen Ordner schon in
+  beiden Schreibweisen (der neue Manager hat schon geschrieben), wandern die fehlenden Dateien in den kleinen, der
+  alte verschwindet; zwei Schlüssel- oder Hostfiles mit verschiedenem Inhalt meldet es als Konflikt (Exit-Code 1).
+* `archive/v*` bleibt, wie es ist: `$cfmRollback` auf eine Version davor schreibt deren Hostfiles klein nach `work/`.
+* User `cfmd-<name>` auf dem Manager und die Manifeste (`live/m/<serial>.mf`) ändern sich nicht; die Geräte merken
+  nichts. Ein Git-Export von `state/` (Hook) sieht die Ordner danach klein.
 
 ## 9. Sicherheitsnetze und Notfälle
 
@@ -2776,7 +2812,7 @@ Inventarname.
 | `meta/` | `inventory.rsc`, `rings.dat`, `vault.dat`, `keys/`, `onboard.dat`, `pending.dat`, `upgrade.dat`, `links.dat` (Baseline), `netcheck.dat`, `notify.dat` (offene Meldungen, DU4.1), `hook.dat` (Stand der Git-Sicherung), nach einem Push an einen CAPsMAN `follow.dat` (Nachfassen, Scheduler `cfm-mgr-follow`); auf dem Backup-Manager `notify-b.dat` und nach der Beförderung `PROMOTED` |
 | `onb/` | Arbeitsdateien des Onboardings (`probe.rsc`, `probe.txt`, `go.rsc`, `<name>-bootstrap.rsc`) |
 | `cfm-bootstrap.rsc` | Bootstrap-Datei für neue Geräte (`$cfmBootstrap`) |
-| `state/<name>/` | `status.dat`, `export.rsc`, `audit.txt`, `plan.txt` je Gerät, offener CSR `tls.csr` (DS3.6) |
+| `state/<name>/` | `status.dat`, `export.rsc`, `audit.txt`, `plan.txt` je Gerät, offener CSR `tls.csr` (DS3.6); `<name>` klein (DM1.3.1) |
 | `state/netzplan.md` | Netzplan (Mermaid + Tabelle), auf Anforderung `netzplan.dot` und `netzplan.csv` |
 | `state/wifiscan.json` | letzte Messung von `$cfmWifiScan` (ein Band; nur mit gemessenen Netzen) |
 | `state/netbox.json`, `state/<name>/netbox.json` | ausgewertete Site-Daten für den NetBox-Abgleich (`$cfmNetbox`, 8.21), nur auf Anforderung |

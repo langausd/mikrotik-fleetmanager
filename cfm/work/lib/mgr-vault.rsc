@@ -89,6 +89,7 @@
 
 # ---------- Secret-Push ----------
 :global cfmSecretPush do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmVaultGet; :global cfmExec; :global cfmEsc; :global cfmJson
   :global cfmMB; :global cfmG; :global cfmWifi; :global cfmLoadData; :global cfmChallenge; :global cfmCapsmen
   :global cfmEnrolled; :global cfmWg; :global cfmHostName
@@ -117,7 +118,7 @@
       # Werks-User admin gleich mit abschalten, wenn das Gerät den effektiven Wert
       # adminUser=disable meldet (inkl. Hostfile-Ausnahme) und die eigenen User gesetzt sind.
       # Die Rolle base setzt das bei jedem Apply ohnehin durch.
-      :if ([:tostr ([$cfmJson ([$cfmMB] . "/state/" . $name . "/status.dat")]->"au")] = "disable" and $upw) do={
+      :if ([:tostr ([$cfmJson ([$cfmMB] . "/state/" . [$cfmLower $name] . "/status.dat")]->"au")] = "disable" and $upw) do={
         :set c ($c . ":if (\$ok) do={ /user/set [find where name=\"admin\"] disabled=yes };")
       }
       :local rl ("," . ($d->"role") . ",")
@@ -209,6 +210,13 @@
               :set c ($c . ":if ([:len [/user/find where name=\"" . $au . "\" and group=\"cfm-api\"]] > 0) do={ " . $us . " };")
             }
           }
+        }
+      }
+      # REST-Passwort des Lease-Users am Primary (DN1.3, TODO 102: user.cfm-lease); fehlt er noch, beim nächsten Mal
+      :if ($rl ~ ",manager," and [:tostr ($cfmG->"lease"->"rest")] = "yes") do={
+        :local lpw [$cfmVaultGet "user.cfm-lease"]
+        :if ([:len $lpw] > 0) do={
+          :set c ($c . ":if ([:len [/user/find where name=\"cfm-lease\"]] > 0) do={ /user/set [find where name=\"cfm-lease\"] password=\"" . [$cfmEsc $lpw] . "\" } else={ :set ok false };")
         }
       }
       # User der DNS-Selbstbedienung auf den Routern (DN3.2); fehlt er noch (Apply steht aus), beim nächsten Mal

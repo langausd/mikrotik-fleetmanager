@@ -10,6 +10,7 @@
 # ============================================================
 
 :global cfmShow do={
+  :global cfmLower
   :global cfmInvLoad; :global cfmLoadData; :global cfmMB; :global cfmRings; :global cfmEnrolled
   :global cfmFileEx; :global cfmG; :global cfmVlans; :global cfmHost; :global cfmProfile; :global cfmWifi
   :global cfmLeases; :global cfmNet; :global cfmPlan; :global cfmPad; :global cfmMlagOf; :global cfmVids; :global cfmHostName
@@ -27,8 +28,8 @@
   # hold=yes: Ein Apply auf diesem Gerät wartet, bis das Hostfile gelesen ist (cfmMgrData, $cfmLoadData)
   $cfmLoadData ver=$v hold="yes"
   :set cfmHost ({})
-  :local hasHf [$cfmFileEx ($dir . "/hosts/" . $host . ".rsc")]
-  :if ($hasHf) do={ [[:parse [/file/get ($dir . "/hosts/" . $host . ".rsc") contents]]] }
+  :local hasHf [$cfmFileEx ($dir . "/hosts/" . [$cfmLower $host] . ".rsc")]
+  :if ($hasHf) do={ [[:parse [/file/get ($dir . "/hosts/" . [$cfmLower $host] . ".rsc") contents]]] }
   :local rl ("," . [:tostr ($d->"role")] . ",")
   :local ring [:tostr ($d->"ring")]
   :if ([:len $ring] = 0) do={ :set ring "2" }
@@ -189,7 +190,7 @@
     :local tp ($cfmWifi->"txPower"->$host)
     :if ([:typeof $tp] = "array") do={ :put ("  Sendeleistung (txPower, dBm): " . [:tostr $tp]) }
   }
-  :if ([$cfmFileEx ($dir . "/hosts/" . $host . ".post.rsc")]) do={ :put ("hosts/" . $host . ".post.rsc: freie Befehle, hier nicht ausgewertet") }
+  :if ([$cfmFileEx ($dir . "/hosts/" . [$cfmLower $host] . ".post.rsc")]) do={ :put ("hosts/" . [$cfmLower $host] . ".post.rsc: freie Befehle, hier nicht ausgewertet") }
   :global cfmMgrData; :set cfmMgrData 0
   :return ""
 }
@@ -283,6 +284,7 @@
 }
 
 :global cfmDiff do={
+  :global cfmLower
   :global cfmMB; :global cfmRings; :global cfmJson; :global cfmInvLoad; :global cfmRead; :global cfmDiffText
   :local b [$cfmMB]
   :local va [:tostr $ver]
@@ -333,7 +335,7 @@
       :local rl ("," . [:tostr ($d->"role")] . ",")
       :local hit false
       :foreach rel,t in=$ch do={
-        :if ($rel = ("hosts/" . $name . ".rsc") or $rel = ("hosts/" . $name . ".post.rsc")) do={ :set hit true }
+        :if ($rel = ("hosts/" . [$cfmLower $name] . ".rsc") or $rel = ("hosts/" . [$cfmLower $name] . ".post.rsc")) do={ :set hit true }
         :if ($rel ~ "^roles/") do={
           :local r [:pick $rel 6 ([:len $rel] - 4)]
           :if ($rl ~ ("," . $r . ",") or ($r = "manager" and $rl ~ ",manager-backup,")) do={ :set hit true }

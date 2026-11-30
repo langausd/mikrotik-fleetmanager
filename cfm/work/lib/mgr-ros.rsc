@@ -110,12 +110,13 @@
 
 # Paketversionen löschen, die kein Gerät installiert hat und kein offener Auftrag nennt
 :global cfmPkgPrune do={
+  :global cfmLower
   :global cfmPkgDir; :global cfmInvLoad; :global cfmJson; :global cfmMB
   :local b [$cfmMB]
   :local pd [$cfmPkgDir]
   :local used ({})
   :foreach name,d in=[$cfmInvLoad] do={
-    :local r [:tostr ([$cfmJson ($b . "/state/" . $name . "/status.dat")]->"ros")]
+    :local r [:tostr ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"ros")]
     :set ($used->[:pick $r 0 [:find ($r . " ") " "]]) 1
   }
   :foreach name,o in=[$cfmJson ($b . "/meta/upgrade.dat")] do={ :set ($used->[:pick [:tostr ($o->"rv")] 1 99]) 1 }
@@ -134,6 +135,7 @@
 }
 
 :global cfmUpgrade do={
+  :global cfmLower
   :global cfmMB; :global cfmInvLoad; :global cfmJson; :global cfmWrite; :global cfmManifests
   :global cfmPush; :global cfmVerGe; :global cfmPkgFetch; :global cfmPkgPrune; :global cfmPkgDir
   :global cfmIsPrimary; :global cfmNow; :global cfmDtNum; :global cfmLoadData; :global cfmPad
@@ -147,7 +149,7 @@
   :if ([:len $ver] = 0 and $cancel != "yes") do={
     :if ([:len $ord] = 0) do={ :put "keine offenen RouterOS-Aufträge" }
     :foreach name,o in=$ord do={
-      :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
       :local w "sofort"
       :if ([:len [:tostr ($o->"at")]] > 0) do={ :set w [:pick [:tostr ($o->"at")] 1 99] }
       :put ([$cfmPad $name 10] . [$cfmPad ([:tostr ($s->"ros")] . " -> " . [:pick [:tostr ($o->"rv")] 1 99]) 32] . [$cfmPad $w 18] . [:tostr ($s->"upg")])
@@ -201,7 +203,7 @@
   :local plan ({})
   :local err ""
   :foreach name,d in=$tg do={
-    :local s [$cfmJson ($b . "/state/" . $name . "/status.dat")]
+    :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
     :local cur [:tostr ($s->"ros")]
     :set cur [:pick $cur 0 [:find ($cur . " ") " "]]
     :local arch [:tostr ($s->"arch")]
@@ -319,6 +321,7 @@
 
 # Erledigte Aufträge (Gerät meldet die Zielversion) austragen, danach Pakete aufräumen
 :global cfmUpgTick do={
+  :global cfmLower
   :global cfmMB; :global cfmJson; :global cfmWrite; :global cfmManifests; :global cfmPkgPrune
   :local b [$cfmMB]
   :local of ($b . "/meta/upgrade.dat")
@@ -327,7 +330,7 @@
   :local no ({})
   :local done 0
   :foreach name,o in=$ord do={
-    :local r [:tostr ([$cfmJson ($b . "/state/" . $name . "/status.dat")]->"ros")]
+    :local r [:tostr ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"ros")]
     :local tv [:pick [:tostr ($o->"rv")] 1 99]
     :if ([:pick $r 0 [:find ($r . " ") " "]] = $tv) do={
       :set done ($done + 1)

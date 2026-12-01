@@ -6,8 +6,8 @@ Warum etwas so gebaut ist, steht in [DECISIONS.md](DECISIONS.md), Eigenheiten vo
 [ROUTEROS-EIGENHEITEN.md](ROUTEROS-EIGENHEITEN.md), offene Punkte in [TODO.md](TODO.md), erledigte in
 [ERLEDIGT.md](ERLEDIGT.md).
 
-> **Teststand:** Im CHR-Labor laufen alle Tests mit RouterOS 7.25.1 fehlerfrei (Funkteile ausgenommen). Auf Hardware
-> läuft cfm an zwei Standorten mit 13 Geräten und RouterOS 7.25 bzw. 7.25.1, an einem davon routen vier Geräte per VRRP. Was
+> **Teststand:** Im CHR-Labor laufen alle Tests mit RouterOS 7.25.1 und 7.25.2 fehlerfrei (Funkteile ausgenommen). Auf
+> Hardware läuft cfm an zwei Standorten mit 14 Geräten und RouterOS 7.25 bzw. 7.25.2, an einem davon routen vier Geräte per VRRP. Was
 > im Einzelnen geprüft ist und was auf Hardware noch offen ist (u.a. Backup-Manager, Onboarding gegen Werks-Configs
 > von Routern, MLAG, isolierte VLANs), steht in [TESTSTAND.md](TESTSTAND.md). Plane für jeden weiteren Gerätetyp
 > einen Pilotbetrieb mit einem Testgerät ein.
@@ -304,6 +304,8 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
 * `ssids`: interner Schlüssel → `ssid`, `vlan`, `bands` (`"2,5"`, mit 6 GHz `"2,5,6"`); optional `sec`, `ft`,
   `ftOverDs`, `pmf`, `isolation` als Abweichung von `defaults`. Die Passphrase kommt **nur** aus dem Vault:
   `$cfmSecret key=psk.<schlüssel> value=…`.
+* `defaults`: Standard für alle SSIDs – `sec`, `ft`, `ftOverDs`, `pmf`, `isolation`, dazu `rrm` (802.11k) und `wnm`
+  (802.11v) für die Steering-Profile (DW2.4, DW2.5).
 * `master`: die SSID, die das physische Radio trägt, alle anderen werden virtuelle APs.
 * `channels`: Kanal-Pools je Band; `radios`: optional je AP und Band ein fester Kanal (`{"ap1"={"5"="5180"}}`),
   ein eigener Pool nur für diesen AP (`{"cm1"={"5"="5180,5200,5220,5240"}}`, RouterOS wählt daraus) oder `"off"`
@@ -682,12 +684,12 @@ Im Hostfile darfst du auch zentrale Daten gezielt überschreiben, etwa
 
 | Rolle | Konfiguriert |
 |---|---|
-| `base` (immer) | Identity; Bridge mit VLAN-Filtering; Ports nach Profil; Bridge-VLAN-Tabelle; MGMT-VLAN, -IP, Route, DNS, NTP; IP-Dienste nur aus MGMT, `mgmtExtra` und dem WireGuard-Subnetz; SSH-Härtung; Zeitzone, Syslog (`syslogFormat`), SNMPv3 nur lesend für LibreNMS (`snmp`, DU4.3), RAM-Log ohne `system,info` (`logMemory`, DU3.2); Admin-Benutzer (bis zum Secret-Push deaktiviert); Werks-User `admin` abschalten; minimale Firewall (Nicht-Router) und IPv6-input-Firewall (alle Geräte); Nachbarsuche (LLDP) auf allen Bridge-Ports; Firmware-Auto-Upgrade (passt die RouterBOARD-Firmware nicht zur RouterOS-Version, flasht der Agent sie und startet einmal neu); persönliche Admin-SSH-Keys aus `authorized_keys.<user>` (optional); Bonds aus dem Hostfile (DP2.1), MLAG aus `mlag.rsc` (DP2.2); Filter isolierter VLANs an den Client-Ports (DP3.1); Agent |
+| `base` (immer) | Identity; Bridge mit VLAN-Filtering; Ports nach Profil; Bridge-VLAN-Tabelle; MGMT-VLAN, -IP, Route, DNS, NTP; IP-Dienste nur aus MGMT, `mgmtExtra` und dem WireGuard-Subnetz; SSH-Härtung; Zeitzone, Syslog (`syslogFormat`), SNMPv3 nur lesend für LibreNMS (`snmp`, DU4.3), RAM-Log ohne `system,info` (`logMemory`, DU3.2); Admin-Benutzer (bis zum Secret-Push deaktiviert); Werks-User `admin` abschalten; minimale Firewall (Nicht-Router) und IPv6-input-Firewall (alle Geräte); Nachbarsuche (LLDP) auf allen Bridge-Ports; Firmware-Auto-Upgrade (passt die RouterBOARD-Firmware nicht zur RouterOS-Version, flasht der Agent sie und startet einmal neu); persönliche Admin-SSH-Keys aus `authorized_keys.<user>` (optional); Bonds aus dem Hostfile (DP2.1), MLAG aus `mlag.rsc` (DP2.2); Filter isolierter VLANs an den Client-Ports (DP3.1); umschaltbare Ports (`portSwitch`, Skripte `cfm-port-<name>-…`, DP1.4); Zertifikat für `www-ssl`/`api-ssl` (`tls`, DS3.6, 8.20); Lese-User für die API (`capsmanApi`, Gruppe `cfm-api`) auf CAPsMAN, Managern und Geräten mit `portSwitch` (6.7, 6.10); Agent |
 | `switch` | IGMP-Snooping, DHCP-Snooping (Trunks, Bonds und MLAG-Peer = trusted; bewusst schlank, Ports erledigt `base`) |
 | `ap` | CAP des CAPsMAN (Adresse und Name aus dem Manifest, DW1.5); erneuert die CAPsMAN-Zertifikate nach einem Umzug oder bei einem fremden CAPsMAN; lokaler Fallback: jedes Radio trägt eine Kopie der `master`-SSID (`capsman-or-local`, PSK per Secret-Push, DW1.6); lokale Datapaths `cfm-cap` (virtuelle APs), `cfm-<master>` (Radios) und `cfm-mld` (MLO bei Wi-Fi 7); WLAN-Interfaces isolierter VLANs in der Liste `cfm-iso` (DP3.1); weitere SSIDs mit `fallback="yes"` auch im Fallback (eigene lokale virtuelle APs `fb-<schlüssel>-<Radio>`, geschaltet vom Skript `cfm-fallback` alle 10 s, das auch `cfm-iso` in jedem Takt abgleicht, DW1.12/DW1.12.2); schaltet `slaves-static` ab und räumt dessen Reste ab (TODO 85); Band je AP aus (`radios` `"off"`, DW3.7); Warnung bei `wifi-qcom-ac` |
-| `capsman` | komplette CAPsMAN-Konfiguration aus `wifi.rsc` inkl. PPSK, Kanal-Pools, Pinning und Kanal-Neuwahl; Dienst im MGMT-VLAN – eingeschaltet erst, wenn die PSK der `master`-SSID gesetzt ist (DW1.5). Genau ein Gerät; ohne übernimmt der Primary-Manager; mit Hostfile `capsmanRadios="yes"` auch die eigenen Radios (DW1.7); Provisioning mit festen Interfaces (DW4.2); Schalt-Skripte für SSIDs mit `switch` (DW4.1, 6.8) |
+| `capsman` | komplette CAPsMAN-Konfiguration aus `wifi.rsc` inkl. PPSK, Kanal-Pools, Pinning und Kanal-Neuwahl; Dienst im MGMT-VLAN – eingeschaltet erst, wenn die PSK der `master`-SSID gesetzt ist (DW1.5). Genau ein Gerät; ohne übernimmt der Primary-Manager; mit Hostfile `capsmanRadios="yes"` auch die eigenen Radios (DW1.7); Provisioning mit festen Interfaces (DW4.2); Schalt-Skripte für SSIDs mit `switch` (DW4.1, 6.8); Skripte `cfm-reprov` (veraltete CAPs) und `cfm-reprov-alle` (alle Radios) zum Neuprovisionieren (DW4.3, DW4.3.1); Wi-Fi 7 je AP und Band (`be`, DW3.11) und MLO je SSID (DW2.3.1; die eigenen Radios des CAPsMAN vorerst ohne, DW2.3.2); WLAN-Debug-Log (`wifiDebug`, DU3.5) |
 | `router` | VLAN-Interfaces und Adressen; VRRP (optional) mit DHCP nur auf dem Master, die VRRP-Interfaces in den Zonen-Listen; Zonen-Listen; Firewall als geordneter Block mit den Chains `local-input`/`local-forward` für eigene Regeln (DNS, DHCP und NTP der Router aus allen Zonen, bei einem WAN in einem cfm-VLAN auch aus dessen Netz, DR3.1); DNS (Upstream, Adlisten, Ausnahmen, Weiterleitungen und Abfrage-Log aus `dns.rsc`, DN3.1; Selbstbedienung mit User, Skript `cfm-dnsreq` und WebFig-Zugang aus `self.zones`, DN3.2); NTP-Server für alle Zonen (die eigene Zeit aus `wan`: `ntp`, sonst `dns`, sonst pool.ntp.org, DN2.1); NAT nur für gekennzeichnete Policy-Ziele; `notrack` für Verkehr ins Internet bei `asymRouting` (DR3.2); Freigabelisten (`allow`); feste DHCP-Leases aus `leases.rsc` und DNS-Namen `<name>.<domain>` für Leases und aufgenommene Geräte (DN1.1); DNS-Umleitung für Zonen ohne Internet; Update-Server-Adressliste; auf Switches mit L3-Hardware-Offloading (CRS3xx/5xx) schaltet sie das Routing im Switch-Chip ab (sonst umgeht es die Firewall, und VRRP funktioniert nicht); WireGuard-Fernzugang für Admins aus `wireguard.rsc` (optional, 8.8) |
-| `manager` | Manager-Funktionen; SFTP-Gruppe der Geräte; Adresse und DHCP im Onboarding-VLAN; CAPsMAN nur, solange kein Gerät die Rolle `capsman` hat; Scheduler `cfm-mgr-tick` (alle `mgrTick`) und `cfm-mgr-onb-tick` (Onboarding, jede Minute), die nicht gleichzeitig arbeiten (DM2.2) |
+| `manager` | Manager-Funktionen (Skripte `cfm-mgr` und `cfm-mgr-<modul>`, nach dem Start geladen von `cfm-mgr-boot`, DM2.1.1); SFTP-Gruppe der Geräte; Adresse und DHCP im Onboarding-VLAN; CAPsMAN nur, solange kein Gerät die Rolle `capsman` hat; Scheduler `cfm-mgr-tick` (alle `mgrTick`) und `cfm-mgr-onb-tick` (Onboarding, jede Minute), die nicht gleichzeitig arbeiten (DM2.2); auf dem Primary je nach `global.rsc` die User `cfm-cert` (`tls`, Skript `cfm-cert-pull`, 8.20), `cfm-netbox` (`netbox`, Skript `cfm-netbox-run`, 8.21) und `cfm-lease` (`lease`, Skript `cfm-lease`, 8.22) sowie auf dem Primary der Flottenzustand im Skript `cfm-fleet` (DU4.5, 6.10) |
 | `manager-backup` | wie `manager`, aber ohne CAPsMAN, spiegelt den Primary, Releases gesperrt; die SFTP-User der Geräte liegen gesperrt bereit (Geräte ziehen erst nach `$cfmPromoteManager` von hier, DS2.5); bis dahin weist er SSH von Geräte-Adressen per TCP-Reset ab, damit ein Ausfall des Primary kein `login failure` je Agent-Lauf erzeugt (Liste `cfm-bkssh`, DS2.5.1) |
 
 Eigene Firewall-Regeln gehören auf allen Geräten in die Chain `local-input`, auf Routern
@@ -2509,7 +2511,7 @@ tools/pull-site.sh admin@<primary> --overlay site              # Overlay: hosts/
 | Primary-Manager fällt aus | Geräte laufen mit ihrem Stand weiter; der Backup hält ihre SFTP-User gesperrt bereit (DS2.5), weist ihre SSH-Versuche ohne Log-Eintrag ab (DS2.5.1) und liefert erst nach der Beförderung aus; ist der Primary zugleich CAPsMAN, senden die APs im lokalen Fallback weiter (ohne FT zwischen den APs) | bei längerem Ausfall auf cm2 `$cfmPromoteManager` (schaltet die SFTP-User frei und hebt die SSH-Sperre auf, die Geräte ziehen sofort von cm2), dann `managers` tauschen und releasen |
 | Primary kommt zurück | – | nach einer Beförderung den alten Primary neu als Backup aufsetzen |
 | Ein Switch eines MLAG-Paars fällt aus | doppelt angebundene Geräte laufen über den anderen Knoten weiter (LACP, DP2.2; auf Hardware noch nicht geprüft) | Gerät tauschen bzw. aufnehmen (7.4), beide Knoten im selben Ring lassen |
-| CAPsMAN fällt aus | APs senden nach ~10 s mit der lokalen Kopie der `master`-SSID weiter (weitere SSIDs nur mit `fallback="yes"`, DW1.8, im Fallback auf Hardware noch nicht geprüft); kommt er zurück, übernimmt er wieder | bei längerem Ausfall die Rolle `capsman` auf ein anderes Gerät verschieben (6.6) |
+| CAPsMAN fällt aus | APs senden nach ~10 s mit der lokalen Kopie der `master`-SSID weiter (weitere SSIDs nur mit `fallback="yes"`, DW1.12, auf Hardware geprüft); kommt er zurück, übernimmt er wieder | bei längerem Ausfall die Rolle `capsman` auf ein anderes Gerät verschieben (6.6) |
 | Onboarding hängt | Sitzung endet nach `onboard.timeout`, der Port fällt zurück | `$cfmOnboardStatus`, Log, ggf. `$cfmOnboardAbort` |
 | Release stoppt mit „Prüfung“ | nichts wurde ausgerollt | Fehler beheben oder bewusst `force=yes` |
 | RouterOS-Update schlägt fehl | Gerät bleibt auf der alten Version, Status `fehlgeschlagen`, kein weiterer Neustart | Log am Gerät lesen, `$cfmUpgrade cancel=yes host=<name>`, neuen Auftrag erteilen |
@@ -2703,10 +2705,11 @@ cd tools/chr-lab
                           # RouterOS-Downgrade und Update vom Spiegel, Netzplan, PPSK, WLAN-Scan,
                           # Bestandsgeräte (Hostfile gw/dns/ntp/cpuVlans/bridgeFrames, Enroll ohne Apply),
                           # CAPsMAN-Umzug, Watchdog-Rollback, Admin-Keys je User, Gerätesuche, SNMPv3,
-                          # Zertifikate (Test-CA), NetBox-Abgleich …
+                          # Zertifikate (Test-CA), NetBox-Abgleich, Leases von außen, Dateinamen klein …
 ./e2e-onboard.sh fresh    # automatisches Onboarding eines "Werksgeräts" (Werks-IP 192.168.88.1)
 ./e2e-onboard.sh fresh dhcp   # dasselbe im CAPs-Modus (DHCP-Client, wie ein hAP an PoE/ether1)
 ./e2e-onboard.sh fresh manual # Switch gilt als nicht verwaltet ($cfmOnboard manual=yes)
+./e2e-onboard.sh fresh devmode # Werksgerät im device-mode home: Onboarding wartet auf die Freigabe (DO1.9)
 ./e2e-vrrp.sh             # Router-Umzug: drei VRRP-Router hinter einem Internet-Router im LAN (5 VMs)
 ./e2e-mlag.sh             # LACP-Bonds, MLAG-Paar und isolierte VLANs (5 VMs, e1000-Karten)
 ./lab.sh stop
@@ -2808,16 +2811,26 @@ Inventarname.
 | `live/c/<serial>.pem` | Zertifikat mit Kette je Gerät (öffentlich, DS3.6; der Hash steht im Manifest) |
 | `plan/` | Schnappschuss von `work/` für den Probelauf, mit Plan-Manifesten `plan/m/` |
 | `pkg/<ver>/` | RouterOS-Pakete für `$cfmUpgrade` (oder unter `pkgPath`) |
-| `meta/` | `inventory.rsc`, `rings.dat`, `vault.dat`, `keys/`, `onboard.dat`, `pending.dat`, `upgrade.dat`, `links.dat` (Baseline), `netcheck.dat`, `notify.dat` (offene Meldungen, DU4.1), `hook.dat` (Stand der Git-Sicherung), nach einem Push an einen CAPsMAN `follow.dat` (Nachfassen, Scheduler `cfm-mgr-follow`); auf dem Backup-Manager `notify-b.dat` und nach der Beförderung `PROMOTED` |
+| `meta/` | `inventory.rsc`, `rings.dat`, `vault.dat`, `keys/`, `onboard.dat`, `pending.dat`, `upgrade.dat`, `links.dat` (Baseline), `netcheck.dat`, `notify.dat` (offene Meldungen, DU4.1), `hook.dat` (Stand der Git-Sicherung), `sniff.dat` (laufende Mitschnitte, DU2.3), nach einem Push an einen CAPsMAN `follow.dat` (Nachfassen, Scheduler `cfm-mgr-follow`); auf dem Backup-Manager `notify-b.dat`, `upgrade-mirror.dat` (gespiegelte Update-Aufträge, TODO 7) und nach der Beförderung `PROMOTED` |
 | `onb/` | Arbeitsdateien des Onboardings (`probe.rsc`, `probe.txt`, `go.rsc`, `<name>-bootstrap.rsc`) |
 | `cfm-bootstrap.rsc` | Bootstrap-Datei für neue Geräte (`$cfmBootstrap`) |
 | `state/<name>/` | `status.dat`, `export.rsc`, `audit.txt`, `plan.txt` je Gerät, offener CSR `tls.csr` (DS3.6); `<name>` klein (DM1.3.1) |
 | `state/netzplan.md` | Netzplan (Mermaid + Tabelle), auf Anforderung `netzplan.dot` und `netzplan.csv` |
 | `state/wifiscan.json` | letzte Messung von `$cfmWifiScan` (ein Band; nur mit gemessenen Netzen) |
 | `state/netbox.json`, `state/<name>/netbox.json` | ausgewertete Site-Daten für den NetBox-Abgleich (`$cfmNetbox`, 8.21), nur auf Anforderung |
+| `sniff/` | abgeholte Mitschnitte von `$cfmSniff` (`<name>-<Zeit>.pcap`, DU2.3) |
 | `vault/<name>-vault.bak` | verschlüsseltes Manager-Backup |
 
 `.dat` statt `.json`, weil RouterOS lesenden SFTP-Nutzern `.json`- und `.backup`-Dateien verweigert.
+
+**Objekte auf dem Manager** (Rolle `manager`/`manager-backup`): Skript `cfm-mgr` (Lader) und je Modul
+`cfm-mgr-<modul>` (DM1.1, DM1.4), Scheduler `cfm-mgr-boot` (lädt die Befehle 10 s nach dem Start, DM2.1.1),
+`cfm-mgr-tick` und `cfm-mgr-onb-tick`, zeitweise `cfm-mgr-follow`; Gruppe `cfm-dev` und je Gerät der SFTP-User
+`cfmd-<name>` (auf dem Backup gesperrt, DS2.5), dort zusätzlich die Adressliste `cfm-bkssh` (DS2.5.1). Auf dem
+Primary je nach `global.rsc`: `tls` → Gruppe und User `cfm-cert`, Skript `cfm-cert-pull` (DS3.6); `netbox` → Gruppe
+und User `cfm-netbox`, Skript `cfm-netbox-run` (DT2.3); `lease` → Gruppe und User `cfm-lease`, Skript `cfm-lease`
+(DN1.3). Auf dem Primary das Skript `cfm-fleet` mit dem Flottenzustand als JSON (nie ausgeführt; Home Assistant liest
+es mit dem API-User aus `capsmanApi`, DU4.5).
 
 **Auf jedem Gerät:** User `cfm` (Manager-Schlüssel), Skripte `cfm-agent` und `cfm-conf`, Scheduler
 `cfm-agent` (Takt) und `cfm-agent-boot` (20 s nach jedem Neustart), Geräteschlüssel als `/ppp secret` `cfm:key`, Dateien `cfm/state.json`, `cfm/out/`,
@@ -2825,18 +2838,25 @@ Inventarname.
 den Probelauf), beim Probelauf `cfm/pl/` und `cfm/out/plan.txt`; Firewall-Blöcke
 `cfm:fwb…` (Nicht-Router) und `cfm:fw6…` (IPv6); Interface-Liste `DISC` (Nachbarsuche); Bonds
 `cfm:bond:<name>` (Peer-Bond eines MLAG-Paars `peer-<Paar>`); mit isolierten VLANs die Interface-Liste
-`cfm-iso` und der Bridge-Filter-Block `cfm:iso…`; während eines Applys der Scheduler
+`cfm-iso` und der Bridge-Filter-Block `cfm:iso…`; mit `syslog` die Log-Aktion `cfmremote` samt Regeln, mit
+`wifiDebug` die Aktion `cfmwdebug` (RAM-Puffer, DU3.5); mit `capsmanApi` (CAPsMAN, Manager, `portSwitch`) Gruppe
+`cfm-api` und der Lese-User; mit `portSwitch` die Skripte `cfm-port-<name>-normal/-alt/-toggle` und der Zustand in
+`cfm/port-<name>.txt` (DP1.4); während eines Applys der Scheduler
 `cfm-watchdog`, nach einem übersprungenen Lauf `cfm-agent-retry`, während eines Onboardings auf dem
 Switch `cfm-onboard-revert`, bei einem geplanten RouterOS-Update `cfm-upgrade` und die Pakete im
-Wurzelverzeichnis, beim eingebauten Update über einen Spiegel der DNS-Eintrag `cfm-sys:upgrade-mirror`.
+Wurzelverzeichnis, beim eingebauten Update über einen Spiegel der DNS-Eintrag `cfm-sys:upgrade-mirror`. Auf APs
+mit weiteren Fallback-SSIDs oder isolierten VLANs das Skript `cfm-fallback` samt Scheduler, mit Fallback-SSIDs die
+lokalen virtuellen APs `fb-<schlüssel>-<Radio>` (DW1.12), nach dem Abschalten von `slaves-static` kurz der Scheduler `cfm-apfollow`.
 Auf dem CAPsMAN feste WLAN-Interfaces je Radio der APs (`<Identity>-<Band>g` samt virtuellen APs,
 Provisioning `create-enabled`, DW4.2; sie bleiben nach dem Abbau eines AP stehen), mit schaltbaren SSIDs
 (DW4.1) Skripte `cfm-ssid-<key>-on/-off` und `cfm-ssid-check`
 samt Scheduler, Zustand in `cfm/ssid-<key>.txt`; mit eigenen Radios (`capsmanRadios`, DW1.7) der Merker
-`cfm/wifi-local.txt`. Mit `snmp` (TODO 54) die Community `cfm:snmp:<user>`. Auf Routern mit `dns.rsc` (DN3.1) die
+`cfm/wifi-local.txt`; immer die Skripte `cfm-reprov` und `cfm-reprov-alle` (DW4.3, DW4.3.1). Mit `snmp` (TODO 54) die Community `cfm:snmp:<user>`. Auf Routern mit `dns.rsc` (DN3.1) die
 Adlisten, der Forwarder `cfm-upstream`, `FWD`-Einträge `cfm:dnsallow:`/`cfm:dnsfwd:`, die Log-Aktion
 `cfmdns` samt Regeln; mit `self` (DN3.2) Gruppe `cfm-dns`, User `dns`, Skript und Scheduler `cfm-dnsreq`
-sowie die Freischaltungen `dnsui:tmp:<Ablauf> <IP>` und `dnsui:perm <IP> <Datum>` (Letztere fasst cfm nicht an). Nach einem Audit liegt der Bericht in `cfm/out/audit.txt`.
+sowie die Freischaltungen `dnsui:tmp:<Ablauf> <IP>` und `dnsui:perm <IP> <Datum>` (Letztere fasst cfm nicht an);
+mit `wireguard.rsc` `sites` das Skript `cfm-wgsite` samt Scheduler (DR4.3), mit `self.ddns` Typ `dyndns2` das Skript
+`cfm-ddns` samt Scheduler (DR4.4). Nach einem Audit liegt der Bericht in `cfm/out/audit.txt`.
 
 ---
 

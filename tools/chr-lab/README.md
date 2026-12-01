@@ -48,10 +48,11 @@ stoppen die VMs selbst, `lab.sh` brauchst du nur zum Nachsehen.
 
 | Aufruf | VMs | Dauer | Was geprüft wird |
 |---|---|---|---|
-| `./e2e.sh fresh` | 3 | ~80 min | Gesamttest: Aufnahme, Firewall, Probelauf, Prüfung, Rollback, Backup-Manager, Router, Leases, Bandbreitenlimit, Archiv, Schlüsselwechsel, RouterOS-Update (auch vom Spiegel), Netzplan, Gerätesuche, PPSK, WLAN-Daten, Bestandsgeräte, CAPsMAN-Umzug, Watchdog, Admin-Keys, Benachrichtigungen, SNMPv3, Zertifikate (Test-CA), NetBox-Abgleich, Manager-Module aus `work/` … |
+| `./e2e.sh fresh` | 3 | ~2 h | Gesamttest: Aufnahme, Firewall, Probelauf, Prüfung, Rollback, Backup-Manager, Router, Leases, Bandbreitenlimit, Archiv, Schlüsselwechsel, RouterOS-Update (auch vom Spiegel), Netzplan, Gerätesuche, PPSK, WLAN-Daten, Bestandsgeräte, CAPsMAN-Umzug, Watchdog, Admin-Keys, Benachrichtigungen, SNMPv3, Zertifikate (Test-CA), NetBox-Abgleich, Leases von außen, Dateinamen klein, Manager-Module aus `work/` … |
 | `./e2e-onboard.sh fresh` | 3 | ~10 min | automatisches Onboarding eines „Werksgeräts“ (192.168.88.1) |
 | `./e2e-onboard.sh fresh dhcp` | 3 | ~10 min | dasselbe im CAPs-Modus (DHCP-Client, wie ein hAP an PoE) |
 | `./e2e-onboard.sh fresh manual` | 3 | ~10 min | Switch, den cfm nicht verwaltet (`$cfmOnboard manual=yes`) |
+| `./e2e-onboard.sh fresh devmode` | 3 | > 10 min | Werksgerät im device-mode `home`: Onboarding wartet auf die Freigabe am Gerät (DO1.9) |
 | `./e2e-vrrp.sh` | 5 | ~15 min | drei VRRP-Router hinter einem Internet-Router, dazu ein Switch mit eigenem Ausgang: Failover, kurzer Master-Ausflug, Zonen, NAT, DHCP/DNS im LAN = WAN, WireGuard |
 | `./e2e-mlag.sh` | 5 | ~15 min | LACP-Bonds, MLAG-Paar, Ausfall eines Links, isolierte VLANs |
 

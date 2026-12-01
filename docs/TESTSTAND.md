@@ -1,6 +1,6 @@
 # Teststand
 
-Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-11-24).
+Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-01).
 Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
 [tools/chr-lab/README.md](../tools/chr-lab/README.md). Nummern wie DW1.5 verweisen auf
 [DECISIONS.md](DECISIONS.md), Nummern wie „TODO 58“ auf [TODO.md](TODO.md), Eigenheiten von RouterOS stehen in
@@ -11,13 +11,15 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Überblick
 
-* **Labor:** Mit RouterOS 7.25.2 (2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
-  alle vier Tests fehlerfrei – zuletzt am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
+* **Labor:** Mit RouterOS 7.25.2 (seit 2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
+  alle vier Tests fehlerfrei – zuletzt am 2026-11-30 der Gesamttest mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
+  Onboarding (14/15/18), VRRP (184) und MLAG (72); am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
   Standortkopplung (184, dazu `asymRouting` mit Netzen DR3.2.1 und Standort ohne `pubkey` DR4.3.1), am Vormittag
   desselben Tages der Gesamttest (477, zwei veraltete Erwartungen korrigiert) und VRRP (164); am 2026-11-08 der Gesamttest (469), VRRP (137),
   LACP/MLAG/isolierte VLANs (72) und das Onboarding mit Werks-IP (14), im CAPs-Modus (15) und hinter einem nicht
   verwalteten Switch (18). Funkteile lassen sich auf CHR nicht testen.
-* **Hardware:** cfm läuft an zwei Standorten mit 13 Geräten, alle mit RouterOS 7.25; an einem davon routen seit dem
+* **Hardware:** cfm läuft an zwei Standorten mit 14 Geräten, am zweiten seit 2026-11-28 alle mit RouterOS 7.25.2, am
+  ersten mit 7.25 (der dritte AP mit 7.25.2); am zweiten routen seit dem
   17.10. vier Geräte alle VLANs per VRRP hinter einer Fritz!Box. Die gefundenen Fehler sind behoben
   ([ERLEDIGT.md](ERLEDIGT.md#behobene-fehler)) oder stehen in [TODO.md](TODO.md#bekannte-fehler) unter „Bekannte Fehler“.
 * **Noch nicht auf Hardware:** Beförderung und Rekey mit dem Backup-Manager (Spiegel und Ausfallmeldung am
@@ -217,7 +219,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ### Geräte und Standorte
 
 * **Erster Standort (Pilot ab 2026-09-17):** ein CRS418 als Router, Primary-Manager und CAPsMAN mit eigenen Radios,
-  zwei hAP ax² als APs – Haupt-, Legacy-, Gast- und Test-SSID, Gast-VLAN mit Bandbreitenlimit, WireGuard.
+  zwei hAP ax² als APs (seit 2026-11-25 ein dritter, per Onboarding aufgenommen) – Haupt-, Legacy-, Gast- und Test-SSID, Gast-VLAN mit Bandbreitenlimit, WireGuard.
 * **Zweiter Standort (ab 2026-09-20/26):** zehn Geräte – der Manager als CHR in einer VM (PVE, Karte je VLAN; dabei
   kamen DP1.2, die Namensprüfung im Bootstrap, der Host-Key-Typ nach Reset und der Schutz des Inventars dazu),
   ein CRS328 als Core-Switch (übernommen ohne Reset, DO2.1), ein CRS310 als Switch der Server, ein hAP be³ als
@@ -225,10 +227,15 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   dem 17.10. routen vier Geräte (hAP be³, CHR, CRS310, CRS328) alle VLANs per VRRP hinter einer Fritz!Box als
   Internet-Gateway, mit DHCP, festen Leases, DNS-Namen, DNS-Resolver und WireGuard-Zugang; LibreNMS und Graylog
   lesen mit.
-* Alle Geräte laufen mit RouterOS 7.25 (vorher seit 7.23.1).
+* RouterOS: am zweiten Standort seit 2026-11-28 alle Geräte 7.25.2, am ersten 7.25 (der dritte AP kam mit 7.25.2 aus
+  dem Onboarding); vorher seit 7.23.1.
 
 ### Läufe mit RouterOS 7.25
 
+* **Zweiter Standort, 7.25.2 (2026-11-28, 10 Geräte):** `$cfmUpgrade ver=7.25.2 host=<n>` je Gerät, das nächste erst
+  nach `ok` des vorigen. Die Probe (`check=yes`) war bis auf zwei Geräte `ok`: Der Core-Switch hat zu wenig Platz
+  (Update per `via=internet`), der hEX läuft über den Spiegel (`via=mirror`, `tools/upgrade-mirror.py`). Alle 10 auf
+  7.25.2 samt Firmware, keine offenen Aufträge; die PoE-APs liefen diesmal ohne Neustart des PoE-Gebers durch.
 * **Zweiter Standort (2026-10-25/26, 10 Geräte: hAP ax², hAP ax³, hAP be³ Media, cAP ax, CRS, hEX, CHR):**
   `$cfmUpgrade` je Gerät ohne Fehler (16-MB-hEX per `via=mirror`, ein CRS mit wenig Flash per `via=internet`),
   Firmware-Angleich mit zweitem Neustart wie erwartet. Befunde: Die eigenen Radios des CAPsMAN zeigen ohne
@@ -324,40 +331,13 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Einschalten mit Ablauf, Aus/Ein startet das Radio nicht neu, andere SSIDs laufen ohne Unterbrechung. **PPSK**
   (DW2.2): Eintrag mit eigener Passphrase landet im VLAN des Eintrags, auch mit FT. Drei Fehler gefunden (Fallback,
   normale Passphrase bei PPSK, `cfm-iso` nach `slaves-static`), Fixes DW1.8.1, DW2.2.1, DP3.1.1 (TODO 74).
-* **WLAN-Fixes am zweiten Standort** (DW1.12, DW2.2, DW2.2.1, DP3.1, TODO 74) – 2026-11-28 (hAP be³ als CAPsMAN, fünf
-  APs, 7.25.2): **Gast-Fallback** – Verbindung eines AP zum CAPsMAN gesperrt (Bridge-Filter `output` auf dessen MAC,
-  löscht sich nach 3 min selbst): nach 15 s sendet der AP die Gast-SSID lokal, obwohl sie am CAPsMAN ausgeschaltet ist
-  (5 GHz mit DFS erst nach der CAC); zwei Gäste mit Lease aus dem Gast-VLAN und Internet, untereinander kein Ping;
-  nach der Rückkehr Fallback-SSIDs aus. **Isolation** – Gast eingeschaltet: die Gast-Interfaces aller APs stehen nach
-  9 s in `cfm-iso`; zwei Gäste am selben AP und an verschiedenen APs erreichen einander nicht, Gateway und Internet
-  gehen. Die ARP-Anfrage (Broadcast) passiert, verworfen wird die Antwort am AP des Empfängers von der Schlussregel
-  `drop` des Blocks. **PPSK** (WPA2-SSID, ohne FT): normale Passphrase → VLAN der SSID, eigene → VLAN des Eintrags,
-  auch nach fünf AP-Wechseln beim Rundgang (Ping ohne Unterbrechung); der Secret-Push trennt keine verbundenen Clients. Befund: Ein Secret, das vor dem Release gesetzt wird, erreichte den neuen
-  Eintrag erst mit `$cfmSecretPush` – behoben am selben Tag ([ERLEDIGT.md](ERLEDIGT.md#behobene-fehler)).
-* **802.11v an einem Samsung-Handy** (DW2.5, TODO 97) – 2026-11-28 am zweiten Standort: Das Handy bekam nie
-  Vorschläge, weil es selbst für die SSID „BTM option changed“ eingestellt hatte (Connectivity Labs, „Enhanced Wi-Fi
-  compatibility“). Schalter aus: Steering-Kick auf 6 GHz, auf 5 GHz `all 3 transition requests sent` und Wechsel per FT
-  nach 1 s (Admin-Guide 8.16).
-* **Wi-Fi 7 (be) je AP und `cfm-reprov-alle`** (DW3.11, DW4.3.1) – 2026-11-29 am zweiten Standort (hAP be³ als
-  CAPsMAN mit eigenen Radios und als CAP, 7.25.2): `"be"="5,6"` an beiden – 5 und 6 GHz senden be (CAPs übernehmen
-  die geänderten Kanal-Objekte live), 2,4 GHz bleibt ax. Handy mit Wi-Fi 7 per FT ax↔be in beide Richtungen, je
-  höchstens ein verlorener Ping (1/s); an 6 GHz be rx 1,9–2,4 Gbit/s. Ältere Clients (2,4 GHz n, WPA2) unberührt.
-  `cfm-reprov-alle`: vier CAPs je ~30 s nacheinander, danach die eigenen Radios. **MLO** (`multi-link-mode=master`)
-  am selben Tag abgebrochen: Die eigenen Radios des CAPsMAN hingen danach am statischen, abgeschalteten Werks-MLD
-  und blieben aus (~3 min, Rückweg per Release) – TODO 48.
-* **NetBox-Start-Import und Abgleich** (DT2.3–DT2.7, TODO 55) – gegen eine echte NetBox 4.6: 2026-11-25 am ersten
-  Standort (44 angelegt, 38 ergänzt), 2026-11-28 am zweiten (12 Geräte, 140 Interfaces, 8 Kabel, 138 Adressen: 236
-  angelegt, 88 ergänzt, zweiter Lauf 0). Gerätetypen vorher aus der Device-Type-Library, der hAP be³ Media als
-  eigene Vorlage. Die gemeinsam genutzten Netze (Onboarding, WireGuard-Admin) liegen am zweiten Standort in einer VRF
-  (DT2.6); der Plan des ersten Standorts sieht danach unverändert nur seine Adressen. Abgleich: 0 Abweichungen (Hinweise:
-  Geräte außerhalb von cfm, abgeschaltete Ports, fehlende `links`).
-* **WPA3-only und Steering nur per 802.11v** (DW2.4, DW2.5) – 2026-11-08 am ersten Standort (CAPsMAN hAP be³, fünf
+* **WPA3-only und Steering nur per 802.11v** (DW2.4, DW2.5) – 2026-11-08 am zweiten Standort (CAPsMAN hAP be³, fünf
   APs, 7.25.1), über Nacht und mit einem Rundgang: Kein Client scheiterte dauerhaft an WPA3-only (Fehler nur am
   Rand: `authentication timeout`, `FT failed`, `no cached PMK`); ein Linux-Client mit NetworkManager brauchte das
   Passwort neu. Roaming per FT ohne längere Lücke. 802.11v allein reicht nicht: Vorschläge auf 6 GHz gehen hinaus
   (`all 15` mit `count=15`), die Clients blieben trotzdem bei −78 bzw. −84; ohne Anmeldeschwelle Anmeldungen bei
   −80…−87. Danach Schwellen wieder an (Admin-Guide 8.16).
-* **Backup-Manager** (`manager-backup`, DM3.1/DM3.2/DS2.5, DU4.1) – 2026-11-08 am ersten Standort (hAP be³ Media
+* **Backup-Manager** (`manager-backup`, DM3.1/DM3.2/DS2.5, DU4.1) – 2026-11-08 am zweiten Standort (hAP be³ Media
   als `switch,ap,manager-backup`, 7.25.1, v102–v104): Aufnahme ohne Rollback, Spiegel im Takt (live, archive, meta),
   alle `cfmd-*` gesperrt, `$cfmPlan` des Geräts ohne Änderung. Ausfalltest: Primary (CHR) gestoppt, die Geräte
   liefen mit ihrem Stand weiter und zogen nichts vom Backup; nach 33 min ohne Spiegel kam `primary/on` am
@@ -368,12 +348,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   seither `cfm-mgr-boot` (DM2.1.1). Beides im Labor, auf Hardware mit dem nächsten Release.
   Framework-Updates am Backup auf Flash (DM1.1.1, Module erst lesen, dann setzen): v108, v110, v119 und v122 bis
   2026-11-26 ohne Fehler und ohne Rollback – der Fehler `no such item (/file/get; line 26)` ist geschlossen.
-* **Umschaltbarer Port aus Home Assistant** (DP1.4.1, TODO 76) – 2026-11-07 am ersten Standort (hAP be³ Media,
+* **Umschaltbarer Port aus Home Assistant** (DP1.4.1, TODO 76) – 2026-11-07 am zweiten Standort (hAP be³ Media,
   7.25.1, v102): Release ohne Rollback (Gruppe `cfm-api`, User, Regelblock `capi`, Dienst `api` nur für HA; auf den
   vier Routern die Forward-Freigabe in die MGMT-Zone); das API-Passwort kam mit dem Secret-Push, nachdem der Manager
   selbst die neue Version hatte. HA schaltet per `cfm_port.py` in beide Richtungen, jeder Wechsel kommt als `ev`
   `port` am Webhook an. Ein Container von Hand auf dem Gerät (eigene Bridge, veth, NAT) blieb unberührt.
-
 * **`asymRouting` mit Netzen, Standort ohne `pubkey`, DynDNS `cloud`** (DR3.2.1, DR4.3.1, DR4.4) – 2026-11-13 an
   beiden Standorten, remote (vier VRRP-Router mit RouterOS 7.25.1 bzw. ein CRS418 als Router und CAPsMAN mit 7.25):
   Release mit `sites` ohne `pubkey` legt Schlüssel, Zone, Interface `wg-site-<name>` und die Portfreigabe an, **keine**
@@ -385,14 +364,12 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   für das Netz zählt (0 → 13 Pakete); Vergleichshost mit Fritz!Box-Gateway ebenso (TTL 62 gegen 61 zeigt den Weg der
   Antwort). Dabei: Steering 5 GHz mit `join`/`drop` braucht beim ersten Einschalten je Band eigene Datapaths – die
   CAP-Radios übernehmen sie erst nach `cfm-reprov` (Warnung im Plan), die Radios des CAPsMAN sofort.
-
 * **Kanal-Pool und Sendeleistung 5 GHz** (TODO 72/87) – 2026-11-16 an einem Standort (CRS418 als CAPsMAN, zwei hAP ax²,
   7.25): Pegelmessung mit einem CAP als Empfänger (Scan vom CAPsMAN aus): `antenna-gain` ändert weder `tx-power` noch
   Pegel, `tx-power=10` senkt den Pegel um ~9,5 dB. Pool ohne 5745–5825, dafür DFS 5500–5580/5660–5700 (v39): CRS418
   27 dBm statt 14 (Pegel am CAP −70 → −51 dBm), hAP ax² 18 dBm (Maximum der Hardware) statt 14; 1 min CAC nach dem
   Wechsel auf einen DFS-Kanal. Framework-Update mit DM1.4/DG2.4.1 im selben Release: Module vorab importiert,
   `$cfmCheck` gibt selbst aus, alle Geräte `ok`.
-
 * **PPSK mit normaler Passphrase und FT-Roaming** (DW2.2, DW2.2.1, TODO 74 b): Die VLANs aus den Einträgen gelten, auch mit FT (2026-11-04). *2026-11-12 (CRS418 als CAPsMAN,
   7.25, v37):* normale Passphrase als Gruppeneintrag (DW2.2.1) und PPSK nebeneinander in einer SSID, Secret-Push trennt
   verbundene PPSK-Clients nicht mehr, FT-Wechsel zwischen den Bändern eines Radios-Paars behält das VLAN (der Kommentar
@@ -427,7 +404,6 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Takt): *2026-11-23 bestanden (v42, ap2, TODO 94):* Fallback-SSIDs an nach ~20 s, bei der Rückkehr beide Gast-Slaves
   (2,4 und 5 GHz) in derselben Sekunde in `cfm-iso` („nachgetragen (cfm-fallback)“), Verweise auf die vorher neu
   angelegten Interfaces entfernt. Nicht geprüft: zwei Gäste im Fallback ohne Ping untereinander.
-
 * **Kanalbreite in `radios`, Kanäle live, Vorschlag 5 GHz (DW3.8, TODO 91, DW3.9)** – 2026-11-18 am selben Standort:
   `$cfmCheck` warnt bei 5660–5700 mit 80 MHz vor der Blockgrenze 5725 (5580 nicht). `$cfmWifiScan band=5` lieferte
   „breit“ und „robust“ mit fertiger Zeile `radios`; „breit“ übernommen (zwei Radios vorher Gleichkanal 5500/80,
@@ -440,13 +416,44 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   CSR auf dem Gerät (mit dem zweiten Agent-Lauf nach dem Apply), Signer im anderen Standort per SSH als `cfm-cert`
   über eine Fritz!Box-Kopplung, certbot `--csr` mit acme-dns (~10 s je Gerät), `cfm-cert-pull`, Import der echten Kette
   von Let's Encrypt; `$cfmTlsStatus` alle drei `ok`, 89 Tage.
+* **NetBox-Start-Import und Abgleich** (DT2.3–DT2.7, TODO 55) – gegen eine echte NetBox 4.6: 2026-11-25 am ersten
+  Standort (44 angelegt, 38 ergänzt), 2026-11-28 am zweiten (12 Geräte, 140 Interfaces, 8 Kabel, 138 Adressen: 236
+  angelegt, 88 ergänzt, zweiter Lauf 0). Gerätetypen vorher aus der Device-Type-Library, der hAP be³ Media als
+  eigene Vorlage. Die gemeinsam genutzten Netze (Onboarding, WireGuard-Admin) liegen am zweiten Standort in einer VRF
+  (DT2.6); der Plan des ersten Standorts sieht danach unverändert nur seine Adressen. Abgleich: 0 Abweichungen (Hinweise:
+  Geräte außerhalb von cfm, abgeschaltete Ports, fehlende `links`).
+* **WLAN-Fixes am zweiten Standort** (DW1.12, DW2.2, DW2.2.1, DP3.1, TODO 74) – 2026-11-28 (hAP be³ als CAPsMAN, fünf
+  APs, 7.25.2): **Gast-Fallback** – Verbindung eines AP zum CAPsMAN gesperrt (Bridge-Filter `output` auf dessen MAC,
+  löscht sich nach 3 min selbst): nach 15 s sendet der AP die Gast-SSID lokal, obwohl sie am CAPsMAN ausgeschaltet ist
+  (5 GHz mit DFS erst nach der CAC); zwei Gäste mit Lease aus dem Gast-VLAN und Internet, untereinander kein Ping;
+  nach der Rückkehr Fallback-SSIDs aus. **Isolation** – Gast eingeschaltet: die Gast-Interfaces aller APs stehen nach
+  9 s in `cfm-iso`; zwei Gäste am selben AP und an verschiedenen APs erreichen einander nicht, Gateway und Internet
+  gehen. Die ARP-Anfrage (Broadcast) passiert, verworfen wird die Antwort am AP des Empfängers von der Schlussregel
+  `drop` des Blocks. **PPSK** (WPA2-SSID, ohne FT): normale Passphrase → VLAN der SSID, eigene → VLAN des Eintrags,
+  auch nach fünf AP-Wechseln beim Rundgang (Ping ohne Unterbrechung); der Secret-Push trennt keine verbundenen Clients. Befund: Ein Secret, das vor dem Release gesetzt wird, erreichte den neuen
+  Eintrag erst mit `$cfmSecretPush` – behoben am selben Tag ([ERLEDIGT.md](ERLEDIGT.md#behobene-fehler)).
+* **802.11v an einem Samsung-Handy** (DW2.5, TODO 97) – 2026-11-28 am zweiten Standort: Das Handy bekam nie
+  Vorschläge, weil es selbst für die SSID „BTM option changed“ eingestellt hatte (Connectivity Labs, „Enhanced Wi-Fi
+  compatibility“). Schalter aus: Steering-Kick auf 6 GHz, auf 5 GHz `all 3 transition requests sent` und Wechsel per FT
+  nach 1 s (Admin-Guide 8.16).
+* **Wi-Fi 7 (be) je AP und `cfm-reprov-alle`** (DW3.11, DW4.3.1) – 2026-11-29 am zweiten Standort (hAP be³ als
+  CAPsMAN mit eigenen Radios und als CAP, 7.25.2): `"be"="5,6"` an beiden – 5 und 6 GHz senden be (CAPs übernehmen
+  die geänderten Kanal-Objekte live), 2,4 GHz bleibt ax. Handy mit Wi-Fi 7 per FT ax↔be in beide Richtungen, je
+  höchstens ein verlorener Ping (1/s); an 6 GHz be rx 1,9–2,4 Gbit/s. Ältere Clients (2,4 GHz n, WPA2) unberührt.
+  `cfm-reprov-alle`: vier CAPs je ~30 s nacheinander, danach die eigenen Radios. **MLO** (`multi-link-mode=master`)
+  am selben Tag abgebrochen: Die eigenen Radios des CAPsMAN hingen danach am statischen, abgeschalteten Werks-MLD
+  und blieben aus (~3 min, Rückweg per Release) – TODO 48.
 
 ## Offen auf Hardware
 
 * **Leases von außen** (DN1.3, 2026-11-26, Labor `e2e.sh` 14p): `lease.from` = PVE-Host, `cfm-lease-pve.py add <vmid>`
   für einen Gast mit Tag `cfm`; erwartet `LEASE ok`, Release, Lease am DHCP-Server, Eintrag im Overlay nach
   `pull-site.sh` sauber im VLAN-Block; danach Timer und ein Container über die Community Scripts (`var_post_install`).
-  REST über https (`tools/cfm-lease.sh -r`) mit `lease.rest="yes"`.
+  REST über https (`tools/cfm-lease.sh -r`) mit `lease.rest="yes"`, Passwort aus dem Vault (`user.cfm-lease`, DN1.3.1);
+  Gast löschen → der Sweep entfernt seine Lease (`del` mit MAC).
+* **NetBox – Rest** (DT2.4, DT2.5, DT2.8; Start-Import und Abgleich gegen NetBox 4.6 an beiden Standorten bestanden,
+  siehe oben): Übernahme NetBox → Site-Daten (`tools/netbox-uebernahme.py`) und das Custom Script *cfm-Ist* als
+  geplanter Job gegen die echte NetBox.
 * **Von BPDU-Guard gesperrter Port** (DU4.4, 2026-11-26, Labor grün): Gerät mit STP (Switch, Bridge eines
   Virtualisierungshosts) an einen `access`-Port; erwartet `BPDU!` in `$cfmStatus` mit Warnung, Meldung `bpdu` am
   Webhook, im NetBox-Abgleich eine Abweichung; nach Profil `vport`/`trunk` und Port aus/an wieder frei.
@@ -519,7 +526,22 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **Kanalvorschlag nach DW3.9.1 (TODO 95):** nach dem Framework-Upload `$cfmWifiScan band=5` am CAPsMAN: „Aktuell“
   mit den echten Breiten (z.B. `ap2=5180/80`, nicht `/20`), kein `cm1=?`, Anteil „Leistung“ für die hAP ax² 0;
   `$cfmCheck` ohne „radios nennt cm1 ohne Rolle“.
-* **MLO mit FT** unter 7.25 („wifi - add fast transition support for MLD devices“, DW2.3, TODO 48).
+* **MLO mit FT** unter 7.25 („wifi - add fast transition support for MLD devices“, DW2.3, TODO 48). *2026-11-29:* be
+  an den Wi-Fi-7-APs bestanden (DW3.11, siehe [Bestanden](#bestanden)); MLO an den eigenen Radios des CAPsMAN
+  abgebrochen (Werks-MLD `mld1`). Offen: MLO an CAPs (mit `mld-datapath`), danach FT mit MLO.
+* **MLO-Schutz** (DW2.3.2, 2026-11-30, Labor grün): Mit `capsmanRadios` und einer SSID mit MLO bekommt der CAPsMAN
+  eigene Regeln ohne MLO; erwartet: eigene Radios laufen, die CAPs bekommen MLO, `mld-interface` der eigenen Radios
+  leer. Auch ohne MLO: nach dem Framework-Update laufen die eigenen Radios und Clients weiter (der Apply löst die
+  Radios jetzt immer vom Werks-MLD).
+* **Dateinamen klein** (DM1.3.1, TODO 103, 2026-11-30, Labor grün): Umstieg je Standort mit `tools/lower-names.sh`
+  (Admin-Guide 8.23); danach `$cfmCheck` ohne Meldung zur Schreibweise, `$cfmStatus` und Abholung wie vorher.
+* **DFS je AP** (DW3.10, TODO 92, 2026-11-21, Labor grün): Am zweiten Standort seit 2026-11-22 (v119) tragen die
+  Kanal-Objekte je AP und die lokalen Kopien `skip-dfs-channels=10min-cac` (aus `"dfs"="1min-cac"`). Offen: ein AP mit
+  `10min-cac` auf einem Wetterradar-Kanal (Pin), die übrigen ohne.
+* **Kanalvorschlag nach DW3.9.2** (TODO 96, 2026-11-20, Labor grün): `$cfmWifiScan band=5` mit plausibler Zeile
+  „Leistung vor dem Scan“ (EIRP) und „breit“ nicht schlechter als „Aktuell“; `band=6` mit Vorschlag an einem
+  Standort mit 6-GHz-Radios; die Knöpfe „Kanäle“/„WLAN-Scan“ im cfm-Editor (DT3.5). `wifiDebug` (DU3.5) läuft am
+  zweiten Standort seit 2026-11-22 am CAPsMAN (Puffer `cfmwdebug` statt Handeintrag).
 * **Neue Master-SSID mit eigenen Radios** (DW1.11): Schaltet der Secret-Push den CAPsMAN ein, provisioniert der
   erzwungene Apply die eigenen Radios mit allen SSIDs? (CHR hat keine Radios.) Beim nächsten Release mit neuer
   Master-SSID: Ausfall nur für die Dauer des Applys plus höchstens 30 s, Log `meldet nach dem Push Secrets v0`.

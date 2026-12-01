@@ -1,6 +1,6 @@
 # Erledigt
 
-Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, ab 81).
+Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 103).
 Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTAND.md](TESTSTAND.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
@@ -10,6 +10,9 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 
 ## Verlauf
 
+* **Am 2026-11-30 (Tag):** `$cfmPlan` von `mgr-check.rsc` nach `mgr-show.rsc` (TODO 73; `mgr-check.rsc` 55,4 →
+  49,5 KB); entfernt die Übergangsprüfungen zur gemeinsamen Datei `authorized_keys` (DS3.3) und zum alten `skipDfs`
+  (DW3.10), beide Standorte waren umgestellt. Labor `e2e.sh` 608/608 mit 7.25.1 und 7.25.2.
 * **Am 2026-11-30 (Nachtschicht):** MLO-Schutz (DW2.3.2): mit `capsmanRadios` und MLO eigene Regeln des CAPsMAN
   ohne MLO, eigene Radios immer vom Werks-MLD gelöst (Befund 29.11.). TODO 103 Dateinamen klein (DM1.3.1): 62
   Pfadstellen mit `$cfmLower`, `$cfmCheckLower`, `tools/lower-names.sh`, Rollback schreibt Hostfiles klein,

@@ -1,10 +1,10 @@
 # TODO – geplante Verbesserungen
 
-## Übersicht offener Punkte (Stand 2026-11-28)
+## Übersicht offener Punkte (Stand 2026-12-01)
 
 Erledigtes steht in [ERLEDIGT.md](ERLEDIGT.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (ab 100). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 103). Was auf Hardware und im Labor
 geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,8 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)).
+* **2026-11-30 (Tag):** `$cfmPlan` von `mgr-check.rsc` nach `mgr-show.rsc` (73), die Übergangsprüfungen zu
+  `authorized_keys` (DS3.3) und `skipDfs` (DW3.10) entfernt; Labor `e2e.sh` 608/608 mit 7.25.1 und 7.25.2.
 * **Neu/erledigt 2026-11-30 (Nachtschicht):** MLO-Schutz für die eigenen Radios des CAPsMAN (48, DW2.3.2); 103
   umgesetzt (DM1.3.1, `tools/lower-names.sh`, Umstieg je Standort offen); 102 Rest teilweise (DN1.3.1: Sweep
   gelöschter Gäste, REST-Passwort aus dem Vault); 55: `--ist` als Job in NetBox (DT2.8, Custom Script *cfm-Ist*).
@@ -68,9 +70,9 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-21:**
   * **92 – DFS je AP** (*umgesetzt 21.11., DW3.10, Labor; Hardware offen*): `skipDfs` ersetzt durch `dfs` = höchste
     erlaubte CAC (`no-cac` | `1min-cac` | `10min-cac`), unter `channels` und je AP (`"dfs"={"ap1"="10min-cac"}`); die
-    Kanal-Objekte je AP aus `radios` erben den Wert (bisher ohne `skip-dfs-channels`). **Breaking Change:** Vor dem
-    nächsten Release mit diesem Stand an beiden Standorten `"skipDfs"="10min-cac"` → `"dfs"="1min-cac"` (sonst Fehler
-    in `$cfmCheck`). Hardware: `cfm-5g-<AP>` mit `skip-dfs-channels=10min-cac` nach dem Release.
+    Kanal-Objekte je AP aus `radios` erben den Wert (bisher ohne `skip-dfs-channels`). Beide Standorte sind auf `dfs`
+    umgestellt; der Fehler zu `skipDfs` in `$cfmCheck` ist seit 2026-11-30 wieder entfernt (cfm ignoriert den
+    Schlüssel). Hardware: `cfm-5g-<AP>` mit `skip-dfs-channels` nach `dfs` (TESTSTAND, Offen auf Hardware).
   * **97 – 5-GHz-Steering erreicht das Handy nicht**: *erledigt 2026-11-28 (Hardware, Ursache am Client: Samsung
     stellt 802.11v je SSID selbst ab)*, siehe [ERLEDIGT.md](ERLEDIGT.md#erledigte-punkte).
 * **Neu 2026-11-17 (Hardware, Entscheidungen des Nutzers), Umsetzung über Nacht:**
@@ -123,19 +125,19 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
   Mindestsignal, DW2.4) läuft seit 2026-10-17 an einem Standort ([TESTSTAND.md](TESTSTAND.md#bestanden)).
 * **Nur mit Hardware:** die Punkte unter „Offen auf Hardware“ in [TESTSTAND.md](TESTSTAND.md#offen-auf-hardware). Das eingebaute Update
   (38, DV1.5) lief über den Spiegel (hEX) und per `via=internet` (CRS, 7.25).
-* **RouterOS 7.25:** stable seit 2026-10-22, beide Standorte seit 2026-10-26/28 darauf
-  ([TESTSTAND.md](TESTSTAND.md)); offen aus 48: FT für MLD (DW2.3).
+* **RouterOS 7.25:** stable seit 2026-10-22, beide Standorte seit 2026-10-26/28 darauf, der zweite seit 2026-11-28
+  auf 7.25.2 ([TESTSTAND.md](TESTSTAND.md)); offen aus 48: MLO an den CAPs, danach FT für MLD (DW2.3).
 * **Im Einsatz an einem Standort:** 25 (Zertifikate für WebFig/API, DS3.6, seit 2026-11-23; Rest siehe 25).
 * **Zurückgestellt:** 22 (Disk-Logging
   – ein externer Syslog-Server ist geplant; *seit 2026-11-01 an einem Standort in Betrieb, Graylog 8.15*).
 * **Vorbereitet, Test nur mit Hardware:** MLAG auf CRS3xx (Hardware-Offload, Ausfall eines Knotens,
   Umbau im laufenden Betrieb), isolierte VLANs an echten APs (seit 2026-11-04 im Betrieb an einem Standort; der
-  CAPsMAN gibt `interface-list` **nicht** an die CAPs weiter. Offen: Wie sieht der Bridge-Filter WLAN-Frames? Zwei
-  Gäste an verschiedenen APs) und an Switch-Ports mit `hw=no`.
+  CAPsMAN gibt `interface-list` **nicht** an die CAPs weiter; zwei Gäste an verschiedenen APs bestanden 2026-11-28,
+  es greift die Schlussregel `drop`) und an Switch-Ports mit `hw=no`.
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
-* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 37, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73–75,
-  79–81.
+* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 37, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
+  79–81, 102, 103.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
 
@@ -211,7 +213,8 @@ bei PPSK, `cfm-iso` nach dem Neuverbinden) sind seit 2026-11-23 auf Hardware beh
   `manager-backup,ap` ohne WLAN-Teil angewendet, Folgeprüfungen ebenso. Danach am Labor dreimal von Hand richtig.
   Vermutung: Zeitfehler mit dem Spiegel des Backups (Warnung „Spiegel unvollstaendig“ zur selben Zeit; `invrole`
   baut die Manifeste ohne neues Release). Bei Wiederkehr vor dem Stoppen das Agent-Log von cm2 und `meta/` des
-  Spiegels sichern.
+  Spiegels sichern. *Wieder 2026-11-30* (7.25.2, erster von drei Läufen): 7 ✘ im Block „cm2 als AP“, der Agent
+  meldete `ok` mit einem älteren Stand; beide Wiederholungen grün.
 
 * **hAP be³ Media meldet beim Start einen Fehler im Werks-Skript** (Befund 2026-10-18, 7.24.5):
   `error while running customized default configuration script: no such item (/interface/wifi/get; line 1)`,

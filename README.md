@@ -21,11 +21,12 @@ lokale Ausnahmen bleiben möglich. Kein Ansible, kein Container, keine externe A
   Secrets) nach `state/<name>/`. Geräte haben am Manager nur Lesezugriff. Ein Hook stößt eine
   externe Git-Sicherung an.
 * **Benachrichtigungen:** Zustandswechsel (Apply-Fehler, stumme Geräte, APs ohne CAPsMAN,
-  gescheiterte Updates und Onboardings, CHR-Lizenz) gehen per HTTP-POST an einen Webhook, z.B. von
-  Home Assistant (`notify` in `global.rsc`, DU4.1).
+  gescheiterte Updates und Onboardings, von BPDU-Guard gesperrte Ports, CHR-Lizenz) gehen per HTTP-POST an einen
+  Webhook, z.B. von Home Assistant (`notify` in `global.rsc`, DU4.1); den Zustand aller Geräte liest Home Assistant
+  zusätzlich per API (DU4.5).
 * **WLAN:** Ein Gerät mit der Rolle `capsman` (ohne sie der Primary-Manager) ist wifi-CAPsMAN für
-  alle SSIDs (lokales Forwarding mit VLAN, WPA2/WPA3, 802.11r/k/v, 6 GHz). Fällt er aus, senden die
-  APs mit einer lokalen Kopie der Haupt-SSID weiter.
+  alle SSIDs (lokales Forwarding mit VLAN, WPA2/WPA3, 802.11r/k/v, 6 GHz, Wi-Fi 7 je AP und Band, MLO je SSID). Fällt
+  er aus, senden die APs mit einer lokalen Kopie der Haupt-SSID weiter, weitere SSIDs auf Wunsch ebenso.
 * **Betrieb:** `$cfmFind` findet ein Gerät live nach MAC, IP, Name, Port, AP, SSID oder Signal (DU1.4).
   Im Browser startet ein Lesezeichen „cfm“ in WebFig den cfm-Editor (Site-Daten bearbeiten, Release, Promote,
   Status, WLAN-Schild mit QR-Code als A4-PDF)
@@ -34,7 +35,10 @@ lokale Ausnahmen bleiben möglich. Kein Ansible, kein Container, keine externe A
 * **Zertifikate:** Jedes Gerät bekommt für WebFig und API ein Zertifikat einer öffentlichen CA (z.B. Let's Encrypt);
   den Schlüssel erzeugt es selbst, signiert wird außerhalb von RouterOS (`tools/cert-signer/`, DS3.6).
 * **NetBox:** Geräte, Kabel, Ports, VLANs und Adressen in NetBox planen und mit cfm und den Geräten abgleichen
-  (`tools/netbox-abgleich.py`, DT2.3); NetBox schreibt nichts in cfm.
+  (`tools/netbox-abgleich.py`, DT2.3), einmaliger Start-Import, Ist-Felder als Job, Plan als Vorschlag für die
+  Site-Daten (DT2.4–DT2.8); NetBox schreibt nichts direkt in cfm.
+* **Leases von außen:** Neue Container, VMs oder Geräte bekommen ihre feste Lease samt DNS-Namen per SSH oder REST,
+  z.B. automatisch aus Proxmox (`tools/cfm-lease.sh`, `tools/pve/`, DN1.3).
 
 Alle Design-Entscheidungen samt verworfener Alternativen stehen in [docs/DECISIONS.md](docs/DECISIONS.md).
 **Für den Einsatz in der eigenen Flotte:** [docs/admin-guide.md](docs/admin-guide.md) (Planung,
@@ -91,8 +95,13 @@ Manifest holen (Fallback cm1 → cm2) → MAC prüfen → neue/geänderte Dateie
 | `tools/wifi-sign.py` | WLAN-Schild als A4-PDF mit QR-Code, SSID und Passphrase |
 | `tools/wlan-btm.py` | WLAN-Mitschnitt auswerten: meldet ein Client 802.11v/k/r, bekommt er Wechselvorschläge (DW2.5) |
 | `tools/netbox-abgleich.py` | Planung in NetBox mit cfm (Soll) und den Geräten (Ist) abgleichen (DT2.3) |
-| `tools/netbox-import.py` | Einmaliger Start-Import cfm → NetBox (DT2.3) |
-| `tools/home-assistant/` | Gast-SSID und umschaltbaren Port aus Home Assistant schalten ([Anleitung](docs/home-assistant.md)) |
+| `tools/netbox-import.py` | Einmaliger Start-Import cfm → NetBox (DT2.3), Ist-Felder nachziehen (`--ist`, DT2.4) |
+| `tools/netbox-uebernahme.py` | Plan aus NetBox als Vorschlag (Diff) für die Site-Daten (DT2.5) |
+| `tools/netbox/` | NetBox Custom Scripts „cfm-Abgleich“ und „cfm-Ist“ (aus NetBox heraus, DT2.3, DT2.8) |
+| `tools/cfm-lease.sh` | feste Lease von außen eintragen (SSH oder REST, DN1.3) |
+| `tools/pve/` | Proxmox-Gäste mit Tag `cfm` automatisch als Lease (Timer, Hook der Community Scripts) |
+| `tools/lower-names.sh` | einmal je Standort: Dateinamen der Geräte auf dem Manager klein schreiben (DM1.3.1) |
+| `tools/home-assistant/` | Gast-SSID und umschaltbaren Port aus Home Assistant schalten, Zustand aller Geräte als Sensor ([Anleitung](docs/home-assistant.md)) |
 | `tools/cert-signer/` | Signer für die Gerätezertifikate: CSRs vom Manager lesen, per certbot und acme-dns signieren (DS3.6) |
 | `tools/upgrade-mirror.py` | befristeter Spiegel für das eingebaute RouterOS-Update (Geräte ohne Internet, `$cfmUpgrade … via=mirror`) |
 | `tools/git-host/cfm-git-sync` | externe Git-Sicherung (Forced Command auf einem Linux-Host) |
@@ -110,9 +119,9 @@ Auf dem Manager (`cfm/` bzw. `flash/cfm/`): `work/`, `meta/`, `archive/v<N>/`, `
 | `base` (immer) | Identity, Bridge + VLAN-Filtering, Port-Profile, Bridge-VLAN-Tabelle, MGMT-VLAN/IP/Route, IP-Services nur aus MGMT, SSH-Härtung, Zeitzone/NTP/Syslog, SNMPv3 für LibreNMS (`snmp`, DU4.3), RAM-Log ohne `system,info` (DU3.2), Admin-User und optional deren SSH-Keys (`authorized_keys.<user>`), Firmware-Aktivierung, Bonds (`bonds` im Hostfile) und MLAG (`mlag.rsc`), Filter isolierter VLANs, Zertifikat für `www-ssl`/`api-ssl` (`tls`, DS3.6), Agent |
 | `switch` | IGMP-Snooping, DHCP-Snooping (Trunks = trusted). Bewusst schlank. |
 | `ap` | CAP des wifi-CAPsMAN (Name und Adresse aus dem Manifest), lokaler Fallback der Haupt-SSID je Radio (`capsman-or-local`), weitere SSIDs mit `fallback="yes"` |
-| `capsman` | wifi-CAPsMAN aus `wifi.rsc` (Security, Datapath, Steering je Band, Mindestsignal, Trennschwelle je Band, Kanäle, Provisioning, PPSK); genau ein Gerät, eigene Radios optional (`capsmanRadios`); schaltbare SSIDs (`switch`, Skripte z.B. für Home Assistant, Auto-Aus; feste Interfaces, die übrigen SSIDs senden beim Schalten weiter) |
+| `capsman` | wifi-CAPsMAN aus `wifi.rsc` (Security, Datapath, Steering je Band, Mindestsignal, Trennschwelle je Band, Kanäle, Provisioning, PPSK, Wi-Fi 7 je AP und Band, MLO je SSID); genau ein Gerät, eigene Radios optional (`capsmanRadios`); schaltbare SSIDs (`switch`, Skripte z.B. für Home Assistant, Auto-Aus; feste Interfaces, die übrigen SSIDs senden beim Schalten weiter); Skripte `cfm-reprov`/`cfm-reprov-alle` zum Neuprovisionieren |
 | `router` | VLAN-Interfaces, Adressen (VRRP optional: `.250+routerId`, VIP `.gw`), DHCP (bei VRRP nur Master) mit festen Leases aus `leases.rsc`, Zonen-Listen, Firewall-Block mit Hook-Chains `local-input`/`local-forward`, NAT je Policy-Ziel, Freigabelisten, DNS mit Namen `<name>.<domain>` für Leases und alle aufgenommenen Geräte, optional Upstream/Adlisten/Ausnahmen/Weiterleitungen/Abfrage-Log aus `dns.rsc` (DN3.1) und DNS-Selbstbedienung für Clients (DN3.2), NTP-Server, WireGuard-Fernzugang (optional) |
-| `manager` | Manager-Funktionen, SFTP-Gruppe, DHCP im Onboarding-VLAN, mit `tls` der User `cfm-cert` für den Zertifikat-Signer (nur lesend); CAPsMAN nur, solange kein Gerät die Rolle `capsman` hat; Manager-Tick alle `mgrTick`, Onboarding jede Minute |
+| `manager` | Manager-Funktionen, SFTP-Gruppe, DHCP im Onboarding-VLAN, mit `tls` der User `cfm-cert` für den Zertifikat-Signer (nur lesend), mit `netbox` der User `cfm-netbox`, mit `lease` der User `cfm-lease`; Flottenzustand für Home Assistant (`cfm-fleet`); CAPsMAN nur, solange kein Gerät die Rolle `capsman` hat; Manager-Tick alle `mgrTick`, Onboarding jede Minute |
 | `manager-backup` | wie `manager`, ohne CAPsMAN, spiegelt den Primary, read-only; Geräte ziehen erst nach `$cfmPromoteManager` von hier (SFTP-User bis dahin gesperrt) |
 
 Rollen sind kombinierbar (`"switch,manager"`, `"router,manager"`, `"switch,capsman"`).
@@ -180,7 +189,9 @@ Rollen sind kombinierbar (`"switch,manager"`, `"router,manager"`, `"switch,capsm
 | Gast-WLAN nur bei Bedarf | `"switch"="off"` an der SSID → Release; am CAPsMAN `cfm-ssid-guest-on`/`-off` (z.B. aus Home Assistant über die API, [Anleitung](docs/home-assistant.md)), Auto-Aus mit `autoOff` |
 | Gerät mitschneiden (z.B. für eine `allow`-Liste) | `$cfmSniff host=<router> lease=<name> dauer=12h` → Datei unter `cfm/sniff/`, auswerten mit `tools/pcap-ziele.py` (DU2.3) |
 | Zertifikate der Geräte | `tls` in `global.rsc` und Signer (Admin-Guide 8.20); Stand je Gerät: `$cfmTlsStatus` |
-| Planung in NetBox abgleichen | `tools/netbox-abgleich.py --netbox … --site … --manager …` (Admin-Guide 8.21) |
+| Planung in NetBox abgleichen | `tools/netbox-abgleich.py --netbox … --site … --manager …` oder Custom Script „cfm-Abgleich“ in NetBox (Admin-Guide 8.21) |
+| Feste Lease von außen (Container, VM) | `$cfmLease add name=<n> vlan=<vid>` am Manager, von außen `tools/cfm-lease.sh` bzw. aus Proxmox `tools/pve/` (Admin-Guide 8.22) |
+| Alle APs neu provisionieren (z.B. nach MLO an/aus) | am CAPsMAN `/system/script/run cfm-reprov-alle` (je AP ~3 s Unterbrechung, nacheinander; DW4.3.1) |
 | Kanalplan per Scan | `$cfmWifiScan` (der CAPsMAN scannt über jeden AP und seine eigenen Radios nacheinander, Pin-Vorschlag für 2,4 GHz nach einem Kostenmodell, Admin-Guide 8.7, für 5/6 GHz Kanal und Breite je AP als Plan „breit“ und „robust“, DW3.9; Zigbee, Thread, Milight und Bluetooth aus `wifi.rsc` → `others` zählen mit, DW3.5); `host=<ap>` misst nur einen AP neu |
 
 ## Automatisches Onboarding (Push in die Werks-Config)
@@ -253,9 +264,9 @@ auf sein normales Profil zurück. Stand: `$cfmOnboardStatus`, Abbruch: `$cfmOnbo
 * Einzelne Dateien < 60 KB (`/file get`-Grenze), das prüft `$cfmRelease`.
 * **Bestandsgeräte:** Vor dem ersten Apply `$cfmAudit` laufen lassen. Alte Bridge-VLAN-Einträge mit
   mehreren VIDs kollidieren sonst mit den verwalteten Einträgen (per `op=purge` entfernen).
-* RouterOS ≥ 7.22 (`rosMin`); im CHR-Labor getestet mit 7.24.2, 7.24.5, 7.25rc1, 7.25rc2, 7.25, 7.25.1 und 7.26beta1
-  (Einzelheiten: [docs/TESTSTAND.md](docs/TESTSTAND.md)). Auf
-  Hardware im Einsatz an zwei Standorten (seit 7.23.1, inzwischen alle Geräte auf 7.25 bzw. 7.25.1): CRS418 als Router und Manager, Manager als
+* RouterOS ≥ 7.22 (`rosMin`); im CHR-Labor getestet mit 7.24.2, 7.24.5, 7.25rc1, 7.25rc2, 7.25, 7.25.1, 7.25.2 und
+  7.26beta1 (Einzelheiten: [docs/TESTSTAND.md](docs/TESTSTAND.md)). Auf
+  Hardware im Einsatz an zwei Standorten (seit 7.23.1, inzwischen alle Geräte auf 7.25 bzw. 7.25.2): CRS418 als Router und Manager, Manager als
   CHR in einer VM, CRS328 als Core-Switch, CRS310, hAP be³ als CAPsMAN und AP, hAP ax²/ax³, cAP ax, hEX,
   L009; an einem Standort routen vier davon (hAP be³, CHR, CRS310, CRS328) per VRRP. Ab 7.24
   brauchen Skripte, die aus Winbox gestartet `ssh-exec` nutzen, ggf. `dont-require-permissions=yes`.

@@ -321,6 +321,10 @@ nächsten Fall eindeutig. Labor: `e2e.sh` (Module auf cm1/cm2), die Falle selbst
 
 *2026-11-07 · TODO 77, Befund an einem Standort: `$cfmPlan host=hap-flur` → „unbekannter Host“, das Inventar kennt `hAP-Flur`*
 
+**Status:** teilweise geändert durch DM1.3.1 (2026-11-29): Pfade aus dem Gerätenamen (`state/<name>/`,
+`meta/keys/<name>.pem`, `work/hosts/<name>.rsc`, `onb/<name>-bootstrap.rsc`) sind klein geschrieben; der Inventarname
+bleibt für Identity, Inventar, Meldungen und den User `cfmd-<name>`.
+
 **Frage:** Wie sollen `host=` und `name=` mit einer anderen Schreibweise umgehen?
 
 **Entscheidung:** Eine zentrale Suchfunktion (`$cfmHostName`, `lib/mgr-core.rsc`) löst den Namen zum Eintrag im Inventar auf: erst exakt, dann ohne Rücksicht auf die Schreibweise; unbekannt bleibt er unverändert (der Befehl meldet wie bisher „unbekannter Host“). Alle Befehle mit `host=` nutzen sie, dazu `name=` bei `$cfmEnroll`, `$cfmRegister`/`$cfmApprove`, `$cfmBootstrap`, `$cfmOnboard` (auch `sw=`) und `ap=` bei `$cfmFind`. Danach gilt nur der Inventarname (Pfade `state/<host>`, Hostfile, Meldungen). `$cfmCheck` lehnt Inventarnamen ab, die sich nur in der Schreibweise unterscheiden.
@@ -1409,6 +1413,9 @@ Hardware: offen.
 
 *2026-11-26*
 
+**Status:** teilweise geändert durch DN1.3.1 (2026-11-29): Das REST-Passwort von `cfm-lease` kommt aus dem Vault
+(`user.cfm-lease`) statt von Hand; `cfm-lease-pve.py sweep` entfernt Leases gelöschter Gäste (`del` mit MAC).
+
 **Frage:** Wer einen Container, eine VM oder ein IoT-Gerät einrichtet, soll es ohne cfm-Editor als feste Lease eintragen können, auch automatisch aus Proxmox (TODO 102)
 
 **Entscheidung:** Skript `cfm-lease` am Primary (`dont-require-permissions`) für den User `cfm-lease` (Gruppe `ssh,read`, mit `rest="yes"` dazu `api,rest-api`; nur von `global.rsc lease.from`; Key aus `authorized_keys.cfm-lease`, für REST ein Passwort von Hand). Argumente als Text in `$cfmLeaseArg`, gesetzt in derselben Sitzung (SSH-Befehl bzw. REST `/execute`); `$cfmLeaseRun` zerlegt ihn und lässt nur bekannte Schlüssel und Zeichen zu, nichts wird ausgeführt. `$cfmLease add|del|list` bearbeitet `work/leases.rsc` als Text (Kommentare und Reihenfolge bleiben; neue Zeile am Ende des VLAN-Blocks, sonst `:set`-Zeile), lädt das Ergebnis vor dem Schreiben, prüft danach mit `$cfmCheck` (Fehler zur neuen Lease → zurück) und gibt ein Release heraus, wenn `work/` sonst dem letzten Release entspricht (Hash aus `index.dat`), an alle Ringe, wenn sie auf dem neuesten Stand sind, sonst nur Ring 0. Ohne `mac` eine zufällige lokal verwaltete MAC (`02:…`), ohne `ip` die erste freie Adresse über dem Pool, sonst darunter; Name, MAC oder IP doppelt → Abbruch, dieselbe Lease noch einmal → „vorhanden“. `acme=yes` gibt nur die CNAME-Zeile aus (Ziel `lease.acme`). Proxmox: `tools/pve/cfm-lease-pve.py` als systemd-Timer für Gäste mit Tag `cfm` (Name, MAC, VLAN aus `net0`), dazu als Hook `var_post_install` der Proxmox Community Scripts (Nutzer, 2026-11-26)
@@ -1742,6 +1749,10 @@ globale `mlo` bleibt der Standard.
 ##### <a id="dw2.3.1"></a>DW2.3.1 · MLO je SSID
 
 *2026-11-20 · Nutzer (TODO 48, 96)*
+
+**Status:** teilweise geändert durch DW2.3.2 (2026-11-29): Mit `capsmanRadios` bekommen die eigenen Radios des CAPsMAN
+eigene Regeln ohne MLO; die Radios werden immer vom statischen MLD gelöst. Hardware 2026-11-29: MLO an den eigenen
+Radios des CAPsMAN abgebrochen (TODO 48), an CAPs noch ungetestet.
 
 **Frage:** RouterOS 7.25 bringt FT für MLD-Geräte. MLO soll sich testen lassen, ohne dass Gast/IoT ins VLAN der
 Master-SSID rutschen (ein `mld-datapath` je CAP).
@@ -3109,6 +3120,18 @@ Anlass: Befunde beim Rollout an beiden Standorten (2026-11-13) und offene Punkte
 entschied in einer Fragerunde (Laden aus `work/` mit Sperre nach einem Rollback; Passphrase aus dem Vault, PPSK
 wählbar) und gab zwei Wünsche zum Editor dazu; Umsetzung und Labortests unbeaufsichtigt.
 
+### Fallback weiterer SSIDs, Kanäle je AP (2026-11-16 bis 19)
+
+Entscheidungen: DW1.12 (weitere SSIDs im Fallback über eigene lokale virtuelle APs, ersetzt DW1.8/DW1.8.1/DW1.9),
+DW3.6 (5-GHz-Pool der Vorlage mit DFS), DW3.7 (je AP: Pool, Sendeleistung, Band aus), DW3.8 (Kanalbreite je AP und
+Band), DW3.9 (Kanalvorschlag für 5 und 6 GHz); technisch dazu DW1.12.1 (eigene Objekte unter `/interface/wifi` nur mit
+`cfm:wfb:`), DW1.12.2 (`cfm-fallback` gleicht `cfm-iso` in jedem Takt ab) und DW3.9.1 (Kanal vor dem Scan lesen).
+
+Anlass: Hardware-Tests an einem Standort (2026-11-16 bis 19): Die Gast-Kopie sendete im Fallback nicht, die
+Sendeleistung auf 5 GHz war durch den Pool begrenzt, zwei APs lagen im selben 80-MHz-Block (TODO 72, 84, 85, 87–90,
+93, 95). Der Nutzer entschied in Fragerunden vor Ort und am Abend; Umsetzung und Labortests jeweils über Nacht
+unbeaufsichtigt, die technischen Nachträge aus den Rollouts am 17. und 18.11.
+
 ### Kanalplanung, MLO je SSID, Debug-Log (2026-11-19/20)
 
 Entscheidungen: DW3.9.2 (Kanalvorschlag: Leistung als EIRP, Suche ab dem laufenden Plan, freies Spektrum), DW2.3.1
@@ -3125,6 +3148,14 @@ Managers mit drei Versuchen (`$cfmPkgFetch`, Abbrüche „Bad message“ im Labo
 
 Anlass: TODO 92 und die Lücke bei den Kanal-Objekten je AP; der Nutzer entschied Name und Werte in zwei Fragerunden
 (positive Formulierung statt doppelter Verneinung, Breaking Change mit Fehler in `$cfmCheck`).
+
+### Zertifikate einer öffentlichen CA (2026-11-20/23)
+
+Entscheidung: DS3.6 (Schlüssel auf dem Gerät, CSR über den Manager, Signer außerhalb von RouterOS mit certbot und
+acme-dns).
+
+Anlass: TODO 25 (WebFig und API per HTTPS, DS3.5 zurückgestellt). Der Nutzer stimmte Aussteller und Ablauf am 20.11.
+ab, den Transport zwischen Manager und Signer am 23.11.; am selben Tag an einem Standort mit drei Geräten bestanden.
 
 ### NetBox-Abgleich (2026-11-24)
 
@@ -3143,3 +3174,31 @@ DU4.4 (von BPDU-Guard gesperrte Ports melden), DU4.5 (Flottenzustand im Skript `
 
 Anlass: offene Punkte 98–101 aus der Doku-Prüfung und vom Pilot-Standort (2026-11-24/25). Der Nutzer wählte die Punkte
 für eine Nachtschicht und entschied sie in drei Fragerunden; Umsetzung und Labortests unbeaufsichtigt.
+
+### Leases von außen, NetBox in beide Richtungen (2026-11-26)
+
+Entscheidungen: DN1.3 (feste Leases von außen über das Skript `cfm-lease`, auch aus Proxmox), DT2.4 (NetBox: Ist
+regelmäßig nachziehen), DT2.5 (NetBox: Plan als Vorschlag für die Site-Daten).
+
+Anlass: Wunsch des Nutzers, neue Container und VMs ohne cfm-Editor einzutragen (TODO 102), und die Bausteine 4 und 5
+der NetBox-Anbindung (TODO 55). Fragen vor dem Bau, Umsetzung und Labortests am selben Tag.
+
+### NetBox am zweiten Standort (2026-11-28)
+
+Entscheidungen: DT2.6 (gemeinsam genutzte Netze mehrerer Standorte in einer VRF), DT2.7 (Geräte außerhalb von cfm und
+Ports ohne Ethernet-Typ nur als Hinweis).
+
+Anlass: Start-Import gegen die echte NetBox am zweiten Standort: Beide Standorte nutzen dieselben Netze für Onboarding
+und WireGuard-Admin, der Import hätte die Adressen auf die Objekte des ersten Standorts gelegt; Server, NAS und
+Nicht-Ethernet-Ports der Device-Type-Library erschienen als Abweichung. Der Nutzer entschied am selben Abend.
+
+### Wi-Fi 7, MLO-Schutz, Dateinamen klein (2026-11-29/30)
+
+Entscheidungen: DW4.3.1 (`cfm-reprov-alle`), DW3.11 (Wi-Fi 7 je AP und Band), DW2.3.2 (eigene Radios des CAPsMAN ohne
+MLO), DM1.3.1 (Dateinamen der Geräte klein), DN1.3.1 (gelöschte Gäste, REST-Passwort aus dem Vault), DT2.8 (Ist-Felder
+als Job in NetBox).
+
+Anlass: Vorbereitung und Ablauf des MLO-Tests am zweiten Standort (2026-11-29): `cfm-reprov` sah `multi-link-mode`
+nicht, die hAP be³ sendeten nur ax, und mit MLO blieben die eigenen Radios des CAPsMAN aus (TODO 48). Dazu die offenen
+Reste von TODO 55, 102 und 103. Der Nutzer entschied in Fragerunden am 29.11.; DW4.3.1 und DW3.11 am selben Tag
+umgesetzt und auf Hardware geprüft, die übrigen in der Nachtschicht zum 30.11. unbeaufsichtigt.

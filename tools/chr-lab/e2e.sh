@@ -46,6 +46,16 @@ diag() { # diag <name>: Zustand von cm1 und sw1 nach $LAB/diag-<name>.txt (über
   { echo "### cm1 -> sw1"; r 1 ':put ("ping: " . [/ping 192.168.10.21 count=3]); /ip/arp/print where address~"192.168.10."; /interface/bridge/port/print; /interface/bridge/host/print where vid=10; /log/print where !(topics~"debug")'
     echo; echo "### sw1"; r 2 ':put ("ping: " . [/ping 192.168.10.2 count=3]); /ip/address/print; /interface/bridge/print; /interface/bridge/port/print; /interface/bridge/vlan/print; /ip/service/print; /system/script/job/print; /system/scheduler/print; /user/print; /log/print'
   } > "$LAB/diag-$1.txt" 2>&1; echo "    (Diagnose: $LAB/diag-$1.txt)"; }
+cm2diag() { # cm2diag <name>: Wackler Backup-Manager (TODO, Bekannte Fehler): Log und Agent-Stand von cm2, meta/ des Spiegels,
+  # Status von cm2 am Primary nach $LAB/diag-cm2-<name>-<zeit>.txt - nur aufgerufen, wenn im Abschnitt etwas rot wurde
+  local f="$LAB/diag-cm2-$1-$(date +%H%M%S).txt"
+  { echo "### cm2 Log"; r 3 '/log/print'
+    echo; echo "### cm2 Jobs/Scheduler"; r 3 '/system/script/job/print; /system/scheduler/print'
+    echo; echo "### cm2 meta/ und state.json"; r 3 '/file/print where name~"^cfm/meta"; :put [/file/get cfm/meta/rings.dat contents]; :put [/file/get cfm/state.json contents]'
+    echo; echo "### cm2 Disk-Log (E2E_DISKLOG)"; r 3 ':foreach f in=[/file/find where name~"^e2elog"] do={ :put [/file/get $f contents] }'
+    echo; echo "### cm1: Status von cm2 und Ringe"; mgr ':global cfmRead; :put [$cfmRead "cfm/state/cm2/status.dat"]; :put [$cfmRead "cfm/meta/rings.dat"]'
+    echo; echo "### cm1 Log"; r 1 '/log/print where message~"cm2|Spiegel|mirror|Release"'
+  } > "$f" 2>&1; echo "    (Diagnose cm2: $f)"; }
 agentwait() { # warten bis Agent auf vm $1 v$2 gemeldet hat; $4 = Anzahl Versuche à 4 s (Standard 45 = 3 min)
   for _ in $(seq 1 "${4:-45}"); do mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$3"'/status.dat"]->"v")]' | grep -qx "$2" && return 0; sleep 4; done; return 1; }
 
@@ -899,6 +909,7 @@ expect 2 '![/tool/sniffer/get running] and [:len [/system/scheduler/find where n
 expect 1 '[:len [/file/find where name="cfm/meta/sniff.dat"]] = 0' "cm1: kein Auftrag ohne Spiegel"
 
 step "14b. Bestandsgeräte: Hostfile gw/dns/ntp/cpuVlans/bridgeFrames (cm2), Enroll ohne Apply (sw1)"
+f14=$fail
 # cm2 ist kein Router und per Bootstrap aufgenommen: prüft zugleich, dass die Rolle base die
 # Bootstrap-Route übernimmt (Tag cfm:rt:default) statt eine zweite Default-Route anzulegen
 mgr ':global e2eC [/file/get [/file/find name="cfm/work/hosts/cm2.rsc"] contents]; /file/set [/file/find name="cfm/work/hosts/cm2.rsc"] contents=($e2eC . ":global cfmHost; :set (\$cfmHost->\"gw\") \"192.168.10.254\"; :set (\$cfmHost->\"dns\") \"192.168.10.253\"; :set (\$cfmHost->\"ntp\") {\"192.168.10.252\"}; :set (\$cfmHost->\"cpuVlans\") {20}; :set (\$cfmHost->\"bridgeFrames\") \"admit-all\"\n")' >/dev/null
@@ -925,7 +936,9 @@ t1=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t1" ] && break; sleep 3; done
 expect 2 '![/system/scheduler/get [find name="cfm-agent"] disabled]' "sw1: Apply schaltet den Agent-Scheduler wieder ein"
 
+[ "$fail" != "$f14" ] && cm2diag 14b
 step "14c. CAPsMAN als eigene Rolle (DW1.5), AP mit lokalem Fallback ohne Radios (DW1.6)"
+f14=$fail
 invrole() { # invrole <alt> <neu>: Rolle im Inventar ersetzen (Wert muss eindeutig sein), Manifeste neu bauen
   local o="\\\"role\\\"=\\\"$1\\\"" n="\\\"role\\\"=\\\"$2\\\"" l=$(( ${#1} + 9 ))
   mgr ':local f [/file/find name="cfm/meta/inventory.rsc"]; :local c [/file/get $f contents]; :local p [:find $c "'"$o"'"]; /file/set $f contents=([:pick $c 0 $p] . "'"$n"'" . [:pick $c ($p + '"$l"') [:len $c]]); :global cfmManifests; $cfmManifests' >/dev/null; }
@@ -1060,6 +1073,7 @@ r 3 '/interface/wifi/cap/set enabled=no' >/dev/null
 expect 3 '[:len [/log/find where message~"login failure for user cfmd-cm2 from 192.168.10.3"]] = 0' "cm2: Agent fragt nie sich selbst (TODO 44)"
 expect 2 '[:len [/log/find where message~"deprecation warning"]] = 0' "sw1: keine Deprecation-Warnung (/ip/service available-from, TODO 43)"
 
+[ "$fail" != "$f14" ] && cm2diag 14c
 step "14d. Watchdog: Apply kappt den Weg zum Manager -> Rollback nach Ablauf"
 # sw1.post.rsc schaltet die MGMT-Adresse ab: Der Apply gelingt, die Bestätigung scheitert. Zurück
 # rollt erst der Scheduler cfm-watchdog (watchdog=5m, angelegt ohne start-time - RouterOS 7.24 bis

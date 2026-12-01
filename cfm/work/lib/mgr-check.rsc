@@ -546,7 +546,7 @@
   :if ([:typeof $nfy] = "array") do={
     :local nu [:tostr ($nfy->"url")]
     :if ([:len $nu] > 0 and !($nu ~ "^https?://[^/]+")) do={ :set ($err->[:len $err]) ("global.rsc: notify url " . $nu . " ist keine http(s)-URL") }
-    :foreach nk in={"stale";"licWarn"} do={
+    :foreach nk in={"stale";"licWarn";"tlsWarn"} do={
       :local nv [:tostr ($nfy->$nk)]
       :local tok false
       :onerror x in={ :if ([:typeof [:totime $nv]] = "time") do={ :set tok true } } do={}

@@ -12,7 +12,7 @@
 # Der Body ist JSON: {"site","host","ev","state","msg","text","time","key"} - z.B. für einen
 # Webhook-Trigger von Home Assistant (docs/home-assistant.md), ntfy o.ä. mit derselben URL-Form.
 # Dazu level/device/message für einen einfachen Empfänger: level error (apply, onboard, stumm), warning
-# (wlan, bpdu, "wieder ok"), action (update, lizenz, ros = Admin-Eingriff nötig), info (Probe); device = das
+# (wlan, bpdu, tls, "wieder ok"), action (update, lizenz, ros = Admin-Eingriff nötig), info (Probe); device = das
 # betroffene Gerät, message = text. key ordnet "on" und "off" ohne Textvergleich zu (TODO 64): "<ev>:<host>",
 # bei ros "ros:<Version>" und zusätzlich das Feld ver.
 # Neue RouterOS-Version (ros): einmal am Tag NEWESTa7.<rosChannel> bei upgrade.mikrotik.com. Ist ein
@@ -310,6 +310,9 @@
   :if ([:len [:tostr ($nc->"stale")]] > 0) do={ :set stale ([:tonsec [:totime ($nc->"stale")]] / 1000000000) }
   :local lw 14
   :if ([:len [:tostr ($nc->"licWarn")]] > 0) do={ :set lw ([:tonsec [:totime ($nc->"licWarn")]] / 86400000000000) }
+  # Zertifikate (TODO 25, DS3.6.1): Meldung, wenn eins in weniger als tlsWarn abläuft (Erneuerung hängt)
+  :local tw 14
+  :if ([:len [:tostr ($nc->"tlsWarn")]] > 0) do={ :set tw ([:tonsec [:totime ($nc->"tlsWarn")]] / 86400000000000) }
   :local b [$cfmMB]
   :local now [$cfmNow]
   :local rg [$cfmRings]
@@ -334,6 +337,20 @@
       :if ([:tostr ($s->"wfb")] = "1") do={ :set ($cur->("wlan:" . $name)) "WLAN lokal: kein CAPsMAN verbunden" }
       # von BPDU-Guard gesperrte Ports (TODO 100): Der Port bleibt aus, bis ihn jemand aus- und einschaltet
       :if ([:len ($s->"bpdu")] > 0) do={ :set ($cur->("bpdu:" . $name)) ("Port " . [:tostr ($s->"bpdu")] . " von BPDU-Guard gesperrt - Profil vport:<vid> oder trunk, dann Port aus und an") }
+      # TLS (TODO 25, DS3.6.1): Fehler des Agents (CSR, Import) oder Ablauf in weniger als tlsWarn Tagen. Ohne
+      # Zertifikat (d = -1, z.B. kurz nach dem Einschalten) keine Meldung
+      :local tl ($s->"tls")
+      :if ([:typeof $tl] = "array") do={
+        :local te [:tostr ($tl->"e")]
+        :local td [:tonum ($tl->"d")]
+        :if ([:tostr ($tl->"st")] = "err" or [:len $te] > 0) do={ :set ($cur->("tls:" . $name)) ("TLS-Fehler: " . $te . " (\$cfmTlsStatus)") } else={
+          :if ([:typeof $td] = "num" and $td >= 0 and $td < $tw) do={
+            :local tt ("läuft in " . $td . " Tagen ab")
+            :if ($td = 0) do={ :set tt "ist abgelaufen oder läuft heute ab" }
+            :set ($cur->("tls:" . $name)) ("Zertifikat " . [:tostr ($tl->"cn")] . " " . $tt . " - Erneuerung hängt? Signer und \$cfmTlsStatus prüfen")
+          }
+        }
+      }
       :local ug [:tostr ($s->"upg")]
       :if ($ug ~ "^(fehlgeschlagen|Fenster verpasst|Platz fehlt)") do={ :set ($cur->("update:" . $name)) ("RouterOS-Update: " . $ug) }
       :local st0 ([:typeof $sn] = "num" and ($now - $sn) > $stale)

@@ -1702,6 +1702,7 @@ wenn der Zustand wieder in Ordnung ist (`"off"`); offene Meldungen stehen in `me
 | `wlan` | AP läuft im lokalen Fallback (kein CAPsMAN verbunden, DW1.6) |
 | `bpdu` | ein Bridge-Port ist von BPDU-Guard gesperrt (Rolle disabled, inaktiv bis zum Aus- und Einschalten; Text nennt die Ports, TODO 100) |
 | `update` | RouterOS-Update fehlgeschlagen, Fenster verpasst oder zu wenig Platz |
+| `tls` | Zertifikat eines Geräts (DS3.6.1): Fehler beim CSR oder Import (`st` `err` im Agent-Status), oder es läuft in weniger als `notify.tlsWarn` ab (Standard 14 Tage; die Erneuerung beginnt 30 Tage vorher, die Meldung heißt also: sie hängt). Ohne Zertifikat (gerade eingeschaltet, Resttage `-` in `$cfmTlsStatus`) keine Meldung |
 | `lizenz` | CHR-Lizenz des Managers: `next-renewal-at` mindestens einen Tag überfällig, oder `deadline-at` näher als `notify.licWarn` (Standard 14 Tage) |
 | `onboard` | Onboarding gescheitert oder abgelaufen, oder es wartet auf die Freigabe des device-mode am Gerät (`"state":"once"`, kein „wieder ok“; DO1.9) |
 | `primary` | nur vom **Backup-Manager**: Spiegel-Abruf per SFTP beim Primary scheitert seit `notify.stale` (`device` = Primary) |
@@ -1710,7 +1711,7 @@ wenn der Zustand wieder in Ordnung ist (`"off"`); offene Meldungen stehen in `me
 | `ros` | neue RouterOS-Version im Kanal `rosChannel` (einmal am Tag bei `upgrade.mikrotik.com` gefragt), wenn ein aufgenommenes Gerät älter ist (`"on"`, offen in `meta/notify.dat` `roso`). `"off"`, sobald kein Gerät mehr älter ist (in jedem Tick geprüft, also kurz nach dem letzten `$cfmUpgrade`), oder `"off"` mit „überholt durch …“, wenn eine neuere Version kommt, bevor alle aktualisiert sind – dann erst danach das `"on"` der neuen. Absichtlich ausgelassene Geräte halten die Meldung offen: beim Empfänger abhaken (TODO 64) |
 
 Zusätzlich trägt jede Meldung `level`, `device` und `message` für einfache Empfänger: `level` ist
-`error` (`apply`, `onboard`, `stumm`, `primary`, `primary-tick`), `warning` (`wlan`, `bpdu` und jedes „wieder ok“), `action`
+`error` (`apply`, `onboard`, `stumm`, `primary`, `primary-tick`), `warning` (`wlan`, `bpdu`, `tls` und jedes „wieder ok“), `action`
 (Admin-Eingriff nötig: `update`, `lizenz`, `ros`) oder `info` (Probemeldung); `device` ist das
 betroffene Gerät (bei `ros` der Manager), `message` gleich `text`. `key` ordnet `"on"` und `"off"` ohne
 Textvergleich einander zu: `<ev>:<host>` (z.B. `apply:ap1`), bei `ros` `ros:<Version>` mit dem Feld `ver`
@@ -2253,7 +2254,9 @@ Tage (Standard 30), erzeugt das Gerät einen neuen Schlüssel und CSR – die Er
    Manager (SSH) und der Manager zum Signer (HTTP); `base` öffnet SSH am Manager nur für `tls.from`.
 4. `$cfmRelease`. Nach dem Apply erzeugt jedes Gerät seinen CSR; spätestens nach dem nächsten Manager-Tick liegt er am
    Manager (`$cfmCollect` holt sofort), der Signer holt ihn bei seinem nächsten Lauf.
-5. `$cfmTlsStatus` zeigt je Gerät Name, Resttage und Zustand; `ok` = Zertifikat aktiv.
+5. `$cfmTlsStatus` zeigt je Gerät Name, Resttage und Zustand; `ok` = Zertifikat aktiv. Mit `notify.url` meldet der
+   Manager einen TLS-Fehler oder ein Zertifikat, das in weniger als `notify.tlsWarn` (14 Tage) abläuft (`ev` `tls`,
+   8.9, DS3.6.1).
 
 **Was der Signer darf.** `cfm-cert` hat nur `ssh,read` (kein `write`, kein `ftp` – das wäre Schreibzugriff auf alle
 Dateien), meldet sich nur per Key und nur von `tls.from` an. Er kann CSRs lesen und das Skript `cfm-cert-pull` starten,

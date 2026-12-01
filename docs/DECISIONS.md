@@ -667,6 +667,25 @@ WebFig per HTTPS (TODO 25) ist zurückgestellt, bis Let's Encrypt über acme-dns
 
 **Umsetzung:** `global.rsc` `tls` = `{"signer";"from";"services";"renew"}`. Gerät (`lib/base.tls.rsc`, vom Agent bei jedem Lauf geladen, nicht nur beim Apply): RouterOS 7.25 legt mit `/certificate/add` (Vorlage) und `create-certificate-request key-passphrase=` die Dateien `certificate-request.pem` und `certificate-request_key.pem` (verschlüsselt) an; die Vorlage selbst hat keinen Schlüssel. Der Agent hebt beide in `cfm/out/tls.csr` und `cfm/tls.key` auf (Passphrase = Anfang des Geräteschlüssels). Beim Import zuerst die Kette (Blatt und Zwischenzertifikat), dann den Schlüssel: RouterOS hängt ihn an das passende Zertifikat (Flag `K`) und löscht beide Dateien. Das Blatt heißt `cfm-tls`, die Kette `cfm-tls-ca-<skid>`, beide `trusted=no`; `www-ssl` liefert die Kette mit aus (Labor: `openssl s_client` mit der Test-CA „verify ok“). Manager: `$cfmCollect` holt den CSR nach `state/<name>/tls.csr`; `$cfmTlsPull` (Skript `cfm-cert-pull`) legt Zertifikate unter `live/c/<serial>.pem` ab und trägt Name, Pfad und SHA-512 ins Manifest (`tls`, wie `ros` nicht im Manifest-Hash des Agents: ein Zertifikat ist kein Apply). `base` bindet `cfm-tls` an die Dienste aus `tls.services` (bis dahin `certificate=none`) und öffnet SSH auf Managern für `tls.from`. Signer: `tools/cert-signer/` (certbot `--csr` mit acme-dns-Hook, im Labor eine Test-CA). Labor: `e2e.sh` Schritt 14n.
 
+##### <a id="ds3.6.1"></a>DS3.6.1 · Meldung bei TLS-Fehler oder baldigem Ablauf
+
+*2026-12-01 · Nutzer (TODO 25, Rest)*
+
+**Frage:** Ein Zertifikat, dessen Erneuerung hängt (Signer aus, acme-dns gestört), fiel bisher nur in `$cfmTlsStatus`
+oder im Log auf. Wann soll `notify` melden?
+
+**Entscheidung:** Neue Meldung `ev` `tls` (`key` `tls:<Gerät>`, `level` `warning`) im Manager-Tick, wie die übrigen
+Zustände einmal bei „on“ und einmal bei „wieder ok“. „on“ bei einem Fehler des Agents (`st` `err` oder Text in `e`:
+CSR, Import) oder bei weniger als `notify.tlsWarn` Resttagen (Standard `14d`, wie `licWarn`; `$cfmCheck` prüft die
+Zeitangabe). Ein Gerät ohne Zertifikat (Resttage −1, kurz nach dem Einschalten von `tls`) meldet nichts. Die Meldung
+steht auch in `cfm-fleet` (Home Assistant).
+
+**Verworfen:** nur Ablauf · nur Fehler · eine eigene Schwelle je Gerät.
+
+**Begründung:** Das Gerät fordert 30 Tage vor dem Ablauf (`tls.renew`) einen neuen CSR an. Sind es weniger als
+14 Tage, hat die Erneuerung zwei Wochen lang nicht geklappt. Ein Fehler beim CSR oder Import betrifft dagegen sofort.
+Labor: `e2e.sh` 14f.
+
 ## <a id="do"></a>DO · Onboarding
 
 ### <a id="do1"></a>DO1 · Werksgeräte aufnehmen
@@ -3259,7 +3278,7 @@ umgesetzt und auf Hardware geprüft, die übrigen in der Nachtschicht zum 30.11.
 ### Nachtschicht: Kanal-Scan mit DFS, Tabellenköpfe, TLS-Meldung, NetBox (2026-12-01/02)
 
 Entscheidungen: DW3.9.3 (Scan wartet die CAC ab, Messpunkt ohne Netze, Pool mit 52–64), DU1.6 (Tabellenköpfe fett,
-in normaler Schreibweise).
+in normaler Schreibweise), DS3.6.1 (Meldung bei TLS-Fehler oder baldigem Ablauf).
 
 Anlass: Hardware-Lauf am ersten Standort am 1.12. (TODO 104, 105) und offene Reste von TODO 25, 55 und 102. Der Nutzer
 wählte die Punkte und entschied sie in drei Fragerunden; Umsetzung und Labortests in der Nacht unbeaufsichtigt.

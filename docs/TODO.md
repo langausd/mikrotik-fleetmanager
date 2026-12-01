@@ -287,8 +287,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
 25. **WebFig per HTTPS – Rest** (umgesetzt 2026-11-23: DS3.6, Zertifikate einer öffentlichen CA für `www-ssl` und
     `api-ssl`, Schlüssel auf dem Gerät, Signer `tools/cert-signer/`; Labor `e2e.sh` 14n, Admin-Guide 8.20; Hardware
     2026-11-23 an einem Standort mit drei Geräten bestanden, TESTSTAND). **Offen:** zweiter Standort, danach `www` in den Management-Netzen
-    abschalten (auf Routern bleibt es für die DNS-Selbstbedienung, DN3.2); `notify`-Meldung bei TLS-Fehlern bzw. kurz
-    vor Ablauf (bisher nur `$cfmTlsStatus` und Log); Home-Assistant-Integration auf `api-ssl` umstellen (8.20, 6.7).
+    abschalten (auf Routern bleibt es für die DNS-Selbstbedienung, DN3.2); Home-Assistant-Integration auf `api-ssl` umstellen (8.20, 6.7).
+    *Meldung per `notify` bei TLS-Fehler oder Ablauf in weniger als 14 Tagen umgesetzt 1./2.12. (DS3.6.1, Labor).*
 <!-- -->
 37. **Paketprüfung – Rest** (umgesetzt: DV1.4, NPK-Kennung): Prüfsummen von MikroTik nutzen, falls es eine
     Liste gibt.

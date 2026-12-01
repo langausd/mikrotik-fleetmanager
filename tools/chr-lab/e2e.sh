@@ -1126,8 +1126,8 @@ echo "$out" | grep -q "^L1=CHR-Lizenz: Erneuerung überfällig seit 2026-10-07" 
 out=$(mgr '$cfmNotify test=yes')
 echo "$out" | grep -q "notify.url ist leer" && ok "ohne notify.url aus" || { bad "notify ohne URL"; echo "$out" | tail -2; }
 mgr ':global e2eG [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG . ":set (\$cfmG->\"notify\"->\"url\") \"http://10.0.2.2:'"$NP"'/hook\"\n:set (\$cfmG->\"notify\"->\"site\") \"Labor\"\n")' >/dev/null
-out=$(mgr ':global cfmCheck; :global e2eG; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG . ":set (\$cfmG->\"notify\") {\"url\"=\"ftp://x\";\"stale\"=\"bald\"}\n"); :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG . ":set (\$cfmG->\"notify\"->\"url\") \"http://10.0.2.2:'"$NP"'/hook\"\n:set (\$cfmG->\"notify\"->\"site\") \"Labor\"\n")')
-echo "$out" | grep -q "ERR global.rsc: notify url ftp://x ist keine http(s)-URL" && echo "$out" | grep -q "ERR global.rsc: notify stale=bald ist keine Zeitangabe" && ok "\$cfmCheck: notify-URL und Zeitangabe geprüft" || { bad "\$cfmCheck notify"; echo "$out" | tail -3; }
+out=$(mgr ':global cfmCheck; :global e2eG; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG . ":set (\$cfmG->\"notify\") {\"url\"=\"ftp://x\";\"stale\"=\"bald\";\"tlsWarn\"=\"zwei Wochen\"}\n"); :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG . ":set (\$cfmG->\"notify\"->\"url\") \"http://10.0.2.2:'"$NP"'/hook\"\n:set (\$cfmG->\"notify\"->\"site\") \"Labor\"\n")')
+echo "$out" | grep -q "ERR global.rsc: notify url ftp://x ist keine http(s)-URL" && echo "$out" | grep -q "ERR global.rsc: notify stale=bald ist keine Zeitangabe" && echo "$out" | grep -q "ERR global.rsc: notify tlsWarn=zwei Wochen ist keine Zeitangabe" && ok "\$cfmCheck: notify-URL und Zeitangabe geprüft" || { bad "\$cfmCheck notify"; echo "$out" | tail -3; }
 rv=$(mgr '$cfmRelease msg=" notify" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 2 "$rv" sw1 || true; agentwait 1 "$rv" cm1 || true; agentwait 3 "$rv" cm2 || true
 # 14e hat authorized_keys.netadmin aus work/ gelöscht: Die Datei darf nicht in dl/ liegen bleiben (DG4.4)
@@ -1173,6 +1173,17 @@ setst >/dev/null; sleep 2
 rest >/dev/null
 nwait "$OFF" 4 && grep '"ev": "apply", "state": "off"' "$NL" | grep -q '"msg": "wieder ok (war: Apply-Fehler: failed e2e)"' && ok "vier Meldungen \"wieder ok\"" || { bad "Meldungen wieder ok: $(grep -c "$OFF" "$NL")"; }
 [ "$(grep "$OFF" "$NL" | grep -c '"level": "warning"')" = 4 ] && ok "\"wieder ok\" mit level warning" || bad "level von wieder ok"
+# TLS (TODO 25, DS3.6.1): Ablauf in weniger als tlsWarn (14 Tage), Fehler des Agents; ohne Zertifikat (d -1) still
+tlsst() { mgr ':global cfmJson; :global cfmWrite; :global cfmRead; :global e2eS; :if ([:typeof $e2eS] != "str") do={ :set e2eS [$cfmRead "cfm/state/sw1/status.dat"] }; :local s [$cfmJson "cfm/state/sw1/status.dat"]; :set ($s->"tls") {"cn"="sw1.e2e.example";"d"='"$1"';"st"="'"$2"'";"e"="'"$3"'"}; $cfmWrite "cfm/state/sw1/status.dat" [:serialize to=json $s]; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])'; }
+tlsst 20 ok "" >/dev/null; sleep 2
+! grep -q '"ev": "tls"' "$NL" && ok "TLS: 20 Tage Rest - keine Meldung" || bad "TLS-Meldung bei 20 Tagen"
+tlsst 5 csr "" >/dev/null
+nwait '"ev": "tls", "state": "on"' && grep '"ev": "tls", "state": "on"' "$NL" | grep -q '"msg": "Zertifikat sw1.e2e.example läuft in 5 Tagen ab - Erneuerung hängt? Signer und \$cfmTlsStatus prüfen".*"level": "warning".*"key": "tls:sw1"' && ok "TLS: Ablauf in 5 Tagen gemeldet (ev tls, key tls:sw1)" || { bad "TLS-Ablauf nicht gemeldet"; grep '"ev": "tls"' "$NL" | tail -1 | cut -c1-250; }
+tlsst -1 csr "" >/dev/null
+nwait '"ev": "tls", "state": "off"' && ok "TLS: ohne Zertifikat (d -1) keine offene Meldung, wieder ok" || bad "TLS off fehlt"
+tlsst 60 err "CSR: e2e" >/dev/null
+nwait '"ev": "tls", "state": "on"' 2 && grep '"ev": "tls", "state": "on"' "$NL" | tail -1 | grep -q '"msg": "TLS-Fehler: CSR: e2e (\$cfmTlsStatus)"' && ok "TLS: Fehler des Agents gemeldet" || { bad "TLS-Fehler nicht gemeldet"; grep '"ev": "tls"' "$NL" | tail -1 | cut -c1-250; }
+rest >/dev/null; nwait '"ev": "tls", "state": "off"' 2 && ok "TLS: nach dem Fehler wieder ok" || bad "TLS off nach Fehler fehlt"
 # neue RouterOS-Version (level action): echte Abfrage bei MikroTik (Internet über ether1 aus Schritt 13),
 # dann mit vorgetäuschter Version; je Version nur einmal, auch wenn erneut gefragt wird
 mgr ':global cfmRosLatest; :put ("RL=" . [$cfmRosLatest])' | grep -qE '^RL=7\.[0-9]+' && ok "neueste RouterOS-Version bei MikroTik abgefragt" || bad "NEWESTa7 nicht abrufbar: $(mgr ':global cfmRosLatest; :put ("RL=" . [$cfmRosLatest])' | tail -1)"

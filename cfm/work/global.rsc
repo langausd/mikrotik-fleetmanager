@@ -43,7 +43,7 @@
   "netbox"={};
   "lease"={};
   "hook"={"host"="";"user"="cfm"};
-  "notify"={"url"="";"stale"="30m";"licWarn"="14d"}
+  "notify"={"url"="";"stale"="30m";"licWarn"="14d";"tlsWarn"="14d"}
 }
 # Erläuterungen:
 #  managers   Fallback-Liste (Primary zuerst). Geräte ziehen per SFTP von hier.
@@ -83,7 +83,8 @@
 #             Webhook von Home Assistant "http://192.168.10.50:8123/api/webhook/<id>". Gemeldet wird
 #             je Wechsel: Apply-Fehler/Rollback, Gerät stumm (kein Status seit stale), AP im lokalen
 #             Fallback, RouterOS-Update fehlgeschlagen, Onboarding gescheitert, CHR-Lizenz des
-#             Managers (Erneuerung überfällig oder Ablauf in weniger als licWarn). Optional "site" =
+#             Managers (Erneuerung überfällig oder Ablauf in weniger als licWarn), TLS-Zertifikat eines
+#             Geräts (Fehler beim CSR/Import oder Ablauf in weniger als tlsWarn, DS3.6.1). Optional "site" =
 #             Name in der Meldung (Default: Identity des Managers). Probe: $cfmNotify test=yes
 #  syslog     Syslog-Server (leer = aus), z.B. LibreNMS - nicht der Manager: RouterOS nimmt keinen Syslog
 #             entgegen (im Labor nur Testziel; new-site.py legt Sites mit leerem syslog an).

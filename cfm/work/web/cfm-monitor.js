@@ -210,7 +210,7 @@ const h = S.hist[mac], s = h && h[h.length - 1];
 if (s && !s.to) s.to = s.last;
 delete S.cur[mac];
 }
-if (neuIf) S.tick = 0;            // unbekanntes Interface: beim nächsten Lauf neu einlesen
+if (neuIf) S.tick = 0;
 S.first = false;
 S.err = '';
 S.last = now;
@@ -271,7 +271,7 @@ const m = $('main');
 if (!m) return;
 const st = $('.st');
 st.textContent = (S.err ? 'Fehler: ' + S.err : S.last ? 'Stand ' + hms(S.last) : 'lädt …') + ' · ' + Object.keys(S.cur).length + ' WLAN-Clients';
-if (S.tab !== 'wlan') return;          // die Suche baut ihre Ansicht selbst (Eingaben behalten den Fokus)
+if (S.tab !== 'wlan') return;
 const top = m.scrollTop;
 m.replaceChildren(...(S.isCm ? [] : [cmHint()]), el('h3', {}, 'APs jetzt'), tiles(), el('h3', {}, 'Zeitleiste'), timeline(), el('h3', {}, 'Ereignisse'), events());
 m.scrollTop = top;

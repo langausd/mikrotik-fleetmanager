@@ -1,13 +1,13 @@
-// cfm-editor.js 4343a0a6aa47 - erzeugt von tools/editor/build.py, nicht von Hand ändern
+// cfm-editor.js fe9d84e798b2 - erzeugt von tools/editor/build.py, nicht von Hand ändern
 (() => {
-const STAND = '4343a0a6aa47';
+const STAND = 'fe9d84e798b2';
 const alt = window.__cfmEd;
 if (alt && alt.stand === STAND) { alt.show(); return; }
 if (alt && alt.drop && !alt.drop()) { alt.show(); return; }
 document.getElementById('cfmed')?.remove();
-const MAX = 60000;                       // wie $cfmParseWork: /file get liest nur ~60 KB
+const MAX = 60000;
 const ENDE = '@@cfm-ende@@';
-const S = { base: '', files: [], cur: null, text: '', busy: false };
+const S = { base: '', files: [], cur: null, text: '', busy: false, ign: '', timer: 0 };
 const $ = (sel) => root.querySelector(sel);
 const el = (tag, attrs, ...kids) => {
 const e = document.createElement(tag);
@@ -18,6 +18,36 @@ return e;
 const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/\r/g, '').replace(/\n/g, '\\n');
 const bytes = (s) => new TextEncoder().encode(s).length;
 const clean = (t) => t.replace(/\r/g, '').split('\n').filter((l) => !/^Script file loaded and executed successfully$/.test(l.trim())).join('\n');
+const lineDiff=(a,b,k=2)=>{
+const sp=(t)=>String(t).replace(/\r/g,'').split('\n'),A=sp(a),B=sp(b);
+let p=0,q=0;
+while(p<A.length&&p<B.length&&A[p]===B[p])p++;
+while(q<A.length-p&&q<B.length-p&&A[A.length-1-q]===B[B.length-1-q])q++;
+const x=A.slice(p,A.length-q),y=B.slice(p,B.length-q),n=x.length,m=y.length;
+if(!n&&!m)return'';
+let o=[];
+if(n*m>4e6)o=x.map((l)=>'-'+l).concat(y.map((l)=>'+'+l));
+else{
+const L=Array.from({length:n+1},()=>new Uint32Array(m+1));
+for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=x[i]===y[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+for(let i=0,j=0;i<n||j<m;){
+if(i<n&&j<m&&x[i]===y[j]){o.push(' '+x[i]);i++;j++;}
+else if(i<n&&(j>=m||L[i+1][j]>=L[i][j+1]))o.push('-'+x[i++]);
+else o.push('+'+y[j++]);
+}
+}
+const al=A.slice(0,p).map((l)=>' '+l).concat(o,A.slice(A.length-q).map((l)=>' '+l)),sh=al.map(()=>0),r=[];
+al.forEach((l,i)=>{if(l[0]!==' ')for(let j=Math.max(0,i-k);j<=Math.min(al.length-1,i+k);j++)sh[j]=1;});
+for(let i=0,la=1,lb=1;i<al.length;){
+if(!sh[i]){la++;lb++;i++;continue;}
+let e=i,na=0,nb=0;
+while(e<al.length&&sh[e])e++;
+for(let j=i;j<e;j++){if(al[j][0]!=='+')na++;if(al[j][0]!=='-')nb++;}
+r.push('@@ -'+la+','+na+' +'+lb+','+nb+' @@',...al.slice(i,e));
+la+=na;lb+=nb;i=e;
+}
+return r.join('\n');
+};
 const cfmQr = (() => {
 const ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28,
 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
@@ -156,7 +186,7 @@ if ((i === 0 && j === 0) || (i === 0 && j === last) || (i === last && j === 0)) 
 for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
 }));
 const format = (mask) => {
-const d = (0 << 3) | mask;           // Stufe M = 00
+const d = (0 << 3) | mask;
 let r = d;
 for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
 const b = ((d << 10) | r) ^ 0x5412;
@@ -168,7 +198,7 @@ for (let i = 0; i < 8; i++) set(size - 1 - i, 8, bit(i));
 for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
 set(8, size - 8, true);
 };
-format(0);                              // reserviert die Felder vor dem Einsetzen der Daten
+format(0);
 if (v >= 7) {
 let r = v;
 for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25);
@@ -393,6 +423,7 @@ const css = `
 #cfmed .gut{width:48px;overflow:hidden;text-align:right;padding:6px 6px 6px 0;color:#99a;background:#f0f1f0;white-space:pre;user-select:none}
 #cfmed textarea{flex:1;border:0;padding:6px 8px;resize:none;font:inherit;white-space:pre;overflow:auto;outline:none;tab-size:2}
 #cfmed textarea[readonly]{background:#f7f7f5}
+#cfmed .warn{display:none;gap:8px;align-items:center;padding:6px 8px;background:#fff4d6}
 #cfmed .stat{padding:3px 8px;font-size:12px;color:#556;border-top:1px solid #ccd;background:#fafbfa}
 #cfmed pre{margin:0;height:34%;overflow:auto;padding:6px 8px;background:#1d2321;color:#dfe;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
 #cfmed .login{margin:12vh auto;background:#fff;padding:20px 24px;border-radius:8px;box-shadow:0 2px 12px #0002;display:grid;gap:8px;width:320px}
@@ -459,7 +490,7 @@ if (f) txt = (await read(f['.id'])).replace(/\r/g, '');
 fertig = txt.includes(ENDE);
 if (!fertig && job) {
 const jobs = await rest('GET', '/system/script/job').catch(() => []);
-if (!jobs.some((j) => j['.id'] === job)) fertig = true;   // Job weg, Ausgabe ist vollständig
+if (!jobs.some((j) => j['.id'] === job)) fertig = true;
 }
 out.textContent = '> ' + title + '\n' + clean(txt).replace(ENDE + '\n', '').replace(ENDE, '');
 out.scrollTop = out.scrollHeight;
@@ -541,6 +572,7 @@ el('button', { class: 'prim', onclick: save, id: 'cfmed-save', disabled: '' }, '
 el('button', { onclick: reload }, 'Neu laden'),
 el('button', { onclick: newFile }, 'Neue Datei'),
 el('span', { id: 'cfmed-name' }, 'keine Datei gewählt')),
+el('div', { class: 'warn', id: 'cfmed-warn' }),
 el('div', { class: 'ed' }, gut, ta),
 el('div', { class: 'stat', id: 'cfmed-stat' }, ''),
 el('pre', {}, 'Bereit. Datei links wählen; Strg+S speichert.'))));
@@ -551,6 +583,7 @@ if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); save(); }
 if (e.key === 'Tab' && !ta.readOnly) { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); lines(); }
 });
 await loadList();
+if (!S.timer) S.timer = setInterval(() => { watch().catch(() => {}); }, 15000);
 const inv = await exec('/system script run cfm-mgr; :global cfmInvLoad; :local s ""; :foreach n,d in=[$cfmInvLoad] do={ :set s ($s . $n . ",") }; :put ("H=" . $s)').catch(() => '');
 const hl = inv.split('\n').map((l) => l.trim()).find((l) => l.startsWith('H=')) || 'H=';
 hl.slice(2).split(',').filter(Boolean).sort((a, b) => a.localeCompare(b)).forEach((n) => hosts.append(el('option', {}, n)));
@@ -599,12 +632,33 @@ const ta = $('textarea');
 ta.value = txt; ta.readOnly = f.ro; ta.scrollTop = 0;
 $('#cfmed-name').textContent = f.name;
 root.querySelectorAll('nav div').forEach((d) => d.classList.toggle('akt', d.textContent === f.rel));
-lines(); status();
+lines(); status(); warnOff();
 } catch (e) { $('pre').textContent = 'FEHLER beim Lesen: ' + e.message; }
+}
+const warnOff=()=>{const w=$('#cfmed-warn');if(w){w.style.display='';w.textContent='';}};
+async function watch(){
+const c=S.cur,w=$('#cfmed-warn');
+if(!c||c.ro||S.busy||root.style.display==='none'||!w||w.style.display)return;
+const f=await fileByName(c.name).catch(()=>null),t=f&&f['last-modified'];
+if(!t||S.cur!==c||t===c['last-modified']||t===S.ign)return;
+w.append(el('b',{},c.rel+' auf dem Manager geändert'),'('+t+(c.rel==='leases.rsc'?', wohl cfm-lease':'')+(dirty()?'; deine Änderung ist nicht gespeichert':'')+')',
+el('button',{onclick:showExt},'Unterschiede'),el('button',{onclick:loadExt},'Neu laden'),el('button',{onclick:()=>{S.ign=t;warnOff();}},'Ausblenden'));
+w.style.display='flex';
+}
+async function showExt(){
+const f=await fileByName(S.cur.name).catch(()=>null),d=lineDiff(S.text,f?await read(f['.id']):'');
+$('pre').textContent='Auf dem Manager seit dem Laden:\n'+(d||'-')+(dirty()?'\n\nDeine Änderung (nicht gespeichert):\n'+lineDiff(S.text,$('textarea').value):'');
+}
+async function loadExt(){
+const mine=dirty()?lineDiff(S.text,$('textarea').value):'';
+if(mine&&!confirm('Deine Änderung verwerfen? Sie steht danach als Diff unten.'))return;
+S.text=$('textarea').value;
+await reload();
+if(mine)$('pre').textContent='Neu geladen. Deine verworfene Änderung:\n'+mine;
 }
 async function reload() {
 if (dirty() && !confirm('Ungespeicherte Änderungen an ' + S.cur.rel + ' verwerfen und neu laden?')) return;
-if (S.cur) S.text = $('textarea').value;   // die Rückfrage in open() ist damit beantwortet
+if (S.cur) S.text = $('textarea').value;
 await loadList();
 if (S.cur) { const f = S.files.find((x) => x.name === S.cur.name); if (f) await open(f); }
 }
@@ -617,7 +671,7 @@ try {
 const now = await fileByName(S.cur.name);
 if (!now) throw new Error('Datei gibt es auf dem Manager nicht mehr');
 if (now['last-modified'] !== S.cur['last-modified'] &&
-!confirm(S.cur.rel + ' wurde inzwischen auf dem Manager geändert (' + now['last-modified'] + '). Trotzdem überschreiben?')) return;
+!confirm(S.cur.rel + ' wurde inzwischen auf dem Manager geändert (' + now['last-modified'] + '), siehe „Unterschiede“. Trotzdem überschreiben?')) return;
 await rest('PATCH', '/file/' + now['.id'], { contents: txt });
 const f = await fileByName(S.cur.name);
 S.cur = { ...S.cur, ...f, rel: S.cur.rel, ro: S.cur.ro };
@@ -626,6 +680,7 @@ let syn = '';
 if (/\.rsc$/.test(S.cur.name)) {
 syn = await exec(':onerror e in={ :local x [:parse [/file/get "' + esc(S.cur.name) + '" contents]]; :put "Syntax ok" } do={ :put ("Syntaxfehler: " . $e) }');
 }
+warnOff();
 out.textContent = 'Gespeichert: ' + S.cur.name + ' (' + bytes(txt) + ' Bytes). ' + syn.trim() +
 '\nWirksam erst mit einem Release; vorher „Prüfen“ und „Probelauf“.';
 await loadList(); status();
@@ -831,6 +886,7 @@ stand: STAND,
 show: () => { root.style.display = 'flex'; },
 drop: () => {
 if (dirty() && !confirm('Neue Fassung des cfm-Editors: ungespeicherte Änderungen an ' + S.cur.rel + ' verwerfen?')) return false;
+if (S.timer) clearInterval(S.timer);
 root.remove();
 return true;
 },

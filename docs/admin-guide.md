@@ -1124,7 +1124,9 @@ führt der Manager (DT2.2). Du bearbeitest sie auf einem dieser Wege:
   einem RouterOS-User der Gruppe full anmelden und „cfm-Editor“ wählen (der Browser merkt sich die
   Anmeldung bis zum Schließen, auch für cfm-Monitor und cfm-DNS). Links die Datei wählen, ändern,
   Strg+S (speichert per REST, prüft danach die Syntax; war die Datei inzwischen anderswo geändert,
-  fragt er nach). Die Knöpfe oben: „Prüfen“ (`$cfmParseWork`, `$cfmCheck`), „Diff zum Release“
+  fragt er nach). Ändert sich die offene Datei auf dem Manager, z.B. weil `cfm-lease` eine Lease in `leases.rsc`
+  einträgt (8.22), erscheint nach höchstens 15 s ein gelber Hinweis mit „Unterschiede“ (Diff im Ausgabefeld),
+  „Neu laden“ (eigene ungespeicherte Änderungen stehen danach als Diff im Ausgabefeld) und „Ausblenden“ (DT3.1.3). Die Knöpfe oben: „Prüfen“ (`$cfmParseWork`, `$cfmCheck`), „Diff zum Release“
   (`$cfmDiff`), „Probelauf“ (`$cfmPlan host=`), „Release (Ring 0)“ (`$cfmRelease`, Notiz mit Umlauten
   geht; ohne Notiz fragt er eigens nach), „Promote“ (`$cfmPromote`, Ring wählbar, mit Rückfrage), „Status“
   (`$cfmStatus`), „WLAN-Schild“ (A4-Schild mit QR-Code, SSID und Passphrase aus dem Vault – auch für einen PPSK-Eintrag;
@@ -2450,7 +2452,8 @@ Ein Skript am Primary-Manager trägt sie in `work/leases.rsc` ein, prüft und gi
 * Name, MAC oder IP schon vergeben → Abbruch, nichts geändert. Dieselbe Lease noch einmal (Name, VLAN, MAC gleich)
   → `LEASE vorhanden`, kein Release. Ein Fehler von `$cfmCheck` zur neuen Lease nimmt sie wieder heraus.
 * Release nur, wenn `work/` sonst dem letzten Release entspricht – liegen im Editor noch andere Änderungen, bleibt die
-  Lease in `work/` und das Release macht der Admin (`RELEASE nein (…)`). Stehen alle Ringe auf der neuesten Version,
+  Lease in `work/` und das Release macht der Admin (`RELEASE nein (…)`). Ist `leases.rsc` dabei im cfm-Editor offen,
+  zeigt er einen Hinweis mit „Unterschiede“ und „Neu laden“ (DT3.1.3). Stehen alle Ringe auf der neuesten Version,
   geht das Release an alle, sonst nur an Ring 0.
 * `acme=yes` gibt den CNAME `_acme-challenge.<name>.<domain>` für acme-dns aus (Ziel aus `lease.acme`); anlegen muss
   man ihn beim DNS-Anbieter selbst.

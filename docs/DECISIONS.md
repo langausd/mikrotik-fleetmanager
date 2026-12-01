@@ -2721,6 +2721,33 @@ ins Terminal. Eine Version ohne Notiz ist im Archiv, im Git-Hook und im Log nur 
 selbst bleibt unverändert (im Terminal ist `msg=` weiter optional). Geprüft im Browser mit nachgebildeter REST-API
 (Firefox headless: Knöpfe, Reihenfolge der Rückfragen).
 
+##### <a id="dt3.1.3"></a>DT3.1.3 · Hinweis, wenn eine offene Datei auf dem Manager geändert wird
+
+*2026-12-01 · Nutzer (TODO 102, Rest)*
+
+**Frage:** Seit DN1.3 schreibt `cfm-lease` Leases von außen in `leases.rsc`, auch während die Datei im cfm-Editor
+offen ist. Bisher fiel das erst beim Speichern auf (Rückfrage „inzwischen geändert … überschreiben?“), und ein
+„Ja“ hätte die neue Lease still gelöscht.
+
+**Entscheidung:** Der Editor fragt alle 15 s nach dem Stand der offenen Datei. Hat er sich geändert, erscheint über
+dem Textfeld ein Hinweis: Stand, bei `leases.rsc` „wohl cfm-lease“, und ob eigene Änderungen ungespeichert sind.
+Dazu drei Knöpfe: **Unterschiede** zeigt im Ausgabefeld den Zeilen-Diff zwischen dem geladenen Stand und dem
+Manager, darunter die eigenen ungespeicherten Änderungen. **Neu laden** übernimmt den Stand des Managers. Eigene
+Änderungen gehen dabei nach einer Rückfrage verloren, stehen aber als Diff im Ausgabefeld zum Nachtragen.
+**Ausblenden** blendet den Hinweis bis zur nächsten Änderung aus. Speichern ohne Neu laden fragt wie bisher nach und
+verweist auf „Unterschiede“. Der Diff liegt als eigene Datei `tools/editor/cfm-diff.js` (Test `cfm-diff-test.py`
+mit gjs oder node).
+
+**Verworfen:** Speichern sperren, bis neu geladen ist · nur ein Hinweis ohne Diff · automatisch zusammenführen
+(drei Fassungen, Konflikte; für einzelne Zeilen von `cfm-lease` lohnt das nicht).
+
+**Begründung:** `cfm-lease` schreibt selten und nur einzelne Zeilen. Wer gerade `leases.rsc` bearbeitet, soll es
+sehen, bevor er speichert, und die neue Zeile nicht verlieren. Geprüft in Firefox headless gegen eine nachgebildete
+REST-API (`tools/editor/cfm-editor-browser-test.py`). Nebenbei: Das vollständige Lesezeichen des Editors liegt damit
+bei 59 990 von 60 000 Zeichen (TODO 107). `build.py` entfernt dafür auch Kommentare am Zeilenende (nach zwei
+Leerzeichen, außerhalb von Zeichenketten), und `build.py --check` prüft im Pre-Commit-Hook, ob die gebauten Dateien zur
+Quelle passen: Zwei Änderungen (DU1.6, TODO 103) standen nur in der gebauten Fassung.
+
 #### <a id="dt3.2"></a>DT3.2 · Lade-Lesezeichen „cfm“
 
 *2026-10-22 · alt D91*
@@ -3278,7 +3305,8 @@ umgesetzt und auf Hardware geprüft, die übrigen in der Nachtschicht zum 30.11.
 ### Nachtschicht: Kanal-Scan mit DFS, Tabellenköpfe, TLS-Meldung, NetBox (2026-12-01/02)
 
 Entscheidungen: DW3.9.3 (Scan wartet die CAC ab, Messpunkt ohne Netze, Pool mit 52–64), DU1.6 (Tabellenköpfe fett,
-in normaler Schreibweise), DS3.6.1 (Meldung bei TLS-Fehler oder baldigem Ablauf).
+in normaler Schreibweise), DS3.6.1 (Meldung bei TLS-Fehler oder baldigem Ablauf),
+DT3.1.3 (Hinweis im Editor, wenn eine offene Datei auf dem Manager geändert wird).
 
 Anlass: Hardware-Lauf am ersten Standort am 1.12. (TODO 104, 105) und offene Reste von TODO 25, 55 und 102. Der Nutzer
 wählte die Punkte und entschied sie in drei Fragerunden; Umsetzung und Labortests in der Nacht unbeaufsichtigt.

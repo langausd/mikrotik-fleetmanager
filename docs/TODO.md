@@ -4,7 +4,7 @@
 
 Erledigtes steht in [ERLEDIGT.md](ERLEDIGT.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 106). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 107). Was auf Hardware und im Labor
 geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -142,7 +142,7 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
 * **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 37, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
-  79–81, 102–104, 106.
+  79–81, 102–104, 106, 107.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
 
@@ -509,7 +509,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     (`tools/pve/README.md`); REST (`/rest/execute`) bisher nur per `/execute` über SSH nachgestellt, nicht über https;
     *umgesetzt 2026-11-30 (DN1.3.1):* Passwort für REST aus dem Vault (`user.cfm-lease`), gelöschte Gäste per Sweep
     entfernen (`del` mit MAC). *Offen:* acme-dns: CNAME beim Anbieter per API anlegen bzw. eigenes Konto je System
-    (Änderungen am produktiven acme-dns nur nach Freigabe und Snapshot); Editor-Hinweis, wenn `cfm-lease` während einer Bearbeitung schreibt.
+    (Änderungen am produktiven acme-dns nur nach Freigabe und Snapshot); *Editor-Hinweis, wenn `cfm-lease` während einer
+    Bearbeitung schreibt: umgesetzt 1./2.12. (DT3.1.3, Browser-Test mit Attrappe; am echten Manager offen).*
 103. **Dateinamen der Geräte klein schreiben** – *umgesetzt 2026-11-30 (DM1.3.1, Admin-Guide 8.23, Labor `e2e.sh`
     14q)*: Pfade unter `state/`, `meta/keys/`, `work/hosts/` aus `$cfmLower`, ohne Rückgriff auf die alte
     Schreibweise; Umstieg einmal mit `tools/lower-names.sh`. Offen: Umstieg am zweiten Standort (Hardware); der
@@ -532,3 +533,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     Voraussetzungen (RouterOS-Version, Labor grün, Hardware-Stand aus TESTSTAND), Prüfung auf Standortdaten
     (`site-*` nur lokal), was ein Release enthält (Repo-Stand, `git archive`, Upload per `upload-seed.sh`) und was
     bewusst offen bleibt (TODO-Übersicht).
+107. **Lesezeichen des cfm-Editors an der Grenze** (Nachtschicht 2026-12-02, DT3.1.3): Das vollständige Lesezeichen
+    (Rückfall für Geräte ohne `web/`, `install.html`) hat 59 990 von 60 000 Zeichen; jede weitere Funktion im Editor
+    sprengt es (`build.py` bricht ab). Wege: das vollständige Lesezeichen für den Editor streichen (alle Standorte
+    haben `web/` seit DT3.2, das Lade-Lesezeichen „cfm“ hat keine Grenze), oder eine Verkleinerung in `build.py`, die
+    Zeichenketten und reguläre Ausdrücke kennt (Leerzeichen kosten in der URL drei Zeichen). Entscheidung des Nutzers.

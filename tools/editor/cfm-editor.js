@@ -13,7 +13,7 @@
   document.getElementById('cfmed')?.remove();
   const MAX = 60000;                       // wie $cfmParseWork: /file get liest nur ~60 KB
   const ENDE = '@@cfm-ende@@';
-  const S = { base: '', files: [], cur: null, text: '', busy: false };
+  const S = { base: '', files: [], cur: null, text: '', busy: false, ign: '', timer: 0 };
   const $ = (sel) => root.querySelector(sel);
   const el = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
@@ -26,6 +26,8 @@
   const bytes = (s) => new TextEncoder().encode(s).length;
   // Meldungen der Imports beim Laden der Manager-Funktionen gehören nicht zur Ausgabe
   const clean = (t) => t.replace(/\r/g, '').split('\n').filter((l) => !/^Script file loaded and executed successfully$/.test(l.trim())).join('\n');
+  // Zeilen-Diff für den Hinweis „auf dem Manager geändert“ (cfm-diff.js, setzt build.py hier ein)
+  /*@@cfm-diff.js@@*/
   // QR-Encoder fürs WLAN-Schild (cfm-qr.js, setzt build.py hier ein)
   /*@@cfm-qr.js@@*/
   /*@@cfm-radios.js@@*/
@@ -56,6 +58,7 @@
 #cfmed .gut{width:48px;overflow:hidden;text-align:right;padding:6px 6px 6px 0;color:#99a;background:#f0f1f0;white-space:pre;user-select:none}
 #cfmed textarea{flex:1;border:0;padding:6px 8px;resize:none;font:inherit;white-space:pre;overflow:auto;outline:none;tab-size:2}
 #cfmed textarea[readonly]{background:#f7f7f5}
+#cfmed .warn{display:none;gap:8px;align-items:center;padding:6px 8px;background:#fff4d6}
 #cfmed .stat{padding:3px 8px;font-size:12px;color:#556;border-top:1px solid #ccd;background:#fafbfa}
 #cfmed pre{margin:0;height:34%;overflow:auto;padding:6px 8px;background:#1d2321;color:#dfe;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
 #cfmed .login{margin:12vh auto;background:#fff;padding:20px 24px;border-radius:8px;box-shadow:0 2px 12px #0002;display:grid;gap:8px;width:320px}
@@ -223,6 +226,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
           el('button', { onclick: reload }, 'Neu laden'),
           el('button', { onclick: newFile }, 'Neue Datei'),
           el('span', { id: 'cfmed-name' }, 'keine Datei gewählt')),
+        el('div', { class: 'warn', id: 'cfmed-warn' }),
         el('div', { class: 'ed' }, gut, ta),
         el('div', { class: 'stat', id: 'cfmed-stat' }, ''),
         el('pre', {}, 'Bereit. Datei links wählen; Strg+S speichert.'))));
@@ -233,6 +237,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       if (e.key === 'Tab' && !ta.readOnly) { e.preventDefault(); ta.setRangeText('  ', ta.selectionStart, ta.selectionEnd, 'end'); lines(); }
     });
     await loadList();
+    if (!S.timer) S.timer = setInterval(() => { watch().catch(() => {}); }, 15000);
     const inv = await exec('/system script run cfm-mgr; :global cfmInvLoad; :local s ""; :foreach n,d in=[$cfmInvLoad] do={ :set s ($s . $n . ",") }; :put ("H=" . $s)').catch(() => '');
     const hl = inv.split('\n').map((l) => l.trim()).find((l) => l.startsWith('H=')) || 'H=';
     hl.slice(2).split(',').filter(Boolean).sort((a, b) => a.localeCompare(b)).forEach((n) => hosts.append(el('option', {}, n)));
@@ -284,8 +289,32 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       ta.value = txt; ta.readOnly = f.ro; ta.scrollTop = 0;
       $('#cfmed-name').textContent = f.name;
       root.querySelectorAll('nav div').forEach((d) => d.classList.toggle('akt', d.textContent === f.rel));
-      lines(); status();
+      lines(); status(); warnOff();
     } catch (e) { $('pre').textContent = 'FEHLER beim Lesen: ' + e.message; }
+  }
+  // Datei auf dem Manager geändert, während sie hier offen ist (TODO 102, DT3.1.3) - z.B. trägt cfm-lease (DN1.3) eine
+  // Lease von außen in leases.rsc ein. Alle 15 s nachsehen; Hinweis mit Unterschieden und Neu laden. Speichern fragt
+  // in dem Fall ohnehin nach (save).
+  const warnOff=()=>{const w=$('#cfmed-warn');if(w){w.style.display='';w.textContent='';}};
+  async function watch(){
+    const c=S.cur,w=$('#cfmed-warn');
+    if(!c||c.ro||S.busy||root.style.display==='none'||!w||w.style.display)return;
+    const f=await fileByName(c.name).catch(()=>null),t=f&&f['last-modified'];
+    if(!t||S.cur!==c||t===c['last-modified']||t===S.ign)return;
+    w.append(el('b',{},c.rel+' auf dem Manager geändert'),'('+t+(c.rel==='leases.rsc'?', wohl cfm-lease':'')+(dirty()?'; deine Änderung ist nicht gespeichert':'')+')',
+      el('button',{onclick:showExt},'Unterschiede'),el('button',{onclick:loadExt},'Neu laden'),el('button',{onclick:()=>{S.ign=t;warnOff();}},'Ausblenden'));
+    w.style.display='flex';
+  }
+  async function showExt(){
+    const f=await fileByName(S.cur.name).catch(()=>null),d=lineDiff(S.text,f?await read(f['.id']):'');
+    $('pre').textContent='Auf dem Manager seit dem Laden:\n'+(d||'-')+(dirty()?'\n\nDeine Änderung (nicht gespeichert):\n'+lineDiff(S.text,$('textarea').value):'');
+  }
+  async function loadExt(){
+    const mine=dirty()?lineDiff(S.text,$('textarea').value):'';
+    if(mine&&!confirm('Deine Änderung verwerfen? Sie steht danach als Diff unten.'))return;
+    S.text=$('textarea').value;
+    await reload();
+    if(mine)$('pre').textContent='Neu geladen. Deine verworfene Änderung:\n'+mine;
   }
   async function reload() {
     if (dirty() && !confirm('Ungespeicherte Änderungen an ' + S.cur.rel + ' verwerfen und neu laden?')) return;
@@ -303,7 +332,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       const now = await fileByName(S.cur.name);
       if (!now) throw new Error('Datei gibt es auf dem Manager nicht mehr');
       if (now['last-modified'] !== S.cur['last-modified'] &&
-        !confirm(S.cur.rel + ' wurde inzwischen auf dem Manager geändert (' + now['last-modified'] + '). Trotzdem überschreiben?')) return;
+        !confirm(S.cur.rel + ' wurde inzwischen auf dem Manager geändert (' + now['last-modified'] + '), siehe „Unterschiede“. Trotzdem überschreiben?')) return;
       await rest('PATCH', '/file/' + now['.id'], { contents: txt });
       const f = await fileByName(S.cur.name);
       S.cur = { ...S.cur, ...f, rel: S.cur.rel, ro: S.cur.ro };
@@ -312,6 +341,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       if (/\.rsc$/.test(S.cur.name)) {
         syn = await exec(':onerror e in={ :local x [:parse [/file/get "' + esc(S.cur.name) + '" contents]]; :put "Syntax ok" } do={ :put ("Syntaxfehler: " . $e) }');
       }
+      warnOff();
       out.textContent = 'Gespeichert: ' + S.cur.name + ' (' + bytes(txt) + ' Bytes). ' + syn.trim() +
         '\nWirksam erst mit einem Release; vorher „Prüfen“ und „Probelauf“.';
       await loadList(); status();
@@ -538,6 +568,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     show: () => { root.style.display = 'flex'; },
     drop: () => {
       if (dirty() && !confirm('Neue Fassung des cfm-Editors: ungespeicherte Änderungen an ' + S.cur.rel + ' verwerfen?')) return false;
+      if (S.timer) clearInterval(S.timer);
       root.remove();
       return true;
     },

@@ -209,6 +209,8 @@ So richtest du sie ein:
 Den Code legt `tools/editor/build.py` nach `cfm/work/web/` (und baut `install.html`). Nach einer Änderung an
 `cfm-editor.js`, `cfm-qr.js` (QR-Encoder des WLAN-Schilds, Test: `tools/editor/cfm-qr-test.py` mit gjs und libzbar),
 `cfm-radios.js` (Kanalvorschlag in `wifi.rsc` übernehmen, Test: `tools/editor/cfm-radios-test.py` mit node),
+`cfm-diff.js` (Zeilen-Diff für den Hinweis „auf dem Manager geändert“, Test: `tools/editor/cfm-diff-test.py` mit gjs
+oder node; Browser-Test des Hinweises: `tools/editor/cfm-editor-browser-test.py` mit Firefox headless),
 `cfm-monitor.js` oder `cfm-dns.js`: `build.py`, mit `upload-seed.sh` hochladen, releasen – das
 Lesezeichen bleibt. Die Dateien in `cfm/work/web/` nie von Hand ändern: `build.py --check` meldet, wenn sie nicht
 zur Quelle passen (läuft auch im Pre-Commit-Hook). Für Geräte mit einem Framework-Stand ohne `web/` stehen in `install.html` weiter die

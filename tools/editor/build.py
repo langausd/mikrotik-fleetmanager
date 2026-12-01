@@ -12,6 +12,7 @@ Lesezeichen „cfm-Editor“ (DT3.1) und „cfm-Monitor“ (DU2.2, DU1.4) bleibe
 import hashlib
 import html
 import pathlib
+import re
 import sys
 import urllib.parse
 
@@ -66,8 +67,20 @@ GRENZE = 60000
 SICHER = "!$&'()*+,;=:@/?~-._"
 
 
+# Kommentar am Zeilenende: nur nach mindestens zwei Leerzeichen und wenn davor alle Anführungszeichen geschlossen sind
+# (so bleiben "http://…" und // in Zeichenketten unberührt)
+ENDKOMMENTAR = re.compile(r"\s{2,}//\s.*$")
+
+
+def ohne_endkommentar(z):
+    m = ENDKOMMENTAR.search(z)
+    if m and all(z[:m.start()].count(q) % 2 == 0 for q in "'\"`"):
+        return z[:m.start()]
+    return z
+
+
 def schrumpfen(src):
-    zeilen = (z.strip() for z in src.split("\n"))
+    zeilen = (ohne_endkommentar(z.strip()) for z in src.split("\n"))
     return "\n".join(z for z in zeilen if z and not z.startswith("//"))
 
 
@@ -95,6 +108,8 @@ def main():
         src = src.replace("/*@@cfm-qr.js@@*/", (HIER / "cfm-qr.js").read_text(encoding="utf-8"))
         # Kanalvorschlag übernehmen (DT3.5): eigene Datei, damit cfm-radios-test.py sie allein prüfen kann
         src = src.replace("/*@@cfm-radios.js@@*/", (HIER / "cfm-radios.js").read_text(encoding="utf-8"))
+        # Zeilen-Diff für Änderungen auf dem Manager (TODO 102): eigene Datei, Test cfm-diff-test.py
+        src = src.replace("/*@@cfm-diff.js@@*/", (HIER / "cfm-diff.js").read_text(encoding="utf-8"))
         stand = hashlib.sha256(src.encode()).hexdigest()[:12]
         # Stand ins Lesezeichen: eine neue Fassung ersetzt die alte in der WebFig-Seite
         src = src.replace("'@@STAND@@'", "'" + stand + "'")

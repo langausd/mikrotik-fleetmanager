@@ -10,6 +10,14 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 
 ## Verlauf
 
+* **Nachtschicht 1./2.12.2026 (unbeaufsichtigt, Labor):** `$cfmWifiScan` wartet die CAC ab, scannt ohne DFS zuerst
+  und rechnet einen Messpunkt ohne Netze mit den Netzen der Nachbarn; Pool der Vorlage mit 52–64 (TODO 104, DW3.9.3;
+  Vorschlag 5/6 GHz jetzt in `lib/mgr-scan5.rsc`). Tabellenköpfe fett in normaler Schreibweise, `color=no` (105,
+  DU1.6). Meldung `tls` bei TLS-Fehler oder Ablauf unter `notify.tlsWarn` (25, DS3.6.1). cfm-Editor: Hinweis, wenn
+  die offene Datei auf dem Manager geändert wird (102, DT3.1.3). NetBox: Bonds, MLAG und Tunnel in der Übernahme,
+  `--ueberschreiben` (55, DT2.9). Nebenbei: Zwei Änderungen standen nur in der gebauten Editor-Datei, jetzt auch in
+  der Quelle; `build.py --check` im Pre-Commit-Hook. Neu: 106 (erstes Release, Vorschlag `RELEASE.md`), 107
+  (Lesezeichen des Editors an der Grenze).
 * **Am 2026-12-01 (Hardware, erster Standort):** Framework-Stand vom 30.11. und RouterOS 7.25.2 auf allen Geräten;
   Kanalvorschlag nach DW3.9.1/DW3.9.2 (TODO 95, 96 für 5 GHz) und Gast-Limit je Client bestanden (TESTSTAND). Neu
   in TODO.md: 104 (Scan wartet die CAC nicht ab), 105 (Tabellenköpfe); `$cfmChannels` schreibt die Spalte `dBm`.

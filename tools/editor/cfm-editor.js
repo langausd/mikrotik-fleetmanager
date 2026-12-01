@@ -319,8 +319,10 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
   }
 
   async function newFile() {
-    const rel = prompt('Neue Datei unter ' + S.base + '/work/ (z.B. hosts/ap3.rsc, authorized_keys.anna):');
+    let rel = prompt('Neue Datei unter ' + S.base + '/work/ (z.B. hosts/ap3.rsc, authorized_keys.anna):');
     if (!rel) return;
+    // Hostfiles klein (TODO 103): der Manager sucht hosts/<name>.rsc in Kleinschreibung
+    if (/^hosts\//.test(rel)) rel = rel.toLowerCase();
     if (!/^(hosts\/)?[A-Za-z0-9][A-Za-z0-9._-]*$/.test(rel) || /^(lib|roles|web)\//.test(rel)) { alert('Name nicht erlaubt: nur Site-Daten, z.B. hosts/<name>.rsc'); return; }
     try {
       await rest('PUT', '/file', { name: S.base + '/work/' + rel, contents: '' });
@@ -368,10 +370,10 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     if (!confirm((r ? 'Ring ' + r : 'Den nächsten Ring') + ' auf die Version des vorigen Rings heben ($cfmPromote)?\nDie Geräte des Rings bekommen sie sofort per Push.')) return;
     run('Promote ($cfmPromote' + (r ? ' ring=' + r : '') + ')', '$cfmPromote' + (r ? ' ring=' + r : ''), ['cfmPromote']);
   }
-  function fleetStatus() { run('Flottenübersicht ($cfmStatus)', '$cfmStatus', ['cfmStatus']); }
+  function fleetStatus() { run('Flottenübersicht ($cfmStatus)', '$cfmStatus color=no', ['cfmStatus']); }
 
   // ---------- Kanalplanung (DT3.5, TODO 96) ----------
-  function channels() { run('Kanäle der APs ($cfmChannels)', '$cfmChannels', ['cfmChannels']); }
+  function channels() { run('Kanäle der APs ($cfmChannels)', '$cfmChannels color=no', ['cfmChannels']); }
   // Leiste über der Ausgabe: Band, alle EU-Kanäle, letzte Messung, ein AP; nach dem Lauf je Vorschlag ein Knopf
   function scanBar(hosts) {
     const alt = $('.scanbar');

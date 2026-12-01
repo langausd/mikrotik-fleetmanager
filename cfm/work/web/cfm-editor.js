@@ -1,6 +1,6 @@
-// cfm-editor.js 758e2b4411cb - erzeugt von tools/editor/build.py, nicht von Hand ändern
+// cfm-editor.js 4343a0a6aa47 - erzeugt von tools/editor/build.py, nicht von Hand ändern
 (() => {
-const STAND = '758e2b4411cb';
+const STAND = '4343a0a6aa47';
 const alt = window.__cfmEd;
 if (alt && alt.stand === STAND) { alt.show(); return; }
 if (alt && alt.drop && !alt.drop()) { alt.show(); return; }
@@ -634,7 +634,6 @@ await loadList(); status();
 async function newFile() {
 let rel = prompt('Neue Datei unter ' + S.base + '/work/ (z.B. hosts/ap3.rsc, authorized_keys.anna):');
 if (!rel) return;
-// Hostfiles klein (TODO 103): der Manager sucht hosts/<name>.rsc in Kleinschreibung
 if (/^hosts\//.test(rel)) rel = rel.toLowerCase();
 if (!/^(hosts\/)?[A-Za-z0-9][A-Za-z0-9._-]*$/.test(rel) || /^(lib|roles|web)\//.test(rel)) { alert('Name nicht erlaubt: nur Site-Daten, z.B. hosts/<name>.rsc'); return; }
 try {

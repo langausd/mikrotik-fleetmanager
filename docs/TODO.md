@@ -4,7 +4,7 @@
 
 Erledigtes steht in [ERLEDIGT.md](ERLEDIGT.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 103). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 105). Was auf Hardware und im Labor
 geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,9 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)).
+* **Neu 2026-12-01 (Hardware, erster Standort, 7.25.2):** 104 (`$cfmWifiScan` wartet die CAC nicht ab) und 105
+  (Tabellenköpfe: fett, Einheiten); 95 auf Hardware bestanden, 96 für 5 GHz bestanden (6 GHz offen); MLO-Schutz ohne
+  MLO und das Gast-Limit je Client bestanden (TESTSTAND). Der erste Standort braucht für 103 keinen Umstieg.
 * **2026-11-30 (Tag):** `$cfmPlan` von `mgr-check.rsc` nach `mgr-show.rsc` (73), die Übergangsprüfungen zu
   `authorized_keys` (DS3.3) und `skipDfs` (DW3.10) entfernt; Labor `e2e.sh` 608/608 mit 7.25.1 und 7.25.2.
 * **Neu/erledigt 2026-11-30 (Nachtschicht):** MLO-Schutz für die eigenen Radios des CAPsMAN (48, DW2.3.2); 103
@@ -137,7 +140,7 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
 * **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 37, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
-  79–81, 102, 103.
+  79–81, 102–105.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
 
@@ -507,4 +510,21 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     (Änderungen am produktiven acme-dns nur nach Freigabe und Snapshot); Editor-Hinweis, wenn `cfm-lease` während einer Bearbeitung schreibt.
 103. **Dateinamen der Geräte klein schreiben** – *umgesetzt 2026-11-30 (DM1.3.1, Admin-Guide 8.23, Labor `e2e.sh`
     14q)*: Pfade unter `state/`, `meta/keys/`, `work/hosts/` aus `$cfmLower`, ohne Rückgriff auf die alte
-    Schreibweise; Umstieg einmal mit `tools/lower-names.sh`. Offen: an beiden Standorten umsteigen (Hardware).
+    Schreibweise; Umstieg einmal mit `tools/lower-names.sh`. Offen: Umstieg am zweiten Standort (Hardware); der
+    erste brauchte keinen (2026-12-01: alle Namen schon klein, Release ohne Befund).
+104. **`$cfmWifiScan`: CAC eines DFS-Radios abwarten** (Hardware 2026-12-01, erster Standort, vier Radios): Der Scan
+    fragt die APs direkt nacheinander ab. Ein Radio auf einem DFS-Kanal startet nach seinem Scan neu und schweigt
+    mindestens 60 s (CAC, 10 min auf Wetterradar) – die danach scannenden APs sehen es nicht: nach dem ersten AP
+    (5660) fehlte er in allen späteren Messungen, der CAPsMAN sah einen AP auf 5500 nicht. Nach dem Scan eines AP auf
+    DFS warten, bis `monitor` wieder `tx-power` zeigt (mit Obergrenze), dann den nächsten; Reihenfolge so, dass
+    Radios ohne DFS zuerst scannen. Dazu klären: Das eigene Radio des CAPsMAN (CRS418, 5500 mit DFS) meldete beim Scan
+    **0 Netze**, auch keine fremden – Folge der CAC, oder liefert ein eigenes Radio auf DFS beim Scan nichts? Folge im
+    Vorschlag: Ein Messpunkt ohne fremde Netze sieht frei aus („breit“ legte den CAPsMAN auf 5180, wo die APs fremde
+    Netze hören). Außerdem: Der Pool der Vorlage lässt 5260–5320 (DFS, 23 dBm) aus (DW3.6 ohne Grund) – mit vier APs,
+    die sich hören, fehlt dadurch ein 80-MHz-Block; `all=yes` nahm ihn dazu. Pool der Vorlage ergänzen?
+105. **Tabellenköpfe der Manager-Befehle** (Nutzer, 2026-12-01): Großgeschriebene Spaltenköpfe lesen sich schlecht;
+    fett wie in RouterOS wäre schöner. `:put` gibt ANSI-Escapes aus (`\1B[1m` … `\1B[0m`), SSH- und
+    Winbox-Terminal zeigen sie an; dieselben Ausgaben landen aber im cfm-Editor (Status, Kanäle, WLAN-Scan), in
+    `$cfmExec`-Antworten und Logs, und ein Skript erkennt kein Terminal. Daher: eine Funktion für Kopfzeilen, der
+    Editor filtert Escapes heraus, ggf. abschaltbar. Einheiten richtig schreiben (*2026-12-01 erledigt:* `$cfmChannels`
+    Spalte `dBm` statt `DBM`).

@@ -1388,7 +1388,7 @@ $cfmLinks export=yes       # zusätzlich netzplan.dot (Graphviz) und netzplan.cs
   wird nur bei Änderungen neu geschrieben und landet mit der Git-Sicherung im Repo.
 * Der Manager prüft alle 15 Minuten selbst und schreibt neue Abweichungen ins Log (`cfm: Netz:`).
 * `$cfmChannels` zeigt die Kanäle der APs (und die des CAPsMAN, wenn er mitfunkt – `capsmanRadios`), live vom
-  CAPsMAN abgefragt (`*`; sonst Stand des letzten Agent-Laufs, TODO 91), dazu in der Spalte `DBM` die Sendeleistung
+  CAPsMAN abgefragt (`*`; sonst Stand des letzten Agent-Laufs, TODO 91), dazu in der Spalte `dBm` die Sendeleistung
   als `am Anschluss+Antennengewinn=EIRP` (TODO 96, z.B. `8+6=14` auf 5745, `24+6=30` auf 5500), und warnt, wenn zwei
   APs am selben Switch denselben Kanal nutzen. Die Kanäle wählt der CAPsMAN aus den Pools in `wifi.rsc` (Neuwahl `reselect`),
   feste Kanäle je AP über `radios`.
@@ -2158,7 +2158,7 @@ Die Grenzen setzt RouterOS selbst (`country`). `$cfmCheck` lehnt Blöcke über 5
 * `monitor` zeigt `tx-power` **am Antennenanschluss**. RouterOS hält `tx-power` + eingebauten Antennengewinn
   (`min-antenna-gain` des Radios: hAP ax³ 6 dB, hAP be³ 8 dB auf 5 GHz) unter der Grenze des Teilbands. Ein hAP ax³
   auf 5745 zeigt deshalb 8 dBm (= 14 EIRP), auf 5500 24 dBm (= 30 EIRP). `$cfmChannels` rechnet das in der Spalte
-  `DBM` vor (`8+6=14`), `$cfmWifiScan` in der Zeile „Leistung vor dem Scan“.
+  `dBm` vor (`8+6=14`), `$cfmWifiScan` in der Zeile „Leistung vor dem Scan“.
 * **Mehr Leistung am AP hilft vor allem in eine Richtung.** Das Handy sendet unverändert leise; das Signal, das der AP
   vom Client meldet (Registration-Tabelle, `$cfmFind`), ändert sich kaum. Besser werden Empfang und Rate am Client:
   An einem Standort (19.11.) hörte der AP ein Handy an der Haustür nach dem Wechsel von 14 auf 30 dBm EIRP weiter mit
@@ -2785,7 +2785,7 @@ Inventarname.
 | `$cfmLease add name=<n> vlan=<vid> [mac=..] [ip=..] [wifi=yes] [allow=..] [acme=yes] [release=no]` / `del name=<n>` / `list [vlan=<vid>]` | feste Lease in `work/leases.rsc` eintragen bzw. entfernen, prüfen, Release (8.22) |
 | `$cfmNetbox [ver=<N>]` | Soll-Daten als JSON nach `state/netbox.json` und `state/<name>/netbox.json` für den NetBox-Abgleich (8.21); Standard letztes Release, `ver=0` = `work/` |
 | `$cfmFind [text] [host=<n>] [port=<p>] [ap=<ap>] [ssid=<s>] [vlan=<vid>] [signal=<dBm>]` | Gerät suchen: live über alle Geräte, Endpunkt-Port bzw. AP mit Band, SSID und Signal (8.11, DU1.4) |
-| `$cfmChannels` | Kanäle der APs (und des mitfunkenden CAPsMAN) live vom CAPsMAN, Sendeleistung am Anschluss + Antennengewinn = EIRP (Spalte `DBM`), Warnung bei gleichem Kanal an einem Switch |
+| `$cfmChannels` | Kanäle der APs (und des mitfunkenden CAPsMAN) live vom CAPsMAN, Sendeleistung am Anschluss + Antennengewinn = EIRP (Spalte `dBm`), Warnung bei gleichem Kanal an einem Switch |
 | `$cfmSniff host=<router> mac=<MAC,…>\|lease=<Name,…> [dauer=2h] [max=20] [iface=…] [mirror=<Port>]` | Mitschnitt nur dieser Geräte auf einem Gerät mit Rolle `router`/`manager` (DU2.3); nach `dauer` holt der Manager-Tick die Datei nach `sniff/` (abholen per scp, auswerten mit `tools/pcap-ziele.py`); `stop=yes` beendet vorzeitig, ohne Argumente Übersicht. Sieht nur Verkehr über die CPU (geroutet oder eigene Radios); vom Switch-Chip gebrückten Verkehr holt `mirror=<Port>` dazu (Port zur CPU spiegeln, DU2.3.1, auf Hardware ungetestet; Last auf der CPU, am Ende zurückgebaut) |
 | `$cfmWifiScan [host=<ap>] [band=2\|5\|6] [duration=10s] [data=yes] [all=yes]` | Kanal-Scan aller APs (und des mitfunkenden CAPsMAN) nacheinander über den CAPsMAN (Clients wechseln kurz), Pin-Vorschlag für 2,4 GHz (Kostenmodell 8.7, mit den anderen Funknetzen aus `others` und einem Kanalvorschlag für neue Zigbee-/Thread-Netze), für 5/6 GHz Kanal und Breite je AP als Plan „breit“ und „robust“ (DW3.9, DW3.9.2: Leistung als EIRP, Start beim laufenden Plan, Vorschlag auch bei freiem Spektrum, APs ohne Radio im Band übersprungen; `all=yes`: alle EU-Kanäle statt des Pools); `host=` ersetzt nur diesen AP in der letzten Messung; Leitfaden 8.19 |
 | `$cfmRegister name= serial= ip= [role=] [ring=] [pw=]` | Gerät für das Onboarding registrieren |

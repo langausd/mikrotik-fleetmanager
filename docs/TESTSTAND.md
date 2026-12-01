@@ -18,8 +18,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   desselben Tages der Gesamttest (477, zwei veraltete Erwartungen korrigiert) und VRRP (164); am 2026-11-08 der Gesamttest (469), VRRP (137),
   LACP/MLAG/isolierte VLANs (72) und das Onboarding mit Werks-IP (14), im CAPs-Modus (15) und hinter einem nicht
   verwalteten Switch (18). Funkteile lassen sich auf CHR nicht testen.
-* **Hardware:** cfm läuft an zwei Standorten mit 14 Geräten, am zweiten seit 2026-11-28 alle mit RouterOS 7.25.2, am
-  ersten mit 7.25 (der dritte AP mit 7.25.2); am zweiten routen seit dem
+* **Hardware:** cfm läuft an zwei Standorten mit 14 Geräten, alle mit RouterOS 7.25.2 (zweiter Standort seit
+  2026-11-28, erster seit 2026-12-01); am zweiten routen seit dem
   17.10. vier Geräte alle VLANs per VRRP hinter einer Fritz!Box. Die gefundenen Fehler sind behoben
   ([ERLEDIGT.md](ERLEDIGT.md#behobene-fehler)) oder stehen in [TODO.md](TODO.md#bekannte-fehler) unter „Bekannte Fehler“.
 * **Noch nicht auf Hardware:** Beförderung und Rekey mit dem Backup-Manager (Spiegel und Ausfallmeldung am
@@ -227,11 +227,14 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   dem 17.10. routen vier Geräte (hAP be³, CHR, CRS310, CRS328) alle VLANs per VRRP hinter einer Fritz!Box als
   Internet-Gateway, mit DHCP, festen Leases, DNS-Namen, DNS-Resolver und WireGuard-Zugang; LibreNMS und Graylog
   lesen mit.
-* RouterOS: am zweiten Standort seit 2026-11-28 alle Geräte 7.25.2, am ersten 7.25 (der dritte AP kam mit 7.25.2 aus
-  dem Onboarding); vorher seit 7.23.1.
+* RouterOS: alle Geräte 7.25.2 – am zweiten Standort seit 2026-11-28, am ersten seit 2026-12-01 (der dritte AP kam
+  schon mit 7.25.2 aus dem Onboarding); vorher seit 7.23.1.
 
 ### Läufe mit RouterOS 7.25
 
+* **Erster Standort, 7.25.2 (2026-12-01, 3 Geräte; der dritte AP hatte es schon):** Probe ok, die Pakete lud der
+  Manager beim ersten Auftrag selbst; je Gerät einzeln, CRS418 (Router, Manager, CAPsMAN) zuletzt, Firmware
+  angeglichen. Keine Meldung „Bridge-Ports werden neu gestartet“ nach dem Neustart der CRS418.
 * **Zweiter Standort, 7.25.2 (2026-11-28, 10 Geräte):** `$cfmUpgrade ver=7.25.2 host=<n>` je Gerät, das nächste erst
   nach `ok` des vorigen. Die Probe (`check=yes`) war bis auf zwei Geräte `ok`: Der Core-Switch hat zu wenig Platz
   (Update per `via=internet`), der hEX läuft über den Spiegel (`via=mirror`, `tools/upgrade-mirror.py`). Alle 10 auf
@@ -316,7 +319,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   machen und löschen als Admin, 20 000 Log-Zeilen in 2,3 s gelesen. Abfrage-Log über Syslog an Graylog seit
   2026-11-01.
 * **Bridge nach einem Rollback mit Neustart** – Datenpunkt 2026-11-01: hAP be³ (VRRP-Master, CAPsMAN, 7.25) ohne
-  die Meldung „Bridge-Ports werden neu gestartet“, CAPs und Clients nach ~1 min wieder da.
+  die Meldung „Bridge-Ports werden neu gestartet“, CAPs und Clients nach ~1 min wieder da. Zweiter Datenpunkt
+  2026-12-01: CRS418 (Router, Manager, CAPsMAN) nach dem Update auf 7.25.2, ebenfalls ohne.
 * **Was über den Syslog geht** (DU3.4) – 2026-11-02: Ab dem zweiten Release mit dem neuen Manager-Code schickt der
   Manager statt ~1250 nur ~100 Zeilen je Release, cfm-Meldungen kommen ohne `?` an.
 * **Feature-Module** (DG4.6) – 2026-11-02 am ersten Standort: Upload nur der genutzten Module, Release ringweise und
@@ -443,6 +447,15 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `cfm-reprov-alle`: vier CAPs je ~30 s nacheinander, danach die eigenen Radios. **MLO** (`multi-link-mode=master`)
   am selben Tag abgebrochen: Die eigenen Radios des CAPsMAN hingen danach am statischen, abgeschalteten Werks-MLD
   und blieben aus (~3 min, Rückweg per Release) – TODO 48.
+* **Framework-Update, Kanalplan mit vier Radios, Gast-Limit** (DW2.3.2, DW3.9.1, DW3.9.2, DR2.7) – 2026-12-01 am
+  ersten Standort (CRS418 als CAPsMAN mit eigenen Radios, drei hAP ax², 7.25.2): Release ringweise ohne Befund, der
+  Manager-Apply wartet auf laufende Manager-Befehle (einige Minuten länger). **Kanalvorschlag (TODO 95, 96):**
+  „Aktuell“ mit echten Breiten (`5180/80`, `5660/40`), kein `cm1=?`, keine Rollen-Warnung, Zeile „Leistung vor dem
+  Scan“ plausibel (CRS418 27 dBm ohne Antennengewinn, hAP ax² 25+5 bzw. 18+5); „breit“ 105 gegen „Aktuell“ 161. Der
+  automatisch gewählte Kanal des neuen AP lag auf dem Kanal des CAPsMAN (−64 dBm) – mit Pin behoben, live per
+  `$cfmChannels`. **Befund:** Der Scan wartet die CAC eines DFS-Radios nicht ab, Nachbarn fehlen (TODO 104).
+  **Gast-Limit 20M/5M je Client** mit der Queue je Sekunde mitgeschrieben: Upload-Phase konstant 5,0 Mbit/s, nur
+  die erste Sekunde ~6 Mbit/s (Token-Bucket), Mittel ~4,6; der Browser-Test zeigte 5,5–5,9 (misst den Upload zu hoch).
 
 ## Offen auf Hardware
 
@@ -487,7 +500,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **Manager-Bootstrap mit Reset** auf einem Gerät mit `flash/`-Verzeichnis.
 * **Bridge nach Neustart/Rollback:** Auf CHR nimmt eine Bridge mit VLAN-Filtering nach dem Boot sporadisch keine
   getaggten Frames an (cfm startet die Ports dann neu). Betrifft das auch Geräte mit Switch-Chip? Auf Hardware
-  prüfen, ob die Log-Meldung „Bridge-Ports werden neu gestartet“ auftritt (bisher ein Datenpunkt ohne, siehe oben).
+  prüfen, ob die Log-Meldung „Bridge-Ports werden neu gestartet“ auftritt (bisher zwei Datenpunkte ohne: hAP be³ und
+  CRS418, siehe oben).
 * **PPSK – Rest** (DW2.2): `ppskOnly`; SSIDs mit `ppsk` nur WPA2 (Daten oder `$cfmCheck`-Warnung, nicht entschieden –
   MikroTik: multi-passphrase nicht mit WPA3-PSK); zweiter Standort bestanden 2026-11-28 (TODO 74).
 * **Backup-Manager** (`manager-backup`, DM3.1/DM3.2/DS2.5) – bisher nur im Labor (`e2e.sh`: cm2, auch als
@@ -523,24 +537,21 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Standort vorher von Hand gelöscht.)
 * **Schaltbare SSID** (DW4.1/DW4.2, TODO 58): Aufräumen der festen Interfaces eines abgebauten AP; bleiben beim
   Abschalten von `capsmanRadios` feste Interfaces der eigenen Radios stehen?
-* **Kanalvorschlag nach DW3.9.1 (TODO 95):** nach dem Framework-Upload `$cfmWifiScan band=5` am CAPsMAN: „Aktuell“
-  mit den echten Breiten (z.B. `ap2=5180/80`, nicht `/20`), kein `cm1=?`, Anteil „Leistung“ für die hAP ax² 0;
-  `$cfmCheck` ohne „radios nennt cm1 ohne Rolle“.
 * **MLO mit FT** unter 7.25 („wifi - add fast transition support for MLD devices“, DW2.3, TODO 48). *2026-11-29:* be
   an den Wi-Fi-7-APs bestanden (DW3.11, siehe [Bestanden](#bestanden)); MLO an den eigenen Radios des CAPsMAN
   abgebrochen (Werks-MLD `mld1`). Offen: MLO an CAPs (mit `mld-datapath`), danach FT mit MLO.
 * **MLO-Schutz** (DW2.3.2, 2026-11-30, Labor grün): Mit `capsmanRadios` und einer SSID mit MLO bekommt der CAPsMAN
   eigene Regeln ohne MLO; erwartet: eigene Radios laufen, die CAPs bekommen MLO, `mld-interface` der eigenen Radios
-  leer. Auch ohne MLO: nach dem Framework-Update laufen die eigenen Radios und Clients weiter (der Apply löst die
-  Radios jetzt immer vom Werks-MLD).
+  leer. *Ohne MLO bestanden 2026-12-01* (CRS418 als CAPsMAN mit eigenen Radios, kein Werks-MLD): nach dem
+  Framework-Update beide eigenen Radios in Betrieb, Clients wieder da.
 * **Dateinamen klein** (DM1.3.1, TODO 103, 2026-11-30, Labor grün): Umstieg je Standort mit `tools/lower-names.sh`
-  (Admin-Guide 8.23); danach `$cfmCheck` ohne Meldung zur Schreibweise, `$cfmStatus` und Abholung wie vorher.
+  (Admin-Guide 8.23); danach `$cfmCheck` ohne Meldung zur Schreibweise, `$cfmStatus` und Abholung wie vorher. Am
+  ersten Standort nicht nötig (2026-12-01: alle Namen schon klein, Release ohne Befund); offen am zweiten.
 * **DFS je AP** (DW3.10, TODO 92, 2026-11-21, Labor grün): Am zweiten Standort seit 2026-11-22 (v119) tragen die
   Kanal-Objekte je AP und die lokalen Kopien `skip-dfs-channels=10min-cac` (aus `"dfs"="1min-cac"`). Offen: ein AP mit
   `10min-cac` auf einem Wetterradar-Kanal (Pin), die übrigen ohne.
-* **Kanalvorschlag nach DW3.9.2** (TODO 96, 2026-11-20, Labor grün): `$cfmWifiScan band=5` mit plausibler Zeile
-  „Leistung vor dem Scan“ (EIRP) und „breit“ nicht schlechter als „Aktuell“; `band=6` mit Vorschlag an einem
-  Standort mit 6-GHz-Radios; die Knöpfe „Kanäle“/„WLAN-Scan“ im cfm-Editor (DT3.5). `wifiDebug` (DU3.5) läuft am
+* **Kanalvorschlag nach DW3.9.2** (TODO 96, 2026-11-20, Labor grün): *5 GHz bestanden 2026-12-01* (siehe
+  [Bestanden](#bestanden)); offen `band=6` mit Vorschlag an einem Standort mit 6-GHz-Radios; die Knöpfe „Kanäle“/„WLAN-Scan“ im cfm-Editor (DT3.5). `wifiDebug` (DU3.5) läuft am
   zweiten Standort seit 2026-11-22 am CAPsMAN (Puffer `cfmwdebug` statt Handeintrag).
 * **Neue Master-SSID mit eigenen Radios** (DW1.11): Schaltet der Secret-Push den CAPsMAN ein, provisioniert der
   erzwungene Apply die eigenen Radios mit allen SSIDs? (CHR hat keine Radios.) Beim nächsten Release mit neuer
@@ -557,7 +568,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Standort bestanden:* zwei Gäste an verschiedenen APs (siehe [Bestanden](#bestanden)); es greift die Schlussregel
   `drop` ohne Protokoll, die Frage `ip` oder `vlan` stellt sich dafür nicht. Offen an Switches: `hw=no` an isolierten
   Access-Ports (Durchsatz über die CPU).
-* **Bandbreitenlimit** (DR2.7): zwei Clients gleichzeitig (Aufteilung, Gesamtgrenze); Gegenprobe der Annahme aus der
+* **Bandbreitenlimit** (DR2.7): drei Clients gleichzeitig (erst dann greift bei 20M/5M je Client die Gesamtgrenze
+  50M/10M); Gegenprobe der Annahme aus der
   MikroTik-Doku – Ausnahme kurz abschalten, läuft der Gast dann ungebremst?; CPU-Last der CRS418 unter Volllast.
 * **`asymRouting`** (DR3.2, TODO 67): Ausfall des Internet-Routers – bleiben die internen Wege?; VRRP-Wechsel;
   Portfreigabe auf einen Host mit Gateway VIP. **Netze** (DR3.2.1): bestanden 2026-11-13 (siehe oben); offen nur, dass

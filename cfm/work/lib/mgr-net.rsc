@@ -296,9 +296,9 @@
     :put "keine Funkdaten: APs melden ihre Kanäle mit jedem Agent-Lauf (Status-Feld radios)"
     :return $warn
   }
-  :put ([$cfmPad "AP" 10] . [$cfmPad "RADIO" 10] . [$cfmPad "KANAL" 22] . [$cfmPad "DBM" 10] . "SWITCH")
+  :put ([$cfmPad "AP" 10] . [$cfmPad "RADIO" 10] . [$cfmPad "KANAL" 22] . [$cfmPad "dBm" 10] . "SWITCH")
   :global cfmPutLines; $cfmPutLines $rows
-  :if ([:len $live] > 0) do={ :put "* = live vom CAPsMAN (monitor), sonst Stand des letzten Agent-Laufs; DBM = am Anschluss + Antennengewinn = EIRP" }
+  :if ([:len $live] > 0) do={ :put "* = live vom CAPsMAN (monitor), sonst Stand des letzten Agent-Laufs; dBm = am Anschluss + Antennengewinn = EIRP" }
   :foreach x in=$warn do={ :put ("Warnung: " . $x) }
   :return $warn
 }

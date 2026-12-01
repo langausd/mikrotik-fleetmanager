@@ -1,6 +1,6 @@
 # Erledigt
 
-Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 103).
+Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 105).
 Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTAND.md](TESTSTAND.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
@@ -10,6 +10,9 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 
 ## Verlauf
 
+* **Am 2026-12-01 (Hardware, erster Standort):** Framework-Stand vom 30.11. und RouterOS 7.25.2 auf allen Geräten;
+  Kanalvorschlag nach DW3.9.1/DW3.9.2 (TODO 95, 96 für 5 GHz) und Gast-Limit je Client bestanden (TESTSTAND). Neu
+  in TODO.md: 104 (Scan wartet die CAC nicht ab), 105 (Tabellenköpfe); `$cfmChannels` schreibt die Spalte `dBm`.
 * **Am 2026-11-30 (Tag):** `$cfmPlan` von `mgr-check.rsc` nach `mgr-show.rsc` (TODO 73; `mgr-check.rsc` 55,4 →
   49,5 KB); entfernt die Übergangsprüfungen zur gemeinsamen Datei `authorized_keys` (DS3.3) und zum alten `skipDfs`
   (DW3.10), beide Standorte waren umgestellt. Labor `e2e.sh` 608/608 mit 7.25.1 und 7.25.2.

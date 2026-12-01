@@ -4,7 +4,7 @@
 
 Erledigtes steht in [ERLEDIGT.md](ERLEDIGT.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 105). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 106). Was auf Hardware und im Labor
 geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,7 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)).
+* **Neu 2026-12-01 (Nutzer): 106 – erstes Release des Frameworks, geplant fürs Wochenende 5./6.12.**
 * **Neu 2026-12-01 (Hardware, erster Standort, 7.25.2):** 104 (`$cfmWifiScan` wartet die CAC nicht ab) und 105
   (Tabellenköpfe: fett, Einheiten); 95 auf Hardware bestanden, 96 für 5 GHz bestanden (6 GHz offen); MLO-Schutz ohne
   MLO und das Gast-Limit je Client bestanden (TESTSTAND). Der erste Standort braucht für 103 keinen Umstieg.
@@ -140,7 +141,7 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
 * **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 37, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
-  79–81, 102–105.
+  79–81, 102–106.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
 
@@ -528,3 +529,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     `$cfmExec`-Antworten und Logs, und ein Skript erkennt kein Terminal. Daher: eine Funktion für Kopfzeilen, der
     Editor filtert Escapes heraus, ggf. abschaltbar. Einheiten richtig schreiben (*2026-12-01 erledigt:* `$cfmChannels`
     Spalte `dBm` statt `DBM`).
+106. **Erstes Release des Frameworks** (Nutzer, 2026-12-01; *geplant fürs Wochenende 5./6.12.2026*): Vorschlag der
+    Nachtschicht vom 1./2.12. als Grundlage – Versionsschema und Tag, Release-Notes aus ERLEDIGT/DECISIONS,
+    Voraussetzungen (RouterOS-Version, Labor grün, Hardware-Stand aus TESTSTAND), Prüfung auf Standortdaten
+    (`site-*` nur lokal), was ein Release enthält (Repo-Stand, `git archive`, Upload per `upload-seed.sh`) und was
+    bewusst offen bleibt (TODO-Übersicht).

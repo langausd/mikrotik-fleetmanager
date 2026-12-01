@@ -1,5 +1,10 @@
 #!/bin/sh
-# cfm: gestagte .rsc-Dateien auf RouterOS-Fallen prüfen (tools/rsc-check.py).
+# cfm: gestagte .rsc-Dateien auf RouterOS-Fallen prüfen (tools/rsc-check.py) und die gebauten Browser-Werkzeuge
+# (cfm/work/web/*.js) gegen ihre Quelle in tools/editor/ (build.py --check).
 # Einrichten:  git config core.hooksPath tools/git-hooks
 # Übergehen:   git commit --no-verify
-exec python3 "$(git rev-parse --show-toplevel)/tools/rsc-check.py" --staged
+top="$(git rev-parse --show-toplevel)"
+python3 "$top/tools/rsc-check.py" --staged || exit 1
+if git diff --cached --name-only | grep -q '^\(tools/editor/\|cfm/work/web/\)'; then
+  python3 "$top/tools/editor/build.py" --check || exit 1
+fi

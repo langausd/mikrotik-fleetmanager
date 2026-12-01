@@ -2,6 +2,8 @@
 """Baut aus cfm-editor.js, cfm-monitor.js und cfm-dns.js die Fassungen für die Geräte und die Seite install.html.
 
 Aufruf: tools/editor/build.py   -> cfm/work/web/*.js und tools/editor/install.html
+        tools/editor/build.py --check   nichts schreiben, Exit-Code 1, wenn eine gebaute Datei nicht zur Quelle passt
+        (von Hand geänderte cfm/work/web/*.js; auch im Pre-Commit-Hook)
 Das Lade-Lesezeichen „cfm“ (cfm-loader.js, DT3.2) wird einmal in die Lesezeichen-Leiste gezogen und startet
 die Fassung vom Gerät (cfm/work/web/, kommt mit tools/upload-seed.sh und dem Release). Nach einer Änderung
 an einer .js-Datei neu bauen, hochladen und releasen - am Lesezeichen ändert sich nichts. Die vollständigen
@@ -10,6 +12,7 @@ Lesezeichen „cfm-Editor“ (DT3.1) und „cfm-Monitor“ (DU2.2, DU1.4) bleibe
 import hashlib
 import html
 import pathlib
+import sys
 import urllib.parse
 
 HIER = pathlib.Path(__file__).resolve().parent
@@ -72,7 +75,18 @@ def bookmarklet(src):
     return "javascript:" + urllib.parse.quote(schrumpfen(src), safe=SICHER)
 
 
+def schreiben(pfad, inhalt, pruefen, abw):
+    if pruefen:
+        alt = pfad.read_text(encoding="utf-8") if pfad.exists() else None
+        if alt != inhalt:
+            abw.append(str(pfad.relative_to(HIER.parent.parent)))
+    else:
+        pfad.write_text(inhalt, encoding="utf-8")
+
+
 def main():
+    pruefen = "--check" in sys.argv[1:]
+    abw = []
     teile, staende = [], []
     WEB.mkdir(exist_ok=True)
     for datei, titel, text in TEILE:
@@ -91,7 +105,7 @@ def main():
         geraet = f"// {datei} {stand} - erzeugt von tools/editor/build.py, nicht von Hand ändern\n" + schrumpfen(src) + "\n"
         if len(geraet.encode()) > GRENZE:
             raise SystemExit(f"{titel}: web/{datei} mit {len(geraet.encode())} Bytes zu groß (Grenze {GRENZE})")
-        (WEB / datei).write_text(geraet, encoding="utf-8")
+        schreiben(WEB / datei, geraet, pruefen, abw)
         staende.append(f"{titel} {stand}, {len(url)} Zeichen")
         teile.append(f"""<h3>{titel}</h3>{text}
 <p><a class="bm2" href="{html.escape(url, quote=True)}">{titel}</a></p>""")
@@ -118,7 +132,13 @@ Lesezeichen; nach einer neuen Fassung hier neu ziehen und das alte ersetzen.</p>
 Stand: {"; ".join(staende)}.</p>
 </html>
 """
-    (HIER / "install.html").write_text(seite, encoding="utf-8")
+    schreiben(HIER / "install.html", seite, pruefen, abw)
+    if pruefen:
+        if abw:
+            print("passt nicht zur Quelle in tools/editor/ (neu bauen: tools/editor/build.py): " + ", ".join(abw))
+            sys.exit(1)
+        print("gebaute Dateien passen zur Quelle")
+        return
     print("install.html und cfm/work/web/ geschrieben (" + "; ".join(staende) + ")")
 
 

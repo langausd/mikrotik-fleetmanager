@@ -313,6 +313,59 @@ class ImportTest(unittest.TestCase):
         self.assertIn("~ Gerät sw1: custom_fields, serial", out)
         self.assertEqual(len([x for x in nb._all("dcim/devices").values() if x["name"] == "sw1"]), 1)
 
+    def _handplan(self, nb):
+        site = nb.post("dcim/sites", {"name": "S1", "slug": "s1"})
+        mf = nb.post("dcim/manufacturers", {"name": "MikroTik", "slug": "mikrotik"})
+        dt = nb.post("dcim/device-types", {"manufacturer": mf["id"], "model": "CRS326-24G-2S+", "slug": "crs"})
+        ro = nb.post("dcim/device-roles", {"name": "Core", "slug": "core"})
+        d = nb.post("dcim/devices", {"name": "sw1", "site": site["id"], "role": ro["id"], "device_type": dt["id"],
+                                     "serial": "", "custom_fields": {"cfm_role": "switch,manager"}})
+        e3 = nb.post("dcim/interfaces", {"device": d["id"], "name": "ether3", "type": "1000base-t", "mode": "tagged",
+                                         "custom_fields": {"cfm_port": "access:30"}})
+        return d, e3
+
+    def test_ueberschreiben(self):
+        """TODO 55: --ueberschreiben ersetzt abweichende Plan-Werte (Probelauf zeigt nur), ohne bleibt alles"""
+        nb = MemNB()
+        d, e2 = self._handplan(nb)
+        want_role = self.plan["devices"]["sw1"]["role"]
+        want_spec = self.plan["interfaces"]["sw1"]["ether3"]["spec"]
+        self.assertNotEqual(want_role, "switch,manager")
+        self.assertNotEqual(want_spec, "access:30")
+        i, out = self.importiere(nb)                                   # ohne: bleibt
+        self.assertNotIn("≠", out)
+        self.assertEqual(nb.obj("dcim/devices", d["id"])["custom_fields"]["cfm_role"], "switch,manager")
+        self.assertTrue(abweichungen(ab.plan_from_netbox(nb, "s1"), self.soll, self.ist))
+        n = len(nb.posts)
+        i, out = self.importiere(nb, schreiben=False, ueber=True)      # Probelauf: zeigt, ändert nichts
+        self.assertIn("≠ Gerät sw1: cfm_role switch,manager -> %s" % want_role, out)
+        self.assertIn("≠ Interface sw1 ether3: cfm_port access:30 -> %s" % want_spec, out)
+        self.assertIn("≠ Interface sw1 ether3: 802.1Q tagged, keine VLANs -> ", out)
+        self.assertEqual(nb.obj("dcim/devices", d["id"])["custom_fields"]["cfm_role"], "switch,manager")
+        self.assertEqual(len(nb.posts), n)
+        i, out = self.importiere(nb, ueber=True)                        # schreibt
+        self.assertGreaterEqual(i.ueberschrieben, 3)
+        self.assertEqual(nb.obj("dcim/devices", d["id"])["custom_fields"]["cfm_role"], want_role)
+        self.assertEqual(nb.obj("dcim/interfaces", e2["id"])["custom_fields"]["cfm_port"], want_spec)
+        self.assertEqual(abweichungen(ab.plan_from_netbox(nb, "s1"), self.soll, self.ist), [])
+        i, out = self.importiere(nb, ueber=True)                        # danach gleich: nichts mehr
+        self.assertEqual((i.ueberschrieben, i.ergaenzt, i.neu), (0, 0, 0))
+
+    def test_ueberschreiben_adresse(self):
+        """DNS-Name und Interface einer Adresse; primary IPv4"""
+        nb = MemNB()
+        self.importiere(nb)
+        ip = next(x for x in nb._all("ipam/ip-addresses").values() if ab._host(x["address"]) == "192.168.10.21")
+        alt_if = ip.get("assigned_object_id")
+        nb.patch("ipam/ip-addresses", ip["id"], {"dns_name": "falsch.example", "assigned_object_id": None})
+        i, out = self.importiere(nb)
+        self.assertEqual(nb.obj("ipam/ip-addresses", ip["id"])["dns_name"], "falsch.example")
+        i, out = self.importiere(nb, ueber=True)
+        self.assertIn("≠ IP 192.168.10.21", out)
+        o = nb.obj("ipam/ip-addresses", ip["id"])
+        self.assertNotEqual(o["dns_name"], "falsch.example")
+        self.assertEqual(o["assigned_object_id"], alt_if)
+
     def test_geraetetyp_aus_library(self):
         """hAP ax² meldet board-name "hAP ax²", die Library heißt C52iG-5HaxD2HaxD-TC: Treffer über rb"""
         self.ist["rtr1"]["status"].update({"model": "hAP ax²", "rb": "C52iG-5HaxD2HaxD"})

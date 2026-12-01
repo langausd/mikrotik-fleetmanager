@@ -367,7 +367,9 @@ tools/netbox-import.py … --schreiben                                          
   (DT2.6); ohne die Option bleibt ein Prefix einer anderen Site unberührt.
 * Regelmäßig (DT2.4): `--ist` pflegt nur Ist-Felder (`cfm_ist_ros`, `cfm_ist_seen`, `cfm_ist_nachbar`, leere
   Seriennummer), zeigt neue Objekte und die Abweichungen des Plans; `--ist --plan-uebernehmen` legt Neues an und füllt
-  leere Plan-Felder. `--lesend --key … --known-hosts …` wie beim Abgleich (User `cfm-netbox`). Exit-Code 1 bei Abweichungen.
+  leere Plan-Felder; `--ueberschreiben` (mit `--schreiben` bzw. `--ist --plan-uebernehmen`) ersetzt auch abweichende
+  Plan-Werte durch die aus cfm (DT2.9, Zeilen `≠`). `--lesend --key … --known-hosts …` wie beim Abgleich (User
+  `cfm-netbox`). Exit-Code 1 bei Abweichungen.
 
 * Fehlt in NetBox ein Gerätetyp, legt der Import ihn mit Interface-Vorlagen aus den Ports des ersten Geräts an.
   `--typ-yaml <verzeichnis>` schreibt je neuem Typ einen Entwurf für die Device-Type-Library (auch im Probelauf).
@@ -465,7 +467,8 @@ Ausgabe: `LEASE ok vlan=… name=… mac=… ip=…`, `RELEASE v<N>` bzw. `RELEA
 ## `netbox-uebernahme.py`
 
 Gegenrichtung zu `netbox-import.py` (TODO 55, DT2.5, Admin-Guide 8.21): Plan aus NetBox als unified diff gegen ein
-Site-Overlay – `ports`/`portDefault`/`links` der Hostfiles, Leases mit DNS-Namen und MAC, neue VLANs als Kommentar.
+Site-Overlay – `ports`/`portDefault`/`links` der Hostfiles, Leases mit DNS-Namen und MAC, neue VLANs als Kommentar,
+LAGs als `bonds` im Hostfile bzw. als MLAG-Bond in `mlag.rsc`, Tunnel `wg-site-*` als Kommentar in `wireguard.rsc` (DT2.9).
 
 ```bash
 tools/netbox-uebernahme.py --overlay site-a --netbox https://netbox.example --token-file <ro-token> --site <slug>

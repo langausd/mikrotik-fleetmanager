@@ -191,5 +191,105 @@ class T(unittest.TestCase):
         self.assertEqual(rc, 0)  # zweiter Lauf: nichts mehr (VLAN-Vorschlag steht schon drin)
 
 
+MLAG = """# MLAG-Paare
+:global cfmMlag {
+  "core"={"nodes"="sw1,sw2";"primary"="sw1";"peer"="sfp-sfpplus3,sfp-sfpplus4";
+    "bonds"={"nas"={"id"=11;"ports"={"sw1"="ether2";"sw2"="ether5"};"profile"="access:30"}}}
+}
+"""
+WG = """:global cfmWg {
+  "listenPort"=13231;
+  "net"="192.168.250.0/24";
+  "peers"={};
+  "sites"={"b"={"pubkey"="AAA=";"endpoint"="b.example:13232";"nets"={"192.168.20.0/24"}}}
+}
+"""
+SW3 = """:global cfmHost {
+  "bonds"={
+    "bond1"={"slaves"="sfp1";"mode"="active-backup";"primary"="sfp1"}
+  };
+  "ports"={"bond1"="trunk"}
+}
+"""
+
+
+class Bonds(unittest.TestCase):
+    """TODO 55: Bonds (DP2.1), MLAG (DP2.2) und Standortkopplung (DR4.3) aus NetBox"""
+
+    def setUp(self):
+        self.d = tempfile.mkdtemp()
+        os.makedirs(os.path.join(self.d, "hosts"))
+        for n, t in (("sw1", SW1), ("sw2", SW1), ("sw3", SW3)):
+            with open(os.path.join(self.d, "hosts", n + ".rsc"), "w") as f:
+                f.write(t)
+        for n, t in (("mlag.rsc", MLAG), ("wireguard.rsc", WG)):
+            with open(os.path.join(self.d, n), "w") as f:
+                f.write(t)
+
+    def plan(self):
+        e = lambda spec="", lag=None, typ="1000base-t": {"type": typ, "spec": spec, "lag": lag}  # noqa: E731
+        return {"devices": {"sw1": {"port_default": "off"}, "sw2": {"port_default": "off"}, "sw3": {"port_default": ""}},
+                "interfaces": {
+                    "sw1": {"ether1": e("trunk"), "ether2": e(lag="nas"), "ether7": e("trunk", "up"), "ether8": e(lag="up"),
+                            "nas": e("access:30", typ="lag"), "up": e("trunk", typ="lag"), "pve1": e("trunk", typ="lag"),
+                            "ether3": e(lag="pve1"), "peer-core": e(typ="lag"), "sfp-sfpplus3": e(lag="peer-core"),
+                            "sfp-sfpplus4": e(lag="peer-core")},
+                    "sw2": {"ether1": e("trunk"), "ether5": e(lag="nas"), "nas": e("access:30", typ="lag"),
+                            "pve1": e("trunk", typ="lag"), "ether3": e(lag="pve1"), "peer-core": e(typ="lag"),
+                            "sfp-sfpplus3": e(lag="peer-core"), "sfp-sfpplus9": e(lag="peer-core")},
+                    "sw3": {"sfp1": e(lag="bond1"), "sfp2": e(lag="bond1"), "bond1": e("trunk", typ="lag")}},
+                "cables": [], "vlans": {}, "prefixes": {},
+                "tunnels": {"wg-site-b": ["sw1"], "wg-site-c": ["sw1"], "Fritz-Tunnel": ["sw1"]},
+                "tunnel_out": {"wg-site-c": "203.0.113.7"}}
+
+    def test_ros_global(self):
+        r = U.ros_global(MLAG + ':set ($cfmMlag->"core"->"bonds"->"x") {"id"=12;"ports"="ether9";"profile"="trunk"}\n', "cfmMlag")
+        self.assertEqual(r["core"]["bonds"]["nas"]["ports"], {"sw1": "ether2", "sw2": "ether5"})
+        self.assertEqual(r["core"]["bonds"]["x"]["id"], 12)
+        self.assertEqual(U.ros_global(":global cfmMlag ({})\n", "cfmMlag"), {})
+        self.assertEqual(U.ros_global(WG, "cfmWg")["sites"]["b"]["nets"], ["192.168.20.0/24"])
+
+    def test_bond_neu_im_hostfile(self):
+        files, hin = U.vorschlag(self.plan(), self.d)
+        neu = files["hosts/sw1.rsc"][1]
+        self.assertIn(':global cfmHost {\n  "bonds"={"up"={"slaves"="ether7,ether8"}};\n', neu)
+        self.assertIn('    "up"="trunk"', neu)
+        self.assertNotIn('"ether7"="trunk"', neu)        # Slave nicht unter ports
+        self.assertNotIn('"pve1"=', neu)                  # MLAG-Bond gehört nach mlag.rsc
+        self.assertNotIn('"nas"=', neu)
+        self.assertNotIn('"peer-core"', neu)
+
+    def test_bond_vorhanden_behaelt_mode(self):
+        files, hin = U.vorschlag(self.plan(), self.d)
+        neu = files["hosts/sw3.rsc"][1]
+        self.assertIn('    "bond1"={"slaves"="sfp1,sfp2";"mode"="active-backup";"primary"="sfp1"}\n  };', neu)
+        self.assertEqual(U.host_bonds(neu)["bond1"]["slaves"], "sfp1,sfp2")
+
+    def test_mlag(self):
+        files, hin = U.vorschlag(self.plan(), self.d)
+        neu = files["mlag.rsc"][1]
+        self.assertTrue(neu.startswith(MLAG))
+        self.assertIn('# pve1: id 12 neu vergeben - prüfen (je Paar eindeutig)\n:set ($cfmMlag->"core"->"bonds"->"pve1") {"id"=12;"ports"="ether3";"profile"="trunk"}\n', neu)
+        self.assertNotIn('"nas")', neu)                   # gleich wie in mlag.rsc
+        self.assertEqual(U.ros_global(neu, "cfmMlag")["core"]["bonds"]["pve1"]["id"], 12)
+        self.assertTrue(any("peer sfp-sfpplus3,sfp-sfpplus4, in NetBox LAG peer-core an sw2: sfp-sfpplus3,sfp-sfpplus9" in h for h in hin))
+
+    def test_wireguard(self):
+        files, hin = U.vorschlag(self.plan(), self.d)
+        neu = files["wireguard.rsc"][1]
+        self.assertIn('#  :set ($cfmWg->"sites"->"c") {"pubkey"="?";"endpoint"="203.0.113.7:13232";"nets"={"?"}}', neu)
+        self.assertNotIn('->"b")', neu)
+        self.assertTrue(any("Fritz-Tunnel" in h and "nicht übernommen" in h for h in hin))
+
+    def test_zweiter_lauf(self):
+        files, _ = U.vorschlag(self.plan(), self.d)
+        for rel, (_, neu) in files.items():
+            with open(os.path.join(self.d, rel), "w") as f:
+                f.write(neu)
+        files, hin = U.vorschlag(self.plan(), self.d)
+        self.assertEqual(sorted(files), [])
+        self.assertTrue(any("wireguard.rsc: Vorschlag aus NetBox steht schon drin" in h for h in hin))
+
+
 if __name__ == "__main__":
     unittest.main()

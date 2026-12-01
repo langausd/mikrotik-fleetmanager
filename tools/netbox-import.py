@@ -22,6 +22,9 @@ Regelmäßiges Update (TODO 55, DT2.4):
       Plan-Felder bleiben, wie sie sind. Für einen Timer oder ein geplantes Custom Script.
   … --ist --plan-uebernehmen    legt die neuen Objekte zusätzlich an und füllt leere Plan-Felder (wie --schreiben);
       abweichende Plan-Werte bleiben stehen und erscheinen im Bericht.
+  … --ueberschreiben            (mit --schreiben oder --ist --plan-uebernehmen, sonst nur gezeigt) ersetzt auch
+      abweichende Plan-Werte durch die aus cfm: cfm_role, cfm_port_default, cfm_port, 802.1Q-Modus samt VLANs, LAG,
+      DNS-Name, Rolle und Interface einer Adresse, primary IPv4 (Zeilen mit "≠ … alt -> neu"). Seriennummer nie.
   --lesend/--key/--known-hosts wie netbox-abgleich.py (User cfm-netbox).
 Exit-Code: 0 = gelaufen, 1 = (--ist) Abweichungen im Plan, 2 = Fehler.
 """
@@ -322,8 +325,11 @@ def _yq(s):
 
 
 class Importer:
-    def __init__(self, nb, site, schreiben=False, vlan_group=None, out=None, vrf=None, vrf_netze=()):
+    def __init__(self, nb, site, schreiben=False, vlan_group=None, out=None, vrf=None, vrf_netze=(), ueber=False):
         self.nb = nb
+        # TODO 55: abweichende Plan-Werte durch die aus cfm ersetzen (nur auf Wunsch, --ueberschreiben)
+        self.ueber = ueber
+        self.ueberschrieben = 0
         self.site = site
         self.schreiben = schreiben
         self.vlan_group = vlan_group
@@ -367,6 +373,18 @@ class Importer:
         if not self.schreiben or obj["id"] < 0:
             return obj
         return self.nb.patch(path, obj["id"], data)
+
+    def nimm(self, was, feld, alt, neu):
+        """Feld setzen? leer -> ja; abweichend -> nur mit --ueberschreiben (mit Zeile "≠"), gleich -> nein"""
+        if alt in (None, "", [], set()):
+            return True
+        if alt == neu:
+            return False
+        if self.ueber:
+            self.ueberschrieben += 1
+            self.log("≠", "%s: %s %s -> %s" % (was, feld, alt, neu))
+            return True
+        return False
 
     def in_vrf(self, addr):
         """Prefix oder Adresse in einem der --vrf-netz-Netze?"""
@@ -502,7 +520,7 @@ class Importer:
                 if d["serial"] and not o.get("serial"):
                     ch["serial"] = d["serial"]
                 ocf = o.get("custom_fields") or {}
-                ncf = {k: v for k, v in cf.items() if v and not ocf.get(k)}
+                ncf = {k: v for k, v in cf.items() if v and self.nimm("Gerät %s" % n, k, ocf.get(k), v)}
                 if ncf:
                     ch["custom_fields"] = ncf
                 o = self.fill("dcim/devices", o, ch, "Gerät %s" % n)
@@ -530,11 +548,19 @@ class Importer:
                     o = self.create("dcim/interfaces", data, "Interface %s %s%s" % (n, name, " (%s)" % e["spec"] if e["spec"] else ""))
                 else:
                     ch = {}
-                    if data.get("custom_fields") and not (o.get("custom_fields") or {}).get("cfm_port"):
+                    wi = "Interface %s %s" % (n, name)
+                    if data.get("custom_fields") and self.nimm(wi, "cfm_port", (o.get("custom_fields") or {}).get("cfm_port"), e["spec"]):
                         ch["custom_fields"] = data["custom_fields"]
-                    if data.get("mode") and not ab._v(o.get("mode")):
-                        ch.update({k: data[k] for k in ("mode", "untagged_vlan", "tagged_vlans") if k in data})
-                    if data.get("lag") and not o.get("lag"):
+                    if data.get("mode"):
+                        om = ab._v(o.get("mode"))
+                        q = lambda m, u, t: "%s, %s" % (m, ab._fmt({"untag": u, "tag": set(t) if m == "tagged" else set()}))  # noqa: E731
+                        alt = q(om, (o.get("untagged_vlan") or {}).get("vid"), [v.get("vid") for v in o.get("tagged_vlans") or []]) if om else None
+                        neu = q(e["mode"], e["untag"] if e["untag"] in vl else None, [x for x in e["tag"] if x in vl])
+                        if self.nimm(wi, "802.1Q", alt, neu):
+                            ch.update({k: data[k] for k in ("mode", "untagged_vlan", "tagged_vlans") if k in data})
+                            if om and e["mode"] != "tagged" and o.get("tagged_vlans"):
+                                ch["tagged_vlans"] = []
+                    if data.get("lag") and self.nimm(wi, "LAG", (o.get("lag") or {}).get("name"), e["lag"]):
                         ch["lag"] = data["lag"]
                     o = self.fill("dcim/interfaces", o, ch, "Interface %s %s" % (n, name))
                 ifid[(n, name)] = o["id"]
@@ -574,17 +600,22 @@ class Importer:
                     e["addr"], " %s %s" % (e["dev"], e["if"]) if iid is not None else "", " (%s)" % e["dns"] if e["dns"] else ""))
             else:
                 ch = {}
-                if e["dns"] and not o.get("dns_name"):
+                wa = "IP %s" % e["addr"]
+                if e["dns"] and self.nimm(wa, "DNS-Name", o.get("dns_name"), e["dns"]):
                     ch["dns_name"] = e["dns"]
-                if e["role"] and not ab._v(o.get("role")):
+                if e["role"] and self.nimm(wa, "Rolle", ab._v(o.get("role")), e["role"]):
                     ch["role"] = e["role"]
-                if iid is not None and not o.get("assigned_object_id") and not o.get("assigned_object"):
-                    ch.update({"assigned_object_type": "dcim.interface", "assigned_object_id": iid})
+                if iid is not None:
+                    ao = o.get("assigned_object") or {}
+                    alt = "%s %s" % ((ao.get("device") or {}).get("name") or "?", ao.get("name") or "?") if ao or o.get("assigned_object_id") else None
+                    if self.nimm(wa, "Interface", alt, "%s %s" % (e["dev"], e["if"])):
+                        ch.update({"assigned_object_type": "dcim.interface", "assigned_object_id": iid})
                 o = self.fill("ipam/ip-addresses", o, ch, "IP %s" % e["addr"])
             ipid[h] = (o["id"], e["dev"] if iid is not None else None)
         for n, d in sorted(plan["devices"].items()):
             x = ipid.get(d["ip"] or "")
-            if x and x[1] == n and not dev[n].get("primary_ip4"):
+            if x and x[1] == n and self.nimm("Gerät %s" % n, "primary IPv4",
+                                             ab._host((dev[n].get("primary_ip4") or {}).get("address") or "") or None, d["ip"]):
                 self.fill("dcim/devices", dev[n], {"primary_ip4": x[0]}, "Gerät %s primary IPv4 %s" % (n, d["ip"]))
         # Tunnel (ab 3.7; WireGuard als Kapselung ab 4.0)
         if plan["tunnels"] and self.ver < (3, 7):
@@ -676,6 +707,12 @@ def ist_update(imp, ist):
     return n_ch
 
 
+def ueb(imp, schreibt):
+    if not imp.ueber:
+        return ""
+    return " (davon %d Werte %s)" % (imp.ueberschrieben, "überschrieben" if schreibt else "zu überschreiben")
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Start-Import cfm -> NetBox (TODO 55 Baustein 2), mit --ist regelmäßig")
     ap.add_argument("--site", required=True, help="Slug der NetBox-Site (wird angelegt, wenn sie fehlt)")
@@ -698,6 +735,8 @@ def main(argv=None):
     ap.add_argument("--ver", type=int)
     ap.add_argument("--ist", action="store_true", help="regelmäßig: nur Ist-Felder pflegen, Neues und Abweichungen zeigen")
     ap.add_argument("--plan-uebernehmen", action="store_true", help="mit --ist: neue Objekte anlegen, leere Plan-Felder füllen")
+    ap.add_argument("--ueberschreiben", action="store_true",
+                    help="auch abweichende Plan-Werte durch die aus cfm ersetzen (mit --schreiben bzw. --ist --plan-uebernehmen)")
     ap.add_argument("--lesend", action="store_true", help="als User cfm-netbox (nur Lesen, global.rsc netbox)")
     ap.add_argument("--key", help="SSH-Schlüssel (z.B. für cfm-netbox)")
     ap.add_argument("--known-hosts", help="known_hosts-Datei für --lesend")
@@ -744,12 +783,12 @@ def main(argv=None):
         nbc = ab.NetBox(a.netbox, tok, a.ca, a.unsicher)
         if a.ist:
             # 1. neue Objekte (gezeigt bzw. angelegt), 2. Ist-Felder (schreibt immer), 3. Abweichungen des Plans
-            imp = Importer(nbc, a.site, a.plan_uebernehmen, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz)
+            imp = Importer(nbc, a.site, a.plan_uebernehmen, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz, ueber=a.ueberschreiben)
             print("NetBox %d.%d, Site %s - neue Objekte und leere Plan-Felder %s" % (
                 imp.ver[0], imp.ver[1], a.site, "(lege an)" if a.plan_uebernehmen else "(nur gezeigt, --plan-uebernehmen legt an)"))
             imp.run(plan)
-            print("%d %s, %d %s" % (imp.neu, "angelegt" if a.plan_uebernehmen else "neu", imp.ergaenzt,
-                                    "ergänzt" if a.plan_uebernehmen else "zu ergänzen"))
+            print("%d %s, %d %s%s" % (imp.neu, "angelegt" if a.plan_uebernehmen else "neu", imp.ergaenzt,
+                                      "ergänzt" if a.plan_uebernehmen else "zu ergänzen", ueb(imp, a.plan_uebernehmen)))
             if not imp.one("dcim/sites", slug=a.site):
                 print("Site %s fehlt in NetBox - erst der Start-Import (--schreiben) oder --plan-uebernehmen" % a.site)
                 return 0
@@ -760,7 +799,7 @@ def main(argv=None):
             src = "v%s" % soll.get("v") if soll.get("v") else "work/"
             sys.stdout.write("\n" + ab.bericht(items, "Plan in NetBox <-> cfm %s (Abweichungen bleiben im Plan stehen)" % src))
             return 1 if any(x["art"] == "abweichung" for x in items) else 0
-        imp = Importer(nbc, a.site, a.schreiben, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz)
+        imp = Importer(nbc, a.site, a.schreiben, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz, ueber=a.ueberschreiben)
         print("NetBox %d.%d, Site %s - %s" % (imp.ver[0], imp.ver[1], a.site,
                                                "schreibe" if a.schreiben else "Probelauf (nichts wird angelegt)"))
         imp.run(plan)
@@ -771,8 +810,8 @@ def main(argv=None):
                 with open(fn, "w", encoding="utf-8") as f:
                     f.write(typ_yaml(t))
                 print("  Entwurf für die Device-Type-Library: %s" % fn)
-        print("%d %s, %d %s" % (imp.neu, "angelegt" if a.schreiben else "anzulegen", imp.ergaenzt,
-                                "ergänzt" if a.schreiben else "zu ergänzen"))
+        print("%d %s, %d %s%s" % (imp.neu, "angelegt" if a.schreiben else "anzulegen", imp.ergaenzt,
+                                  "ergänzt" if a.schreiben else "zu ergänzen", ueb(imp, a.schreiben)))
         if not a.schreiben and (imp.neu or imp.ergaenzt):
             print("Mit --schreiben anlegen (Token mit Schreibrecht), danach tools/netbox-abgleich.py.")
     except urllib.error.HTTPError as e:

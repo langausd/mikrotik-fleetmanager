@@ -453,6 +453,10 @@ def plan_from_netbox(nb, site, vlan_group=None):
                 tn = (t.get("tunnel") or {}).get("name")
                 term = t.get("termination") or {}
                 dev = (term.get("device") or {}).get("name")
+                oip = (t.get("outside_ip") or {}).get("address")
+                if tn and oip:
+                    # outside IP der Termination: Vorschlag für endpoint (netbox-uebernahme.py, TODO 55)
+                    plan.setdefault("tunnel_out", {})[tn] = _host(oip)
                 if tn:
                     plan["tunnels"].setdefault(tn, [])
                     if dev and dev not in plan["tunnels"][tn]:

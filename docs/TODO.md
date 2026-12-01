@@ -396,8 +396,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
         genutzte Netze in einer VRF, `--vrf`/`--vrf-netz`) und DT2.7 (Geräte ohne `cfm_role` und Ports ohne
         Ethernet-Typ nur Hinweis bzw. ausgenommen). Befund: NetBox konnte Gerätetypen mit Foto nicht löschen
         (`Permission denied` im media-Ordner des Containers). *Offen:* Übernahme (NetBox → Site-Daten) gegen die
-        echte NetBox; Bonds/MLAG und WireGuard in der Übernahme; bei `--plan-uebernehmen`
-        abweichende Plan-Werte auf Wunsch überschreiben. *`--ist` als Job umgesetzt 2026-11-30 (DT2.8):* Custom Script
+        echte NetBox. *Umgesetzt 1./2.12. (DT2.9, Tests):* Bonds/MLAG und WireGuard in der Übernahme,
+        `--ueberschreiben` für abweichende Plan-Werte. *`--ist` als Job umgesetzt 2026-11-30 (DT2.8):* Custom Script
         *cfm-Ist* (ORM, planbar in NetBox).
 <!-- -->
 58. **Schaltbare SSID – Rest** (umgesetzt: feste Interfaces DW4.2, Neuprovisionieren DW4.3; Umstieg und

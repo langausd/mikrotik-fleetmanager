@@ -471,9 +471,16 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `pull-site.sh` sauber im VLAN-Block; danach Timer und ein Container über die Community Scripts (`var_post_install`).
   REST über https (`tools/cfm-lease.sh -r`) mit `lease.rest="yes"`, Passwort aus dem Vault (`user.cfm-lease`, DN1.3.1);
   Gast löschen → der Sweep entfernt seine Lease (`del` mit MAC).
-* **NetBox – Rest** (DT2.4, DT2.5, DT2.8; Start-Import und Abgleich gegen NetBox 4.6 an beiden Standorten bestanden,
-  siehe oben): Übernahme NetBox → Site-Daten (`tools/netbox-uebernahme.py`) und das Custom Script *cfm-Ist* als
-  geplanter Job gegen die echte NetBox.
+* **NetBox – Rest** (DT2.4, DT2.5, DT2.8, DT2.9; Start-Import und Abgleich gegen NetBox 4.6 an beiden Standorten
+  bestanden, siehe oben): Übernahme NetBox → Site-Daten (`tools/netbox-uebernahme.py`, seit DT2.9 mit Bonds, MLAG und
+  Tunneln) und das Custom Script *cfm-Ist* als geplanter Job gegen die echte NetBox; `netbox-import.py --ist
+  --plan-uebernehmen --ueberschreiben` erst als Probelauf (ohne `--plan-uebernehmen`) ansehen.
+* **TLS-Meldung** (DS3.6.1, Labor `e2e.sh` 14f): mit `notify.url` am Standort mit Zertifikaten; erwartet keine Meldung,
+  solange alle `ok` und über 14 Tage. Zum Testen `notify.tlsWarn` kurz auf mehr als die Resttage setzen (z.B. `100d`),
+  Release, nach dem nächsten Tick `ev tls` „on“, zurücksetzen, „off“.
+* **cfm-Editor: Hinweis bei Änderung von außen** (DT3.1.3, Browser-Test mit Attrappe): `leases.rsc` im Editor öffnen,
+  `tools/cfm-lease.sh add …` laufen lassen; erwartet nach höchstens 15 s den gelben Hinweis, „Unterschiede“ zeigt die
+  neue Zeile, „Neu laden“ übernimmt sie. Dazu die Tabellenköpfe (DU1.6) fett im SSH- und Winbox-Terminal.
 * **Von BPDU-Guard gesperrter Port** (DU4.4, 2026-11-26, Labor grün): Gerät mit STP (Switch, Bridge eines
   Virtualisierungshosts) an einen `access`-Port; erwartet `BPDU!` in `$cfmStatus` mit Warnung, Meldung `bpdu` am
   Webhook, im NetBox-Abgleich eine Abweichung; nach Profil `vport`/`trunk` und Port aus/an wieder frei.

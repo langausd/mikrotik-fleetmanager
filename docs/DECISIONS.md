@@ -2688,6 +2688,34 @@ Typs wieder).
 **Begründung:** Kein zusätzliches Token im Container, dieselbe Berechnung wie der REST-Weg (Test: gleiche Änderungen,
 danach keine mehr; `cfm_abgleich-test.py`), NetBox plant und protokolliert die Läufe selbst.
 
+#### <a id="dt2.9"></a>DT2.9 · NetBox: Bonds, MLAG und Tunnel übernehmen, Plan-Werte auf Wunsch überschreiben
+
+*2026-12-01 · Nutzer (TODO 55, Rest)*
+
+**Frage:** Die Übernahme NetBox → Site-Daten (DT2.5) ließ LAGs und Tunnel aus. `--plan-uebernehmen` füllte nur leere
+Plan-Felder; nach einem Umbau, der zuerst in cfm passierte, blieben die alten Werte in NetBox als Abweichung stehen.
+
+**Entscheidung:** (1) **Bonds:** Eine LAG mit Mitgliedern wird im Hostfile ein Eintrag unter `bonds` (`slaves` aus den
+Mitgliedern, übrige Schlüssel eines vorhandenen Eintrags bleiben). Ihr `cfm_port` kommt unter `ports`. Mitglieder
+unter `ports` nennt ein Hinweis. (2) **MLAG:** Eine LAG gleichen Namens an beiden Knoten eines Paars aus `mlag.rsc` ist
+ein MLAG-Bond. Neue oder abweichende Bonds kommen als `:set`-Zeile ans Ende von `mlag.rsc`, so bleibt das Array oben
+unberührt. Eine neue `id` (mlag-id) ist die höchste des Paars plus eins; ein Kommentar darüber sagt, dass sie zu prüfen
+ist. `peer-<Paar>` wird nur verglichen. (3) **Tunnel:** Ein `wg-site-<standort>` nur in NetBox kommt als
+auskommentierter `:set`-Vorschlag nach `wireguard.rsc` (pubkey und Netze kennt NetBox nicht), den `endpoint` liefert die
+outside IP der Termination. (4) **Überschreiben:** `netbox-import.py --ueberschreiben` ersetzt abweichende Plan-Werte
+durch die aus cfm (`cfm_role`, `cfm_port_default`, `cfm_port`, 802.1Q, LAG, DNS-Name, Rolle und Interface einer Adresse,
+primary IPv4), nur zusammen mit `--schreiben` bzw. `--ist --plan-uebernehmen`, sonst als Probelauf. Jede Ersetzung
+steht als `≠ alt -> neu` im Bericht. Die Seriennummer bleibt (Ist, DT2.4).
+
+**Verworfen:** MLAG-Bonds direkt im Array von `mlag.rsc` umschreiben (verschachtelte Literale, Kommentare) · Tunnel
+aktiv eintragen (ohne pubkey ein Prüffehler) · eine mlag-id aus einem Custom Field (NetBox hat keins, ein neues Feld
+nur dafür lohnt nicht) · Überschreiben als Standard.
+
+**Begründung:** Die Übernahme bleibt ein Vorschlag, den der Admin liest (DT2.2). `:set`-Zeilen sind gültiges RouterOS,
+lassen sich im Diff leicht prüfen und wie in `leases.rsc` von Hand einarbeiten. Überschreiben ändert die Planung in
+NetBox und soll deshalb eine bewusste Entscheidung sein. Tests: `netbox-uebernahme-test.py` (15),
+`netbox-import-test.py` (24).
+
 ### <a id="dt3"></a>DT3 · Browser-Werkzeuge
 
 #### <a id="dt3.1"></a>DT3.1 · Editor im Browser: Lesezeichen für WebFig
@@ -3306,7 +3334,8 @@ umgesetzt und auf Hardware geprüft, die übrigen in der Nachtschicht zum 30.11.
 
 Entscheidungen: DW3.9.3 (Scan wartet die CAC ab, Messpunkt ohne Netze, Pool mit 52–64), DU1.6 (Tabellenköpfe fett,
 in normaler Schreibweise), DS3.6.1 (Meldung bei TLS-Fehler oder baldigem Ablauf),
-DT3.1.3 (Hinweis im Editor, wenn eine offene Datei auf dem Manager geändert wird).
+DT3.1.3 (Hinweis im Editor, wenn eine offene Datei auf dem Manager geändert wird), DT2.9 (NetBox: Bonds, MLAG und Tunnel
+übernehmen, Plan-Werte auf Wunsch überschreiben).
 
 Anlass: Hardware-Lauf am ersten Standort am 1.12. (TODO 104, 105) und offene Reste von TODO 25, 55 und 102. Der Nutzer
 wählte die Punkte und entschied sie in drei Fragerunden; Umsetzung und Labortests in der Nacht unbeaufsichtigt.

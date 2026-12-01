@@ -10,6 +10,13 @@ Gegenrichtung zu netbox-import.py: Was in NetBox geplant ist, wird als unified d
   leases.rsc         Adressen mit DNS-Namen in einem Prefix mit VLAN mit MAC (am Interface des Geräts bzw. der VM, sonst
                      "cfm-Lease <MAC>" in der Beschreibung wie vom Start-Import), die keinem cfm-Gerät gehören: neue Lease bzw. geänderte MAC/Adresse (Name = erstes Label des DNS-Namens)
   vlans.rsc          VLANs, die es nur in NetBox gibt, als Kommentar-Vorschlag am Ende (Zone, DHCP usw. entscheidet der Admin)
+  Bonds (DP2.1)      LAG-Interfaces eines Geräts -> "bonds"={"<LAG>"={"slaves"="<Mitglieder>"}} im Hostfile (andere
+                     Schlüssel wie mode bleiben), das Profil (cfm_port der LAG) unter "ports"
+  MLAG (DP2.2)       LAG gleichen Namens an beiden Knoten eines Paars aus mlag.rsc -> Zeile
+                     :set ($cfmMlag->"<Paar>"->"bonds"->"<LAG>") {"id"=…;"ports"=…;"profile"=…} am Ende von mlag.rsc
+                     (neue id = höchste des Paars + 1, prüfen); peer-<Paar> nur verglichen
+  wireguard.rsc      Tunnel wg-site-<Standort> nur in NetBox -> Kommentar-Vorschlag für "sites" (pubkey, nets ergänzt
+                     der Admin; endpoint aus der outside IP der Termination, wenn gepflegt)
 
 Nichts wird gelöscht: Was nur in cfm steht, nennt das Tool als Hinweis. Kommentare und Reihenfolge der Dateien bleiben;
 neue Einträge kommen ans Ende des jeweiligen Blocks. Lässt sich ein Block nicht sicher lesen, gibt es einen Hinweis.
@@ -142,6 +149,164 @@ def host_values(text, key):
 def host_scalar(text, key):
     m = re.search(r'^\s*"%s"="([^"]*)"' % re.escape(key), text, re.M)
     return m.group(1) if m else None
+
+
+# ---------------------------------------------------------------- RouterOS-Arrays lesen (mlag.rsc, wireguard.rsc, bonds)
+
+_TOK = re.compile(r'\s+|#[^\n]*|"(?:\\.|[^"\\])*"|->|[{}();=]|\$?-?[A-Za-z0-9_.:/+]+')
+
+
+def _tokens(text):
+    out = []
+    for m in _TOK.finditer(text):
+        t = m.group(0)
+        if t.strip() and not t.startswith("#"):
+            out.append(t)
+    return out
+
+
+def _val(tk, i):
+    """Wert ab tk[i] -> (wert, nächster Index); Arrays als dict (mit Schlüsseln) bzw. list"""
+    t = tk[i]
+    if t == "(":
+        v, i = _val(tk, i + 1)
+        if tk[i] != ")":
+            raise ValueError("')' erwartet")
+        return v, i + 1
+    if t == "{":
+        d, lst, i = {}, [], i + 1
+        while tk[i] != "}":
+            if tk[i].startswith('"') and tk[i + 1] == "=":
+                k = tk[i][1:-1]
+                v, i = _val(tk, i + 2)
+                d[k] = v
+            else:
+                v, i = _val(tk, i)
+                lst.append(v)
+            if tk[i] == ";":
+                i += 1
+        return (d if d or not lst else lst), i + 1
+    if t.startswith('"'):
+        return re.sub(r'\\(.)', r'\1', t[1:-1]), i + 1
+    if re.match(r"^-?\d+$", t):
+        return int(t), i + 1
+    return t, i + 1
+
+
+def ros_global(text, var):
+    """:global <var> {…} bzw. ({}) samt späterer Zeilen :set ($var->"a"->"b") <wert> -> dict"""
+    r = {}
+    tk = _tokens(text)
+    i = 0
+    while i < len(tk):
+        if tk[i] == ":global" and i + 1 < len(tk) and tk[i + 1] == var and i + 2 < len(tk) and tk[i + 2] in ("{", "("):
+            v, i = _val(tk, i + 2)
+            r = v if isinstance(v, dict) else {}
+            continue
+        if tk[i] == ":set" and i + 2 < len(tk) and tk[i + 1] == "(" and tk[i + 2] == "$" + var:
+            j, path = i + 3, []
+            while tk[j] == "->":
+                path.append(tk[j + 1][1:-1])
+                j += 2
+            v, i = _val(tk, j + 1)
+            cur = r
+            for k in path[:-1]:
+                cur = cur.setdefault(k, {})
+                if not isinstance(cur, dict):
+                    break
+            else:
+                if path:
+                    cur[path[-1]] = v
+            continue
+        i += 1
+    return r
+
+
+def ros_lit(v):
+    """Python-Wert -> RouterOS-Literal (dict mit Schlüsseln, Text in Anführungszeichen, Zahlen ohne)"""
+    if isinstance(v, dict):
+        return "{" + ";".join('"%s"=%s' % (k, ros_lit(x)) for k, x in v.items()) + "}"
+    if isinstance(v, list):
+        return "{" + ";".join(ros_lit(x) for x in v) + "}"
+    if isinstance(v, int):
+        return str(v)
+    return '"%s"' % str(v).replace("\\", "\\\\").replace('"', '\\"')
+
+
+def set_bonds(text, want, hinweise, wer):
+    """Hostfile "bonds" setzen: want {LAG: slaves}; vorhandene Einträge behalten ihre übrigen Schlüssel -> neuer Text"""
+    if not want:
+        return text
+    lines = text.split("\n")
+    hb = _host_block(lines)
+    if not hb:
+        hinweise.append("%s: kein ':global cfmHost {' über mehrere Zeilen - bonds von Hand" % wer)
+        return text
+    st, en = hb
+    bi = next((i for i in range(st + 1, en) if re.match(r'^\s*"bonds"=\{', lines[i])), None)
+    if bi is None:
+        body = {k: {"slaves": v} for k, v in sorted(want.items(), key=lambda x: natkey(x[0]))}
+        lines.insert(st + 1, '  "bonds"=%s%s' % (ros_lit(body), ";" if en - 1 > st else ""))
+        return "\n".join(lines)
+    # Ende des Blocks per Klammerzählung (Zeichenketten mit Klammern gibt es in bonds nicht)
+    depth, ei = 0, None
+    for i in range(bi, en + 1):
+        for ch in lines[i]:
+            depth += ch == "{"
+            depth -= ch == "}"
+        if depth == 0:
+            ei = i
+            break
+    blk = "\n".join(lines[bi:ei + 1]) if ei is not None else ""
+    if ei is None or "#" in blk:
+        hinweise.append("%s: bonds nicht sicher lesbar (Kommentar im Block?) - von Hand: %s" % (
+            wer, ", ".join('"%s"={"slaves"="%s"}' % kv for kv in sorted(want.items()))))
+        return text
+    try:
+        cur = ros_global(":global X {%s}" % blk.strip().rstrip(";"), "X").get("bonds") or {}
+    except (ValueError, IndexError):
+        hinweise.append("%s: bonds nicht lesbar - von Hand" % wer)
+        return text
+    for k, v in want.items():
+        e = cur.get(k) if isinstance(cur.get(k), dict) else {}
+        cur[k] = dict({"slaves": v}, **{x: y for x, y in e.items() if x != "slaves"}) if k not in cur else dict(e, slaves=v)
+    semi = ";" if blk.rstrip().endswith(";") else ""
+    ind = re.match(r"^(\s*)", lines[bi]).group(1)
+    if ei == bi:
+        new = ['%s"bonds"=%s%s' % (ind, ros_lit(cur), semi)]
+    else:
+        items = list(cur.items())
+        new = ['%s"bonds"={' % ind] + ['%s  "%s"=%s%s' % (ind, k, ros_lit(v), ";" if j < len(items) - 1 else "")
+                                       for j, (k, v) in enumerate(items)] + ["%s}%s" % (ind, semi)]
+    lines[bi:ei + 1] = new
+    return "\n".join(lines)
+
+
+def host_bonds(text):
+    """Hostfile "bonds" -> dict (leer, wenn es keinen Block gibt oder er nicht lesbar ist)"""
+    m = re.search(r'"bonds"=\{', text)
+    if not m:
+        return {}
+    depth, i = 0, m.end() - 1
+    for j in range(i, len(text)):
+        depth += text[j] == "{"
+        depth -= text[j] == "}"
+        if depth == 0:
+            try:
+                b = ros_global(":global X {%s}" % text[m.start():j + 1], "X").get("bonds")
+            except (ValueError, IndexError):
+                return {}
+            return b if isinstance(b, dict) else {}
+    return {}
+
+
+def _lags(ifs):
+    """LAG-Interfaces eines Geräts -> {LAG: (spec, [Mitglieder])}"""
+    out = {}
+    for n, e in ifs.items():
+        if e.get("type") == "lag":
+            out[n] = ((e.get("spec") or "").strip(), sorted((m for m, x in ifs.items() if x.get("lag") == n), key=natkey))
+    return out
 
 
 # ---------------------------------------------------------------- Leases
@@ -302,6 +467,35 @@ def vorschlag(plan, overlay, nb_leases=None):
         for fn in os.listdir(hdir):
             if fn.endswith(".rsc") and not fn.endswith(".post.rsc"):
                 hosts[fn[:-4].lower()] = fn[:-4]
+    # MLAG-Paare aus dem Overlay (DP2.2): LAGs gleichen Namens an beiden Knoten gehören nach mlag.rsc
+    mtext = rd("mlag.rsc")
+    try:
+        mlag = ros_global(mtext, "cfmMlag") if mtext else {}
+    except (ValueError, IndexError):
+        mlag = {}
+        hin.append("mlag.rsc nicht lesbar - MLAG-Bonds von Hand")
+    node_of = {}
+    for pn, pr in mlag.items():
+        if isinstance(pr, dict):
+            for nd in str(pr.get("nodes") or "").split(","):
+                if nd.strip():
+                    node_of[nd.strip().lower()] = pn
+    lags = {dn: _lags(plan.get("interfaces", {}).get(dn) or {}) for dn in plan.get("devices") or {}}
+    mlag_lags = set()   # (gerät, LAG)
+    for pn, pr in mlag.items():
+        if not isinstance(pr, dict):
+            continue
+        nodes = [x.strip() for x in str(pr.get("nodes") or "").split(",") if x.strip()]
+        nbn = {d.lower(): d for d in lags}
+        nds = [nbn.get(x.lower()) for x in nodes]
+        if len(nodes) != 2 or None in nds:
+            continue
+        for dn in nds:
+            mlag_lags.add((dn, "peer-" + pn))
+        both = sorted(set(lags[nds[0]]) & set(lags[nds[1]]) - {"peer-" + pn}, key=natkey)
+        for ln in both:
+            mlag_lags.add((nds[0], ln))
+            mlag_lags.add((nds[1], ln))
     for dn in sorted(plan.get("devices") or {}):
         hn = hosts.get(dn.lower())
         if not hn:
@@ -314,15 +508,37 @@ def vorschlag(plan, overlay, nb_leases=None):
         ifs = plan.get("interfaces", {}).get(dn) or {}
         cur = host_values(alt, "ports")
         want = {}
+        slaves = {m for ln, (_, ms) in lags.get(dn, {}).items() for m in ms}
         for ifn, e in ifs.items():
             spec = (e.get("spec") or "").strip()
-            if e.get("type") in ("lag", "bridge", "virtual") or not spec:
+            if e.get("type") in ("bridge", "virtual") or not spec or ifn in slaves or (dn, ifn) in mlag_lags:
+                continue
+            if e.get("type") == "lag" and not lags[dn][ifn][1]:
                 continue
             if cur.get(ifn) != spec:
                 want[ifn] = spec
+        for ifn in sorted(set(cur) & slaves, key=natkey):
+            hin.append("%s %s: Slave einer LAG in NetBox, im Hostfile unter ports (%s) - gilt nicht, von Hand entfernen" % (dn, ifn, cur[ifn]))
+        # Bonds (DP2.1): LAGs mit Mitgliedern, die nicht zu einem MLAG-Paar gehören
+        hbo = host_bonds(alt)
+        bw = {}
+        for ln, (spec, ms) in sorted(lags.get(dn, {}).items(), key=lambda x: natkey(x[0])):
+            if (dn, ln) in mlag_lags:
+                continue
+            if not ms:
+                hin.append("%s %s: LAG ohne Mitglieder in NetBox - nicht übernommen" % (dn, ln))
+                continue
+            have = hbo.get(ln) if isinstance(hbo.get(ln), dict) else None
+            if not have or sorted(str(have.get("slaves") or "").split(","), key=natkey) != ms:
+                bw[ln] = ",".join(ms)
+            if not spec and ln not in cur:
+                hin.append("%s %s: LAG ohne cfm_port in NetBox - Profil unter ports von Hand" % (dn, ln))
+        for ln in sorted(set(hbo) - set(lags.get(dn, {})), key=natkey):
+            hin.append("%s: Bond %s nur in cfm (in NetBox keine LAG) - bleibt" % (dn, ln))
         for ifn in cur:
             if ifn in ifs and not (ifs[ifn].get("spec") or "").strip():
                 hin.append("%s %s: in NetBox ohne cfm_port, im Hostfile %s (bleibt)" % (dn, ifn, cur[ifn]))
+        neu = set_bonds(neu, bw, hin, rel)
         neu = set_map(neu, "ports", want, hin, rel)
         pd = (d.get("port_default") or "").strip()
         if pd and host_scalar(alt, "portDefault") != pd:
@@ -363,6 +579,88 @@ def vorschlag(plan, overlay, nb_leases=None):
                     hin.append("Lease %s (VLAN %s) nur in cfm - bleibt" % (n, byname[n][0]))
             if ch:
                 files[rel] = (alt, leases_apply(alt, ch, hin))
+    # MLAG-Bonds (DP2.2)
+    if mtext is not None:
+        add = []
+        nbn = {d.lower(): d for d in lags}
+        for pn, pr in sorted(mlag.items()):
+            if not isinstance(pr, dict):
+                continue
+            nodes = [x.strip() for x in str(pr.get("nodes") or "").split(",") if x.strip()]
+            nds = [nbn.get(x.lower()) for x in nodes]
+            if len(nodes) != 2 or None in nds:
+                hin.append("mlag.rsc %s: Knoten %s nicht beide in NetBox - nicht abgeglichen" % (pn, ",".join(nodes)))
+                continue
+            la, lb = lags[nds[0]], lags[nds[1]]
+            peer = sorted(str(pr.get("peer") or "").split(","), key=natkey)
+            for dn, l in ((nds[0], la), (nds[1], lb)):
+                pe = l.get("peer-" + pn)
+                if pe and pe[1] and pe[1] != peer:
+                    hin.append("mlag.rsc %s: peer %s, in NetBox LAG peer-%s an %s: %s - von Hand" % (pn, ",".join(peer), pn, dn, ",".join(pe[1])))
+            bonds = pr.get("bonds") if isinstance(pr.get("bonds"), dict) else {}
+            ids = [b.get("id") for b in bonds.values() if isinstance(b, dict) and isinstance(b.get("id"), int)]
+            nid = max(ids + [10]) + 1
+            for ln in sorted(set(la) & set(lb) - {"peer-" + pn}, key=natkey):
+                (sa, ma), (sb, mb) = la[ln], lb[ln]
+                if not ma or not mb:
+                    hin.append("mlag.rsc %s: LAG %s ohne Mitglieder an einem Knoten - nicht übernommen" % (pn, ln))
+                    continue
+                if sa and sb and sa != sb:
+                    hin.append("mlag.rsc %s: LAG %s mit verschiedenem cfm_port (%s %s, %s %s) - %s genommen" % (pn, ln, nds[0], sa, nds[1], sb, sa))
+                ports = ",".join(ma) if ma == mb else {nodes[0]: ",".join(ma), nodes[1]: ",".join(mb)}
+                prof = sa or sb
+                e = bonds.get(ln) if isinstance(bonds.get(ln), dict) else None
+                if e:
+                    ep = e.get("ports")
+                    ep = ep if isinstance(ep, dict) else str(ep or "")
+                    if ep == ports and (not prof or e.get("profile") == prof):
+                        continue
+                    w = {"id": e.get("id"), "ports": ports, "profile": prof or e.get("profile") or ""}
+                    add.append(':set ($cfmMlag->"%s"->"bonds"->"%s") %s' % (pn, ln, ros_lit(w)))
+                else:
+                    if not prof:
+                        hin.append("mlag.rsc %s: LAG %s ohne cfm_port in NetBox - Profil von Hand" % (pn, ln))
+                    w = {"id": nid, "ports": ports, "profile": prof or "?"}
+                    nid += 1
+                    add.append("# %s: id %d neu vergeben - prüfen (je Paar eindeutig)" % (ln, w["id"]))
+                    add.append(':set ($cfmMlag->"%s"->"bonds"->"%s") %s' % (pn, ln, ros_lit(w)))
+            for ln in sorted(set(bonds) - (set(la) & set(lb)), key=natkey):
+                hin.append("mlag.rsc %s: Bond %s nur in cfm (in NetBox keine LAG an beiden Knoten) - bleibt" % (pn, ln))
+        if add:
+            files["mlag.rsc"] = (mtext, mtext.rstrip("\n") + "\n\n# Vorschlag aus NetBox (netbox-uebernahme.py), MLAG-Bonds (DP2.2):\n" +
+                                 "\n".join(add) + "\n")
+    # WireGuard: Standortkopplung (DR4.3) als Kommentar-Vorschlag
+    tun = plan.get("tunnels")
+    wtext = rd("wireguard.rsc")
+    if tun and wtext is not None:
+        try:
+            sites = (ros_global(wtext, "cfmWg").get("sites") or {})
+        except (ValueError, IndexError):
+            sites = None
+            hin.append("wireguard.rsc nicht lesbar - Tunnel von Hand")
+        if sites is not None:
+            sites = sites if isinstance(sites, dict) else {}
+            outs = plan.get("tunnel_out") or {}
+            add = []
+            for t in sorted(tun):
+                key = t[len("wg-site-"):] if t.startswith("wg-site-") else t
+                if key in sites:
+                    continue
+                if not re.match(r"^[a-z0-9-]+$", key):
+                    hin.append("NetBox-Tunnel %s: kein Name für eine Standortkopplung (wg-site-<standort>, klein) - nicht übernommen" % t)
+                    continue
+                ep = outs.get(t)
+                add.append('#  :set ($cfmWg->"sites"->"%s") {"pubkey"="?";%s"nets"={"?"}}' % (
+                    key, '"endpoint"="%s:13232";' % ep if ep else ""))
+            for sn in sorted(sites):
+                if sn not in {(t[len("wg-site-"):] if t.startswith("wg-site-") else t) for t in tun}:
+                    hin.append("Standortkopplung %s nur in cfm (kein Tunnel wg-site-%s in NetBox) - bleibt" % (sn, sn))
+            if add and "# Vorschlag aus NetBox (netbox-uebernahme.py) - Standortkopplung" not in wtext:
+                files["wireguard.rsc"] = (wtext, wtext.rstrip("\n") + "\n\n# Vorschlag aus NetBox (netbox-uebernahme.py) - Standortkopplung "
+                                          "(DR4.3): pubkey (wgsitepub der Gegenstelle) und nets ergänzen, dann einkommentieren:\n" +
+                                          "\n".join(add) + "\n")
+            elif add:
+                hin.append("wireguard.rsc: Vorschlag aus NetBox steht schon drin")
     # VLANs
     rel = "vlans.rsc"
     alt = rd(rel)

@@ -2405,7 +2405,11 @@ tools/netbox-import.py … --ist --plan-uebernehmen                             
   wird gefüllt, eine abweichende nur gemeldet. Geschrieben wird nur, was sich geändert hat.
 * Neue Objekte (Gerät, Port, Kabel, Adresse …) zeigt der Lauf wie der Probelauf mit `+`; `--plan-uebernehmen` legt sie
   an und füllt leere Plan-Felder. Abweichende Plan-Werte (z.B. ein anderes `cfm_port`) bleiben in NetBox stehen und
-  erscheinen danach im Bericht des Abgleichs – die Planung gehört NetBox.
+  erscheinen danach im Bericht des Abgleichs – die Planung gehört NetBox. Nur wenn cfm recht hat (z.B. nach einem
+  Umbau, den du zuerst in den Site-Daten gemacht hast), ersetzt `--ueberschreiben` sie durch die Werte aus cfm:
+  `cfm_role`, `cfm_port_default`, `cfm_port`, 802.1Q-Modus samt VLANs, LAG, DNS-Name, Rolle und Interface einer Adresse,
+  primary IPv4 (DT2.9). Jede Zeile `≠ … alt -> neu` nennt den alten Wert; ohne `--plan-uebernehmen` bzw. `--schreiben`
+  nur gezeigt. Die Seriennummer bleibt immer.
 * Exit-Code 1, wenn der Plan abweicht.
 * Ohne Timer und Token geht es auch in NetBox: Custom Script *cfm-Ist* (`tools/netbox/cfm_abgleich.py`, DT2.8) als
   wiederkehrender Job (*Recurs every*), Einrichtung wie der Abgleich in `tools/netbox/README.md`.
@@ -2420,8 +2424,15 @@ tools/netbox-uebernahme.py … --diff-datei vorschlag.diff     # als Datei (patc
 tools/netbox-uebernahme.py … --schreiben                     # Overlay ändern, dann git diff, upload-seed.sh --site
 ```
 
-* `hosts/<gerät>.rsc`: `ports` aus `cfm_port` der Interfaces (ohne LAGs), `portDefault` aus `cfm_port_default`,
-  `links` aus Kabeln zwischen zwei Geräten mit Hostfile.
+* `hosts/<gerät>.rsc`: `ports` aus `cfm_port` der Interfaces, `portDefault` aus `cfm_port_default`,
+  `links` aus Kabeln zwischen zwei Geräten mit Hostfile. Eine LAG mit Mitgliedern wird ein Bond (DP2.1):
+  `"bonds"={"<LAG>"={"slaves"="<Mitglieder>"}}`, ein vorhandener Eintrag behält `mode`, `hash` und `primary`; ihr
+  Profil (`cfm_port` der LAG) kommt unter `ports`. Mitglieder einer LAG gehören nicht unter `ports` (Hinweis, DT2.9).
+* `mlag.rsc`: Eine LAG gleichen Namens an beiden Knoten eines Paars ist ein MLAG-Bond (DP2.2). Neue oder geänderte
+  kommen als Zeile `:set ($cfmMlag->"<Paar>"->"bonds"->"<LAG>") {"id"=…;"ports"=…;"profile"=…}` ans Ende; eine neue
+  `id` ist die höchste des Paars plus eins (Kommentar darüber: prüfen). `peer-<Paar>` wird nur verglichen.
+* `wireguard.rsc`: ein Tunnel `wg-site-<standort>` nur in NetBox als auskommentierter Vorschlag für `sites` (DR4.3),
+  mit `endpoint` aus der outside IP der Termination, wenn gepflegt. `pubkey` und `nets` trägst du ein.
 * `leases.rsc`: Adressen mit DNS-Namen in einem Prefix mit VLAN, die keinem cfm-Gerät gehören und eine MAC haben (am
   Interface des Geräts bzw. der VM, sonst `cfm-Lease <MAC>` in der Beschreibung wie nach dem Start-Import). Name = erstes
   Label des DNS-Namens, Adresse als Host-Anteil; neue Leases ans Ende des VLAN-Blocks, geänderte MAC/Adresse in der Zeile.

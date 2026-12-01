@@ -21,8 +21,8 @@ lokale Ausnahmen bleiben möglich. Kein Ansible, kein Container, keine externe A
   Secrets) nach `state/<name>/`. Geräte haben am Manager nur Lesezugriff. Ein Hook stößt eine
   externe Git-Sicherung an.
 * **Benachrichtigungen:** Zustandswechsel (Apply-Fehler, stumme Geräte, APs ohne CAPsMAN,
-  gescheiterte Updates und Onboardings, von BPDU-Guard gesperrte Ports, CHR-Lizenz) gehen per HTTP-POST an einen
-  Webhook, z.B. von Home Assistant (`notify` in `global.rsc`, DU4.1); den Zustand aller Geräte liest Home Assistant
+  gescheiterte Updates und Onboardings, von BPDU-Guard gesperrte Ports, CHR-Lizenz, TLS-Zertifikate kurz vor dem
+  Ablauf) gehen per HTTP-POST an einen Webhook, z.B. von Home Assistant (`notify` in `global.rsc`, DU4.1); den Zustand aller Geräte liest Home Assistant
   zusätzlich per API (DU4.5).
 * **WLAN:** Ein Gerät mit der Rolle `capsman` (ohne sie der Primary-Manager) ist wifi-CAPsMAN für
   alle SSIDs (lokales Forwarding mit VLAN, WPA2/WPA3, 802.11r/k/v, 6 GHz, Wi-Fi 7 je AP und Band, MLO je SSID). Fällt

@@ -2767,12 +2767,12 @@ Inventarname.
 | `$cfmPlan host=<n> from=<verz> role=<rollen>` | Probelauf eines anderen Stands (`cfm/<verz>/`) bzw. mit anderen Rollen, ohne `work/` und Inventar zu ändern |
 | `$cfmShow host=<n> [ver=<N>] [objects=yes]` | effektive Konfiguration: zusammengeführte Daten bzw. Soll-Objekte vom Gerät (8.3) |
 | `$cfmDiff [ver=<A>] [to=<B>\|work]` | Unterschiede zwischen zwei Ständen: Dateien, betroffene Geräte, Zeilen der Datendateien (8.3) |
-| `$cfmTlsStatus` | Zertifikate je Gerät: Name, Resttage, Zustand (`ok`/`csr`/`err`), offener CSR am Manager, Fehler (DS3.6) |
+| `$cfmTlsStatus [color=no]` | Zertifikate je Gerät: Name, Resttage, Zustand (`ok`/`csr`/`err`), offener CSR am Manager, Fehler (DS3.6) |
 | `$cfmTlsPull [host=<n>] [all=yes]` | Zertifikate vom Signer holen (sonst nur für Geräte mit offenem CSR), Manifeste neu, Geräte anstoßen; dasselbe startet der Signer per Skript `cfm-cert-pull` |
 | `$cfmArchivePrune [keep=<n>]` | alte Versionen löschen (automatisch nach jedem Release) |
 | `$cfmPromote [ring=1\|2]` | Version des vorigen Rings freigeben |
 | `$cfmRollback ver=<N> [all=yes]` | alten Stand als neue Version freigeben (überschreibt `work/`) |
-| `$cfmStatus` | Flottenübersicht; holt veraltete Stände vorher selbst ab (DU1.5) |
+| `$cfmStatus [color=no]` | Flottenübersicht; holt veraltete Stände vorher selbst ab (DU1.5). Wie bei allen Tabellen (`$cfmChannels`, `$cfmLinks`, `$cfmFind`, `$cfmTlsStatus`) ist die Kopfzeile fett; `color=no` lässt die ANSI-Escapes weg, für Skripte und Logs (DU1.6) |
 | `$cfmPush [host=<n>\|ring=<r>] [force=yes]` | sofortigen Pull auslösen (nur aufgenommene Geräte, DO2.2) |
 | `$cfmCollect [host=<n>]` | Status und Export sofort abholen |
 | `$cfmAudit host=<n> [op=report\|mark\|purge] [sel=all\|A1,A3]` | unverwaltete Objekte anzeigen, markieren, entfernen |
@@ -2787,7 +2787,7 @@ Inventarname.
 | `$cfmUpgrade ver=<x.y.z> host=…\|ring=… via=internet\|via=mirror mirror=<IP>` | eingebautes Update des Geräts, auch bei 16 MB Flash (DV1.5, Spiegel: `tools/upgrade-mirror.py`) |
 | `$cfmUpgrade` · `$cfmUpgrade cancel=yes host=…\|ring=…\|all=yes` | offene Aufträge anzeigen bzw. zurückziehen |
 | `$cfmPkgPrune` | Paketversionen ohne Einsatz löschen (läuft automatisch) |
-| `$cfmLinks [accept=yes] [export=yes]` | Verkabelung prüfen, Netzplan schreiben; Baseline einfrieren bzw. Graphviz/CSV |
+| `$cfmLinks [accept=yes] [export=yes] [color=no]` | Verkabelung prüfen, Netzplan schreiben; Baseline einfrieren bzw. Graphviz/CSV |
 | `$cfmLease add name=<n> vlan=<vid> [mac=..] [ip=..] [wifi=yes] [allow=..] [acme=yes] [release=no]` / `del name=<n>` / `list [vlan=<vid>]` | feste Lease in `work/leases.rsc` eintragen bzw. entfernen, prüfen, Release (8.22) |
 | `$cfmNetbox [ver=<N>]` | Soll-Daten als JSON nach `state/netbox.json` und `state/<name>/netbox.json` für den NetBox-Abgleich (8.21); Standard letztes Release, `ver=0` = `work/` |
 | `$cfmFind [text] [host=<n>] [port=<p>] [ap=<ap>] [ssid=<s>] [vlan=<vid>] [signal=<dBm>]` | Gerät suchen: live über alle Geräte, Endpunkt-Port bzw. AP mit Band, SSID und Signal (8.11, DU1.4) |

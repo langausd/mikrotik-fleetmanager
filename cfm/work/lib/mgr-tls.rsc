@@ -71,7 +71,8 @@
   :global cfmLower
   :global cfmInvLoad; :global cfmMB; :global cfmJson; :global cfmPad; :global cfmFileEx; :global cfmEnrolled
   :local b [$cfmMB]
-  :put ([$cfmPad "Geraet" 12] . [$cfmPad "Name" 28] . [$cfmPad "Tage" 6] . [$cfmPad "Zustand" 9] . "CSR am Manager / Fehler")
+  :global cfmHead
+  :put [$cfmHead ({({"Gerät";12});({"Name";28});({"Tage";6});({"Zustand";9});({"CSR am Manager / Fehler";0})}) color=$color]
   :foreach name,d in=[$cfmInvLoad] do={
     :if ([$cfmEnrolled $d]) do={
       :local t ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"tls")

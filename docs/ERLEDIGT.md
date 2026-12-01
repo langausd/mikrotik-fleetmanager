@@ -979,6 +979,13 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     `$cfmEnroll`. Vorschlag: In der Probe des Onboardings `device-mode` lesen und bei `home` (bzw. ohne `fetch`/
     `scheduler`) sofort mit Anleitung abbrechen; Admin-Guide 7.1 um den Schritt ergänzen.
 
+105. ~~**Tabellenköpfe der Manager-Befehle**~~ – *erledigt 2026-12-02 (Nachtschicht, DU1.6, Labor `e2e.sh` 3):* Die
+    Kopfzeilen von `$cfmStatus`, `$cfmChannels`, `$cfmLinks`, `$cfmFind` und `$cfmTlsStatus` baut `$cfmHead`: normale
+    Schreibweise mit Umlauten, fett per ANSI wie in RouterOS, Breite in Zeichen. `color=no` lässt die Escapes weg; der
+    cfm-Editor ruft „Status“ und „Kanäle“ damit auf (Nutzer). Einheiten: `$cfmChannels` Spalte `dBm` (2026-12-01).
+    *Anlass (Nutzer, 2026-12-01):* Großgeschriebene Spaltenköpfe lesen sich schlecht; dieselben Ausgaben landen auch im
+    Editor und in Skripten, die kein Terminal erkennen.
+
 ## Frühere Fassungen
 
 ### 74 · Hardware-Test WLAN nach den Fixes vom 2026-11-04 – Rest (Stand bis 2026-11-28)

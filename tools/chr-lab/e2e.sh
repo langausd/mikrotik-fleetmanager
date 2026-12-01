@@ -114,6 +114,13 @@ mgr '$cfmRegister name=ph1 serial=SERIAL-PH1 ip=192.168.10.98 role=switch ring=0
 out=$(mgr '$cfmPush')
 echo "$out" | grep -q "kein Push (nicht aufgenommen): ph1" && ! echo "$out" | grep -q "Push -> ph1" && echo "$out" | grep -q "Push -> sw1" && ok "Push lässt den Platzhalter aus (TODO 28)" || { bad "Push an Platzhalter"; echo "$out" | tail -3; }
 mgr '$cfmStatus' | grep "^ph1" | grep -q "nicht aufgenommen" && ok "\$cfmStatus: ph1 nicht aufgenommen" || bad "\$cfmStatus ohne Hinweis auf ph1"
+# Tabellenköpfe (TODO 105): fett per ANSI in normaler Schreibweise, color=no ohne Escapes (cfm-Editor)
+out=$(mgr '$cfmStatus' | grep "Ring Soll")
+printf '%s' "$out" | grep -q $'^\e\[1mName  *Ring Soll  Ist   Ergebnis  *SV  RouterOS  *Zuletzt\e\[0m$' && ok "\$cfmStatus: Kopfzeile fett, normale Schreibweise" || { bad "Kopfzeile fett"; printf '%s\n' "$out" | cat -A; }
+out=$(mgr '$cfmStatus color=no' | grep "Ring Soll")
+printf '%s' "$out" | grep -q '^Name  *Ring Soll  Ist   Ergebnis  *SV  RouterOS  *Zuletzt$' && ok "\$cfmStatus color=no: Kopfzeile ohne Escapes" || { bad "Kopfzeile color=no"; printf '%s\n' "$out" | cat -A; }
+out=$(mgr '$cfmTlsStatus color=no' | head -1)
+[ "$out" = "Gerät       Name                        Tage  Zustand  CSR am Manager / Fehler" ] && ok "Kopfzeile mit Umlaut: Breite in Zeichen (\$cfmTlsStatus)" || { bad "Kopfzeile Umlaut"; printf '%s\n' "$out" | cat -A; }
 mgr ':put ("SP=" . [$cfmSecretPush])' >/dev/null
 expect 1 '[:len [/log/find where message~"Secret-Push ph1"]] = 0' "Secret-Push ohne Warnung zum Platzhalter"
 # Agent von Hand aus einer Admin-Sitzung (TODO 35): klare Meldung statt nur "kein Manager erreichbar"

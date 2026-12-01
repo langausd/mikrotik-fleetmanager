@@ -678,8 +678,8 @@ if (r !== '' && r !== '1' && r !== '2') return;
 if (!confirm((r ? 'Ring ' + r : 'Den nächsten Ring') + ' auf die Version des vorigen Rings heben ($cfmPromote)?\nDie Geräte des Rings bekommen sie sofort per Push.')) return;
 run('Promote ($cfmPromote' + (r ? ' ring=' + r : '') + ')', '$cfmPromote' + (r ? ' ring=' + r : ''), ['cfmPromote']);
 }
-function fleetStatus() { run('Flottenübersicht ($cfmStatus)', '$cfmStatus', ['cfmStatus']); }
-function channels() { run('Kanäle der APs ($cfmChannels)', '$cfmChannels', ['cfmChannels']); }
+function fleetStatus() { run('Flottenübersicht ($cfmStatus)', '$cfmStatus color=no', ['cfmStatus']); }
+function channels() { run('Kanäle der APs ($cfmChannels)', '$cfmChannels color=no', ['cfmChannels']); }
 function scanBar(hosts) {
 const alt = $('.scanbar');
 if (alt) { alt.remove(); return; }

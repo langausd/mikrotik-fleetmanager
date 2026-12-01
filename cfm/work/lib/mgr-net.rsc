@@ -198,7 +198,8 @@
     $cfmWrite ($b . "/state/netzplan.csv") $csv
   }
   :if ($quiet = "yes") do={ :return $dev }
-  :put ([$cfmPad "GERAET" 10] . [$cfmPad "PORT" 14] . [$cfmPad "NACHBAR" 18] . [$cfmPad "PORT" 14] . "STATUS")
+  :global cfmHead
+  :put [$cfmHead ({({"Gerät";10});({"Port";14});({"Nachbar";18});({"Port";14});({"Status";0})}) color=$color]
   :global cfmPutLines; $cfmPutLines $term
   :if (!$hasBl) do={ :put "Noch keine Baseline: \$cfmLinks accept=yes friert den aktuellen Stand ein." }
   :foreach x in=$dev do={ :put ("Abweichung: " . $x) }
@@ -296,7 +297,8 @@
     :put "keine Funkdaten: APs melden ihre Kanäle mit jedem Agent-Lauf (Status-Feld radios)"
     :return $warn
   }
-  :put ([$cfmPad "AP" 10] . [$cfmPad "RADIO" 10] . [$cfmPad "KANAL" 22] . [$cfmPad "dBm" 10] . "SWITCH")
+  :global cfmHead
+  :put [$cfmHead ({({"AP";10});({"Radio";10});({"Kanal";22});({"dBm";10});({"Switch";0})}) color=$color]
   :global cfmPutLines; $cfmPutLines $rows
   :if ([:len $live] > 0) do={ :put "* = live vom CAPsMAN (monitor), sonst Stand des letzten Agent-Laufs; dBm = am Anschluss + Antennengewinn = EIRP" }
   :foreach x in=$warn do={ :put ("Warnung: " . $x) }
@@ -513,7 +515,7 @@
   }
   # Filtern und ausgeben
   :local res ({})
-  :if ($say) do={ :put ([$cfmPad "MAC" 18] . [$cfmPad "IP" 16] . [$cfmPad "Name" 21] . [$cfmPad "Ort" 27] . [$cfmPad "VLAN" 5] . "Info") }
+  :if ($say) do={ :global cfmHead; :put [$cfmHead ({({"MAC";18});({"IP";16});({"Name";21});({"Ort";27});({"VLAN";5});({"Info";0})}) color=$color] }
   :foreach k,r in=$rec do={
     :local w ($r->"w"); :local hw ([:len $w] > 0)
     # bester Ort: Port mit den wenigsten MACs, sonst der Uplink mit den wenigsten

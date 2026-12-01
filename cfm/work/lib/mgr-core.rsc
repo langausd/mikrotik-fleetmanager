@@ -35,7 +35,7 @@
 #                                      und/oder andere Rollen, z.B. das Zielbild eines Umbaus
 #   $cfmPromote [ring=1|2]             Version des vorigen Rings freigeben
 #   $cfmRollback ver=<N> [all=yes]     alten Stand als neue Version freigeben
-#   $cfmStatus                         Flottenübersicht
+#   $cfmStatus [color=no]              Flottenübersicht (Kopfzeile fett; color=no ohne ANSI-Escapes, DU1.6)
 #   $cfmEnroll name=<n> ip=<ip> [role=<r>] [ring=<0-2>] [rekey=yes]
 #                                      Gerät aufnehmen / Ersatzgerät übernehmen
 #   $cfmPush [host=<n>|ring=<r>] [force=yes]   sofortigen Pull auslösen (nur aufgenommene Geräte)
@@ -126,6 +126,29 @@
   :local s ([:tostr $1] . " ")
   :while ([:len $s] < $2) do={ :set s ($s . " ") }
   :return $s
+}
+# Kopfzeile einer Tabelle (TODO 105): $cfmHead ({({"Gerät";12});({"Name";28});({"Fehler";0})}) [color=no]
+# Spalten {Text;Breite} in Zeichen (Umlaute zählen als eins, Breite 0 = letzte Spalte ohne Auffüllen), fett per ANSI
+# wie die Tabellen von RouterOS. color=no ohne Escapes - für Aufrufer ohne Terminal (cfm-Editor, Skripte, Logs).
+:global cfmHead do={
+  :local o ""
+  :foreach c in=$1 do={
+    :local t [:tostr ($c->0)]
+    :local w [:tonum ($c->1)]
+    :local n [:len $t]
+    :for i from=0 to=([:len $t] - 2) do={
+      :local u [:pick $t $i ($i + 2)]
+      :if ($u = "ä" or $u = "ö" or $u = "ü" or $u = "Ä" or $u = "Ö" or $u = "Ü" or $u = "ß") do={ :set n ($n - 1) }
+    }
+    :if ($w > 0) do={
+      :set t ($t . " ")
+      :set n ($n + 1)
+      :while ($n < $w) do={ :set t ($t . " "); :set n ($n + 1) }
+    }
+    :set o ($o . $t)
+  }
+  :if ([:tostr $color] = "no") do={ :return $o }
+  :return ("\1B[1m" . $o . "\1B[0m")
 }
 # mehrzeiligen Text zeilenweise ausgeben: Ein :put mit "\n" im Text bricht im SSH-Terminal nur mit
 # Linefeed um (ohne Wagenrücklauf), die Folgezeilen stehen dann treppenförmig versetzt
@@ -674,7 +697,8 @@
   :local nw 10
   :foreach n,x in=$inv do={ :if ([:len $n] >= $nw) do={ :set nw ([:len $n] + 1) } }
   :local bw ({})
-  :put ([$cfmPad "NAME" $nw] . [$cfmPad "RING" 5] . [$cfmPad "SOLL" 6] . [$cfmPad "IST" 6] . [$cfmPad "ERGEBNIS" 26] . [$cfmPad "SV" 4] . [$cfmPad "ROUTEROS" 16] . "ZULETZT")
+  :global cfmHead
+  :put [$cfmHead ({({"Name";$nw});({"Ring";5});({"Soll";6});({"Ist";6});({"Ergebnis";26});({"SV";4});({"RouterOS";16});({"Zuletzt";0})}) color=$color]
   :foreach name,d in=$inv do={
     :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
     :local ros [:tostr ($s->"ros")]

@@ -2227,6 +2227,26 @@ Skript läuft, 0 CAPs). Hardware 2026-11-29: vier CAPs nacheinander (~30 s Absta
 
 **Begründung:** Ohne CORS spricht ein Lesezeichen nur das Gerät an, dessen WebFig offen ist; auf einem anderen Gerät nennt der Reiter Suche die Manager-Adresse aus `state.json` des Agents, der Reiter WLAN auf einem Gerät, das nicht CAPsMAN ist, den CAPsMAN aus dem Manifest (`cm`), beide mit Link zu dessen WebFig; ein Manager, der nicht CAPsMAN ist, startet im Reiter Suche.
 
+#### <a id="du1.6"></a>DU1.6 · Tabellenköpfe fett, in normaler Schreibweise
+
+*2026-12-01 · Nutzer (TODO 105)*
+
+**Frage:** Die Spaltenköpfe der Manager-Tabellen standen in Großbuchstaben (`NAME RING SOLL …`, `GERAET`) und lasen
+sich schlecht. RouterOS setzt seine Tabellenköpfe fett. Dieselben Ausgaben landen aber auch im cfm-Editor, in Logs
+und in Skripten, und ein Skript erkennt kein Terminal.
+
+**Entscheidung:** Die Funktion `$cfmHead` baut alle Kopfzeilen (`$cfmStatus`, `$cfmChannels`, `$cfmLinks`,
+`$cfmFind`, `$cfmTlsStatus`): normale Schreibweise mit Umlauten („Gerät“, „Kanal“), fett per ANSI (`\1B[1m` …
+`\1B[0m`). Die Spaltenbreite zählt Zeichen, ein Umlaut zählt als eins. Standard ist fett. `color=no` lässt die
+Escapes weg. Der cfm-Editor ruft „Status“ und „Kanäle“ mit `color=no` auf, `$cfmFind` aus dem cfm-Monitor gibt mit
+`quiet=yes` keine Kopfzeile aus. Einheiten in normaler Schreibweise (`dBm`).
+
+**Verworfen:** Escapes im Editor herausfiltern (Nutzer: Editor ruft mit `color=no` auf) · ein globaler Schalter
+`$cfmColor` · fett nur auf Wunsch · Großbuchstaben behalten.
+
+**Begründung:** Am Terminal (SSH, Winbox) sieht die Tabelle aus wie die von RouterOS. Wer die Ausgabe weiterverarbeitet,
+sagt das beim Aufruf. Die cfm-eigenen Aufrufer ohne Terminal sind wenige und bekannt. Labor: `e2e.sh` Schritt 3.
+
 #### <a id="du1.5"></a>DU1.5 · `$cfmStatus` holt veraltete Stände frisch ab
 
 *2026-10-20 · alt D89*
@@ -3238,7 +3258,8 @@ umgesetzt und auf Hardware geprüft, die übrigen in der Nachtschicht zum 30.11.
 
 ### Nachtschicht: Kanal-Scan mit DFS, Tabellenköpfe, TLS-Meldung, NetBox (2026-12-01/02)
 
-Entscheidungen: DW3.9.3 (Scan wartet die CAC ab, Messpunkt ohne Netze, Pool mit 52–64).
+Entscheidungen: DW3.9.3 (Scan wartet die CAC ab, Messpunkt ohne Netze, Pool mit 52–64), DU1.6 (Tabellenköpfe fett,
+in normaler Schreibweise).
 
 Anlass: Hardware-Lauf am ersten Standort am 1.12. (TODO 104, 105) und offene Reste von TODO 25, 55 und 102. Der Nutzer
 wählte die Punkte und entschied sie in drei Fragerunden; Umsetzung und Labortests in der Nacht unbeaufsichtigt.

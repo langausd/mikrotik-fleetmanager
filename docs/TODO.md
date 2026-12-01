@@ -33,7 +33,7 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Neu 2026-12-01 (Nutzer): 106 – erstes Release des Frameworks, geplant fürs Wochenende 5./6.12.**
 * **Neu 2026-12-01 (Hardware, erster Standort, 7.25.2):** 104 (`$cfmWifiScan` wartet die CAC nicht ab; *umgesetzt
   1./2.12., DW3.9.3*) und 105
-  (Tabellenköpfe: fett, Einheiten); 95 auf Hardware bestanden, 96 für 5 GHz bestanden (6 GHz offen); MLO-Schutz ohne
+  (Tabellenköpfe: fett, Einheiten; *erledigt 1./2.12., DU1.6*); 95 auf Hardware bestanden, 96 für 5 GHz bestanden (6 GHz offen); MLO-Schutz ohne
   MLO und das Gast-Limit je Client bestanden (TESTSTAND). Der erste Standort braucht für 103 keinen Umstieg.
 * **2026-11-30 (Tag):** `$cfmPlan` von `mgr-check.rsc` nach `mgr-show.rsc` (73), die Übergangsprüfungen zu
   `authorized_keys` (DS3.3) und `skipDfs` (DW3.10) entfernt; Labor `e2e.sh` 608/608 mit 7.25.1 und 7.25.2.
@@ -142,7 +142,7 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
 * **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 37, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
-  79–81, 102–106.
+  79–81, 102–104, 106.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
 
@@ -527,12 +527,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     Vorschlag: Ein Messpunkt ohne fremde Netze sieht frei aus („breit“ legte den CAPsMAN auf 5180, wo die APs fremde
     Netze hören). Außerdem: Der Pool der Vorlage lässt 5260–5320 (DFS, 23 dBm) aus (DW3.6 ohne Grund) – mit vier APs,
     die sich hören, fehlt dadurch ein 80-MHz-Block; `all=yes` nahm ihn dazu. Pool der Vorlage ergänzen?
-105. **Tabellenköpfe der Manager-Befehle** (Nutzer, 2026-12-01): Großgeschriebene Spaltenköpfe lesen sich schlecht;
-    fett wie in RouterOS wäre schöner. `:put` gibt ANSI-Escapes aus (`\1B[1m` … `\1B[0m`), SSH- und
-    Winbox-Terminal zeigen sie an; dieselben Ausgaben landen aber im cfm-Editor (Status, Kanäle, WLAN-Scan), in
-    `$cfmExec`-Antworten und Logs, und ein Skript erkennt kein Terminal. Daher: eine Funktion für Kopfzeilen, der
-    Editor filtert Escapes heraus, ggf. abschaltbar. Einheiten richtig schreiben (*2026-12-01 erledigt:* `$cfmChannels`
-    Spalte `dBm` statt `DBM`).
 106. **Erstes Release des Frameworks** (Nutzer, 2026-12-01; *geplant fürs Wochenende 5./6.12.2026*): Vorschlag der
     Nachtschicht vom 1./2.12. als Grundlage – Versionsschema und Tag, Release-Notes aus ERLEDIGT/DECISIONS,
     Voraussetzungen (RouterOS-Version, Labor grün, Hardware-Stand aus TESTSTAND), Prüfung auf Standortdaten

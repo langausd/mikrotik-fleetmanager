@@ -73,7 +73,9 @@
 # Eigene Radios des CAPsMAN-Geräts: Hostfile capsmanRadios="yes" (DW1.7)
 # 5 GHz (TODO 87, Befund 2026-11-16): In DE gelten auf 5150-5350 und 5470-5725 bis 23 bzw. 30 dBm EIRP, auf
 #            5745-5825 nur 14 dBm (SRD-Band) - aus einem gemischten Pool wählte RouterOS den oberen Bereich, 9 dB
-#            weniger. Die Vorlage nimmt die zwei 80-MHz-Blöcke 5180-5240 (36-48) und DFS 5500-5560 (100-112). Nicht im
+#            weniger. Die Vorlage nimmt drei 80-MHz-Blöcke: 5180-5240 (36-48), DFS 5260-5320 (52-64, 23 dBm wie 36-48;
+#            seit 2026-12-01, TODO 104 - mit vier APs, die sich hören, fehlte sonst ein Block) und DFS 5500-5560
+#            (100-112, 30 dBm). Nicht im
 #            Pool (DW3.8, 2026-11-17): 5580 (Block 116-128 enthält Wetterradar, 10 min CAC, je AP über dfs) und 5660-5700 (80 MHz auf
 #            132-144 = 5650-5730, über dem Ende des Bands 5470-5725) - je AP mit Breite nutzbar, z.B. "5660/40".
 #            Preis von DFS: Nach jedem Start eines Radios auf einem DFS-Kanal ist 5 GHz mindestens 60 s still
@@ -91,7 +93,7 @@
   };
   "channels"={
     "2"={"band"="2ghz-ax";"freq"="2412,2437,2462";"width"="20mhz"};
-    "5"={"band"="5ghz-ax";"freq"="5180,5200,5220,5240,5500,5520,5540,5560";"width"="20/40/80mhz";"dfs"="1min-cac"}
+    "5"={"band"="5ghz-ax";"freq"="5180,5200,5220,5240,5260,5280,5300,5320,5500,5520,5540,5560";"width"="20/40/80mhz";"dfs"="1min-cac"}
   };
   "reselect"="03:00";
   "ppsk"={};

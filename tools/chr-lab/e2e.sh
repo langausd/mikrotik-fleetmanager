@@ -599,25 +599,29 @@ echo "$out" | grep -q "^Aktuell: *Kosten 200 apA=5180/80 apB=5200/80 apC=5500/80
 # Kanal vor dem Scan (pre=, TODO 95) geht vor monitor-Werte der Messung; apC mit Zusatz /D bleibt 80 MHz breit
 o95=$(mgr ':global cfmJson; :global cfmScanPlan; :global cfmInvLoad; :local sc [$cfmJson "cfm/state/wifiscan.json"]; $cfmScanPlan sc=$sc nb=({}) aps=({"apA";"apB";"apC"}) bd="5" inv=[$cfmInvLoad] pre=({"apA-5g"="5240/ax/eeeC/D";"apC-5g"="5500/ax/Ceee/D"})')
 echo "$o95" | grep -q "^Aktuell: .*apA=5240/80 apB=5200/80 apC=5500/80" && ok "WLAN-Scan 5 GHz: aktueller Kanal aus der Lesung vor dem Scan (pre=), /D zählt nicht zur Breite" || { bad "cfmScanPlan pre="; echo "$o95" | grep -i "aktuell\|error"; }
-echo "$l" | grep -q "Kosten 60 " && echo "$l" | grep -q "apC=55[0-6]0/80" && echo "$l" | grep -Eq "apA=5[12][0-9]0/40" && echo "$l" | grep -Eq "apB=5[12][0-9]0/40" && ok "WLAN-Scan 5 GHz breit: apC 80 MHz auf 100-112, apA/apB je 40 MHz auf 36-48" || { bad "WLAN-Scan 5 GHz breit"; echo "$out" | tail -9; }
+# Pool der Vorlage mit drei 80-MHz-Blöcken (36-48, 52-64, 100-112; TODO 104): jeder AP bekommt einen eigenen
+echo "$l" | grep -q "Kosten 40 " && echo "$l" | grep -q "apC=55[0-6]0/80" && echo "$l" | grep -Eq "apA=5[123][0-9]0/80" && echo "$l" | grep -Eq "apB=5[123][0-9]0/80" && ok "WLAN-Scan 5 GHz breit: apC 80 MHz auf 100-112, apA/apB je 80 MHz auf 36-48 bzw. 52-64" || { bad "WLAN-Scan 5 GHz breit"; echo "$out" | tail -9; }
 ba=$(echo "$l" | grep -o "apA=5[0-9]*" | cut -d= -f2); bb=$(echo "$l" | grep -o "apB=5[0-9]*" | cut -d= -f2)
-[ -n "$ba" ] && [ -n "$bb" ] && [ $(( (ba - 5180) / 40 )) != $(( (bb - 5180) / 40 )) ] && ok "WLAN-Scan 5 GHz breit: apA und apB in getrennten 40-MHz-Blöcken" || bad "apA/apB überlappen ($ba/$bb)"
-echo "$out" | grep -q "^Vorschlag robust Kosten 20 " && echo "$out" | grep -A2 "^Vorschlag breit" | grep -q 'wifi.rsc: "radios"={"apA"={"5"="5[12][0-9]0/40"};"apB"' && ok "WLAN-Scan 5 GHz: Plan robust und Zeile radios mit Breite" || { bad "WLAN-Scan 5 GHz robust/radios"; echo "$out" | tail -9; }
+[ -n "$ba" ] && [ -n "$bb" ] && [ $(( (ba - 5180) / 80 )) != $(( (bb - 5180) / 80 )) ] && ok "WLAN-Scan 5 GHz breit: apA und apB in getrennten 80-MHz-Blöcken" || bad "apA/apB überlappen ($ba/$bb)"
+echo "$out" | grep -q "^Vorschlag robust Kosten 20 " && echo "$out" | grep -A2 "^Vorschlag breit" | grep -Eq 'wifi.rsc: "radios"=\{"apA"=\{"5"="5[123][0-9]0/(40|80)"\};"apB"' && ok "WLAN-Scan 5 GHz: Plan robust und Zeile radios mit Breite" || { bad "WLAN-Scan 5 GHz robust/radios"; echo "$out" | tail -9; }
 # Liste je AP ersetzt den Pool (5640 Wetterradar fällt bei dfs 1min-cac weg, 5660/80 reicht über 5725),
 # Band aus, Pins anderer Bänder bleiben in der Zeile; all=yes nimmt alle EU-Kanäle dazu
 mgr ':global e2eW [/file/get [/file/find name="cfm/work/wifi.rsc"] contents]; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eW . ":set (\$cfmWifi->\"radios\") {\"apB\"={\"5\"=\"5640,5660,5680\";\"2\"=\"2437\"};\"apX\"={\"5\"=\"off\"}}\n")' >/dev/null
 out=$(mgr '$cfmWifiScan data=yes')
-echo "$out" | grep -q "^Kandidaten (Kanal/Breite) je AP: apA 24 apB 4 apC 24 " && echo "$out" | grep -q "^Vorschlag breit  Kosten 60  apA=5[12][0-9]0/80 apB=56[68]0/40 apC=55[0-6]0/80" && ok "WLAN-Scan 5 GHz: Liste je AP, kein Block über 5725 MHz, kein Wetterradar" || { bad "WLAN-Scan 5 GHz Liste je AP"; echo "$out" | tail -9; }
+echo "$out" | grep -q "^Kandidaten (Kanal/Breite) je AP: apA 36 apB 4 apC 36 " && echo "$out" | grep -q "^Vorschlag breit  Kosten 60  apA=5[12][0-9]0/80 apB=56[68]0/40 apC=55[0-6]0/80" && ok "WLAN-Scan 5 GHz: Liste je AP, kein Block über 5725 MHz, kein Wetterradar" || { bad "WLAN-Scan 5 GHz Liste je AP"; echo "$out" | tail -9; }
 echo "$out" | grep -q "^Aktuell: apA=5180/80 apB=5200/80 (kein Kandidat) apC=5500/80" && echo "$out" | grep -A2 "^Vorschlag breit" | grep -q '"apB"={"2"="2437";"5"="56[68]0/40"};"apC"={"5"="55[0-6]0/80"};"apX"={"5"="off"}}' && ok "WLAN-Scan 5 GHz: aktueller Kanal außerhalb der Liste, Zeile radios behält 2,4-GHz-Pin und Band aus" || { bad "Aktuell/Zeile radios"; echo "$out" | grep "wifi.rsc\|Aktuell"; }
 mgr '$cfmWifiScan data=yes all=yes' | grep -q "^Kandidaten (Kanal/Breite) je AP: apA 42 apB 4 apC 42 " && ok "WLAN-Scan 5 GHz all=yes: alle EU-Kanäle" || bad "WLAN-Scan all=yes"
 # dfs je AP (TODO 92): apB darf Wetterradar -> 5640 mit 20, 40 und 80 MHz kommen dazu (4 -> 7), Zeile nennt die Abweichung
 mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eW . ":set (\$cfmWifi->\"radios\") {\"apB\"={\"5\"=\"5640,5660,5680\"}}\n:set (\$cfmWifi->\"dfs\") {\"apB\"=\"10min-cac\"}\n")' >/dev/null
-mgr '$cfmWifiScan data=yes' | grep -q "^Kandidaten (Kanal/Breite) je AP: apA 24 apB 7 apC 24 .*, dfs 1min-cac, apB 10min-cac$" && ok "WLAN-Scan 5 GHz: dfs je AP erlaubt Wetterradar nur für apB" || { bad "WLAN-Scan dfs je AP"; mgr '$cfmWifiScan data=yes' | grep "^Kandidaten"; }
+mgr '$cfmWifiScan data=yes' | grep -q "^Kandidaten (Kanal/Breite) je AP: apA 36 apB 7 apC 36 .*, dfs 1min-cac, apB 10min-cac$" && ok "WLAN-Scan 5 GHz: dfs je AP erlaubt Wetterradar nur für apB" || { bad "WLAN-Scan dfs je AP"; mgr '$cfmWifiScan data=yes' | grep "^Kandidaten"; }
 mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=$e2eW' >/dev/null
-# schwach gehörte eigene APs (-88 dBm): breit nimmt die Überlappung für 80 MHz in Kauf, robust nicht
+# schwach gehörte eigene APs (-88 dBm): breit nimmt die Überlappung für 80 MHz in Kauf, robust nicht - mit dem
+# früheren Pool (zwei 80-MHz-Blöcke für drei APs; die Vorlage hat seit TODO 104 drei)
+mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eW . ":set (\$cfmWifi->\"channels\"->\"5\"->\"freq\") \"5180,5200,5220,5240,5500,5520,5540,5560\"\n")' >/dev/null
 mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"5\",\"t\":\"e2e\",\"own\":{\"m00:00:00:00:0A:01\":\"apA\",\"m00:00:00:00:0B:01\":\"apB\",\"m00:00:00:00:0C:01\":\"apC\"},\"pw\":{\"apA\":{\"f\":5180,\"tx\":20},\"apB\":{\"f\":5180,\"tx\":20},\"apC\":{\"f\":5180,\"tx\":20}},\"aps\":{\"apA\":[[\"m00:00:00:00:0B:01\",\"E\",5200,-88],[\"m00:00:00:00:0C:01\",\"E\",5500,-88]],\"apB\":[[\"m00:00:00:00:0A:01\",\"E\",5180,-88],[\"m00:00:00:00:0C:01\",\"E\",5500,-88]],\"apC\":[[\"m00:00:00:00:0A:01\",\"E\",5180,-88],[\"m00:00:00:00:0B:01\",\"E\",5200,-88]]}}")' | grep -i "error"
 out=$(mgr '$cfmWifiScan data=yes')
 echo "$out" | grep -q "^Vorschlag breit  Kosten 48 " && echo "$out" | grep -q "Anteile: fremde Netze 0, eigene APs 28, DFS 20" && echo "$out" | grep -q "^Vorschlag robust Kosten 0 " && ok "WLAN-Scan 5 GHz: breit mit, robust ohne Überlappung eigener APs" || { bad "breit/robust"; echo "$out" | tail -7; }
+mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=$e2eW' >/dev/null
 # Leistung als EIRP (TODO 96): tx am Anschluss + Antennengewinn g. apA 17+6 = 23 = Grenze -> Reserve bis 30 nur
 # angenommen (1 je dB: 7 < DFS 20, apA bleibt auf 36-48); apB 15+0 und apC 17 ohne g bleiben Grenze des Radios. Ohne
 # Netze auf 5 GHz trotzdem ein Vorschlag (freies Spektrum)
@@ -632,6 +636,16 @@ ka=$(echo "$out" | grep "^Aktuell:" | grep -o "Kosten [0-9]*" | tr -dc 0-9); kb=
 [ -n "$ka" ] && [ -n "$kb" ] && [ "$kb" -le "$ka" ] && ok "WLAN-Scan 5 GHz: fünf APs, breit ($kb) nicht schlechter als der laufende Plan ($ka)" || { bad "Suche schlechter als Aktuell ($kb > $ka)"; echo "$out" | tail -8; }
 echo "$out" | grep -A1 "^Vorschlag robust" | grep -q "Anteile: fremde Netze [0-9]*, eigene APs 0," && ! echo "$out" | grep "^Vorschlag robust" | grep -q "ohne Überlappung" && ok "WLAN-Scan 5 GHz robust: fünf APs ohne Überlappung eigener APs" || { bad "robust fünf APs"; echo "$out" | grep -A1 "^Vorschlag robust"; }
 nd=$(echo "$out" | grep "^Vorschlag" | grep -o "=55[0-9]0/" | wc -l); [ "$nd" -le 6 ] && ok "WLAN-Scan 5 GHz: nicht alle APs auf DFS ($nd von 10 Pins in breit/robust)" || { bad "zu viel DFS ($nd)"; echo "$out" | grep "^Vorschlag"; }
+# DFS beim Scan (TODO 104, DW3.9.3): Klasse je Kanal (0 ohne, 1 DFS, 2 Wetterradar), Reihenfolge ohne DFS zuerst;
+# ein Radio ohne Interface (CHR) wartet nicht; ein Messpunkt mit 0 Netzen rechnet mit den fremden Netzen seiner Nachbarn
+out=$(mgr ':global cfmScanDfs; :local o ""; :foreach c in={"5180/ax/Ceee";"5500/ax/Ceee/D";"5620/ax/Ce";"5660/ax/Ce";"5240/ax/eeeC";"5260/ax";"5975/ax";"2412/ax"} do={ :set o ($o . [$cfmScanDfs $c]) }; :put ("DFS=" . $o)')
+echo "$out" | grep -q "DFS=01210100" && ok "WLAN-Scan: DFS-Klasse je Kanal (5500 DFS, 5620/40 Wetterradar, 5240/80 ohne, TODO 104)" || { bad "cfmScanDfs"; echo "$out"; }
+out=$(mgr ':global cfmScanWait; :put ("W=" . [$cfmScanWait ips=({"127.0.0.1"}) n="apQ-5g" bd="5" max=90 first=0 ap="apQ"])')
+echo "$out" | grep -q "W=0" && ok "WLAN-Scan: kein Radio unter dem Namen - kein Warten auf die CAC" || { bad "cfmScanWait ohne Interface"; echo "$out"; }
+mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"5\",\"t\":\"e2e\",\"own\":{\"m00:00:00:00:0A:01\":\"apA\",\"m00:00:00:00:0B:01\":\"apB\",\"m00:00:00:00:0C:01\":\"apC\"},\"pw\":{},\"aps\":{\"apA\":[],\"apB\":[[\"m00:00:00:00:0A:01\",\"E\",5500,-60],[\"mAA:00:00:00:00:01\",\"X\",5180,-50],[\"mAA:00:00:00:00:02\",\"Z\",5180,-70]],\"apC\":[[\"mAA:00:00:00:00:03\",\"Y\",5500,-50],[\"mAA:00:00:00:00:02\",\"Z\",5180,-60]]}}")' | grep -i "error"
+out=$(mgr '$cfmWifiScan data=yes')
+echo "$out" | grep -q "^Hinweis: apA hat beim Scan 0 Netze gemeldet .* mit 2 fremden Netzen der Nachbarn gerechnet (apB)$" && echo "$out" | grep -q "^apA  *fremd (MHz:Anzahl/stärkstes dBm): 5180:2/-50$" && ok "WLAN-Scan: Messpunkt ohne Netze rechnet mit den fremden Netzen des Nachbarn, der ihn hört (TODO 104)" || { bad "Messpunkt ohne Netze"; echo "$out" | head -5; }
+mgr ':global cfmJson; :local s [$cfmJson "cfm/state/wifiscan.json"]; :put ("N=" . [:len ($s->"aps"->"apA")])' | grep -q "N=0" && ok "WLAN-Scan: Messdatei bleibt wie gemessen (apA ohne Netze)" || bad "Messdatei verändert"
 # 6 GHz (PSC, kein DFS): ohne channels 6 kein Vorschlag; mit Pool 5975,6055,6135 zwei 160-MHz-Blöcke für zwei APs,
 # apB meidet das fremde Netz auf 6135
 mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"6\",\"t\":\"e2e\",\"own\":{\"m00:00:00:00:0A:02\":\"apA\",\"m00:00:00:00:0B:02\":\"apB\"},\"aps\":{\"apA\":[[\"m00:00:00:00:0B:02\",\"E\",6135,-55]],\"apB\":[[\"m00:00:00:00:0A:02\",\"E\",5975,-55],[\"m00:00:00:00:00:98\",\"N\",6135,-70,6105,6185]]}}")' | grep -i "error"

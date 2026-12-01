@@ -1886,7 +1886,8 @@ Kanal-Pools zentral in `wifi.rsc`, optionales Pinning pro AP ebenfalls in `wifi.
 
 *2026-11-16 · Nutzer (TODO 87)*
 
-**Status:** `skipDfs` heißt seit DW3.10 `dfs` (`"1min-cac"` statt `skipDfs="10min-cac"`).
+**Status:** `skipDfs` heißt seit DW3.10 `dfs` (`"1min-cac"` statt `skipDfs="10min-cac"`). Seit DW3.9.3 (2026-12-01)
+enthält der Pool auch 5260–5320 (52–64): drei 80-MHz-Blöcke statt zwei.
 
 **Frage:** Welcher 5-GHz-Pool steht in der Vorlage `wifi.rsc`?
 
@@ -1953,8 +1954,8 @@ Abdeckung ein Vorteil.
 
 *2026-11-17/18 · Nutzer (TODO 93; Anlass: Kanalplanung an einem Standort mit drei APs, die sich hören)*
 
-**Status:** korrigiert durch DW3.9.1 (Kanal vor dem Scan) und DW3.9.2 (Leistung als EIRP, Suche ab dem laufenden Plan,
-freies Spektrum); `skipDfs` heißt seit DW3.10 `dfs` und gilt je AP.
+**Status:** korrigiert durch DW3.9.1 (Kanal vor dem Scan), DW3.9.2 (Leistung als EIRP, Suche ab dem laufenden Plan,
+freies Spektrum) und DW3.9.3 (CAC abwarten, Messpunkt ohne Netze); `skipDfs` heißt seit DW3.10 `dfs` und gilt je AP.
 
 **Frage:** `$cfmWifiScan` schlug nur für 2,4 GHz vor. Bei 5/6 GHz entscheiden Primärkanal **und** Breite, ob sich
 Blöcke überlappen; dazu kommen DFS (CAC im lokalen Fallback), unterschiedliche EIRP-Grenzen je Teilband und fremde
@@ -2038,6 +2039,38 @@ anderem Primärkanal; die Kombinationen sahen je AP nur einen Block, die Runden 
 Mit dem laufenden Plan als Start ist kein Vorschlag schlechter als er. Am Standort gewählt (Nutzer): ein Rand-AP von
 5745 (14 dBm EIRP) auf 5500/80 DFS (30 dBm) – beim Rundgang hielt 5 GHz bis an die Grundstücksgrenze, die übrigen
 Pins blieben.
+
+##### <a id="dw3.9.3"></a>DW3.9.3 · Scan: CAC eines DFS-Radios abwarten, Messpunkt ohne Netze, Pool mit 52–64
+
+*2026-12-01 · Hardware am ersten Standort (vier Radios, 7.25.2, TODO 104), Nutzer*
+
+**Frage:** `$cfmWifiScan band=5` fragte die APs direkt nacheinander ab. Ein Radio auf einem DFS-Kanal startet nach
+seinem Scan neu und schweigt mindestens 60 s (CAC, auf Wetterradar 10 min). Die danach scannenden APs hörten es nicht:
+Nach dem ersten AP (5660) fehlte er in allen späteren Messungen. Das eigene Radio des CAPsMAN (5500, DFS) meldete
+**0 Netze**, auch keine fremden, und sah deshalb im Vorschlag frei aus („breit“ legte es auf 5180, wo die APs fremde
+Netze hören). Dazu ließ der Pool der Vorlage 5260–5320 aus. Mit vier APs, die sich hören, fehlte dadurch ein
+80-MHz-Block.
+
+**Entscheidung:** (1) **Reihenfolge:** Auf 5 GHz scannen erst die Radios ohne DFS, dann DFS, zuletzt Wetterradar.
+Den Kanal liest der Scan vorher vom CAPsMAN (`monitor`), bei Radios ohne CAPsMAN am AP. (2) **CAC abwarten:**
+Nach dem Scan eines Radios auf DFS wartet der Scan, bis `monitor` wieder `tx-power` zeigt, wenn danach noch ein AP
+scannt: höchstens 90 s, auf Wetterradar höchstens 11 min. Er fragt alle 5 s, die erste Abfrage kommt nach 5 s, und
+alle 60 s gibt er eine Zeile aus. Steckt ein DFS-Radio vor seinem Scan noch in der CAC, wartet der Scan auch dort.
+Bleibt es stumm, sagt der Scan das und macht weiter. Ein Radio, das unter dem Namen nicht zu finden ist, wartet nicht.
+(3) **Messpunkt ohne Netze:** Hören andere APs fremde Netze, rechnet ein AP mit 0 Netzen in der Auswertung mit den
+fremden Netzen seiner Nachbarn: der APs, die ihn hören. Gibt es keine, nimmt er die aller übrigen APs, je BSSID das
+stärkste Signal. Ein Hinweis nennt das. Die Messdatei bleibt, wie gemessen. (4) **Pool der Vorlage** um 5260–5320
+(52–64, DFS, 23 dBm) ergänzt, also drei 80-MHz-Blöcke. Die beiden Site-Overlays sind vorbereitet, ohne Release.
+(5) Der Vorschlag für 5/6 GHz liegt jetzt mit den DFS-Helfern in `lib/mgr-scan5.rsc`, denn `mgr-scan.rsc` wäre
+über 50 KB gewachsen (DM1.1).
+
+**Verworfen:** Den Messpunkt ohne Netze im Vorschlag auslassen (Nutzer: Warnen und Nachbarwerte) · nur warnen · fest
+90 s auch für Wetterradar (dann fehlt der AP in den späteren Messungen) · eine einstellbare Wartezeit.
+
+**Begründung:** Ein Messpunkt in der CAC hört nichts, und „nichts gehört“ ist für den Vorschlag die beste Nachricht.
+Die Nachbarn liegen räumlich nah, ihre fremden Netze sind die beste Schätzung. Ob ein eigenes Radio auf DFS auch
+außerhalb der CAC beim Scan nichts liefert, klärt der nächste Hardware-Lauf: Mit dem Abwarten vor dem Scan ist die
+CAC als Ursache ausgeschlossen.
 
 #### <a id="dw3.10"></a>DW3.10 · DFS als höchste erlaubte Wartezeit, je AP
 
@@ -3202,3 +3235,10 @@ Anlass: Vorbereitung und Ablauf des MLO-Tests am zweiten Standort (2026-11-29): 
 nicht, die hAP be³ sendeten nur ax, und mit MLO blieben die eigenen Radios des CAPsMAN aus (TODO 48). Dazu die offenen
 Reste von TODO 55, 102 und 103. Der Nutzer entschied in Fragerunden am 29.11.; DW4.3.1 und DW3.11 am selben Tag
 umgesetzt und auf Hardware geprüft, die übrigen in der Nachtschicht zum 30.11. unbeaufsichtigt.
+
+### Nachtschicht: Kanal-Scan mit DFS, Tabellenköpfe, TLS-Meldung, NetBox (2026-12-01/02)
+
+Entscheidungen: DW3.9.3 (Scan wartet die CAC ab, Messpunkt ohne Netze, Pool mit 52–64).
+
+Anlass: Hardware-Lauf am ersten Standort am 1.12. (TODO 104, 105) und offene Reste von TODO 25, 55 und 102. Der Nutzer
+wählte die Punkte und entschied sie in drei Fragerunden; Umsetzung und Labortests in der Nacht unbeaufsichtigt.

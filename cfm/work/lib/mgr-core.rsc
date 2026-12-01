@@ -12,7 +12,8 @@
 #   mgr-onboard  Onboarding per Push in die Werks-Config
 #   mgr-ros      RouterOS-Pakete und -Updates ($cfmUpgrade)
 #   mgr-net      Verkabelung per LLDP ($cfmLinks, Netzplan), WLAN-Kanäle ($cfmChannels), Gerätesuche
-#   mgr-scan     Kanal-Scan der APs mit Pin-Vorschlag ($cfmWifiScan; 5/6 GHz mit Breite)
+#   mgr-scan     Kanal-Scan der APs mit Pin-Vorschlag ($cfmWifiScan; 2,4 GHz)
+#   mgr-scan5    Vorschlag 5/6 GHz mit Breite ($cfmScanPlan), DFS beim Scan (CAC abwarten, TODO 104)
 #   mgr-sniff    Mitschnitt einzelner Geräte auf einem Router, Abholung im Tick ($cfmSniff, DU2.3)
 #   mgr-auto     Automatik (Scheduler cfm-mgr-tick), Spiegel des Backups, Beförderung
 #   mgr-notify   Benachrichtigungen per HTTP-POST bei Zustandswechseln (DU4.1)

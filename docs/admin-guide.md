@@ -343,8 +343,8 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
 * **5-GHz-Pool bewusst wählen** (TODO 87): Mit `country=Germany` sendet ein Radio auf 5745–5825 MHz nur mit
   14 dBm, auf 5180–5240 mit 23 dBm und im DFS-Bereich 5470–5725 bis 30 dBm EIRP (Pegelmessung 2026-11-16: −70 → −51 dBm
   am Nachbar-AP nach dem Wechsel von 5745 auf DFS). Aus einem gemischten Pool nahm RouterOS zweimal den oberen Bereich.
-  Die Vorlage nimmt deshalb 5180–5240 und DFS 5500–5580/5660–5700 (`dfs="1min-cac"` spart das Wetterradar
-  aus). **DFS kostet:** Nach jedem Start eines Radios auf einem DFS-Kanal ist 5 GHz mindestens 60 s still (CAC), bei
+  Die Vorlage nimmt deshalb drei 80-MHz-Blöcke: 5180–5240, DFS 5260–5320 (23 dBm, seit 2026-12-01, DW3.9.3) und
+  DFS 5500–5560 (30 dBm). `dfs="1min-cac"` spart das Wetterradar aus. **DFS kostet:** Nach jedem Start eines Radios auf einem DFS-Kanal ist 5 GHz mindestens 60 s still (CAC), bei
   Radar wechselt der Kanal – das gilt auch im lokalen Fallback eines AP. Die Variante ohne DFS steht auskommentiert in
   der Vorlage (keine CAC, aber nur ein 80-MHz-Block, alle APs im selben Kanal). `$cfmCheck` weist auf DFS-Kanäle in
   Pool oder Pins hin. 5745–5825 nur, wo die Reichweite reicht oder ein AP bewusst leise senden soll.
@@ -2133,7 +2133,7 @@ Hinweise: Ein `*.domain`-Eintrag gilt für alle Listen-Nutzer derselben Domain; 
 Adlisten vorbei (die Domain ist erlaubt). `address-list-extra-time` steht auf 30 min, weil Geräte Adressen länger als
 die TTL behalten. Wechselt das Gerät später die Zone oder die Adresse, zieht die Regel mit der Lease um.
 
-### 8.19 WLAN-Kanäle planen (DW3.9.2)
+### 8.19 WLAN-Kanäle planen (DW3.9.2, DW3.9.3)
 
 Ein guter Kanalplan wägt vier Dinge ab: **Leistung** (wie weit ein AP reicht), **Breite** (Durchsatz je AP),
 **Störungen** (fremde Netze und die eigenen APs, die sich hören) und **DFS** (Wartezeit und Kanalwechsel bei Radar).
@@ -2198,6 +2198,12 @@ Die Grenzen setzt RouterOS selbst (`country`). `$cfmCheck` lehnt Blöcke über 5
 3. **`$cfmWifiScan band=5`** (Editor: „WLAN-Scan“, Band 5 GHz). Je AP ~10 s ohne 5 GHz – nicht zur Hauptzeit. Lesen:
    fremde Netze je Frequenz, eigene Nachbarn, „Leistung vor dem Scan“, „Aktuell“, die Pläne „breit“ und „robust“ mit
    ihren Anteilen. Zum Vergleich ohne neuen Scan: `data=yes all=yes` (alle EU-Kanäle, auch DFS außerhalb des Pools).
+   **Mit DFS dauert der Scan länger (DW3.9.3):** Erst scannen die APs ohne DFS, dann die auf DFS, zuletzt die auf
+   Wetterradar. Nach jedem DFS-AP wartet der Scan, bis das Radio wieder sendet (Zeile „warte auf das Ende der CAC“,
+   höchstens 90 s, auf Wetterradar 11 min), sonst hörten die folgenden APs es nicht. Mit drei DFS-APs also rund
+   3–4 Minuten mehr. Meldet ein AP **0 Netze**, obwohl andere APs fremde Netze hören, steht dazu ein „Hinweis“. Der
+   Vorschlag rechnet für ihn dann mit den fremden Netzen seiner Nachbarn statt mit freiem Spektrum. Den AP danach
+   einzeln nachmessen: `$cfmWifiScan band=5 host=<AP>`.
    Danach `band=6`; 2,4 GHz erst, wenn keine Altgeräte mehr ein eigenes Netz brauchen.
 4. **Entscheiden:** „breit“ oder „robust“ (8.7), DFS ja oder nein (oben), Rand-APs mit voller Leistung. Ein Pin
    außerhalb des Pools (aus `all=yes`): den Kanal in `channels` → `"5"` → `freq` ergänzen.

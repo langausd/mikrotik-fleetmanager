@@ -459,6 +459,13 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
+* **Kanal-Scan mit DFS** (DW3.9.3, 2026-12-01, Labor grün; braucht Framework-Upload, die Pools in `wifi.rsc` erst mit
+  Release): `$cfmWifiScan band=5` an einem Standort mit DFS-APs. Erwartet: Reihenfolge erst ohne DFS, dann DFS; nach
+  jedem DFS-AP „warte auf das Ende der CAC“ und „sendet wieder nach ~60–70 s“; jeder AP hört die DFS-APs, die vor ihm
+  gescannt haben. Klären: Meldet das eigene Radio des CAPsMAN auf DFS (5500) nach abgewarteter CAC Netze, oder liefert
+  ein eigenes Radio auf DFS beim Scan nie etwas? Bei 0 Netzen erwartet: der „Hinweis“ mit den Nachbarn. Danach der
+  Vorschlag mit dem Pool 36–64/100–112: nutzt „breit“ den Block 52–64?
+
 * **Leases von außen** (DN1.3, 2026-11-26, Labor `e2e.sh` 14p): `lease.from` = PVE-Host, `cfm-lease-pve.py add <vmid>`
   für einen Gast mit Tag `cfm`; erwartet `LEASE ok`, Release, Lease am DHCP-Server, Eintrag im Overlay nach
   `pull-site.sh` sauber im VLAN-Block; danach Timer und ein Container über die Community Scripts (`var_post_install`).

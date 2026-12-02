@@ -14,8 +14,8 @@ Fragen unten entscheidet der Nutzer, danach wird hieraus die Checkliste für jed
 * Die Doku ist deutsch: README, Admin-Guide, DECISIONS, TODO/ERLEDIGT, TESTSTAND, ROUTEROS-EIGENHEITEN.
 * Standortdaten: `site-*` stehen in `.gitignore`. Die getrackten Dateien sind am 2.12. geprüft (Gerätenamen,
   Seriennummern, MACs, Domains, Webhook-IDs und Schlüssel aus den Overlays): Es gibt keine Treffer außer allgemeinen
-  Beispielen. In der **Historie** stehen aus dem September noch ein Gerätename (Commits `21e1e43`, `300da7f`) und
-  ein privates Subnetz eines Standorts (`700f8bf`, `1e23e27`). Im aktuellen Stand sind beide entfernt.
+  Beispielen. Zwei alte Fundstellen in der Historie hat der Nutzer als unkritisch eingestuft: Sie bleiben, die
+  Historie wird nicht umgeschrieben. Neue echte Gerätenamen oder Subnetze kommen nicht dazu.
 
 ## Vorschlag
 
@@ -41,10 +41,17 @@ Fragen unten entscheidet der Nutzer, danach wird hieraus die Checkliste für jed
 
 ## Offene Fragen an den Nutzer
 
-* **Lizenz:** MIT (einfach), Apache-2.0 (mit Patentklausel) oder GPL-3.0 (Änderungen bleiben offen)? Gibt es fremden
-  Code im Repo, dessen Lizenz mitzunehmen ist (z.B. Anteile in `tools/branding/`, der QR-Encoder ist eigener Code)?
-* **Historie:** Die beiden alten Fundstellen so lassen (gering: Gerätename, privates Subnetz) oder die Historie
-  umschreiben? Umschreiben heißt Force-Push. Wer geklont hat, muss neu klonen.
+* **Lizenz** (Nutzer, 2026-12-02: möglichst einfach, keine Nutzung ausschließen, Rückgabe von Erweiterungen und
+  Korrekturen stark ermutigen). Vorschlag: **MPL-2.0**.
+  * Jede Nutzung bleibt erlaubt: privat, gewerblich, zusammen mit eigenem geschlossenem Code.
+  * Wer geänderte Dateien des Frameworks weitergibt, muss genau diese Änderungen offenlegen, unter derselben Lizenz.
+    Das gilt je Datei: Eigene neue Dateien (z.B. Site-Daten, eigene Rollen) bleiben frei.
+  * Grenze: Wer nur intern ändert und nichts weitergibt, muss nichts zurückgeben. Das gilt bei jeder gängigen
+    Lizenz, auch GPL/AGPL. Darum zusätzlich eine kurze `CONTRIBUTING.md` mit der Bitte um Rückgabe (Issue/PR).
+  * Alternativen: MIT (noch einfacher, aber keine Pflicht zur Offenlegung), GPL-3.0/EUPL-1.2 (Pflicht fürs ganze
+    Werk, schreckt Firmen eher ab).
+  * Umsetzung: `LICENSE` mit dem unveränderten Text von mozilla.org, Hinweis im README. Fremder Code im Repo vorher
+    prüfen (z.B. `tools/branding/`; der QR-Encoder ist eigener Code).
 * **Sprache:** Bleibt die Doku deutsch? Vorschlag: eine kurze englische `README.en.md` (Zweck, Grenzen, Einstieg), der
   Rest bleibt deutsch.
 * **Zielgruppe und Zusage:** „so wie es ist“, oder pflegst du Releases für andere (Issues, Umstellungshinweise)?

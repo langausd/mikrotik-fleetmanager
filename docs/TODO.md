@@ -533,7 +533,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     die sich hören, fehlt dadurch ein 80-MHz-Block; `all=yes` nahm ihn dazu. Pool der Vorlage ergänzen?
 106. **Erstes Release des Frameworks** (Nutzer, 2026-12-01; *geplant fürs Wochenende 5./6.12.2026*): Vorschlag der
     Nachtschicht vom 1./2.12. in [RELEASE.md](RELEASE.md) (Versionsschema, Checkliste, offene Fragen: Lizenz – das Repo
-    ist öffentlich und hat keine –, Historie, Sprache) als Grundlage – Versionsschema und Tag, Release-Notes aus ERLEDIGT/DECISIONS,
+    ist öffentlich und hat keine, Vorschlag MPL-2.0 –, Sprache) als Grundlage – Versionsschema und Tag, Release-Notes aus ERLEDIGT/DECISIONS,
     Voraussetzungen (RouterOS-Version, Labor grün, Hardware-Stand aus TESTSTAND), Prüfung auf Standortdaten
     (`site-*` nur lokal), was ein Release enthält (Repo-Stand, `git archive`, Upload per `upload-seed.sh`) und was
     bewusst offen bleibt (TODO-Übersicht).

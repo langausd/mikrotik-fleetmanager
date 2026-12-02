@@ -219,7 +219,10 @@ bei PPSK, `cfm-iso` nach dem Neuverbinden) sind seit 2026-11-23 auf Hardware beh
   Vermutung: Zeitfehler mit dem Spiegel des Backups (Warnung „Spiegel unvollstaendig“ zur selben Zeit; `invrole`
   baut die Manifeste ohne neues Release). Bei Wiederkehr vor dem Stoppen das Agent-Log von cm2 und `meta/` des
   Spiegels sichern. *Wieder 2026-11-30* (7.25.2, erster von drei Läufen): 7 ✘ im Block „cm2 als AP“, der Agent
-  meldete `ok` mit einem älteren Stand; beide Wiederholungen grün.
+  meldete `ok` mit einem älteren Stand; beide Wiederholungen grün. *Nachtschicht 2026-12-02:* `e2e.sh` sichert bei
+  einem ✘ in 14b/14c die Diagnose selbst (`$LAB/diag-cm2-<Schritt>-<Zeit>.txt`: Log, Jobs, `meta/` und `rings.dat`
+  von cm2, Sicht von cm1). Sechs frische Läufe mit 7.25.2 (einer vollständig 620/620, fünf bis vor 14d. je 395/395):
+  kein ✘, keine Diagnose. Offen; bei Wiederkehr die Datei auswerten.
 
 * **hAP be³ Media meldet beim Start einen Fehler im Werks-Skript** (Befund 2026-10-18, 7.24.5):
   `error while running customized default configuration script: no such item (/interface/wifi/get; line 1)`,

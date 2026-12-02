@@ -218,7 +218,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (Hostfile mit Bonds, `:set`-Zeilen in `mlag.rsc`, auch ohne `bonds` im Paar, Vorschlag in `wireguard.rsc`) auf cm1
   importiert: RouterOS liest alle Dateien wie erwartet. Editor-Hinweis (DT3.1.3) in Firefox headless gegen eine
   nachgebildete REST-API. `e2e-vrrp.sh`, `e2e-mlag.sh` und `e2e-onboard.sh` nicht wiederholt (keine Änderung an
-  Render, Agent oder Onboarding).
+  Render, Agent oder Onboarding). Danach fünf weitere frische Läufe bis vor 14d. für den Wackler cm2 (14b/14c):
+  je 395/395.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

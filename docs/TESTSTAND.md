@@ -1,6 +1,6 @@
 # Teststand
 
-Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-01).
+Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-02).
 Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
 [tools/chr-lab/README.md](../tools/chr-lab/README.md). Nummern wie DW1.5 verweisen auf
 [DECISIONS.md](DECISIONS.md), Nummern wie „TODO 58“ auf [TODO.md](TODO.md), Eigenheiten von RouterOS stehen in
@@ -12,7 +12,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ## Überblick
 
 * **Labor:** Mit RouterOS 7.25.2 (seit 2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
-  alle vier Tests fehlerfrei – zuletzt am 2026-11-30 der Gesamttest mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
+  alle vier Tests fehlerfrei – zuletzt am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
   Onboarding (14/15/18), VRRP (184) und MLAG (72); am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
   Standortkopplung (184, dazu `asymRouting` mit Netzen DR3.2.1 und Standort ohne `pubkey` DR4.3.1), am Vormittag
   desselben Tages der Gesamttest (477, zwei veraltete Erwartungen korrigiert) und VRRP (164); am 2026-11-08 der Gesamttest (469), VRRP (137),
@@ -212,6 +212,13 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   2026-11-30 (`$cfmPlan` nach `mgr-show.rsc`, Übergangsprüfungen `authorized_keys`/`skipDfs` entfernt): `e2e.sh fresh`
   **608/608** mit 7.25.1 und mit 7.25.2 (ein erster Lauf mit 7.25.2 hatte 7 Fehler im Block cm2 als AP – der Agent
   meldete `ok` mit einem älteren Stand; in beiden Wiederholungen grün, kein Zusammenhang mit der Änderung).
+  2026-12-02 (Nachtschicht: DW3.9.3 Kanal-Scan mit DFS, Tabellenköpfe, DS3.6.1 TLS-Meldung, DT3.1.3, DT2.9; CHR-Image
+  7.25.2): `e2e.sh fresh` **620/620** im ersten Lauf (neu: DFS-Klasse je Kanal, Warten auf die CAC, AP ohne Netze,
+  Tabellenköpfe fett und mit `color=no`, TLS-Fehler und Ablauf in 14f). Die Ausgabe von `tools/netbox-uebernahme.py`
+  (Hostfile mit Bonds, `:set`-Zeilen in `mlag.rsc`, auch ohne `bonds` im Paar, Vorschlag in `wireguard.rsc`) auf cm1
+  importiert: RouterOS liest alle Dateien wie erwartet. Editor-Hinweis (DT3.1.3) in Firefox headless gegen eine
+  nachgebildete REST-API. `e2e-vrrp.sh`, `e2e-mlag.sh` und `e2e-onboard.sh` nicht wiederholt (keine Änderung an
+  Render, Agent oder Onboarding).
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

@@ -128,7 +128,7 @@ mgr '$cfmStatus' | grep "^ph1" | grep -q "nicht aufgenommen" && ok "\$cfmStatus:
 out=$(mgr '$cfmStatus' | grep "Ring Soll")
 printf '%s' "$out" | grep -q $'^\e\[1mName  *Ring Soll  Ist   Ergebnis  *SV  RouterOS  *Zuletzt\e\[0m$' && ok "\$cfmStatus: Kopfzeile fett, normale Schreibweise" || { bad "Kopfzeile fett"; printf '%s\n' "$out" | cat -A; }
 # Version des Frameworks (DG1.5): upload-seed.sh hängt den Git-Stand an, $cfmStatus zeigt ihn in der ersten Zeile
-mgr '$cfmStatus color=no' | grep -qE '^Framework [0-9]{4}\.[0-9]{1,2}\.[0-9]+(-dev)? \([^)]+\)   Releases: latest v' && ok "\$cfmStatus: Version des Frameworks mit Git-Stand" || { bad "Version in \$cfmStatus"; mgr '$cfmStatus color=no' | head -2; }
+mgr '$cfmStatus color=no' | grep -qE '^Framework [0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)? \([^)]+\)   Releases: latest v' && ok "\$cfmStatus: Version des Frameworks mit Git-Stand" || { bad "Version in \$cfmStatus"; mgr '$cfmStatus color=no' | head -2; }
 out=$(mgr '$cfmStatus color=no' | grep "Ring Soll")
 printf '%s' "$out" | grep -q '^Name  *Ring Soll  Ist   Ergebnis  *SV  RouterOS  *Zuletzt$' && ok "\$cfmStatus color=no: Kopfzeile ohne Escapes" || { bad "Kopfzeile color=no"; printf '%s\n' "$out" | cat -A; }
 out=$(mgr '$cfmTlsStatus color=no' | head -1)

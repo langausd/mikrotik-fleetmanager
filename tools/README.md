@@ -77,7 +77,7 @@ tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootst
   z.B. einem Kommentar in einem Array-Literal, bricht das Skript ab, ohne etwas hochzuladen;
   `--no-check` überspringt die Prüfung.
 * Version (DG1.5): Das Skript hängt den Git-Stand an `$cfmVersion` in `lib/mgr-version.rsc` und nennt ihn
-  („Framework 2026.12.0-dev (a1b2c3d)“, mit „geändert“ bei nicht committeten Änderungen an `lib/`, `roles/`,
+  („Framework 0.9.0-dev (a1b2c3d)“, mit „geändert“ bei nicht committeten Änderungen an `lib/`, `roles/`,
   `web/`). `$cfmStatus` zeigt ihn auf dem Manager in der ersten Zeile.
 * Notizen (`STAND.md`, `BEFUNDE.md`, CSV-Listen) bleiben lokal. Jede Datei geht einzeln mit bis zu
   drei Versuchen hinüber. Am Ende steht `Seed hochgeladen nach … (N Dateien)`.
@@ -179,7 +179,7 @@ Webhook-IDs, WireGuard-Schlüssel, private Netze und die Standortnamen selbst.
 
 ```bash
 tools/release-check.py                    # getrackte Dateien + Commits seit dem letzten Tag (ohne Tag: seit origin/main)
-tools/release-check.py --seit v2026.12.0  # Commits ab einem anderen Stand
+tools/release-check.py --seit v0.9.0      # Commits ab einem anderen Stand
 tools/release-check.py --nur-baum         # nur die getrackten Dateien
 python3 tools/release-check-test.py       # Tests mit einem erfundenen Overlay
 ```

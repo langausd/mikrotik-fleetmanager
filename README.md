@@ -283,3 +283,10 @@ auf sein normales Profil zurück. Stand: `$cfmOnboardStatus`, Abbruch: `$cfmOnbo
   ein leeres Array nach `:global`/`:local` als `({})` schreiben – sonst Syntaxfehler. `tools/rsc-check.py`
   findet solche Fallen, `$cfmRelease` prüft nur mit `:parse`; im Zweifel im CHR-Labor testen. Details
   im Kopf von `cfm/work/lib/lib.rsc`.
+
+## Lizenz
+
+[Mozilla Public License 2.0](LICENSE). Jede Nutzung ist erlaubt; wer geänderte Dateien von cfm weitergibt, legt
+diese Änderungen offen. Erweiterungen und Korrekturen bitte zurückgeben: [CONTRIBUTING.md](CONTRIBUTING.md).
+Versionen nach SemVer, erstes Release `0.9.0` (Pre-Release); Regeln für Breaking Changes: DG1.6 in
+[docs/DECISIONS.md](docs/DECISIONS.md#dg1.6).

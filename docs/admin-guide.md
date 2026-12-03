@@ -1285,7 +1285,7 @@ Datendateien (`global`, `vlans`, `profiles`, `wifi`, `wireguard`, `leases`, `mla
 ### 8.5 Überblick
 
 * `$cfmStatus` zeigt in der ersten Zeile die Version des Frameworks auf dem Manager (`$cfmVersion`, z.B.
-  `2026.12.0-dev (a1b2c3d)`: Release-Version, dahinter der Git-Stand von `upload-seed.sh`, DG1.5), die Releases je
+  `0.9.0-dev (a1b2c3d)`: Release-Version nach SemVer, dahinter der Git-Stand von `upload-seed.sh`, DG1.5), die Releases je
   Ring und die Version des Vaults. Darunter je Gerät Ring, Soll- und Ist-Version, Ergebnis (`ok`, `failed …`,
   `bad vN` = Version N ist gescheitert, der Agent wendet sie nicht erneut an (vorn in der Spalte;
   ausgeblendet, sobald eine neuere Version ok läuft; `$cfmPush host=<n> force=yes` wendet sie trotzdem an und

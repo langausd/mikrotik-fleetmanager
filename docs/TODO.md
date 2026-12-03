@@ -545,5 +545,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     Voraussetzungen (RouterOS-Version, Labor grün, Hardware-Stand aus TESTSTAND), Prüfung auf Standortdaten
     (`site-*` nur lokal), was ein Release enthält (Repo-Stand, `git archive`, Upload per `upload-seed.sh`) und was
     bewusst offen bleibt (TODO-Übersicht). *Vorbereitet 2./3.12. (DG1.5): `$cfmVersion` mit Git-Stand in `$cfmStatus`,
-    `tools/release-check.py`, Entwurf [release-notes/2026.12.0.md](release-notes/2026.12.0.md). Offen: Lizenz
-    (Vorschlag MPL-2.0), Sprache, Tag.*
+    `tools/release-check.py`, Entwurf [release-notes/0.9.0.md](release-notes/0.9.0.md). Entschieden 3.12.
+    (DG1.6): SemVer, erstes Release `0.9.0` als Pre-Release, Lizenz MPL-2.0 (`LICENSE`, `CONTRIBUTING.md`). Offen:
+    Sprache, Tag.*

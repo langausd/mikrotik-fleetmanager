@@ -94,7 +94,7 @@ stehen in [ROUTEROS-EIGENHEITEN.md](ROUTEROS-EIGENHEITEN.md).
 Push lief von Hand.
 
 **Entscheidung:** `lib/mgr-version.rsc` setzt `$cfmVersion`: im Repo die Version des nächsten Releases mit `-dev`
-(Kalenderversion, Vorschlag in [RELEASE.md](RELEASE.md)). `tools/upload-seed.sh` hängt beim Hochladen den Git-Stand
+(SemVer, DG1.6). `tools/upload-seed.sh` hängt beim Hochladen den Git-Stand
 an (`git describe` nach einem Tag `v*`, sonst der kurze Commit; „geändert“ bei nicht committeten Änderungen an
 `lib/`, `roles/`, `web/`), `$cfmStatus` zeigt ihn in der ersten Zeile. Ohne Git (Release-Archiv) bleibt die
 Version aus der Datei. `tools/release-check.py` liest die Muster aus den lokalen Overlays (MACs, Seriennummern,
@@ -110,6 +110,40 @@ nicht: Zwei alte Fundstellen hat der Nutzer als unkritisch eingestuft (kein Umsc
 **Verworfen:** `export-subst` in `.gitattributes` (`$Format:%h$` stört in RouterOS-Zeichenketten) · Version in den
 Status jedes Agents (die Release-Version der Site-Daten reicht dort) · Muster als Datei im Repo (wären selbst
 Standortdaten).
+
+#### <a id="dg1.6"></a>DG1.6 · Versionsschema (SemVer ab 0.9.0) und Lizenz (MPL-2.0)
+
+*2026-12-03 · Nutzer, TODO 106*
+
+**Frage:** Wie heißen die Releases des Frameworks, wie streng ist der Umgang mit Breaking Changes, und unter welcher
+Lizenz steht das öffentliche Repo?
+
+**Optionen (gewählt fett, Nutzer):** Version: Kalenderversion `JJJJ.MM.N` (Vorschlag der Nachtschicht) · **SemVer,
+zum Üben zuerst `0.9.0` als Pre-Release, ab `1.0.0` streng**. Lizenz: **MPL-2.0** · MIT · GPL-3.0/EUPL-1.2.
+
+**Entscheidung:** Versionen `MAJOR.MINOR.PATCH`, Tag `vX.Y.Z` auf `main`; `0.x` erscheint auf GitHub als Pre-Release.
+Im Repo steht in `lib/mgr-version.rsc` der nächste geplante Stand mit `-dev`.
+* *Breaking Change* heißt: Nach dem Update muss jemand von Hand etwas tun, sonst ändert sich das Verhalten oder der
+  Apply scheitert. Dazu zählen Schreibweisen und Felder der Site-Daten und Hostfiles, Namen und Parameter der
+  Manager-Befehle, Objekte, die cfm neu als verwaltet ansieht (z.B. RA-Einträge auf `vlan<VID>`, DR5.1), der Weg von
+  Upload und Bootstrap und ein höheres `rosMin`.
+* `0.x`: Breaking Changes erhöhen MINOR (`0.9.0` → `0.10.0`), ebenso neue Funktionen; PATCH nur für Fehler. Jeder
+  Bruch steht in den Notes unter „Umstellung nötig“.
+* ab `1.0.0`: Breaking Changes nur mit einer neuen MAJOR-Version. Vorher bleibt die alte Schreibweise mindestens eine
+  MINOR-Version lang lauffähig, `$cfmCheck` warnt und nennt die neue (so wie bisher bei `skipDfs` → `dfs`); entfernt
+  wird sie erst mit der nächsten MAJOR-Version. Neue Funktionen erhöhen MINOR, Fehlerbehebungen PATCH.
+* Lizenz MPL-2.0: `LICENSE` mit dem unveränderten Text von mozilla.org, Hinweis im README, `CONTRIBUTING.md` bittet
+  um Rückgabe von Erweiterungen und Korrekturen. Den Hinweis aus Exhibit A trägt keine einzelne Datei; die Lizenz
+  erlaubt ihn an einer Stelle, an der man ihn sucht (`LICENSE`, README).
+
+**Begründung:** SemVer kennt jeder, die Versionsnummer sagt dann selbst, ob ein Update Handarbeit braucht. `0.9.0`
+übt den Ablauf (Checkliste, Tag, Notes) ohne Zusage. Der Übergang mit Warnung macht Updates ab `1.0.0` planbar. MPL-2.0
+erlaubt jede Nutzung, auch zusammen mit eigenem geschlossenem Code; wer geänderte Dateien des Frameworks weitergibt,
+muss diese Änderungen offenlegen (je Datei). Rein interne Änderungen erfasst keine gängige Lizenz – dafür die Bitte
+in `CONTRIBUTING.md`. Ein Kopf in jeder `.rsc` kostete Platz unter der 60-KB-Grenze und landete auf jedem Gerät.
+
+**Verworfen:** Kalenderversion (sagt nichts über Brüche) · Start mit `1.0.0` (erst üben) · MIT (keine Pflicht zur
+Offenlegung) · GPL-3.0/EUPL-1.2 (Pflicht fürs ganze Werk, schreckt eher ab).
 
 ### <a id="dg2"></a>DG2 · Release und Verteilung
 
@@ -3434,3 +3468,11 @@ Backups lief knapp 2 min (Primary gleichzeitig mit einer Release beschäftigt), 
 Primary keinem weiteren Download, die Wiederholungen des Agenten auf cm2 (zusammen 2 min) liefen ins Leere. Behoben in
 `$cfmFetch`: Der Agent eines Backup-Managers wartet zuerst, bis sein eigener Spiegel fertig ist (Sperre `cfmMirBusy`,
 höchstens 5 min).
+
+### Versionsschema und Lizenz (2026-12-03)
+
+Entscheidungen: DG1.6 (SemVer ab `0.9.0`, ab `1.0.0` Breaking Changes nur mit neuer MAJOR-Version und Übergang;
+Lizenz MPL-2.0).
+
+Anlass: TODO 106. Der Nutzer entschied nach der Nachtschicht: MPL-2.0 wie vorgeschlagen, statt der vorgeschlagenen
+Kalenderversion SemVer, zum Üben zuerst `0.9.0` als Pre-Release.

@@ -130,7 +130,7 @@ class UploadSeed(unittest.TestCase):
         with open(os.path.join(self.mgr, "cfm/work/lib/mgr-version.rsc"), encoding="utf-8") as fh:
             zeile = [z for z in fh.read().splitlines() if z.startswith(":global cfmVersion")]
         self.assertEqual(len(zeile), 1)
-        self.assertRegex(zeile[0], r'^:global cfmVersion "\d{4}\.\d{1,2}\.\d+(-dev)? \((v[^,)]*|' + kurz + r')(, geändert)?\)"$')
+        self.assertRegex(zeile[0], r'^:global cfmVersion "\d+\.\d+\.\d+(-[0-9A-Za-z.]+)? \((v[^,)]*|' + kurz + r')(, geändert)?\)"$')
         self.assertIn("Framework ", out)
         with open(ROOT / "cfm/work/lib/mgr-version.rsc", encoding="utf-8") as fh:
             self.assertNotIn("(", [z for z in fh.read().splitlines() if z.startswith(":global")][0])

@@ -46,9 +46,10 @@ Release. Entschieden (Nutzer, 3.12., DG1.6): SemVer, erstes Release `0.9.0` als 
 ## Offene Fragen an den Nutzer
 
 * ~~**Lizenz**~~ – *entschieden 2026-12-03 (Nutzer, DG1.6): MPL-2.0.* `LICENSE` mit dem unveränderten Text von
-  mozilla.org, Hinweis im README, `CONTRIBUTING.md` mit der Bitte um Rückgabe. Fremder Code im Repo: keiner
+  mozilla.org, Hinweis im README, `CONTRIBUTING.md` (englisch, dazu `CONTRIBUTING_de.md`) mit der Bitte um Rückgabe. Fremder Code im Repo: keiner
   (`tools/branding/` ist eigener Code, MikroTiks `index2.html` liegt nicht im Repo).
-* **Sprache:** Bleibt die Doku deutsch? Vorschlag: eine kurze englische `README.en.md` (Zweck, Grenzen, Einstieg), der
-  Rest bleibt deutsch.
+* ~~**Sprache**~~ – *entschieden 2026-12-03 (Nutzer, DG1.7): `0.9.0` überwiegend deutsch; bis `1.0.0` Doku und
+  Framework englisch und deutsch (TODO 108). Neue Dokumente ab sofort englisch mit `_de`-Variante
+  (`CONTRIBUTING.md`/`CONTRIBUTING_de.md`).*
 * **Zielgruppe und Zusage:** „so wie es ist“, oder pflegst du Releases für andere (Issues, Umstellungshinweise)?
 * **Name:** `cfm` im Code, `mikrotik-fleetmanager` als Repo – so lassen?

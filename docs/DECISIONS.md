@@ -132,8 +132,8 @@ Im Repo steht in `lib/mgr-version.rsc` der nächste geplante Stand mit `-dev`.
 * ab `1.0.0`: Breaking Changes nur mit einer neuen MAJOR-Version. Vorher bleibt die alte Schreibweise mindestens eine
   MINOR-Version lang lauffähig, `$cfmCheck` warnt und nennt die neue (so wie bisher bei `skipDfs` → `dfs`); entfernt
   wird sie erst mit der nächsten MAJOR-Version. Neue Funktionen erhöhen MINOR, Fehlerbehebungen PATCH.
-* Lizenz MPL-2.0: `LICENSE` mit dem unveränderten Text von mozilla.org, Hinweis im README, `CONTRIBUTING.md` bittet
-  um Rückgabe von Erweiterungen und Korrekturen. Den Hinweis aus Exhibit A trägt keine einzelne Datei; die Lizenz
+* Lizenz MPL-2.0: `LICENSE` mit dem unveränderten Text von mozilla.org, Hinweis im README, `CONTRIBUTING.md` (DG1.7: mit `_de`-Variante)
+  bittet um Rückgabe von Erweiterungen und Korrekturen. Den Hinweis aus Exhibit A trägt keine einzelne Datei; die Lizenz
   erlaubt ihn an einer Stelle, an der man ihn sucht (`LICENSE`, README).
 
 **Begründung:** SemVer kennt jeder, die Versionsnummer sagt dann selbst, ob ein Update Handarbeit braucht. `0.9.0`
@@ -144,6 +144,31 @@ in `CONTRIBUTING.md`. Ein Kopf in jeder `.rsc` kostete Platz unter der 60-KB-Gre
 
 **Verworfen:** Kalenderversion (sagt nichts über Brüche) · Start mit `1.0.0` (erst üben) · MIT (keine Pflicht zur
 Offenlegung) · GPL-3.0/EUPL-1.2 (Pflicht fürs ganze Werk, schreckt eher ab).
+
+#### <a id="dg1.7"></a>DG1.7 · Zweisprachig ab 1.0 (englisch/deutsch)
+
+*2026-12-03 · Nutzer, TODO 106, 108*
+
+**Frage:** Bleibt die Doku deutsch, oder wird cfm für Leser ohne Deutsch geöffnet?
+
+**Optionen (gewählt fett, Nutzer):** alles deutsch, nur eine kurze `README.en.md` (Vorschlag der Nachtschicht) ·
+**Doku und Framework mit `1.0.0` zweisprachig, neue Dokumente ab sofort englisch mit `_de`-Variante**.
+
+**Entscheidung:** Ab `1.0.0` sind Doku und Framework englisch und deutsch. Namensschema: `<name>.md` ist englisch,
+`<name>_de.md` die deutsche Fassung; beide verlinken sich in der zweiten Zeile. Neue Dokumente beginnen ab sofort so
+(zuerst `CONTRIBUTING.md`/`CONTRIBUTING_de.md`). `LICENSE` gibt es nur englisch: Mozilla veröffentlicht keine
+amtliche Übersetzung, maßgeblich ist der englische Text. Die bestehende deutsche Doku und die Texte des Frameworks
+(Meldungen, `$cfmCheck`, Web-Oberflächen) zieht TODO 108 bis `1.0.0` nach; wie, klärt der Umbau dort. `0.9.0`
+erscheint überwiegend deutsch.
+
+**Begründung:** Ein öffentliches Repo mit nur deutscher Doku erreicht wenige MikroTik-Admins. Den Umbau vor `1.0.0`
+zu erledigen hält ihn aus den Zusagen von DG1.6 heraus: Geänderte Meldungen oder Befehlsnamen wären danach Breaking
+Changes. Das Suffix `_de` lässt die englische Fassung dort, wo GitHub sie zuerst zeigt (`README.md`,
+`CONTRIBUTING.md`).
+
+**Verworfen:** nur `README.en.md` (für die Zusage ab 1.0 zu wenig) · Unterordner `docs/en/`, `docs/de/` (bricht alle
+bestehenden Links und Anker auf einmal) · Suffix `.en.md` für Englisch (die Hauptsprache soll den schlichten Namen
+tragen).
 
 ### <a id="dg2"></a>DG2 · Release und Verteilung
 
@@ -3472,7 +3497,11 @@ höchstens 5 min).
 ### Versionsschema und Lizenz (2026-12-03)
 
 Entscheidungen: DG1.6 (SemVer ab `0.9.0`, ab `1.0.0` Breaking Changes nur mit neuer MAJOR-Version und Übergang;
-Lizenz MPL-2.0).
+Lizenz MPL-2.0), DG1.7 (zweisprachig ab `1.0.0`).
 
 Anlass: TODO 106. Der Nutzer entschied nach der Nachtschicht: MPL-2.0 wie vorgeschlagen, statt der vorgeschlagenen
 Kalenderversion SemVer, zum Üben zuerst `0.9.0` als Pre-Release.
+
+Nachtrag: DG1.7 (zweisprachig ab `1.0.0`). Der Nutzer entschied die offene Sprachfrage aus RELEASE.md: Doku und
+Framework bis `1.0.0` englisch und deutsch, neue Dokumente ab sofort englisch mit `_de`-Variante. `CONTRIBUTING.md`
+ist jetzt englisch, der deutsche Text steht in `CONTRIBUTING_de.md`; Umbau des Bestands als TODO 108.

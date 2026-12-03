@@ -4,7 +4,7 @@
 
 Erledigtes steht in [ERLEDIGT.md](ERLEDIGT.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 107). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 108). Was auf Hardware und im Labor
 geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,7 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)).
+* **Neu 2026-12-03 (Nutzer): 108 – Doku und Framework zweisprachig bis `1.0.0` (DG1.7).**
 * **Neu 2026-12-01 (Nutzer): 106 – erstes Release des Frameworks, geplant fürs Wochenende 5./6.12.**
 * **Neu 2026-12-01 (Hardware, erster Standort, 7.25.2):** 104 (`$cfmWifiScan` wartet die CAC nicht ab; *umgesetzt
   1./2.12., DW3.9.3*) und 105
@@ -142,7 +143,7 @@ geprüft ist: [TESTSTAND.md](TESTSTAND.md). Offen, grob nach Nutzen:
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
 * **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 37, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
-  79–81, 102–104, 106, 107.
+  79–81, 102–104, 106–108.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
 
@@ -546,5 +547,19 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     (`site-*` nur lokal), was ein Release enthält (Repo-Stand, `git archive`, Upload per `upload-seed.sh`) und was
     bewusst offen bleibt (TODO-Übersicht). *Vorbereitet 2./3.12. (DG1.5): `$cfmVersion` mit Git-Stand in `$cfmStatus`,
     `tools/release-check.py`, Entwurf [release-notes/0.9.0.md](release-notes/0.9.0.md). Entschieden 3.12.
-    (DG1.6): SemVer, erstes Release `0.9.0` als Pre-Release, Lizenz MPL-2.0 (`LICENSE`, `CONTRIBUTING.md`). Offen:
-    Sprache, Tag.*
+    (DG1.6): SemVer, erstes Release `0.9.0` als Pre-Release, Lizenz MPL-2.0 (`LICENSE`, `CONTRIBUTING.md`);
+    Sprache (DG1.7): `0.9.0` überwiegend deutsch, zweisprachig bis `1.0.0` (108). Offen: Tag.*
+108. **Doku und Framework zweisprachig (englisch/deutsch) bis `1.0.0`** (Nutzer, 2026-12-03, DG1.7). Schema:
+    `<name>.md` englisch, `<name>_de.md` deutsch, gegenseitig verlinkt; neue Dokumente ab sofort so (erledigt:
+    `CONTRIBUTING.md`). Vorher zu klären und umzubauen:
+    * **Doku:** Reihenfolge (README, Admin-Guide, RELEASE und Release-Notes zuerst; DECISIONS, TODO, ERLEDIGT,
+      TESTSTAND als Arbeitsprotokolle eher nur deutsch oder nur englisch?). Admin-Guide und DECISIONS sind groß:
+      vorher in kleinere Dateien teilen, damit sich zwei Fassungen pflegen lassen; Anker (`#dg1.6`) bleiben gleich.
+      Wie bleiben beide Fassungen gleich (Prüfung in `tools/`, z.B. gleiche Überschriften und Anker)?
+    * **Framework:** Meldungen im Log, `$cfmCheck`, `$cfmStatus`, Hilfe der Manager-Befehle, Web-Oberflächen
+      (Editor, Monitor, cfm-DNS, WLAN-Schild). Sprache je Standort (z.B. `global.rsc lang="en"`), Texte als Tabelle
+      je Sprache; die 60-KB-Grenze je Datei und der Speicher auf den Geräten sprechen für Texte nur am Manager bzw.
+      nur der gewählten Sprache auf dem Gerät. Schlüssel und Feldnamen der Site-Daten sind schon englisch, deutsche
+      Werte (z.B. Zonennamen in der Vorlage) prüfen.
+    * **Code-Kommentare:** englisch umschreiben oder deutsch lassen? (Betrifft keine Nutzer, aber Beiträge.)
+    * Alles, was Meldungen, Befehle oder Site-Daten ändert, vor `1.0.0` erledigen (danach Breaking Change, DG1.6).

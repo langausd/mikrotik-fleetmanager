@@ -1,6 +1,7 @@
 # Erstes Release des Frameworks – Vorschlag (TODO 106)
 
-Entwurf aus der Nachtschicht 1./2.12.2026 als Grundlage für das Wochenende 5./6.12. Nichts davon ist umgesetzt. Die
+Entwurf aus der Nachtschicht 1./2.12.2026 als Grundlage für das Wochenende 5./6.12. Umgesetzt sind seit 3.12. die
+Version im Framework, die Standortdaten-Prüfung und ein Entwurf der Release-Notes; kein Tag, kein Release. Die
 Fragen unten entscheidet der Nutzer, danach wird hieraus die Checkliste für jedes weitere Release.
 
 „Release“ heißt hier: ein Stand des Repos mit Tag und Release-Notes auf GitHub. Das ist etwas anderes als
@@ -22,9 +23,9 @@ Fragen unten entscheidet der Nutzer, danach wird hieraus die Checkliste für jed
 1. **Versionsschema:** Kalenderversion `JJJJ.MM.N` (erstes Release `2026.12.0`). Breaking Changes an den Site-Daten
    kommen fast jeden Monat vor (z.B. `skipDfs` → `dfs`). Bei SemVer stiege so die Hauptversion ständig; die Notes
    haben dafür einen eigenen Abschnitt „Umstellung nötig“. Alternative: SemVer ab `1.0.0`.
-2. **Version im Framework:** Eine Datei `cfm/work/lib/VERSION` (bzw. ein Feld in `mgr-core.rsc`). `upload-seed.sh`
-   lädt sie mit, `$cfmStatus` zeigt die Version in der Kopfzeile. So sieht man am Manager, welcher Stand läuft. Heute
-   steht dort nur der Commit, den man selbst notiert.
+2. **Version im Framework:** *umgesetzt 2026-12-03 (DG1.5):* `lib/mgr-version.rsc` mit `$cfmVersion`
+   (`2026.12.0-dev`), `upload-seed.sh` hängt den Git-Stand an, `$cfmStatus` zeigt ihn in der ersten Zeile. Beim
+   Release: `-dev` entfernen, committen, taggen; danach die nächste Version mit `-dev` eintragen.
 3. **Tag und Notes:** annotierter Tag `v2026.12.0` auf `main`, GitHub-Release mit Notes. Die Notes entstehen aus
    ERLEDIGT „Verlauf“ und den DECISIONS-Sitzungen seit dem letzten Tag. Beim ersten Release ist das eine Übersicht
    der Funktionen, keine vollständige Liste.
@@ -32,8 +33,9 @@ Fragen unten entscheidet der Nutzer, danach wird hieraus die Checkliste für jed
    * Labor grün auf der RouterOS-Version der Standorte: `e2e.sh fresh`, `e2e-vrrp.sh`, `e2e-mlag.sh` und die
      Varianten von `e2e-onboard.sh`. Bekannte Wackler wiederholen (TODO „Bekannte Fehler“).
    * Tool-Tests (`tools/*-test.py`, `tools/editor/*-test.py`), `rsc-check.py` über alles, `build.py --check`.
-   * Standortdaten-Prüfung wie oben, als Skript `tools/release-check.sh`. Die Muster kommen aus den lokalen
-     Overlays, das Skript gibt nur Treffer aus und nie die Muster selbst.
+   * Standortdaten-Prüfung: `tools/release-check.py` (*umgesetzt 2026-12-03, DG1.5*). Die Muster kommen aus den
+     lokalen Overlays, das Skript nennt nur Datei, Zeile und Art, nie den Wert.
+   * Release-Notes: Entwurf für das erste Release in [release-notes/2026.12.0.md](release-notes/2026.12.0.md).
    * TESTSTAND: Was auf Hardware offen ist, steht in den Notes als „ungeprüft auf Hardware“.
    * Mindestens ein Standort läuft mit genau diesem Commit (Upload, `$cfmRelease`, ein Tag ohne Befund).
 5. **Inhalt:** der Repo-Stand ohne `site-*` und `.claude/`, dazu ein `git archive` als Asset (das, was `upload-seed.sh`

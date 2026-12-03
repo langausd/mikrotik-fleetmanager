@@ -122,6 +122,19 @@ class UploadSeed(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.mgr, "cfm/work/lib/lib.rsc")))
         self.assertTrue(os.path.isfile(os.path.join(self.mgr, "cfm/work/roles/router.rsc")))
 
+    def test_version_mit_git_stand(self):
+        # TODO 106: $cfmVersion bekommt den Git-Stand, die Datei im Repo bleibt unverändert
+        out = self.upload("--site")
+        kurz = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,
+                              text=True).stdout.strip()
+        with open(os.path.join(self.mgr, "cfm/work/lib/mgr-version.rsc"), encoding="utf-8") as fh:
+            zeile = [z for z in fh.read().splitlines() if z.startswith(":global cfmVersion")]
+        self.assertEqual(len(zeile), 1)
+        self.assertRegex(zeile[0], r'^:global cfmVersion "\d{4}\.\d{1,2}\.\d+(-dev)? \((v[^,)]*|' + kurz + r')(, geändert)?\)"$')
+        self.assertIn("Framework ", out)
+        with open(ROOT / "cfm/work/lib/mgr-version.rsc", encoding="utf-8") as fh:
+            self.assertNotIn("(", [z for z in fh.read().splitlines() if z.startswith(":global")][0])
+
     def test_site_daten_des_managers_entscheiden(self):
         self.upload("--all-features", "--site")
         self.assertEqual(self.lib(), MODULE)

@@ -17,6 +17,7 @@ Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vo
 | [`rsc-check.py`](#rsc-checkpy) | RouterOS-Fallen in `.rsc`-Dateien finden, ohne Gerät |
 | [`feature-module.py`](#feature-modulepy) | welche Feature-Module eine Site braucht (nutzt `upload-seed.sh`) |
 | [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` vor jedem Commit |
+| [`release-check.py`](#release-checkpy) | vor Push oder Release: keine Standortdaten im öffentlichen Teil des Repos |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor und cfm-DNS als Lesezeichen für WebFig |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS-Update für Geräte ohne Internet |
 | [`pcap-ziele.py`](#pcap-zielepy) | Internet-Ziele eines Geräts aus einem Mitschnitt, Vorschlag für `allow` |
@@ -75,6 +76,9 @@ tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootst
 * Vor dem Upload prüft `rsc-check.py` alles, was hinübergeht (auch die Bootstrap-Datei). Bei einem Fehler,
   z.B. einem Kommentar in einem Array-Literal, bricht das Skript ab, ohne etwas hochzuladen;
   `--no-check` überspringt die Prüfung.
+* Version (DG1.5): Das Skript hängt den Git-Stand an `$cfmVersion` in `lib/mgr-version.rsc` und nennt ihn
+  („Framework 2026.12.0-dev (a1b2c3d)“, mit „geändert“ bei nicht committeten Änderungen an `lib/`, `roles/`,
+  `web/`). `$cfmStatus` zeigt ihn auf dem Manager in der ersten Zeile.
 * Notizen (`STAND.md`, `BEFUNDE.md`, CSV-Listen) bleiben lokal. Jede Datei geht einzeln mit bis zu
   drei Versuchen hinüber. Am Ende steht `Seed hochgeladen nach … (N Dateien)`.
 * Danach auf dem Manager: `/system script run cfm-mgr`, dann `$cfmDiff` (was ist neu?) und
@@ -166,6 +170,27 @@ python3 tools/rsc-check-test.py # Tests des Prüfskripts
 * In einem Overlay gilt die 60-KB-Grenze nur für Dateien, die `upload-seed.sh` hochlädt (oberste Ebene,
   `hosts/`, `roles/`, `lib/`, `meta/`); Exporte als Notiz, z.B. unter `ist/`, prüft es nur auf die übrigen Regeln.
 * Das Skript ersetzt weder `:parse` noch das Labor: Ob ein Befehl auf dem Gerät existiert, sieht es nicht.
+
+## `release-check.py`
+
+Prüft vor einem Push oder Release, ob Standortdaten im öffentlichen Teil des Repos stehen (DG1.5). Die Muster liest
+es aus den lokalen Overlays `site-*`: MAC-Adressen, Seriennummern, Gerätenamen (Inventar, Hostfiles), Domains,
+Webhook-IDs, WireGuard-Schlüssel, private Netze und die Standortnamen selbst.
+
+```bash
+tools/release-check.py                    # getrackte Dateien + Commits seit dem letzten Tag (ohne Tag: seit origin/main)
+tools/release-check.py --seit v2026.12.0  # Commits ab einem anderen Stand
+tools/release-check.py --nur-baum         # nur die getrackten Dateien
+python3 tools/release-check-test.py       # Tests mit einem erfundenen Overlay
+```
+
+* Ausgabe je Treffer: Datei und Zeile (bzw. Commit und Datei) und die Art, z.B. `docs/x.md:12: Netz (Overlay 2)`.
+  Den gefundenen Wert und den Namen des Overlays nennt sie nie: Die Ausgabe darf in ein Ticket. Bei Treffern ist
+  der Rückgabewert 1.
+* Allgemeine Werte zählen nicht: was in der Vorlage `cfm/work/*.rsc` oder im Labor steht, Werks-Netze
+  (192.168.88.0/24 u.ä.), Beispiele, Domains der Hersteller und Dienste. Weitere allgemeine Werte kommen in
+  `tools/release-check.allow` (öffentlich, also nie echte Standortdaten).
+* Ältere Historie prüft es bewusst nicht (zwei alte Fundstellen sind als unkritisch eingestuft).
 
 ## `git-hooks/pre-commit`
 

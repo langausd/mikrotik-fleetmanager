@@ -11,7 +11,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 ## Verlauf
 
 * **Nachtschicht 2./3.12.2026 (unbeaufsichtigt, Labor):** cfm-Editor ohne vollständiges Lesezeichen, nur noch über
-  „cfm“ (107, DT3.1.4).
+  „cfm“ (107, DT3.1.4). Release vorbereitet (106, DG1.5): `$cfmVersion` mit Git-Stand in `$cfmStatus`,
+  `tools/release-check.py` (Standortdaten, Muster aus den Overlays), Entwurf der Release-Notes.
 * **Nachtschicht 1./2.12.2026 (unbeaufsichtigt, Labor):** `$cfmWifiScan` wartet die CAC ab, scannt ohne DFS zuerst
   und rechnet einen Messpunkt ohne Netze mit den Netzen der Nachbarn; Pool der Vorlage mit 52–64 (TODO 104, DW3.9.3;
   Vorschlag 5/6 GHz jetzt in `lib/mgr-scan5.rsc`). Tabellenköpfe fett in normaler Schreibweise, `color=no` (105,

@@ -86,6 +86,31 @@ stehen in [ROUTEROS-EIGENHEITEN.md](ROUTEROS-EIGENHEITEN.md).
 
 `meta/inventory.rsc` (Name, Seriennummer, Rolle, Ring, MGMT-IP) wirkt ohne Release; Inhalte (`work/`) nur per Release.
 
+#### <a id="dg1.5"></a>DG1.5 · Version des Frameworks und Prüfung auf Standortdaten
+
+*2026-12-03 · Nachtschicht, TODO 106 (Vorbereitung des ersten Releases)*
+
+**Frage:** Am Manager war nicht zu sehen, welcher Stand des Frameworks läuft; die Prüfung auf Standortdaten vor einem
+Push lief von Hand.
+
+**Entscheidung:** `lib/mgr-version.rsc` setzt `$cfmVersion`: im Repo die Version des nächsten Releases mit `-dev`
+(Kalenderversion, Vorschlag in [RELEASE.md](RELEASE.md)). `tools/upload-seed.sh` hängt beim Hochladen den Git-Stand
+an (`git describe` nach einem Tag `v*`, sonst der kurze Commit; „geändert“ bei nicht committeten Änderungen an
+`lib/`, `roles/`, `web/`), `$cfmStatus` zeigt ihn in der ersten Zeile. Ohne Git (Release-Archiv) bleibt die
+Version aus der Datei. `tools/release-check.py` liest die Muster aus den lokalen Overlays (MACs, Seriennummern,
+Gerätenamen, Domains, Webhook-IDs, Schlüssel, private Netze, Standortnamen) und prüft die getrackten Dateien sowie
+Nachricht und hinzugefügte Zeilen der Commits seit dem letzten Tag (ohne Tag: seit dem Upstream). Die Ausgabe nennt
+Datei, Zeile und Art, nie den Wert und nie den Namen des Overlays. Allgemeine Werte: Vorlage `cfm/work/*.rsc`,
+Labor, Werks-Netze, Beispiele, `tools/release-check.allow`.
+
+**Begründung:** Ein eigenes kleines Modul lässt sich beim Upload ersetzen, ohne `mgr-core.rsc` anzufassen; es kommt wie
+jedes Manager-Modul mit dem Release und vorher über `$cfmMgrFromWork` (DM1.4). Ältere Historie prüft die Prüfung
+nicht: Zwei alte Fundstellen hat der Nutzer als unkritisch eingestuft (kein Umschreiben).
+
+**Verworfen:** `export-subst` in `.gitattributes` (`$Format:%h$` stört in RouterOS-Zeichenketten) · Version in den
+Status jedes Agents (die Release-Version der Site-Daten reicht dort) · Muster als Datei im Repo (wären selbst
+Standortdaten).
+
 ### <a id="dg2"></a>DG2 · Release und Verteilung
 
 #### <a id="dg2.1"></a>DG2.1 · Verteilung: Pull mit Push-Trigger

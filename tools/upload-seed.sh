@@ -87,6 +87,16 @@ if [ -n "$overlay" ]; then
 fi
 # Editor-Sicherungen auch in hosts/, roles/, lib/ (z.B. sw1.rsc~ von tools/pull-site.sh) nie hochladen
 find "$stage" -type f \( -name '*~' -o -name '#*#' -o -name '.#*' \) -delete
+# Version des Frameworks (TODO 106): Git-Stand an $cfmVersion hängen, damit $cfmStatus zeigt, was läuft.
+# "geändert" = nicht committete Änderungen am Framework-Code (lib/, roles/, web/); ohne Git (z.B. aus einem
+# Release-Archiv) bleibt die Version aus der Datei
+vf="$stage/work/lib/mgr-version.rsc"
+if [ -f "$vf" ] && git -C "$root" rev-parse --git-dir >/dev/null 2>&1; then
+  gv=$(git -C "$root" describe --tags --match 'v[0-9]*' 2>/dev/null || git -C "$root" rev-parse --short HEAD)
+  [ -n "$(git -C "$root" status --porcelain -- cfm/work/lib cfm/work/roles cfm/work/web 2>/dev/null)" ] && gv="$gv, geändert"
+  sed -i -E 's/^(:global cfmVersion "[^"(]*[^" (])( \([^)]*\))?"$/\1 ('"$gv"')"/' "$vf"
+  echo "Framework $(sed -nE 's/^:global cfmVersion "(.*)"$/\1/p' "$vf")"
+fi
 # Vorlage über ein gepflegtes Inventar zu legen wirft echte Seriennummern weg; die Geräte finden
 # ihr Manifest dann nicht mehr (es liegt unter der Seriennummer).
 if [ -n "$seed_inventory" ] && [ -z "$force" ]; then

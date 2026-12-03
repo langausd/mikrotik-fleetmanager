@@ -19,6 +19,7 @@
 #   mgr-notify   Benachrichtigungen per HTTP-POST bei Zustandswechseln (DU4.1)
 #   mgr-netbox   Soll-Daten als JSON für den NetBox-Abgleich ($cfmNetbox, TODO 55)
 #   mgr-lease    feste Leases von außen eintragen ($cfmLease, Skript cfm-lease, DN1.3)
+#   mgr-version  Version des Frameworks ($cfmVersion, von tools/upload-seed.sh ergänzt)
 #   mgr-mf       Manifest-Regeln (welche Dateien ein Gerät bekommt); lädt $cfmManifests aus der
 #                jeweiligen Version (DG2.5)
 # Die Module hängen nur beim Aufruf voneinander ab (:global in den Funktionen), die
@@ -36,6 +37,7 @@
 #   $cfmPromote [ring=1|2]             Version des vorigen Rings freigeben
 #   $cfmRollback ver=<N> [all=yes]     alten Stand als neue Version freigeben
 #   $cfmStatus [color=no]              Flottenübersicht (Kopfzeile fett; color=no ohne ANSI-Escapes, DU1.6)
+#                                      erste Zeile: Version des Frameworks ($cfmVersion), Releases, Vault
 #   $cfmEnroll name=<n> ip=<ip> [role=<r>] [ring=<0-2>] [rekey=yes]
 #                                      Gerät aufnehmen / Ersatzgerät übernehmen
 #   $cfmPush [host=<n>|ring=<r>] [force=yes]   sofortigen Pull auslösen (nur aufgenommene Geräte)
@@ -690,7 +692,8 @@
       }
     }
   }
-  :put ("Releases: latest v" . ($rg->"latest") . "  Ring0 v" . ($rg->"r0") . "  Ring1 v" . ($rg->"r1") . "  Ring2 v" . ($rg->"r2") . "   Vault v" . [:tonum ($vj->"ver")])
+  :global cfmVersion
+  :put ("Framework " . [:tostr $cfmVersion] . "   Releases: latest v" . ($rg->"latest") . "  Ring0 v" . ($rg->"r0") . "  Ring1 v" . ($rg->"r1") . "  Ring2 v" . ($rg->"r2") . "   Vault v" . [:tonum ($vj->"ver")])
   :if ([:len $fr] > 0) do={ :put ("frisch abgeholt:" . $fr) }
   :local ord [$cfmJson ($b . "/meta/upgrade.dat")]
   # NAME-Spalte so breit wie der längste Name (mindestens 10)

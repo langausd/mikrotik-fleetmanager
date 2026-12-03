@@ -1282,7 +1282,9 @@ Datendateien (`global`, `vlans`, `profiles`, `wifi`, `wireguard`, `leases`, `mla
 
 ### 8.5 Überblick
 
-* `$cfmStatus` zeigt je Gerät Ring, Soll- und Ist-Version, Ergebnis (`ok`, `failed …`,
+* `$cfmStatus` zeigt in der ersten Zeile die Version des Frameworks auf dem Manager (`$cfmVersion`, z.B.
+  `2026.12.0-dev (a1b2c3d)`: Release-Version, dahinter der Git-Stand von `upload-seed.sh`, DG1.5), die Releases je
+  Ring und die Version des Vaults. Darunter je Gerät Ring, Soll- und Ist-Version, Ergebnis (`ok`, `failed …`,
   `bad vN` = Version N ist gescheitert, der Agent wendet sie nicht erneut an (vorn in der Spalte;
   ausgeblendet, sobald eine neuere Version ok läuft; `$cfmPush host=<n> force=yes` wendet sie trotzdem an und
   löscht `bad`, wenn es klappt), `pend vN`, `fw X!` = Firmware X trotz Neustart nicht aktiv, `WLAN lokal` = AP ohne Verbindung zum CAPsMAN,
@@ -2789,7 +2791,7 @@ Inventarname.
 | `$cfmArchivePrune [keep=<n>]` | alte Versionen löschen (automatisch nach jedem Release) |
 | `$cfmPromote [ring=1\|2]` | Version des vorigen Rings freigeben |
 | `$cfmRollback ver=<N> [all=yes]` | alten Stand als neue Version freigeben (überschreibt `work/`) |
-| `$cfmStatus [color=no]` | Flottenübersicht; holt veraltete Stände vorher selbst ab (DU1.5). Wie bei allen Tabellen (`$cfmChannels`, `$cfmLinks`, `$cfmFind`, `$cfmTlsStatus`) ist die Kopfzeile fett; `color=no` lässt die ANSI-Escapes weg, für Skripte und Logs (DU1.6) |
+| `$cfmStatus [color=no]` | Flottenübersicht, erste Zeile mit der Version des Frameworks (DG1.5); holt veraltete Stände vorher selbst ab (DU1.5). Wie bei allen Tabellen (`$cfmChannels`, `$cfmLinks`, `$cfmFind`, `$cfmTlsStatus`) ist die Kopfzeile fett; `color=no` lässt die ANSI-Escapes weg, für Skripte und Logs (DU1.6) |
 | `$cfmPush [host=<n>\|ring=<r>] [force=yes]` | sofortigen Pull auslösen (nur aufgenommene Geräte, DO2.2) |
 | `$cfmCollect [host=<n>]` | Status und Export sofort abholen |
 | `$cfmAudit host=<n> [op=report\|mark\|purge] [sel=all\|A1,A3]` | unverwaltete Objekte anzeigen, markieren, entfernen |

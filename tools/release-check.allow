@@ -1,0 +1,4 @@
+# Allgemeine Werte für tools/release-check.py: kein Standortbezug, obwohl sie auch in einem Overlay stehen.
+# Je Zeile ein Wert (Domain, Netz mit Punkt am Ende wie "192.168.2.", MAC, Name), # leitet einen Kommentar ein.
+# Hier nie echte Standortdaten eintragen – die Datei ist öffentlich.
+lifeaiot.com          # Cloud des Herstellers von IoT-Geräten (Freigaben nach Domain, DR2.8)

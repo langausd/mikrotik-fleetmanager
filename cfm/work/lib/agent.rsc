@@ -38,8 +38,14 @@
 # Eigene Adressen überspringen, wenn es den Geräte-User hier nicht gibt: Der Agent eines Backup-Managers
 # stünde sonst selbst in der Liste und scheiterte an der Anmeldung (TODO 44). Der Primary hat den User
 # und holt seine Dateien weiter per SFTP bei sich selbst.
+# Backup-Manager: Zieht er gerade seinen Spiegel (Sperre cfmMirBusy, mgr-auto), erst warten (bis 5 min). Der
+# SFTP-Server des Primary beantwortet solange keine weiteren Downloads; dauerte der Spiegel länger als die
+# Wiederholungen (2 min, z.B. während einer Release auf dem Primary), meldete der Agent "kein Manager
+# erreichbar" (Labor-Wackler 14b/14c, 2026-12-03).
 :global cfmFetch do={
-  :global cfmConf
+  :global cfmConf; :global cfmMirBusy
+  :local mw 0
+  :while ([:typeof $cfmMirBusy] = "num" and $mw < 60) do={ :delay 5s; :set mw ($mw + 1) }
   :local own ({})
   :if ([:len [/user/find where name=($cfmConf->"user")]] = 0) do={
     :foreach i in=[/ip/address/find] do={

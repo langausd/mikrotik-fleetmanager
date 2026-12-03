@@ -2,7 +2,8 @@
 # cfm lib/mgr-checkn.rsc – Manager-Funktionen: Netz-Teil der inhaltlichen Prüfung (WireGuard, VLANs)
 #   $cfmCheckNet z=<Zonen>   prüft wireguard.rsc (Admin-Peers DR4.1/DR4.2, Standortkopplung DR4.3, DynDNS DR4.4)
 #                            und asymRouting in vlans.rsc (DR3.2, DR3.2.1 - Netze im Vergleich mit den Standorten)
-#              [vrr=<router>]  VRRP-IDs der VLANs (DR1.6), vrr = ein Router mit routerId (leer: ohne VRRP)
+#              [vrr=<router>]  VRRP-IDs der VLANs (DR1.6), vrr = ein Router mit routerId (leer: ohne VRRP);
+#                            IPv6 (DR5.1): global.rsc ipv6, vlans.rsc ipv6 (Subnetz-IDs, isolate, VRRP)
 #                            -> {"err"={..};"warn"={..}}
 #   $cfmCheckLower b=<Basis> w=<work>  Dateinamen der Geräte klein (TODO 103, DM1.3.1): Fehler je Ordner/Datei unter
 #                            state/, meta/keys/ und work/hosts/ mit Großbuchstaben -> {Meldung;..}
@@ -160,6 +161,47 @@
       }
     }
   }
+  # IPv6 (TODO 13, DR5.1): global.rsc ipv6.prefix/ula, vlans.rsc ipv6 = "yes" (Subnetz-ID = VID) oder 1-4 Hex-Ziffern
+  :local p6 [:tostr ($cfmG->"ipv6"->"prefix")]
+  :local u6 [:tostr ($cfmG->"ipv6"->"ula")]
+  :local pl 64
+  :if ([:len $p6] > 0) do={
+    :local sl [:find $p6 "/"]
+    :if ([:typeof $sl] = "nil") do={ :set pl "" } else={
+      :set pl [:tonum [:pick $p6 ($sl + 1) [:len $p6]]]
+      :if ([:typeof [:toip6 [:pick $p6 0 $sl]]] != "ip6") do={ :set pl "" }
+    }
+    :if ([:typeof $pl] != "num" or $pl < 16 or $pl > 64) do={ :set ($err->[:len $err]) ("global.rsc: ipv6.prefix " . $p6 . " (Präfix wie 2001:db8:5::/48, Länge 16-64)"); :set pl 64 }
+  }
+  :if ([:len $u6] > 0) do={
+    :local sl [:find $u6 "/"]
+    :local ok ([:typeof $sl] != "nil")
+    :if ($ok) do={ :set ok ([:typeof [:toip6 [:pick $u6 0 $sl]]] = "ip6" and [:pick $u6 ($sl + 1) [:len $u6]] = "48" and [:pick $u6 0 2] ~ "^[fF][dD]") }
+    :if (!$ok) do={ :set ($err->[:len $err]) ("global.rsc: ipv6.ula " . $u6 . " (ein /48 aus fd00::/8, z.B. fd12:3456:789a::/48)") }
+  }
+  :local sids ({})
+  :local v6 false
+  :foreach vid,v in=$cfmVlans do={
+    :local i6 [:tostr ($v->"ipv6")]
+    :if ([:len $i6] > 0 and $i6 != "no") do={
+      :local vw ("vlans.rsc: VLAN " . $vid . ": ipv6 ")
+      :local sid $i6
+      :if ($i6 = "yes") do={ :set sid $vid }
+      :if ([:tostr ($v->"l3")] = "no") do={ :set ($warn->[:len $warn]) ($vw . "wirkt nicht mit l3=no") } else={
+        :set v6 true
+        :if (!($sid ~ "^[0-9a-fA-F]{1,4}\$")) do={ :set ($err->[:len $err]) ($vw . $i6 . " (yes oder Subnetz-ID aus 1-4 Hex-Ziffern)") } else={
+          :local n [:tonum ("0x" . $sid)]
+          :if ($pl < 64 and $n >= (1 << (64 - $pl))) do={ :set ($err->[:len $err]) ($vw . "Subnetz-ID " . $sid . " passt nicht in ipv6.prefix " . $p6 . " (" . (64 - $pl) . " Bit) - eigene ID setzen, z.B. \"ipv6\"=\"1\"") }
+          :if ($pl = 64 and $n > 0 and [:len $p6] > 0) do={ :set ($err->[:len $err]) ($vw . "ipv6.prefix ist ein /64: nur ein VLAN mit Subnetz-ID 0") }
+          :if ([:typeof ($sids->[:tostr $n])] != "nothing") do={ :set ($err->[:len $err]) ($vw . "Subnetz-ID " . $sid . " hat schon VLAN " . ($sids->[:tostr $n])) }
+          :set ($sids->[:tostr $n]) $vid
+        }
+        :if ([:tostr ($v->"isolate")] = "yes") do={ :set ($err->[:len $err]) ($vw . "geht nicht mit isolate (der Filter isolierter VLANs kennt nur IPv4, DP3.1)") }
+      }
+    }
+  }
+  :if ($v6 and [:len $p6] = 0 and [:len $u6] = 0) do={ :set ($warn->[:len $warn]) "vlans.rsc: IPv6 ohne ipv6.prefix und ipv6.ula in global.rsc - Adressen nur per DHCPv6-PD (Hostfile wan.dhcp6=yes am Router)" }
+  :if ($v6 and [:len $vrN] > 0) do={ :set ($warn->[:len $warn]) ("vlans.rsc: IPv6 mit VRRP (routerId an " . $vrN . "): nur der Router mit routerId 1 macht IPv6, ohne Umschalten (DR5.1)") }
   :return ({"err"=$err;"warn"=$warn})
 }
 

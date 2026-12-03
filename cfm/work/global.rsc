@@ -43,7 +43,8 @@
   "netbox"={};
   "lease"={};
   "hook"={"host"="";"user"="cfm"};
-  "notify"={"url"="";"stale"="30m";"licWarn"="14d";"tlsWarn"="14d"}
+  "notify"={"url"="";"stale"="30m";"licWarn"="14d";"tlsWarn"="14d"};
+  "ipv6"={"prefix"="";"ula"=""}
 }
 # Erläuterungen:
 #  managers   Fallback-Liste (Primary zuerst). Geräte ziehen per SFTP von hier.
@@ -117,6 +118,12 @@
 #             cfm-cert-pull: Der Manager holt <signer>/<name>.<domain>.pem und verteilt es. services: Dienste, die
 #             das Zertifikat bekommen (sie gehen nur an, wenn sie in services stehen). renew: neuer Schlüssel und
 #             CSR, wenn das Zertifikat weniger als so viele Tage gilt (Standard 30). {} = aus.
+#  ipv6       IPv6-Grundgerüst der Rolle router (DR5.1), je VLAN eingeschaltet mit vlans.rsc "ipv6":
+#             prefix = festes Präfix (z.B. "2001:db8:5::/48", Länge 16-64); leer = per DHCPv6-PD vom Upstream
+#             (Hostfile des Routers wan.dhcp6="yes"). ula = ein /48 aus fd00::/8 für stabile interne Adressen
+#             (einmal zufällig wählen, z.B. fd12:3456:789a::/48); der Router kündigt seine ULA je VLAN als DNS-Server
+#             an. Clients per SLAAC, kein NAT; die Firewall folgt der policy (Zonen, "*", "wan"), Freigabelisten
+#             und mtupdate bleiben für IPv6 zu. Mit VRRP macht nur der Router mit routerId 1 IPv6.
 #  netbox     Abgleich aus NetBox heraus (DT2.3, TODO 55): {"from"={"192.168.10.60/32"}} = Adresse des NetBox-Containers.
 #             Die Manager bekommen den User cfm-netbox (Gruppe ssh,read; nur Key aus authorized_keys.cfm-netbox; nur
 #             von from) und das Skript cfm-netbox-run, das $cfmNetbox startet. Das Custom Script in NetBox

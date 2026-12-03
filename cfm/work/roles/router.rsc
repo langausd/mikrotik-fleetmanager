@@ -4,6 +4,7 @@
 #  diese Adresse (liegt bei VRRP auf vrrp<VID> des WAN-VLANs und wandert mit dem Master).
 #  Freigabelisten (DR2.4): policy-Ziel "allow:<Liste>" aus global.rsc "allow"; Einträge "*.domain" füllen die
 #  Adressliste über den Router-DNS (DR2.8); Freigaben je Client aus leases.rsc "allow" (DR2.9).
+#  IPv6 (DR5.1): vlans.rsc "ipv6", global.rsc ipv6 (prefix, ula), Hostfile wan.dhcp6/gw6 -> lib/router.ipv6.rsc.
 #  Standortkopplung (DR4.3): wireguard.rsc "sites" -> Feature-Modul lib/router.site.rsc, Zone je Standort;
 #  DynDNS (DR4.4): wireguard.rsc "self"."ddns" -> Skript cfm-ddns (Rumpf lib/router.ddns.rsc).
 #  Hostfile-Parameter:
@@ -11,6 +12,7 @@
 #                   (weglassen = Einzelrouter, bekommt .gw direkt)
 #   wan={"if"="vlan20";"gw"="192.168.20.1";"dns"="192.168.20.1"}
 #     oder {"if"="ether1";"dhcp"="yes"}  [optional "addr"="x.x.x.x/nn", "ntp"=Server (Text oder Liste)]
+#     IPv6 (DR5.1): "dhcp6"="yes" = Präfix per DHCPv6-PD vom Upstream, "gw6"="<IPv6-Gateway>" = Route 2000::/3
 # ============================================================
 :global cfmG; :global cfmVlans; :global cfmHost; :global cfmMf; :global cfmWg; :global cfmLeases; :global cfmMacUp
 :global cfmEnsure; :global cfmSet; :global cfmBlock; :global cfmNet; :global cfmLog; :global cfmWarn
@@ -481,6 +483,15 @@ $cfmSet m="/system/ntp/server" p=({"enabled"="yes"})
 :set ($r->[:len $r]) ({"chain"="forward";"action"="jump";"jump-target"="local-forward"})
 :set ($r->[:len $r]) ({"chain"="forward";"action"="drop"})
 $cfmBlock m="/ip/firewall/filter" k="fw" l=$r
+
+# --- IPv6 (TODO 13, DR5.1): Feature-Modul lib/router.ipv6.rsc, nur wenn ein VLAN ipv6 trägt - Präfix fest oder per
+#     DHCPv6-PD, ULA, SLAAC, RA mit DNS, Firewall-Block fw6r nach den Zonen. Ohne räumt die GC alles weg ---
+:local v6 false
+:foreach vid,v in=$cfmVlans do={
+  :local i6 [:tostr ($v->"ipv6")]
+  :if ([:len $i6] > 0 and $i6 != "no" and [:tostr ($v->"l3")] != "no") do={ :set v6 true }
+}
+:if ($v6) do={ :set cfmCtx ({"zones"=$zones}); $cfmFeat "router.ipv6" }
 
 # --- NAT (DR2.3) ---
 # Quellnetze je Zone mit NAT als Adressliste für die srcnat-Regeln

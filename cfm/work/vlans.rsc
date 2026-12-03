@@ -25,6 +25,9 @@
 #  onboard "yes" = Onboarding-VLAN (genau eins, siehe unten)
 #  isolate "yes" = Clients erreichen nur Gateway und Broadcast, nicht einander - auch nicht über
 #         verschiedene APs oder Switches (DP3.1)
+#  ipv6   "yes" = IPv6 im VLAN (DR5.1): Router-Adresse ::1 aus global.rsc ipv6.prefix bzw. DHCPv6-PD und ipv6.ula,
+#         Clients per SLAAC, Subnetz-ID = VID als Hex-Ziffern (VLAN 20 -> <Präfix>:20::/64); "<1-4 Hex-Ziffern>" =
+#         eigene Subnetz-ID (nötig, wenn die VID nicht ins Präfix passt, z.B. bei einem /56). Nicht mit isolate.
 #  isolateAllow  Ausnahmen der Isolation: Namen aus leases.rsc oder MACs, z.B. "drucker,02:00:00:00:00:30"
 # VLAN entfernen = Zeile löschen -> Reconciler räumt überall auf.
 # ============================================================

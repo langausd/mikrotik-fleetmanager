@@ -58,6 +58,15 @@ class Bedarf(unittest.TestCase):
         self.schreiben("vlans.rsc", ':global cfmVlans {"30"={"isolate"="no";"limit"=""};"40"={"limitClient"="10M/2M"}}\n')
         self.assertEqual(self.genutzt(), ["router.limit"])
 
+    def test_ipv6(self):
+        # DR5.1: ein VLAN mit ipv6 (yes oder Subnetz-ID) braucht router.ipv6, "no" nicht
+        self.anhaengen("vlans.rsc", ':set ($cfmVlans->"20"->"ipv6") "yes"\n')
+        self.assertEqual(self.genutzt(), ["router.ipv6"])
+        self.schreiben("vlans.rsc", ':global cfmVlans {"20"={"ipv6"="no"};"30"={"name"="IOT"}}\n# "ipv6"="yes"\n')
+        self.assertEqual(self.genutzt(), [])
+        self.schreiben("vlans.rsc", ':global cfmVlans {"20"={"ipv6"="a1"}}\n')
+        self.assertEqual(self.genutzt(), ["router.ipv6"])
+
     def test_sshkeys(self):
         self.schreiben("authorized_keys.alice", "ssh-ed25519 AAAA x\n")
         self.schreiben("authorized_keys.bob~", "")

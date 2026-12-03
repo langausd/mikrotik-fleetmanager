@@ -222,7 +222,12 @@ bei PPSK, `cfm-iso` nach dem Neuverbinden) sind seit 2026-11-23 auf Hardware beh
   meldete `ok` mit einem älteren Stand; beide Wiederholungen grün. *Nachtschicht 2026-12-02:* `e2e.sh` sichert bei
   einem ✘ in 14b/14c die Diagnose selbst (`$LAB/diag-cm2-<Schritt>-<Zeit>.txt`: Log, Jobs, `meta/` und `rings.dat`
   von cm2, Sicht von cm1). Sechs frische Läufe mit 7.25.2 (einer vollständig 620/620, fünf bis vor 14d. je 395/395):
-  kein ✘, keine Diagnose. Offen; bei Wiederkehr die Datei auswerten.
+  kein ✘, keine Diagnose. *Lauf 7 (2026-12-03):* 2 ✘ in 14b, Diagnose ausgewertet: Nach dem Release v19 zog cm2 seinen
+  Spiegel knapp 2 min lang (cm1 gab zugleich v20 heraus), der SFTP-Server von cm1 beantwortete solange den
+  Manifest-Abruf des Agenten auf cm2 nicht (`connection timeout`), nach 8+16+32+64 s „kein Manager erreichbar“.
+  Die 14c-Variante („ok“ mit älterem Stand) passt dazu: Scheitert der Primary, fragt `$cfmFetch` den nächsten
+  Manager der Liste, auf dem Backup also u.U. den eigenen, älteren Spiegel. *Behoben:* `$cfmFetch` wartet auf einem
+  Backup-Manager erst, bis dessen Spiegel fertig ist (`cfmMirBusy`, höchstens 5 min). Bestätigung: weitere Läufe ohne ✘.
 
 * **hAP be³ Media meldet beim Start einen Fehler im Werks-Skript** (Befund 2026-10-18, 7.24.5):
   `error while running customized default configuration script: no such item (/interface/wifi/get; line 1)`,
@@ -249,7 +254,10 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
 
 ### Größere Ausbauten
 
-13. **IPv6** (Präfixe je VLAN, Router Advertisements, IPv6-Firewall).
+13. **IPv6 – Rest** (*Grundgerüst umgesetzt 2026-12-03, DR5.1, Admin-Guide 8.24, Labor `e2e.sh` 14r*: Präfix fest oder
+    per DHCPv6-PD, ULA, SLAAC mit DNS im RA, Firewall nach Zonen). Offen: Hardware (TESTSTAND); IPv6 mit VRRP
+    (Umschalten von RA und Firewall-Zustand, PD je Router); Freigabelisten und Freigaben je Client für IPv6 (DR2.8,
+    DR2.9); isolierte VLANs (DP3.1); feste Adressen/DNS-Namen für IPv6; IPv6 auf den Management-Adressen der Geräte.
 14. **Zentrale Admin-Anmeldung per RADIUS** (User Manager auf dem Manager; Grundlage: [RADIUS.md](RADIUS.md), Schritt 5).
 16. **WPA2/WPA3-Enterprise** (externer RADIUS oder User Manager) – Rest von „WLAN-Ausbau“ (umgesetzt: DW2.2);
     Für 65b reicht der RADIUS-Teil ([RADIUS.md](RADIUS.md), Schritt 5: danach WPA-Enterprise mit denselben

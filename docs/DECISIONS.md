@@ -33,7 +33,7 @@ stehen in [ROUTEROS-EIGENHEITEN.md](ROUTEROS-EIGENHEITEN.md).
 * [DP · Ports und VLANs](#dp) – Port-Profile, Bonds, MLAG, Isolation
   [DP1 Ports und VLANs](#dp1) · [DP2 Bonds und MLAG](#dp2) · [DP3 Isolation](#dp3)
 * [DR · Routing und Firewall](#dr) – Gateway, VRRP, Firewall, NAT, Fernzugang
-  [DR1 Gateway und VRRP](#dr1) · [DR2 Firewall, NAT, Queues](#dr2) · [DR3 Internet-Router im LAN](#dr3) · [DR4 Fernzugang](#dr4)
+  [DR1 Gateway und VRRP](#dr1) · [DR2 Firewall, NAT, Queues](#dr2) · [DR3 Internet-Router im LAN](#dr3) · [DR4 Fernzugang](#dr4) · [DR5 IPv6](#dr5)
 * [DN · Netzdienste](#dn) – DHCP, DNS, NTP
   [DN1 DHCP und Namen](#dn1) · [DN2 Zeit](#dn2) · [DN3 DNS-Resolver](#dn3)
 * [DW · WLAN](#dw) – CAPsMAN, Sicherheit, Kanäle, SSID-Schalter
@@ -1426,6 +1426,46 @@ den Upstream auf und sendet nur bei Abweichung oder einmal täglich (`good`/`noc
 auf den Master (Warnung in `$cfmCheck`). `api` warnt, bis ein Anbieter umgesetzt ist (TODO 80). Labor: `e2e-vrrp.sh`
 Schritt 5d gegen `tools/chr-lab/fake-ddns.py` (Update mit Name, Adresse und Zugang, kein Update vom Backup).
 Hardware: offen.
+
+### <a id="dr5"></a>DR5 · IPv6
+
+#### <a id="dr5.1"></a>DR5.1 · IPv6-Grundgerüst: Präfix, ULA, SLAAC, Firewall nach Zonen
+
+*2026-12-03 · Nachtschicht, TODO 13*
+
+**Frage:** Wie kommt IPv6 in die VLANs, ohne die Zonen-Firewall zu umgehen?
+
+**Optionen (gewählt fett, Nutzer):** Präfix: **DHCPv6-PD vom Upstream und festes Präfix in den Daten** · nur PD · nur
+fest. Adressen: **je VLAN einschalten, SLAAC und zusätzlich ULA** · je VLAN, nur SLAAC · alle VLANs. Firewall: **wie die
+IPv4-Zonen, Freigaben mit IPv4-Adressen bleiben für IPv6 zu** · nur ins Internet, VLANs getrennt.
+
+**Entscheidung:** Feature-Modul `lib/router.ipv6.rsc`, geladen, sobald ein VLAN `ipv6` trägt. `global.rsc` `ipv6`:
+`prefix` (fest) und `ula` (ein /48 aus `fd00::/8`); ohne `prefix` per DHCPv6-PD (Hostfile `wan.dhcp6="yes"`, Pool
+`cfm-pd6`, je VLAN ein /64 aus dem Pool), optional `wan.gw6` für die Route `2000::/3`. Je VLAN `"ipv6"="yes"`
+(Subnetz-ID = VID, als Hex-Ziffern gelesen, VLAN 20 → `:20::/64`, lesbar wie bei IPv4) oder eine eigene ID aus 1–4
+Hex-Ziffern. Router-Adresse `::1`, `advertise=yes`, ein `/ipv6/nd`-Eintrag je VLAN mit der eigenen ULA (sonst der
+festen GUA) als DNS-Server. Firewall-Block `fw6r` vor `fw6` der Rolle `base`: input DNS/NTP aus den Zonen,
+`mgmtAccess`, DHCPv6 am WAN; forward Antworten, ICMPv6, `policy` mit `"*"`, `"wan"` und Zonen, `local-forward`, Drop
+mit Log. Mit VRRP macht nur `routerId` 1 IPv6.
+
+**Begründung:** Die Interface-Listen der Zonen gelten für IPv4 und IPv6, die Policy lässt sich deshalb ohne
+Adressen übertragen. Freigabelisten sind IPv4-Adresslisten (auch die über DNS gefüllten, DR2.8); sie für IPv6
+mitzuführen, verdoppelt Listen und Regeln – bis dahin bleibt IPv6 für solche Zonen zu (sicherer Fehlerfall). Die
+ULA hält die DNS-Adresse im RA stabil, auch wenn das PD-Präfix wechselt. VRRP mit IPv6 braucht eigene VRRP-Instanzen
+für IPv6 und eine Lösung für das PD-Präfix je Router; ein einziger IPv6-Router hält den Zustand der Firewall an einer
+Stelle (keine asymmetrischen Wege).
+
+**Verworfen:** DHCPv6-Server (Android kann kein DHCPv6) · NAT66/NPTv6 · Subnetz-ID als Dezimalzahl der VID
+(VLAN 20 → `:14::`, schwer lesbar) · IPv6 auf allen Routern einer VRRP-Gruppe ohne Umschalten des RA (Clients
+wählten einen Router, die Antwort käme über einen anderen).
+
+`/ipv6/nd` kennt weder `comment` noch `name` (7.25): `cfmByName` in `lib.rsc` nennt dafür je Menü Feld und Muster
+(`/queue/type` Name `cfm-…`, `/ipv6/nd` Interface `vlan<VID>`). Ein von Hand angelegter RA-Eintrag auf einem
+VLAN-Interface von cfm gilt damit als verwaltet; der Standardeintrag `all` bleibt unberührt.
+
+**Labor:** `e2e.sh` 14r (Prüfung, festes Präfix mit ULA, SLAAC-Client mit DNS, Firewall, DHCPv6-PD ohne Server,
+Idempotenz, Entfernen). Erster Lauf: RA-Einträge ohne Schlüssel (jeder Apply „geaendert: comment“, nicht idempotent),
+SLAAC wartete nur 60 s auf das nächste RA (Intervall 200–600 s) – behoben. Hardware: offen (TESTSTAND).
 
 ## <a id="dn"></a>DN · Netzdienste
 
@@ -3381,3 +3421,16 @@ DT3.1.3 (Hinweis im Editor, wenn eine offene Datei auf dem Manager geändert wir
 
 Anlass: Hardware-Lauf am ersten Standort am 1.12. (TODO 104, 105) und offene Reste von TODO 25, 55 und 102. Der Nutzer
 wählte die Punkte und entschied sie in drei Fragerunden; Umsetzung und Labortests in der Nacht unbeaufsichtigt.
+
+### Nachtschicht: Release vorbereiten, IPv6-Grundgerüst (2026-12-02/03)
+
+Entscheidungen: DT3.1.4 (cfm-Editor nur noch über das Lade-Lesezeichen), DG1.5 (Version des Frameworks,
+Prüfung auf Standortdaten), DR5.1 (IPv6-Grundgerüst).
+
+Anlass: TODO 106 (erstes Release am Wochenende), 107 und 13. Der Nutzer wählte die Punkte und entschied sie in zwei
+Fragerunden (Präfix, Adressen, Firewall); Umsetzung und Labortests in der Nacht unbeaufsichtigt. Dazu weitere Läufe
+für den Wackler cm2 (TODO, Bekannte Fehler): Lauf 7 traf ihn in 14b. Die Diagnose zeigte die Ursache: Der Spiegel des
+Backups lief knapp 2 min (Primary gleichzeitig mit einer Release beschäftigt), solange antwortet der SFTP-Server des
+Primary keinem weiteren Download, die Wiederholungen des Agenten auf cm2 (zusammen 2 min) liefen ins Leere. Behoben in
+`$cfmFetch`: Der Agent eines Backup-Managers wartet zuerst, bis sein eigener Spiegel fertig ist (Sperre `cfmMirBusy`,
+höchstens 5 min).

@@ -359,6 +359,7 @@
   :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"isolate")] = "yes") do={ :set ($fneed->"base.iso") ("vlans.rsc isolate, VLAN " . $vid) } }
   :foreach u,g in=($cfmG->"users") do={ :if ([$fex ($w . "/authorized_keys." . $u)]) do={ :set ($fneed->"base.sshkeys") ("authorized_keys." . $u) } }
   :foreach vid,v in=$cfmVlans do={ :if ($rtr and ([:len [:tostr ($v->"limit")]] > 0 or [:len [:tostr ($v->"limitClient")]] > 0)) do={ :set ($fneed->"router.limit") ("vlans.rsc limit, VLAN " . $vid) } }
+  :foreach vid,v in=$cfmVlans do={ :local i6 [:tostr ($v->"ipv6")]; :if ($rtr and [:len $i6] > 0 and $i6 != "no" and [:tostr ($v->"l3")] != "no") do={ :set ($fneed->"router.ipv6") ("vlans.rsc ipv6, VLAN " . $vid) } }
   :if ([:len $cfmMlag] > 0) do={ :set ($fneed->"base.bond") "mlag.rsc" }
   # schaltbare SSIDs (DW4.1): Rümpfe der Skripte auf dem CAPsMAN; cfm-reprov braucht er immer
   :foreach k,s in=($cfmWifi->"ssids") do={

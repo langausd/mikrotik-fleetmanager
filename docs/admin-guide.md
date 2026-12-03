@@ -242,7 +242,8 @@ irgendetwas ausgerollt wird.
 | `netbox` | Abgleich aus NetBox heraus (DT2.3, 8.21): `{"from"={"192.168.10.60/32"}}` = Adresse des NetBox-Containers; der Primary-Manager bekommt den User `cfm-netbox` (nur `ssh,read`, Key aus `authorized_keys.cfm-netbox`) und das Skript `cfm-netbox-run`; leer = aus | `{}` |
 | `lease` | Leases von außen (DN1.3, 8.22): `{"from"={"192.168.10.70/32"};"rest"="no";"acme"="<acme-dns-Subdomain>"}`; der Primary-Manager bekommt den User `cfm-lease` (`ssh,read`, Key aus `authorized_keys.cfm-lease`; `rest="yes"`: dazu `api,rest-api` und `www-ssl` für `from`) und das Skript `cfm-lease`; leer = aus | `{}` |
 | `hook` | Git-Host (`host`, `user`), leer = aus | |
-| `notify` | Benachrichtigungen (DU4.1, 8.9): `url` (HTTP-POST mit JSON, leer = aus), `stale` (Gerät gilt als stumm), `licWarn` (Vorlauf vor dem Ablauf einer CHR-Lizenz), optional `site` (Name in der Meldung, Standard: Identity des Managers) | `{"url"="";"stale"="30m";"licWarn"="14d"}` |
+| `notify` | Benachrichtigungen (DU4.1, 8.9): `url` (HTTP-POST mit JSON, leer = aus), `stale` (Gerät gilt als stumm), `licWarn` (Vorlauf vor dem Ablauf einer CHR-Lizenz), `tlsWarn` (Vorlauf vor dem Ablauf eines Zertifikats, DS3.6.1), optional `site` (Name in der Meldung, Standard: Identity des Managers) | `{"url"="";"stale"="30m";"licWarn"="14d";"tlsWarn"="14d"}` |
+| `ipv6` | IPv6-Grundgerüst der Rolle `router` (DR5.1, 8.24): `prefix` = festes Präfix (`"2001:db8:5::/48"`, Länge 16–64; leer = per DHCPv6-PD, Hostfile `wan.dhcp6`), `ula` = ein /48 aus `fd00::/8` für stabile interne Adressen und den DNS-Server im RA. Eingeschaltet je VLAN (`vlans.rsc` `ipv6`) | `{"prefix"="";"ula"=""}` |
 
 ### `vlans.rsc`
 
@@ -261,6 +262,7 @@ Schlüssel ist die VLAN-ID als String.
 | `l3` | `"no"` = reines L2-VLAN ohne Router-Interface |
 | `vrid` | VRRP-ID (1–255), nur nötig mit VRRP (`routerId`) bei einer VID über 255 – sonst ist die VID die VRRP-ID. Solche VLANs brauchen auch `net` (oder `l3=no`). `$cfmCheck` meldet ein fehlendes oder ungültiges `vrid`, eine doppelte VRRP-ID (auch gegen die VIDs bis 255) und `net` als Fehler (DR1.6) |
 | `onboard` | `"yes"` markiert das Onboarding-VLAN (genau eins) |
+| `ipv6` | `"yes"`: IPv6 im VLAN (DR5.1, 8.24) – Router-Adresse `::1` aus `ipv6.prefix` bzw. DHCPv6-PD und aus `ipv6.ula`, Clients per SLAAC; Subnetz-ID = VID als Hex-Ziffern (VLAN 20 → `<Präfix>:20::/64`). `"<1–4 Hex-Ziffern>"` = eigene Subnetz-ID, nötig, wenn die VID nicht ins Präfix passt (z.B. `/56`: höchstens `ff`). Nicht mit `isolate` |
 | `isolate` | `"yes"`: Clients des VLANs erreichen nur das Gateway und Broadcast, nicht einander – auch nicht über verschiedene APs oder Switches (DP3.1). Die Client-Isolation einer SSID allein trennt nur Clients am selben Radio. Neu angelegte WLAN-Interfaces der APs trägt der Agent bei jedem Lauf nach (DP3.1.1) |
 | `isolateAllow` | Ausnahmen der Isolation: Namen aus `leases.rsc` (desselben VLANs) oder MAC-Adressen, z.B. `"zigbee-hub,drucker"`; diese Geräte erreichen alle Clients und umgekehrt |
 
@@ -667,7 +669,7 @@ pflegen die Datei selbst, du kannst sie aber auch direkt editieren (wirkt sofort
 | `stp` | `"none"` schaltet RSTP auf der Bridge ab – für Router/Manager in einer VM mit einer Karte je VLAN (siehe DP1.2). `$cfmCheck` warnt dann bei zwei Ports im selben VLAN oder mehreren Trunks. |
 | `igmp`, `dhcpSnoop` | nur Rolle `switch`: IGMP-Snooping, DHCP-Snooping (Trunks = trusted) |
 | `routerId` | nur Rolle `router`: 1–4, schaltet VRRP ein (kleinere Zahl = höhere Priorität) |
-| `wan` | nur Rolle `router`: `{"if"="vlan20";"gw"=…;"dns"=…}` oder `{"if"="ether1";"dhcp"="yes"}`, optional `"addr"` und `"ntp"` (Zeitquelle des Routers, Text oder Liste, DN2.1). Ohne `ntp` gilt `dns` auch als NTP-Server, ohne beide `0.pool.ntp.org`/`1.pool.ntp.org`; mit `dhcp` kommt der NTP-Server der DHCP-Antwort dazu |
+| `wan` | nur Rolle `router`: `{"if"="vlan20";"gw"=…;"dns"=…}` oder `{"if"="ether1";"dhcp"="yes"}`, optional `"addr"` und `"ntp"` (Zeitquelle des Routers, Text oder Liste, DN2.1). Ohne `ntp` gilt `dns` auch als NTP-Server, ohne beide `0.pool.ntp.org`/`1.pool.ntp.org`; mit `dhcp` kommt der NTP-Server der DHCP-Antwort dazu. IPv6 (DR5.1, 8.24): `"dhcp6"="yes"` holt ein Präfix per DHCPv6-PD vom Upstream, `"gw6"` = IPv6-Gateway für die Route `2000::/3` (bei festem Präfix) |
 | `links` | erwartete Verkabelung für `$cfmLinks`: `{"ether1"="rtr1:ether2";"ether8"="-"}` (Gerät:Port, nur Gerät oder `-` für „hier hängt nichts“) |
 | `cpuVlans` | nur Nicht-Router: VLANs, in denen die Bridge (CPU) getaggt bleibt, z.B. `{165;175;177}` – für eigene VLAN-Interfaces aus der `post.rsc` oder eines Bestandsgeräts, das noch selbst routet (7.3). MGMT ist immer dabei |
 | `gw`, `dns`, `ntp` | nur Nicht-Router: Default-Route, DNS- und NTP-Server statt MGMT-Gateway bzw. `dns`/`ntp` aus `global.rsc` – für ein Gerät, das selbst das MGMT-Gateway ist, oder einen eigenen Ausgang (z.B. ein NAT-Käfig direkt über den Internet-Router). `ntp` auch als Liste. Mit eigenem `gw` und WireGuard-Peers zusätzlich die Route ins WG-Netz über das MGMT-Gateway (DR4.2) |
@@ -2525,6 +2527,39 @@ tools/pull-site.sh admin@<primary> --overlay site              # Overlay: hosts/
 * User `cfmd-<name>` auf dem Manager und die Manifeste (`live/m/<serial>.mf`) ändern sich nicht; die Geräte merken
   nichts. Ein Git-Export von `state/` (Hook) sieht die Ordner danach klein.
 
+### 8.24 IPv6 einschalten (DR5.1, TODO 13)
+
+Grundgerüst: Die Rolle `router` gibt ausgewählten VLANs IPv6 mit SLAAC, kündigt sich per Router Advertisement an und
+filtert IPv6 wie IPv4 nach der `policy`. Kein NAT, kein DHCPv6-Server.
+
+1. **Präfix wählen.** Fest: `global.rsc` `"ipv6"={"prefix"="2001:db8:5::/48";…}` (vom Provider fest zugeteilt;
+   der Upstream muss das Präfix zum Router routen, `gw6` im Hostfile ist die Gegenrichtung). Dynamisch: `prefix`
+   leer lassen und im Hostfile des Routers `"wan"={…;"dhcp6"="yes"}`. Der Router holt per DHCPv6-PD ein Präfix
+   (Fritz!Box: in den IPv6-Einstellungen des Heimnetzes den DHCPv6-Server Präfixe an andere Router vergeben lassen,
+   IA_PD; Wortlaut je nach FRITZ!OS), Pool `cfm-pd6`, und
+   gibt jedem VLAN ein /64 daraus, in der Reihenfolge, in der RouterOS sie vergibt.
+2. **ULA wählen** (empfohlen): einmal ein zufälliges /48 aus `fd00::/8`, z.B. mit
+   `printf 'fd%s:%s%s:%s%s::/48\n' $(openssl rand -hex 5 | sed 's/../& /g')`, als `"ula"` eintragen. Damit
+   hat jedes VLAN eine feste interne Adresse des Routers (`<ULA>:<ID>::1`), und das RA nennt sie als DNS-Server;
+   die Clients fragen dann den DNS des Routers (Adlisten, DN3.1) auch über IPv6.
+3. **VLANs einschalten:** `vlans.rsc` `"ipv6"="yes"` (Subnetz-ID = VID als Hex-Ziffern: VLAN 20 → `…:20::/64`)
+   oder eine eigene ID (`"ipv6"="3a"`). Bei einem `/56` passen nur IDs bis `ff`, bei einem `/60` bis `f`; `$cfmCheck`
+   meldet, was nicht passt.
+4. `$cfmCheck`, `$cfmRelease`. Am Router: `/ipv6/address/print`, `/ipv6/nd/print`; an einem Client die Adresse aus
+   dem Präfix und als DNS-Server die ULA des Routers.
+
+**Firewall:** Block `fw6r` vor `fw6` der Rolle `base`. Input: DNS und NTP aus allen Zonen, alles aus den
+`mgmtAccess`-Zonen, mit DHCPv6-PD die Antworten am WAN (`udp/546` von `fe80::/10`). Forward: Antworten, ICMPv6, dann
+die `policy` soweit sie ohne IPv4-Adressen auskommt – `"*"` (alles), `"wan"` (ins Internet) und Zonen. Freigabelisten
+(`allow:…`, auch mit Domains) und `mtupdate` gelten nur für IPv4; eine Zone, die nur Freigaben hat (z.B. `iot`),
+erreicht über IPv6 nichts. Danach `local-forward` (eigene Regeln) und Drop mit Log `cfm-drop6f`.
+
+**Grenzen des Grundgerüsts:** Mit VRRP (`routerId`) macht nur der Router mit `routerId` 1 IPv6, ohne Umschalten:
+Fällt er aus, haben die Clients kein IPv6 mehr, IPv4 läuft weiter (`$cfmCheck` warnt). Isolierte VLANs (`isolate`)
+können kein IPv6 (der Filter kennt nur IPv4). Mit nur DHCPv6-PD und ohne ULA kündigt das RA keinen DNS-Server an (die
+Adresse aus dem Pool kann wechseln); die Clients fragen dann per IPv4. Feste Leases, DNS-Namen und Freigaben je
+Client gibt es nur für IPv4.
+
 ## 9. Sicherheitsnetze und Notfälle
 
 | Situation | Automatisch | Deine Aufgabe |
@@ -2639,8 +2674,9 @@ Eigene Schlüssel mit eigenem Präfix (hier `post:`): Ein Schlüssel, den auch e
 Apply ihre Werte.
 
 Neue Menüs, die aufgeräumt werden sollen, gehören in die Liste `cfmMenus` in `lib/lib.rsc`. Kennt ein
-Menü kein `comment` (z.B. `/queue/type`), kommt es zusätzlich in `cfmByName`: Dort ist `k` der Name, der
-mit `cfm-` beginnen muss (DR2.7).
+Menü kein `comment` (z.B. `/queue/type`, `/ipv6/nd`), kommt es zusätzlich in `cfmByName` mit Schlüsselfeld und
+Muster: Dort ist `k` der Wert dieses Feldes, und cfm gehören die Objekte, auf die das Muster passt (`/queue/type`:
+Name `cfm-…`, DR2.7; `/ipv6/nd`: Interface `vlan<VID>`, DR5.1).
 Der WLAN-Teil (`$cfmWifiRender`, `$cfmCapsmanOn` …) steht in `lib/lib-wifi.rsc` und ist nur auf
 Geräten mit Rolle `ap`, `capsman` oder `manager` geladen (DG4.3).
 

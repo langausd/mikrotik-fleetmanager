@@ -68,7 +68,7 @@ tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootst
   `bootstrap-manager.rsc` aus dem Overlay). Weitere Optionen: `--port`, `--base flash/cfm`.
 * Feature-Module (`lib/<rolle>.<feature>.rsc`, DG4.6) gehen nur hinüber, wenn die Site das Feature nutzt
   (SNMP, isolierte VLANs, Admin-SSH-Keys, Bonds/MLAG, DNS aus `dns.rsc`, DNS-Selbstbedienung,
-  Bandbreitenlimit, WireGuard, schaltbare SSIDs); nicht gebrauchte entfernt das Skript auf dem Manager und
+  Bandbreitenlimit, WireGuard, schaltbare SSIDs, IPv6); nicht gebrauchte entfernt das Skript auf dem Manager und
   nennt sie.
   Maßgeblich sind die Site-Daten auf dem Manager, mit `--site` die hochgeladenen. Schaltest du ein
   Feature später ein (z.B. im cfm-Editor), stoppt `$cfmCheck` das Release mit „lib/… fehlt“ – dann

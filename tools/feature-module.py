@@ -148,6 +148,10 @@ def bedarf(site):
                 lim = True
     r["router.limit"] = (lim, "vlans.rsc limit/limitClient" + ("" if lim else " nirgends"))
 
+    # IPv6 (DR5.1): ein VLAN mit ipv6 (nicht "no")
+    v6 = any(p is None or wert(v, p) not in ("no", "") for p in nennungen(v, "ipv6"))
+    r["router.ipv6"] = (v6, "vlans.rsc ipv6" + ("" if v6 else " nirgends"))
+
     # dns.rsc: ungenutzt nur als ":global cfmDns ({})" (bzw. leer oder fehlt); die Rolle lädt das Modul
     # bei jedem nicht leeren cfmDns
     d = tokens(lesen(site, "dns.rsc") or "")

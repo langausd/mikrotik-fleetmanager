@@ -1685,6 +1685,50 @@ t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
 [ "$(stat sw1 t)" != "$t0" ] && ok "sw1 meldet weiter in state/sw1 (Status nach dem Umbenennen)" || bad "sw1: kein neuer Status in state/sw1"
 
+step "14r. IPv6-Grundgerüst (TODO 13, DR5.1): Präfix fest und per DHCPv6-PD, ULA, SLAAC mit DNS, Firewall nach Zonen"
+# Prüfung: ULA kein /48 aus fd00::/8, Subnetz-ID passt nicht ins Präfix, doppelte ID, isolate, VRRP-Warnung (sw1 routerId 1)
+out=$(mgr ':global e2eV14r [/file/get [/file/find name="cfm/work/vlans.rsc"] contents]; :global e2eG14r [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG14r . ":set (\$cfmG->\"ipv6\") {\"prefix\"=\"2001:db8:cf::/60\";\"ula\"=\"fc00:1::/56\"}\n"); /file/set [/file/find name="cfm/work/vlans.rsc"] contents=($e2eV14r . ":set (\$cfmVlans->\"20\"->\"ipv6\") \"yes\"\n:set (\$cfmVlans->\"30\"->\"ipv6\") \"2\"\n:set (\$cfmVlans->\"40\"->\"ipv6\") \"x1\"\n:set (\$cfmVlans->\"101\"->\"ipv6\") \"02\"\n:set (\$cfmVlans->\"102\"->\"ipv6\") \"3\"\n:set (\$cfmVlans->\"102\"->\"isolate\") \"yes\"\n"); :global cfmCheck; :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }; :foreach e in=($ck->"warn") do={ :put ("W " . $e) }')
+echo "$out" | grep -q "ERR global.rsc: ipv6.ula fc00:1::/56" && echo "$out" | grep -q "ERR vlans.rsc: VLAN 20: ipv6 Subnetz-ID 20 passt nicht in ipv6.prefix 2001:db8:cf::/60 (4 Bit)" \
+  && echo "$out" | grep -q "ERR vlans.rsc: VLAN 40: ipv6 x1 (yes oder Subnetz-ID" && echo "$out" | grep -q "ERR vlans.rsc: VLAN 30: ipv6 Subnetz-ID 2 hat schon VLAN 101\|ERR vlans.rsc: VLAN 101: ipv6 Subnetz-ID 02 hat schon VLAN 30" \
+  && echo "$out" | grep -q "ERR vlans.rsc: VLAN 102: ipv6 geht nicht mit isolate" && echo "$out" | grep -q "W vlans.rsc: IPv6 mit VRRP (routerId an sw1): nur der Router mit routerId 1" \
+  && ok "Prüfung IPv6: ULA, Subnetz-ID zu groß/ungültig/doppelt, isolate, Warnung VRRP" || { bad "Prüfung IPv6"; echo "$out" | grep -i "ipv6\|IPv6"; }
+# festes Präfix und ULA: VLAN 10 (MGMT, cm1 als Client) und 20 mit VID, VLAN 30 mit eigener ID 3a
+mgr ':global e2eV14r; :global e2eG14r; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG14r . ":set (\$cfmG->\"ipv6\") {\"prefix\"=\"2001:db8:cf::/48\";\"ula\"=\"fdcf:e2e0:1::/48\"}\n"); /file/set [/file/find name="cfm/work/vlans.rsc"] contents=($e2eV14r . ":set (\$cfmVlans->\"10\"->\"ipv6\") \"yes\"\n:set (\$cfmVlans->\"20\"->\"ipv6\") \"yes\"\n:set (\$cfmVlans->\"30\"->\"ipv6\") \"3a\"\n")' >/dev/null
+out=$(mgr ':global cfmCheck; :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }')
+! echo "$out" | grep -q "ERR" && ok "Prüfung IPv6 ohne Fehler (Präfix /48, ULA, IDs)" || { bad "Prüfung IPv6 gültig"; echo "$out" | head -3; }
+rv=$(mgr '$cfmRelease msg=" IPv6" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 2 "$rv" sw1 && ok "sw1 hat v$rv (IPv6) angewendet" || bad "Apply v$rv (IPv6): sw1 $(stat sw1 res)"
+expect 2 '[:len [/ipv6/address/find where interface="vlan20" and address="2001:db8:cf:20::1/64" and advertise and comment~"^cfm:ip6:20"]] = 1 and [:len [/ipv6/address/find where interface="vlan20" and address="fdcf:e2e0:1:20::1/64" and advertise]] = 1 and [:len [/ipv6/address/find where interface="vlan30" and address="2001:db8:cf:3a::1/64"]] = 1' "sw1: Adressen aus Präfix und ULA je VLAN (VID bzw. eigene ID 3a)"
+expect 2 '[:len [/ipv6/nd/find where interface="vlan20" and advertise-dns=yes and [:tostr dns]="fdcf:e2e0:1:20::1"]] = 1 and [:len [/ipv6/nd/find where default and advertise-dns=yes]] = 0' "sw1: RA in VLAN 20 mit der eigenen ULA als DNS-Server (Standardeintrag unberührt)"
+expect 2 '[:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:" and chain="forward" and in-interface-list="Z-lan" and out-interface-list="WAN" and action="accept"]] = 1 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:" and chain="forward" and in-interface-list="Z-lan" and out-interface-list="Z-iot"]] = 1 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:" and dst-address-list~"allow"]] = 0' "sw1: IPv6-Forward nach der Policy (lan -> WAN, lan -> iot), ohne Freigabelisten"
+r 2 ':local l [/ipv6/firewall/filter/find]; :put ("ORD=" . ([:find $l [:pick [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:00"] 0]] < [:find $l [:pick [/ipv6/firewall/filter/find where comment~"^cfm:fw6:00"] 0]]))' | grep -q "ORD=true" && ok "sw1: Block fw6r vor fw6 der Rolle base" || bad "sw1: fw6r nicht vor fw6"
+# SLAAC-Client: cm1 nimmt RAs an (sonst als Router abgeschaltet), bekommt Adressen in VLAN 10 und den DNS-Server.
+# RAs kommen sonst nur alle 200-600 s: ra-interval auf sw1 kurz (verwaltet cfm nicht, verschwindet mit dem Eintrag)
+r 2 '/ipv6/nd/set [find interface=vlan10] ra-interval=3s-10s' >/dev/null
+r 1 '/ipv6/settings/set accept-router-advertisements=yes' >/dev/null
+ok6=""; for _ in $(seq 1 20); do r 1 ':put [:len [/ipv6/address/find where dynamic and address~"^2001:db8:cf:10:"]]' | grep -qx "[1-9]" && { ok6=1; break; }; sleep 3; done
+[ -n "$ok6" ] && ok "cm1: SLAAC-Adresse aus 2001:db8:cf:10::/64 (RA von sw1)" || { bad "cm1 ohne SLAAC-Adresse"; r 1 '/ipv6/address/print terse'; }
+r 1 ':put [/ping fdcf:e2e0:1:10::1 count=3]' | tail -1 | grep -qx "[1-3]" && ok "cm1 -> sw1 per IPv6 (ULA, ICMPv6)" || bad "cm1 -> sw1 per IPv6"
+r 1 ':put [:resolve server=fdcf:e2e0:1:10::1 domain-name=sw1.internal]' | grep -q "^192\.168\.\|^fd\|^2001" && ok "cm1: DNS-Abfrage an die ULA von sw1 (input udp/53 aus den Zonen)" || bad "DNS über IPv6 an sw1"
+t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
+for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "IPv6 idempotent" || bad "IPv6 idempotent: $(stat sw1 stats)"
+# DHCPv6-PD (im Labor ohne Server: Client sucht, die Adressen warten auf den Pool) statt festem Präfix
+mgr ':global e2eG14r; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG14r . ":set (\$cfmG->\"ipv6\") {\"ula\"=\"fdcf:e2e0:1::/48\"}\n"); :global e2eH14r [/file/get [/file/find name="cfm/work/hosts/sw1.rsc"] contents]; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=($e2eH14r . ":set (\$cfmHost->\"wan\"->\"dhcp6\") \"yes\"\n")' >/dev/null
+rv=$(mgr '$cfmRelease msg=" IPv6 PD" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 2 "$rv" sw1 && ok "sw1 hat v$rv (DHCPv6-PD) angewendet" || bad "Apply v$rv (DHCPv6-PD): sw1 $(stat sw1 res)"
+expect 2 '[:len [/ipv6/dhcp-client/find where interface="ether1" and pool-name="cfm-pd6" and request~"prefix" and comment~"^cfm:dc6:wan"]] = 1 and [:len [/ipv6/address/find where interface="vlan20" and from-pool="cfm-pd6" and comment~"^cfm:pd6:20"]] = 1 and [:len [/ipv6/address/find where address~"^2001:db8:cf:"]] = 0' "sw1: DHCPv6-Client am WAN, Adressen aus dem Pool, festes Präfix entfernt"
+expect 2 '[:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:" and chain="input" and protocol="udp" and dst-port="546"]] = 1' "sw1: DHCPv6-Antworten am WAN erlaubt"
+t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
+for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "DHCPv6-PD idempotent (Adresse aus dem Pool nur beim Anlegen)" || bad "DHCPv6-PD idempotent: $(stat sw1 stats)"
+# wieder aus: GC räumt alles weg
+mgr ':global e2eV14r; :global e2eG14r; :global e2eH14r; /file/set [/file/find name="cfm/work/vlans.rsc"] contents=$e2eV14r; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14r; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=$e2eH14r' >/dev/null
+r 1 '/ipv6/settings/set accept-router-advertisements=yes-if-forwarding-disabled' >/dev/null
+rv=$(mgr '$cfmRelease msg=" ohne IPv6" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 2 "$rv" sw1 && ok "sw1 hat v$rv (ohne IPv6) angewendet" || bad "Apply v$rv (ohne IPv6): sw1 $(stat sw1 res)"
+expect 2 '[:len [/ipv6/address/find where comment~"^cfm:"]] = 0 and [:len [/ipv6/nd/find where interface~"^vlan"]] = 0 and [:len [/ipv6/dhcp-client/find where comment~"^cfm:"]] = 0 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:"]] = 0 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6:"]] > 0' "sw1: IPv6 wieder aus (Adressen, RA, DHCPv6-Client, fw6r entfernt; fw6 bleibt)"
+
 step "15. Werks-User admin abschalten (zuletzt: danach kein admin-SSH mehr auf sw1)"
 # Antwort mit Markierung, weil die ssh-exec-Ausgabe mit Zeilenumbruch endet (tail -1 wäre leer)
 chk() { mgr ':global cfmExec; :local r [$cfmExec ip=192.168.10.21 cmd="'"$1"'"]; :put ("RES=" . ($r->"output"))' | sed -n 's/^RES=//p' | head -1; }

@@ -467,6 +467,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
+* **IPv6-Grundgerüst** (DR5.1, 2026-12-03, Labor `e2e.sh` 14r): am Router eines Standorts mit DHCPv6-PD von der
+  Fritz!Box (Präfix kommt an, je VLAN ein /64, Default-Route über den DHCPv6-Client), ULA und ein VLAN mit `"ipv6"="yes"`:
+  Clients (Windows, Android, iOS, Linux) bekommen per SLAAC eine Adresse und die ULA des Routers als DNS-Server,
+  erreichen das Internet über IPv6, aus dem Internet nichts herein (`fw6r`), eine Zone mit nur Freigabelisten
+  erreicht über IPv6 nichts. Danach am zweiten Standort mit VRRP: nur `routerId` 1 macht IPv6.
 * **Kanal-Scan mit DFS** (DW3.9.3, 2026-12-01, Labor grün; braucht Framework-Upload, die Pools in `wifi.rsc` erst mit
   Release): `$cfmWifiScan band=5` an einem Standort mit DFS-APs. Erwartet: Reihenfolge erst ohne DFS, dann DFS; nach
   jedem DFS-AP „warte auf das Ende der CAC“ und „sendet wieder nach ~60–70 s“; jeder AP hört die DFS-APs, die vor ihm

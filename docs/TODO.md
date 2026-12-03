@@ -537,8 +537,3 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
     Voraussetzungen (RouterOS-Version, Labor grün, Hardware-Stand aus TESTSTAND), Prüfung auf Standortdaten
     (`site-*` nur lokal), was ein Release enthält (Repo-Stand, `git archive`, Upload per `upload-seed.sh`) und was
     bewusst offen bleibt (TODO-Übersicht).
-107. **Lesezeichen des cfm-Editors an der Grenze** (Nachtschicht 2026-12-02, DT3.1.3): Das vollständige Lesezeichen
-    (Rückfall für Geräte ohne `web/`, `install.html`) hat 59 990 von 60 000 Zeichen; jede weitere Funktion im Editor
-    sprengt es (`build.py` bricht ab). Wege: das vollständige Lesezeichen für den Editor streichen (alle Standorte
-    haben `web/` seit DT3.2, das Lade-Lesezeichen „cfm“ hat keine Grenze), oder eine Verkleinerung in `build.py`, die
-    Zeichenketten und reguläre Ausdrücke kennt (Leerzeichen kosten in der URL drei Zeichen). Entscheidung des Nutzers.

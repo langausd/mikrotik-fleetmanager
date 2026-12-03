@@ -214,7 +214,8 @@ oder node; Browser-Test des Hinweises: `tools/editor/cfm-editor-browser-test.py`
 `cfm-monitor.js` oder `cfm-dns.js`: `build.py`, mit `upload-seed.sh` hochladen, releasen – das
 Lesezeichen bleibt. Die Dateien in `cfm/work/web/` nie von Hand ändern: `build.py --check` meldet, wenn sie nicht
 zur Quelle passen (läuft auch im Pre-Commit-Hook). Für Geräte mit einem Framework-Stand ohne `web/` stehen in `install.html` weiter die
-vollständigen Lesezeichen (Code im Lesezeichen, nach jeder Fassung neu ziehen). Alte Lesezeichen
+vollständigen Lesezeichen von cfm-Monitor und cfm-DNS (Code im Lesezeichen, nach jeder Fassung neu ziehen); den
+cfm-Editor gibt es nur noch über „cfm“ (DT3.1.4). Alte Lesezeichen
 „cfm-Editor“, „cfm-Monitor“ und „cfm-WLAN“ kannst du danach löschen. Mehr im Admin-Guide, 8.1, 8.10, 8.11.
 
 ## `upgrade-mirror.py`

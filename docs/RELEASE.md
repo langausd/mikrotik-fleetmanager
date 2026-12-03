@@ -56,5 +56,3 @@ Fragen unten entscheidet der Nutzer, danach wird hieraus die Checkliste für jed
   Rest bleibt deutsch.
 * **Zielgruppe und Zusage:** „so wie es ist“, oder pflegst du Releases für andere (Issues, Umstellungshinweise)?
 * **Name:** `cfm` im Code, `mikrotik-fleetmanager` als Repo – so lassen?
-* **TODO 107:** Das vollständige Lesezeichen des Editors liegt an der Grenze (59 990 von 60 000 Zeichen). Für das
-  Release streichen? Das Lade-Lesezeichen „cfm“ reicht für alle Stände seit DT3.2.

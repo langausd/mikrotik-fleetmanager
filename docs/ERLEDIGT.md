@@ -10,6 +10,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 
 ## Verlauf
 
+* **Nachtschicht 2./3.12.2026 (unbeaufsichtigt, Labor):** cfm-Editor ohne vollständiges Lesezeichen, nur noch über
+  „cfm“ (107, DT3.1.4).
 * **Nachtschicht 1./2.12.2026 (unbeaufsichtigt, Labor):** `$cfmWifiScan` wartet die CAC ab, scannt ohne DFS zuerst
   und rechnet einen Messpunkt ohne Netze mit den Netzen der Nachbarn; Pool der Vorlage mit 52–64 (TODO 104, DW3.9.3;
   Vorschlag 5/6 GHz jetzt in `lib/mgr-scan5.rsc`). Tabellenköpfe fett in normaler Schreibweise, `color=no` (105,
@@ -993,6 +995,10 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     cfm-Editor ruft „Status“ und „Kanäle“ damit auf (Nutzer). Einheiten: `$cfmChannels` Spalte `dBm` (2026-12-01).
     *Anlass (Nutzer, 2026-12-01):* Großgeschriebene Spaltenköpfe lesen sich schlecht; dieselben Ausgaben landen auch im
     Editor und in Skripten, die kein Terminal erkennen.
+
+107. ~~**Lesezeichen des cfm-Editors an der Grenze**~~ – *erledigt 2026-12-03 (DT3.1.4):* `install.html` bietet
+    den Editor nur noch über das Lade-Lesezeichen „cfm“ an; `build.py` prüft für ihn nur die Fassung fürs Gerät.
+    cfm-Monitor und cfm-DNS behalten ihr vollständiges Lesezeichen.
 
 ## Frühere Fassungen
 

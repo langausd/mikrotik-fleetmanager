@@ -2776,6 +2776,23 @@ bei 59 990 von 60 000 Zeichen (TODO 107). `build.py` entfernt dafür auch Kommen
 Leerzeichen, außerhalb von Zeichenketten), und `build.py --check` prüft im Pre-Commit-Hook, ob die gebauten Dateien zur
 Quelle passen: Zwei Änderungen (DU1.6, TODO 103) standen nur in der gebauten Fassung.
 
+##### <a id="dt3.1.4"></a>DT3.1.4 · Kein vollständiges Lesezeichen mehr für den cfm-Editor
+
+*2026-12-03 · Nachtschicht, TODO 107*
+
+**Frage:** Das vollständige Lesezeichen des Editors (Rückfall für Geräte ohne `web/`) lag bei 59 990 von 60 000
+Zeichen. Jede weitere Funktion im Editor hätte `build.py` abbrechen lassen.
+
+**Entscheidung (Nutzer):** `install.html` bietet den cfm-Editor nur noch über das Lade-Lesezeichen „cfm“ (DT3.2) an.
+`build.py` prüft für ihn nur noch die Grenze der Fassung fürs Gerät (`web/cfm-editor.js`, 60 KB wegen `/file get`).
+cfm-Monitor und cfm-DNS behalten ihr vollständiges Lesezeichen, weil sie weit unter der Grenze liegen.
+
+**Begründung:** Alle Manager haben `web/` seit DT3.2. Ein Manager mit älterem Stand bekommt den Editor mit dem
+nächsten Framework-Upload.
+
+**Verworfen:** eine Verkleinerung in `build.py`, die Zeichenketten und reguläre Ausdrücke kennt (Aufwand und Risiko
+für wenige Kilobyte).
+
 #### <a id="dt3.2"></a>DT3.2 · Lade-Lesezeichen „cfm“
 
 *2026-10-22 · alt D91*

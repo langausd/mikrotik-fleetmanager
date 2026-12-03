@@ -220,6 +220,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   nachgebildete REST-API. `e2e-vrrp.sh`, `e2e-mlag.sh` und `e2e-onboard.sh` nicht wiederholt (keine Änderung an
   Render, Agent oder Onboarding). Danach fünf weitere frische Läufe bis vor 14d. für den Wackler cm2 (14b/14c):
   je 395/395.
+  2026-12-03 (Nachtschicht: DG1.5 Version, DR5.1 IPv6-Grundgerüst, Spiegel-Fix des Backups): Ein weiterer Lauf bis vor
+  14d. traf den Wackler cm2 (2 ✘ in 14b, Diagnose → Ursache Spiegel gegen Wiederholungen des Agenten, behoben in
+  `$cfmFetch`). Danach `e2e.sh fresh` mit dem Fix und 14r: **637/638**; 14b/14c grün, das ✘ war ein Fehler im
+  Prüfausdruck von 14r (`[:tostr dns]` in `find where`), korrigiert, 14r am Labor einzeln wiederholt: 17/17.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

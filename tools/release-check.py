@@ -129,7 +129,7 @@ def muster(overlays):
 
 
 def suchmuster(m):
-    # Namen und Netze nur als ganzes Wort (ein Standortname "zz9" soll nicht in "0xzz9f" treffen)
+    # Namen und Netze nur als ganzes Wort (ein Standortname "qx4" soll nicht in "0xqx4f" treffen)
     teile = []
     for w in sorted(m, key=len, reverse=True):
         e = re.escape(w)

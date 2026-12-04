@@ -164,8 +164,10 @@ verschwindet); eine eigene Übersetzung im Repo verwarf der Nutzer, die EUPL-1.2
 erscheint überwiegend deutsch.
 
 **Begründung:** Ein öffentliches Repo mit nur deutscher Doku erreicht wenige MikroTik-Admins. Den Umbau vor `1.0.0`
-zu erledigen hält ihn aus den Zusagen von DG1.6 heraus: Geänderte Meldungen oder Befehlsnamen wären danach Breaking
-Changes. Das Suffix `_de` lässt die englische Fassung dort, wo GitHub sie zuerst zeigt (`README.md`,
+zu erledigen hält ihn aus den Zusagen von DG1.6 heraus: Englische Befehlsnamen oder englische Werte in den Site-Daten
+wären danach Breaking Changes. Übersetzte Meldungen sind es nicht (niemand muss nach dem Update etwas tun), außer
+dort, wo Werkzeuge sie auswerten (z.B. Log-Präfixe wie `cfm-drop6f`, Felder, die `tools/` oder Home Assistant lesen) –
+die bleiben unübersetzt. Das Suffix `_de` lässt die englische Fassung dort, wo GitHub sie zuerst zeigt (`README.md`,
 `CONTRIBUTING.md`).
 
 **Verworfen:** nur `README.en.md` (für die Zusage ab 1.0 zu wenig) · Unterordner `docs/en/`, `docs/de/` (bricht alle

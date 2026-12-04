@@ -562,4 +562,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
       nur der gewählten Sprache auf dem Gerät. Schlüssel und Feldnamen der Site-Daten sind schon englisch, deutsche
       Werte (z.B. Zonennamen in der Vorlage) prüfen.
     * **Code-Kommentare:** englisch umschreiben oder deutsch lassen? (Betrifft keine Nutzer, aber Beiträge.)
-    * Alles, was Meldungen, Befehle oder Site-Daten ändert, vor `1.0.0` erledigen (danach Breaking Change, DG1.6).
+    * Was Befehlsnamen oder Site-Daten ändert, vor `1.0.0` erledigen (danach Breaking Change, DG1.6). Meldungen lassen
+      sich auch später übersetzen; ausgenommen sind Texte, die Werkzeuge auswerten (Log-Präfixe, Status-Felder) –
+      die bleiben fest und unübersetzt.

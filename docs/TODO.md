@@ -557,11 +557,19 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
       vorher in kleinere Dateien teilen, damit sich zwei Fassungen pflegen lassen; Anker (`#dg1.6`) bleiben gleich.
       Wie bleiben beide Fassungen gleich (Prüfung in `tools/`, z.B. gleiche Überschriften und Anker)?
     * **Framework:** Meldungen im Log, `$cfmCheck`, `$cfmStatus`, Hilfe der Manager-Befehle, Web-Oberflächen
-      (Editor, Monitor, cfm-DNS, WLAN-Schild). Sprache je Standort (z.B. `global.rsc lang="en"`), Texte als Tabelle
-      je Sprache; die 60-KB-Grenze je Datei und der Speicher auf den Geräten sprechen für Texte nur am Manager bzw.
-      nur der gewählten Sprache auf dem Gerät. Schlüssel und Feldnamen der Site-Daten sind schon englisch, deutsche
-      Werte (z.B. Zonennamen in der Vorlage) prüfen.
+      (Editor, Monitor, cfm-DNS, WLAN-Schild). *Entschieden 4.12. (Nutzer, DG1.7):* Sprache je Site über zwei
+      Varianten der Dateien aus einem Release-Skript, der Admin installiert eine davon; keine Config-Option. Zu klären
+      beim Bau: Quelle (eine Sprache im Code plus Übersetzungstabelle je Datei, oder Text-Schlüssel), wie
+      `upload-seed.sh` und `$cfmMgrFromWork` die Variante wählen (auch ohne Release, direkt aus Git), Prüfung auf
+      fehlende Übersetzungen, Web-Oberflächen. Schlüssel und Feldnamen der Site-Daten sind schon englisch; deutsche
+      Werte in der Vorlage (z.B. Zonennamen) sind kein Breaking Change (DG1.6), nur Doku.
+    * **Kürzel für Log-Meldungen** (*entschieden 4.12., DG1.7*): jede Meldung beginnt mit einem festen,
+      maschinenlesbaren Kürzel, gleich in beiden Sprachen; der Text dahinter ist frei. Zu klären: Format (Vorschlag:
+      Bereich und Nummer, z.B. `[APL012]`), Liste der Kürzel in der Doku, `$cfmLog` nimmt Kürzel und Text getrennt,
+      `rsc-check.py` prüft, dass keine Meldung ohne Kürzel bleibt. Bestehende Auswertungen (Log-Präfixe der Firewall
+      wie `cfm-drop6f`, Felder, die `tools/` oder Home Assistant lesen) bleiben fest. Kann schon vor der
+      Übersetzung kommen.
     * **Code-Kommentare:** englisch umschreiben oder deutsch lassen? (Betrifft keine Nutzer, aber Beiträge.)
-    * Was Befehlsnamen oder Site-Daten ändert, vor `1.0.0` erledigen (danach Breaking Change, DG1.6). Meldungen lassen
-      sich auch später übersetzen; ausgenommen sind Texte, die Werkzeuge auswerten (Log-Präfixe, Status-Felder) –
-      die bleiben fest und unübersetzt.
+    * Was Befehlsnamen oder die Schreibweise der Site-Daten ändert, vor `1.0.0` erledigen (danach Breaking Change,
+      DG1.6). Die Kürzel vor `1.0.0` einführen, damit Auswertungen ab dann darauf bauen können; Meldungstexte und
+      Vorlage lassen sich auch später übersetzen.

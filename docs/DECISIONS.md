@@ -126,7 +126,9 @@ Im Repo steht in `lib/mgr-version.rsc` der nächste geplante Stand mit `-dev`.
 * *Breaking Change* heißt: Nach dem Update muss jemand von Hand etwas tun, sonst ändert sich das Verhalten oder der
   Apply scheitert. Dazu zählen Schreibweisen und Felder der Site-Daten und Hostfiles, Namen und Parameter der
   Manager-Befehle, Objekte, die cfm neu als verwaltet ansieht (z.B. RA-Einträge auf `vlan<VID>`, DR5.1), der Weg von
-  Upload und Bootstrap und ein höheres `rosMin`.
+  Upload und Bootstrap und ein höheres `rosMin`. Nicht dazu zählen Änderungen an der Vorlage (`cfm/work/*.rsc`),
+  solange bestehende Sites sie nicht übernehmen müssen, um weiter zu funktionieren (Nutzer, 2026-12-04), und der
+  Wortlaut von Meldungen hinter ihrem festen Kürzel (DG1.7).
 * `0.x`: Breaking Changes erhöhen MINOR (`0.9.0` → `0.10.0`), ebenso neue Funktionen; PATCH nur für Fehler. Jeder
   Bruch steht in den Notes unter „Umstellung nötig“.
 * ab `1.0.0`: Breaking Changes nur mit einer neuen MAJOR-Version. Vorher bleibt die alte Schreibweise mindestens eine
@@ -160,17 +162,23 @@ Offenlegung) · GPL-3.0/EUPL-1.2 (Pflicht fürs ganze Werk, schreckt eher ab).
 amtliche Übersetzung, maßgeblich ist der englische Text. Für deutsche Leser verlinken `CONTRIBUTING_de.md`, README und
 Release-Notes die inoffizielle Übersetzung von SALTO Systems, dazu eine Kopie im Internet Archive (falls der Link
 verschwindet); eine eigene Übersetzung im Repo verwarf der Nutzer, die EUPL-1.2 (amtlich deutsch) ebenso. Die bestehende deutsche Doku und die Texte des Frameworks
-(Meldungen, `$cfmCheck`, Web-Oberflächen) zieht TODO 108 bis `1.0.0` nach; wie, klärt der Umbau dort. `0.9.0`
-erscheint überwiegend deutsch.
+(Meldungen, `$cfmCheck`, Web-Oberflächen) zieht TODO 108 bis `1.0.0` nach. `0.9.0` erscheint überwiegend deutsch.
+Für das Framework gilt (Nutzer, 2026-12-04):
+* **Sprache je Site, keine Config-Option:** Ein Release-Skript erzeugt die `.rsc`-Dateien (und Web-Oberflächen) in
+  zwei Sprachvarianten; der Admin entscheidet, welche er installiert. Auf den Geräten liegt nur eine Sprache.
+* **Meldungen mit festem Kürzel:** Jede Log-Meldung beginnt mit einem festen, maschinenlesbaren Kürzel, das in beiden
+  Sprachen gleich ist. Filter, Monitoring und Werkzeuge werten nur das Kürzel aus; der Text dahinter darf jederzeit
+  verständlicher werden und wechselt mit der Sprache.
 
 **Begründung:** Ein öffentliches Repo mit nur deutscher Doku erreicht wenige MikroTik-Admins. Den Umbau vor `1.0.0`
 zu erledigen hält ihn aus den Zusagen von DG1.6 heraus: Englische Befehlsnamen oder englische Werte in den Site-Daten
-wären danach Breaking Changes. Übersetzte Meldungen sind es nicht (niemand muss nach dem Update etwas tun), außer
-dort, wo Werkzeuge sie auswerten (z.B. Log-Präfixe wie `cfm-drop6f`, Felder, die `tools/` oder Home Assistant lesen) –
-die bleiben unübersetzt. Das Suffix `_de` lässt die englische Fassung dort, wo GitHub sie zuerst zeigt (`README.md`,
+wären danach Breaking Changes. Übersetzte Meldungen sind es nicht (niemand muss nach dem Update etwas tun); was
+Werkzeuge auswerten, ist das Kürzel, und das bleibt fest. Varianten aus einem Release-Skript statt einer
+Config-Option halten die Dateien klein (60-KB-Grenze, Speicher der Geräte) und den Code frei von Sprachweichen. Das Suffix `_de` lässt die englische Fassung dort, wo GitHub sie zuerst zeigt (`README.md`,
 `CONTRIBUTING.md`).
 
-**Verworfen:** nur `README.en.md` (für die Zusage ab 1.0 zu wenig) · Unterordner `docs/en/`, `docs/de/` (bricht alle
+**Verworfen:** nur `README.en.md` (für die Zusage ab 1.0 zu wenig) · Sprache als Option in `global.rsc` (alle
+Texte zweisprachig auf jedem Gerät) · Unterordner `docs/en/`, `docs/de/` (bricht alle
 bestehenden Links und Anker auf einmal) · Suffix `.en.md` für Englisch (die Hauptsprache soll den schlichten Namen
 tragen).
 
@@ -3510,4 +3518,7 @@ Nachtrag: DG1.7 (zweisprachig ab `1.0.0`). Der Nutzer entschied die offene Sprac
 Framework bis `1.0.0` englisch und deutsch, neue Dokumente ab sofort englisch mit `_de`-Variante. `CONTRIBUTING.md`
 ist jetzt englisch, der deutsche Text steht in `CONTRIBUTING_de.md`; Umbau des Bestands als TODO 108. Lizenz auf
 Deutsch: Der Nutzer fragte nach einer Lizenz mit amtlicher deutscher Fassung (EUPL-1.2, d-fsl) und blieb bei MPL-2.0;
-verlinkt ist eine inoffizielle Übersetzung (SALTO Systems, mit Kopie im Internet Archive).
+verlinkt ist eine inoffizielle Übersetzung (SALTO Systems, mit Kopie im Internet Archive). Am 4.12. ergänzt (Nutzer):
+Änderungen an der Vorlage sind kein Breaking Change, solange bestehende Sites sie nicht übernehmen müssen (DG1.6);
+Log-Meldungen bekommen ein festes Kürzel, der Text dahinter ist frei; Sprache je Site über Varianten aus einem
+Release-Skript, nicht über eine Config-Option (DG1.7).

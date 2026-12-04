@@ -1,7 +1,7 @@
 # Design-Entscheidungen
 
 Alle Entscheidungen des Frameworks, nach Themen geordnet. Die RouterOS-Eigenheiten, die die Umsetzung geprägt haben,
-stehen in [ROUTEROS-EIGENHEITEN.md](ROUTEROS-EIGENHEITEN.md).
+stehen in [ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md).
 
 ## Aufbau
 
@@ -130,7 +130,8 @@ Im Repo steht in `lib/mgr-version.rsc` der nächste geplante Stand mit `-dev`.
   solange bestehende Sites sie nicht übernehmen müssen, um weiter zu funktionieren (Nutzer, 2026-12-04), und der
   Wortlaut von Meldungen hinter ihrem festen Kürzel (DG1.7).
 * `0.x`: Breaking Changes erhöhen MINOR (`0.9.0` → `0.10.0`), ebenso neue Funktionen; PATCH nur für Fehler. Jeder
-  Bruch steht in den Notes unter „Umstellung nötig“.
+  Bruch steht in den Notes unter „Umstellung nötig“. Auch hier nur, wenn unvermeidbar, sonst Übergang wie ab `1.0.0`
+  (DG1.8).
 * ab `1.0.0`: Breaking Changes nur mit einer neuen MAJOR-Version. Vorher bleibt die alte Schreibweise mindestens eine
   MINOR-Version lang lauffähig, `$cfmCheck` warnt und nennt die neue (so wie bisher bei `skipDfs` → `dfs`); entfernt
   wird sie erst mit der nächsten MAJOR-Version. Neue Funktionen erhöhen MINOR, Fehlerbehebungen PATCH.
@@ -156,9 +157,12 @@ Offenlegung) · GPL-3.0/EUPL-1.2 (Pflicht fürs ganze Werk, schreckt eher ab).
 **Optionen (gewählt fett, Nutzer):** alles deutsch, nur eine kurze `README.en.md` (Vorschlag der Nachtschicht) ·
 **Doku und Framework mit `1.0.0` zweisprachig, neue Dokumente ab sofort englisch mit `_de`-Variante**.
 
-**Entscheidung:** Ab `1.0.0` sind Doku und Framework englisch und deutsch. Namensschema: `<name>.md` ist englisch,
-`<name>_de.md` die deutsche Fassung; beide verlinken sich in der zweiten Zeile. Neue Dokumente beginnen ab sofort so
-(zuerst `CONTRIBUTING.md`/`CONTRIBUTING_de.md`). `LICENSE` gibt es nur englisch: Mozilla veröffentlicht keine
+**Entscheidung:** Ab `1.0.0` sind Doku und Framework englisch und deutsch. Ablage (*Nutzer, 2026-12-04*): ein
+Verzeichnis je Sprache, `docs/en/` und `docs/de/`, mit gleichen englischen Dateinamen in beiden (`docs/de/DONE.md`,
+nicht `ERLEDIGT.md`); was es nur in einer Sprache gibt, liegt nur dort. Sprachneutral bleiben `docs/GLOSSARY.md`,
+`docs/i18n-sync.json` und `docs/release-notes/`. Ausnahme Wurzel: `README.md` und `CONTRIBUTING.md` sind englisch,
+die deutsche Fassung liegt als `README_de.md`/`CONTRIBUTING_de.md` daneben. Die Fassungen verlinken sich gegenseitig
+oben im Dokument. Neue Dokumente beginnen ab sofort so (zuerst `CONTRIBUTING.md`/`CONTRIBUTING_de.md`). `LICENSE` gibt es nur englisch: Mozilla veröffentlicht keine
 amtliche Übersetzung, maßgeblich ist der englische Text. Für deutsche Leser verlinken `CONTRIBUTING_de.md`, README und
 Release-Notes die inoffizielle Übersetzung von SALTO Systems, dazu eine Kopie im Internet Archive (falls der Link
 verschwindet); eine eigene Übersetzung im Repo verwarf der Nutzer, die EUPL-1.2 (amtlich deutsch) ebenso. Die bestehende deutsche Doku und die Texte des Frameworks
@@ -176,13 +180,79 @@ Für das Framework gilt (Nutzer, 2026-12-04):
 zu erledigen hält ihn aus den Zusagen von DG1.6 heraus: Englische Befehlsnamen oder englische Werte in den Site-Daten
 wären danach Breaking Changes. Übersetzte Meldungen sind es nicht (niemand muss nach dem Update etwas tun); was
 Werkzeuge auswerten, ist das Kürzel, und das bleibt fest. Varianten aus einem Release-Skript statt einer
-Config-Option halten die Dateien klein (60-KB-Grenze, Speicher der Geräte) und den Code frei von Sprachweichen. Das Suffix `_de` lässt die englische Fassung dort, wo GitHub sie zuerst zeigt (`README.md`,
-`CONTRIBUTING.md`).
+Config-Option halten die Dateien klein (60-KB-Grenze, Speicher der Geräte) und den Code frei von Sprachweichen. Ein Verzeichnis je Sprache hält die Links zwischen den Dokumenten in jeder Sprache gleich (`admin-guide.md#…`
+übersetzt man nicht, nur den Anker), eine weitere Sprache ist ein weiteres Verzeichnis, und ein Buch je Sprache ist
+schlicht `docs/<sprache>/`. Das Suffix `_de` in der Wurzel lässt die englische Fassung dort, wo GitHub sie zuerst
+zeigt (`README.md`, `CONTRIBUTING.md`).
 
 **Verworfen:** nur `README.en.md` (für die Zusage ab 1.0 zu wenig) · Sprache als Option in `global.rsc` (alle
-Texte zweisprachig auf jedem Gerät) · Unterordner `docs/en/`, `docs/de/` (bricht alle
-bestehenden Links und Anker auf einmal) · Suffix `.en.md` für Englisch (die Hauptsprache soll den schlichten Namen
-tragen).
+Texte zweisprachig auf jedem Gerät) · Suffix `.en.md` für Englisch (die Hauptsprache soll den schlichten Namen
+tragen) · Suffix `_de` auch unter `docs/` (zuerst gewählt, 4.12. vom Nutzer ersetzt: deutsche Dateinamen ergäben
+schiefe Paare wie `ERLEDIGT.md`/`DONE.md`, jeder Link wäre beim Übersetzen umzuschreiben, mehrere Sprachen machten
+`docs/` unübersichtlich; dass der Umzug alte Deep-Links bricht, kostet vor dem ersten Release am wenigsten) ·
+deutsche Wurzel-Dateien unter `docs/de/` (in der Wurzel nicht zu sehen).
+
+##### <a id="dg1.7.1"></a>DG1.7.1 · Übersetzungen abschnittsweise per Hash verfolgen (`tools/doc-sync.py`)
+
+*2026-12-04 · Nutzer, TODO 108*
+
+**Entscheidung:** Für jedes zweisprachige Dokument hält `docs/i18n-sync.json` je Abschnitt (Text von einer Überschrift
+bis zur nächsten) den Hash jeder Sprachfassung zum Zeitpunkt der letzten Bestätigung. Ändert sich eine Fassung, meldet
+`tools/doc-sync.py`, dass die anderen nachzuziehen sind; nach dem Nachziehen oder bei reinen Korrekturen bestätigt
+`doc-sync.py ok` den Abschnitt. Leerzeichen und Zeilenumbrüche zählen nicht als Änderung.
+* **Zuordnung ohne Anker-Markup:** Alle Fassungen haben dasselbe Gerüst aus Überschriften (Ebene, Nummer,
+  Reihenfolge); das Tool prüft es. Schlüssel ist die Nummer der Überschrift, ohne Nummer Elternnummer und Position
+  (`8.6/2`). Dafür sind im Admin-Guide alle `###`-Abschnitte nummeriert. Links innerhalb einer Fassung nutzen die
+  automatischen Anker von GitHub, das Tool prüft, dass sie ankommen.
+* **Codeblöcke** dürfen sich nur in Kommentaren unterscheiden (Warnung, kein Fehler).
+* **Prüfung:** Der pre-commit-Hook warnt bei offenen Abschnitten (Commit geht durch), `tools/release-check.py` lässt
+  kein Release zu, solange ein Abschnitt offen ist und keinen Hinweis trägt.
+* **Release trotz fehlender Übersetzung** (vor allem für weitere Sprachen später): Ein offener Abschnitt ist erlaubt,
+  wenn er in der betroffenen Fassung den Hinweis „Übersetzung ausstehend“ bzw. „möglicherweise veraltet“ mit Link auf
+  die aktuelle Fassung trägt (`doc-sync.py mark`). `release-check.py` listet diese Abschnitte für die Release-Notes
+  („Known issues“).
+* Der Admin-Guide bleibt eine Datei je Sprache (Buch, Konvertierung nach PDF/epub/HTML).
+
+**Begründung:** Abschnitts-Hashes zeigen genau, wo eine Fassung hinterherhinkt, ohne dass jemand Diffs von Hand
+vergleicht. Ein Gerüst mit Nummern hält das Markdown lesbar; Verweise im Code („Admin-Guide 8.23“) bleiben gültig.
+
+**Verworfen:** Anker je Überschrift (`<span id>`/`<a id>`: funktionieren auf GitHub, machen aber das rohe Markdown
+schwer lesbar) · Hashes als Kommentar in jedem Abschnitt (jede Bestätigung änderte die Doku-Datei) · Hook, der den
+Commit blockiert (stört beim schrittweisen Übersetzen) · Admin-Guide in Kapitel-Dateien teilen.
+
+#### <a id="dg1.8"></a>DG1.8 · Gepflegt für Dritte; Name `cfm` im Code, `mikrotik-fleetmanager` als Repo
+
+*2026-12-04 · Nutzer, TODO 106*
+
+**Frage:** Erscheint cfm „so wie es ist“, oder wird es für andere gepflegt (Issues, Umstellungshinweise)? Bleiben
+die zwei Namen `cfm` (Code) und `mikrotik-fleetmanager` (Repo)?
+
+**Optionen (gewählt fett, Nutzer):** „so wie es ist“, ohne Zusage · **für Dritte gepflegt: möglichst keine Breaking
+Changes, gute Umstellungshinweise, Issues nach bestem Bemühen beheben**. Name: **beide behalten** · Repo nach `cfm`
+umbenennen · Code umbenennen.
+
+**Entscheidung:**
+* **Zusage:** cfm wird so gepflegt, dass Dritte es einsetzen können. Breaking Changes (Definition DG1.6) sind auch in
+  `0.x` die Ausnahme: Zuerst wird geprüft, ob die alte Schreibweise mit Warnung von `$cfmCheck` weiterlaufen kann, wie
+  ab `1.0.0` vorgeschrieben. Ist ein Bruch unvermeidbar, steht er in den Notes unter „Umstellung nötig“: was sich
+  ändert, wer betroffen ist (woran man es erkennt, möglichst mit Meldung von `$cfmCheck`) und die Schritte zum
+  Umstellen. Issues werden nach bestem Bemühen behoben, ohne zugesagte Fristen; Fehlerbehebungen erscheinen als
+  PATCH-Release.
+* **Name – zwei Ebenen:** **mikrotik-fleetmanager** ist das Gesamtprojekt (Repo): das Config-Management auf den
+  Geräten und die Werkzeuge und Schnittstellen drumherum (`tools/`, Editor, NetBox, Home Assistant, Zertifikate,
+  CHR-Labor). **cfm** („config manager“) ist nur das Config-Management innerhalb der Flotte: Manager, Agent, Rollen,
+  Befehle `$cfm…`, Ordner `cfm/` auf den Geräten; `cfm:<key>` an einem Objekt heißt „config-managed“. README,
+  `CONTRIBUTING` und Release-Notes erklären das gleich am Anfang, damit niemand zwei Projekte vermutet.
+
+**Begründung:** Kollegen haben den Link schon; wer das Framework einsetzt, verlässt sich auf Updates ohne
+Überraschung. Den Code umzubenennen wäre selbst ein Breaking Change an jeder Site (die Kommentare `cfm:<key>` sind
+die Schlüssel des Reconcilers, die Befehle stehen in Skripten und in Home Assistant). Der Repo-Name sagt, wofür es
+ist; eine kurze Form braucht der Code (60-KB-Grenze, Tippen auf der Konsole).
+
+**Verworfen:** „so wie es ist“ (passt nicht zum Anspruch) · Repo umbenennen (Link ist weitergegeben; GitHub leitet
+zwar um, aber Verweise in Mails und Notizen veralten) · Kurzform `mfm` passend zum Repo (Nutzer erwogen: über 12 000
+Stellen in 182 Dateien, 242 Befehle, auf jedem Gerät die Schlüssel `cfm:<key>` des Reconcilers – ein vermeidbarer
+Bruch an jeder Site, DG1.8) · `cfm` als „config fleet manager“ lesen (ergibt keinen Sinn, Nutzer).
 
 ### <a id="dg2"></a>DG2 · Release und Verteilung
 
@@ -296,7 +366,7 @@ Der Reconciler erzeugt Kommandos per `:parse`, übergibt aber alle Werte als Var
 
 **Umsetzung:** `$cfmPlan host=…` legt einen Schnappschuss `plan/` samt signiertem Plan-Manifest an. Das Gerät führt die Rollen mit `cfmDry=true` aus: `cfmRun` überspringt add/set/remove, die Meldungen des Reconcilers (mit Werten) sind der Plan. `*.post.rsc` wird übersprungen, direkte Befehle in Rollen sind mit `$cfmDry` abgesichert. Damit die cfm-Objekte der `*.post.rsc` nicht als verwaist erscheinen, merkt sich der echte Apply ihre Schlüssel (`cfm/post.json`, nur die Schlüssel, die erst diese Datei gesehen hat); der Probelauf derselben Datei behält genau diese. Start per `:execute`, Ergebnis per SFTP (ssh-exec bricht lange Befehle ab).
 
-*Nachtrag 2026-11-22 (TODO 6):* Eine Datei fasst höchstens 61 439 Byte (ROUTEROS-EIGENHEITEN). Ein längerer Plan (z.B. Erst-Apply eines Routers) ließ den Agent beim Schreiben scheitern, und der Manager meldete nach 3 min nur „keine Antwort“. Jetzt kürzt der Agent die Meldungen an einer Zeilengrenze bei 56 000 Zeichen („... gekuerzt: n weitere Zeilen“), die Summe `add/rem/set` darunter zählt weiter alles. Bleibt die Antwort aus, nennt `$cfmPlan` den letzten cfm-Fehler aus dem Log des Geräts – bei `contents too long` mit dem Hinweis, dass der installierte Agent erst nach dem nächsten Release kürzt (der Probelauf läuft immer mit dem Agent des Geräts).
+*Nachtrag 2026-11-22 (TODO 6):* Eine Datei fasst höchstens 61 439 Byte (ROUTEROS-QUIRKS). Ein längerer Plan (z.B. Erst-Apply eines Routers) ließ den Agent beim Schreiben scheitern, und der Manager meldete nach 3 min nur „keine Antwort“. Jetzt kürzt der Agent die Meldungen an einer Zeilengrenze bei 56 000 Zeichen („... gekuerzt: n weitere Zeilen“), die Summe `add/rem/set` darunter zählt weiter alles. Bleibt die Antwort aus, nennt `$cfmPlan` den letzten cfm-Fehler aus dem Log des Geräts – bei `contents too long` mit dem Hinweis, dass der installierte Agent erst nach dem nächsten Release kürzt (der Probelauf läuft immer mit dem Agent des Geräts).
 
 ### <a id="dg4"></a>DG4 · Code-Umfang und Laufzeit
 
@@ -316,7 +386,7 @@ Der Reconciler erzeugt Kommandos per `:parse`, übergibt aber alle Werte als Var
 
 *2026-10-04 · technisch, nicht abgefragt*
 
-Im Labor gefunden und behoben (2026-10-04): Eine gelöschte Datei liefert `/file/get` u.U. dauerhaft als Eintrag ohne Namen weiter. Existenzprüfungen verlangen deshalb einen nicht leeren `name` (`$cfmFileEx`, `fex` im Prüfer, `cfmWrite` des Agents; Eigenheit in [ROUTEROS-EIGENHEITEN.md](ROUTEROS-EIGENHEITEN.md#auf-hardware-verifizierte-routeros-eigenheiten)).
+Im Labor gefunden und behoben (2026-10-04): Eine gelöschte Datei liefert `/file/get` u.U. dauerhaft als Eintrag ohne Namen weiter. Existenzprüfungen verlangen deshalb einen nicht leeren `name` (`$cfmFileEx`, `fex` im Prüfer, `cfmWrite` des Agents; Eigenheit in [ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md#auf-hardware-verifizierte-routeros-eigenheiten)).
 
 #### <a id="dg4.3"></a>DG4.3 · Größe der Gerätebibliothek: WLAN-Teil auslagern
 
@@ -344,7 +414,7 @@ Im Labor gefunden und behoben (2026-10-04): Eine gelöschte Datei liefert `/file
 
 *2026-10-28 · technisch, nicht abgefragt*
 
-`$cfmGetFiles` löschte eine Datei mit falschem Hash und lud sie gleich unter demselben Namen neu. Auf einem CRS418 (7.25, Framework-Update mit geänderten `mgr-check`/`mgr-show`) bestand die neue Datei noch die Hash-Prüfung, im Apply fand `/file get` sie in `roles/manager.rsc` aber nicht mehr („no such item“) – Rollback mit Neustart, danach war sie lesbar. Vermutlich wirkt das Löschen im Datei-Index von RouterOS verzögert (vgl. die gelöschte Datei als Eintrag ohne Namen, [Eigenheiten](ROUTEROS-EIGENHEITEN.md)). Jetzt überschreibt `/tool/fetch` geänderte Dateien an Ort und Stelle; gelöscht werden nur noch Dateien, die das Manifest nicht nennt (`base` erkennt eine entzogene `authorized_keys.<user>` am Fehlen, DG4.4). Im CHR nicht nachstellbar; jedes Release in `e2e.sh` lädt geänderte Dateien.
+`$cfmGetFiles` löschte eine Datei mit falschem Hash und lud sie gleich unter demselben Namen neu. Auf einem CRS418 (7.25, Framework-Update mit geänderten `mgr-check`/`mgr-show`) bestand die neue Datei noch die Hash-Prüfung, im Apply fand `/file get` sie in `roles/manager.rsc` aber nicht mehr („no such item“) – Rollback mit Neustart, danach war sie lesbar. Vermutlich wirkt das Löschen im Datei-Index von RouterOS verzögert (vgl. die gelöschte Datei als Eintrag ohne Namen, [Eigenheiten](ROUTEROS-QUIRKS.md)). Jetzt überschreibt `/tool/fetch` geänderte Dateien an Ort und Stelle; gelöscht werden nur noch Dateien, die das Manifest nicht nennt (`base` erkennt eine entzogene `authorized_keys.<user>` am Fehlen, DG4.4). Im CHR nicht nachstellbar; jedes Release in `e2e.sh` lädt geänderte Dateien.
 
 #### <a id="dg4.6"></a>DG4.6 · Feature-Module
 
@@ -404,7 +474,7 @@ vorhanden. Von Hand (großes `set`, danach alle Module lesen; dazu die Dateizugr
 1 s Pause, unlesbare Datei mit Namen und Fehler im Log** · den Backup vorerst auf dem alten Stand lassen · weiter
 untersuchen ohne Codeänderung
 
-**Entscheidung:** Abwehr (Nutzer); ein Versuch über 1 kommt als Warnung ins Log. Ursache offen. *Hardware bis 2026-11-26: vier Framework-Updates am Backup auf Flash ohne Fehler (ERLEDIGT, Behobene Fehler).*
+**Entscheidung:** Abwehr (Nutzer); ein Versuch über 1 kommt als Warnung ins Log. Ursache offen. *Hardware bis 2026-11-26: vier Framework-Updates am Backup auf Flash ohne Fehler (DONE, Behobene Fehler).*
 
 **Begründung:** Jeder Fehlschlag kostet am Gerät einen Neustart; die Abwehr trennt Lesen und Schreiben und macht den
 nächsten Fall eindeutig. Labor: `e2e.sh` (Module auf cm1/cm2), die Falle selbst tritt auf CHR nicht auf.
@@ -514,7 +584,7 @@ cfm-mgr` lief oder der erste Tick (10 min).
 10 s nach dem Start `cfm-mgr` ausführt und nur die Funktionen lädt; der Tick bleibt im eigenen Takt.
 
 **Begründung:** Ein Scheduler mit `start-time=startup` und Intervall läuft zum ersten Mal erst nach Ablauf des
-Intervalls, nicht beim Booten – bekannte [Eigenheit](ROUTEROS-EIGENHEITEN.md), wegen der der Agent schon
+Intervalls, nicht beim Booten – bekannte [Eigenheit](ROUTEROS-QUIRKS.md), wegen der der Agent schon
 `cfm-agent-boot` hat; bei den Manager-Ticks übersehen (nachgeprüft im Labor 7.25.1: `run-count=0` 20 s nach dem
 Start, 1 nach einer Minute bei `mgrTick` 1m). Globale
 Variablen gelten für alle Sitzungen, eine Admin-Sitzung sieht die geladenen Funktionen sofort. Labor: `e2e.sh`
@@ -922,7 +992,7 @@ niemand die Sitzung neu starten. Ohne Menü (vor 7.17) bleibt `devmiss` leer und
 
 *2026-09-13 · technisch, nicht abgefragt*
 
-`bootstrap-manager.rsc` setzt das Gerät mit `clean="yes"` zuerst per `reset-configuration no-defaults=yes keep-users=yes run-after-reset=` zurück und läuft danach selbst weiter; `keep-users` erhält User, Passwörter und SSH-Schlüssel. Das run-after-reset-Skript läuft als Systemnutzer `*sys` ohne SSH-Schlüssel, und die Dienste starten erst nach ihm (siehe [Eigenheiten](ROUTEROS-EIGENHEITEN.md)). Deshalb richtet es nur `post`, den MGMT-Zugang und den User cfm mit einem Einmal-Passwort ein. Ein Scheduler lädt nach dem Hochfahren per SFTP mit diesem Passwort eine `.auto.rsc` an 127.0.0.1 hoch, die RouterOS als cfm ausführt; sie legt einen Scheduler an, der cfm gehört und den eigentlichen Bootstrap samt Selbst-Enroll ausführt. Danach bekommt cfm ein neues Zufallspasswort. Die Stufen erkennt die Datei an Markierungsdateien, Fortschritt und Fehler stehen im Log. So bleiben keine Reste einer Werks- oder CAPs-Config; auf einem bestehenden Manager wird der Reset verweigert. Verworfen: ein zweiter Import von Hand nach dem Reset (einfacher, aber nicht automatisch).
+`bootstrap-manager.rsc` setzt das Gerät mit `clean="yes"` zuerst per `reset-configuration no-defaults=yes keep-users=yes run-after-reset=` zurück und läuft danach selbst weiter; `keep-users` erhält User, Passwörter und SSH-Schlüssel. Das run-after-reset-Skript läuft als Systemnutzer `*sys` ohne SSH-Schlüssel, und die Dienste starten erst nach ihm (siehe [Eigenheiten](ROUTEROS-QUIRKS.md)). Deshalb richtet es nur `post`, den MGMT-Zugang und den User cfm mit einem Einmal-Passwort ein. Ein Scheduler lädt nach dem Hochfahren per SFTP mit diesem Passwort eine `.auto.rsc` an 127.0.0.1 hoch, die RouterOS als cfm ausführt; sie legt einen Scheduler an, der cfm gehört und den eigentlichen Bootstrap samt Selbst-Enroll ausführt. Danach bekommt cfm ein neues Zufallspasswort. Die Stufen erkennt die Datei an Markierungsdateien, Fortschritt und Fehler stehen im Log. So bleiben keine Reste einer Werks- oder CAPs-Config; auf einem bestehenden Manager wird der Reset verweigert. Verworfen: ein zweiter Import von Hand nach dem Reset (einfacher, aber nicht automatisch).
 
 ## <a id="dv"></a>DV · RouterOS-Versionen
 
@@ -1065,7 +1135,7 @@ Dock fehlt ihm im Gast-Zustand das MGMT-VLAN (Rückfall WLAN oder Konsole). Rüc
 der nächste Apply entfernt Skripte, Zustandsdatei und Taster-Belegung, der Port bekommt sein normales Profil.
 Labor: `e2e.sh` Schritt 14 (EoIP-Interface als Port, CHR hat keinen Taster); auf Hardware offen.
 
-**Nachtrag 2026-11-06 (Hardware):** Der Taster startet das Skript über `on-event="/system script run cfm-port-<name>-toggle"` (Code statt Name), und die Rolle setzt `hold-time=0s..1m` immer mit – sonst wirkt eine geänderte Belegung nicht (ROUTEROS-EIGENHEITEN). Umschalten per Skript an einem hAP be³ Media bestanden (Gast-Adresse aus dem Pool am Dock, LAN gesperrt).
+**Nachtrag 2026-11-06 (Hardware):** Der Taster startet das Skript über `on-event="/system script run cfm-port-<name>-toggle"` (Code statt Name), und die Rolle setzt `hold-time=0s..1m` immer mit – sonst wirkt eine geänderte Belegung nicht (ROUTEROS-QUIRKS). Umschalten per Skript an einem hAP be³ Media bestanden (Gast-Adresse aus dem Pool am Dock, LAN gesperrt).
 
 ##### <a id="dp1.4.1"></a>DP1.4.1 · Umschaltbaren Port aus Home Assistant schalten
 
@@ -1130,7 +1200,7 @@ Empfänger); auf Hardware offen.
 
 **Optionen (gewählt fett):** Einschalten: **VLAN-Attribut `isolate="yes"` in `vlans.rsc` mit Ausnahmen `isolateAllow` (Namen aus `leases.rsc` oder MAC-Adressen)** · ohne Ausnahmen · an der SSID/PPSK-Gruppe. Umfang: **über APs hinweg, Kabel-Ports, Freigaben mit Ports**; Proxy als Ziel später. WLAN: **Datapath der isolierten SSIDs mit `interface-list=cfm-iso`, Rolle `ap` trägt die Interfaces sonst selbst ein** · zentral über den CAPsMAN (`traffic-processing=on-capsman`). Kabel-Ports mit Hardware-Offload: **`hw=no` für isolierte Access-Ports, derselbe Bridge-Filter** · Regeln im Switch-Chip (modellabhängig, im Labor nicht prüfbar). Multicast zwischen Clients: **gesperrt** · erlaubt
 
-**Begründung:** Client-Isolation am WLAN trennt nur Clients am selben Interface – auf Hardware nicht einmal die beiden Radios eines Geräts (2026-11-04, [Eigenheiten](ROUTEROS-EIGENHEITEN.md)). Der Filter sitzt am Eingang jedes Client-Ports (Liste `cfm-iso`): Erlaubt sind Broadcast (ARP, DHCP), die Ausnahmen (Quell- oder Ziel-MAC), Frames an die VRRP-MAC (`00:00:5E:00:01:xx`) und an die Bridge-MACs der Router, IP aus dem eigenen Netz nach außerhalb und zu den Adressen der Router im VLAN (`.gw`, `.251`–`.254`, DR1.1) sowie ARP zu ihnen; Multicast wird vorher verworfen, alles andere am Ende. Ein Frame von Client zu Client endet so schon am Gerät des Absenders, auch wenn beide am selben Switch hängen. *Korrektur bei der Umsetzung:* Zuerst kam der Filter ohne Router-MACs aus (nur IP-Matcher). Mit e1000-Karten sah der Bridge-Filter die ungetaggt angekommenen Frames aber als `vlan`, die IP-Regeln griffen nicht, und die Clients erreichten das Gateway nicht ([Eigenheiten](ROUTEROS-EIGENHEITEN.md)). Seitdem meldet der Agent die MAC seiner Bridge im Status (VLAN-Interfaces haben keine eigene), der Manager schreibt die MACs aller Geräte mit Rolle `router` ins Manifest (`rmac`, nur wenn ein VLAN isoliert ist), und MAC-Matcher greifen unabhängig von dieser Sicht; die IP-Regeln bleiben als Ergänzung. Nach einem Router-Tausch braucht es deshalb ein Release. Am Trunk-Eingang zu filtern ging nicht: Getaggte Frames erlauben keine IP-Matcher. Client-Ports sind reine Access-Ports eines isolierten VLANs (Hybrid-Ports: Warnung) und die WLAN-Interfaces isolierter SSIDs (Client-Isolation wird dort mit eingeschaltet). Der CAPsMAN gibt `interface-list` nicht an die CAPs weiter (Hardware 2026-11-04), es gelten die Einträge der Rolle `ap`; nach dem Umstellen auf `slaves-static` stimmen sie erst im zweiten Apply ([TODO.md](TODO.md), Bekannte Fehler); im lokalen Fallback (DW1.8) gilt der lokale Datapath ohnehin. IPv6 geht in isolierten VLANs nicht (cfm routet noch kein IPv6, TODO 13). Labor: `e2e-mlag.sh` Schritt 10
+**Begründung:** Client-Isolation am WLAN trennt nur Clients am selben Interface – auf Hardware nicht einmal die beiden Radios eines Geräts (2026-11-04, [Eigenheiten](ROUTEROS-QUIRKS.md)). Der Filter sitzt am Eingang jedes Client-Ports (Liste `cfm-iso`): Erlaubt sind Broadcast (ARP, DHCP), die Ausnahmen (Quell- oder Ziel-MAC), Frames an die VRRP-MAC (`00:00:5E:00:01:xx`) und an die Bridge-MACs der Router, IP aus dem eigenen Netz nach außerhalb und zu den Adressen der Router im VLAN (`.gw`, `.251`–`.254`, DR1.1) sowie ARP zu ihnen; Multicast wird vorher verworfen, alles andere am Ende. Ein Frame von Client zu Client endet so schon am Gerät des Absenders, auch wenn beide am selben Switch hängen. *Korrektur bei der Umsetzung:* Zuerst kam der Filter ohne Router-MACs aus (nur IP-Matcher). Mit e1000-Karten sah der Bridge-Filter die ungetaggt angekommenen Frames aber als `vlan`, die IP-Regeln griffen nicht, und die Clients erreichten das Gateway nicht ([Eigenheiten](ROUTEROS-QUIRKS.md)). Seitdem meldet der Agent die MAC seiner Bridge im Status (VLAN-Interfaces haben keine eigene), der Manager schreibt die MACs aller Geräte mit Rolle `router` ins Manifest (`rmac`, nur wenn ein VLAN isoliert ist), und MAC-Matcher greifen unabhängig von dieser Sicht; die IP-Regeln bleiben als Ergänzung. Nach einem Router-Tausch braucht es deshalb ein Release. Am Trunk-Eingang zu filtern ging nicht: Getaggte Frames erlauben keine IP-Matcher. Client-Ports sind reine Access-Ports eines isolierten VLANs (Hybrid-Ports: Warnung) und die WLAN-Interfaces isolierter SSIDs (Client-Isolation wird dort mit eingeschaltet). Der CAPsMAN gibt `interface-list` nicht an die CAPs weiter (Hardware 2026-11-04), es gelten die Einträge der Rolle `ap`; nach dem Umstellen auf `slaves-static` stimmen sie erst im zweiten Apply ([TODO.md](TODO.md), Bekannte Fehler); im lokalen Fallback (DW1.8) gilt der lokale Datapath ohnehin. IPv6 geht in isolierten VLANs nicht (cfm routet noch kein IPv6, TODO 13). Labor: `e2e-mlag.sh` Schritt 10
 
 **Status:** ergänzt durch DP3.1.1 (2026-11-04): Der Agent trägt WLAN-Interfaces bei jedem Lauf in `cfm-iso` nach.
 
@@ -1321,7 +1391,7 @@ DR2.4). Ziel des FWD-Eintrags ist der Forwarder `cfm-upstream` (Upstreams aus `d
 Upstreams (WAN per DHCP) die dynamischen Server; ohne beides Warnung und kein Eintrag. Die Extra-Zeit, weil IoT-Geräte
 Adressen länger als die TTL behalten. Grenzen: Clients mit eigenem DNS (DoH) umgehen es; ein FWD-Eintrag geht an den
 Adlisten vorbei (die Domain ist ausdrücklich erlaubt). `$cfmCheck`: `*` nur als Präfix `*.domain`. Labor: `e2e.sh`
-Schritt 14m (FWD-Eintrag, dynamische Server als Ziel, Auflösung füllt die Liste, Abbau). Hardware: offen (TESTSTAND).
+Schritt 14m (FWD-Eintrag, dynamische Server als Ziel, Auflösung füllt die Liste, Abbau). Hardware: offen (TEST-STATUS).
 
 #### <a id="dr2.9"></a>DR2.9 · Freigaben je Client statt je Zone
 
@@ -1459,7 +1529,7 @@ Schlüssel der Gegenseite erst nach deren erstem Release). GC: `/interface/wireg
 Labor: `e2e-vrrp.sh` Schritt 5d (Gegenstelle auf inet in einer VRF, Schlüssel, Zustand Master/Backups, Endpoint
 aufgelöst, Policy in beide Richtungen, DNS-Weiterleitung, Route am Switch mit eigenem Ausgang), 6/7 (Tunnel folgt dem
 Master), 12 (Abbau) – grün am 2026-11-12 (164), nachdem die `dst-nat`-Regel VIP:Port auch für die Standort-Tunnel
-dazukam (ohne sie wechselte die Gegenstelle auf die reale Adresse des Masters). Hardware: offen (TESTSTAND); Reihenfolge
+dazukam (ohne sie wechselte die Gegenstelle auf die reale Adresse des Masters). Hardware: offen (TEST-STATUS); Reihenfolge
 an den Standorten im Admin-Guide 8.17.
 
 ##### <a id="dr4.3.1"></a>DR4.3.1 · Standort ohne `pubkey` nur vorbereitet
@@ -1538,7 +1608,7 @@ VLAN-Interface von cfm gilt damit als verwaltet; der Standardeintrag `all` bleib
 
 **Labor:** `e2e.sh` 14r (Prüfung, festes Präfix mit ULA, SLAAC-Client mit DNS, Firewall, DHCPv6-PD ohne Server,
 Idempotenz, Entfernen). Erster Lauf: RA-Einträge ohne Schlüssel (jeder Apply „geaendert: comment“, nicht idempotent),
-SLAAC wartete nur 60 s auf das nächste RA (Intervall 200–600 s) – behoben. Hardware: offen (TESTSTAND).
+SLAAC wartete nur 60 s auf das nächste RA (Intervall 200–600 s) – behoben. Hardware: offen (TEST-STATUS).
 
 ## <a id="dn"></a>DN · Netzdienste
 
@@ -1874,7 +1944,7 @@ verlängert sie); `interface-list` im Datapath (der CAPsMAN gibt sie nicht an di
 *2026-11-04 · Nachtrag, Hardware-Test*
 
 **Frage:** Mit `multi-passphrase-group` am Profil nimmt RouterOS dessen `passphrase` nicht mehr an (Hardware 7.25,
-[Eigenheiten](ROUTEROS-EIGENHEITEN.md)) – Clients mit der normalen Passphrase der SSID kamen nicht mehr hinein.
+[Eigenheiten](ROUTEROS-QUIRKS.md)) – Clients mit der normalen Passphrase der SSID kamen nicht mehr hinein.
 Soll es SSIDs geben, die nur PPSK-Passphrasen annehmen?
 
 **Optionen (gewählt fett):** immer mitführen · **mitführen, abschaltbar per `"ppskOnly"="yes"` an der SSID**
@@ -1948,8 +2018,16 @@ behalten MLO. Der Apply löst die eigenen Radios jetzt immer vom statischen MLD 
 ohne MLO. `$cfmCheck` nennt das im MLO-Hinweis.
 
 **Begründung:** Ein Ausfall aller eigenen Radios ist schlimmer als ein CAPsMAN ohne MLO. Der Schutz ist eine
-Zwischenlösung: Lässt sich `mld1` von Hand als Bridge-Port mit der PVID der Master-SSID einschalten (Versuch am
-Standort vorbereitet), baut das Framework das nach und der Schutz entfällt. Labor: `e2e.sh` (Render mit
+Zwischenlösung: Lässt sich `mld1` von Hand als Bridge-Port mit der PVID der Master-SSID einschalten, baut das
+Framework das nach und der Schutz entfällt.
+
+*Nachtrag 2026-12-04 (Versuch am Standort, Nutzer):* `mld1` von Hand eingeschaltet und als Bridge-Port mit der PVID der Master-SSID,
+Regeln des CAPsMAN auf `master`: Die eigenen Radios laufen jetzt im MLD (`mld-link-id` 0/1/2), ein Wi-Fi-7-Handy
+wechselt per FT hinein, auch mit zwei Links. **Zum Client kommen aber keine Daten:** Die Bridge lernt seine MAC an
+`mld1`, DHCP gibt die Adresse nach 4–5 s wieder frei, dann „connection lost“ bei −39 dBm; auch mit `mld1` als
+ungetaggtem Mitglied dieses VLANs nicht anders. Beim Zurückstellen der Regeln löschte RouterOS `mld1`. Der Schutz
+bleibt. Weiter (TODO 48): zuerst MLO an einem CAP (mit `mld-datapath`) prüfen; geht es dort, ist der Umzug der
+CAPsMAN-Rolle auf ein Gerät ohne eigene Radios (Admin-Guide 6.6) der Weg zu MLO an allen Wi-Fi-7-APs. Labor: `e2e.sh` (Render mit
 `capsmanRadios` und MLO: eigene Regeln `disabled`, übrige `master`), Probe mit Standortdaten.
 
 #### <a id="dw2.4"></a>DW2.4 · Steering für Clients an schwachen APs
@@ -1966,7 +2044,7 @@ Standort vorbereitet), baut das Framework das nach und der Schutz entfällt. Lab
 
 **Begründung:** Der Client bekommt erst Nachbarn vorgeschlagen und wird nur getrennt, wenn er bleibt – näher an „nur trennen, wenn ein besserer AP da ist“. Ob ein anderer AP den Client besser hört, prüft RouterOS nicht (die APs tauschen keine Client-Pegel aus). Eine Anmeldeschwelle je Band geht nicht: Die access-list kennt kein Band, nur Interfaces, und die der CAPs entstehen dynamisch. Für weitere SSIDs legt die Rolle bei Steering je Band eigene Konfigurationen `cfm-<SSID>-<Band>g` an (Security bleibt `cfm-<SSID>`, sofern das Band keine eigene hat). Auf Hardware seit 2026-10-17 an einem Standort (5 und 6 GHz, mit `kick`).
 
-**Nachtrag 2026-11-08** (*Test an einem Standort, Entscheidung des Nutzers*): Ein Tag mit WPA3-only und Steering nur per 802.11v, also ohne `kick`, `join`/`drop` und `minSignal`, zeigt: Die Vorschläge allein reichen nicht. Auf 6 GHz gingen sie nachweislich hinaus (mit `count=15` meldet das Log `all 15 transition requests sent`, mit `unlimited` nur `0 …`, siehe ROUTEROS-EIGENHEITEN). Zwei Clients blieben trotzdem bei −78 bzw. über 10 h bei −84 am AP. Ohne Anmeldeschwelle meldeten sich Clients bei −80…−87 an, auf 5/6 GHz auch an einem AP zwei Stockwerke tiefer. Am Rand der Abdeckung (2,4 GHz) war ein Client bei −77…−85 noch angemeldet, aber praktisch ohne Verkehr, und klebte am fernen AP. Folge: Anmelde- und Trennschwelle (DW2.5) bleiben nötig; `count` als Zahl statt `unlimited`, damit das Log die Vorschläge zählt. 802.11b für mehr Reichweite am Rand gibt es mit wifi-qcom nicht (kein `2ghz-b`). Offen: Auf 2,4 GHz kam während des Rundgangs kein einziger Vorschlag, obwohl der Client 25 s unter der Schwelle lag.
+**Nachtrag 2026-11-08** (*Test an einem Standort, Entscheidung des Nutzers*): Ein Tag mit WPA3-only und Steering nur per 802.11v, also ohne `kick`, `join`/`drop` und `minSignal`, zeigt: Die Vorschläge allein reichen nicht. Auf 6 GHz gingen sie nachweislich hinaus (mit `count=15` meldet das Log `all 15 transition requests sent`, mit `unlimited` nur `0 …`, siehe ROUTEROS-QUIRKS). Zwei Clients blieben trotzdem bei −78 bzw. über 10 h bei −84 am AP. Ohne Anmeldeschwelle meldeten sich Clients bei −80…−87 an, auf 5/6 GHz auch an einem AP zwei Stockwerke tiefer. Am Rand der Abdeckung (2,4 GHz) war ein Client bei −77…−85 noch angemeldet, aber praktisch ohne Verkehr, und klebte am fernen AP. Folge: Anmelde- und Trennschwelle (DW2.5) bleiben nötig; `count` als Zahl statt `unlimited`, damit das Log die Vorschläge zählt. 802.11b für mehr Reichweite am Rand gibt es mit wifi-qcom nicht (kein `2ghz-b`). Offen: Auf 2,4 GHz kam während des Rundgangs kein einziger Vorschlag, obwohl der Client 25 s unter der Schwelle lag.
 
 #### <a id="dw2.5"></a>DW2.5 · Trennschwelle je Band, auch für Clients mit FT
 
@@ -1991,7 +2069,7 @@ Admin-Guide beschreibt es bei `minSignal`.
 **Verworfen:** eigener Eintrag `"clients"` in `wifi.rsc` · nur für angegebene SSIDs · PPSK auf der Haupt-SSID
 
 **Begründung:** Lease statt `wifi.rsc`: Die MAC steht nur einmal, das Gerät bekommt zugleich feste IP und DNS-Namen, `$cfmFind` kennt es. PPSK scheidet für eine Haupt-SSID mit WPA3 aus (Multi-Passphrase nur mit WPA2, DW2.2); die Access-List hängt nur an der MAC und geht mit WPA3 und FT. Die Access-List nimmt den ersten passenden Eintrag: Ein einzelner MAC-Eintrag mit Signal-Grenze ließe das Gerät bei schwachem Signal zu den allgemeinen Regeln durchfallen, die ohne `vlan-id` annehmen – es landete doch im VLAN der SSID. Deshalb je MAC die vollständige Kette mit eigenem Abschluss. Im selben Block wie die Trennschwelle (DW2.5), nicht in einem eigenen: Ein später neu entstehender Block `wcut` käme sonst vor die MAC-Einträge (`$cfmBlock` setzt einen neuen Block an den Anfang). Ohne solche Leases bleibt der Block unverändert (gleiche Signatur). Gilt auch im lokalen Fallback der APs (DW1.6), dort baut dieselbe Funktion die Access-List. `$cfmCheck`: `wifi` nur `yes`/`no`; Fehler, wenn dieselbe MAC in zwei VLANs `wifi` hat; Hinweis bei lokal verwalteter (zufälliger) MAC und wenn das VLAN nicht auf den AP-Uplinks (`trunk-ap`) liegt. Hardware 2026-11-05: Der CAPsMAN gibt `vlan-id` aus der Access-List an die CAPs weiter (Laptop an einem CAP in VLAN
-175, [TESTSTAND.md](TESTSTAND.md#bestanden)); offen: Roaming, auch mit FT. Kabel am gemeinsamen Dock bleibt offen (TODO 65b, wartet auf 802.1X). Labor: `e2e.sh` Schritt 14 (Reihenfolge, Probelauf ohne Scheinänderung, Prüfungen).
+175, [TEST-STATUS.md](TEST-STATUS.md#bestanden)); offen: Roaming, auch mit FT. Kabel am gemeinsamen Dock bleibt offen (TODO 65b, wartet auf 802.1X). Labor: `e2e.sh` Schritt 14 (Reihenfolge, Probelauf ohne Scheinänderung, Prüfungen).
 
 ### <a id="dw3"></a>DW3 · Kanäle
 
@@ -2052,7 +2130,7 @@ enthält der Pool auch 5260–5320 (52–64): drei 80-MHz-Blöcke statt zwei.
 
 **Verworfen:** nur 5180–5240 (ein 80-MHz-Block für alle APs) · gemischter Pool mit Kommentar · Pins eines anderen Standorts auf 5745 umstellen (dort aus Messung und Planung vor Ort; nach dem Abschalten der Fritz-WLANs neu planen, Nutzer)
 
-**Begründung:** Mit `country=Germany` sendet ein Radio auf 5745–5825 nur mit 14 dBm (SRD-Band), auf 5180–5240 mit 23 dBm, auf DFS-Kanälen bis 30 dBm; RouterOS wählte aus dem gemischten Pool zweimal den oberen Bereich. Der Wechsel auf 5180–5240 + DFS hob den Pegel einer CRS418 am Nachbar-AP von −70 auf −51 dBm (Pegelmessung 2026-11-16). Preis: nach jedem Start eines Radios auf einem DFS-Kanal mindestens 60 s CAC, bei Radar Kanalwechsel – auch im lokalen Fallback (ROUTEROS-EIGENHEITEN). Offen auf Hardware: ob RouterOS 80 MHz auf 5660–5700 korrekt begrenzt (der Block 5660–5720 reicht über 5725 MHz).
+**Begründung:** Mit `country=Germany` sendet ein Radio auf 5745–5825 nur mit 14 dBm (SRD-Band), auf 5180–5240 mit 23 dBm, auf DFS-Kanälen bis 30 dBm; RouterOS wählte aus dem gemischten Pool zweimal den oberen Bereich. Der Wechsel auf 5180–5240 + DFS hob den Pegel einer CRS418 am Nachbar-AP von −70 auf −51 dBm (Pegelmessung 2026-11-16). Preis: nach jedem Start eines Radios auf einem DFS-Kanal mindestens 60 s CAC, bei Radar Kanalwechsel – auch im lokalen Fallback (ROUTEROS-QUIRKS). Offen auf Hardware: ob RouterOS 80 MHz auf 5660–5700 korrekt begrenzt (der Block 5660–5720 reicht über 5725 MHz).
 
 #### <a id="dw3.7"></a>DW3.7 · Je AP: Kanal-Pool, Sendeleistung, Band aus
 
@@ -2074,7 +2152,7 @@ in `radios` (`{"5"={"freq"=…;"tx"=17}}`, zwei Formen nebeneinander) · zusätz
 Band aus erst bei Bedarf (Nutzer: gleich mit umsetzen)
 
 **Begründung:** Die Pins blieben unverändert (keine Änderung an bestehenden Sites, gleiche Objektnamen), `txPower`
-liest sich wie `radios`. `antenna-gain` würde RouterOS die EIRP-Rechnung überlassen, tut es aber nicht (ROUTEROS-EIGENHEITEN);
+liest sich wie `radios`. `antenna-gain` würde RouterOS die EIRP-Rechnung überlassen, tut es aber nicht (ROUTEROS-QUIRKS);
 also stellt der Admin die Leistung selbst ein. Eine Regel mit `action=none` vor der allgemeinen ist der einzige Weg,
 ein Band eines CAP am CAPsMAN auszunehmen, ohne die Regeln aller APs zu ändern. Labor: `e2e.sh` Schritt 14
 (Objekte, Reihenfolge der Regeln, zweiter Apply ohne Änderung, Entfernen, Prüfungen). Offen auf Hardware: Wirkung von
@@ -2293,7 +2371,7 @@ noch nicht (TODO 48).
 
 **Verworfen:** Schalten über den Manager (`$cfmSsid` → Daten + Release, Minuten, HA bräuchte Zugang zum Manager) · Zeitplan statt Schalter
 
-**Begründung:** Dynamische Interfaces des CAPsMAN lassen sich nicht abschalten („can not change dynamic interface“, Hardware 2026-10-03) – es bleibt nur das Provisioning, also ein Neuprovisionieren (~3 s für alle SSIDs eines APs). `dont-require-permissions` lässt den API-User mit `read,api,test` die Skripte starten, ohne selbst schreiben zu dürfen (Labor: direktes Schreiben „not enough permissions“, das Skript schreibt). Schaltbare SSIDs kommen in `slave-configurations` immer hinter die festen (Apply wie Skript hängen sie an), sonst rutschten beim Schalten die Nummern der übrigen virtuellen Interfaces und Home Assistant verlor die Zuordnung (Hardware, 2026-10-14; vorher sortierte der Apply nach Schlüssel, `guest` vor `iot`). Die Skripte schreibt jeder Apply neu (Namen der Konfigurationen je Regel stehen darin); sie ändern die Regeln direkt und setzen Signatur des Blocks `wprov` und Merker der eigenen Radios (`wifi-local.txt`) auf die neue Kombination der Schaltzustände – beides rechnet der Apply für jede Kombination vor (bis 4 schaltbare SSIDs). Sonst baute der nächste Apply den Block mit gleichem Inhalt neu und provisionierte die eigenen Radios des CAPsMAN neu (~3 s; Hardware 2026-10-19 nach dem Auto-Aus). Passen Regeln und Zustand nicht zusammen, startet der Apply das Schalt-Skript (Nutzer 2026-10-20; nicht gewählt: Signatur über den Grundzustand und getrennte Zustandsprüfung; nur die Regeln still korrigieren). Zustand als Textdatei (`on <Ablauf>`/`off`), nicht JSON: `:deserialize` machte aus Wörtern Bools. Funkt der CAPsMAN selbst mit (`capsmanRadios`, DW1.7), provisionieren die Skripte auch seine Radios neu. Zuerst war `:global cfmSsid<key>` als Zustand für HA gedacht (Sensor „Environment“ der Integration). Das geht nicht: Die API zeigt globale Variablen nur Usern mit `write` und `policy`, und ein über die API gestartetes Skript ändert sie nicht (Labor 2026-10-03, siehe [Eigenheiten](ROUTEROS-EIGENHEITEN.md); ab 7.25 setzt ein solches Skript sie zwar, lesen dürfen sie aber weiter nur User mit `write` und `policy`). Die Variable bleibt für die Konsole; HA fragt mit einem `command_line`-Schalter und Hilfsskript (nur Standardbibliothek) ab. Verworfen: Taster der Integration ohne Zustand, mehr Rechte für den HA-User, REST-API (`www`) zusätzlich öffnen.
+**Begründung:** Dynamische Interfaces des CAPsMAN lassen sich nicht abschalten („can not change dynamic interface“, Hardware 2026-10-03) – es bleibt nur das Provisioning, also ein Neuprovisionieren (~3 s für alle SSIDs eines APs). `dont-require-permissions` lässt den API-User mit `read,api,test` die Skripte starten, ohne selbst schreiben zu dürfen (Labor: direktes Schreiben „not enough permissions“, das Skript schreibt). Schaltbare SSIDs kommen in `slave-configurations` immer hinter die festen (Apply wie Skript hängen sie an), sonst rutschten beim Schalten die Nummern der übrigen virtuellen Interfaces und Home Assistant verlor die Zuordnung (Hardware, 2026-10-14; vorher sortierte der Apply nach Schlüssel, `guest` vor `iot`). Die Skripte schreibt jeder Apply neu (Namen der Konfigurationen je Regel stehen darin); sie ändern die Regeln direkt und setzen Signatur des Blocks `wprov` und Merker der eigenen Radios (`wifi-local.txt`) auf die neue Kombination der Schaltzustände – beides rechnet der Apply für jede Kombination vor (bis 4 schaltbare SSIDs). Sonst baute der nächste Apply den Block mit gleichem Inhalt neu und provisionierte die eigenen Radios des CAPsMAN neu (~3 s; Hardware 2026-10-19 nach dem Auto-Aus). Passen Regeln und Zustand nicht zusammen, startet der Apply das Schalt-Skript (Nutzer 2026-10-20; nicht gewählt: Signatur über den Grundzustand und getrennte Zustandsprüfung; nur die Regeln still korrigieren). Zustand als Textdatei (`on <Ablauf>`/`off`), nicht JSON: `:deserialize` machte aus Wörtern Bools. Funkt der CAPsMAN selbst mit (`capsmanRadios`, DW1.7), provisionieren die Skripte auch seine Radios neu. Zuerst war `:global cfmSsid<key>` als Zustand für HA gedacht (Sensor „Environment“ der Integration). Das geht nicht: Die API zeigt globale Variablen nur Usern mit `write` und `policy`, und ein über die API gestartetes Skript ändert sie nicht (Labor 2026-10-03, siehe [Eigenheiten](ROUTEROS-QUIRKS.md); ab 7.25 setzt ein solches Skript sie zwar, lesen dürfen sie aber weiter nur User mit `write` und `policy`). Die Variable bleibt für die Konsole; HA fragt mit einem `command_line`-Schalter und Hilfsskript (nur Standardbibliothek) ab. Verworfen: Taster der Integration ohne Zustand, mehr Rechte für den HA-User, REST-API (`www`) zusätzlich öffnen.
 
 #### <a id="dw4.2"></a>DW4.2 · Gast-Schalter ohne Unterbrechung der übrigen SSIDs
 
@@ -2443,7 +2521,7 @@ die API braucht, und die Freigabe gilt unverändert, wenn der CAPsMAN umzieht.
 
 **Optionen (gewählt fett):** Ort: **Lesezeichen „cfm-WLAN“ (seit DU1.4 „cfm-Monitor“, Reiter WLAN) für WebFig des CAPsMAN (wie DT3.1, `tools/editor/`)** · Python-Skript auf dem Laptop mit eigener Seite · Mitschnitt per Scheduler auf dem CAPsMAN; Darstellung: **AP-Kacheln live und Zeitleiste je Client** · Grundriss mit AP-Positionen; Ablage: **allgemein in `tools/`** · nur im Site-Overlay
 
-**Begründung:** Die Registrierungstabelle des CAPsMAN enthält alle Clients aller APs (DU2.1). Das Lesezeichen fragt sie per REST derselben Adresse ab (alle 5/10/30 s) und ändert nichts am Gerät. Den AP eines Interface liefert das Feld `cap` (`<Identity>@<MAC>%…`, Hardware), unabhängig vom Namen – auch `cap-wifiN` vor dem Provisionieren mit `name-format` (DU2.1). Die `uptime` der Verbindung gibt den Beginn eines Abschnitts, ein Wechsel des Interface ist ein Roaming. Die Zeit vor dem Öffnen kommt aus dem Log des Geräts (`<MAC>@<Interface> connected/disconnected`), das nur bis zum Ende seines RAM-Puffers reicht. Der Verlauf liegt 24 h im Browser (`localStorage`), Namen aus den DHCP-Leases des Geräts (cfm-Lease, sonst `host-name`) oder per Klick. Ein Mitschnitt auf dem Gerät hätte auch ohne offenen Browser aufgezeichnet, aber regelmäßig in den Flash geschrieben. Getestet gegen eine Attrappe der REST-API (Firefox headless) und die REST-Formate an einer CHR, mit echten Clients am 2026-10-13/14 (zwei Standorte, vier bzw. zwei APs). Dabei korrigiert: Roaming-Zeilen des CAPsMAN tragen die SSID am Interface (`<MAC>@ap1-5g(SSID) roamed to <MAC>@ap2-5g(SSID), signal strength …`); alle Abfragen mit `cache: 'no-store'` ([Eigenheiten](ROUTEROS-EIGENHEITEN.md): REST und `Cache-Control`). Die REST-Ausgabe von `/interface/wifi` enthält die Passphrasen – nie ablegen
+**Begründung:** Die Registrierungstabelle des CAPsMAN enthält alle Clients aller APs (DU2.1). Das Lesezeichen fragt sie per REST derselben Adresse ab (alle 5/10/30 s) und ändert nichts am Gerät. Den AP eines Interface liefert das Feld `cap` (`<Identity>@<MAC>%…`, Hardware), unabhängig vom Namen – auch `cap-wifiN` vor dem Provisionieren mit `name-format` (DU2.1). Die `uptime` der Verbindung gibt den Beginn eines Abschnitts, ein Wechsel des Interface ist ein Roaming. Die Zeit vor dem Öffnen kommt aus dem Log des Geräts (`<MAC>@<Interface> connected/disconnected`), das nur bis zum Ende seines RAM-Puffers reicht. Der Verlauf liegt 24 h im Browser (`localStorage`), Namen aus den DHCP-Leases des Geräts (cfm-Lease, sonst `host-name`) oder per Klick. Ein Mitschnitt auf dem Gerät hätte auch ohne offenen Browser aufgezeichnet, aber regelmäßig in den Flash geschrieben. Getestet gegen eine Attrappe der REST-API (Firefox headless) und die REST-Formate an einer CHR, mit echten Clients am 2026-10-13/14 (zwei Standorte, vier bzw. zwei APs). Dabei korrigiert: Roaming-Zeilen des CAPsMAN tragen die SSID am Interface (`<MAC>@ap1-5g(SSID) roamed to <MAC>@ap2-5g(SSID), signal strength …`); alle Abfragen mit `cache: 'no-store'` ([Eigenheiten](ROUTEROS-QUIRKS.md): REST und `Cache-Control`). Die REST-Ausgabe von `/interface/wifi` enthält die Passphrasen – nie ablegen
 
 #### <a id="du2.3"></a>DU2.3 · Mitschnitt einzelner Geräte auf dem Router (`$cfmSniff`)
 
@@ -2489,7 +2567,7 @@ Spiegel stehen) (Nutzer, 2026-11-05).
 
 **Begründung:** Kein Durchsatzverlust für den übrigen Verkehr (anders als `hw=no`), kein Platz auf APs nötig. Last
 auf der CPU: Alles, was über den Port läuft, kommt dort an – nur kurz und an ruhigen Ports nutzen. Auf Hardware
-ungetestet: Eigenschaftsnamen je Chip und ob die CPU als Ziel geht ([TESTSTAND.md](TESTSTAND.md)). Rückbau: Parameter
+ungetestet: Eigenschaftsnamen je Chip und ob die CPU als Ziel geht ([TEST-STATUS.md](TEST-STATUS.md)). Rückbau: Parameter
 `mirror` entfällt. Labor: nur die Meldung ohne Switch-Chip (`e2e.sh` Schritt 14).
 
 ### <a id="du3"></a>DU3 · Logs
@@ -2649,7 +2727,7 @@ nimmt den neuesten Stand (es gibt keine gemeinsame Adresse der Manager), Zeiten 
 **Begründung:** Die Zustände rechnet der Tick ohnehin für die Meldungen. Ein Skript statt globaler Variablen, weil die
 API globale Variablen nur Usern mit `write` und `policy` zeigt; statt einer Datei, weil `/file/print` über die API
 den Inhalt nur bis 4 KB liefert (der erste Laborlauf mit `state/fleet.json` scheiterte daran) und `/file/read` mehr
-als `read` braucht (ROUTEROS-EIGENHEITEN). Vorbild: `cfm-conf` auf jedem Gerät (Daten im Skript). Nur auf dem Primary: ein
+als `read` braucht (ROUTEROS-QUIRKS). Vorbild: `cfm-conf` auf jedem Gerät (Daten im Skript). Nur auf dem Primary: ein
 ausgefallener Primary meldet sich schon über `primary` (DU4.1). Labor: `e2e.sh` Schritt 14c
 (API auf beiden Managern, `cfm_fleet.py` über die API-Weiterleitung des Labors) und 18 (Meldung `bpdu:cm1`, kein
 Neuschreiben ohne Änderung), `cfm_fleet-test.py`.
@@ -2666,7 +2744,7 @@ Neuschreiben ohne Änderung), `cfm_fleet-test.py`.
 
 **Verworfen:** nur statisch · Testgerät
 
-**Umsetzung:** `tools/chr-lab/` startet Manager + Geräte als CHR-VMs; Testläufe `e2e.sh`, `e2e-onboard.sh`, `e2e-vrrp.sh`, `e2e-mlag.sh` ([tools/chr-lab/README.md](../tools/chr-lab/README.md)).
+**Umsetzung:** `tools/chr-lab/` startet Manager + Geräte als CHR-VMs; Testläufe `e2e.sh`, `e2e-onboard.sh`, `e2e-vrrp.sh`, `e2e-mlag.sh` ([tools/chr-lab/README.md](../../tools/chr-lab/README.md)).
 
 #### <a id="dt1.2"></a>DT1.2 · Prüfskript für RouterOS-Fallen
 
@@ -2674,7 +2752,7 @@ Neuschreiben ohne Änderung), `cfm_fleet-test.py`.
 
 **Optionen (gewählt fett):** Sprache: **Python 3** · Bash/awk; CI: Lint + `:parse`, e2e manuell · Lint + `:parse` + e2e bei Push · **nur Lint** · keine; Hook: **Fehler blockieren** · nur warnen
 
-**Umsetzung:** `tools/rsc-check.py` zerlegt Skripte mit einem kleinen Tokenizer (Strings, Kommentare, Zeilenfortsetzung, Klammerebenen) und prüft die statisch erkennbaren [Eigenheiten](ROUTEROS-EIGENHEITEN.md): `[` am Zeilenanfang, `\"` in direkten Funktionsargumenten, `:return` in `:onerror … in={}` (außer in Funktionsrümpfen), geräteabhängige Menüs in Slash-Schreibweise (außerhalb von Strings), Array-Literal ohne runde Klammern, `/import … verbose=yes`, unausgeglichene Klammern, Dateien über 60 KB (Hinweis ab 50 KB) und Dotfiles unter `cfm/work/`. Ausnahme per `# rsc-check: erlaubt <regel>`. Der Hook `tools/git-hooks/pre-commit` prüft den Index-Stand der gestagten Dateien; die GitHub Action prüft jeden Push samt Tests des Skripts. `:parse` und `e2e.sh` bleiben im lokalen Labor (CHR-Download, Laufzeit).
+**Umsetzung:** `tools/rsc-check.py` zerlegt Skripte mit einem kleinen Tokenizer (Strings, Kommentare, Zeilenfortsetzung, Klammerebenen) und prüft die statisch erkennbaren [Eigenheiten](ROUTEROS-QUIRKS.md): `[` am Zeilenanfang, `\"` in direkten Funktionsargumenten, `:return` in `:onerror … in={}` (außer in Funktionsrümpfen), geräteabhängige Menüs in Slash-Schreibweise (außerhalb von Strings), Array-Literal ohne runde Klammern, `/import … verbose=yes`, unausgeglichene Klammern, Dateien über 60 KB (Hinweis ab 50 KB) und Dotfiles unter `cfm/work/`. Ausnahme per `# rsc-check: erlaubt <regel>`. Der Hook `tools/git-hooks/pre-commit` prüft den Index-Stand der gestagten Dateien; die GitHub Action prüft jeden Push samt Tests des Skripts. `:parse` und `e2e.sh` bleiben im lokalen Labor (CHR-Download, Laufzeit).
 
 ### <a id="dt2"></a>DT2 · Site-Daten
 
@@ -3298,7 +3376,7 @@ Anlass: Vorbereitung des Updates auf RouterOS 7.25 und des Router-Umzugs, dazu d
 
 Entscheidungen: DP2.1 (D74), DP2.2 (D75), DP3.1 (D76), DU2.2 (D77), DM2.4
 
-Anlass: Link-Bündel und Redundanz über zwei Switches (TODO 10, MLAG von Anfang an mitgedacht) und die Trennung von IoT-Geräten über mehrere APs hinweg (TODO 20). Im Labor geklärt: Seit RouterOS 7.22 läuft MLAG an der Bridge und auf jedem Gerät, auch auf CHR (in Software). LACP bündelt im Labor nur mit e1000-Karten mehr als einen Port (virtio meldet keine Geschwindigkeit). Ein Bridge-Filter unterscheidet ungetaggt ankommende Frames nicht nach VLAN, in getaggten Frames erlaubt er keine IP-Matcher, und ob er einen ungetaggt angekommenen Frame als IP sieht, hängt von der Karte ab (Tabelle der [Eigenheiten](ROUTEROS-EIGENHEITEN.md), DP3.1). Bei der Durchsicht der Doku gefunden: `$cfmDiff` zählte `mlag.rsc` nicht zu den gemeinsamen Datendateien (betroffen: keine, keine Zeilen) – behoben, `e2e-mlag.sh` Schritt 4. Beim Review vor dem nächsten Framework-Update einer Site gefunden: Die Sperre `cfmApplyBusy` wirkte nur in eine Richtung (DM2.4).
+Anlass: Link-Bündel und Redundanz über zwei Switches (TODO 10, MLAG von Anfang an mitgedacht) und die Trennung von IoT-Geräten über mehrere APs hinweg (TODO 20). Im Labor geklärt: Seit RouterOS 7.22 läuft MLAG an der Bridge und auf jedem Gerät, auch auf CHR (in Software). LACP bündelt im Labor nur mit e1000-Karten mehr als einen Port (virtio meldet keine Geschwindigkeit). Ein Bridge-Filter unterscheidet ungetaggt ankommende Frames nicht nach VLAN, in getaggten Frames erlaubt er keine IP-Matcher, und ob er einen ungetaggt angekommenen Frame als IP sieht, hängt von der Karte ab (Tabelle der [Eigenheiten](ROUTEROS-QUIRKS.md), DP3.1). Bei der Durchsicht der Doku gefunden: `$cfmDiff` zählte `mlag.rsc` nicht zu den gemeinsamen Datendateien (betroffen: keine, keine Zeilen) – behoben, `e2e-mlag.sh` Schritt 4. Beim Review vor dem nächsten Framework-Update einer Site gefunden: Die Sperre `cfmApplyBusy` wirkte nur in eine Richtung (DM2.4).
 
 ### Nachbereitung (2026-10-13)
 
@@ -3310,13 +3388,13 @@ Anlass: Das RAM-Log von APs und CAPsMAN eines Standorts bestand zu über 80 % au
 
 Entscheidungen: DP1.3 (D87), DN2.1 (D88), DU1.5 (D89), DW4.2 (D90), DT3.2 (D91), DW2.5 (D92), DN2.2 (D93), DW4.3 (D94), DW2.6 (D95), DU4.2 (D96), DR2.7 (D97)
 
-Nach dem Code-Review (Befunde und Bereinigung: [ERLEDIGT.md](ERLEDIGT.md#verlauf), Code-Review am 2026-10-20) vom Nutzer entschieden.
+Nach dem Code-Review (Befunde und Bereinigung: [DONE.md](DONE.md#verlauf), Code-Review am 2026-10-20) vom Nutzer entschieden.
 
 ### Befunde vom Hardware-Update und LibreNMS (2026-10-29)
 
 Entscheidungen: DW1.11 (D98), DU4.3 (D99), DG4.5, DG2.6
 
-Drei „Bekannte Fehler“ vom Update eines Standorts (2026-10-28, [ERLEDIGT.md](ERLEDIGT.md#behobene-fehler)) und TODO 54, vom Nutzer entschieden. Technisch dazu: DG4.5, DG2.6.
+Drei „Bekannte Fehler“ vom Update eines Standorts (2026-10-28, [DONE.md](DONE.md#behobene-fehler)) und TODO 54, vom Nutzer entschieden. Technisch dazu: DG4.5, DG2.6.
 
 ### Internet-Router im LAN: VIP als Gateway (2026-10-31)
 
@@ -3524,3 +3602,19 @@ verlinkt ist eine inoffizielle Übersetzung (SALTO Systems, mit Kopie im Interne
 Änderungen an der Vorlage sind kein Breaking Change, solange bestehende Sites sie nicht übernehmen müssen (DG1.6);
 Log-Meldungen bekommen ein festes Kürzel, der Text dahinter ist frei; Sprache je Site über Varianten aus einem
 Release-Skript, nicht über eine Config-Option (DG1.7).
+
+Nachtrag 4.12.: DG1.8 (Nutzer, offene Fragen aus RELEASE.md): cfm wird für Dritte gepflegt – Breaking Changes auch in
+`0.x` nur, wenn unvermeidbar, sonst Übergang mit Warnung; Umstellungshinweise in den Notes; Issues nach bestem
+Bemühen. Die Namen bleiben auf zwei Ebenen: `mikrotik-fleetmanager` = Gesamtprojekt mit Tools und Schnittstellen, `cfm`
+(„config manager“, `cfm:` = „config-managed“) = das Config-Management in der Flotte; `mfm` verworfen.
+
+Nachtrag 4.12.: Ablage der Sprachfassungen umgestellt (Nutzer, DG1.7): `docs/de/` und `docs/en/` mit gleichen
+englischen Dateinamen statt `_de`-Suffix; `ERLEDIGT.md` → `DONE.md`, `TESTSTAND.md` → `TEST-STATUS.md`,
+`ROUTEROS-EIGENHEITEN.md` → `ROUTEROS-QUIRKS.md`. Wurzel-Dateien behalten `_de`. Links und Pfadangaben in Repo,
+Code-Kommentaren und Overlays angepasst; `doc-sync.py` brauchte keine Änderung (Links relativ).
+
+*Nachtrag 4.12. (Nutzer, DG1.7):* Die englische Doku zitiert Meldungen, Ausgaben und Web-Oberflächen schon mit den
+künftigen englischen Texten statt deutsch mit Glosse; ein Hinweis oben im Admin-Guide sagt, dass das Framework bis
+`1.0.0` deutsch ausgibt. Jedes Paar steht in `docs/GLOSSARY.md` (Abschnitt „Framework output“), die englische
+Texttabelle (TODO 108) übernimmt es. Verworfen: deutsch mit Glosse bis `1.0.0` (jede Stelle zweimal anfassen) ·
+nur umschreiben ohne Zitat (Ausgabe schlecht wiederzuerkennen).

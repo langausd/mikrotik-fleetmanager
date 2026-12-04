@@ -1,7 +1,7 @@
 # Erledigt
 
 Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 105).
-Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTAND.md](TESTSTAND.md).
+Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
 * [Erledigte Punkte](#erledigte-punkte) – die Punkte des Verbesserungsplans mit Befund und Umsetzung
@@ -25,7 +25,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   der Quelle; `build.py --check` im Pre-Commit-Hook. Neu: 106 (erstes Release, Vorschlag `RELEASE.md`), 107
   (Lesezeichen des Editors an der Grenze).
 * **Am 2026-12-01 (Hardware, erster Standort):** Framework-Stand vom 30.11. und RouterOS 7.25.2 auf allen Geräten;
-  Kanalvorschlag nach DW3.9.1/DW3.9.2 (TODO 95, 96 für 5 GHz) und Gast-Limit je Client bestanden (TESTSTAND). Neu
+  Kanalvorschlag nach DW3.9.1/DW3.9.2 (TODO 95, 96 für 5 GHz) und Gast-Limit je Client bestanden (TEST-STATUS). Neu
   in TODO.md: 104 (Scan wartet die CAC nicht ab), 105 (Tabellenköpfe); `$cfmChannels` schreibt die Spalte `dBm`.
 * **Am 2026-11-30 (Tag):** `$cfmPlan` von `mgr-check.rsc` nach `mgr-show.rsc` (TODO 73; `mgr-check.rsc` 55,4 →
   49,5 KB); entfernt die Übergangsprüfungen zur gemeinsamen Datei `authorized_keys` (DS3.3) und zum alten `skipDfs`
@@ -74,7 +74,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   FEHLER-Zeile auf 2000 Zeichen; `$cfmPlan` meldet bei Zeitüberschreitung die letzte `cfm:`-Fehlerzeile des Geräts
   (alter Agent: „contents too long“). **TODO 62** vorbereitet: `tools/wlan-btm.py` wertet einen WLAN-Mitschnitt
   (Radiotap/TZSP) auf 802.11v aus (BSS-Transition-Bit in Association Requests, BTM-Anfragen/-Antworten, PMF-geschützte
-  Aktionen), mit Test in der CI; Messung vor Ort offen. **Konzept RADIUS/802.1X** (`docs/RADIUS.md`): User Manager auf
+  Aktionen), mit Test in der CI; Messung vor Ort offen. **Konzept RADIUS/802.1X** (`docs/de/RADIUS.md`): User Manager auf
   dem Manager statt PacketFence, Ziel Dock-Port (65b), Laborbefunde zu Dot1X, offene Fragen. Labor e2e 544/544, VRRP
   184, MLAG 72, Onboarding 14/15/18.
 * **Am 2026-11-21:** **TODO 92** umgesetzt (Hardware offen, bleibt in TODO.md): `dfs` als höchste erlaubte CAC
@@ -84,7 +84,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   (DW3.10). **Paket-Download** mit bis zu drei Versuchen (Pause 5 s/20 s) nach den Abbrüchen „Bad message“ im Labor.
   MNDP-Prüfung im Labor mit eigener raw-Regel und zweitem Anstoß, ohne ankommende Pakete übersprungen statt rot.
   Auswertung der Dauermessungen zum 5-GHz-Steering → **TODO 97**. Labor: `e2e.sh` **542 von 542**, VRRP, MLAG,
-  Onboarding grün ([TESTSTAND.md](TESTSTAND.md)).
+  Onboarding grün ([TEST-STATUS.md](TEST-STATUS.md)).
 
 * **Am 2026-11-19/20 (vor Ort an einem Standort, danach Nachtschicht):** Hardware: Altnetz (2,4 GHz) auf die
   MikroTiks gezogen, Fremd-WLAN abgeschaltet, zweiter Einsatz von `$cfmWifiScan` (Befunde → TODO 96). **TODO 96**
@@ -93,15 +93,15 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   5/6 GHz (DW3.9.2); `$cfmChannels` zeigt `tx+g=EIRP`. Dazu **MLO je SSID** (`"mlo"` im ssids-Eintrag, DW2.3.1),
   **`wifiDebug`** in `global.rsc` statt Handeintrag (DU3.5), `$cfmCheck`-Hinweis zu `minSignal` neben einer
   Trennschwelle, Editor-Knöpfe „Kanäle“/„WLAN-Scan“ mit Übernahme des Vorschlags in `wifi.rsc` (DT3.5), Admin-Guide
-  8.19 „WLAN-Kanäle planen“. Labor: `e2e.sh` **532 von 532**, VRRP, MLAG, Onboarding grün ([TESTSTAND.md](TESTSTAND.md)).
+  8.19 „WLAN-Kanäle planen“. Labor: `e2e.sh` **532 von 532**, VRRP, MLAG, Onboarding grün ([TEST-STATUS.md](TEST-STATUS.md)).
 
 * **Am 2026-11-18/19 (vor Ort an einem Standort und nachts):** Hardware: Release v40 mit **DW1.12** auf allen drei Geräten,
-  Fallback des Gasts auf 2,4 und 5 GHz bestanden ([TESTSTAND.md](TESTSTAND.md)); Kanalplan v41 nach dem ersten
+  Fallback des Gasts auf 2,4 und 5 GHz bestanden ([TEST-STATUS.md](TEST-STATUS.md)); Kanalplan v41 nach dem ersten
   `$cfmWifiScan band=5` (Plan „breit“). **TODO 94** `cfm-fallback` gleicht `cfm-iso` in jedem Takt ab – der
   Gast-Slave am 5-GHz-Radio entsteht erst nach der CAC und blieb bis zum Agent-Lauf offen (DW1.12.2). **TODO 95**
   Kanalvorschlag nach dem ersten Einsatz korrigiert: Kanal mit Zusatz `/D`/`/I`, Kanal und Leistung vor dem Scan,
   keine Rollen-Warnung für den Manager als CAPsMAN (DW3.9.1); Admin-Guide „Breit oder robust?“. Labor:
-  513 von 517, rot nur der neue Test selbst (korrigiert, einzeln grün) und zwei Zeitfehler (TESTSTAND). **CI:**
+  513 von 517, rot nur der neue Test selbst (korrigiert, einzeln grün) und zwei Zeitfehler (TEST-STATUS). **CI:**
   seit 2026-11-12 rot im Schritt `wifi-sign.py` (siehe Behobene Fehler).
 
 * **Am 2026-11-17/18 (unbeaufsichtigt nach einer Fragerunde, aus dem Termin vor Ort am 17.11.):** **TODO 88** Index
@@ -112,7 +112,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   schlägt Kanal und Breite je AP vor (Kostenmodell mit DFS und Wetterradar, Leistung und Breite; Vorschlag „breit“
   und „robust“ mit fertiger `radios`-Zeile; Kandidaten aus dem Pool, `all=yes` für alle EU-Kanäle; DW3.9, Nutzer).
   Labor 7.25.1: `e2e.sh` **515 von 515** (nach einem Lauf mit Download-Abbruch in Schritt 13,
-  [TESTSTAND.md](TESTSTAND.md)).
+  [TEST-STATUS.md](TEST-STATUS.md)).
 
 * **Am 2026-11-16/17 (unbeaufsichtigt nach einer Fragerunde):** **TODO 84/85** Weitere SSIDs im lokalen Fallback über
   eigene lokale virtuelle APs `fb-<key>-<Radio>`, geschaltet vom Skript `cfm-fallback` (Feature-Modul `ap.fbwatch`,
@@ -121,7 +121,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   `txPower` je AP und Band, Pool je AP und `"off"` je Band in `radios` (DW3.7, Nutzer). **TODO 87** 5-GHz-Pool der
   Vorlage 5180–5240 + DFS, `$cfmCheck` mit einer neuen Stufe „Hinweis“ (DW3.6, Nutzer). **TODO 86** `upload-seed.sh`
   fragt per `ssh` nach dem Lader des Managers. Labor 7.25.1: `e2e.sh` **501 von 501** (nach einem Lauf mit
-  Download-Abbruch in Schritt 13, [TESTSTAND.md](TESTSTAND.md)). Hardware-Tests offen (74, Testplan in TESTSTAND).
+  Download-Abbruch in Schritt 13, [TEST-STATUS.md](TEST-STATUS.md)). Hardware-Tests offen (74, Testplan in TEST-STATUS).
 
 * **Am 2026-11-16 (unbeaufsichtigt nach einer Fragerunde):** **TODO 83** `$cfmCheck` gibt Warnungen, Fehler und
   „Prüfung: N Fehler, M Warnungen“ selbst aus, `quiet=yes` für interne Aufrufer (DG2.4.1). Bekannter Fehler behoben:
@@ -132,7 +132,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   Test mit gjs und libzbar), Passphrase der SSID oder ein PPSK-Eintrag aus dem Vault (DT3.4.1, Nutzer). Dazu im
   Editor „Promote“ und „Status“ sowie eine eigene Rückfrage bei leerer Release-Notiz (DT3.1.2, Nutzer). Labor 7.25.1:
   `e2e.sh` **485 von 485** (erster Lauf 478 – sieben Folgefehler eines einmaligen Download-Abbruchs der Labor-VM in
-  Schritt 13, [TESTSTAND.md](TESTSTAND.md)). Dazu offene Frage O8 in [NETINSTALL.md](NETINSTALL.md) (Branding-Paket
+  Schritt 13, [TEST-STATUS.md](TEST-STATUS.md)). Dazu offene Frage O8 in [NETINSTALL.md](NETINSTALL.md) (Branding-Paket
   auf Bestandsgeräten).
 
 * **Am 2026-11-12 (Befund an einem Standort, vor dem Rollout der Standortkopplung):** `asymRouting` auch für private
@@ -160,7 +160,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   nur entschärft (Senden anstoßen, 120 s – im zweiten Lauf wieder rot, offen). Neu: TODO 78 (Manager-Bibliothek beim Release aus `work/`).
 * **Am 2026-11-08 (Backup-Manager am Standort, TODO 77):** Ein hAP be³ Media läuft als
   `switch,ap,manager-backup` an einem Standort: Spiegel im Takt, `cfmd-*` gesperrt. Ausfalltest mit gestopptem
-  Primary bestanden, `primary/on` nach 33 min und `primary/off` nach der Rückkehr kamen am Webhook an (TESTSTAND).
+  Primary bestanden, `primary/on` nach 33 min und `primary/off` nach der Rückkehr kamen am Webhook an (TEST-STATUS).
   Befund dabei: Die Geräte versuchen während des Ausfalls den Backup und scheitern an den gesperrten Usern – 65
   `login failure` (`critical`) in rund 25 min, offen zur Entscheidung. Am selben Standort als v103 die Haupt-SSID nur
   WPA3 (Steering ohne kick/drop) und als v104 eine Forward-Freigabe IoT → MQTT-Broker. TODO 77 (DM1.3): `host=`
@@ -169,7 +169,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   WPA3-only mit Steering nur per 802.11v getestet: reicht nicht, Schwellen wieder an (Nachtrag DW2.4, Admin-Guide
   8.16, zwei Eigenheiten).
 * **Am 2026-11-07 (HA-Port-Schalter am Standort):** Framework `0ca97f7` als v102 an allen 10 Geräten `ok`. TODO 76
-  (DP1.4.1) bestanden: HA schaltet den Dock-Port per `cfm_port.py`, die Meldungen kommen am Webhook an (TESTSTAND).
+  (DP1.4.1) bestanden: HA schaltet den Dock-Port per `cfm_port.py`, die Meldungen kommen am Webhook an (TEST-STATUS).
   Das API-Passwort für das Gerät mit `portSwitch` kam erst mit `$cfmSecretPush` nach Ring 2: Den vom Apply
   angeforderten Push führte der Manager noch mit seiner alten Bibliothek aus. Neu: TODO 77 (Hostnamen ohne
   Groß-/Kleinschreibung).
@@ -186,7 +186,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   geänderte Belegung wirkt erst mit `hold-time` – Rolle entsprechend geändert (Nachtrag DP1.4, EIGENHEITEN), unten
   unter „Behobene Fehler“. Abends als v101 an allen 10 Geräten `ok`; die Rolle setzte am hAP be³ Media die eigene
   Taster-Belegung. Umschalten per Taster in beide Richtungen mit dem Admin-Laptop am Dock bestanden (65b auf
-  Hardware bis auf `hw` an einem CRS und ein Release im alt-Zustand, [TESTSTAND.md](TESTSTAND.md)). Der Taster löst
+  Hardware bis auf `hw` an einem CRS und ein Release im alt-Zustand, [TEST-STATUS.md](TEST-STATUS.md)). Der Taster löst
   aber nur bei kräftigem Druck und auch dann nicht immer aus – Schalten aus Home Assistant vorgezogen (TODO 76).
 * **Umgesetzt am 2026-11-05 (Vorbereitung eines Standort-Rollouts):** 7 (Nachtrag DV1.2) – der Backup-Manager
   spiegelt offene RouterOS-Aufträge samt Paketen; 64 (Nachtrag DU4.2) – ein später aufgenommenes oder
@@ -199,7 +199,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   (`e2e.sh` 410, vrrp 137, mlag 72, onboard 14); Hardware an einem Standort ohne DNS-Selbstbedienung ok, offen nur
   noch `cfm-dnsreq` auf einem Router mit `dns.rsc`.
 * **Neu am 2026-11-02 (Abgleich mit den Plänen beider Standorte):** Backup-Manager unter „Offen auf Hardware“
-  ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)) (Test an einem Standort geplant 2026-11-07/08), 72 (Band je AP abschalten, Antennengewinn –
+  ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)) (Test an einem Standort geplant 2026-11-07/08), 72 (Band je AP abschalten, Antennengewinn –
   nur bei Außenantenne).
 * **Erledigt am 2026-11-01 (Hardware, ein Standort):** Syslog aller Geräte an Graylog 7.0, LibreNMS liest
   ihn über die Graylog-API je Gerät, DNS-Abfrage-Log (68) in eigenem Stream mit einer Woche Aufbewahrung –
@@ -304,7 +304,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
   Client-VLAN verwirft dort still (Site-Regel in der `post.rsc`).
 * **Erledigt am 2026-10-12 abends:** Lesezeichen „cfm-WLAN“ (DU2.2): Clients je AP live und Roaming als
   Zeitleiste, für Standorte ohne Home Assistant. Getestet gegen eine Attrappe der REST-API; offen ist
-  der Test mit echten Clients (inzwischen bestanden, [TESTSTAND.md](TESTSTAND.md#bestanden)).
+  der Test mit echten Clients (inzwischen bestanden, [TEST-STATUS.md](TEST-STATUS.md#bestanden)).
 * **Erledigt am 2026-10-12 (sechste Remote-Runde):** 10 (Bonds im Hostfile, DP2.1; MLAG-Paare in
   `mlag.rsc`, DP2.2), 20 bis auf den Proxy (isolierte VLANs über APs und Switches hinweg, Freigaben mit
   Ports je Eintrag, DP3.1). Review von DG2.5, DS1.5, DT2.2 und DT3.1 vor dem nächsten Framework-Update einer Site: Die Sperre `cfmApplyBusy` wirkte nur
@@ -536,7 +536,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     Risiko: In Randbereichen ohne besseren AP verliert ein Client dann ganz die Verbindung – vorher
     die Abdeckung prüfen (Löcher zwischen APs). Steering trennt Clients mit FT nicht → 61 (DW2.5, Trennschwelle).
     *Abgeschlossen 2026-11-03:* Steering (DW2.4) und Trennschwelle (DW2.5) laufen seit 2026-10-17 bzw. -24 an
-    einem Standort ([TESTSTAND.md](TESTSTAND.md#bestanden)); ob Clients auf 802.11v-Vorschläge wechseln: 62.
+    einem Standort ([TEST-STATUS.md](TEST-STATUS.md#bestanden)); ob Clients auf 802.11v-Vorschläge wechseln: 62.
 <!-- -->
 41. ~~**Kanalplan per Scan**~~ (entschieden 2026-09-27: fester Plan, gelegentlich neu optimieren) –
     *erledigt (DW3.2, DW3.3):* `$cfmWifiScan` scannt über den CAPsMAN (der CAP selbst lehnt den Scan ab,
@@ -595,7 +595,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     Ethernet-Ports (womöglich der Fehler der Kabel-Ports unter 7.24.2–7.24.4). Der Labortest aller
     Skripte auf 7.24.5 ist grün (e2e 169, Onboarding 14/15/18, `e2e-vrrp.sh` 79), e2e auf 7.24.2
     ebenso. Update auf Hardware: vor Ort.
-    *Abgeschlossen 2026-11-03:* alle Geräte beider Standorte laufen mit 7.25 ([TESTSTAND.md](TESTSTAND.md)).
+    *Abgeschlossen 2026-11-03:* alle Geräte beider Standorte laufen mit 7.25 ([TEST-STATUS.md](TEST-STATUS.md)).
 46. ~~**`$cfmWifiScan` mit den eigenen Radios des CAPsMAN**~~ – *erledigt 2026-10-04:* Der CAPsMAN
     scannt mit, wenn er ein eigenes Interface `<Name>-<Band>g` hat (also mitfunkt), und steht dann im
     Vorschlag; sein Agent meldet die Kanäle seiner eigenen Radios (`$cfmChannels`, Zeile „Aktuell“).
@@ -666,7 +666,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     aus `install.html` in die Leiste gezogen und nach jeder neuen Fassung ersetzt werden. Auf dem Gerät
     selbst lässt sich nichts installieren: Wegen fehlender CORS-Header muss der Code unter derselben Adresse
     laufen wie `/rest`, `www` liefert keine eigenen Dateien aus, Skins sind nur JSON, Hotspot-Seiten liegen
-    unter einer anderen Adresse (Befunde in ROUTEROS-EIGENHEITEN.md). Bekannte, vorerst verworfene Wege:
+    unter einer anderen Adresse (Befunde in ROUTEROS-QUIRKS.md). Bekannte, vorerst verworfene Wege:
     * **Festes Lade-Lesezeichen, Code auf dem Gerät:** ein winziges Lesezeichen „cfm“, einmal angelegt;
       es liest `cfm-editor.js`/`cfm-monitor.js` über die bestehende WebFig-Sitzung (`fetchFile` über
       `/jsproxy`, im Labor geprüft) vom Gerät und startet sie. Updates kommen mit `upload-seed.sh`.
@@ -812,7 +812,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 70. ~~**Umlaute im Syslog**~~ – *umgesetzt 2026-11-01 (DU3.4):* Log-Meldungen (`:log`, `$cfmLog`, `$cfmWarn`,
     `:error` des Agenten, Bootstrap) in ASCII, `rsc-check` Regel `log-ascii`; Labor-Greps angepasst; `e2e.sh` 405 grün. –
     Befund 2026-11-01 – RouterOS 7.25 ersetzt beim Remote-Logging jedes Nicht-ASCII-Byte
-    durch `?` („Pr??fung ??? Ende“, Mitschnitt; ROUTEROS-EIGENHEITEN.md, Hardware). cfm-Meldungen enthalten Umlaute und
+    durch `?` („Pr??fung ??? Ende“, Mitschnitt; ROUTEROS-QUIRKS.md, Hardware). cfm-Meldungen enthalten Umlaute und
     Gedankenstriche („Apply vN fehlgeschlagen“ ist lesbar, „übersprungen“ nicht). Idee: Log-Texte des Agenten und
     der Rollen auf ASCII umstellen (ue/ae/oe, `-`), zumindest die Meldungen ab Schwere warning. Entschieden: ASCII für alle
     Log-Meldungen.
@@ -830,7 +830,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     öffnen die API für `capsmanApi.from` wie der CAPsMAN, HA schaltet mit `tools/home-assistant/cfm_port.py` und
     liest den Zustand aus `<cfm>/port-<name>.txt`; jeder Wechsel geht als `ev` `port` an den Webhook
     ([home-assistant.md](home-assistant.md), Abschnitt 8). Am Standort: Schalten aus HA in beide Richtungen,
-    Meldung am Webhook ([TESTSTAND.md](TESTSTAND.md#bestanden)).
+    Meldung am Webhook ([TEST-STATUS.md](TEST-STATUS.md#bestanden)).
 77. ~~**Hostnamen am Manager ohne Groß-/Kleinschreibung**~~ – *umgesetzt 2026-11-08 (DM1.3), Labor `e2e.sh` 461
     von 461:* Befund am Standort 2026-11-07: `$cfmPlan host=hap-flur` → „unbekannter Host“, das Inventar kennt
     `hAP-Flur`. `$cfmHostName` (`mgr-core`) löst `host=` (auch `name=`, `sw=`, `ap=`) über `$cfmLower` zum Namen
@@ -867,7 +867,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     oberen Bereich. Jetzt 5180–5240 und DFS 5500–5580/5660–5700 mit Begründung im Kopf von `wifi.rsc`, die Variante
     ohne DFS auskommentiert darunter; Admin-Guide (WLAN) ergänzt. `$cfmCheck` gibt bei DFS-Kanälen in Pool oder `radios`
     einen Hinweis aus (neue Stufe, zählt nicht als Warnung; auch im Editor). Offen auf Hardware: 80 MHz auf 5660–5700
-    ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)).
+    ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
 
 72. ~~**Band je AP abschalten, Antennengewinn je AP**~~ – *umgesetzt 2026-11-16 (DW3.7, Nutzer):* Nach der
     Pegelmessung (`antenna-gain` wirkt an der CRS418 nicht, `tx-power` schon) statt `antennaGain` ein Schlüssel
@@ -875,7 +875,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     (Regel `action=none` am CAPsMAN, Radio am AP aus; eigene Radios des CAPsMAN-Geräts schaltet der Apply ab). `$cfmCheck`:
     Frequenzen im Band, `txPower`-Bereich, Warnungen bei „alle Bänder off“ und `txPower` an einem abgeschalteten Band,
     Zigbee/Thread-Überdeckung für jede Frequenz eines Pools; `$cfmShow` nennt beides. Labor: `e2e.sh` Schritt 14.
-    Offen auf Hardware ([TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)). Frühere Fassung unten.
+    Offen auf Hardware ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)). Frühere Fassung unten.
 
 84. ~~**Weitere SSIDs im lokalen Fallback neu lösen**~~ – *umgesetzt 2026-11-16 (DW1.12, Nutzer):* Befund vom selben
     Tag: RouterOS nimmt im Fallback die Slaves des CAPsMAN außer Betrieb. Jetzt je Fallback-SSID und Radio ein eigener
@@ -903,7 +903,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     Text bis dahin:
 
 74. **Hardware-Test WLAN nach den Fixes vom 2026-11-04 – Rest** (bestanden an beiden Standorten, siehe
-    [ERLEDIGT.md](ERLEDIGT.md#frühere-fassungen) und [TESTSTAND.md](TESTSTAND.md#bestanden)): am zweiten Standort ein
+    [DONE.md](DONE.md#frühere-fassungen) und [TEST-STATUS.md](TEST-STATUS.md#bestanden)): am zweiten Standort ein
     PPSK-Client mit eigener Passphrase, der bei bestehender Verbindung den AP wechselt (SSID ohne FT) – bleibt das
     VLAN des Eintrags?
 
@@ -914,7 +914,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     nach der CAC und stand bis zum Agent-Lauf (bis 15 min) ohne Isolation. Text bis dahin:
 
   * **94 – Gast-Isolation nach dem Wiederverbinden und im Fallback** (*umgesetzt 18.11. abends, DW1.12.2, Labor;
-    Hardware offen, Testplan in TESTSTAND*): `cfm-fallback` trug `cfm-iso` nur zwei Takte nach dem Verbinden nach – der
+    Hardware offen, Testplan in TEST-STATUS*): `cfm-fallback` trug `cfm-iso` nur zwei Takte nach dem Verbinden nach – der
     Gast-Slave am 5-GHz-Radio entsteht erst nach der CAC und blieb bis zum Agent-Lauf (bis 15 min) offen, die `fb-…`
     im Fallback ebenso. Jetzt Abgleich in jedem Takt.
 
@@ -946,7 +946,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     `rosNeu`, Update, beim CHR-Manager die Lizenz; dazu die offenen Meldungen, ohne Summen (Nutzer). Der Lese-User aus
     `capsmanApi` steht jetzt auch auf den Managern. `tools/home-assistant/cfm_fleet.py` fragt alle Manager per API und
     nimmt den neuesten Stand; in HA ein `command_line`-Sensor mit Attributen (`home-assistant.md` 9). Erst als Datei
-    `state/fleet.json` gebaut – über die API kommt `contents` nur bis 4 KB (ROUTEROS-EIGENHEITEN). Hardware offen: der
+    `state/fleet.json` gebaut – über die API kommt `contents` nur bis 4 KB (ROUTEROS-QUIRKS). Hardware offen: der
     Sensor in der echten HA. Text bis dahin:
 
   * **99 – Flottenzustand als JSON für Home Assistant** (Idee des Nutzers, 2026-11-25, nach dem Muster von `$cfmNetbox`,
@@ -1009,7 +1009,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 ### 74 · Hardware-Test WLAN nach den Fixes vom 2026-11-04 – Rest (Stand bis 2026-11-28)
 
 74. **Hardware-Test WLAN nach den Fixes vom 2026-11-04 – Rest** (bestanden am ersten Standort, siehe
-    [ERLEDIGT.md](ERLEDIGT.md#frühere-fassungen) und [TESTSTAND.md](TESTSTAND.md#bestanden)): **(c)** zwei Gäste an
+    [DONE.md](DONE.md#frühere-fassungen) und [TEST-STATUS.md](TEST-STATUS.md#bestanden)): **(c)** zwei Gäste an
     *verschiedenen* APs – kein Ping untereinander, Gateway und Internet gehen, Zähler `cfm:iso` an beiden APs (sieht der
     Bridge-Filter WLAN-Frames als `ip` oder `vlan`?); bisher nur an den Radios des CAPsMAN geprüft (12.11.). **Zweiter
     Standort** (hAP be³ als CAPsMAN): Fallback weiterer SSIDs mit Rückkehr, PPSK mit normaler Passphrase und
@@ -1023,17 +1023,17 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     den APs mit PPSK, gibt der CAPsMAN die Gruppe an die CAPs weiter (oder gelten die lokalen Einträge), trennt der
     Secret-Push laufende PPSK-Clients (DW2.2); (c) isoliertes Gast-VLAN mit zwei Gästen an verschiedenen APs, Zähler
     der Bridge-Filter am AP (sieht er WLAN-Frames als `ip` oder `vlan`?), Limit unverändert (DP3.1); (d) zweiter Apply
-    nach `slaves-static` kommt von selbst. Danach [TESTSTAND.md](TESTSTAND.md) „Offen auf Hardware“ nachziehen.
+    nach `slaves-static` kommt von selbst. Danach [TEST-STATUS.md](TEST-STATUS.md) „Offen auf Hardware“ nachziehen.
     *2026-11-12 an einem Standort (v37):* (b) bestanden bis auf das Roaming zwischen zwei CAPs (Befund „falsches
-    Passwort“ beim ersten PPSK-Versuch, Ursache offen – nicht WPA3, Korrektur 2026-11-13, siehe TESTSTAND), (c) bestanden an den Radios des CAPsMAN, die lokale Kopie aus (a) hängt an; offen: (a) Client-Test im
+    Passwort“ beim ersten PPSK-Versuch, Ursache offen – nicht WPA3, Korrektur 2026-11-13, siehe TEST-STATUS), (c) bestanden an den Radios des CAPsMAN, die lokale Kopie aus (a) hängt an; offen: (a) Client-Test im
     Fallback, (c) an zwei APs mit Zählern, (d), der zweite Standort.
-    *2026-11-16 (v39):* (a) Master-SSID im Fallback bestanden, **Gast-Kopie sendet im Fallback nicht** (TESTSTAND,
+    *2026-11-16 (v39):* (a) Master-SSID im Fallback bestanden, **Gast-Kopie sendet im Fallback nicht** (TEST-STATUS,
     „Weitere SSIDs im lokalen Fallback“) – Ursache offen, nächster Schritt: Diagnose-Durchgang mit Log aus dem AP;
     (d) `cfm-iso` folgte nach dem Neuprovisionieren (Kanalwechsel) den neuen Interface-Namen. Nebenbefund:
     deaktivierte alte virtuelle APs bleiben am CAP liegen (je Neuprovisionierung neue Namen).
     *2026-11-16 abends (unbeaufsichtigt, DW1.12):* (a) neu gelöst über eigene lokale virtuelle APs und das Skript
     `cfm-fallback`, (d) entfällt (`slaves-static` wird abgeschaltet, die Reste räumt die Rolle ab, TODO 85). Testplan
-    für den nächsten Termin: [TESTSTAND.md](TESTSTAND.md#offen-auf-hardware) „Fallback weiterer SSIDs (DW1.12)“.
+    für den nächsten Termin: [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware) „Fallback weiterer SSIDs (DW1.12)“.
     *Nachtrag 2026-11-24 (aus den Session-Logs):* (b) am 2026-11-17 bestanden – normale Passphrase einer Test-SSID mit
     `vlan-id=200` (der erste Versuch brach nach 7 s mit Lease aus VLAN 200 ab: der Schlüssel wurde angenommen, Ursache
     beim Handy), FT-Roaming mit PPSK `ft-wpa2-psk` ap1 → ap2 → cm1 → ap1 mit VLAN 2, Dauer-Ping ohne Verlust; (a) am
@@ -1044,7 +1044,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 40. **Lokaler Fallback der APs: weitere SSIDs** (DW1.6) – *neu gelöst 2026-11-16 (DW1.12, TODO 84):* `fallback="yes"`
     an einer SSID → eigene lokale virtuelle APs je Radio, normal aus, das Skript `cfm-fallback` schaltet sie ~20 s nach
     dem Verlust des CAPsMAN ein und beim Wiederverbinden aus; `slaves-static` (DW1.8) entfällt. Offen: Test vor Ort
-    (74 a, [TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)). Frühere Teile in [ERLEDIGT.md](ERLEDIGT.md#frühere-fassungen).
+    (74 a, [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)). Frühere Teile in [DONE.md](DONE.md#frühere-fassungen).
 
 ### 40 · Lokaler Fallback der APs: weitere SSIDs (Stand bis 2026-11-16)
 
@@ -1055,7 +1055,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     SSID auf Hardware testbar; bis dahin fallen Gast/IoT im Fallback aus. *2026-11-04:* an einem Standort aktiv
     (`slaves-static` gesetzt, virtuelle APs statisch), die lokale Kopie fehlt wegen eines Fehlers („Bekannte Fehler“);
     Test nach dem Fix (74). Die erledigten Teile (b)–(e) stehen
-    in [ERLEDIGT.md](ERLEDIGT.md#frühere-fassungen).
+    in [DONE.md](DONE.md#frühere-fassungen).
 
 ### 84 · Weitere SSIDs im lokalen Fallback neu lösen (Stand bis 2026-11-16)
 
@@ -1068,7 +1068,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     Dazu **DFS im Fallback**: Die lokale Konfiguration wählt aus demselben Kanal-Pool, liegt der neue Kanal im DFS-Bereich,
     ist 5 GHz am AP mindestens 1 min still (CAC) – lokaler Pool ohne DFS-Kanäle oder der zuletzt genutzte Kanal.
     Diagnose am Gerät (SSH hängt während der Trennung): Zustand per `:execute` ins Log schreiben – nur Einzelfelder,
-    nie `[:tostr [/interface/wifi/get …]]` (enthält die Passphrase, ROUTEROS-EIGENHEITEN).
+    nie `[:tostr [/interface/wifi/get …]]` (enthält die Passphrase, ROUTEROS-QUIRKS).
 
 ### 72 · Band je AP abschalten, Antennengewinn je AP (Stand bis 2026-11-16)
 
@@ -1081,12 +1081,12 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
     ohne Framework: eigener Außen-AP (dieselbe 5-GHz-Regel). Offen, Entscheidung des Nutzers.
     *Neuer Anlass 2026-11-13 (Nutzer):* Die Antennen einer CRS418 im Stahlrack sollen per Pigtail und Magnetfuß-Antennen
     aufs Rack (Kabel ≈ 1 m, ≈ 2–3 dB Dämpfung). Befund: Die Radios haben kein `min-antenna-gain`, `monitor` zeigt die
-    volle EU-EIRP als `tx-power` und blieb mit `antenna-gain=5` am Interface gleich (ROUTEROS-EIGENHEITEN). Vor der
+    volle EU-EIRP als `tx-power` und blieb mit `antenna-gain=5` am Interface gleich (ROUTEROS-QUIRKS). Vor der
     Umsetzung klären, ob `antenna-gain` wirkt und wo (Interface oder Konfiguration) – Pegelmessung an einem festen
     Empfänger mit und ohne Wert. Wirkt die Formel „Sendeleistung + Gewinn ≤ Limit“ und rechnet RouterOS ohne Wert mit
     0 dBi, sendet ein Gerät mit externen Antennen über dem Limit → `antennaGain` je AP und Band dann für alle Geräte mit
     abnehmbaren/externen Antennen eintragen.
-    *Ergebnis 2026-11-16 (Pegelmessung vor Ort, ROUTEROS-EIGENHEITEN):* `antenna-gain` wirkt an der CRS418 nicht
+    *Ergebnis 2026-11-16 (Pegelmessung vor Ort, ROUTEROS-QUIRKS):* `antenna-gain` wirkt an der CRS418 nicht
     (Pegel und `tx-power` unverändert), `tx-power` wirkt (−9,5 dB bei 10 statt 20). Folgerung: statt `antennaGain`
     **`txPower` je AP und Band** (EIRP-Grenze bei externen Antennen von Hand einhalten); dazu ein **Kanal-Pool je AP**
     (z. B. `radios` → `{"cm1"={"5"="5180,5200,5220,5240"}}`, falls das Pinning Listen schon trägt – prüfen). Nebenbefund:
@@ -1095,7 +1095,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TESTSTA
 ### 20 · IoT-Isolation ausbauen – Rest (Stand bis 2026-11-11)
 
 20. **IoT-Isolation ausbauen – Rest** (umgesetzt: isolierte VLANs, DP3.1; Test an echten APs und Switches:
-    [TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)): **Proxy als Ziel** (transparent, Filter nach Domain) für
+    [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)): **Proxy als Ziel** (transparent, Filter nach Domain) für
     Geräte, deren Cloud-Adressen häufig wechseln; gerätespezifische Freigaben über kleinere Zonen erproben
     (eigenes VLAN/PPSK-Gruppe je Gerätegruppe). – **Freigaben je Client** (Wunsch 2026-10-13): eine
     Freigabeliste nur für einzelne Clients einer Zone gelten lassen (Quelle = Namen aus `leases.rsc` oder IPs),
@@ -1124,7 +1124,7 @@ Stand 2026-11-03, bevor die Punkte in TODO.md auf ihren offenen Rest gekürzt wu
     mit Ausnahmen `isolateAllow`, Filter am Eingang der Client-Ports (Access-Ports mit `hw=no`,
     WLAN über die Liste `cfm-iso`), Freigaben mit Ports je Eintrag (`"ziel:tcp/443"`). Labor:
     `e2e-mlag.sh` Schritt 10, `e2e.sh` Schritt 9. Offen: Test an echten APs und Switches (siehe
-    [TESTSTAND.md](TESTSTAND.md#offen-auf-hardware)), Proxy als Ziel. – (nach DR2.3/DR2.4): gerätespezifische Freigaben über kleinere Zonen
+    [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)), Proxy als Ziel. – (nach DR2.3/DR2.4): gerätespezifische Freigaben über kleinere Zonen
     erproben (eigenes VLAN/PPSK-Gruppe je Gerätegruppe); Freigaben nur für bestimmte Ports;
     Proxy als Ziel (transparent, Filter nach Domain) für Geräte, deren Cloud-Adressen häufig
     wechseln. WLAN-Client-Isolation trennt laut MikroTik nur Clients am selben AP – für
@@ -1175,7 +1175,7 @@ Stand 2026-11-03, bevor die Punkte in TODO.md auf ihren offenen Rest gekürzt wu
     Fallback läuft~~ – erledigt: Der Agent meldet `wfb` (CAP an, aber kein CAPsMAN verbunden) und
     schreibt eine Warnung ins Log, `$cfmStatus` zeigt „WLAN lokal“; eine Benachrichtigung hängt an 2. (e) ~~Dynamisches MLD~~ – ein
     CAPsMAN auf einem hAP be³ legte das MLD eines Wi-Fi-7-CAP beim ersten Kontakt abgeschaltet an
-    (siehe ROUTEROS-EIGENHEITEN.md, Hardware); 2026-09-27 geprüft: von Hand eingeschaltet, blieb es nach einem
+    (siehe ROUTEROS-QUIRKS.md, Hardware); 2026-09-27 geprüft: von Hand eingeschaltet, blieb es nach einem
     Neustart des CAPsMAN an, und nach einer Neuprovisionierung (neue Namen, DU2.1) legte er es aktiv
     an. Nur beim allerersten Kontakt eines CAP prüfen.
 <!-- -->
@@ -1200,7 +1200,7 @@ Stand 2026-11-03, bevor die Punkte in TODO.md auf ihren offenen Rest gekürzt wu
       auf der Konsole stimmt ab 7.25 auch nach dem Schalten aus HA.
     * **WebFig** zeigt Dateiinhalte weiter nicht an (DT3.1, Lesezeichen-Editor).
     * **Laborläufe mit 7.25rc1, 7.25rc2 und 7.25 sowie das Update der Standorte auf 7.25:** siehe
-      [TESTSTAND.md](TESTSTAND.md).
+      [TEST-STATUS.md](TEST-STATUS.md).
     * **Changelog-Durchsicht:** 7.25rc2 (2026-10-17, für einen Standort) – nichts, was ein Update vor einem
       Router-Umbau nötig macht; das PoE-Firmware-Update (kurze Unterbrechung aller PoE-Ports) gehört in ein eigenes
       Wartungsfenster; unter rc1 meldete ein Nutzer hAP-ax³-CAPs mit fehlenden SSIDs (zu rc2 noch keine Meldungen).
@@ -1327,7 +1327,7 @@ Stand 2026-11-03, bevor die Punkte in TODO.md auf ihren offenen Rest gekürzt wu
       38), verhindern das `off` dauerhaft. Reicht Abhaken von Hand, oder braucht es eine Ausnahmeliste
       (z.B. `rosHold` in `global.rsc`)? Ebenso offen: Ein später aufgenommenes älteres Gerät öffnet heute
       keine neue Meldung.
-    * **Doku:** Admin-Guide (Tabelle der Meldungsarten, `ros`, Felder) und `docs/home-assistant.md`
+    * **Doku:** Admin-Guide (Tabelle der Meldungsarten, `ros`, Felder) und `docs/de/home-assistant.md`
       Abschnitt 7 (Felder `state`, `key`, `ver`, Hinweis: `off` schließt die Aufgabe; Beispiel für
       `todo.update_item … status: completed`). Labor: `on` beim Melden, `off` genau einmal nach dem Update
       aller Geräte, überholte Version während `on`, Zustellfehler mit Wiederholung.
@@ -1521,7 +1521,7 @@ Stand 2026-11-03, bevor die Punkte in TODO.md auf ihren offenen Rest gekürzt wu
   `failed roles/manager.rsc: Script Error: no such item (/file/get; line 26)` → Rollback per Backup-Load, Neustart.
   Nach dem Neustart lagen alle Dateien in `cfm/dl` mit dem neuen Stand und ließen sich über den Namen lesen.
   Vermutung: `$cfmGetFiles` löscht eine geänderte Datei und lädt sie unter demselben Namen neu; RouterOS hält die
-  gelöschte noch als Eintrag ohne Inhalt (Eigenheit, siehe ROUTEROS-EIGENHEITEN.md), `/file/get <Name>` trifft ihn.
+  gelöschte noch als Eintrag ohne Inhalt (Eigenheit, siehe ROUTEROS-QUIRKS.md), `/file/get <Name>` trifft ihn.
   Beheben: geänderte Dateien nicht vorher löschen (`/tool/fetch` überschreibt), nur Dateien entfernen, die nicht
   mehr im Manifest stehen; ggf. `/file get` der Rolle `manager` bei „no such item“ nach kurzer Pause wiederholen.
   Labor: im CHR bisher nicht aufgetreten (e2e lädt Manager-Module bei jedem Framework-Update).

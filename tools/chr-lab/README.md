@@ -4,7 +4,7 @@ Das Labor startet RouterOS als **CHR** (Cloud Hosted Router) in virtuellen Masch
 deinem Linux-Rechner und spielt damit ganze Abläufe von cfm durch: Aufnahme, Release, Probelauf,
 Rollback, Backup-Manager, Onboarding, VRRP, MLAG und mehr. Ein Lauf meldet jede Prüfung mit ✔ oder ✘.
 Funkteile gibt es auf CHR nicht. WLAN prüft das Labor nur auf Darstellung und Konfiguration.
-Hintergrund: DT1.1 in [DECISIONS](../../docs/DECISIONS.md), Admin-Guide Abschnitt 12.
+Hintergrund: DT1.1 in [DECISIONS](../../docs/de/DECISIONS.md), Admin-Guide Abschnitt 12.
 
 ## 1. Voraussetzungen
 

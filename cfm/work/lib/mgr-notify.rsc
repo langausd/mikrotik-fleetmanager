@@ -10,7 +10,7 @@
 #   (Übersicht aller Befehle: lib/mgr-core.rsc)
 # Ziel: global.rsc "notify"={"url"=…;"stale"="30m";"licWarn"="14d"}, url leer = aus.
 # Der Body ist JSON: {"site","host","ev","state","msg","text","time","key"} - z.B. für einen
-# Webhook-Trigger von Home Assistant (docs/home-assistant.md), ntfy o.ä. mit derselben URL-Form.
+# Webhook-Trigger von Home Assistant (docs/de/home-assistant.md), ntfy o.ä. mit derselben URL-Form.
 # Dazu level/device/message für einen einfachen Empfänger: level error (apply, onboard, stumm), warning
 # (wlan, bpdu, tls, "wieder ok"), action (update, lizenz, ros = Admin-Eingriff nötig), info (Probe); device = das
 # betroffene Gerät, message = text. key ordnet "on" und "off" ohne Textvergleich zu (TODO 64): "<ev>:<host>",

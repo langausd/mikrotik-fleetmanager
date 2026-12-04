@@ -7,7 +7,7 @@ Release (Ring, Soll, Ist), Ergebnis des letzten Apply, RouterOS-Version, neuere 
 beim Manager als CHR die Lizenz; dazu die offenen Meldungen (dieselben Zustände wie die Benachrichtigungen, DU4.1).
 Spricht die RouterOS-API (Port 8728, unverschlüsselt) mit demselben Lese-User wie cfm_ssid.py (capsmanApi, Gruppe
 read,api,test; den legt cfm auch auf den Managern an). Nutzt dessen API-Client und Zugangsdatei; beide Dateien liegen
-nebeneinander. Nur Python-Standardbibliothek. Anleitung: docs/home-assistant.md, Abschnitt 9.
+nebeneinander. Nur Python-Standardbibliothek. Anleitung: docs/de/home-assistant.md, Abschnitt 9.
 
   cfm_fleet.py 192.168.10.2,192.168.10.3    # Manager der Reihe nach (Primary zuerst, wie managers in global.rsc)
   cfm_fleet.py                              # Manager aus "managers" in cfm_ssid.json

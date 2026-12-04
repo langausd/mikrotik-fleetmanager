@@ -3,7 +3,7 @@
 Der Signer signiert die CSRs der cfm-Geräte bei einer öffentlichen CA (Let's Encrypt per DNS-01 über
 [acme-dns](https://github.com/joohoi/acme-dns)) und stößt die Manager an. Er läuft auf einem Linux-Host, am
 einfachsten auf dem acme-dns-Server selbst. Schlüssel sieht er nie – die erzeugt jedes Gerät selbst. Hintergrund:
-DS3.6 in [DECISIONS](../../docs/DECISIONS.md), Admin-Guide 8.20.
+DS3.6 in [DECISIONS](../../docs/de/DECISIONS.md), Admin-Guide 8.20.
 
 | Datei | Zweck |
 |---|---|

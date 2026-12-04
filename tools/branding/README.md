@@ -1,6 +1,6 @@
 # `tools/branding/` – Prototyp für das cfm-Branding-Paket (DO1.8, DT3.3, TODO 79)
 
-Plan und Stand: [docs/NETINSTALL.md](../../docs/NETINSTALL.md). Noch **kein** gebautes `.dpk`, nichts davon ist auf
+Plan und Stand: [docs/de/NETINSTALL.md](../../docs/de/NETINSTALL.md). Noch **kein** gebautes `.dpk`, nichts davon ist auf
 Hardware gelaufen. Die Dateien hier sind die Zutaten für MikroTiks „Branding maker“ (mikrotik.com-Konto):
 
 | Datei | Feld im Branding Maker | Inhalt |

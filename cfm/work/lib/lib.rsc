@@ -41,7 +41,7 @@
 #    Namen auch dynamisch gibt (z.B. /ip/service ssh) -> "and !dynamic" bzw. [:pick .. 0].
 #  * Globale Namen hier nicht doppelt zu mgr-*.rsc vergeben: Der Manager importiert
 #    diese Datei ebenfalls und überschreibt damit gleichnamige Manager-Befehle.
-#  * Weitere Eigenheiten (Dateiendungen, Vergleiche): docs/ROUTEROS-EIGENHEITEN.md
+#  * Weitere Eigenheiten (Dateiendungen, Vergleiche): docs/de/ROUTEROS-QUIRKS.md
 # ============================================================
 
 # Verwaltete Menüs in Abhängigkeitsreihenfolge (GC läuft rückwärts)

@@ -104,7 +104,7 @@ def _kv(words):
 
 
 def _s(x):
-    """Wert aus RouterOS-JSON als Text: :serialize macht aus "10" die Zahl 10.000000 (ROUTEROS-EIGENHEITEN)"""
+    """Wert aus RouterOS-JSON als Text: :serialize macht aus "10" die Zahl 10.000000 (ROUTEROS-QUIRKS)"""
     if isinstance(x, bool):
         return "yes" if x else "no"
     if isinstance(x, float) and x.is_integer():

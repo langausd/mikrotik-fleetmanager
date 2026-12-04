@@ -2,9 +2,9 @@
 
 Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-02).
 Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
-[tools/chr-lab/README.md](../tools/chr-lab/README.md). Nummern wie DW1.5 verweisen auf
+[tools/chr-lab/README.md](../../tools/chr-lab/README.md). Nummern wie DW1.5 verweisen auf
 [DECISIONS.md](DECISIONS.md), Nummern wie „TODO 58“ auf [TODO.md](TODO.md), Eigenheiten von RouterOS stehen in
-[ROUTEROS-EIGENHEITEN.md](ROUTEROS-EIGENHEITEN.md).
+[ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md).
 
 Neue Ergebnisse kommen hierher: ein Laborlauf unter [Läufe je RouterOS-Version](#läufe-je-routeros-version), ein
 Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter [Offen auf Hardware](#offen-auf-hardware).
@@ -21,7 +21,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **Hardware:** cfm läuft an zwei Standorten mit 14 Geräten, alle mit RouterOS 7.25.2 (zweiter Standort seit
   2026-11-28, erster seit 2026-12-01); am zweiten routen seit dem
   17.10. vier Geräte alle VLANs per VRRP hinter einer Fritz!Box. Die gefundenen Fehler sind behoben
-  ([ERLEDIGT.md](ERLEDIGT.md#behobene-fehler)) oder stehen in [TODO.md](TODO.md#bekannte-fehler) unter „Bekannte Fehler“.
+  ([DONE.md](DONE.md#behobene-fehler)) oder stehen in [TODO.md](TODO.md#bekannte-fehler) unter „Bekannte Fehler“.
 * **Noch nicht auf Hardware:** Beförderung und Rekey mit dem Backup-Manager (Spiegel und Ausfallmeldung am
   2026-11-08 bestanden), Onboarding gegen Werks-Configs von Routern
   und CRS-Switches, `txPower`/Band aus je AP
@@ -127,7 +127,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   QR-Encoder des Editors hat einen eigenen Test (`tools/editor/cfm-qr-test.py`, gjs + libzbar).
   2026-11-16/17 (Nachtschicht, DW3.6, DW3.7, DW1.12, `upload-seed.sh` mit `ssh`): `e2e.sh` erster Lauf (Stand mit 72)
   495 von 497 – beide rot im neuen Block zu 72: `tx-power` blieb nach dem Entfernen von `txPower` stehen (`$name` in
-  `find where`, ROUTEROS-EIGENHEITEN) und eine falsch formulierte Prüfung; zweiter Lauf (alles) 493 von 501 – rot nur
+  `find where`, ROUTEROS-QUIRKS) und eine falsch formulierte Prüfung; zweiter Lauf (alles) 493 von 501 – rot nur
   Schritt 13, wieder ein Abbruch des Paket-Downloads („Bad message“, 8 Folgefehler; vom Rechner aus gleich danach
   HTTP 200), alle neuen WLAN-Prüfungen grün; Wiederholung **501 von 501**. Dazu `upload-seed-test.py` 8,
   `feature-module-test.py` 12.
@@ -139,7 +139,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   2026-11-18/19 (DW1.12.2, DW3.9.1): `e2e.sh` mit TODO 94 500 von 514 – rot nur Schritt 13 (Abbruch des
   Paket-Downloads „Bad message“, 14 Folgefehler; von der VM gleich danach HTTP 200), die neue Prüfung „cfm-fallback
   räumt cfm-iso schon im ersten Takt auf“ grün. Erster Lauf mit TODO 95 hing in Schritt 14 (`cfmScanBlk`: `:find` mit
-  Startposition sucht erst nach ihr, Endlosschleife bei `2412/ax/`; ROUTEROS-EIGENHEITEN); Funktion zeichenweise neu,
+  Startposition sucht erst nach ihr, Endlosschleife bei `2412/ax/`; ROUTEROS-QUIRKS); Funktion zeichenweise neu,
   sieben Fälle einzeln auf einer CHR geprüft; voller Lauf **513 von 517**: rot
   zwei Fehler im neuen Test selbst (Array-Argumente ohne `({…})`, `$out` überschrieben – korrigiert, beide Prüfungen
   einzeln am Manager-Stand nach dem Lauf grün) und zwei Zeitfehler ohne Bezug zu TODO 95 („ppskOnly im Probelauf“:
@@ -148,7 +148,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   drei Scan-Prüfungen (Startpunkt der Suche aus einem lückenhaften `radios`, angenommene Leistungsreserve zu hoch
   gewichtet – alle APs auf DFS; Code korrigiert) und die neue Prüfung „MLO wieder aus, Puffer cfmwdebug und Regel
   entfernt“ (die Prüfung selbst: `find where action="cfmwdebug"` trifft ohne die Aktion die Regeln von `memory`,
-  ROUTEROS-EIGENHEITEN); zweiter Lauf 518 von 532 – rot nur Schritt 13 (Abbruch des Paket-Downloads „Bad message“,
+  ROUTEROS-QUIRKS); zweiter Lauf 518 von 532 – rot nur Schritt 13 (Abbruch des Paket-Downloads „Bad message“,
   14 Folgefehler; vom Rechner aus gleich danach geladen); Wiederholung **532 von 532**. Mit dem Stand davor (Änderungen
   danach nur in `mgr-scan`, `$cfmAudit` und Kommentaren): `e2e-vrrp.sh` **184**, `e2e-mlag.sh` **72**,
   `e2e-onboard.sh` **14/15/18**. Dazu `cfm-radios-test.py` 6.
@@ -162,7 +162,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   60 KB“ (1000 Hostnamen: Bericht gekürzt mit Zeilenzahl, Summe zählt alles, keine Zeitüberschreitung) und „Plan-Datei
   auf dem Manager unter 60 KB und lesbar“. Mit demselben Stand `e2e-vrrp.sh` **184**, `e2e-mlag.sh` **72**,
   `e2e-onboard.sh` **14/15/18**. Dazu `wlan-btm-test.py` 7 (seit 2026-11-24: 11). Dot1X/User Manager von Hand im Probe-Labor (Befunde in
-  RADIUS.md §3 und ROUTEROS-EIGENHEITEN).
+  RADIUS.md §3 und ROUTEROS-QUIRKS).
   2026-11-24 (TODO 55 Baustein 1, DT2.3: `$cfmNetbox`, Agent meldet `eth`): `e2e.sh` **562 von 563** im ersten Lauf – neu
   in Schritt 14 „Agent meldet die Ethernet-Ports“, „`$cfmNetbox`: Soll für 3 Geräte“ und zwei Prüfungen des Abgleichs
   (geplantes Kabel passt zu LLDP, ungeplantes gemeldet; Ports aus `eth`, Adressen aus Soll und Export, VLANs), alle grün.
@@ -187,7 +187,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (20:24–22:20), damit auch Schritt 14o im vollen Lauf grün. Freigabe für das Update der Geräte auf 7.25.2.
   2026-11-26 Nachtschicht (TODO 98–101): `e2e-onboard.sh fresh devmode` **20 von 20**. `e2e.sh fresh` mit 98, 100
   und 99 als Datei `state/fleet.json`: 580 von 583 – `cfm_fleet.py` las die Datei leer, weil `/file/print` über die
-  API `contents` nur bis 4 KB liefert (ROUTEROS-EIGENHEITEN); dazu zwei ✘ in 14b (cm2 Apply v20, Backup wartet auf den
+  API `contents` nur bis 4 KB liefert (ROUTEROS-QUIRKS); dazu zwei ✘ in 14b (cm2 Apply v20, Backup wartet auf den
   SFTP des Primary). Umgebaut auf das Skript `cfm-fleet`, am Labor von Hand mit 100 Geräten (~8 KB) über die API
   gelesen. Zweiter Lauf: **579 von 585**, alle neuen Prüfungen grün (14c API auf beiden Managern und `cfm_fleet.py`,
   Schritt 18 BPDU und `cfm-fleet`), 14b diesmal grün; 6 ✘ in 14c am AP-Teil von cm2 (Rolle `manager-backup,ap`
@@ -447,7 +447,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   gehen. Die ARP-Anfrage (Broadcast) passiert, verworfen wird die Antwort am AP des Empfängers von der Schlussregel
   `drop` des Blocks. **PPSK** (WPA2-SSID, ohne FT): normale Passphrase → VLAN der SSID, eigene → VLAN des Eintrags,
   auch nach fünf AP-Wechseln beim Rundgang (Ping ohne Unterbrechung); der Secret-Push trennt keine verbundenen Clients. Befund: Ein Secret, das vor dem Release gesetzt wird, erreichte den neuen
-  Eintrag erst mit `$cfmSecretPush` – behoben am selben Tag ([ERLEDIGT.md](ERLEDIGT.md#behobene-fehler)).
+  Eintrag erst mit `$cfmSecretPush` – behoben am selben Tag ([DONE.md](DONE.md#behobene-fehler)).
 * **802.11v an einem Samsung-Handy** (DW2.5, TODO 97) – 2026-11-28 am zweiten Standort: Das Handy bekam nie
   Vorschläge, weil es selbst für die SSID „BTM option changed“ eingestellt hatte (Connectivity Labs, „Enhanced Wi-Fi
   compatibility“). Schalter aus: Steering-Kick auf 6 GHz, auf 5 GHz `all 3 transition requests sent` und Wechsel per FT

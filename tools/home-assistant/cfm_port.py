@@ -3,7 +3,7 @@
 
 Spricht die RouterOS-API des Geräts mit dem Port (Port 8728, unverschlüsselt) mit demselben Lese-User wie
 cfm_ssid.py (capsmanApi, Gruppe read,api,test). Nutzt dessen API-Client und Zugangsdatei; beide Dateien liegen
-nebeneinander. Nur Python-Standardbibliothek. Anleitung: docs/home-assistant.md, Abschnitt 8.
+nebeneinander. Nur Python-Standardbibliothek. Anleitung: docs/de/home-assistant.md, Abschnitt 8.
 
   cfm_port.py <host> <name> normal   # startet cfm-port-<name>-normal auf dem Gerät
   cfm_port.py <host> <name> alt      # startet cfm-port-<name>-alt

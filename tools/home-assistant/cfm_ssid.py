@@ -3,7 +3,7 @@
 
 Spricht die RouterOS-API des CAPsMAN (Port 8728, unverschlüsselt, DU2.1) mit dem Lese-User aus
 capsmanApi (Gruppe read,api,test) und braucht nur die Python-Standardbibliothek; es läuft also im
-Container von Home Assistant ohne Zusatzpakete. Anleitung: docs/home-assistant.md.
+Container von Home Assistant ohne Zusatzpakete. Anleitung: docs/de/home-assistant.md.
 
   cfm_ssid.py guest on       # startet cfm-ssid-guest-on auf dem CAPsMAN (schaltet die Gast-Interfaces)
   cfm_ssid.py guest off      # startet cfm-ssid-guest-off

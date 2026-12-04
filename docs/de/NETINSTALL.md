@@ -1,7 +1,7 @@
 # Netinstall-Station und Branding-Paket – Plan (DO1.8, DT3.3, TODO 79)
 
 Stand 2026-11-11, entschieden vom Nutzer in der Fragerunde zur Nacht auf den 11.11. Noch nicht umgesetzt; Prototypen
-liegen in [`tools/branding/`](../tools/branding/README.md). Hintergrund: [TODO.md](TODO.md) „Onboarding: weitere Wege“,
+liegen in [`tools/branding/`](../../tools/branding/README.md). Hintergrund: [TODO.md](TODO.md) „Onboarding: weitere Wege“,
 [DECISIONS.md](DECISIONS.md) DO1.1 (Push in die Werks-Config), DO1.8, DT3.3.
 
 ## 1. Ziel
@@ -134,7 +134,7 @@ die Rolle `router`: `/user/group set cfm-dns skin=cfm-dns`, sobald `skins/cfm-dn
 2. **Branding-Paket bauen** (Prototyp-Dateien, Logo), auf ein Ersatzgerät (hAP ax², `reset-configuration` → Stub läuft?,
    Reset-Taster → Stub läuft?, CAP-Modus → Stub?; Installation auf das Gerät mit laufender cfm-Config, O8), Login-Seite
    im Browser prüfen (Firefox/Chrome, Passwort-Manager).
-   Befunde nach ROUTEROS-EIGENHEITEN.md.
+   Befunde nach ROUTEROS-QUIRKS.md.
 3. **Onboarding über den Stub** auf Hardware: Gerät mit Paket, Reset, `$cfmOnboard` – ohne Aufkleber-Passwort.
 4. **Netinstall-Container** auf dem Backup-Manager: device-mode, VETH in VLAN 88, Pakete aus dem Spiegel-Cache, `.dpk` dazu,
    Testinstallation des Ersatzgeräts per Reset-Taster/Etherboot; dann `$cfmNetinstall`/`$cfmReinstall`.

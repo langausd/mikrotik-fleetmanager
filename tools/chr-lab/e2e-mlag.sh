@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------
 # LACP-Bonds (DP2.1) und MLAG (DP2.2) im CHR-Labor, fünf VMs mit e1000-Karten (virtio meldet keine
-# Geschwindigkeit, LACP bündelt damit nur einen Port – docs/ROUTEROS-EIGENHEITEN.md):
+# Geschwindigkeit, LACP bündelt damit nur einen Port – docs/de/ROUTEROS-QUIRKS.md):
 #   vm1 = cm1   Primary-Manager           ether2 -> sw1
 #   vm2 = sw1   MLAG-Knoten (primary)     ether2 cm1, ether3/4 Peer zu sw2, ether5 srv1, ether6/7 Clients
 #   vm3 = sw2   MLAG-Knoten               ether2/3 Peer zu sw1, ether4 srv1, ether5 Client

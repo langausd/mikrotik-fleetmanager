@@ -4,7 +4,7 @@
 # WireGuard-Fernzugang (DR4.1): eigenes, nicht überlappendes Subnetz (wireguard.rsc "net") -
 # RouterOS legt sonst keine Route für "allowed-address" an, wenn sie in einem bereits
 # verbundenen Subnetz (z.B. MGMT) liegt, und ohne eigenes Subnetz bräuchte es zusätzlich
-# Proxy-ARP (frühere Version, siehe docs/TODO.md "Bekannte Fehler" zur Vorgeschichte). Peers
+# Proxy-ARP (frühere Version, siehe docs/de/TODO.md "Bekannte Fehler" zur Vorgeschichte). Peers
 # zählen trotzdem als Zone mgmt (volle mgmt-Rechte) über die Interface-Liste, unabhängig vom
 # Subnetz. Privater Schlüssel: alle Router denselben aus dem Vault (DR4.2, Secret-Push); beim Anlegen
 # erzeugt RouterOS erst einen eigenen, weicht er vom Manifest ab ("wgpub"), fordert die Rolle den

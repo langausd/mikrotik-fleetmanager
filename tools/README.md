@@ -16,8 +16,9 @@ Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vo
 | [`new-site.py`](#new-sitepy) | eine neue Site (Overlay) aus den Beispieldaten anlegen |
 | [`rsc-check.py`](#rsc-checkpy) | RouterOS-Fallen in `.rsc`-Dateien finden, ohne Gerät |
 | [`feature-module.py`](#feature-modulepy) | welche Feature-Module eine Site braucht (nutzt `upload-seed.sh`) |
-| [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` vor jedem Commit |
+| [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` vor jedem Commit, Warnung bei offenen Übersetzungen |
 | [`release-check.py`](#release-checkpy) | vor Push oder Release: keine Standortdaten im öffentlichen Teil des Repos |
+| [`doc-sync.py`](#doc-syncpy) | Übersetzungen der Doku abschnittsweise verfolgen: was ist in einer Sprache nachzuziehen? |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor und cfm-DNS als Lesezeichen für WebFig |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS-Update für Geräte ohne Internet |
 | [`pcap-ziele.py`](#pcap-zielepy) | Internet-Ziele eines Geräts aus einem Mitschnitt, Vorschlag für `allow` |
@@ -36,7 +37,7 @@ Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vo
 | [`home-assistant/cfm_fleet.py`](#home-assistantcfm_fleetpy) | Zustand aller Geräte (Skript `cfm-fleet` des Managers) für Home Assistant |
 | [`cert-signer/`](cert-signer/README.md) | Signer für Gerätezertifikate (Let's Encrypt per acme-dns, DS3.6): CSRs vom Manager lesen, signieren, Manager anstoßen |
 | [`chr-lab/`](chr-lab/README.md) | Testlabor mit RouterOS-CHR in QEMU (eigene Anleitung); `fake-ddns.py` = dyndns2-Attrappe für den DynDNS-Test |
-| [`branding/`](branding/README.md) | Prototyp für das cfm-Branding-Paket: Stub, CAPs-Mode-Skript, cfm auf der WebFig-Login-Seite (Plan: docs/NETINSTALL.md, noch nicht gebaut) |
+| [`branding/`](branding/README.md) | Prototyp für das cfm-Branding-Paket: Stub, CAPs-Mode-Skript, cfm auf der WebFig-Login-Seite (Plan: docs/de/NETINSTALL.md, noch nicht gebaut) |
 
 **Typischer Ablauf:** `new-site.py` → Daten anpassen, `rsc-check.py site/` → `upload-seed.sh … --seed-inventory
 --bootstrap` (erstes Aufsetzen, Admin-Guide 6.2). Später bei einem neuen Framework-Stand: `git pull`,
@@ -83,7 +84,7 @@ tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootst
   drei Versuchen hinüber. Am Ende steht `Seed hochgeladen nach … (N Dateien)`.
 * Danach auf dem Manager: `/system script run cfm-mgr`, dann `$cfmDiff` (was ist neu?) und
   `$cfmRelease msg="…"`. Läuft auf dem Manager noch Code von vor DG2.5 (vor 2026-10-11), gilt bis
-  zu seinem eigenen Update der Handgriff aus [TODO 47](../docs/ERLEDIGT.md#erledigte-punkte).
+  zu seinem eigenen Update der Handgriff aus [TODO 47](../docs/de/DONE.md#erledigte-punkte).
 
 ## `feature-module.py`
 
@@ -142,7 +143,7 @@ Legt ein neues Overlay aus den Beispieldaten an (ein fiktives Netz, MGMT-VLAN 10
 setzt Manager-Name, Uplink, Admin-User und deinen Management-Zugang ein.
 
 ```bash
-tools/new-site.py site --name cm1 --uplink ether1 --user <dein-user> --mgmt-extra <admin-pc>/32
+tools/new-site.py site --name cm1 --uplink ether1 --user <your-user> --mgmt-extra <admin-pc>/32
 ```
 
 * Ergebnis: das Verzeichnis `site/` mit allen Datendateien, eine `STAND.md` mit den nächsten
@@ -191,11 +192,37 @@ python3 tools/release-check-test.py       # Tests mit einem erfundenen Overlay
   (192.168.88.0/24 u.ä.), Beispiele, Domains der Hersteller und Dienste. Weitere allgemeine Werte kommen in
   `tools/release-check.allow` (öffentlich, also nie echte Standortdaten).
 * Ältere Historie prüft es bewusst nicht (zwei alte Fundstellen sind als unkritisch eingestuft).
+* `--release` prüft zusätzlich die Übersetzungen (`doc-sync.py check --release`) und gibt die Liste für „Known
+  issues“ aus.
+
+## `doc-sync.py`
+
+Verfolgt zweisprachige Dokumente abschnittsweise (DG1.7.1): Ändert sich ein Abschnitt in einer Sprache, meldet es,
+dass die andere Fassung nachzuziehen ist. Welche Dokumente dazugehören und den Stand der letzten Bestätigung je
+Abschnitt hält `docs/i18n-sync.json`. Beide Fassungen brauchen dieselben Überschriften (Ebene, Nummer, Reihenfolge).
+
+```bash
+tools/doc-sync.py check                    # was ist offen? (auch: Gerüst ungleich, kaputte Links, Codeblöcke)
+tools/doc-sync.py status                   # je Dokument: gleich / offen / markiert
+tools/doc-sync.py ok admin-guide 8.23      # Abschnitt nachgezogen oder nur korrigiert: bestätigen
+tools/doc-sync.py ok admin-guide 8.23 --nur de   # nur die deutsche Korrektur bestätigen, Übersetzung steht aus
+tools/doc-sync.py mark admin-guide 8.23 en # englisch „Possibly outdated“ mit Link auf die deutsche Fassung
+tools/doc-sync.py stub admin-guide en docs/en/admin-guide.md   # neue Sprache als Gerüst anlegen
+python3 tools/doc-sync-test.py             # Tests
+```
+
+* Abschnittsnummer = Nummer der Überschrift; ohne Nummer Elternnummer und Position (`8.6/2`).
+* Leerzeichen, Zeilenumbrüche und reines Umnummerieren gelten nicht als Änderung.
+* Codeblöcke müssen in allen Sprachen bis auf Kommentare gleich sein (Warnung); Diagramme und Beispielausgaben
+  als ` ```text ` auszeichnen, die werden übersetzt.
+* Ein offener Abschnitt mit Hinweis (`mark`, `stub`) ist für ein Release erlaubt und steht unter „Known issues“;
+  `ok` entfernt den Hinweis wieder.
 
 ## `git-hooks/pre-commit`
 
 Prüft vor jedem Commit die gestagten `.rsc`-Dateien mit `rsc-check.py --staged` und blockiert den
-Commit bei Fehlern.
+Commit bei Fehlern. Bei geänderten `.md`-Dateien meldet es offene Übersetzungen (`doc-sync.py check --hook`), lässt
+den Commit aber durch.
 
 ```bash
 git config core.hooksPath tools/git-hooks    # einmal je Klon
@@ -441,7 +468,7 @@ cfm_ssid.py guest on | off | state | until | clients
 ```
 
 Die Zugangsdaten stehen in `cfm_ssid.json` neben dem Skript. Einbau in Home Assistant, Test und
-Fehlersuche: [docs/home-assistant.md](../docs/home-assistant.md).
+Fehlersuche: [docs/de/home-assistant.md](../docs/de/home-assistant.md).
 
 ## `home-assistant/cfm_port.py`
 
@@ -454,7 +481,7 @@ cfm_port.py 192.168.10.30 dock normal | alt | state
 ```
 
 Liegt neben `cfm_ssid.py` (nutzt dessen API-Client und `cfm_ssid.json`). Einbau in Home Assistant:
-[docs/home-assistant.md](../docs/home-assistant.md), Abschnitt 8.
+[docs/de/home-assistant.md](../docs/de/home-assistant.md), Abschnitt 8.
 
 ## `home-assistant/cfm_fleet.py`
 
@@ -467,7 +494,7 @@ cfm_fleet.py 192.168.10.2,192.168.10.3        # oder "managers" in cfm_ssid.json
 ```
 
 Liegt neben `cfm_ssid.py` (nutzt dessen API-Client und `cfm_ssid.json`). Tests: `cfm_fleet-test.py`. Einbau in Home
-Assistant: [docs/home-assistant.md](../docs/home-assistant.md), Abschnitt 9.
+Assistant: [docs/de/home-assistant.md](../docs/de/home-assistant.md), Abschnitt 9.
 
 ## `chr-lab/`
 

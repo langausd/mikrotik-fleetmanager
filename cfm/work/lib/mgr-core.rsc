@@ -260,7 +260,7 @@
   # Zur Version gehörende Gerätebibliothek mitladen: Manager-Funktionen nutzen ihre Helfer
   # ($cfmNet, $cfmTarget). Global sind sie sonst erst nach einem Apply des Agents - direkt nach
   # Bootstrap oder Neustart fehlen sie, und RouterOS meldet den Aufruf einer unbekannten Funktion
-  # nicht, sondern liefert stillschweigend "nothing" (siehe docs/ROUTEROS-EIGENHEITEN.md).
+  # nicht, sondern liefert stillschweigend "nothing" (siehe docs/de/ROUTEROS-QUIRKS.md).
   # Laden per :parse statt /import: /import schreibt je Datei "Script file loaded and executed successfully" ins
   # Terminal (bei $cfmCheck/$cfmPlan Dutzende Zeilen); /file/get liest bis ~60 KB - mehr lässt $cfmRelease nicht zu
   :onerror e in={ [[:parse [/file/get ($d . "/lib/lib.rsc") contents]]] } do={}

@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Prüft vor einem Push oder Release, ob Standortdaten im öffentlichen Teil des Repos stehen (TODO 106, DG1.5).
 
-Aufruf: tools/release-check.py [--seit <ref>] [--nur-baum] [--overlay DIR ...]
+Aufruf: tools/release-check.py [--seit <ref>] [--nur-baum] [--overlay DIR ...] [--release]
+
+Mit --release zusätzlich: Übersetzungen der Doku (tools/doc-sync.py check --release, DG1.7.1). Offene Abschnitte
+ohne Hinweis verhindern das Release; markierte Abschnitte stehen als Liste für „Known issues“ in den Notes.
 
 Die Muster kommen aus den lokalen Overlays (site-*/, von Git ignoriert): MAC-Adressen, Seriennummern, Gerätenamen
 aus dem Inventar, Domains, Webhook-IDs, WireGuard-Schlüssel, private Netze (/24) und die Standortnamen selbst
@@ -159,7 +162,22 @@ def main():
     ap.add_argument("--seit", help="Commits seit diesem Stand prüfen (Standard: letzter Tag v*, sonst Upstream)")
     ap.add_argument("--nur-baum", action="store_true", help="nur die getrackten Dateien, keine Commits")
     ap.add_argument("--overlay", action="append", type=pathlib.Path, help="Overlay-Verzeichnis (Standard: site-*)")
+    ap.add_argument("--release", action="store_true", help="zusätzlich Übersetzungen prüfen (doc-sync.py, DG1.7.1)")
     a = ap.parse_args()
+    if a.release:
+        rc = subprocess.run([sys.executable, str(ROOT / "tools" / "doc-sync.py"), "check", "--release"]).returncode
+        ki = subprocess.run([sys.executable, str(ROOT / "tools" / "doc-sync.py"), "known-issues"],
+                            capture_output=True, text=True).stdout
+        if ki:
+            print("Known issues für die Release-Notes (Übersetzung ausstehend bzw. veraltet):\n" + ki, end="")
+        if rc:
+            print("Übersetzungen: offene Abschnitte ohne Hinweis (tools/doc-sync.py check) – kein Release.")
+        erg = main_standortdaten(a)
+        return erg or (1 if rc else 0)
+    return main_standortdaten(a)
+
+
+def main_standortdaten(a):
     overlays = a.overlay or sorted(p for p in ROOT.glob("site-*") if p.is_dir())
     if not overlays:
         print("Kein Overlay (site-*) gefunden – ohne Standortdaten keine Muster.", file=sys.stderr)

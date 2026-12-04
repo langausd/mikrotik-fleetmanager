@@ -1,5 +1,5 @@
 # Statische Prüfung aller RouterOS-Skripte auf bekannte Fallen (tools/rsc-check.py).
-# :parse und e2e.sh laufen bewusst lokal im CHR-Labor (tools/chr-lab), siehe docs/DECISIONS.md DT1.2.
+# :parse und e2e.sh laufen bewusst lokal im CHR-Labor (tools/chr-lab), siehe docs/de/DECISIONS.md DT1.2.
 name: rsc-check
 
 on:
@@ -38,6 +38,10 @@ jobs:
         run: python3 tools/netbox-import-test.py -v
       - name: NetBox Custom Script cfm-Abgleich (ORM-Abbildung gleich REST)
         run: python3 tools/netbox/cfm_abgleich-test.py -v
+      - name: doc-sync.py (Übersetzungen abschnittsweise, DG1.7.1)
+        run: |
+          python3 tools/doc-sync-test.py -v
+          python3 tools/doc-sync.py check --release
       - name: cfm_fleet.py (Flottenzustand für Home Assistant, TODO 99)
         run: python3 tools/home-assistant/cfm_fleet-test.py -v
       - name: new-site.py erzeugt eine prüfbare Site

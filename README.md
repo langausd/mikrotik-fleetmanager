@@ -1,4 +1,8 @@
-# cfm – Config-Framework für MikroTik-Flotten (RouterOS 7)
+# mikrotik-fleetmanager – Config-Management für MikroTik-Flotten (RouterOS 7)
+
+*`mikrotik-fleetmanager` ist das Gesamtprojekt: **cfm** („config manager“), das Config-Management auf den MikroTiks
+selbst, dazu Werkzeuge und Schnittstellen (`tools/`: Editor, NetBox, Home Assistant, Zertifikate, CHR-Labor).
+`cfm:<key>` an einem Objekt heißt „config-managed“.*
 
 Minimalistisches, **auf MikroTiks selbst gehostetes** Config-Management für 5–20 Geräte.
 Ein Template-Satz (Rollen) wird auf allen Geräten aktuell gehalten. Gerätespezifika und
@@ -40,8 +44,8 @@ lokale Ausnahmen bleiben möglich. Kein Ansible, kein Container, keine externe A
 * **Leases von außen:** Neue Container, VMs oder Geräte bekommen ihre feste Lease samt DNS-Namen per SSH oder REST,
   z.B. automatisch aus Proxmox (`tools/cfm-lease.sh`, `tools/pve/`, DN1.3).
 
-Alle Design-Entscheidungen samt verworfener Alternativen stehen in [docs/DECISIONS.md](docs/DECISIONS.md).
-**Für den Einsatz in der eigenen Flotte:** [docs/admin-guide.md](docs/admin-guide.md) (Planung,
+Alle Design-Entscheidungen samt verworfener Alternativen stehen in [docs/de/DECISIONS.md](docs/de/DECISIONS.md).
+**Für den Einsatz in der eigenen Flotte:** [docs/de/admin-guide.md](docs/de/admin-guide.md) (Planung,
 Inbetriebnahme, tägliche Arbeit, Notfälle, eigene Templates, Befehlsreferenz).
 
 ## Architektur
@@ -101,12 +105,12 @@ Manifest holen (Fallback cm1 → cm2) → MAC prüfen → neue/geänderte Dateie
 | `tools/cfm-lease.sh` | feste Lease von außen eintragen (SSH oder REST, DN1.3) |
 | `tools/pve/` | Proxmox-Gäste mit Tag `cfm` automatisch als Lease (Timer, Hook der Community Scripts) |
 | `tools/lower-names.sh` | einmal je Standort: Dateinamen der Geräte auf dem Manager klein schreiben (DM1.3.1) |
-| `tools/home-assistant/` | Gast-SSID und umschaltbaren Port aus Home Assistant schalten, Zustand aller Geräte als Sensor ([Anleitung](docs/home-assistant.md)) |
+| `tools/home-assistant/` | Gast-SSID und umschaltbaren Port aus Home Assistant schalten, Zustand aller Geräte als Sensor ([Anleitung](docs/de/home-assistant.md)) |
 | `tools/cert-signer/` | Signer für die Gerätezertifikate: CSRs vom Manager lesen, per certbot und acme-dns signieren (DS3.6) |
 | `tools/upgrade-mirror.py` | befristeter Spiegel für das eingebaute RouterOS-Update (Geräte ohne Internet, `$cfmUpgrade … via=mirror`) |
 | `tools/git-host/cfm-git-sync` | externe Git-Sicherung (Forced Command auf einem Linux-Host) |
 | `tools/chr-lab/` | Testlabor mit RouterOS-CHR in QEMU: `lab.sh`, Gesamttest `e2e.sh`, Onboarding-Test `e2e-onboard.sh`, Router-Probe mit drei VRRP-Routern und Standortkopplung `e2e-vrrp.sh`, LACP/MLAG und isolierte VLANs `e2e-mlag.sh`, Lab-Overlays `seed/`, `seed-vrrp/`, `seed-mlag*/`, Empfänger für Meldungen `notify-sink.py`, dyndns2-Attrappe `fake-ddns.py` |
-| `tools/branding/` | Prototyp für ein Branding-Paket (DO1.8, DT3.3): cfm-Stub als Default-Config (Reset-fest ins Onboarding), CAPs-Mode-Skript, cfm-Start auf der WebFig-Login-Seite; Plan für die Netinstall-Station in [docs/NETINSTALL.md](docs/NETINSTALL.md) |
+| `tools/branding/` | Prototyp für ein Branding-Paket (DO1.8, DT3.3): cfm-Stub als Default-Config (Reset-fest ins Onboarding), CAPs-Mode-Skript, cfm-Start auf der WebFig-Login-Seite; Plan für die Netinstall-Station in [docs/de/NETINSTALL.md](docs/de/NETINSTALL.md) |
 
 Anleitung zu jedem Werkzeug: [tools/README.md](tools/README.md), zum Testlabor: [tools/chr-lab/README.md](tools/chr-lab/README.md).
 
@@ -186,7 +190,7 @@ Rollen sind kombinierbar (`"switch,manager"`, `"router,manager"`, `"switch,capsm
 | WLAN-Kanäle der APs | `$cfmChannels` (live vom CAPsMAN, mit `*` markiert; auch die eigenen Radios des CAPsMAN; Warnung bei gleichem Kanal an einem Switch) |
 | Gerät finden (MAC, IP, Name, Port, AP/SSID) | `$cfmFind <text>`, Filter `host=` `port=` `ap=` `ssid=` `vlan=` `signal=-75`; im Browser: cfm-Monitor in WebFig des Managers, Reiter Suche (Admin-Guide 8.11) |
 | Clients je AP, Roaming nachvollziehen | Lesezeichen „cfm-Monitor“ in WebFig des CAPsMAN, Reiter WLAN (`tools/editor/install.html`, Admin-Guide 8.10) |
-| Gast-WLAN nur bei Bedarf | `"switch"="off"` an der SSID → Release; am CAPsMAN `cfm-ssid-guest-on`/`-off` (z.B. aus Home Assistant über die API, [Anleitung](docs/home-assistant.md)), Auto-Aus mit `autoOff` |
+| Gast-WLAN nur bei Bedarf | `"switch"="off"` an der SSID → Release; am CAPsMAN `cfm-ssid-guest-on`/`-off` (z.B. aus Home Assistant über die API, [Anleitung](docs/de/home-assistant.md)), Auto-Aus mit `autoOff` |
 | Gerät mitschneiden (z.B. für eine `allow`-Liste) | `$cfmSniff host=<router> lease=<name> dauer=12h` → Datei unter `cfm/sniff/`, auswerten mit `tools/pcap-ziele.py` (DU2.3) |
 | Zertifikate der Geräte | `tls` in `global.rsc` und Signer (Admin-Guide 8.20); Stand je Gerät: `$cfmTlsStatus` |
 | Planung in NetBox abgleichen | `tools/netbox-abgleich.py --netbox … --site … --manager …` oder Custom Script „cfm-Abgleich“ in NetBox (Admin-Guide 8.21) |
@@ -220,7 +224,7 @@ auf sein normales Profil zurück. Stand: `$cfmOnboardStatus`, Abbruch: `$cfmOnbo
   des PoE-Kabels halten, bis die LED nach ~10 s dauerhaft leuchtet). Dann ist ether1 ohne Firewall
   per DHCP erreichbar, und das Onboarding läuft über den PoE-Port.
 * Auf Hardware gelaufen mit APs im CAPs-Modus (hAP ax³, hAP be³); Werks-Configs von Routern und
-  CRS-Switches sind noch offen, siehe [docs/TESTSTAND.md](docs/TESTSTAND.md#offen-auf-hardware).
+  CRS-Switches sind noch offen, siehe [docs/de/TEST-STATUS.md](docs/de/TEST-STATUS.md#offen-auf-hardware).
 
 ## Sicherheitsmodell (Kurzfassung)
 
@@ -265,7 +269,7 @@ auf sein normales Profil zurück. Stand: `$cfmOnboardStatus`, Abbruch: `$cfmOnbo
 * **Bestandsgeräte:** Vor dem ersten Apply `$cfmAudit` laufen lassen. Alte Bridge-VLAN-Einträge mit
   mehreren VIDs kollidieren sonst mit den verwalteten Einträgen (per `op=purge` entfernen).
 * RouterOS ≥ 7.22 (`rosMin`); im CHR-Labor getestet mit 7.24.2, 7.24.5, 7.25rc1, 7.25rc2, 7.25, 7.25.1, 7.25.2 und
-  7.26beta1 (Einzelheiten: [docs/TESTSTAND.md](docs/TESTSTAND.md)). Auf
+  7.26beta1 (Einzelheiten: [docs/de/TEST-STATUS.md](docs/de/TEST-STATUS.md)). Auf
   Hardware im Einsatz an zwei Standorten (seit 7.23.1, inzwischen alle Geräte auf 7.25 bzw. 7.25.2): CRS418 als Router und Manager, Manager als
   CHR in einer VM, CRS328 als Core-Switch, CRS310, hAP be³ als CAPsMAN und AP, hAP ax²/ax³, cAP ax, hEX,
   L009; an einem Standort routen vier davon (hAP be³, CHR, CRS310, CRS328) per VRRP. Ab 7.24
@@ -291,5 +295,5 @@ auf sein normales Profil zurück. Stand: `$cfmOnboardStatus`, Abbruch: `$cfmOnbo
 diese Änderungen offen. Erweiterungen und Korrekturen bitte zurückgeben:
 [CONTRIBUTING_de.md](CONTRIBUTING_de.md) ([English](CONTRIBUTING.md)).
 Versionen nach SemVer, erstes Release `0.9.0` (Pre-Release); Regeln für Breaking Changes: DG1.6 in
-[docs/DECISIONS.md](docs/DECISIONS.md#dg1.6). Bis `1.0.0` werden Doku und Framework zweisprachig
+[docs/de/DECISIONS.md](docs/de/DECISIONS.md#dg1.6). Bis `1.0.0` werden Doku und Framework zweisprachig
 (englisch/deutsch, DG1.7).

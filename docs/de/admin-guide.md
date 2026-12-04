@@ -1,15 +1,17 @@
 # cfm – Admin-Guide
 
+*[English](../en/admin-guide.md)*
+
 Für Netzwerk-Admins, die eine MikroTik-Flotte (etwa 5–20 Geräte, RouterOS 7) mit cfm betreiben
 wollen: Konzept, Planung, Inbetriebnahme, tägliche Arbeit, Notfälle und eigene Templates.
 Warum etwas so gebaut ist, steht in [DECISIONS.md](DECISIONS.md), Eigenheiten von RouterOS in
-[ROUTEROS-EIGENHEITEN.md](ROUTEROS-EIGENHEITEN.md), offene Punkte in [TODO.md](TODO.md), erledigte in
-[ERLEDIGT.md](ERLEDIGT.md).
+[ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md), offene Punkte in [TODO.md](TODO.md), erledigte in
+[DONE.md](DONE.md).
 
 > **Teststand:** Im CHR-Labor laufen alle Tests mit RouterOS 7.25.1 und 7.25.2 fehlerfrei (Funkteile ausgenommen). Auf
 > Hardware läuft cfm an zwei Standorten mit 14 Geräten und RouterOS 7.25 bzw. 7.25.2, an einem davon routen vier Geräte per VRRP. Was
 > im Einzelnen geprüft ist und was auf Hardware noch offen ist (u.a. Backup-Manager, Onboarding gegen Werks-Configs
-> von Routern, MLAG, isolierte VLANs), steht in [TESTSTAND.md](TESTSTAND.md). Plane für jeden weiteren Gerätetyp
+> von Routern, MLAG, isolierte VLANs), steht in [TEST-STATUS.md](TEST-STATUS.md). Plane für jeden weiteren Gerätetyp
 > einen Pilotbetrieb mit einem Testgerät ein.
 
 **Inhalt:** [1 Was cfm macht](#1-was-cfm-macht) · [2 Konzepte](#2-konzepte) ·
@@ -64,7 +66,7 @@ unangetastet oder kommt über eigene Templates dazu.
 
 ## 2. Konzepte
 
-### Manager, Arbeitsstand und Versionen
+### 2.1 Manager, Arbeitsstand und Versionen
 
 Die **Source of Truth ist der Manager**. Dort liegt der Arbeitsstand in `cfm/work/`. Solange du
 dort editierst, passiert auf den Geräten nichts. Erst `$cfmRelease` prüft Syntax und Inhalt,
@@ -73,7 +75,7 @@ einem Gerät ändern würde, zeigt vorher der Probelauf `$cfmPlan`. Dieses Proje
 nach dem Einrichten nur noch Vorlage und Referenz; die Historie liefern Archiv und Git-Sicherung.
 Das Archiv behält die letzten `archiveKeep` Versionen und alle, die noch gebraucht werden.
 
-### Agent auf jedem Gerät
+### 2.2 Agent auf jedem Gerät
 
 Das Skript `cfm-agent` läuft 20 Sekunden nach jedem Booten, alle 15 Minuten (`interval`) und
 sofort bei einem Push vom Manager:
@@ -91,7 +93,7 @@ sofort bei einem Push vom Manager:
 6. Status und Export nach `cfm/out/` legen. Der Manager holt beides in seinem Tick ab (`mgrTick`,
    Standard alle 10 Minuten).
 
-### Was cfm verwaltet und was nicht
+### 2.3 Was cfm verwaltet und was nicht
 
 cfm erkennt „seine“ Objekte am Kommentar:
 
@@ -115,7 +117,7 @@ einem Bestandsgerät zeigt `$cfmAudit` von Hand angelegte feste Leases, Bonds od
 (z.B. eine DHCP-Sperre am Uplink) deshalb als unverwaltet – sie bleiben, solange du sie nicht per
 `op=purge` entfernst. Vorsicht mit `op=purge sel=all`.
 
-### Rollen, Hostfile und Inventar
+### 2.4 Rollen, Hostfile und Inventar
 
 * **Rollen** (`roles/*.rsc`) sind die Templates. `base` gilt immer, dazu kommen `switch`, `ap`,
   `capsman`, `router`, `manager` oder `manager-backup`, auch kombiniert (`"router,manager"`).
@@ -128,23 +130,23 @@ einem Bestandsgerät zeigt `$cfmAudit` von Hand angelegte feste Leases, Bonds od
 * Das **Inventar** `meta/inventory.rsc` ordnet Name ↔ Seriennummer, Rolle, Ring und MGMT-IP zu.
   Es ist Metadatum und wirkt sofort, ohne Release.
 
-### Ringe
+### 2.5 Ringe
 
 Jedes Gerät gehört zu Ring 0, 1 oder 2. Ein Release geht zuerst an Ring 0. Melden alle Geräte
 eines Rings Erfolg, rückt die Version nach der Wartezeit (`ringSoak`, Standard 30 min bzw. 2 h)
 in den nächsten Ring auf, oder sofort per `$cfmPromote`. Empfehlung: Ring 0 = ein unkritisches
 Gerät je Typ plus Backup-Manager, Ring 2 = Primary-Manager und Core-Router.
 
-### Secrets
+### 2.6 Secrets
 
 Zentrale Secrets (Admin-Passwörter, WLAN-PSKs, Vault-Passwort) liegen als deaktivierte
 `/ppp secret` namens `cfm:<key>` auf dem Manager. Diese erscheinen nicht im Export, sind aber im
 verschlüsselten Backup enthalten. Der Manager schreibt sie per SSH direkt in die Geräte-Config,
 als Datei existieren sie nie. Geräteschlüssel entstehen beim Aufnehmen des Geräts.
 
-### Überblick
+### 2.7 Überblick
 
-```
+```text
           ┌───────────────────── cm1 (Primary-Manager) ────────────────┐
  Admin ─▶ │ work/ ─$cfmRelease─▶ archive/vN + Manifeste    Vault       │ ─ssh-exec─▶ Git-Host
           │ meta/ (Inventar, Ringe)   state/<gerät>/ (Status, Export)   │
@@ -193,7 +195,7 @@ Bevor du etwas einspielst, kläre diese Punkte:
 
 **Hardware und Software:**
 * RouterOS ≥ `rosMin` (7.22); im CHR-Labor getestet mit 7.24.2, 7.24.5, 7.25rc1, 7.25rc2, 7.25 und
-  7.26beta1, auf Hardware seit 7.23.1, inzwischen 7.25 (siehe [TESTSTAND.md](TESTSTAND.md)).
+  7.26beta1, auf Hardware seit 7.23.1, inzwischen 7.25 (siehe [TEST-STATUS.md](TEST-STATUS.md)).
 * Manager: jeder MikroTik mit genug Flash (das Archiv hält `archiveKeep` Versionen; RouterOS-Pakete
   brauchen ca. 20 MB je Architektur und Version, notfalls auf USB/NVMe per `pkgPath`) und mit
   Internetzugang für die Paket-Downloads (ohne Internet: Pakete von Hand ablegen, 8.6).
@@ -210,7 +212,7 @@ Bevor du etwas einspielst, kläre diese Punkte:
 Alle Dateien sind RouterOS-Skripte mit Arrays. Tipp: Syntaxfehler findet `$cfmRelease`, bevor
 irgendetwas ausgerollt wird.
 
-### `global.rsc`
+### 4.1 `global.rsc`
 
 | Schlüssel | Bedeutung | Standard |
 |---|---|---|
@@ -245,7 +247,7 @@ irgendetwas ausgerollt wird.
 | `notify` | Benachrichtigungen (DU4.1, 8.9): `url` (HTTP-POST mit JSON, leer = aus), `stale` (Gerät gilt als stumm), `licWarn` (Vorlauf vor dem Ablauf einer CHR-Lizenz), `tlsWarn` (Vorlauf vor dem Ablauf eines Zertifikats, DS3.6.1), optional `site` (Name in der Meldung, Standard: Identity des Managers) | `{"url"="";"stale"="30m";"licWarn"="14d";"tlsWarn"="14d"}` |
 | `ipv6` | IPv6-Grundgerüst der Rolle `router` (DR5.1, 8.24): `prefix` = festes Präfix (`"2001:db8:5::/48"`, Länge 16–64; leer = per DHCPv6-PD, Hostfile `wan.dhcp6`), `ula` = ein /48 aus `fd00::/8` für stabile interne Adressen und den DNS-Server im RA. Eingeschaltet je VLAN (`vlans.rsc` `ipv6`) | `{"prefix"="";"ula"=""}` |
 
-### `vlans.rsc`
+### 4.2 `vlans.rsc`
 
 Schlüssel ist die VLAN-ID als String.
 
@@ -279,7 +281,7 @@ PPSK-Gruppen, die anders isoliert sind als ihre SSID. Nach dem Tausch eines Rout
 seine neue MAC in die Manifeste kommt. Offen auf Hardware: ob der CAPsMAN die Interface-Liste an die
 CAPs weitergibt (sonst trägt die Rolle `ap` die WLAN-Interfaces beim Apply selbst ein).
 
-### `profiles.rsc` – Port-Profile
+### 4.3 `profiles.rsc` – Port-Profile
 
 Im Hostfile als `"<port>"="<profil>[:<arg>]"`, zum Beispiel `"ether5"="access:40"`.
 
@@ -301,7 +303,7 @@ es am Standort, bis man es dort einträgt: im cfm-Editor oder im Overlay. `tools
 Profile der Vorlage, die im Overlay fehlen („Profile der Vorlage fehlen in profiles.rsc des Overlays: …“, nur ein
 Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fehler mit Verweis auf diesen Abschnitt.
 
-### `wifi.rsc`
+### 4.4 `wifi.rsc`
 
 * `ssids`: interner Schlüssel → `ssid`, `vlan`, `bands` (`"2,5"`, mit 6 GHz `"2,5,6"`); optional `sec`, `ft`,
   `ftOverDs`, `pmf`, `isolation` als Abweichung von `defaults`. Die Passphrase kommt **nur** aus dem Vault:
@@ -373,7 +375,8 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
   einige SSIDs MLO haben, und einen Hinweis, sobald MLO an ist. Nach dem Umschalten am CAPsMAN `cfm-reprov-alle` (alle
   Radios neu provisionieren, 6.8; `cfm-reprov` sieht `multi-link-mode` nicht). Für einen Test: erst nur die Master-SSID. Echtes MLO braucht `be` an den Wi-Fi-7-APs.
   Die eigenen Radios des CAPsMAN (`capsmanRadios`) bleiben vorerst ohne MLO (DW2.3.2): Mit MLO hingen sie am
-  abgeschalteten Werks-MLD und blieben aus (TODO 48).
+  abgeschalteten Werks-MLD und blieben aus; mit eingeschaltetem MLD als Bridge-Port laufen sie, aber zum Client kommen
+  keine Daten (Hardware 2026-12-04, TODO 48).
 * Interface-Namen am CAPsMAN: `<Identity>-2g` bzw. `<Identity>-5g` (Provisioning `name-format`, DU2.1)
   statt `cap-wifiN`; neu vergeben erst beim nächsten Provisionieren eines Radios
   (`cfm-reprov`, siehe 6.8, oder `/interface/wifi/radio/provision [find where !local]` am CAPsMAN, alle
@@ -424,7 +427,7 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
   Betrieb. cfm schaltet `slaves-static` deshalb ab (einmal, trennt jeden AP kurz) und räumt danach die statischen
   virtuellen APs ab, die davon übrig sind (Log „statischer virtueller AP … entfernt“; eigene von Hand bleiben, wenn
   ihr Kommentar mit `cfm` beginnt, z.B. `cfm-override`). Auf Hardware bestanden
-  2026-11-18 (TESTSTAND); Fallback-Test: Fehlersuche, Abschnitt 15. Isolierte VLANs (DP3.1): `cfm-fallback` trägt in jedem Takt die WLAN-Interfaces isolierter VLANs in
+  2026-11-18 (TEST-STATUS); Fallback-Test: Fehlersuche, Abschnitt 15. Isolierte VLANs (DP3.1): `cfm-fallback` trägt in jedem Takt die WLAN-Interfaces isolierter VLANs in
   `cfm-iso` nach – die `fb-…` im Fallback und die Slaves, die der CAP nach dem Wiederverbinden neu anlegt (am
   DFS-Radio erst nach der CAC), Log „… in cfm-iso nachgetragen (cfm-fallback)“ (DW1.12.2).
 * `switch="off"|"on"` an einer weiteren SSID: schaltbar per Skript, der Wert ist der Grundzustand
@@ -443,7 +446,7 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
   `"ppskOnly"="yes"` an der SSID (nicht an der Master-SSID; `psk.<ssid>` ist dann nicht nötig).
   Achtung: Ändern oder Entfernen einer PPSK-Passphrase trennt die Clients, die sie nutzen.
 
-### `wireguard.rsc`
+### 4.5 `wireguard.rsc`
 
 Admin-Fernzugang auf dem Router (siehe 8.8), Peers zählen als Zone `mgmt`; Standortkopplung und DynDNS (8.17).
 
@@ -467,7 +470,7 @@ Admin-Fernzugang auf dem Router (siehe 8.8), Peers zählen als Zone `mgmt`; Stan
   Update-URL des Anbieters (hostname/myip, HTTP-Basic; Zugang `$cfmSecret key=ddns.auth value="user:passwort"`),
   `cloud` = MikroTik-Cloud (`<SN>.sn.mynetname.net` je Gerät), `api` = vorgemerkt (TODO 80).
 
-### `leases.rsc`
+### 4.6 `leases.rsc`
 
 Feste DHCP-Leases je VLAN (DN1.1), wirksam auf Geräten mit Rolle `router` in VLANs mit `dhcp`
 (bei VRRP auf allen Routern, der DHCP-Server läuft nur auf dem Master):
@@ -506,7 +509,7 @@ Feste DHCP-Leases je VLAN (DN1.1), wirksam auf Geräten mit Rolle `router` in VL
 * Ohne Einträge steht dort `:global cfmLeases ({})` – ein leeres `{}` wäre ein Syntaxfehler.
 * Ältere Releases ohne diese Datei bleiben gültig (die Datei ist im Manifest optional).
 
-### `mlag.rsc`
+### 4.7 `mlag.rsc`
 
 MLAG-Paare (DP2.2): zwei Switches, an denen Geräte per LACP über beide hängen. Fällt ein Switch aus,
 läuft der Verkehr über den anderen weiter.
@@ -537,7 +540,7 @@ läuft der Verkehr über den anderen weiter.
   STP-Priorität und kein `stp="none"`; `$cfmShow host=<knoten>` zeigt Peer- und MLAG-Bonds.
 * Ohne Paare steht dort `:global cfmMlag ({})`. Ältere Releases ohne die Datei bleiben gültig.
 
-### `dns.rsc`
+### 4.8 `dns.rsc`
 
 DNS der Router (DN3.1, nur Rolle `router`): Upstream-Server, Adblocking, Ausnahmen, Weiterleitung je Domain
 und ein Abfrage-Log je Client. Ohne Einträge (`:global cfmDns ({})`) bleibt es beim bisherigen Verhalten:
@@ -612,7 +615,7 @@ Domain selbst für ein paar Stunden frei – ohne zusätzlichen Dienst, alles au
 * Fällt `self` weg, räumt der nächste Apply User, Gruppe, Skript, Scheduler und die befristeten Einträge weg.
 * Bedienung im Alltag, Einrichtung Schritt für Schritt: 8.14.
 
-### `authorized_keys.<user>` (optional)
+### 4.9 `authorized_keys.<user>` (optional)
 
 Persönliche Admin-SSH-Keys **je User** (DS3.3), eine Datei je Person: `authorized_keys.alice` gilt nur
 für den User `alice` aus `global.rsc` `users`. Format wie bei OpenSSH: eine Zeile je Key,
@@ -652,12 +655,12 @@ menschliche Admins.
 der nicht in `users` steht. Editor-Sicherungen (`authorized_keys.alice~`) lädt
 `tools/upload-seed.sh` nicht hoch.
 
-### `meta/inventory.rsc`
+### 4.10 `meta/inventory.rsc`
 
 `"<name>"={"serial"=…;"role"=…;"ring"=0|1|2;"ip"=<MGMT-IP>}`. `$cfmEnroll` und `$cfmRegister`
 pflegen die Datei selbst, du kannst sie aber auch direkt editieren (wirkt sofort).
 
-### `hosts/<name>.rsc`
+### 4.11 `hosts/<name>.rsc`
 
 | Schlüssel | Bedeutung |
 |---|---|
@@ -665,7 +668,7 @@ pflegen die Datei selbst, du kannst sie aber auch direkt editieren (wirkt sofort
 | `portDefault` | Profil für alle nicht genannten Ethernet-Ports |
 | `bonds` | Link-Bündel (DP2.1): `{"bond1"={"slaves"="sfp-sfpplus1,sfp-sfpplus2"}}`, optional `"mode"` (`802.3ad` = LACP, Standard, oder `active-backup` mit `"primary"=<slave>`) und `"hash"` (Standard `layer-2-and-3`); LACP mit `lacp-rate=1sec`. Das Profil des Bonds steht unter `ports` (`"bond1"="trunk"`), Einträge der Slaves unter `ports`/`portDefault` gelten nicht. MLAG über zwei Switches: `mlag.rsc` |
 | `stpPrio` | RSTP-Priorität der Bridge (z.B. `"0x4000"` für den Core) |
-| `portSwitch` | umschaltbarer Port (DP1.4), z.B. Dockingstation: `{"dock"={"port"="ether5";"alt"="access:175";"button"="reset"}}`. Normal gilt das Profil aus `ports`/`portDefault`; die Skripte `cfm-port-dock-alt`, `-normal` und `-toggle` (Terminal: `/system script run cfm-port-dock-toggle`) schalten nur diesen Port in Sekunden um, ohne Release, und trennen danach den Link für 3 s (das Gerät am Port holt eine neue Adresse); jeder Apply behält den Zustand (`<cfm>/port-dock.txt`). `button="mode"` bzw. `"reset"`: der Mode- bzw. Reset-Taster des Geräts startet `-toggle` bei kräftigem Druck – normaler Druck löst am hAP be³ Media nichts aus, auch kräftiger nicht immer, ohne Rückmeldung; mit Rückmeldung aus Home Assistant schalten: 6.9 (ein Eintrag je Gerät; beim Einschalten gehalten setzt der Reset-Taster weiter zurück). Die Belegung von Hand nur zusammen mit `hold-time` ändern, sonst wirkt sie nicht (ROUTEROS-EIGENHEITEN). Im alt-Zustand fehlen dem Port die übrigen VLANs – z.B. MGMT für den Admin-Laptop am Dock (Rückfall WLAN/Konsole). Entfernen: Eintrag löschen, Release |
+| `portSwitch` | umschaltbarer Port (DP1.4), z.B. Dockingstation: `{"dock"={"port"="ether5";"alt"="access:175";"button"="reset"}}`. Normal gilt das Profil aus `ports`/`portDefault`; die Skripte `cfm-port-dock-alt`, `-normal` und `-toggle` (Terminal: `/system script run cfm-port-dock-toggle`) schalten nur diesen Port in Sekunden um, ohne Release, und trennen danach den Link für 3 s (das Gerät am Port holt eine neue Adresse); jeder Apply behält den Zustand (`<cfm>/port-dock.txt`). `button="mode"` bzw. `"reset"`: der Mode- bzw. Reset-Taster des Geräts startet `-toggle` bei kräftigem Druck – normaler Druck löst am hAP be³ Media nichts aus, auch kräftiger nicht immer, ohne Rückmeldung; mit Rückmeldung aus Home Assistant schalten: 6.9 (ein Eintrag je Gerät; beim Einschalten gehalten setzt der Reset-Taster weiter zurück). Die Belegung von Hand nur zusammen mit `hold-time` ändern, sonst wirkt sie nicht (ROUTEROS-QUIRKS). Im alt-Zustand fehlen dem Port die übrigen VLANs – z.B. MGMT für den Admin-Laptop am Dock (Rückfall WLAN/Konsole). Entfernen: Eintrag löschen, Release |
 | `stp` | `"none"` schaltet RSTP auf der Bridge ab – für Router/Manager in einer VM mit einer Karte je VLAN (siehe DP1.2). `$cfmCheck` warnt dann bei zwei Ports im selben VLAN oder mehreren Trunks. |
 | `igmp`, `dhcpSnoop` | nur Rolle `switch`: IGMP-Snooping, DHCP-Snooping (Trunks = trusted) |
 | `routerId` | nur Rolle `router`: 1–4, schaltet VRRP ein (kleinere Zahl = höhere Priorität) |
@@ -714,7 +717,7 @@ den Geräten) brauchst du:
 
 Python-Pakete außerhalb der Standardbibliothek braucht kein Werkzeug. Eigene Voraussetzungen haben nur
 optionale Werkzeuge: `wg-client-setup.sh` braucht NetworkManager (`nmcli`, 8.8), das Testlabor QEMU (12). Auf
-den Geräten und dem Manager läuft nur RouterOS. Einzelheiten zu jedem Werkzeug: [tools/README.md](../tools/README.md).
+den Geräten und dem Manager läuft nur RouterOS. Einzelheiten zu jedem Werkzeug: [tools/README.md](../../tools/README.md).
 
 ### 6.1 Vorlage anpassen
 
@@ -724,7 +727,7 @@ Admin-User und Management-Zugang ein und schreibt dazu eine `STAND.md` und einen
 `bootstrap-manager.rsc` mit ausgefülltem Kopf:
 
 ```bash
-tools/new-site.py site --name cm1 --uplink ether1 --user <dein-user> --mgmt-extra <admin-pc>/32
+tools/new-site.py site --name cm1 --uplink ether1 --user <your-user> --mgmt-extra <admin-pc>/32
 ```
 
 Die mitgelieferten Beispiele sind ein fiktives Netz (VLAN 10, 192.168.10.0/24), keine fertige
@@ -751,7 +754,7 @@ Geräts – `--bootstrap <datei>` nimmt sie beim selben Aufruf mit, ohne Pfad di
    nach dem ersten Apply erreichbar, bis dahin über die Konsole des Hosts.
 2. Die Vorlage hochladen, beim ersten Mal mit dem Inventar:
    ```bash
-   tools/upload-seed.sh admin@<aktuelle-IP-des-Managers> --overlay site --seed-inventory
+   tools/upload-seed.sh admin@<current-manager-ip> --overlay site --seed-inventory
    ```
    Danach lebt das Inventar auf dem Manager (`$cfmRegister` und `$cfmEnroll` pflegen es). Spätere
    Uploads ohne `--seed-inventory` lassen es unangetastet, damit echte Seriennummern und Ringe nicht
@@ -978,7 +981,7 @@ erreichbar, Ring, Soll- und Ist-Version, Ergebnis des letzten Apply, RouterOS-Ve
 mit denselben Zuständen und Schlüsseln wie `notify` (8.9), auch ohne `notify.url`. Mit `capsmanApi` legt cfm den
 Lese-User auch auf den Managern an (Primary und Backup, gleiche Freigabe für `capsmanApi.from`). HA liest das Skript
 mit `tools/home-assistant/cfm_fleet.py` (Anleitung `home-assistant.md`, Abschnitt 9) von allen Managern und nimmt
-den neuesten Stand. Ein Skript statt einer Datei, weil die API Dateien über 4 KB nicht liefert (ROUTEROS-EIGENHEITEN).
+den neuesten Stand. Ein Skript statt einer Datei, weil die API Dateien über 4 KB nicht liefert (ROUTEROS-QUIRKS).
 Nur der Primary schreibt es: Fällt er aus, meldet `cfm_fleet.py` einen Fehler (Sensor in HA nicht verfügbar), der
 Backup meldet den Ausfall wie gehabt (`primary`, 8.9). Das Skript ersetzt nichts: `$cfmStatus` und die Meldungen bleiben, wie sie sind.
 
@@ -1415,7 +1418,7 @@ $cfmLinks export=yes       # zusätzlich netzplan.dot (Graphviz) und netzplan.cs
   APs ohne Radio im Band (z.B. 6 GHz an einem Wi-Fi-6-AP) überspringt der Scan („kein Radio im Band“). Hören die APs
   auf 5/6 GHz gar nichts – auch einander nicht –, gibt es trotzdem einen Vorschlag (freies Spektrum: volle Breite);
   auf 2,4 GHz und ganz ohne Messung keinen (TODO 96).
-  Leitfaden mit Ablauf und Abwägungen: [8.19](#819-wlan-kanäle-planen-dw392).
+  Leitfaden mit Ablauf und Abwägungen: [8.19](#819-wlan-kanäle-planen-dw392-dw393).
   Die Messung liegt in `state/wifiscan.json`; `data=yes` rechnet ohne neuen Scan, `host=<AP>`
   scannt nur diesen AP und ersetzt ihn in der letzten Messung desselben Bands (die übrigen behalten
   ihre Werte und müssen nicht erneut vom Kanal). Liegt dort eine Messung eines anderen Bands,
@@ -1516,7 +1519,7 @@ fremdes Netz mit Gewicht 1 (Gewicht wie bei 2,4 GHz: `w(s) = s + 95`), die Ausga
 
 Ausgabe (gekürzt, drei APs, die sich mit −50 dBm hören, zwei 80-MHz-Blöcke):
 
-```
+```text
 Kandidaten (Kanal/Breite) je AP: ap1 24 ap2 24 cm1 24 - bis 80 MHz, Pool 5180,…,5560, dfs 1min-cac
 Aktuell:          Kosten 200 ap1=5180/80 ap2=5200/80 cm1=5500/80
 Vorschlag breit  Kosten 40  ap1=5220/40 ap2=5180/40 cm1=5500/80
@@ -1559,7 +1562,7 @@ Woran man die Wahl festmacht:
 
 Beispiel (ein Standort, 18.11., drei APs; ap1 hört ap2 mit −74 dBm, ap1/cm1 −57, ap2/cm1 −52):
 
-```
+```text
 Vorschlag breit  Kosten 61  ap1=5660/40 ap2=5180/80 cm1=5500/80
   Anteile: fremde Netze 0, eigene APs 0, DFS 20, Leistung 21, Breite 20
 Vorschlag robust Kosten 40  ap1=5700/20 ap2=5660/40 cm1=5500/80
@@ -1675,8 +1678,8 @@ tools/wg-client-setup.sh genkey
 
 # 2) Sobald der Router den Peer kennt (siehe oben) und dessen Public Key bekannt ist:
 tools/wg-client-setup.sh connect --name cfm-mgmt \
-  --endpoint <WAN-Adresse-des-Routers bzw. VIP>:<listenPort> --server-pubkey <PUBKEY-ROUTER> \
-  --address <peer-addr-aus-wireguard.rsc>/32 --allowed-ips <WG-Subnetz aus wireguard.rsc "net", z.B. 192.168.250.0/24>,<MGMT-Netz, z.B. 192.168.10.0/24>
+  --endpoint <router-WAN-address-or-VIP>:<listenPort> --server-pubkey <ROUTER-PUBKEY> \
+  --address <peer-addr-from-wireguard.rsc>/32 --allowed-ips <WG-subnet from wireguard.rsc "net", e.g. 192.168.250.0/24>,<MGMT-network, e.g. 192.168.10.0/24>
 nmcli connection up cfm-mgmt
 ```
 
@@ -1780,7 +1783,7 @@ $cfmFind vlan=40                # alles in VLAN 40
 Der Text sucht in MAC, IP, Namen, Gerät:Port, dem Nachbarn am Port, AP und SSID. Filter und Text lassen sich kombinieren;
 `host=` meint bei WLAN-Clients den AP. Eine Zeile je Treffer:
 
-```
+```text
 MAC               IP              Name                 Ort                        VLAN Info
 3A:00:00:00:0A:01 192.168.30.120  handy-gast           ap2 2g                     30   gast -60 dBm 154 Mbit/s seit 02:27:52
 02:00:00:00:0C:01 192.168.30.50   drucker              sw1 ether7                 30
@@ -1855,7 +1858,7 @@ an den Router, der ihn ins selbe Netz zum Internet-Router weiterreicht. Die Antw
 direkt zum Host (gleiches Netz). Der Router sieht nur die eine Richtung; bei TCP ist das zweite Paket für ihn
 `invalid`, die Firewall verwirft es (`drop invalid`). Ping geht, TCP nicht.
 
-```
+```text
 hin:    Host → VIP (cfm-Router, ohne conntrack) → Internet-Router → Internet
 zurück: Internet → Internet-Router → Host            (direkt, am Router vorbei)
 ```
@@ -2076,7 +2079,7 @@ bzw. den Router.
 
 ```
 "self"={"name"="a";"ddns"={"type"="dyndns2";"url"="https://update.dedyn.io/nic/update";"name"="a-wan.example.net"}};
-"sites"={"b"={"pubkey"="<wgsitepub von B>";"endpoint"="b-wan.example.net:13232";
+"sites"={"b"={"pubkey"="<wgsitepub of B>";"endpoint"="b-wan.example.net:13232";
                 "nets"={"192.168.99.0/24"};"domain"="b.example.net";"dns"="192.168.99.2"}}
 ```
 
@@ -2293,7 +2296,7 @@ Primary-Manager (SSH); auf den Geräten selbst ändert keines etwas.
 | `netbox-uebernahme.py` | NetBox → Site-Daten | nur mit `--schreiben`, ins lokale Overlay | lesend |
 | Custom Script `cfm_abgleich.py` | wie der Abgleich, aus NetBox | nichts | keins (Datenbank), SSH als `cfm-netbox` |
 
-**Einführung an einem Standort**, Schritt für Schritt (so am zweiten Standort gegen NetBox 4.6 gelaufen, TESTSTAND):
+**Einführung an einem Standort**, Schritt für Schritt (so am zweiten Standort gegen NetBox 4.6 gelaufen, TEST-STATUS):
 
 1. NetBox: ab 4.5 `API_TOKEN_PEPPERS` setzen (siehe *Token anlegen*). Gerätetypen der MikroTik-Geräte aus der
    Device-Type-Library importieren; Site, Custom Fields und fehlende Typen legt der Import an (Slug = `--site`).
@@ -2653,7 +2656,7 @@ Schlüssel übernommen werden, ist nicht getestet. Andernfalls musst du die Ger�
 
 Eigene Logik gehört in eine neue Rolle (`roles/<name>.rsc`) oder in `hosts/<name>.post.rsc`.
 
-### Bausteine aus `lib/lib.rsc`
+### 11.1 Bausteine aus `lib/lib.rsc`
 
 | Funktion | Zweck |
 |---|---|
@@ -2709,7 +2712,7 @@ immer hochgeladen), dieselbe Bedingung nach `$cfmCheck` (`lib/mgr-check.rsc`, Ab
 `$cfmSet` und `$cfmBlock` ändern dann nichts, direkte Befehle dagegen schon. Schreibe sie deshalb
 als `:if ($cfmDry != true) do={ … }` (vorher `:global cfmDry`).
 
-### RouterOS-Syntaxfallen
+### 11.2 RouterOS-Syntaxfallen
 
 Diese Fallen zeigen sich erst beim echten Laden per `/import`, nicht beim Syntaxcheck:
 
@@ -2731,9 +2734,9 @@ Diese Fallen zeigen sich erst beim echten Laden per `/import`, nicht beim Syntax
 * Geräteabhängige Menüs (z.B. `/system routerboard`) in Leerzeichen-Schreibweise, sonst ist das
   Fehlen auf CHR/x86 ein nicht abfangbarer Syntaxfehler.
 
-Die vollständige Liste steht im Kopf von `cfm/work/lib/lib.rsc` und in [ROUTEROS-EIGENHEITEN.md](ROUTEROS-EIGENHEITEN.md#im-chr-labor-verifizierte-routeros-eigenheiten-ab-7242),
+Die vollständige Liste steht im Kopf von `cfm/work/lib/lib.rsc` und in [ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md#im-chr-labor-verifizierte-routeros-eigenheiten-ab-7242),
 die auf Hardware gefundenen Eigenheiten (z.B. `find` liefert auch dynamische Einträge)
-[gleich darunter](ROUTEROS-EIGENHEITEN.md#auf-hardware-verifizierte-routeros-eigenheiten).
+[gleich darunter](ROUTEROS-QUIRKS.md#auf-hardware-verifizierte-routeros-eigenheiten).
 
 **Prüfskript:** `tools/rsc-check.py` findet diese Fallen ohne Gerät, dazu unausgeglichene
 Klammern, zu große Dateien und Dotfiles unter `work/`:
@@ -2755,8 +2758,8 @@ aus. Auf GitHub prüft die Action `rsc-check` jeden Push. Das Skript ersetzt wed
 
 `tools/chr-lab/` betreibt RouterOS-CHR-VMs in QEMU/KVM (Stern-Topologie: vm1 ist Manager und
 „Switch“, vm2/vm3 hängen an dessen `ether2`/`ether3`). Schritt für Schritt für den Einstieg
-(Voraussetzungen, Image, Ergebnis lesen, Fehlersuche): [tools/chr-lab/README.md](../tools/chr-lab/README.md).
-Ergebnisse der Läufe je RouterOS-Version: [TESTSTAND.md](TESTSTAND.md#läufe-je-routeros-version).
+(Voraussetzungen, Image, Ergebnis lesen, Fehlersuche): [tools/chr-lab/README.md](../../tools/chr-lab/README.md).
+Ergebnisse der Läufe je RouterOS-Version: [TEST-STATUS.md](TEST-STATUS.md#läufe-je-routeros-version).
 
 ```bash
 cd tools/chr-lab

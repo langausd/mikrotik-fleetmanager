@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """rsc-check – RouterOS-Skripte (.rsc) statisch auf bekannte Fallen prüfen.
 
-Die Regeln stammen aus den im CHR-Labor verifizierten RouterOS-Eigenheiten (docs/ROUTEROS-EIGENHEITEN.md).
+Die Regeln stammen aus den im CHR-Labor verifizierten RouterOS-Eigenheiten (docs/de/ROUTEROS-QUIRKS.md).
 Sie ergänzen den Syntaxcheck (:parse in $cfmRelease) um Fehler, die erst beim echten /import
 oder erst auf bestimmten Geräten auftreten.
 

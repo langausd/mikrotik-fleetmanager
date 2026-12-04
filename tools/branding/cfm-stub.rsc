@@ -5,7 +5,7 @@
 # Pushs (DO1.5) ersetzt alles durch den gerätespezifischen Bootstrap (reset-configuration no-defaults=yes überspringt
 # diesen Stub, run-after-reset führt den Bootstrap aus).
 # Vor dem Bau: @ONBKEY@ durch den öffentlichen Onboarding-Schlüssel ersetzen (ssh-ed25519 AAAA... cfm-onboard),
-# siehe docs/NETINSTALL.md, offene Frage O3. Werks-Passwort bleibt ($defconfPassword), wird nicht gebraucht.
+# siehe docs/de/NETINSTALL.md, offene Frage O3. Werks-Passwort bleibt ($defconfPassword), wird nicht gebraucht.
 :delay 5s
 /system/identity/set name="cfm-new"
 # alle Ethernet-Ports in eine Bridge (wie die Werks-Config); ohne VLAN-Filter: VLAN 88 kommt am Onboarding-Port untagged an

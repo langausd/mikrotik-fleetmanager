@@ -1,10 +1,14 @@
 #!/bin/sh
 # cfm: gestagte .rsc-Dateien auf RouterOS-Fallen prüfen (tools/rsc-check.py) und die gebauten Browser-Werkzeuge
-# (cfm/work/web/*.js) gegen ihre Quelle in tools/editor/ (build.py --check).
+# (cfm/work/web/*.js) gegen ihre Quelle in tools/editor/ (build.py --check). Bei geänderter Doku: offene
+# Übersetzungen melden (tools/doc-sync.py, DG1.7.1) – nur Warnung, der Commit geht durch.
 # Einrichten:  git config core.hooksPath tools/git-hooks
 # Übergehen:   git commit --no-verify
 top="$(git rev-parse --show-toplevel)"
 python3 "$top/tools/rsc-check.py" --staged || exit 1
 if git diff --cached --name-only | grep -q '^\(tools/editor/\|cfm/work/web/\)'; then
   python3 "$top/tools/editor/build.py" --check || exit 1
+fi
+if git diff --cached --name-only | grep -q '\.md$\|^docs/i18n-sync\.json$'; then
+  python3 "$top/tools/doc-sync.py" check --hook
 fi

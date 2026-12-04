@@ -157,7 +157,9 @@ Offenlegung) · GPL-3.0/EUPL-1.2 (Pflicht fürs ganze Werk, schreckt eher ab).
 **Entscheidung:** Ab `1.0.0` sind Doku und Framework englisch und deutsch. Namensschema: `<name>.md` ist englisch,
 `<name>_de.md` die deutsche Fassung; beide verlinken sich in der zweiten Zeile. Neue Dokumente beginnen ab sofort so
 (zuerst `CONTRIBUTING.md`/`CONTRIBUTING_de.md`). `LICENSE` gibt es nur englisch: Mozilla veröffentlicht keine
-amtliche Übersetzung, maßgeblich ist der englische Text. Die bestehende deutsche Doku und die Texte des Frameworks
+amtliche Übersetzung, maßgeblich ist der englische Text. Für deutsche Leser verlinken `CONTRIBUTING_de.md`, README und
+Release-Notes die inoffizielle Übersetzung von SALTO Systems, dazu eine Kopie im Internet Archive (falls der Link
+verschwindet); eine eigene Übersetzung im Repo verwarf der Nutzer, die EUPL-1.2 (amtlich deutsch) ebenso. Die bestehende deutsche Doku und die Texte des Frameworks
 (Meldungen, `$cfmCheck`, Web-Oberflächen) zieht TODO 108 bis `1.0.0` nach; wie, klärt der Umbau dort. `0.9.0`
 erscheint überwiegend deutsch.
 
@@ -3504,4 +3506,6 @@ Kalenderversion SemVer, zum Üben zuerst `0.9.0` als Pre-Release.
 
 Nachtrag: DG1.7 (zweisprachig ab `1.0.0`). Der Nutzer entschied die offene Sprachfrage aus RELEASE.md: Doku und
 Framework bis `1.0.0` englisch und deutsch, neue Dokumente ab sofort englisch mit `_de`-Variante. `CONTRIBUTING.md`
-ist jetzt englisch, der deutsche Text steht in `CONTRIBUTING_de.md`; Umbau des Bestands als TODO 108.
+ist jetzt englisch, der deutsche Text steht in `CONTRIBUTING_de.md`; Umbau des Bestands als TODO 108. Lizenz auf
+Deutsch: Der Nutzer fragte nach einer Lizenz mit amtlicher deutscher Fassung (EUPL-1.2, d-fsl) und blieb bei MPL-2.0;
+verlinkt ist eine inoffizielle Übersetzung (SALTO Systems, mit Kopie im Internet Archive).

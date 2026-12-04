@@ -6,6 +6,9 @@ cfm steht unter der [Mozilla Public License 2.0](LICENSE). Du darfst es für all
 zusammen mit eigenem Code unter anderer Lizenz. Wer geänderte Dateien von cfm weitergibt, muss diese Änderungen
 unter derselben Lizenz offenlegen. Eigene neue Dateien (Site-Daten, eigene Rollen, Feature-Module) bleiben deine.
 
+Maßgeblich ist allein der englische Text in [LICENSE](LICENSE). Eine inoffizielle deutsche Übersetzung zum Nachlesen
+gibt es bei [SALTO Systems](https://support.saltosystems.com/de/xs4face/system-documents/software/licences/mpl-2/) ([Kopie im Internet Archive](https://web.archive.org/web/20260713152037/https://support.saltosystems.com/de/xs4face/system-documents/software/licences/mpl-2/)).
+
 **Bitte gib Erweiterungen und Korrekturen zurück**, auch wenn du sie nur intern nutzt und die Lizenz dich dazu nicht
 verpflichtet. Davon leben alle Standorte, die cfm einsetzen.
 

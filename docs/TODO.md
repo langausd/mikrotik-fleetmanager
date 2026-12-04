@@ -558,8 +558,11 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [ERLEDIGT.md](ERLEDIGT.md#erledig
       Wie bleiben beide Fassungen gleich (Prüfung in `tools/`, z.B. gleiche Überschriften und Anker)?
     * **Framework:** Meldungen im Log, `$cfmCheck`, `$cfmStatus`, Hilfe der Manager-Befehle, Web-Oberflächen
       (Editor, Monitor, cfm-DNS, WLAN-Schild). *Entschieden 4.12. (Nutzer, DG1.7):* Sprache je Site über zwei
-      Varianten der Dateien aus einem Release-Skript, der Admin installiert eine davon; keine Config-Option. Zu klären
-      beim Bau: Quelle (eine Sprache im Code plus Übersetzungstabelle je Datei, oder Text-Schlüssel), wie
+      Varianten der Dateien aus einem Release-Skript, der Admin installiert eine davon; keine Config-Option. Quelle
+      (*Nutzer 4.12.*): Schlüssel im Code, Texte in einer zentralen Tabelle je Sprache; das Release-Skript setzt die
+      Texte beim Erzeugen ein (auf dem Gerät kein Nachschlagen). Bei Log-Meldungen ist das Kürzel der Schlüssel.
+      Eigene Feature-Module dürfen eine eigene Tabelle mitbringen. Zu klären beim Bau: Platzhalter für Werte in
+      Meldungen, wie
       `upload-seed.sh` und `$cfmMgrFromWork` die Variante wählen (auch ohne Release, direkt aus Git), Prüfung auf
       fehlende Übersetzungen, Web-Oberflächen. Schlüssel und Feldnamen der Site-Daten sind schon englisch; deutsche
       Werte in der Vorlage (z.B. Zonennamen) sind kein Breaking Change (DG1.6), nur Doku.

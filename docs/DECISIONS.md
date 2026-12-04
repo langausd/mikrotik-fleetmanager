@@ -169,6 +169,8 @@ Für das Framework gilt (Nutzer, 2026-12-04):
 * **Meldungen mit festem Kürzel:** Jede Log-Meldung beginnt mit einem festen, maschinenlesbaren Kürzel, das in beiden
   Sprachen gleich ist. Filter, Monitoring und Werkzeuge werten nur das Kürzel aus; der Text dahinter darf jederzeit
   verständlicher werden und wechselt mit der Sprache.
+* **Quelle:** Schlüssel im Code, Texte in einer zentralen Tabelle je Sprache (bei Log-Meldungen ist das Kürzel der
+  Schlüssel); das Release-Skript setzt die Texte ein. Eigene Feature-Module dürfen eine eigene Tabelle mitbringen.
 
 **Begründung:** Ein öffentliches Repo mit nur deutscher Doku erreicht wenige MikroTik-Admins. Den Umbau vor `1.0.0`
 zu erledigen hält ihn aus den Zusagen von DG1.6 heraus: Englische Befehlsnamen oder englische Werte in den Site-Daten

@@ -42,7 +42,7 @@ echo 'var_post_install=/usr/local/sbin/cfm-lease-hook.sh' >> /usr/local/communit
 ```
 
 Die erste Verbindung nimmt den Host-Key des Managers in `/etc/cfm-lease-pve/known_hosts` auf (`accept-new`).
-Ausgabe je Gast: `<vmid>: LEASE ok … ip=…`, `<vmid>: RELEASE v<N>`; Fehler (`ERGEBNIS fehler: …`, z.B. Name schon
+Ausgabe je Gast: `<vmid>: LEASE ok … ip=…`, `<vmid>: RELEASE v<N>`; Fehler (`RESULT error: …`, z.B. Name schon
 vergeben) im Journal (`journalctl -u cfm-lease-pve`), der Timer fragt dann beim nächsten Lauf wieder.
 
 **Grenzen:** Die erste DHCP-Anfrage des neuen Gasts kann noch eine Pool-Adresse bekommen (Release und Apply brauchen

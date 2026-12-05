@@ -94,7 +94,7 @@ class OrmTest(unittest.TestCase):
         self.assertEqual([x for x in ab.abgleich(orm, self.soll, self.ist) if x["art"] == "abweichung"], [])
 
     def test_ist_job_wie_rest(self):
-        """cfm-Ist (DT2.8): dieselben Änderungen wie netbox-import.py --ist über REST, danach nichts mehr"""
+        """cfm-Ist (DT2.8): dieselben Änderungen wie netbox-import.py --live über REST, danach nichts mehr"""
         nb = it.MemNB()
         self.t.importiere(nb)
         self.ist["sw1"]["status"].update({"ros": "7.25.2", "seen": 1795000000})

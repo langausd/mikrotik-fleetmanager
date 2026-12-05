@@ -61,7 +61,7 @@ class ReleaseCheck(unittest.TestCase):
 
     def test_ausgabe_ohne_muster(self):
         # ohne Treffer im Repo: Exit 0, die Werte des Overlays tauchen nicht auf
-        r = subprocess.run([sys.executable, str(HIER / "release-check.py"), "--nur-baum", "--overlay", str(self.ov)],
+        r = subprocess.run([sys.executable, str(HIER / "release-check.py"), "--tree-only", "--overlay", str(self.ov)],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("keine Treffer", r.stdout)
@@ -73,7 +73,7 @@ class ReleaseCheck(unittest.TestCase):
         # das Wort und nicht den Namen des Overlays
         ov = self.tmp / "site-probelauf"
         ov.mkdir()
-        r = subprocess.run([sys.executable, str(HIER / "release-check.py"), "--nur-baum", "--overlay", str(ov)],
+        r = subprocess.run([sys.executable, str(HIER / "release-check.py"), "--tree-only", "--overlay", str(ov)],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("README.md:", r.stdout)
@@ -83,7 +83,7 @@ class ReleaseCheck(unittest.TestCase):
     def test_ohne_overlay(self):
         leer = self.tmp / "site-q"   # Name zu kurz für ein Muster
         leer.mkdir()
-        r = subprocess.run([sys.executable, str(HIER / "release-check.py"), "--nur-baum", "--overlay", str(leer)],
+        r = subprocess.run([sys.executable, str(HIER / "release-check.py"), "--tree-only", "--overlay", str(leer)],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0)
         self.assertIn("0 Muster", r.stdout)

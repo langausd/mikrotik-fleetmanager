@@ -4,7 +4,7 @@
 #   cfm-lease.sh … del name=<n> | list [vlan=<vid>]
 #   -r   per REST (https://<manager>[:port]/rest/execute, Passwort aus CFM_LEASE_PW) statt SSH; -k = SSH-Schlüssel
 #   -c <ca.pem>  CA für das Zertifikat des Managers (REST), -i = Zertifikat nicht prüfen
-# Ausgabe: die Zeilen des Managers (LEASE …, RELEASE …, CNAME …, ERGEBNIS …). Exit-Code 0 bei "ERGEBNIS ok", sonst 1.
+# Ausgabe: die Zeilen des Managers (LEASE …, RELEASE …, CNAME …, RESULT …; vor cfm 0.9.0 ERGEBNIS). Exit-Code 0 bei "RESULT ok", sonst 1.
 set -uo pipefail
 rest=0; key=""; port=""; ca=""; ins=0
 while getopts "rk:p:c:i" o; do case $o in r) rest=1;; k) key=$OPTARG;; p) port=$OPTARG;; c) ca=$OPTARG;; i) ins=1;; *) exit 2;; esac; done
@@ -13,10 +13,10 @@ shift $((OPTIND - 1))
 dest=$1; shift
 args="$*"
 # nur Zeichen, die auch der Manager annimmt (er prüft selbst noch einmal)
-[[ "$args" =~ ^[A-Za-z0-9:._@*,=\ -]+$ ]] || { echo "ERGEBNIS fehler: unzulässige Zeichen in den Argumenten"; exit 2; }
+[[ "$args" =~ ^[A-Za-z0-9:._@*,=\ -]+$ ]] || { echo "RESULT error: unzulässige Zeichen in den Argumenten"; exit 2; }
 cmd=":global cfmLeaseArg \"$args\"; /system script run cfm-lease"
 if [ $rest = 1 ]; then
-  [ -n "${CFM_LEASE_PW:-}" ] || { echo "ERGEBNIS fehler: CFM_LEASE_PW fehlt (Passwort des Users)"; exit 2; }
+  [ -n "${CFM_LEASE_PW:-}" ] || { echo "RESULT error: CFM_LEASE_PW fehlt (Passwort des Users)"; exit 2; }
   user=${dest%@*}; host=${dest#*@}; [ -n "$port" ] && host="$host:$port"
   opt=(-sS --max-time 120 -u "$user:$CFM_LEASE_PW" -H "content-type: application/json")
   [ -n "$ca" ] && opt+=(--cacert "$ca"); [ $ins = 1 ] && opt+=(-k)
@@ -29,4 +29,4 @@ else
 fi
 out=$(printf '%s\n' "$out" | tr -d '\r')
 printf '%s\n' "$out"
-grep -q '^ERGEBNIS ok' <<<"$out"
+grep -Eq "^(RESULT|ERGEBNIS) ok" <<<"$out"

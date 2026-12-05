@@ -513,7 +513,7 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(finde(items, "IP-Adressen", "192.168.10.99", "abweichung", "nicht auf dem Gerät"))
         self.assertTrue(finde(items, "IP-Adressen", "192.168.30.20", "hinweis", "DNS-Name in NetBox printer.internal, cfm drucker"))
         self.assertTrue(finde(items, "IP-Adressen", "192.168.10.251", "hinweis", "Interface rtr1 ether1"))
-        # Adresse nur in NetBox (nicht cfm, nicht Gerät): nur mit --alle
+        # Adresse nur in NetBox (nicht cfm, nicht Gerät): nur mit --all
         self.assertFalse(finde(items, "IP-Adressen", "192.168.20.50"))
         self.assertTrue(finde(self.run_(p, ist=ist, alle=True), "IP-Adressen", "192.168.20.50", "info"))
 
@@ -563,11 +563,27 @@ class MainTest(unittest.TestCase):
                 json.dump(plan_basis(), f)
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                rc = nb.main(["--plan", pf, "--plan-speichern", ziel])
+                rc = nb.main(["--plan", pf, "--save-plan", ziel])
             self.assertEqual(rc, 0)
             self.assertIn("Plan gespeichert", out.getvalue())
             with open(ziel) as f:
                 self.assertEqual(json.load(f), json.loads(json.dumps(plan_basis())))
+
+    def test_alte_optionen_mit_warnung(self):
+        # deutsche Optionen vor cfm 0.9.0 gehen bis 1.0.0, mit Warnung (DG1.7.2)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            out = nb.old_options(["--plan", "p", "--plan-speichern=z.json", "--unsicher", "--ist", "--istx"])
+        self.assertEqual(out, ["--plan", "p", "--save-plan=z.json", "--insecure", "--live", "--istx"])
+        self.assertIn("--plan-speichern heißt jetzt --save-plan", err.getvalue())
+        self.assertEqual(err.getvalue().count("Warnung"), 3)
+        with tempfile.TemporaryDirectory() as d:
+            pf, ziel = os.path.join(d, "plan.json"), os.path.join(d, "neu.json")
+            with open(pf, "w") as f:
+                json.dump(plan_basis(), f)
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(nb.main(["--plan", pf, "--plan-speichern", ziel]), 0)
+            self.assertTrue(os.path.exists(ziel))
 
     def test_main(self):
         with tempfile.TemporaryDirectory() as d:

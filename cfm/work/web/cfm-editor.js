@@ -1,6 +1,6 @@
-// cfm-editor.js a8d5d16f464e - erzeugt von tools/editor/build.py, nicht von Hand ändern
+// cfm-editor.js 1cd44003f4b1 - erzeugt von tools/editor/build.py, nicht von Hand ändern
 (() => {
-const STAND = 'a8d5d16f464e';
+const STAND = '1cd44003f4b1';
 const alt = window.__cfmEd;
 if (alt && alt.stand === STAND) { alt.show(); return; }
 if (alt && alt.drop && !alt.drop()) { alt.show(); return; }
@@ -382,15 +382,22 @@ out = out.slice(0, at) + (m[1] ? '' : '\n') + com + '\n' + out.slice(at);
 }
 return { text: out, changes, pretty };
 }
+const PROP = (() => {
+const t = {%SCN015 md='\u0001' r='\u0002' s='\u0003'%};
+const esc = (x) => x.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const word = t.split('\u0001')[0];
+const cost = t.split('\u0001')[1].split('\u0002')[0];
+return { line: new RegExp('^' + esc(word) + '\\s+(\\S+)\\s+' + esc(cost) + '\\s+(\\S+)'), start: new RegExp('^' + esc(word)) };
+})();
 function proposals(out) {
 const res = [];
 const ls = String(out).split('\n');
 ls.forEach((l, i) => {
-const m = /^Vorschlag\s+(\S+)\s+Kosten\s+(\S+)/.exec(l);
+const m = PROP.line.exec(l);
 if (!m) return;
 for (let j = i + 1; j < Math.min(ls.length, i + 4); j++) {
 if (/^\s*wifi\.rsc: "radios"=/.test(ls[j])) { res.push({ name: m[1], kosten: m[2], line: ls[j].trim() }); break; }
-if (/^Vorschlag/.test(ls[j])) break;
+if (PROP.start.test(ls[j])) break;
 }
 });
 return res;

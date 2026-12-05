@@ -256,7 +256,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(len([x for x in nb._all("ipam/prefixes").values() if x["prefix"] == p]), 1)
 
     def test_ist_felder(self):
-        """--ist (DT2.4): Ist-Felder nur bei Änderung, Plan-Felder bleiben, abweichende Seriennummer nur gemeldet"""
+        """--live (DT2.4): Ist-Felder nur bei Änderung, Plan-Felder bleiben, abweichende Seriennummer nur gemeldet"""
         nb = MemNB()
         self.importiere(nb)
         self.ist["sw1"]["status"].update({"ros": "7.25.2", "seen": 1795000000})
@@ -325,7 +325,7 @@ class ImportTest(unittest.TestCase):
         return d, e3
 
     def test_ueberschreiben(self):
-        """TODO 55: --ueberschreiben ersetzt abweichende Plan-Werte (Probelauf zeigt nur), ohne bleibt alles"""
+        """TODO 55: --overwrite ersetzt abweichende Plan-Werte (Probelauf zeigt nur), ohne bleibt alles"""
         nb = MemNB()
         d, e2 = self._handplan(nb)
         want_role = self.plan["devices"]["sw1"]["role"]
@@ -465,12 +465,12 @@ class ImportTest(unittest.TestCase):
         return s2, p, ip
 
     def test_fremder_prefix_wird_uebersprungen(self):
-        """DT2.6: ohne --vrf-netz bleibt das Netz eines anderen Standorts unberührt (vorher: Rolle an dessen Adresse)"""
+        """DT2.6: ohne --vrf-net bleibt das Netz eines anderen Standorts unberührt (vorher: Rolle an dessen Adresse)"""
         nb = MemNB()
         _, p, ip = self._fremde_site(nb)
         i, out = self.importiere(nb)
         self.assertIn("! Prefix 192.168.250.0/24 gehört zu einer anderen Site", out)
-        self.assertIn("--vrf-netz 192.168.250.0/24", out)
+        self.assertIn("--vrf-net 192.168.250.0/24", out)
         self.assertEqual(nb.obj("ipam/ip-addresses", ip["id"]), {"address": "192.168.250.1/24", "status": "active",
                                                                   "id": ip["id"]})
         self.assertFalse([x for x in nb._all("ipam/ip-addresses").values() if x["address"].startswith("192.168.250.")
@@ -514,7 +514,7 @@ class ImportTest(unittest.TestCase):
 
 class MainTest(unittest.TestCase):
     def test_vrf_nur_mit_netz(self):
-        for args in (["--vrf", "x"], ["--vrf-netz", "192.168.88.0/24"]):
+        for args in (["--vrf", "x"], ["--vrf-net", "192.168.88.0/24"]):
             with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()), \
                     contextlib.redirect_stdout(io.StringIO()):
                 imp.main(["--site", "s1", "--state", HERE, "--netbox", "https://nb", "--token-file", __file__] + args)
@@ -536,7 +536,7 @@ class MainTest(unittest.TestCase):
             pf = os.path.join(d, "plan.json")
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
-                rc = imp.main(["--site", "s1", "--state", d, "--plan-speichern", pf])
+                rc = imp.main(["--site", "s1", "--state", d, "--save-plan", pf])
             self.assertEqual(rc, 0)
             self.assertIn("Plan aus cfm v7: 2 Geräte", out.getvalue())
             self.assertIn("rtr1: kein Ist vom Gerät", out.getvalue())

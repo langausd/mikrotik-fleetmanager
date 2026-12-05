@@ -12,13 +12,21 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cfm_fleet as cf  # noqa: E402
 
 FLEET_A = {"t": 1790000000, "manager": "cm1",
-           "geraete": {"ap1": {"stumm": True, "seit": 1789990000, "ring": 1, "soll": 42, "ist": 41,
-                               "apply": "ok", "ros": "7.25.2", "rosNeu": "7.25.3"},
-                       "cm1": {"stumm": False, "ring": 2, "soll": 42, "ist": 42, "apply": "ok", "ros": "7.25.2",
-                               "lizenz": "ok"}},
-           "meldungen": [{"key": "stumm:ap1", "text": "stumm: kein Status", "seit": 1789990000},
-                         {"key": "bpdu:sw1", "text": "Port ether5 von BPDU-Guard gesperrt – Profil vport", "seit": 1789995000}]}
+           "devices": {"ap1": {"silent": True, "since": 1789990000, "ring": 1, "intended": 42, "live": 41,
+                               "apply": "ok", "ros": "7.25.2", "rosNew": "7.25.3"},
+                       "cm1": {"silent": False, "ring": 2, "intended": 42, "live": 42, "apply": "ok", "ros": "7.25.2",
+                               "license": "ok"}},
+           "messages": [{"key": "silent:ap1", "text": "cfm-NTF013 silent: no status", "since": 1789990000},
+                        {"key": "bpdu:sw1", "text": "Port ether5 von BPDU-Guard gesperrt – Profil vport", "since": 1789995000}]}
 FLEET_B = dict(FLEET_A, t=1780000000, manager="cm2")
+# Manager vor cfm 0.9.0: deutsche Schlüssel (DG1.7.2)
+FLEET_OLD = {"t": 1790000000, "manager": "cm1",
+             "geraete": {"ap1": {"stumm": True, "seit": 1789990000, "ring": 1, "soll": 42, "ist": 41,
+                                 "apply": "ok", "ros": "7.25.2", "rosNeu": "7.25.3"},
+                         "cm1": {"stumm": False, "ring": 2, "soll": 42, "ist": 42, "apply": "ok", "ros": "7.25.2",
+                                 "lizenz": "ok"}},
+             "meldungen": [{"key": "stumm:ap1", "text": "stumm: kein Status", "seit": 1789990000},
+                           {"key": "lizenz:cm1", "text": "Lizenz", "seit": 1789995000}]}
 
 
 class FakeApi:
@@ -61,16 +69,30 @@ class FleetTest(unittest.TestCase):
         rc, out, _ = self.run_()
         self.assertEqual(rc, 0)
         j = json.loads(out)
-        self.assertEqual((j["manager"], j["quelle"], j["anzahl"]), ("cm1", "10.0.0.2", 2))
-        self.assertEqual(j["stand"], "2026-09-21T14:13:20+00:00")
-        self.assertEqual(j["geraete"]["ap1"]["seit"], "2026-09-21T11:26:40+00:00")
-        self.assertNotIn("seit", j["geraete"]["cm1"])
-        self.assertEqual(j["meldungen"][1]["text"], "Port ether5 von BPDU-Guard gesperrt – Profil vport")
+        self.assertEqual((j["manager"], j["source"], j["count"]), ("cm1", "10.0.0.2", 2))
+        self.assertEqual(j["updated"], "2026-09-21T14:13:20+00:00")
+        self.assertEqual(j["devices"]["ap1"]["since"], "2026-09-21T11:26:40+00:00")
+        self.assertNotIn("since", j["devices"]["cm1"])
+        self.assertEqual(j["messages"][1]["text"], "Port ether5 von BPDU-Guard gesperrt – Profil vport")
+
+    def test_alter_manager_englische_ausgabe(self):
+        FakeApi.files = {"10.0.0.2": json.dumps(FLEET_OLD)}
+        rc, out, _ = self.run_("10.0.0.2")
+        j = json.loads(out)
+        self.assertEqual(rc, 0)
+        self.assertEqual(j["count"], 2)
+        self.assertEqual(j["devices"]["ap1"], {"silent": True, "since": "2026-09-21T11:26:40+00:00", "ring": 1,
+                                               "intended": 42, "live": 41, "apply": "ok", "ros": "7.25.2",
+                                               "rosNew": "7.25.3"})
+        self.assertEqual(j["devices"]["cm1"]["license"], "ok")
+        self.assertEqual([m["key"] for m in j["messages"]], ["silent:ap1", "license:cm1"])
+        self.assertEqual(j["messages"][0]["since"], "2026-09-21T11:26:40+00:00")
+        self.assertNotIn("seit", j["messages"][0])
 
     def test_primary_aus(self):
         FakeApi.files = {"10.0.0.3": json.dumps(FLEET_B)}
         rc, out, _ = self.run_("10.0.0.2,10.0.0.3")
-        self.assertEqual(json.loads(out)["quelle"], "10.0.0.3")
+        self.assertEqual(json.loads(out)["source"], "10.0.0.3")
 
     def test_keiner(self):
         FakeApi.files = {"10.0.0.2": None}

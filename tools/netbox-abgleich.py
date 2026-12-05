@@ -10,16 +10,16 @@ Prefixe, IP-Adressen (MGMT, Gateways, feste Leases, WireGuard, alle Adressen auf
 Quellen:
   Soll  state/netbox.json und state/<gerät>/netbox.json, geschrieben von $cfmNetbox auf dem Manager
   Ist   state/<gerät>/status.dat (Seriennummer, Modell, Nachbarn, Ethernet-Ports) und state/<gerät>/export.rsc
-  Plan  NetBox per REST-API (ab 3.7), oder eine zuvor mit --plan-speichern abgelegte Datei
+  Plan  NetBox per REST-API (ab 3.7), oder eine zuvor mit --save-plan abgelegte Datei
 
 Aufruf (aus dem Wurzelverzeichnis des Repos):
   tools/netbox-abgleich.py --netbox https://netbox.example --site <slug> --manager admin@192.168.10.2
   tools/netbox-abgleich.py --netbox … --site … --state <verz>     # state/ liegt schon lokal (Kopie vom Manager)
   tools/netbox-abgleich.py --plan plan.json --state <verz>        # ohne NetBox (Tests, offline)
 Optionen: --token-file <datei> (sonst $NETBOX_TOKEN), --vlan-group <slug> (VLANs einer Gruppe statt der Site),
-  --lesend [--key <datei>] (als User cfm-netbox: nur Lesen, global.rsc netbox; so ruft es das Custom Script auf),
+  --read-only [--key <datei>] (als User cfm-netbox: nur Lesen, global.rsc netbox; so ruft es das Custom Script auf),
   --ver <N> ($cfmNetbox ver=, 0 = work/; Standard: letztes Release), --port, --base (wie upload-seed.sh),
-  --plan-speichern <datei>, --json (Befunde als JSON), --alle (auch Infos: z.B. Adressen nur in NetBox).
+  --save-plan <datei>, --json (Befunde als JSON), --all (auch Infos: z.B. Adressen nur in NetBox).
 Exit-Code: 0 = keine Abweichung, 1 = Abweichungen, 2 = Fehler.
 
 NetBox-Felder (Custom Fields, Admin-Guide 8.x):
@@ -861,26 +861,46 @@ def bericht(items, kopf):
     return "\n".join(out) + "\n"
 
 
+# Optionen bis cfm 0.9.0 (deutsch, DG1.7.2) -> englisch; gehen bis 1.0.0 mit Warnung
+OLD_OPTS = {"--unsicher": "--insecure", "--lesend": "--read-only", "--plan-speichern": "--save-plan", "--alle": "--all",
+            "--schreiben": "--write", "--typ-yaml": "--type-yaml", "--vrf-netz": "--vrf-net", "--ist": "--live",
+            "--plan-uebernehmen": "--adopt-plan", "--ueberschreiben": "--overwrite", "--diff-datei": "--diff-file"}
+
+
+def old_options(argv):
+    """Deutsche Optionen (vor 0.9.0) in die englischen umsetzen, je eine Warnung nach stderr."""
+    argv = list(sys.argv[1:] if argv is None else argv)
+    out = []
+    for x in argv:
+        k, eq, v = x.partition("=")
+        if k in OLD_OPTS:
+            print("Warnung: %s heißt jetzt %s (die alte Schreibweise geht bis cfm 1.0.0)" % (k, OLD_OPTS[k]), file=sys.stderr)
+            x = OLD_OPTS[k] + eq + v
+        out.append(x)
+    return out
+
+
 def main(argv=None):
+    argv = old_options(argv)
     ap = argparse.ArgumentParser(description="NetBox-Planung mit cfm abgleichen (TODO 55)")
     ap.add_argument("--netbox", help="URL der NetBox")
     ap.add_argument("--token-file")
     ap.add_argument("--site", help="Slug der NetBox-Site")
     ap.add_argument("--vlan-group")
     ap.add_argument("--ca", help="CA-Zertifikat (PEM) für eine NetBox mit eigenem Zertifikat")
-    ap.add_argument("--unsicher", action="store_true", help="Zertifikat der NetBox nicht prüfen")
+    ap.add_argument("--insecure", dest="unsicher", action="store_true", help="Zertifikat der NetBox nicht prüfen")
     ap.add_argument("--plan", help="NetBox-Plan aus Datei statt per API")
-    ap.add_argument("--plan-speichern")
+    ap.add_argument("--save-plan", dest="plan_speichern", metavar="DATEI")
     ap.add_argument("--state", help="lokale Kopie von state/ (statt --manager)")
     ap.add_argument("--manager", help="user@host des Primary-Managers")
     ap.add_argument("--port", type=int, default=22)
-    ap.add_argument("--lesend", action="store_true", help="als User cfm-netbox (nur Lesen, global.rsc netbox)")
+    ap.add_argument("--read-only", dest="lesend", action="store_true", help="als User cfm-netbox (nur Lesen, global.rsc netbox)")
     ap.add_argument("--key", help="SSH-Schlüssel (z.B. für cfm-netbox)")
-    ap.add_argument("--known-hosts", help="known_hosts-Datei für --lesend (neue Hosts werden aufgenommen)")
+    ap.add_argument("--known-hosts", help="known_hosts-Datei für --read-only (neue Hosts werden aufgenommen)")
     ap.add_argument("--base", default="cfm")
     ap.add_argument("--ver", type=int)
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--alle", action="store_true")
+    ap.add_argument("--all", dest="alle", action="store_true")
     a = ap.parse_args(argv)
     tmp = None
     try:
@@ -911,7 +931,7 @@ def main(argv=None):
             tmp = tempfile.mkdtemp(prefix="cfm-nb-")
             if a.lesend:
                 if a.ver is not None:
-                    ap.error("--ver geht nicht mit --lesend (cfm-netbox-run wertet das letzte Release aus)")
+                    ap.error("--ver geht nicht mit --read-only (cfm-netbox-run wertet das letzte Release aus)")
                 fetch_state_lesend(a.manager, a.port, tmp, a.key, a.known_hosts)
             else:
                 fetch_state(a.manager, a.port, a.base, a.ver, tmp, a.key)

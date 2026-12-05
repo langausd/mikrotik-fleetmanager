@@ -53,7 +53,7 @@ sudo -u netbox ssh -i /opt/cfm/cfm-netbox.key -o UserKnownHostsFile=/opt/cfm/kno
   -o StrictHostKeyChecking=accept-new cfm-netbox@<manager> '/system script run cfm-netbox-run'
 # -> CFMNB=<Anzahl Geräte>, danach die Dateien (##CFMF …)
 sudo -u netbox python3 /opt/cfm/netbox-abgleich.py --netbox … --site <slug> --token-file … \
-  --manager cfm-netbox@<manager> --lesend --key /opt/cfm/cfm-netbox.key    # optional, mit API-Token
+  --manager cfm-netbox@<manager> --read-only --key /opt/cfm/cfm-netbox.key    # optional, mit API-Token
 ```
 
 **4. Skript in NetBox laden:** `cfm_abgleich.py` aus diesem Verzeichnis.
@@ -65,7 +65,7 @@ Ein anderer Ort für die Einstellungen geht über die Umgebungsvariable `CFM_NET
 
 ## Ist-Felder als Job: „cfm-Ist“ (DT2.8)
 
-Dieselbe Datei bringt ein zweites Skript mit: *cfm-Ist* hält die Ist-Felder aktuell wie `netbox-import.py --ist`
+Dieselbe Datei bringt ein zweites Skript mit: *cfm-Ist* hält die Ist-Felder aktuell wie `netbox-import.py --live`
 (`cfm_ist_ros`, `cfm_ist_seen` am Gerät, `cfm_ist_nachbar` am Interface, eine leere Seriennummer), aber über das ORM –
 ohne API-Token. Soll und Ist holt es wie der Abgleich als `cfm-netbox`. Den Plan (Ports, Kabel, Adressen …) ändert
 es nie; eine abweichende Seriennummer steht nur im Log. Fehlen die Custom Fields, legt es sie an.
@@ -73,7 +73,7 @@ es nie; eine abweichende Seriennummer steht nur im Log. Fehlen die Custom Fields
 * Einmal ausführen: *Anpassen → Skripte → cfm-Ist*, Site wählen; „Commit“ aus = Probelauf.
 * Regelmäßig: beim Ausführen *Schedule at* und *Recurs every* (Minuten, z.B. 60) setzen – NetBox legt dann einen
   wiederkehrenden Job an (*Jobs*, ab NetBox 3.5). Je Site ein Job.
-* Neue Geräte, Ports oder Adressen legt es nicht an – dafür `netbox-import.py --ist --plan-uebernehmen` (Admin-Guide 8.21).
+* Neue Geräte, Ports oder Adressen legt es nicht an – dafür `netbox-import.py --live --adopt-plan` (Admin-Guide 8.21).
 
 ## Fehler
 
@@ -86,4 +86,4 @@ es nie; eine abweichende Seriennummer steht nur im Log. Fehlen die Custom Fields
 
 Tests: `tools/netbox/cfm_abgleich-test.py`. Sie prüfen, dass die Abbildung der NetBox-Objekte denselben Plan
 ergibt wie der REST-Weg. Im Labor: `e2e.sh` Schritt 14o (User, Skript, Ausgabe der Dateien gleich SFTP, Abgleich mit
-`--lesend`).
+`--read-only`).

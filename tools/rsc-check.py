@@ -9,7 +9,7 @@ Aufruf:
   tools/rsc-check.py              alle von Git verwalteten .rsc-Dateien und cfm/work/
   tools/rsc-check.py <pfad> …     Dateien oder Verzeichnisse, z.B. site/
   tools/rsc-check.py --staged     gestagte Dateien, Stand im Index (Pre-Commit-Hook)
-  tools/rsc-check.py --regeln     Regeln auflisten
+  tools/rsc-check.py --rules      Regeln auflisten
 
 Ausnahme für eine Zeile: Kommentar in der Zeile darüber oder am Zeilenende (;#)
   # rsc-check: erlaubt <regel>[,<regel>]
@@ -404,7 +404,7 @@ def main(argv=None):
                                  epilog="Ausnahme: # rsc-check: erlaubt <regel> in der Zeile darüber.")
     ap.add_argument("pfade", nargs="*", help="Dateien oder Verzeichnisse (Standard: alle Git-Dateien)")
     ap.add_argument("--staged", action="store_true", help="gestagte Dateien prüfen (Pre-Commit-Hook)")
-    ap.add_argument("--regeln", action="store_true", help="Regeln auflisten")
+    ap.add_argument("--rules", "--regeln", dest="regeln", action="store_true", help="Regeln auflisten")
     a = ap.parse_args(argv)
     if a.regeln:
         for rule, text in REGELN.items():

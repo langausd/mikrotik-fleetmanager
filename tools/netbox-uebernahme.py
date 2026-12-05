@@ -2,7 +2,7 @@
 """netbox-uebernahme – Plan aus NetBox als Vorschlag für die Site-Daten (TODO 55, DT2.5).
 
 Gegenrichtung zu netbox-import.py: Was in NetBox geplant ist, wird als unified diff gegen ein Site-Overlay gezeigt
-(oder mit --schreiben dort eingetragen). NetBox selbst schreibt nie in cfm (DT2.2) – das Tool läuft beim Admin, und
+(oder mit --write dort eingetragen). NetBox selbst schreibt nie in cfm (DT2.2) – das Tool läuft beim Admin, und
 übernommen wird erst mit upload-seed.sh --site (bzw. dem cfm-Editor) und einem Release.
 
   hosts/<gerät>.rsc  "ports" aus dem Custom Field cfm_port der Interfaces, "portDefault" aus cfm_port_default,
@@ -23,9 +23,9 @@ neue Einträge kommen ans Ende des jeweiligen Blocks. Lässt sich ein Block nich
 
 Aufruf (aus dem Wurzelverzeichnis des Repos):
   tools/netbox-uebernahme.py --overlay site-a --netbox https://netbox.example --token-file <ro-token> --site <slug>
-  tools/netbox-uebernahme.py --overlay site-a --plan plan.json         # Plan aus netbox-abgleich.py --plan-speichern
-  … --diff-datei vorschlag.diff    Diff zusätzlich als Datei (anwenden: patch -p1 -d site-a < vorschlag.diff)
-  … --schreiben                    die Dateien im Overlay ändern
+  tools/netbox-uebernahme.py --overlay site-a --plan plan.json         # Plan aus netbox-abgleich.py --save-plan
+  … --diff-file vorschlag.diff    Diff zusätzlich als Datei (anwenden: patch -p1 -d site-a < vorschlag.diff)
+  … --write                    die Dateien im Overlay ändern
 Exit-Code: 0 = keine Änderung, 1 = Vorschlag vorhanden, 2 = Fehler.
 """
 import argparse
@@ -694,17 +694,18 @@ def unified(files):
 
 
 def main(argv=None):
+    argv = ab.old_options(argv)
     ap = argparse.ArgumentParser(description="Plan aus NetBox als Vorschlag für die Site-Daten (TODO 55, DT2.5)")
     ap.add_argument("--overlay", required=True, help="Site-Overlay (Verzeichnis mit hosts/, leases.rsc, vlans.rsc)")
-    ap.add_argument("--plan", help="NetBox-Plan aus Datei (netbox-abgleich.py --plan-speichern; ohne Leases)")
+    ap.add_argument("--plan", help="NetBox-Plan aus Datei (netbox-abgleich.py --save-plan; ohne Leases)")
     ap.add_argument("--netbox")
     ap.add_argument("--site")
     ap.add_argument("--token-file")
     ap.add_argument("--ca")
-    ap.add_argument("--unsicher", action="store_true")
+    ap.add_argument("--insecure", dest="unsicher", action="store_true")
     ap.add_argument("--vlan-group")
-    ap.add_argument("--diff-datei")
-    ap.add_argument("--schreiben", action="store_true", help="Dateien im Overlay ändern")
+    ap.add_argument("--diff-file", dest="diff_datei", metavar="DATEI")
+    ap.add_argument("--write", dest="schreiben", action="store_true", help="Dateien im Overlay ändern")
     a = ap.parse_args(argv)
     try:
         if not os.path.isdir(a.overlay):
@@ -745,7 +746,7 @@ def main(argv=None):
                 f.write(neu)
         print("%d Dateien im Overlay geändert - prüfen (git diff), dann upload-seed.sh --site und Release" % len(files))
     elif files:
-        print("%d Dateien mit Vorschlag%s - mit --schreiben ins Overlay übernehmen" % (
+        print("%d Dateien mit Vorschlag%s - mit --write ins Overlay übernehmen" % (
             len(files), " (auch in %s)" % a.diff_datei if a.diff_datei else ""))
     else:
         print("Keine Änderung: Das Overlay entspricht dem Plan in NetBox.")

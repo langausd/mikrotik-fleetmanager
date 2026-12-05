@@ -1,3 +1,3 @@
 # Texte des Feature-Moduls lib/router.dns.rsc (DG1.7.2, tools/i18n.py): ID<TAB>Flags<TAB>Text, IDs mit X
-XDN001	-	# cfm (Rolle router, DN3.2): DNS-Selbstbedienung - Anfragen aus dem Log freischalten, Ablauf aufraeumen. Jeder Apply schreibt es neu\n
-XDN002	L	dauerhafte Freischaltungen aus der DNS-Selbstbedienung (dnsui:perm) nach dns.rsc allow uebernehmen:{pm}
+XDN001	-	# cfm (Rolle router, DN3.2): DNS-Selbstbedienung - Anfragen aus dem Log freischalten, Ablauf aufräumen. Jeder Apply schreibt es neu\n
+XDN002	L	dauerhafte Freischaltungen aus der DNS-Selbstbedienung (dnsui:perm) nach dns.rsc allow übernehmen:{pm}

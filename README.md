@@ -102,7 +102,7 @@ tick, `mgrTick`, default 10 min).
 | `tools/wifi-sign.py` | Wi-Fi sign as A4 PDF with QR code, SSID and passphrase |
 | `tools/wlan-btm.py` | evaluate a Wi-Fi capture: does a client report 802.11v/k/r, does it get transition requests (DW2.5) |
 | `tools/netbox-abgleich.py` | reconcile the plan in NetBox with cfm (target) and the devices (actual) (DT2.3) |
-| `tools/netbox-import.py` | one-time initial import cfm → NetBox (DT2.3), update actual-state fields (`--ist`, DT2.4) |
+| `tools/netbox-import.py` | one-time initial import cfm → NetBox (DT2.3), update actual-state fields (`--live`, DT2.4) |
 | `tools/netbox-uebernahme.py` | plan from NetBox as a proposal (diff) for the site data (DT2.5) |
 | `tools/netbox/` | NetBox custom scripts "cfm-Abgleich" and "cfm-Ist" (from within NetBox, DT2.3, DT2.8) |
 | `tools/cfm-lease.sh` | add a fixed lease from outside (SSH or REST, DN1.3) |
@@ -188,7 +188,7 @@ Roles can be combined (`"switch,manager"`, `"router,manager"`, `"switch,capsman"
 | Update RouterOS | `$cfmUpgrade ver=7.25 ring=0` (immediately) or `host=sw1 at="2026-10-01 02:00"` (one-time maintenance window). The manager downloads all packages first and checks the space on the devices; an older target version = downgrade. Probe: `check=yes`, overview: `$cfmUpgrade`, withdraw: `cancel=yes`. Devices with 16 MB flash: `via=internet` or `via=mirror mirror=<IP>` (built-in update, mirror `tools/upgrade-mirror.py`) |
 | Renew device keys | `$cfmRekey host=sw1` or `all=yes` |
 | Shrink the archive | automatically after every release (`archiveKeep`), by hand `$cfmArchivePrune keep=5` |
-| Check cabling, network plan | `$cfmLinks` (freeze the target: `accept=yes`; Graphviz/CSV: `export=yes`) → `cfm/state/netzplan.md` |
+| Check cabling, network plan | `$cfmLinks` (freeze the target: `accept=yes`; Graphviz/CSV: `export=yes`) → `cfm/state/topology.md` |
 | Second passphrase with its own VLAN (PPSK) | `wifi.rsc` → `ppsk`, release, then `$cfmSecret key=ppsk.<ssid>.<name> value=…` |
 | Wi-Fi channels of the APs | `$cfmChannels` (live from the CAPsMAN, marked with `*`; also the CAPsMAN's own radios; warning on the same channel at one switch) |
 | Find a device (MAC, IP, name, port, AP/SSID) | `$cfmFind <text>`, filters `host=` `port=` `ap=` `ssid=` `vlan=` `signal=-75`; in the browser: cfm monitor in the manager's WebFig, tab search (admin guide 8.11) |
@@ -199,7 +199,7 @@ Roles can be combined (`"switch,manager"`, `"router,manager"`, `"switch,capsman"
 | Reconcile the plan in NetBox | `tools/netbox-abgleich.py --netbox … --site … --manager …` or custom script "cfm-Abgleich" in NetBox (admin guide 8.21) |
 | Fixed lease from outside (container, VM) | `$cfmLease add name=<n> vlan=<vid>` on the manager, from outside `tools/cfm-lease.sh` or from Proxmox `tools/pve/` (admin guide 8.22) |
 | Reprovision all APs (e.g. after MLO on/off) | on the CAPsMAN `/system/script/run cfm-reprov-alle` (~3 s interruption per AP, one after the other; DW4.3.1) |
-| Channel plan by scan | `$cfmWifiScan` (the CAPsMAN scans over each AP and its own radios in turn, pin proposal for 2.4 GHz by a cost model, admin guide 8.7, for 5/6 GHz channel and width per AP as plan "breit" (wide) and "robust", DW3.9; Zigbee, Thread, Milight and Bluetooth from `wifi.rsc` → `others` count too, DW3.5); `host=<ap>` measures only one AP again |
+| Channel plan by scan | `$cfmWifiScan` (the CAPsMAN scans over each AP and its own radios in turn, pin proposal for 2.4 GHz by a cost model, admin guide 8.7, for 5/6 GHz channel and width per AP as plans "wide" and "robust", DW3.9; Zigbee, Thread, Milight and Bluetooth from `wifi.rsc` → `others` count too, DW3.5); `host=<ap>` measures only one AP again |
 
 ## Automatic onboarding (push into the factory config)
 

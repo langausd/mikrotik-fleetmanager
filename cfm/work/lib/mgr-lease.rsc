@@ -12,8 +12,9 @@
 #   $cfmLeaseRun "<befehl> k=v …"           für das Skript cfm-lease (global.rsc lease): Argumente als Text aus
 #                                           $cfmLeaseArg (SSH oder REST /execute), nichts davon wird ausgeführt
 #   $cfmCheckLease                          Prüfung von global.rsc lease (aus $cfmCheck)
-# Ausgabe für Werkzeuge: je eine Zeile "LEASE <ok|vorhanden|entfernt> vlan=… name=… mac=… ip=…",
-# "RELEASE v<N>" bzw. "RELEASE nein (<Grund>)", "CNAME …" und am Ende "ERGEBNIS ok" oder "ERGEBNIS fehler: …".
+# Ausgabe für Werkzeuge: je eine Zeile "LEASE <ok|exists|removed> vlan=… name=… mac=… ip=…",
+# "RELEASE v<N>" bzw. "RELEASE no (<Grund>)", "CNAME …" und am Ende "RESULT ok" oder "RESULT error: …".
+# Schlüsselwörter fest englisch, Gründe in der Sprache des Builds (bis 0.9.0 ERGEBNIS/fehler/vorhanden/entfernt/nein).
 # leases.rsc wird als Text bearbeitet (Kommentare und Reihenfolge bleiben): Eintrag im Block des VLANs als neue
 # letzte Zeile, ohne passenden Block als Zeile ":set ($cfmLeases->…)" am Ende. Das Ergebnis wird vor dem Schreiben
 # geladen und geprüft.
@@ -137,18 +138,18 @@
   :return $d
 }
 
-# Release nach einer Änderung an leases.rsc; Rückgabe "v<N>" oder "nein (<Grund>)"
+# Release nach einer Änderung an leases.rsc; Rückgabe "v<N>" oder "no (<Grund>)"
 :global cfmLeaseRelease do={
   :global cfmLeaseWorkDiff; :global cfmRelease; :global cfmRings
-  :if ($1 = "no") do={ :return {%LEA003%} }
+  :if ($1 = "no") do={ :return ("no (" . {%LEA003%} . ")") }
   :local d [$cfmLeaseWorkDiff]
-  :if ([:len $d] > 0) do={ :return ({%LEA004 d=$d%}) }
+  :if ([:len $d] > 0) do={ :return ("no (" . {%LEA004 d=$d%} . ")") }
   # Ringe auf demselben Stand: an alle (die Lease ist die einzige Änderung), sonst nur Ring 0
   :local rg [$cfmRings]
   :local all "no"
   :if ([:tostr ($rg->"r0")] = [:tostr ($rg->"latest")] and [:tostr ($rg->"r1")] = [:tostr ($rg->"latest")] and [:tostr ($rg->"r2")] = [:tostr ($rg->"latest")]) do={ :set all "yes" }
   :local v ""
-  :onerror e in={ :set v [$cfmRelease msg=$2 all=$all] } do={ :return ("nein (" . $e . ")") }
+  :onerror e in={ :set v [$cfmRelease msg=$2 all=$all] } do={ :return ("no (" . $e . ")") }
   :if ($all = "yes") do={ :return ("v" . $v) }
   :return ({%LEA005 v=$v%})
 }
@@ -157,17 +158,17 @@
   :global cfmMB; :global cfmIsPrimary; :global cfmLoadData; :global cfmVlans; :global cfmG; :global cfmNet
   :global cfmMacUp; :global cfmInvLoad; :global cfmRead; :global cfmWrite; :global cfmCheck; :global cfmLower
   :global cfmLeaseTxt; :global cfmLeaseEval; :global cfmLeaseIns; :global cfmLeaseCut; :global cfmLeaseRelease
-  :local fail do={ :put ("ERGEBNIS fehler: " . $1); :return false }
+  :local fail do={ :put ("RESULT error: " . $1); :return false }
   :local cmd [:tostr $1]
-  :if ($cmd != "add" and $cmd != "del" and $cmd != "list") do={ :return [$fail "Befehl add, del oder list"] }
-  :if (![$cfmIsPrimary]) do={ :return [$fail "nicht Primary: Leases nur am Primary-Manager"] }
+  :if ($cmd != "add" and $cmd != "del" and $cmd != "list") do={ :return [$fail ({%LEA019%})] }
+  :if (![$cfmIsPrimary]) do={ :return [$fail ({%LEA020%})] }
   :local b [$cfmMB]
   :local fn ($b . "/work/leases.rsc")
   :local c [$cfmRead $fn]
-  :if ([:len $c] = 0) do={ :return [$fail "work/leases.rsc fehlt"] }
+  :if ([:len $c] = 0) do={ :return [$fail ({%LEA021%})] }
   :local cur [$cfmLeaseEval $c]
   :if ([:typeof $cur] != "array") do={ :return [$fail ("work/leases.rsc " . $cur)] }
-  :onerror e in={ $cfmLoadData ver=0 } do={ :return [$fail ("Daten in work/ nicht ladbar: " . $e)] }
+  :onerror e in={ $cfmLoadData ver=0 } do={ :return [$fail ({%LEA022 e=$e%})] }
   :local nm [:tostr $name]
 
   :if ($cmd = "list") do={
@@ -177,56 +178,56 @@
         :foreach n,d in=$ls do={ :put ("LEASE vlan=" . $vid . " name=" . $n . " mac=" . ($d->"mac") . " ip=" . (($nn->"addr") + [:tonum ($d->"ip")])) }
       }
     }
-    :put "ERGEBNIS ok"
+    :put "RESULT ok"
     :return true
   }
 
-  :if (!($nm ~ "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\$") or [:len $nm] > 63) do={ :return [$fail ("name: Buchstaben, Ziffern und \"-\" (DNS-Label, bis 63 Zeichen)")] }
+  :if (!($nm ~ "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\$") or [:len $nm] > 63) do={ :return [$fail ({%LEA023%})] }
   # wo steht der Name schon?
   :local hasV ""
   :foreach vid,ls in=$cur do={ :if ([:typeof ($ls->$nm)] = "array") do={ :set hasV $vid } }
 
   :if ($cmd = "del") do={
-    :if ([:len $hasV] = 0) do={ :return [$fail ("Lease " . $nm . " gibt es nicht")] }
+    :if ([:len $hasV] = 0) do={ :return [$fail ({%LEA024 n=$nm%})] }
     :if ([:len [:tostr $mac]] > 0) do={
       # $cfmMacUp mit leerem Text liefe rückwärts (:for … to=-1)
       :local lm [:tostr ($cur->$hasV->$nm->"mac")]
-      :if ([:len $lm] = 0 or [$cfmMacUp $lm] != [$cfmMacUp [:tostr $mac]]) do={ :return [$fail ("Lease " . $nm . " hat eine andere MAC - nicht entfernt")] }
+      :if ([:len $lm] = 0 or [$cfmMacUp $lm] != [$cfmMacUp [:tostr $mac]]) do={ :return [$fail ({%LEA025 n=$nm%})] }
     }
     :local nc [$cfmLeaseCut $c vid=$hasV name=$nm]
-    :if ([:len $nc] = 0) do={ :return [$fail ("Lease " . $nm . " steht nicht als eigene Zeile in leases.rsc - bitte im Editor löschen")] }
+    :if ([:len $nc] = 0) do={ :return [$fail ({%LEA026 n=$nm%})] }
     :local chk [$cfmLeaseEval $nc]
-    :if ([:typeof $chk] != "array" or [:typeof ($chk->$hasV->$nm)] != "nothing") do={ :return [$fail "Entfernen ergäbe kein gültiges leases.rsc - nichts geändert"] }
+    :if ([:typeof $chk] != "array" or [:typeof ($chk->$hasV->$nm)] != "nothing") do={ :return [$fail ({%LEA027%})] }
     $cfmWrite $fn $nc
-    :put ("LEASE entfernt vlan=" . $hasV . " name=" . $nm)
-    :put ("RELEASE " . [$cfmLeaseRelease [:tostr $release] ("lease: " . $nm . " entfernt")])
-    :put "ERGEBNIS ok"
+    :put ("LEASE removed vlan=" . $hasV . " name=" . $nm)
+    :put ("RELEASE " . [$cfmLeaseRelease [:tostr $release] ({%LEA028 n=$nm%})])
+    :put "RESULT ok"
     :return true
   }
 
   # --- add ---
   :local vid [:tostr $vlan]
   :local v ($cfmVlans->$vid)
-  :if ([:typeof $v] != "array") do={ :return [$fail ("vlan " . $vid . " fehlt in vlans.rsc")] }
+  :if ([:typeof $v] != "array") do={ :return [$fail ({%LEA029 v=$vid%})] }
   :local dh [:tostr ($v->"dhcp")]
-  :if ([:len $dh] = 0 or $dh = "no" or [:tostr ($v->"onboard")] = "yes") do={ :return [$fail ("VLAN " . $vid . " ohne DHCP der Router - die Lease wirkte nicht")] }
+  :if ([:len $dh] = 0 or $dh = "no" or [:tostr ($v->"onboard")] = "yes") do={ :return [$fail ({%LEA030 v=$vid%})] }
   # $cfmMacUp mit leerem Text liefe rückwärts (:for … to=-1)
   :local mc ""
   :if ([:len [:tostr $mac]] > 0) do={ :set mc [$cfmMacUp [:tostr $mac]] }
-  :if ([:len $mc] > 0 and !($mc ~ "^([0-9A-F][0-9A-F]:){5}[0-9A-F][0-9A-F]\$")) do={ :return [$fail "mac ungültig (AA:BB:CC:DD:EE:FF)"] }
+  :if ([:len $mc] > 0 and !($mc ~ "^([0-9A-F][0-9A-F]:){5}[0-9A-F][0-9A-F]\$")) do={ :return [$fail ({%LEA031%})] }
   :local nn [$cfmNet $vid]
   # schon da?
   :if ([:len $hasV] > 0) do={
     :local o ($cur->$hasV->$nm)
     :if ($hasV = $vid and ([:len $mc] = 0 or [$cfmMacUp ($o->"mac")] = $mc) and ([:len [:tostr $ip]] = 0 or [:tonum $ip] = [:tonum ($o->"ip")])) do={
-      :put ("LEASE vorhanden vlan=" . $vid . " name=" . $nm . " mac=" . ($o->"mac") . " ip=" . (($nn->"addr") + [:tonum ($o->"ip")]))
-      :put "RELEASE nein (unverändert)"
-      :put "ERGEBNIS ok"
+      :put ("LEASE exists vlan=" . $vid . " name=" . $nm . " mac=" . ($o->"mac") . " ip=" . (($nn->"addr") + [:tonum ($o->"ip")]))
+      :put ("RELEASE no (" . {%LEA032%} . ")")
+      :put "RESULT ok"
       :return true
     }
-    :return [$fail ("Name " . $nm . " schon vergeben (VLAN " . $hasV . ", MAC " . ($o->"mac") . ")")]
+    :return [$fail ({%LEA033 n=$nm v=$hasV m=($o->"mac")%})]
   }
-  :foreach hn,hd in=[$cfmInvLoad] do={ :if ([$cfmLower $hn] = [$cfmLower $nm]) do={ :return [$fail ("Name " . $nm . " ist ein Gerät (gleicher DNS-Name)")] } }
+  :foreach hn,hd in=[$cfmInvLoad] do={ :if ([$cfmLower $hn] = [$cfmLower $nm]) do={ :return [$fail ({%LEA034 n=$nm%})] } }
   # MAC und Adressen der Leases
   :local usedM ({}); :local usedIp ({})
   :foreach lv,ls in=$cur do={
@@ -235,7 +236,7 @@
       :if ($lv = $vid) do={ :set ($usedIp->[:tostr [:tonum ($d->"ip")]]) $n }
     }
   }
-  :if ([:len $mc] > 0 and [:typeof ($usedM->$mc)] != "nothing") do={ :return [$fail ("MAC " . $mc . " schon bei " . ($usedM->$mc))] }
+  :if ([:len $mc] > 0 and [:typeof ($usedM->$mc)] != "nothing") do={ :return [$fail ({%LEA035 m=$mc o=($usedM->$mc)%})] }
   :if ([:len $mc] = 0) do={
     :local tries 0
     :while ([:len $mc] = 0 and $tries < 20) do={
@@ -271,9 +272,9 @@
   :local h 0
   :if ([:len [:tostr $ip]] > 0) do={
     :set h [:tonum $ip]
-    :if ([:typeof $h] != "num" or $h < 1 or $h > $hmax) do={ :return [$fail ("ip = Host-Anteil 1-" . $hmax)] }
-    :if ($h = $gwh or $h = $dgw) do={ :return [$fail "ip ist die Adresse des Gateways"] }
-    :if ([:typeof ($usedIp->[:tostr $h])] != "nothing") do={ :return [$fail ("ip ." . $h . " schon bei " . ($usedIp->[:tostr $h]))] }
+    :if ([:typeof $h] != "num" or $h < 1 or $h > $hmax) do={ :return [$fail ({%LEA036 x=$hmax%})] }
+    :if ($h = $gwh or $h = $dgw) do={ :return [$fail ({%LEA037%})] }
+    :if ([:typeof ($usedIp->[:tostr $h])] != "nothing") do={ :return [$fail ({%LEA038 h=$h o=($usedIp->[:tostr $h])%})] }
     :if ([$inPool $h $pool]) do={ :put ({%LEA006 h=$h dh=$dh%}) }
   } else={
     :local top $hmax
@@ -286,12 +287,12 @@
         :if ($h = 0 and $i != $gwh and $i != $dgw and [:typeof ($usedIp->[:tostr $i])] = "nothing" and ![$inPool $i $pool]) do={ :set h $i }
       }
     }
-    :if ($h = 0) do={ :return [$fail ("keine freie Adresse außerhalb des Pools in VLAN " . $vid)] }
+    :if ($h = 0) do={ :return [$fail ({%LEA039 v=$vid%})] }
   }
   # Freigaben (Listen aus global.rsc allow, Prüfung macht $cfmCheck)
   :local al ({})
   :foreach a in=[:toarray [:tostr $allow]] do={
-    :if (!([:tostr $a] ~ "^[*A-Za-z0-9._@-]+\$")) do={ :return [$fail ("allow " . $a . ": nur Buchstaben, Ziffern, * . _ @ -")] }
+    :if (!([:tostr $a] ~ "^[*A-Za-z0-9._@-]+\$")) do={ :return [$fail ({%LEA040 a=$a%})] }
     :set ($al->[:len $al]) [:tostr $a]
   }
   :local wf ""
@@ -299,8 +300,8 @@
   :local lt [$cfmLeaseTxt mac=$mc ip=$h wifi=$wf allow=$al]
   :local nc [$cfmLeaseIns $c vid=$vid name=$nm lt=$lt]
   :local chk [$cfmLeaseEval $nc]
-  :if ([:typeof $chk] != "array") do={ :return [$fail ("Einfügen ergäbe kein gültiges leases.rsc (" . $chk . ") - nichts geändert")] }
-  :if ([$cfmMacUp ($chk->$vid->$nm->"mac")] != $mc or [:tonum ($chk->$vid->$nm->"ip")] != $h) do={ :return [$fail "Einfügen nicht wie erwartet - nichts geändert"] }
+  :if ([:typeof $chk] != "array") do={ :return [$fail ({%LEA041 c=$chk%})] }
+  :if ([$cfmMacUp ($chk->$vid->$nm->"mac")] != $mc or [:tonum ($chk->$vid->$nm->"ip")] != $h) do={ :return [$fail ({%LEA042%})] }
   $cfmWrite $fn $nc
   # inhaltliche Prüfung: Fehler zur neuen Lease -> zurück; andere Fehler -> Lease bleibt, kein Release
   :local ck [$cfmCheck quiet=yes]
@@ -310,12 +311,12 @@
   }
   :if ([:len $mine] > 0) do={
     $cfmWrite $fn $c
-    :return [$fail ("Prüfung:" . $mine . " - nichts geändert")]
+    :return [$fail ({%LEA043 m=$mine%})]
   }
   :put ("LEASE ok vlan=" . $vid . " name=" . $nm . " mac=" . $mc . " ip=" . (($nn->"addr") + $h))
   :foreach x in=($ck->"warn") do={ :if ([:typeof [:find $x (" " . $nm . ":")]] = "num") do={ :put ({%LEA007 x=$x%}) } }
   :if ($other > 0) do={
-    :put ("RELEASE nein (" . $other . {%LEA008%})
+    :put ("RELEASE no (" . $other . {%LEA008%})
   } else={
     :put ("RELEASE " . [$cfmLeaseRelease [:tostr $release] ("lease: " . $nm . " (VLAN " . $vid . ")")])
   }
@@ -329,7 +330,7 @@
       :put ("CNAME _acme-challenge." . $fq . {%LEA009%})
     }
   }
-  :put "ERGEBNIS ok"
+  :put "RESULT ok"
   :return true
 }
 
@@ -344,16 +345,16 @@
     :if ($ch = " " or $ch = "\t" or $ch = "\n" or $ch = "\r") do={ :if ([:len $cur] > 0) do={ :set ($w->[:len $w]) $cur; :set cur "" } } else={ :set cur ($cur . $ch) }
   }
   :if ([:len $cur] > 0) do={ :set ($w->[:len $w]) $cur }
-  :if ([:len $w] = 0) do={ :put "ERGEBNIS fehler: kein Befehl (add|del|list)"; :return false }
+  :if ([:len $w] = 0) do={ :put ("RESULT error: " . {%LEA044%}); :return false }
   :local a ({})
   :local keys ",name,vlan,mac,ip,wifi,allow,acme,release,"
   :for i from=1 to=([:len $w] - 1) do={
     :local t ($w->$i)
     :local p [:find $t "="]
-    :if ([:typeof $p] != "num") do={ :put ("ERGEBNIS fehler: " . $t . " (erwartet k=v)"); :return false }
+    :if ([:typeof $p] != "num") do={ :put ("RESULT error: " . {%LEA045 t=$t%}); :return false }
     :local k [:pick $t 0 $p]; :local v [:pick $t ($p + 1) [:len $t]]
-    :if (!($keys ~ ("," . $k . ","))) do={ :put ("ERGEBNIS fehler: unbekannter Schlüssel " . $k); :return false }
-    :if (!($v ~ "^[A-Za-z0-9:._@*,-]*\$")) do={ :put ("ERGEBNIS fehler: " . $k . {%LEA010%}); :return false }
+    :if (!($keys ~ ("," . $k . ","))) do={ :put ("RESULT error: " . {%LEA046 k=$k%}); :return false }
+    :if (!($v ~ "^[A-Za-z0-9:._@*,-]*\$")) do={ :put ("RESULT error: " . $k . {%LEA010%}); :return false }
     :set ($a->$k) $v
   }
   :return [$cfmLease ($w->0) name=($a->"name") vlan=($a->"vlan") mac=($a->"mac") ip=($a->"ip") wifi=($a->"wifi") allow=($a->"allow") acme=($a->"acme") release=($a->"release")]

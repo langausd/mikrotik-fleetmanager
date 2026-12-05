@@ -592,8 +592,11 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       DG1.6). Die Kürzel vor `1.0.0` einführen, damit Auswertungen ab dann darauf bauen können; Meldungstexte und
       Vorlage lassen sich auch später übersetzen.
     * *Entschieden 5.12. (Nutzer, DG1.7.2):* Maschinenwerte und Werkzeug-Optionen (auch NetBox) englisch, Soll/Ist
-      = `intended`/`live`; Tabelle mit Umlauten, Generator schreibt `:log`/`:error` in ASCII um. Umsetzung offen.
-    * **Offen aus der Umstellung (Nachtschicht 5./6.12., zur Entscheidung):** deutsche Maschinenwerte und Namen, die
+      = `intended`/`live`; Tabelle mit Umlauten, Generator schreibt `:log`/`:error` in ASCII um. Umgesetzt 5.12.
+      (DG1.7.2 „Umgesetzt“). **Für 0.9.1 (Nutzer 5.12.):** NetBox-Seite – Custom Fields `cfm_ist_*` (Daten in
+      NetBox, Umbenennen braucht eine Migration), JSON von `netbox-abgleich.py --json` (`bereich`, `art`, `objekt`;
+      Werte `abweichung`/`hinweis`/`info`) und Plan-Datei, Dateinamen `netbox-abgleich.py`/`-uebernahme.py`.
+    * *Aus der Umstellung (Nachtschicht 5./6.12.), erledigt 5.12. (Stand vorher, portSwitch und Vorlage bleiben):* deutsche Maschinenwerte und Namen, die
       Code, Home Assistant oder Werkzeuge lesen (nicht nur der Nutzer): portSwitch-Zustände `normal`/`alt`/`toggle`
       (Hostfile-Schlüssel `alt`, Skripte `cfm-port-<nm>-alt`), Plan-Namen `breit`/`robust` von `$cfmWifiScan`,
       Schlüssel von `cfm-fleet` (`stumm`, `seit`, `soll`, `ist`, `lizenz`, `meldungen`, `geraete`), Webhook-`ev`

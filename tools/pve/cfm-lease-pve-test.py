@@ -30,7 +30,7 @@ tags: cfm
 
 
 class Fake:
-    def __init__(self, guests, cfgs, answer="LEASE ok vlan=30 name=x mac=y ip=z\nRELEASE v9\nERGEBNIS ok\n"):
+    def __init__(self, guests, cfgs, answer="LEASE ok vlan=30 name=x mac=y ip=z\nRELEASE v9\nRESULT ok\n"):
         self.guests, self.cfgs, self.answer, self.calls = guests, cfgs, answer, []
 
     def __call__(self, cmd, inp=None):
@@ -111,11 +111,26 @@ class T(unittest.TestCase):
         self.assertEqual(len([c for c in f.calls if c[0] == "ssh"]), 1)
 
     def test_fehler_vom_manager(self):
-        f = Fake([("qemu", "101")], {"101": VM}, answer="ERGEBNIS fehler: Name web-01-lab schon vergeben\n")
+        f = Fake([("qemu", "101")], {"101": VM}, answer="RESULT error: name web-01-lab already taken\n")
         rc, out = self.run_main(f, ["sweep"])
         self.assertEqual(rc, 1)
-        self.assertIn("101: ERGEBNIS fehler: Name web-01-lab schon vergeben", out)
+        self.assertIn("101: RESULT error: name web-01-lab already taken", out)
         self.assertFalse(os.path.exists(os.path.join(self.d, "101.done")))
+
+    def test_manager_vor_090(self):
+        # Manager mit altem Stand antwortet deutsch (ERGEBNIS …) - eingetragen und Zustand gemerkt
+        f = Fake([("qemu", "101")], {"101": VM}, answer="LEASE ok vlan=30 name=x mac=y ip=z\nRELEASE v9\nERGEBNIS ok\n")
+        rc, out = self.run_main(f, ["sweep"])
+        self.assertEqual(rc, 0, out)
+        self.assertIn("101: ERGEBNIS ok", out)
+        self.assertTrue(os.path.exists(os.path.join(self.d, "101.done")))
+        # Sweep: Lease am alten Manager schon weg
+        os.remove(os.path.join(self.d, "101.done"))
+        with open(os.path.join(self.d, "105.done"), "w") as fh:
+            fh.write("add name=alt vlan=30 mac=02:00:00:AA:BB:05\n")
+        f.answer = "ERGEBNIS fehler: Lease alt gibt es nicht\n"
+        rc, out = self.run_main(f, ["sweep"])
+        self.assertFalse(os.path.exists(os.path.join(self.d, "105.done")))
 
     def test_hook_setzt_tag(self):
         f = Fake([("lxc", "102")], {"102": CT})
@@ -135,7 +150,7 @@ class T(unittest.TestCase):
             fh.write("add name=mig vlan=30 mac=02:00:00:AA:BB:04\n")
         f.guests, f.elsewhere = [], [("qemu", "104")]
         f.calls.clear()
-        f.answer = "LEASE entfernt vlan=30 name=web-01-lab\nRELEASE v10\nERGEBNIS ok\n"
+        f.answer = "LEASE removed vlan=30 name=web-01-lab\nRELEASE v10\nRESULT ok\n"
         rc, out = self.run_main(f, ["sweep", "--probe"])
         self.assertIn("101: gelöscht, würde entfernen: del name=web-01-lab mac=02:00:00:AA:BB:01", out)
         self.assertEqual([c for c in f.calls if c[0] == "ssh"], [])
@@ -154,7 +169,7 @@ class T(unittest.TestCase):
         rc, out = self.run_main(f, ["sweep"])
         self.assertEqual([c for c in f.calls if c[0] == "ssh"], [])
         f.cluster_fail = False
-        f.answer = "ERGEBNIS fehler: Lease alt gibt es nicht\n"
+        f.answer = "RESULT error: lease alt does not exist\n"
         rc, out = self.run_main(f, ["sweep"])
         self.assertFalse(os.path.exists(os.path.join(self.d, "105.done")))
 

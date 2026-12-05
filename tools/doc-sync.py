@@ -4,11 +4,11 @@
 Aufruf (aus dem Wurzelverzeichnis des Repos):
   tools/doc-sync.py check [--release] [--hook]   offene Abschnitte, Gerüst, Links, Codeblöcke prüfen
   tools/doc-sync.py status                         je Dokument: Abschnitte gesamt, offen, markiert
-  tools/doc-sync.py ok <doc> <nr> ... | --all [--nur <sprache>]
+  tools/doc-sync.py ok <doc> <nr> ... | --all [--only <sprache>]
                                                    Abschnitte als gleichwertig bestätigen (nach dem Nachziehen
                                                    oder bei reinen Korrekturen); entfernt ihre Hinweise. Mit
                                                    --nur nur diese Fassung (z.B. Korrektur, Übersetzung steht aus)
-  tools/doc-sync.py mark <doc> <nr> <sprache> [--ausstehend]
+  tools/doc-sync.py mark <doc> <nr> <sprache> [--pending]
                                                    Hinweis „möglicherweise veraltet“ (bzw. „Übersetzung
                                                    ausstehend“) mit Link auf die aktuelle Fassung einsetzen
   tools/doc-sync.py init <doc> <sprache>=<datei> ...  Dokument aufnehmen und alle Abschnitte bestätigen
@@ -505,13 +505,13 @@ def main(argv=None):
     o.add_argument("doc")
     o.add_argument("nr", nargs="*")
     o.add_argument("--all", action="store_true")
-    o.add_argument("--nur", action="append", metavar="SPRACHE",
+    o.add_argument("--only", "--nur", dest="nur", action="append", metavar="SPRACHE",
                    help="nur diese Fassung bestätigen (Hinweise der anderen bleiben)")
     m = sub.add_parser("mark")
     m.add_argument("doc")
     m.add_argument("nr")
     m.add_argument("sprache")
-    m.add_argument("--ausstehend", action="store_true")
+    m.add_argument("--pending", "--ausstehend", dest="ausstehend", action="store_true")
     i = sub.add_parser("init")
     i.add_argument("doc")
     i.add_argument("fassung", nargs="+")

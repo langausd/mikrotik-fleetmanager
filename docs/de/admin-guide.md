@@ -1004,7 +1004,7 @@ Secret-Push setzt das Passwort (`$cfmSecretPush host=<gerät>` beschleunigt). HA
 Der Primary-Manager schreibt im Manager-Tick den Flottenzustand als JSON in den Quelltext des Skripts `cfm-fleet` (wird
 nie ausgeführt), nur wenn sich etwas ändert: je Gerät stumm oder
 erreichbar, Ring, Soll- und Ist-Version, Ergebnis des letzten Apply, RouterOS-Version, eine neuere Version
-(`rosNeu`, mit `notify.url`) und den Zustand eines Updates, beim Manager als CHR die Lizenz; dazu die offenen Meldungen
+(`rosNew`, mit `notify.url`) und den Zustand eines Updates, beim Manager als CHR die Lizenz; dazu die offenen Meldungen
 mit denselben Zuständen und Schlüsseln wie `notify` (8.9), auch ohne `notify.url`. Mit `capsmanApi` legt cfm den
 Lese-User auch auf den Managern an (Primary und Backup, gleiche Freigabe für `capsmanApi.from`). HA liest das Skript
 mit `tools/home-assistant/cfm_fleet.py` (Anleitung `home-assistant.md`, Abschnitt 9) von allen Managern und nimmt
@@ -1164,7 +1164,7 @@ führt der Manager (DT2.2). Du bearbeitest sie auf einem dieser Wege:
   (`$cfmStatus`), „WLAN-Schild“ (A4-Schild mit QR-Code, SSID und Passphrase aus dem Vault – auch für einen PPSK-Eintrag;
   „Drucken / als PDF speichern“ öffnet den Druckdialog, dort A4, Ränder keine, 100 %; DT3.4.1), „Kanäle“
   (`$cfmChannels`: Kanal und Leistung je AP) und „WLAN-Scan“ (DT3.5: Band, alle EU-Kanäle, letzte Messung oder ein
-  AP; nach dem Lauf je Vorschlag ein Knopf ‚„breit“ übernehmen‘, der in `wifi.rsc` im Editor nur das gescannte Band je
+  AP; nach dem Lauf je Vorschlag ein Knopf ‚„wide“ übernehmen‘, der in `wifi.rsc` im Editor nur das gescannte Band je
   AP ersetzt und den alten Eintrag als Rückweg-Kommentar hinterlässt – gespeichert wird erst mit Strg+S, 8.19). `lib/`, `roles/`
   und `web/` zeigt er nur an. Voraussetzung: Dienst `www` bzw. `www-ssl` in `services`;
   das Lesezeichen lädt nichts aus dem Netz, sondern den Code vom Manager (`cfm/dl/web/`, kommt mit dem
@@ -1310,7 +1310,7 @@ Datendateien (`global`, `vlans`, `profiles`, `wifi`, `wireguard`, `leases`, `mla
 | Clients je AP und Roaming verfolgen | Lesezeichen „cfm-Monitor“ in WebFig des CAPsMAN, Reiter WLAN (8.10) |
 | Gerät finden: wo hängt MAC, IP oder Name? | `$cfmFind <text>` bzw. cfm-Monitor, Reiter Suche; was hängt an einem Port: `$cfmFind host=<gerät> port=<port>`; schwache WLAN-Clients: `$cfmFind signal=-75` (8.11) |
 | Kanalplan für 2,4 GHz neu bestimmen | `$cfmWifiScan` (Clients wechseln kurz), Vorschlag prüfen, Zeile `radios` in `wifi.rsc` übernehmen → Release (8.7) |
-| Kanal und Breite für 5/6 GHz neu bestimmen | `$cfmWifiScan band=5` (bzw. `6`), Plan „breit“ oder „robust“ wählen, Zeile `radios` übernehmen → Release (8.7, DW3.9) |
+| Kanal und Breite für 5/6 GHz neu bestimmen | `$cfmWifiScan band=5` (bzw. `6`), Plan „wide“ oder „robust“ wählen, Zeile `radios` übernehmen → Release (8.7, DW3.9) |
 
 ### 8.5 Überblick
 
@@ -1409,9 +1409,9 @@ Alle Geräte betreiben die Nachbarsuche (LLDP, MNDP, CDP) auf ihren Bridge-Ports
 ihre Nachbarn je Port mit jedem Agent-Lauf.
 
 ```
-$cfmLinks                  # Links und Abweichungen anzeigen, schreibt cfm/state/netzplan.md
+$cfmLinks                  # Links und Abweichungen anzeigen, schreibt cfm/state/topology.md
 $cfmLinks accept=yes       # aktuellen Stand als Soll (Baseline) einfrieren
-$cfmLinks export=yes       # zusätzlich netzplan.dot (Graphviz) und netzplan.csv
+$cfmLinks export=yes       # zusätzlich topology.dot (Graphviz) und topology.csv
 ```
 
 * Status je Link: `ok` (beide Seiten melden), `einseitig`, `extern` (Gerät außerhalb von cfm,
@@ -1419,7 +1419,7 @@ $cfmLinks export=yes       # zusätzlich netzplan.dot (Graphviz) und netzplan.cs
   nicht mehr gemeldet).
 * Feste Erwartungen im Hostfile: `"links"={"ether1"="rtr1:ether2";"ether8"="-"}` (Gerät:Port,
   nur Gerät oder `-` für „hier hängt nichts“). Sie gelten sofort aus `work/`, ohne Release.
-* `netzplan.md` enthält ein Mermaid-Diagramm (rendert in Gitea, GitHub, GitLab und vielen
+* `topology.md` enthält ein Mermaid-Diagramm (rendert in Gitea, GitHub, GitLab und vielen
   Editoren) und die Link-Tabelle; neue Links sind dick, fehlende gestrichelt gezeichnet. Die Datei
   wird nur bei Änderungen neu geschrieben und landet mit der Git-Sicherung im Repo.
 * Der Manager prüft alle 15 Minuten selbst und schreibt neue Abweichungen ins Log (`cfm-NET014 Netz: …`).
@@ -1439,7 +1439,7 @@ $cfmLinks export=yes       # zusätzlich netzplan.dot (Graphviz) und netzplan.cs
   Frequenz (Anzahl/stärkstes Signal), welche eigenen APs sich hören (BSSIDs vom CAPsMAN), die Kosten
   des aktuellen Stands und je ein Vorschlag für 1/6/11, 1/5/9/13 und 1/5/9 samt fertiger Zeile für
   `radios` in `wifi.rsc` (dort von Hand übernehmen, bestehende 5/6-GHz-Pins ergänzen, Release).
-  Bei `band=5`/`6` schlägt er Kanal **und Breite** je AP vor, als Plan „breit“ und „robust“
+  Bei `band=5`/`6` schlägt er Kanal **und Breite** je AP vor, als Plan „wide“ und „robust“
   (DW3.9, [Kostenmodell 5/6 GHz](#kostenmodell-5-und-6-ghz-dw39)); die Zeile `radios` enthält dann
   alle Pins aus `wifi.rsc` mit den neuen 5/6-GHz-Pins.
   APs ohne Radio im Band (z.B. 6 GHz an einem Wi-Fi-6-AP) überspringt der Scan („kein Radio im Band“). Hören die APs
@@ -1530,7 +1530,7 @@ fremdes Netz mit Gewicht 1 (Gewicht wie bei 2,4 GHz: `w(s) = s + 95`), die Ausga
    rechnete der Vorschlag `tx` als EIRP: 5745–5825 kostete dadurch fast nichts (Hardware 2026-11-19: „robust“ schlug
    5825/20 statt 5180/80 vor, 9 dB weniger Leistung). Die Zeile „Leistung vor dem Scan“ der Ausgabe zeigt die Werte
    je AP.
-6. **Pläne:** „breit“ zählt dazu 20 je fehlender Verdopplung bis zur höchsten Breite (80 statt 40: ≈ ein fremdes
+6. **Pläne:** „wide“ zählt dazu 20 je fehlender Verdopplung bis zur höchsten Breite (80 statt 40: ≈ ein fremdes
    Netz mit −75 dBm voll überlappend). „robust“ lässt eigene APs, die sich hören, nicht überlappen und zählt die
    Breite nur bei Gleichstand; geht das nicht, steht „(ohne Überlappung eigener APs nicht möglich)“ dahinter.
 7. **Suche** (DW3.9.2): Startpunkt ist der laufende Plan („Aktuell“) – kein Vorschlag ist schlechter als er. Dann alle
@@ -1549,7 +1549,7 @@ Ausgabe (gekürzt, drei APs, die sich mit −50 dBm hören, zwei 80-MHz-Blöcke)
 ```text
 Kandidaten (Kanal/Breite) je AP: ap1 24 ap2 24 cm1 24 - bis 80 MHz, Pool 5180,…,5560, dfs 1min-cac
 Aktuell:          Kosten 200 ap1=5180/80 ap2=5200/80 cm1=5500/80
-Vorschlag breit  Kosten 40  ap1=5220/40 ap2=5180/40 cm1=5500/80
+Vorschlag wide   Kosten 40  ap1=5220/40 ap2=5180/40 cm1=5500/80
   Anteile: fremde Netze 0, eigene APs 0, DFS 0, Leistung 0, Breite 40
   wifi.rsc: "radios"={"ap1"={"2"="2462";"5"="5220/40"};"ap2"={"2"="2437";"5"="5180/40"};"cm1"={"2"="2412";"5"="5500/80"}}
 Vorschlag robust Kosten 0   …
@@ -1563,26 +1563,26 @@ Netze nur auf Kanälen, die das Radio abhört, und die gemessene Leistung gilt f
 Beide Pläne rechnen dieselben Anteile – fremde Netze, eigene APs, DFS, Leistung –, sie unterscheiden sich nur in der
 Breite:
 
-| | „breit“ | „robust“ |
+| | „wide“ | „robust“ |
 |---|---|---|
 | Ziel | Durchsatz je AP | keine gegenseitige Störung der eigenen APs |
 | Breite | 20 je fehlender Verdopplung bis zur höchsten Breite | nur bei sonst gleichen Kosten |
 | eigene APs, die sich hören | dürfen überlappen, wenn die Breite das aufwiegt | überlappen nie (geht das nicht, steht es dabei) |
 | typisches Ergebnis | 80 MHz, wo Platz ist; Überlappung bei schwach gehörten APs | schmaler, öfter DFS, weil mehr Blöcke gebraucht werden |
 
-**Die Kosten der beiden Pläne sind nicht direkt vergleichbar**: „breit“ enthält den Anteil „Breite“, „robust“ nicht.
+**Die Kosten der beiden Pläne sind nicht direkt vergleichbar**: „wide“ enthält den Anteil „Breite“, „robust“ nicht.
 Vergleichen lassen sich die Anteile ohne „Breite“ – und die Kanäle selbst.
 
 Woran man die Wahl festmacht:
 
-* **„eigene APs“ im Plan „breit“ über 0** – breit lässt eigene APs überlappen. Hören sie sich stark (über etwa
+* **„eigene APs“ im Plan „wide“ über 0** – wide lässt eigene APs überlappen. Hören sie sich stark (über etwa
   −70 dBm), teilen sie sich dort die Sendezeit, und Clients am Rand sehen beide; dann „robust“. Bei −85 dBm und
   schwächer kostet die Überlappung kaum etwas, und die Breite lohnt sich.
 * **Viele Clients, Roaming, Telefonie und Video** (gleichmäßige Latenz wichtiger als Spitzenrate): „robust“.
-  **Wenige Clients mit großen Übertragungen** (Backups, Streaming in hoher Auflösung): „breit“.
+  **Wenige Clients mit großen Übertragungen** (Backups, Streaming in hoher Auflösung): „wide“.
 * **DFS:** „robust“ braucht mehr getrennte Blöcke und landet deshalb öfter auf DFS-Kanälen. An APs mit lokalem
   Fallback heißt das: nach jedem Start 60 s (Wetterradar 10 min) kein 5 GHz, bei Radar ein Kanalwechsel. Steht im
-  Anteil „DFS“ von „robust“ deutlich mehr als bei „breit“, ist das der Preis.
+  Anteil „DFS“ von „robust“ deutlich mehr als bei „wide“, ist das der Preis.
 * **Sind beide Pläne gleich**, gibt es keinen Zielkonflikt: Es ist genug Platz für die volle Breite ohne Überlappung.
 * Die Rechnung kennt die Auslastung nicht. Im Zweifel „robust“ nehmen und nach ein paar Tagen mit `$cfmChannels` und
   dem Erleben der Nutzer vergleichen – ein Wechsel ist nur ein Release.
@@ -1590,21 +1590,21 @@ Woran man die Wahl festmacht:
 Beispiel (ein Standort, 18.11., drei APs; ap1 hört ap2 mit −74 dBm, ap1/cm1 −57, ap2/cm1 −52):
 
 ```text
-Vorschlag breit  Kosten 61  ap1=5660/40 ap2=5180/80 cm1=5500/80
+Vorschlag wide   Kosten 61  ap1=5660/40 ap2=5180/80 cm1=5500/80
   Anteile: fremde Netze 0, eigene APs 0, DFS 20, Leistung 21, Breite 20
 Vorschlag robust Kosten 40  ap1=5700/20 ap2=5660/40 cm1=5500/80
   Anteile: fremde Netze 0, eigene APs 0, DFS 40, Leistung 0, Breite 0
 ```
 
-Ohne den Anteil „Breite“ liegen beide gleich (41 zu 40), keiner lässt eigene APs überlappen. „breit“ gibt ap2 80 statt
-40 MHz und ap1 40 statt 20 MHz und braucht dafür nur einen DFS-Kanal (ap1) statt zwei – gewählt wurde „breit“
+Ohne den Anteil „Breite“ liegen beide gleich (41 zu 40), keiner lässt eigene APs überlappen. „wide“ gibt ap2 80 statt
+40 MHz und ap1 40 statt 20 MHz und braucht dafür nur einen DFS-Kanal (ap1) statt zwei – gewählt wurde „wide“
 (Release v41). Der Anteil „Leistung 21“ (ap2 auf 5180: 7 dB unter 30 dBm) war ein Fehler: Die Leistung wurde nach dem
 Scan gelesen und war dort unzuverlässig; das Radio schafft ohnehin nur 18 dBm (`monitor` 19.11.). Seit DW3.9.1 liest der Befehl sie vor dem Scan, der
 Anteil fällt dort weg. Seit DW3.9.2 (Leistung als EIRP mit Antennengewinn) kann er als „Reserve bis 30 angenommen“
 wiederkommen – ob ein Radio mehr kann, verrät RouterOS nicht; für solche hAP ax² `txPower` `"5"=18` setzen.
 
 **Vorschlag übernehmen** (Ablauf an einem Standort 2026-11-18): die Zeile `"radios"=…` in `wifi.rsc` einsetzen – im
-cfm-Editor nach einem WLAN-Scan per Knopf, z.B. ‚„breit“ übernehmen‘ (8.19) –,
+cfm-Editor nach einem WLAN-Scan per Knopf, z.B. ‚„wide“ übernehmen‘ (8.19) –,
 `$cfmCheck`, `$cfmRelease`, Ringe durch (`$cfmPromote`; an den APs ändert sich nur der Fallback-Kanal, die Pins setzt
 der CAPsMAN um). Der Apply am CAPsMAN provisioniert nur dessen eigene Radios neu und meldet die übrigen als
 „CAP-Radio … veraltet“ – erst **`/system/script/run cfm-reprov`** am CAPsMAN bringt die APs auf die neuen Kanäle
@@ -1734,21 +1734,23 @@ wenn der Zustand wieder in Ordnung ist (`"off"`); offene Meldungen stehen in `me
 | `ev` | wann |
 |---|---|
 | `apply` | Gerät meldet einen Apply-Fehler, Rollback (`failed …`, `rollback-watchdog`) oder eine noch aktuelle `bad`-Version |
-| `stumm` | kein neuer Status seit `notify.stale` (Standard 30 min; Uhr des Geräts wie bei `$cfmStatus`) |
+| `silent` | kein neuer Status seit `notify.stale` (Standard 30 min; Uhr des Geräts wie bei `$cfmStatus`) |
 | `wlan` | AP läuft im lokalen Fallback (kein CAPsMAN verbunden, DW1.6) |
 | `bpdu` | ein Bridge-Port ist von BPDU-Guard gesperrt (Rolle disabled, inaktiv bis zum Aus- und Einschalten; Text nennt die Ports, TODO 100) |
 | `update` | RouterOS-Update fehlgeschlagen, Fenster verpasst oder zu wenig Platz |
 | `tls` | Zertifikat eines Geräts (DS3.6.1): Fehler beim CSR oder Import (`st` `err` im Agent-Status), oder es läuft in weniger als `notify.tlsWarn` ab (Standard 14 Tage; die Erneuerung beginnt 30 Tage vorher, die Meldung heißt also: sie hängt). Ohne Zertifikat (gerade eingeschaltet, Resttage `-` in `$cfmTlsStatus`) keine Meldung |
-| `lizenz` | CHR-Lizenz des Managers: `next-renewal-at` mindestens einen Tag überfällig, oder `deadline-at` näher als `notify.licWarn` (Standard 14 Tage) |
+| `license` | CHR-Lizenz des Managers: `next-renewal-at` mindestens einen Tag überfällig, oder `deadline-at` näher als `notify.licWarn` (Standard 14 Tage) |
 | `onboard` | Onboarding gescheitert oder abgelaufen, oder es wartet auf die Freigabe des device-mode am Gerät (`"state":"once"`, kein „wieder ok“; DO1.9) |
 | `primary` | nur vom **Backup-Manager**: Spiegel-Abruf per SFTP beim Primary scheitert seit `notify.stale` (`device` = Primary) |
 | `primary-tick` | nur vom Backup-Manager: Primary erreichbar, aber der neueste gespiegelte Gerätestatus ist älter als `notify.stale` – sein Manager-Tick steht |
 | `dnsreq` | nur von einem **Router** mit DNS-Selbstbedienung (DN3.2, 8.14), direkt und sofort, nicht über den Manager-Tick: ein Client hat eine Domain freigeschaltet (`result` `allowed`), verlängert (`extended`) oder wurde wegen `self.deny` abgewiesen (`denied`); `"state":"once"`, `level` `action`, dazu `domain`, `client`, `result`, `until` (Ablauf, Unixzeit), `key` `dnsreq:<Domain>`. Ohne Wiederholung: Kommt sie nicht an, steht nur im Log des Routers `cfm-XDQ002 DNS-Freischaltung: Meldung nicht zugestellt: …` |
 | `ros` | neue RouterOS-Version im Kanal `rosChannel` (einmal am Tag bei `upgrade.mikrotik.com` gefragt), wenn ein aufgenommenes Gerät älter ist (`"on"`, offen in `meta/notify.dat` `roso`). `"off"`, sobald kein Gerät mehr älter ist (in jedem Tick geprüft, also kurz nach dem letzten `$cfmUpgrade`), oder `"off"` mit „überholt durch …“, wenn eine neuere Version kommt, bevor alle aktualisiert sind – dann erst danach das `"on"` der neuen. Absichtlich ausgelassene Geräte halten die Meldung offen: beim Empfänger abhaken (TODO 64) |
 
+Die Namen in `ev` sind feste Werte für Empfänger, in jeder Sprache gleich; vor cfm 0.9.0 hießen `silent` und
+`license` `stumm` und `lizenz` (DG1.7.2).
 Zusätzlich trägt jede Meldung `level`, `device` und `message` für einfache Empfänger: `level` ist
-`error` (`apply`, `onboard`, `stumm`, `primary`, `primary-tick`), `warning` (`wlan`, `bpdu`, `tls` und jedes „wieder ok“), `action`
-(Admin-Eingriff nötig: `update`, `lizenz`, `ros`) oder `info` (Probemeldung); `device` ist das
+`error` (`apply`, `onboard`, `silent`, `primary`, `primary-tick`), `warning` (`wlan`, `bpdu`, `tls` und jedes „wieder ok“), `action`
+(Admin-Eingriff nötig: `update`, `license`, `ros`) oder `info` (Probemeldung); `device` ist das
 betroffene Gerät (bei `ros` der Manager), `message` gleich `text`. `key` ordnet `"on"` und `"off"` ohne
 Textvergleich einander zu: `<ev>:<host>` (z.B. `apply:ap1`), bei `ros` `ros:<Version>` mit dem Feld `ver`
 (TODO 64); ein Empfänger, der aus Meldungen Aufgaben macht, schließt mit dem `"off"` die Aufgabe mit
@@ -2233,7 +2235,7 @@ Die Grenzen setzt RouterOS selbst (`country`). `$cfmCheck` lehnt Blöcke über 5
 2. **`$cfmChannels`** (Editor: „Kanäle“): Steht jeder AP live (`*`) auf seinem Pin? Ist die Leistung plausibel
    (z.B. nicht 14 dBm EIRP an einem Rand-AP)?
 3. **`$cfmWifiScan band=5`** (Editor: „WLAN-Scan“, Band 5 GHz). Je AP ~10 s ohne 5 GHz – nicht zur Hauptzeit. Lesen:
-   fremde Netze je Frequenz, eigene Nachbarn, „Leistung vor dem Scan“, „Aktuell“, die Pläne „breit“ und „robust“ mit
+   fremde Netze je Frequenz, eigene Nachbarn, „Leistung vor dem Scan“, „Aktuell“, die Pläne „wide“ und „robust“ mit
    ihren Anteilen. Zum Vergleich ohne neuen Scan: `data=yes all=yes` (alle EU-Kanäle, auch DFS außerhalb des Pools).
    **Mit DFS dauert der Scan länger (DW3.9.3):** Erst scannen die APs ohne DFS, dann die auf DFS, zuletzt die auf
    Wetterradar. Nach jedem DFS-AP wartet der Scan, bis das Radio wieder sendet (Zeile „warte auf das Ende der CAC“,
@@ -2242,9 +2244,9 @@ Die Grenzen setzt RouterOS selbst (`country`). `$cfmCheck` lehnt Blöcke über 5
    Vorschlag rechnet für ihn dann mit den fremden Netzen seiner Nachbarn statt mit freiem Spektrum. Den AP danach
    einzeln nachmessen: `$cfmWifiScan band=5 host=<AP>`.
    Danach `band=6`; 2,4 GHz erst, wenn keine Altgeräte mehr ein eigenes Netz brauchen.
-4. **Entscheiden:** „breit“ oder „robust“ (8.7), DFS ja oder nein (oben), Rand-APs mit voller Leistung. Ein Pin
+4. **Entscheiden:** „wide“ oder „robust“ (8.7), DFS ja oder nein (oben), Rand-APs mit voller Leistung. Ein Pin
    außerhalb des Pools (aus `all=yes`): den Kanal in `channels` → `"5"` → `freq` ergänzen.
-5. **Übernehmen:** im Editor der Knopf ‚„breit“ übernehmen‘ bzw. ‚„robust“ übernehmen‘: ersetzt in `wifi.rsc` nur das gescannte Band je AP,
+5. **Übernehmen:** im Editor der Knopf ‚„wide“ übernehmen‘ bzw. ‚„robust“ übernehmen‘: ersetzt in `wifi.rsc` nur das gescannte Band je AP,
    die übrigen Pins bleiben, der alte Eintrag steht als Rückweg-Kommentar unter dem Array. Speichern, „Prüfen“,
    „Probelauf“ für den CAPsMAN, „Release (Ring 0)“, Ringe weiter. Meldet der CAPsMAN „CAP-Radio … veraltet“, dort
    `/system/script/run cfm-reprov`. Ohne Editor: die Zeile `"radios"=…` von Hand einsetzen.
@@ -2318,10 +2320,15 @@ Primary-Manager (SSH); auf den Geräten selbst ändert keines etwas.
 | Tool | Richtung | schreibt | Token |
 |---|---|---|---|
 | `netbox-import.py` | cfm → NetBox, einmal am Anfang | NetBox (nur Neues und leere Felder) | mit Schreibrecht |
-| `netbox-import.py --ist` | Ist → NetBox, regelmäßig | nur die Ist-Felder `cfm_ist_*` | mit Schreibrecht |
+| `netbox-import.py --live` | Ist → NetBox, regelmäßig | nur die Ist-Felder `cfm_ist_*` | mit Schreibrecht |
 | `netbox-abgleich.py` | vergleicht Plan, Soll, Ist | nichts | lesend |
-| `netbox-uebernahme.py` | NetBox → Site-Daten | nur mit `--schreiben`, ins lokale Overlay | lesend |
+| `netbox-uebernahme.py` | NetBox → Site-Daten | nur mit `--write`, ins lokale Overlay | lesend |
 | Custom Script `cfm_abgleich.py` | wie der Abgleich, aus NetBox | nichts | keins (Datenbank), SSH als `cfm-netbox` |
+
+Die Optionen sind seit cfm 0.9.0 englisch (DG1.7.2): `--write`, `--live`, `--adopt-plan`, `--overwrite`,
+`--read-only`, `--insecure`, `--save-plan`, `--all`, `--type-yaml`, `--vrf-net`, `--diff-file`. Die alten deutschen
+(`--schreiben`, `--ist`, `--plan-uebernehmen` …) gehen bis 1.0.0 weiter, mit einer Warnung – Timer und Skripte, die
+sie nutzen, dann umstellen.
 
 **Einführung an einem Standort**, Schritt für Schritt (so am zweiten Standort gegen NetBox 4.6 gelaufen, TEST-STATUS):
 
@@ -2329,17 +2336,17 @@ Primary-Manager (SSH); auf den Geräten selbst ändert keines etwas.
    Device-Type-Library importieren; Site, Custom Fields und fehlende Typen legt der Import an (Slug = `--site`).
    Der media-Ordner (`/opt/netbox/netbox/media`, im Docker-Image ein Volume) muss dem User des NetBox-Prozesses
    gehören, sonst lassen sich Typen mit Foto nicht mehr löschen (`Permission denied`).
-2. Ein Token **mit** Schreibrecht anlegen, Probelauf `netbox-import.py` ohne `--schreiben` lesen, dann mit
-   `--schreiben`. Nutzt schon ein anderer Standort dieselben Netze (Onboarding, WireGuard-Admin), meldet der Probelauf
-   das: dann mit `--vrf`/`--vrf-netz` (siehe *Start-Import*). Ein zweiter Lauf zeigt nichts Neues mehr.
-3. Das Schreib-Token sperren oder löschen, außer `--ist` soll regelmäßig laufen (dann eigenes Token dafür).
+2. Ein Token **mit** Schreibrecht anlegen, Probelauf `netbox-import.py` ohne `--write` lesen, dann mit
+   `--write`. Nutzt schon ein anderer Standort dieselben Netze (Onboarding, WireGuard-Admin), meldet der Probelauf
+   das: dann mit `--vrf`/`--vrf-net` (siehe *Start-Import*). Ein zweiter Lauf zeigt nichts Neues mehr.
+3. Das Schreib-Token sperren oder löschen, außer `--live` soll regelmäßig laufen (dann eigenes Token dafür).
 4. `netbox-abgleich.py` mit dem lesenden Token: Direkt nach dem Import 0 Abweichungen. Die Hinweise (`!`) lesen:
    fehlende `links` (fertige Zeile fürs Hostfile), abgeschaltete Ports, Geräte außerhalb von cfm, Geräte ohne Ist.
 5. Ab jetzt planst du in NetBox. Ändern geht immer über die Site-Daten: `netbox-uebernahme.py` zeigt den Vorschlag,
-   `--schreiben` trägt ihn ins Overlay, dann `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`. Danach
+   `--write` trägt ihn ins Overlay, dann `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`. Danach
    wieder abgleichen. Umgekehrt: Was du direkt in cfm änderst, zeigt der Abgleich als Abweichung, bis es in NetBox
-   nachgetragen ist (oder `--ist --plan-uebernehmen` es anlegt).
-6. Optional: Abgleich per Knopf in NetBox (*Aus NetBox auslösen*, `tools/netbox/README.md`), `--ist` per Timer.
+   nachgetragen ist (oder `--live --adopt-plan` es anlegt).
+6. Optional: Abgleich per Knopf in NetBox (*Aus NetBox auslösen*, `tools/netbox/README.md`), `--live` per Timer.
 
 **NetBox vorbereiten.** Eine Site je cfm-Standort. Gerätenamen wie im Inventar. Drei Custom Fields (Typ Text):
 
@@ -2376,8 +2383,8 @@ tools/netbox-abgleich.py --netbox https://netbox.example --token-file ~/.netbox-
 ```
 
 Statt `--token-file` geht auch `NETBOX_TOKEN=…`. Hat die NetBox ein eigenes oder selbstsigniertes Zertifikat (das
-Docker-Image bringt eines für `localhost` mit), gibst du die CA mit `--ca <pem>` an; `--unsicher` schaltet die Prüfung
-ab (nur im eigenen Netz). Nur NetBox lesen, ohne Manager: `--plan-speichern plan.json` ohne `--manager`.
+Docker-Image bringt eines für `localhost` mit), gibst du die CA mit `--ca <pem>` an; `--insecure` schaltet die Prüfung
+ab (nur im eigenen Netz). Nur NetBox lesen, ohne Manager: `--save-plan plan.json` ohne `--manager`.
 
 Das Tool startet am Manager `$cfmNetbox`: Der Manager wertet seine Site-Daten aus (Standard letztes Release; `--ver 0`
 = `work/`, also auch Änderungen, die noch nicht freigegeben sind) und legt sie unter `state/` ab. Das Tool holt sie
@@ -2402,10 +2409,10 @@ es füllt nur leere Felder; ein zweiter Lauf legt nichts mehr an. Ports, die `po
 tools/netbox-import.py --site <slug> --manager admin@<manager>                                  # nur der Plan aus cfm
 tools/netbox-import.py --site <slug> --manager admin@<manager> --netbox https://netbox.example \
   --token-file ~/.netbox-token-rw                                                                # Probelauf
-tools/netbox-import.py … --schreiben                                                             # anlegen
+tools/netbox-import.py … --write                                                             # anlegen
 ```
 
-Ohne `--schreiben` liest das Tool NetBox nur und zeigt mit `+`, was es anlegen, mit `~`, was es ergänzen würde. Zum
+Ohne `--write` liest das Tool NetBox nur und zeigt mit `+`, was es anlegen, mit `~`, was es ergänzen würde. Zum
 Schreiben brauchst du ein eigenes Token **mit** Schreibrecht. Lösch es nach dem Import wieder, der Abgleich kommt mit
 dem lesenden aus. Gerätetypen aus der NetBox Device-Type-Library (mit Interface-Vorlagen) legst du am besten vorher
 an: Das Tool nimmt einen vorhandenen MikroTik-Typ mit gleichem Modell oder gleicher Teilenummer, sonst einen, dessen
@@ -2413,49 +2420,49 @@ Modell mit dem Namen des Geräts beginnt. Verglichen wird mit `board-name` und d
 seit 2026-11-25 mitmeldet (`rb`, z.B. `C52iG-5HaxD2HaxD` für den hAP ax², in der Library `C52iG-5HaxD2HaxD-TC`). Passen
 mehrere (z.B. `…RM` und `…IN`), nimmt es den ersten und sagt das; ein Treffer über `rb` geht vor. Fehlt ein Typ
 (z.B. hAP be³, CHR), legt es ihn an, mit Interface-Vorlagen aus den physischen Ports des ersten Geräts (Typ aus dem
-Namen geschätzt: `ether` = 1000base-t). `--typ-yaml <verzeichnis>` schreibt dazu je neuem Typ einen Entwurf im
+Namen geschätzt: `ether` = 1000base-t). `--type-yaml <verzeichnis>` schreibt dazu je neuem Typ einen Entwurf im
 Format der Library – Grundlage für einen Pull-Request, nach dem Datenblatt zu ergänzen (Geschwindigkeit, PoE, wifi,
 Netzteil). Ein Gerät, das noch nichts
 gemeldet hat, kommt nur mit MGMT-Adresse an `vlan<mgmtVlan>`.
 
 **Netze, die mehrere Standorte gleich nutzen** (z.B. Onboarding-VLAN 88, WireGuard-Admin, DT2.6): Gibt es den
 Prefix schon global an einer anderen Site, überspringt der Import ihn samt Adressen und nennt die Option. Mit
-`--vrf <standort> --vrf-netz 192.168.88.0/24 --vrf-netz 192.168.250.0/24` legt er diese Netze und ihre Adressen in
+`--vrf <standort> --vrf-net 192.168.88.0/24 --vrf-net 192.168.250.0/24` legt er diese Netze und ihre Adressen in
 einer eigenen VRF an, alles andere bleibt global. Der Abgleich findet die VRF selbst über die Prefixe der Site.
 
 Danach `tools/netbox-abgleich.py`: Direkt nach dem Import sollte es keine Abweichung melden.
 
-**Regelmäßiges Update (`--ist`, DT2.4).** Nach dem Start-Import hält `netbox-import.py --ist` die Ist-Felder in NetBox
+**Regelmäßiges Update (`--live`, DT2.4).** Nach dem Start-Import hält `netbox-import.py --live` die Ist-Felder in NetBox
 aktuell, z.B. per Timer im NetBox-Container (Token mit Schreibrecht):
 
 ```bash
-tools/netbox-import.py --site <slug> --manager cfm-netbox@<manager> --lesend --key <key> \
-  --netbox https://netbox.example --token-file ~/.netbox-token-rw --ist                # Ist pflegen, Rest zeigen
-tools/netbox-import.py … --ist --plan-uebernehmen                                      # Neues auch anlegen
+tools/netbox-import.py --site <slug> --manager cfm-netbox@<manager> --read-only --key <key> \
+  --netbox https://netbox.example --token-file ~/.netbox-token-rw --live                # Ist pflegen, Rest zeigen
+tools/netbox-import.py … --live --adopt-plan                                      # Neues auch anlegen
 ```
 
 * Ist-Felder (eigene Custom Fields, nur cfm schreibt sie): `cfm_ist_ros` (RouterOS) und `cfm_ist_seen` (letzte
   Statusmeldung, UTC) am Gerät, `cfm_ist_nachbar` (LLDP/MNDP: `<Gerät>:<Port>`) am Interface; eine leere Seriennummer
   wird gefüllt, eine abweichende nur gemeldet. Geschrieben wird nur, was sich geändert hat.
-* Neue Objekte (Gerät, Port, Kabel, Adresse …) zeigt der Lauf wie der Probelauf mit `+`; `--plan-uebernehmen` legt sie
+* Neue Objekte (Gerät, Port, Kabel, Adresse …) zeigt der Lauf wie der Probelauf mit `+`; `--adopt-plan` legt sie
   an und füllt leere Plan-Felder. Abweichende Plan-Werte (z.B. ein anderes `cfm_port`) bleiben in NetBox stehen und
   erscheinen danach im Bericht des Abgleichs – die Planung gehört NetBox. Nur wenn cfm recht hat (z.B. nach einem
-  Umbau, den du zuerst in den Site-Daten gemacht hast), ersetzt `--ueberschreiben` sie durch die Werte aus cfm:
+  Umbau, den du zuerst in den Site-Daten gemacht hast), ersetzt `--overwrite` sie durch die Werte aus cfm:
   `cfm_role`, `cfm_port_default`, `cfm_port`, 802.1Q-Modus samt VLANs, LAG, DNS-Name, Rolle und Interface einer Adresse,
-  primary IPv4 (DT2.9). Jede Zeile `≠ … alt -> neu` nennt den alten Wert; ohne `--plan-uebernehmen` bzw. `--schreiben`
+  primary IPv4 (DT2.9). Jede Zeile `≠ … alt -> neu` nennt den alten Wert; ohne `--adopt-plan` bzw. `--write`
   nur gezeigt. Die Seriennummer bleibt immer.
 * Exit-Code 1, wenn der Plan abweicht.
 * Ohne Timer und Token geht es auch in NetBox: Custom Script *cfm-Ist* (`tools/netbox/cfm_abgleich.py`, DT2.8) als
   wiederkehrender Job (*Recurs every*), Einrichtung wie der Abgleich in `tools/netbox/README.md`.
 
 **Plan übernehmen (NetBox → cfm, DT2.5).** Was in NetBox geplant ist, kommt als Vorschlag in die Site-Daten:
-`tools/netbox-uebernahme.py` zeigt einen unified diff gegen das Site-Overlay, `--schreiben` trägt ihn dort ein.
+`tools/netbox-uebernahme.py` zeigt einen unified diff gegen das Site-Overlay, `--write` trägt ihn dort ein.
 NetBox selbst schreibt nie in cfm – übernommen wird erst mit `upload-seed.sh --site` und einem Release.
 
 ```bash
 tools/netbox-uebernahme.py --overlay site-a --netbox https://netbox.example --token-file ~/.netbox-token --site <slug>
-tools/netbox-uebernahme.py … --diff-datei vorschlag.diff     # als Datei (patch -p1 -d site-a < vorschlag.diff)
-tools/netbox-uebernahme.py … --schreiben                     # Overlay ändern, dann git diff, upload-seed.sh --site
+tools/netbox-uebernahme.py … --diff-file vorschlag.diff     # als Datei (patch -p1 -d site-a < vorschlag.diff)
+tools/netbox-uebernahme.py … --write                     # Overlay ändern, dann git diff, upload-seed.sh --site
 ```
 
 * `hosts/<gerät>.rsc`: `ports` aus `cfm_port` der Interfaces, `portDefault` aus `cfm_port_default`,
@@ -2479,7 +2486,7 @@ tools/netbox-uebernahme.py … --schreiben                     # Overlay ändern
 `cfm-netbox` vom Primary-Manager. Der darf nur lesen und `cfm-netbox-run` starten; das Skript gibt Soll und Ist als Text
 aus (kein SFTP). Dafür in `global.rsc` `"netbox"={"from"={"<IP des Containers>/32"}}` und den Schlüssel des
 Containers als `authorized_keys.cfm-netbox`; Einrichtung im Container: `tools/netbox/README.md`. Dasselbe von der
-Kommandozeile: `netbox-abgleich.py … --manager cfm-netbox@<manager> --lesend --key <datei>`.
+Kommandozeile: `netbox-abgleich.py … --manager cfm-netbox@<manager> --read-only --key <datei>`.
 
 **Grenzen.** Kabel zu Geräten ohne LLDP/MNDP sieht nur NetBox und das Hostfile. Adressen aus DHCP (z.B. ein WAN mit
 `dhcp`) fehlen im Export. Der Weg über `cfm-netbox` wertet immer das letzte Release aus (kein `--ver`). Vorschläge für
@@ -2495,9 +2502,9 @@ Ein Skript am Primary-Manager trägt sie in `work/leases.rsc` ein, prüft und gi
 * Ohne `mac` wählt er eine zufällige, lokal verwaltete MAC (`02:…`) – die setzt man dann am Gast. Ohne `ip` nimmt er
   die erste freie Adresse über dem DHCP-Pool, sonst darunter, nie Gateway, `dhcpGw` oder .251–.254.
 * Name, MAC oder IP schon vergeben → Abbruch, nichts geändert. Dieselbe Lease noch einmal (Name, VLAN, MAC gleich)
-  → `LEASE vorhanden`, kein Release. Ein Fehler von `$cfmCheck` zur neuen Lease nimmt sie wieder heraus.
+  → `LEASE exists`, kein Release. Ein Fehler von `$cfmCheck` zur neuen Lease nimmt sie wieder heraus.
 * Release nur, wenn `work/` sonst dem letzten Release entspricht – liegen im Editor noch andere Änderungen, bleibt die
-  Lease in `work/` und das Release macht der Admin (`RELEASE nein (…)`). Ist `leases.rsc` dabei im cfm-Editor offen,
+  Lease in `work/` und das Release macht der Admin (`RELEASE no (…)`). Ist `leases.rsc` dabei im cfm-Editor offen,
   zeigt er einen Hinweis mit „Unterschiede“ und „Neu laden“ (DT3.1.3). Stehen alle Ringe auf der neuesten Version,
   geht das Release an alle, sonst nur an Ring 0.
 * `acme=yes` gibt den CNAME `_acme-challenge.<name>.<domain>` für acme-dns aus (Ziel aus `lease.acme`); anlegen muss
@@ -2507,6 +2514,11 @@ Ein Skript am Primary-Manager trägt sie in `work/leases.rsc` ein, prüft und gi
   `list [vlan=<vid>]` zeigt die Leases. Danach `pull-site.sh`, damit das Site-Overlay
   den Stand bekommt.
 
+Die Zeilen `LEASE …`, `RELEASE …`, `CNAME …` und `RESULT …` sind ein Protokoll, das `tools/cfm-lease.sh` und der
+Proxmox-Sweep auswerten: Schlüsselwörter (`ok`, `exists`, `removed`, `no`, `error`) fest englisch, Gründe und Fehler in
+der Sprache des Builds. Bis cfm 0.9.0 waren sie deutsch (`ERGEBNIS ok`/`fehler`, `vorhanden`, `entfernt`, `nein`);
+beide Werkzeuge verstehen noch beide Formen.
+
 **Einrichten.**
 
 1. `global.rsc`: `"lease"={"from"={"<Adresse des Aufrufers>"}}`, für acme-dns zusätzlich `"acme"="<fulldomain>"`.
@@ -2514,7 +2526,7 @@ Ein Skript am Primary-Manager trägt sie in `work/leases.rsc` ein, prüft und gi
    `work/authorized_keys.cfm-lease` ablegen, `$cfmRelease`.
 3. Aufruf: `tools/cfm-lease.sh -k <key> cfm-lease@<manager> add name=web1 vlan=30` oder direkt
    `ssh cfm-lease@<manager> ':global cfmLeaseArg "add name=web1 vlan=30"; /system script run cfm-lease'`.
-   Die Ausgabe nennt `LEASE ok … ip=…`, `RELEASE v<N>` und am Ende `ERGEBNIS ok` bzw. `ERGEBNIS fehler: …`.
+   Die Ausgabe nennt `LEASE ok … ip=…`, `RELEASE v<N>` und am Ende `RESULT ok` bzw. `RESULT error: …`.
 4. REST (z.B. Home Assistant): `"rest"="yes"` und `www-ssl` in `services`; Passwort in den Vault
    (`$cfmSecret key=user.cfm-lease value=…`), der Secret-Push setzt es am Primary (auch nach dem Neuanlegen des Users,
    `$cfmCheck` warnt, solange es fehlt), dann `CFM_LEASE_PW=… tools/cfm-lease.sh -r cfm-lease@<manager> add …`
@@ -2771,7 +2783,7 @@ Klammern, zu große Dateien und Dotfiles unter `work/`:
 ```bash
 tools/rsc-check.py                          # alle .rsc-Dateien im Repo
 tools/rsc-check.py site/                    # dein Overlay
-tools/rsc-check.py --regeln                 # Regeln mit Erklärung
+tools/rsc-check.py --rules                  # Regeln mit Erklärung
 git config core.hooksPath tools/git-hooks   # Pre-Commit-Hook: blockiert Commits mit Fehlern
 ```
 
@@ -2878,7 +2890,7 @@ Inventarname.
 | `$cfmFind [text] [host=<n>] [port=<p>] [ap=<ap>] [ssid=<s>] [vlan=<vid>] [signal=<dBm>]` | Gerät suchen: live über alle Geräte, Endpunkt-Port bzw. AP mit Band, SSID und Signal (8.11, DU1.4) |
 | `$cfmChannels` | Kanäle der APs (und des mitfunkenden CAPsMAN) live vom CAPsMAN, Sendeleistung am Anschluss + Antennengewinn = EIRP (Spalte `dBm`), Warnung bei gleichem Kanal an einem Switch |
 | `$cfmSniff host=<router> mac=<MAC,…>\|lease=<Name,…> [duration=2h] [max=20] [iface=…] [mirror=<Port>]` | Mitschnitt nur dieser Geräte auf einem Gerät mit Rolle `router`/`manager` (DU2.3); nach `dauer` holt der Manager-Tick die Datei nach `sniff/` (abholen per scp, auswerten mit `tools/pcap-ziele.py`); `stop=yes` beendet vorzeitig, ohne Argumente Übersicht. Sieht nur Verkehr über die CPU (geroutet oder eigene Radios); vom Switch-Chip gebrückten Verkehr holt `mirror=<Port>` dazu (Port zur CPU spiegeln, DU2.3.1, auf Hardware ungetestet; Last auf der CPU, am Ende zurückgebaut) |
-| `$cfmWifiScan [host=<ap>] [band=2\|5\|6] [duration=10s] [data=yes] [all=yes]` | Kanal-Scan aller APs (und des mitfunkenden CAPsMAN) nacheinander über den CAPsMAN (Clients wechseln kurz), Pin-Vorschlag für 2,4 GHz (Kostenmodell 8.7, mit den anderen Funknetzen aus `others` und einem Kanalvorschlag für neue Zigbee-/Thread-Netze), für 5/6 GHz Kanal und Breite je AP als Plan „breit“ und „robust“ (DW3.9, DW3.9.2: Leistung als EIRP, Start beim laufenden Plan, Vorschlag auch bei freiem Spektrum, APs ohne Radio im Band übersprungen; `all=yes`: alle EU-Kanäle statt des Pools); `host=` ersetzt nur diesen AP in der letzten Messung; Leitfaden 8.19 |
+| `$cfmWifiScan [host=<ap>] [band=2\|5\|6] [duration=10s] [data=yes] [all=yes]` | Kanal-Scan aller APs (und des mitfunkenden CAPsMAN) nacheinander über den CAPsMAN (Clients wechseln kurz), Pin-Vorschlag für 2,4 GHz (Kostenmodell 8.7, mit den anderen Funknetzen aus `others` und einem Kanalvorschlag für neue Zigbee-/Thread-Netze), für 5/6 GHz Kanal und Breite je AP als Plan „wide“ und „robust“ (DW3.9, DW3.9.2: Leistung als EIRP, Start beim laufenden Plan, Vorschlag auch bei freiem Spektrum, APs ohne Radio im Band übersprungen; `all=yes`: alle EU-Kanäle statt des Pools); `host=` ersetzt nur diesen AP in der letzten Messung; Leitfaden 8.19 |
 | `$cfmRegister name= serial= ip= [role=] [ring=] [pw=]` | Gerät für das Onboarding registrieren |
 | `$cfmOnboard sw= port= [name=]` · `$cfmOnboardStatus` · `$cfmOnboardAbort` | automatisches Onboarding |
 | `$cfmOnboard manual=yes [name=] [sw= port=]` | Onboarding hinter einem nicht verwalteten Switch, Port schaltet der Admin (DO1.7) |
@@ -2906,7 +2918,7 @@ Inventarname.
 | `onb/` | Arbeitsdateien des Onboardings (`probe.rsc`, `probe.txt`, `go.rsc`, `<name>-bootstrap.rsc`) |
 | `cfm-bootstrap.rsc` | Bootstrap-Datei für neue Geräte (`$cfmBootstrap`) |
 | `state/<name>/` | `status.dat`, `export.rsc`, `audit.txt`, `plan.txt` je Gerät, offener CSR `tls.csr` (DS3.6); `<name>` klein (DM1.3.1) |
-| `state/netzplan.md` | Netzplan (Mermaid + Tabelle), auf Anforderung `netzplan.dot` und `netzplan.csv` |
+| `state/topology.md` | Netzplan (Mermaid + Tabelle), auf Anforderung `topology.dot` und `topology.csv` |
 | `state/wifiscan.json` | letzte Messung von `$cfmWifiScan` (ein Band; nur mit gemessenen Netzen) |
 | `state/netbox.json`, `state/<name>/netbox.json` | ausgewertete Site-Daten für den NetBox-Abgleich (`$cfmNetbox`, 8.21), nur auf Anforderung |
 | `sniff/` | abgeholte Mitschnitte von `$cfmSniff` (`<name>-<Zeit>.pcap`, DU2.3) |

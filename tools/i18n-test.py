@@ -18,6 +18,7 @@ TAB = {
     "TST004": {"log": False, "text": "Klammer {{x}} bleibt"},
     "TST005": {"log": False, "text": "nur {a}"},
     "TST006": {"log": False, "text": "</script> {n}"},
+    "TST007": {"log": True, "text": "Gerät {n} läuft – Größe übrig"},
 }
 
 
@@ -44,6 +45,22 @@ class Render(unittest.TestCase):
 
     def test_js_skript_ende_maskiert(self):
         self.assertIn("<\\/script>", i18n.expand("{%TST006 n=1%}", TAB, "js"))
+
+    def test_log_text_ascii(self):
+        # Remote-Syslog macht aus Nicht-ASCII "?": :log, :error, $cfmLog, $cfmWarn bekommen die Umschrift
+        want = '"cfm-TST007 Geraet " . $n . " laeuft - Groesse uebrig"'
+        for pre in (":log warning (", ":error (", "$cfmLog (", "$cfmWarn (", ':if ($x) do={ :log info ('):
+            self.assertEqual(i18n.expand(pre + "{%TST007 n=$n%})", TAB, "rsc"), pre + want + ")", pre)
+
+    def test_ausgabe_behaelt_umlaute(self):
+        for pre in (":put (", ":set m (", ':log info "x"; :put ('):
+            self.assertIn("Gerät", i18n.expand(pre + "{%TST007 n=$n%})", TAB, "rsc"), pre)
+        self.assertIn("läuft", i18n.expand("x = {%TST007 n=n%};", TAB, "js"))
+
+    def test_log_text_ohne_umschrift_ist_fehler(self):
+        tab = dict(TAB, TST008={"log": True, "text": "Smiley ☺"})
+        with self.assertRaises(i18n.I18nError):
+            i18n.expand(":log info ({%TST008%})", tab, "rsc")
 
     def test_marker_im_argument(self):
         out = i18n.expand("x = {%TST005 a=(ok ? {%TST004%} : '')%};", TAB, "js")
@@ -95,6 +112,14 @@ class Muster(unittest.TestCase):
         self.assertTrue(re.search(i18n.text_re("APL033", "en", ere=True), t))
         self.assertTrue(re.search(i18n.text_re("APL033", "en", ere=True, req="9"), t))
         self.assertFalse(re.search(i18n.text_re("APL033", "en", ere=True, req="8"), t))
+
+    def test_text_re_trifft_umlaut_und_umschrift(self):
+        for ere in (False, True):
+            p = i18n.text_re("APL013", "de", ere=ere)
+            for s in ("cfm-APL013 Agent läuft bereits - bitte später erneut",
+                      "cfm-APL013 Agent laeuft bereits - bitte spaeter erneut"):
+                r = subprocess.run(["grep", "-E" if ere else "-G", "-q", p], input=s, text=True)
+                self.assertEqual(r.returncode, 0, (ere, p, s))
 
     def test_unbekannte_id_nie_leeres_muster(self):
         r = subprocess.run([sys.executable, os.path.join(HERE, "i18n.py"), "text", "--lang", "de", "--re", "APL" + "999"],

@@ -14,7 +14,7 @@ Zu TODO 62/97: Bekommt ein Client Wechselvorschläge, und kann er sie überhaupt
     Ohne PMF sind WNM-Frames lesbar (BTM-Request mit Disassociation Imminent/Kandidaten, BTM-Response mit Status);
     mit PMF (WPA3) sind sie verschlüsselt – dann nur Richtung, Zeit und Länge („geschützt“).
 
-  tools/wlan-btm.py mitschnitt.pcap --mac 02:00:00:00:00:AA [--mac …] [--alle] [--probe]
+  tools/wlan-btm.py mitschnitt.pcap --mac 02:00:00:00:00:AA [--mac …] [--all] [--probe]
 
 --mac   Client(s), mehrfach; ohne: alle Clients, die einen (Re)Association Request schicken
 --alle  jeden Management-Frame der Clients zeigen (sonst Probe Requests nur zusammengefasst)
@@ -387,7 +387,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("pcap")
     ap.add_argument("--mac", action="append", default=[])
-    ap.add_argument("--alle", action="store_true")
+    ap.add_argument("--all", "--alle", dest="alle", action="store_true")  # --alle: vor 0.9.0
     ap.add_argument("--probe", action="store_true")
     a = ap.parse_args()
     analyse(a.pcap, a.mac, a.alle, a.probe)

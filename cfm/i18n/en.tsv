@@ -656,8 +656,8 @@ LDR100	-	no connection
 LEA000	-	Lease between the managers
 LEA001	-	not loadable: {e}
 LEA002	-	no release yet
-LEA003	-	no (release=no)
-LEA004	-	no (work/ has further changes:{d} - the admin does the release)
+LEA003	-	release=no
+LEA004	-	work/ has further changes:{d} - the admin does the release
 LEA005	-	v{v} (ring 0 only - rings 1/2 are on older versions, routers there only after $cfmPromote)
 LEA006	-	Note: .{h} lies in the DHCP pool {dh}
 LEA007	-	Warning: {x}
@@ -672,6 +672,34 @@ LEA015	L	Vault: REST password of the lease user missing, $cfmSecret key=user.cfm
 LEA016	L	global.rsc: lease rest=yes without www-ssl in services - REST only works via https
 LEA017	L	lease: authorized_keys.cfm-lease missing in work/ - SSH login not possible
 LEA018	L	global.rsc: lease acme = CNAME target (acme-dns subdomain, e.g. 0123….auth.example.net)
+LEA019	-	command add, del or list
+LEA020	-	not primary: leases only on the primary manager
+LEA021	-	work/leases.rsc missing
+LEA022	-	data in work/ cannot be loaded: {e}
+LEA023	-	name: letters, digits and "-" (DNS label, up to 63 characters)
+LEA024	-	lease {n} does not exist
+LEA025	-	lease {n} has a different MAC - not removed
+LEA026	-	lease {n} is not on a line of its own in leases.rsc - delete it in the editor
+LEA027	-	removing would not give a valid leases.rsc - nothing changed
+LEA028	-	lease: {n} removed
+LEA029	-	vlan {v} missing in vlans.rsc
+LEA030	-	VLAN {v} without DHCP of the routers - the lease would have no effect
+LEA031	-	mac invalid (AA:BB:CC:DD:EE:FF)
+LEA032	-	unchanged
+LEA033	-	name {n} already taken (VLAN {v}, MAC {m})
+LEA034	-	name {n} is a device (same DNS name)
+LEA035	-	MAC {m} already used by {o}
+LEA036	-	ip = host part 1-{x}
+LEA037	-	ip is the address of the gateway
+LEA038	-	ip .{h} already used by {o}
+LEA039	-	no free address outside the pool in VLAN {v}
+LEA040	-	allow {a}: only letters, digits, * . _ @ -
+LEA041	-	inserting would not give a valid leases.rsc ({c}) - nothing changed
+LEA042	-	insertion not as expected - nothing changed
+LEA043	-	check:{m} - nothing changed
+LEA044	-	no command (add|del|list)
+LEA045	-	{t} (expected k=v)
+LEA046	-	unknown key {k}
 MGR000	-	Manager
 MGR001	L	inventory.rsc: {e}
 MGR002	L	Data loaded although the agent is still applying (waited 120 s)
@@ -833,10 +861,10 @@ NET003	-	```mermaid\ngraph LR\n{nodes}{edges}```\n\n{tab}
 NET004	-	none ($cfmLinks accept=yes)
 NET005	-	# Network map (cfm)\n\nAs of: 
 NET006	-	 links, baseline: 
-NET007	-	graph netzplan {{\n  node [shape=box];\n
+NET007	-	graph topology {{\n  node [shape=box];\n
 NET008	-	No baseline yet: $cfmLinks accept=yes freezes the current state.
 NET009	-	Deviation: {x}
-NET010	-	additional: 
+NET010	-	additional: {dot} and {csv}
 NET011	L	Channel {k} used several times on {p}:{lst}
 NET012	-	no radio data: APs report their channels with every agent run (status field radios)
 NET013	-	* = live from the CAPsMAN (monitor), otherwise state of the last agent run; dBm = at the connector + antenna gain = EIRP

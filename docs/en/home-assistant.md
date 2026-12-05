@@ -12,8 +12,8 @@ guide 6.7 and 6.8, decisions DW4.1 and DW4.2) and gives you the concrete values.
 **Result:** a switch `switch.guest_wifi` with its real state and optionally sensors that show when the guest
 Wi-Fi switches itself off again and who is connected right now.
 
-Some values that the helper scripts read or print are fixed German words (`stumm`, `geraete` …); they are keys, not
-texts, and are the same in every language (TODO 108). The error messages of the helper scripts are still German.
+The keys and event names (`silent`, `devices` …) are fixed English values, the same in every language (since cfm
+0.9.0, DG1.7.2). The error messages of the helper scripts are still German.
 
 ---
 
@@ -312,7 +312,7 @@ when it occurs and once when it is fine again. HA forwards it, e.g. to the phone
 |---|---|
 | `site` | site (e.g. `Home`) |
 | `host` | affected device (empty for the test message) |
-| `ev` | `apply`, `stumm` (silent), `wlan`, `update`, `lizenz` (license), `ros`, `onboard`, `primary`, `primary-tick` (from the backup manager: primary gone or stuck), `dnsreq` (from a router: a client unblocked a domain by DNS self-service, DN3.2), `port` (from the device with the port: switched, section 8), `test` |
+| `ev` | `apply`, `silent`, `wlan`, `update`, `license` (`silent`/`license` before cfm 0.9.0 `stumm`/`lizenz`), `ros`, `onboard`, `primary`, `primary-tick` (from the backup manager: primary gone or stuck), `dnsreq` (from a router: a client unblocked a domain by DNS self-service, DN3.2), `port` (from the device with the port: switched, section 8), `test` |
 | `state` | `on` = occurred, `off` = fine again or done (for `ros`: all devices have the version, or it is superseded), `once` = one-off (onboarding, test, `dnsreq`); for `port` the new state `normal` or `alt` |
 | `msg` | description without site and device, starts with the ID of the message (`cfm-NTF015 …`, admin guide 2.8) |
 | `text` | finished text: `<site>: <host> - <msg>` |
@@ -471,28 +471,29 @@ python3 /config/cfm/cfm_fleet.py 192.168.10.2,192.168.10.3
 Output, one line of JSON (wrapped here):
 
 ```json
-{"anzahl": 1, "stand": "2026-11-26T01:10:00+00:00", "manager": "cm1", "quelle": "192.168.10.2",
- "geraete": {"ap1": {"stumm": true, "seit": "2026-11-26T00:31:00+00:00", "ring": 1, "soll": 42, "ist": 42,
+{"count": 1, "updated": "2026-11-26T01:10:00+00:00", "manager": "cm1", "source": "192.168.10.2",
+ "devices": {"ap1": {"silent": true, "since": "2026-11-26T00:31:00+00:00", "ring": 1, "intended": 42, "live": 42,
                      "apply": "ok", "ros": "7.25.2"},
-             "cm1": {"stumm": false, "ring": 2, "soll": 42, "ist": 42, "apply": "ok", "ros": "7.25.2",
-                     "rosNeu": "7.25.3", "lizenz": "ok"}},
- "meldungen": [{"key": "stumm:ap1", "text": "cfm-NTF013 silent: no status", "seit": "2026-11-26T00:31:00+00:00"}]}
+             "cm1": {"silent": false, "ring": 2, "intended": 42, "live": 42, "apply": "ok", "ros": "7.25.2",
+                     "rosNew": "7.25.3", "license": "ok"}},
+ "messages": [{"key": "silent:ap1", "text": "cfm-NTF013 silent: no status", "since": "2026-11-26T00:31:00+00:00"}]}
 ```
 
-Top level: `anzahl` = number of open messages, `stand` = time of the state, `manager` = name of the writing
-manager, `quelle` = address it was read from, `geraete` = devices, `meldungen` = open messages.
+Top level: `count` = number of open messages, `updated` = time of the state, `manager` = name of the writing
+manager, `source` = address it was read from, `devices` = devices, `messages` = open messages.
 
 | Field per device | Meaning |
 |---|---|
-| `stumm`, `seit` | silent: no status for `notify.stale` (default 30 min); `seit` (since) = last status, only when silent |
-| `ring`, `soll`, `ist` | ring of the device, release version of its ring (target) and the applied one (actual) |
+| `silent`, `since` | no status for `notify.stale` (default 30 min); `since` = last status, only when `silent` |
+| `ring`, `intended`, `live` | ring of the device, release version of its ring (intended) and the applied one (live) |
 | `apply` | `ok` or the error of the last apply (as in `$cfmStatus`) |
-| `ros`, `rosNeu` | RouterOS version; `rosNeu` only if there is a newer one (the manager asks once a day, only with `notify.url`) |
+| `ros`, `rosNew` | RouterOS version; `rosNew` only if there is a newer one (the manager asks once a day, only with `notify.url`) |
 | `update` | state of a scheduled or failed RouterOS update (`$cfmUpgrade`), otherwise the field is missing |
-| `lizenz` | license, only for the manager as CHR: `ok` or the warning about the license |
+| `license` | only for the manager as CHR: `ok` or the warning about the license |
 
-`meldungen` are the same states as the messages from section 7 (`key` as there), also without a webhook set up;
-`anzahl` counts them. Times are the manager's clock, in UTC. Errors go to stderr with `cfm_fleet:` (e.g. "kein
+`messages` are the same states as the messages from section 7 (`key` as there), also without a webhook set up.
+The keys are English since cfm 0.9.0 (before: `anzahl`, `geraete`, `stumm`, `soll`, `ist` …, DG1.7.2);
+`cfm_fleet.py` also reads managers with an older state and always prints the English names. Times are the manager's clock, in UTC. Errors go to stderr with `cfm_fleet:` (e.g. "kein
 Skript cfm-fleet", no script: manager state without TODO 99 or backup manager). Options: `--config`, `--timeout`.
 
 ### 9.3 `configuration.yaml`
@@ -504,12 +505,12 @@ command_line:
       unique_id: cfm_fleet
       icon: mdi:lan
       command: python3 /config/cfm/cfm_fleet.py 192.168.10.2,192.168.10.3
-      value_template: '{{ value_json.anzahl }}'
+      value_template: '{{ value_json.count }}'
       json_attributes:
-        - stand
+        - updated
         - manager
-        - geraete
-        - meldungen
+        - devices
+        - messages
       command_timeout: 30
       scan_interval: 300
 ```
@@ -520,14 +521,14 @@ card shows them:
 ```yaml
 type: markdown
 content: >-
-  {% set g = state_attr('sensor.cfm_network', 'geraete') or {} %}
+  {% set g = state_attr('sensor.cfm_network', 'devices') or {} %}
   {% for n, d in g.items() | sort %}
-  {{ '🔴' if d.stumm else ('🟠' if d.apply != 'ok' or d.ist != d.soll else '🟢') }}
-  **{{ n }}** v{{ d.ist }}{{ ' (target v' ~ d.soll ~ ')' if d.ist != d.soll }} · {{ d.ros }}
-  {{- ' → ' ~ d.rosNeu if d.rosNeu }}{{ ' · ' ~ d.apply if d.apply != 'ok' }}
+  {{ '🔴' if d.silent else ('🟠' if d.apply != 'ok' or d.live != d.intended else '🟢') }}
+  **{{ n }}** v{{ d.live }}{{ ' (intended v' ~ d.intended ~ ')' if d.live != d.intended }} · {{ d.ros }}
+  {{- ' → ' ~ d.rosNew if d.rosNew }}{{ ' · ' ~ d.apply if d.apply != 'ok' }}
   {% endfor %}
-  {% for m in state_attr('sensor.cfm_network', 'meldungen') or [] %}
-  ⚠️ {{ m.text }} ({{ as_datetime(m.seit) | as_local }})
+  {% for m in state_attr('sensor.cfm_network', 'messages') or [] %}
+  ⚠️ {{ m.text }} ({{ as_datetime(m.since) | as_local }})
   {% endfor %}
 ```
 
@@ -539,9 +540,9 @@ template:
       - name: ap1 reachable
         unique_id: cfm_ap1_reachable
         device_class: connectivity
-        state: "{{ not (state_attr('sensor.cfm_network', 'geraete') or {}).get('ap1', {}).get('stumm', true) }}"
+        state: "{{ not (state_attr('sensor.cfm_network', 'devices') or {}).get('ap1', {}).get('silent', true) }}"
 ```
 
-**Behavior:** the manager writes the file only when something changes. So `stand` is the time of the last change,
+**Behavior:** the manager writes the file only when something changes. So `updated` is the time of the last change,
 not of the last check. A query interval of 5 minutes is enough; every query logs in to the manager and out again
 (two lines in the log). New devices appear without changing the YAML.

@@ -76,7 +76,7 @@
 #   Leistung      3 je dB unter der besten Möglichkeit des AP; EU-Grenze je Teilband (23/30/14 dBm, 6 GHz 23),
 #                 begrenzt durch txPower oder die gemessene Leistung, wenn sie unter der Grenze ihres Teilbands lag
 #                 (dann ist das die Grenze des Radios)
-#   Breite        Plan "breit": 20 je fehlender Verdopplung bis zur höchsten Breite (≈ ein fremdes Netz mit -75 dBm
+#   Breite        Plan "wide": 20 je fehlender Verdopplung bis zur höchsten Breite (≈ ein fremdes Netz mit -75 dBm
 #                 voll überlappend); Plan "robust": keine eigenen APs überlappend, Breite nur bei Gleichstand
 # Suche (TODO 96): Start beim laufenden Plan, dann alle Kombinationen der je AP besten K Kandidaten aus verschiedenen
 # Blöcken (höchstens ~2000 Pläne), dann Runden je AP über alle Kandidaten und je zwei APs über ihre 6 besten Blöcke.
@@ -107,7 +107,7 @@
     }
     :foreach x in=$eu do={ :if (!([$has $x $base])) do={ :set ($base->[:len $base]) $x } }
   }
-  # Kandidaten je AP: {f;w;unten;oben;fremd;dBm;dfs(0/1/2);DFS-Malus;Leistungs-Malus;Kosten breit;Kosten robust}
+  # Kandidaten je AP: {f;w;unten;oben;fremd;dBm;dfs(0/1/2);DFS-Malus;Leistungs-Malus;Kosten wide;Kosten robust}
   :local apl ({})
   :local pwl ""
   :local cand ({})
@@ -240,7 +240,7 @@
       }
     }
   }
-  # Kosten eines Plans {AP-Index -> Kandidaten-Index} mit Spalte mi (9 breit, 10 robust) -> {Kosten;eigene überlappen}
+  # Kosten eines Plans {AP-Index -> Kandidaten-Index} mit Spalte mi (9 wide, 10 robust) -> {Kosten;eigene überlappen}
   :local pcost do={
     :global cfmScanOv5
     # benannte Argumente kommen als Text an ("mi=9"), Listenindex braucht eine Zahl
@@ -412,7 +412,7 @@
     :local r [$pcost cand=$cand pl=$cur prs=$prs mi=9]
     :put ({%SCN013 r=(($r->0) / 100) cs=$cs%})
   } else={ :put ({%SCN014 cs=$cs%}) }
-  :foreach md in={{"breit";9;0};{"robust";10;1}} do={
+  :foreach md in={{"wide";9;0};{"robust";10;1}} do={
     :local rb (($md->2) = 1)
     :local st ({})
     :if ($cok) do={ :set st $cur }

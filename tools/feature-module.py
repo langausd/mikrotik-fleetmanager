@@ -9,7 +9,7 @@ auch die Skript-Rümpfe (lib/<Rolle>.<Name>.rsc, $cfmBody), z.B. der Schalt-Skri
 
 Aufruf:
   tools/feature-module.py <site-verzeichnis> <lib-verzeichnis>         nicht gebrauchte Module, eins je Zeile
-  tools/feature-module.py <site-verzeichnis> <lib-verzeichnis> --alle  alle Module mit Bedarf und Grund
+  tools/feature-module.py <site-verzeichnis> <lib-verzeichnis> --all   alle Module mit Bedarf und Grund
 
 Im Zweifel gilt ein Modul als gebraucht: Die Daten sind RouterOS-Skripte (Schleifen, :set), sie werden
 nicht ausgeführt, sondern nur nach den Schlüsseln durchsucht. Ein Feature gilt nur dann als ungenutzt, wenn
@@ -202,7 +202,7 @@ def main(argv):
     b = bedarf(site)
     for m in module(lib):
         gebraucht, grund = b.get(m, (True, "keine Regel - immer hochladen"))
-        if "--alle" in argv:
+        if "--all" in argv or "--alle" in argv:  # --alle: Schreibweise vor 0.9.0
             print(f"{'ja  ' if gebraucht else 'nein'} lib/{m}.rsc ({grund})")
         elif not gebraucht:
             print(f"lib/{m}.rsc")

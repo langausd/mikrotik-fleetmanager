@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prüft vor einem Push oder Release, ob Standortdaten im öffentlichen Teil des Repos stehen (TODO 106, DG1.5).
 
-Aufruf: tools/release-check.py [--seit <ref>] [--nur-baum] [--overlay DIR ...] [--release]
+Aufruf: tools/release-check.py [--since <ref>] [--tree-only] [--overlay DIR ...] [--release]
 
 Mit --release zusätzlich: Übersetzungen der Doku (tools/doc-sync.py check --release, DG1.7.1). Offene Abschnitte
 ohne Hinweis verhindern das Release; markierte Abschnitte stehen als Liste für „Known issues“ in den Notes. Dazu die
@@ -160,8 +160,8 @@ def seit_standard():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--seit", help="Commits seit diesem Stand prüfen (Standard: letzter Tag v*, sonst Upstream)")
-    ap.add_argument("--nur-baum", action="store_true", help="nur die getrackten Dateien, keine Commits")
+    ap.add_argument("--since", "--seit", dest="seit", help="Commits seit diesem Stand prüfen (Standard: letzter Tag v*, sonst Upstream)")
+    ap.add_argument("--tree-only", "--nur-baum", dest="nur_baum", action="store_true", help="nur die getrackten Dateien, keine Commits")
     ap.add_argument("--overlay", action="append", type=pathlib.Path, help="Overlay-Verzeichnis (Standard: site-*)")
     ap.add_argument("--release", action="store_true", help="zusätzlich Übersetzungen prüfen (doc-sync.py, DG1.7.1)")
     a = ap.parse_args()

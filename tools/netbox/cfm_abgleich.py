@@ -3,7 +3,7 @@
 cfm-Abgleich vergleicht die Planung einer Site in NetBox mit cfm (Soll) und den Geräten (Ist), auf Knopfdruck aus
 NetBox. Den Plan liest es über das ORM (kein API-Token), Soll und Ist holt tools/netbox-abgleich.py als User cfm-netbox
 vom Manager (SSH, nur Lesen: global.rsc netbox). Es ändert nichts, weder in NetBox noch in cfm.
-cfm-Ist hält die Ist-Felder aktuell wie netbox-import.py --ist (cfm_ist_ros, cfm_ist_seen, cfm_ist_nachbar, leere
+cfm-Ist hält die Ist-Felder aktuell wie netbox-import.py --live (cfm_ist_ros, cfm_ist_seen, cfm_ist_nachbar, leere
 Seriennummer), über das ORM statt REST; in NetBox als wiederkehrender Job planbar („Recurs every“). Ändert nur diese
 Felder, nie den Plan. Läuft unter NetBox 3.7 bis 4.6.
 
@@ -183,7 +183,7 @@ def ist_aenderungen(devs, soll):
     for n, w in sorted(soll.items()):
         d = devs.get(n)
         if d is None:
-            continue  # neues Gerät: Start-Import bzw. --plan-uebernehmen
+            continue  # neues Gerät: Start-Import bzw. --adopt-plan
         cf = {k: v for k, v in w["cf"].items() if ((d.get("cf") or {}).get(k) or None) != v}
         ser = None
         if w["serial"] and not d.get("serial"):

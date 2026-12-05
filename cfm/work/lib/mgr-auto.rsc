@@ -112,7 +112,7 @@
   # Signatur über Name + Änderungszeit aller Exporte/Audits (Strings lassen sich
   # in RouterOS nicht mit < / > vergleichen)
   :local all ""
-  :foreach f in=[/file/find where name~("^" . $b . "/state/(.*/(export.rsc|audit.txt)|netzplan.md)\$")] do={
+  :foreach f in=[/file/find where name~("^" . $b . "/state/(.*/(export.rsc|audit.txt)|topology.md)\$")] do={
     :set all ($all . [/file/get $f name] . "@" . [:tostr [/file/get $f last-modified]] . ";")
   }
   :local sig [:convert $all transform=md5 to=hex]

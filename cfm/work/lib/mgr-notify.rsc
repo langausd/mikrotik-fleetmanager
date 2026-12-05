@@ -11,8 +11,8 @@
 # Ziel: global.rsc "notify"={"url"=…;"stale"="30m";"licWarn"="14d"}, url leer = aus.
 # Der Body ist JSON: {"site","host","ev","state","msg","text","time","key"} - z.B. für einen
 # Webhook-Trigger von Home Assistant (docs/de/home-assistant.md), ntfy o.ä. mit derselben URL-Form.
-# Dazu level/device/message für einen einfachen Empfänger: level error (apply, onboard, stumm), warning
-# (wlan, bpdu, tls, "wieder ok"), action (update, lizenz, ros = Admin-Eingriff nötig), info (Probe); device = das
+# Dazu level/device/message für einen einfachen Empfänger: level error (apply, onboard, silent), warning
+# (wlan, bpdu, tls, "wieder ok"), action (update, license, ros = Admin-Eingriff nötig), info (Probe); device = das
 # betroffene Gerät, message = text. key ordnet "on" und "off" ohne Textvergleich zu (TODO 64): "<ev>:<host>",
 # bei ros "ros:<Version>" und zusätzlich das Feld ver.
 # Neue RouterOS-Version (ros): einmal am Tag NEWESTa7.<rosChannel> bei upgrade.mikrotik.com. Ist ein
@@ -61,8 +61,8 @@
   :set t ($t . $m)
   :local tm ([/system/clock/get date] . " " . [/system/clock/get time])
   :local lv "warning"
-  :if ($e ~ "^(apply|onboard|stumm|primary|primary-tick)\$") do={ :set lv "error" }
-  :if ($e ~ "^(update|lizenz|ros)\$") do={ :set lv "action" }
+  :if ($e ~ "^(apply|onboard|silent|primary|primary-tick)\$") do={ :set lv "error" }
+  :if ($e ~ "^(update|license|ros)\$") do={ :set lv "action" }
   :if ($s = "off") do={ :set lv "warning" }
   :if ($e = "test") do={ :set lv "info" }
   :local dv $h
@@ -226,57 +226,67 @@
 # nur bei einer Änderung geschrieben (Flash). HA liest es per API mit dem Lese-User aus capsmanApi
 # (tools/home-assistant/cfm_fleet.py). Keine Datei: /file/print liefert über die API den Inhalt nur bis 4 KB, /file/read
 # und /system/script/environment brauchen mehr als die Gruppe read (Labor 2026-11-26). Von Hand gebautes JSON wie in $cfmNotify:
-# :serialize schriebe Ziffern-Strings als Zahl und Umlaute nicht als UTF-8. Felder je Gerät: stumm (seit = letzter
-# Status, nur wenn stumm), ring, soll, ist, apply ("ok" oder der Fehler), ros, rosNeu (neuere Version aus dem täglichen
-# Abruf, nur mit notify.url), update (Zustand von $cfmUpgrade), lizenz (nur der Manager als CHR); dazu meldungen
-# [{key;text;seit}] mit denselben Zuständen wie $cfmNotify. cur/fl/lic/chr aus $cfmNotifyTick0
+# :serialize schriebe Ziffern-Strings als Zahl und Umlaute nicht als UTF-8. Felder je Gerät (englisch seit 0.9.0,
+# DG1.7.2): silent (since = letzter Status, nur wenn silent), ring, intended (Release-Version des Rings), live
+# (angewendete), apply ("ok" oder der Fehler), ros, rosNew (neuere Version aus dem täglichen Abruf, nur mit
+# notify.url), update (Zustand von $cfmUpgrade), license (nur der Manager als CHR); dazu messages
+# [{key;text;since}] mit denselben Zuständen wie $cfmNotify. cur/fl/lic/chr aus $cfmNotifyTick0
 :global cfmFleet do={
   :global cfmJStr; :global cfmJson; :global cfmVerGe; :global cfmFleetX; :global cfmFleetM
   :local sc [/system/script/find where name="cfm-fleet"]
-  # seit je Meldung: aus dem letzten Stand (nach einem Neustart des Managers aus dem Skript)
+  # since je Meldung: aus dem letzten Stand (nach einem Neustart des Managers aus dem Skript; vor 0.9.0 deutsch)
   :if ([:typeof $cfmFleetM] != "array") do={
     :set cfmFleetM ({})
     :local o ({})
     :if ([:len $sc] > 0) do={ :onerror e in={ :set o [:deserialize from=json [/system/script/get $sc source]] } do={} }
-    :foreach m in=($o->"meldungen") do={ :set ($cfmFleetM->[:tostr ($m->"key")]) [:tonum ($m->"seit")] }
+    :local om ($o->"messages")
+    :if ([:typeof $om] != "array") do={ :set om ($o->"meldungen") }
+    :foreach m in=$om do={
+      :local k [:tostr ($m->"key")]
+      :if ($k ~ "^stumm:") do={ :set k ("silent:" . [:pick $k 6 [:len $k]]) }
+      :if ($k ~ "^lizenz:") do={ :set k ("license:" . [:pick $k 7 [:len $k]]) }
+      :local s [:tonum ($m->"since")]
+      :if ([:typeof $s] != "num") do={ :set s [:tonum ($m->"seit")] }
+      :set ($cfmFleetM->$k) $s
+    }
   }
   :local rosv [:tostr ([$cfmJson ($b . "/meta/notify.dat")]->"rosv")]
   :if ([:len $rosv] > 1) do={ :set rosv [:pick $rosv 1 [:len $rosv]] } else={ :set rosv "" }
   :local me [/system/identity/get name]
   :local g ""
   :foreach n,x in=$fl do={
-    :local j ("\"stumm\":" . [:tostr ($x->"stumm")])
-    :if ($x->"stumm") do={ :set j ($j . ",\"seit\":" . [:tonum ($x->"seit")]) }
-    :set j ($j . ",\"ring\":" . [:tonum ($x->"ring")] . ",\"soll\":" . [:tonum ($x->"soll")] . ",\"ist\":" . [:tonum ($x->"ist")] . ",\"apply\":" . [$cfmJStr ($x->"apply")])
+    :local j ("\"silent\":" . [:tostr ($x->"silent")])
+    :if ($x->"silent") do={ :set j ($j . ",\"since\":" . [:tonum ($x->"since")]) }
+    :set j ($j . ",\"ring\":" . [:tonum ($x->"ring")] . ",\"intended\":" . [:tonum ($x->"intended")] . ",\"live\":" . [:tonum ($x->"live")] . ",\"apply\":" . [$cfmJStr ($x->"apply")])
     :local rv [:tostr ($x->"ros")]
     :set j ($j . ",\"ros\":" . [$cfmJStr $rv])
-    :if ([:len $rosv] > 0 and [:len $rv] > 0) do={ :if (![$cfmVerGe $rv $rosv]) do={ :set j ($j . ",\"rosNeu\":" . [$cfmJStr $rosv]) } }
+    :if ([:len $rosv] > 0 and [:len $rv] > 0) do={ :if (![$cfmVerGe $rv $rosv]) do={ :set j ($j . ",\"rosNew\":" . [$cfmJStr $rosv]) } }
     :if ([:len [:tostr ($x->"upg")]] > 0) do={ :set j ($j . ",\"update\":" . [$cfmJStr ($x->"upg")]) }
     :if ($n = $me and $chr) do={
       :local lt "ok"
       :if ([:len $lic] > 0) do={ :set lt $lic }
-      :set j ($j . ",\"lizenz\":" . [$cfmJStr $lt])
+      :set j ($j . ",\"license\":" . [$cfmJStr $lt])
     }
     :if ([:len $g] > 0) do={ :set g ($g . ",") }
     :set g ($g . [$cfmJStr $n] . ":{" . $j . "}")
   }
-  # stumm mit festem Text (der von $cfmNotify nennt die Minuten und änderte sich jede Minute)
+  # silent mit festem Text (der von $cfmNotify nennt die Minuten und änderte sich jede Minute)
   :local ml ""; :local nm ({})
   :foreach k,t in=$cur do={
     :local sk [:tonum ($cfmFleetM->$k)]
     :if ([:typeof $sk] != "num") do={ :set sk $now }
     :local tx [:tostr $t]
-    :if ($k ~ "^stumm:") do={
+    :if ($k ~ "^silent:") do={
       :set tx {%NTF013%}
-      :local sn [:tonum ($fl->[:pick $k 6 [:len $k]]->"seit")]
+      :local sn [:tonum ($fl->[:pick $k 7 [:len $k]]->"since")]
       :if ([:typeof $sn] = "num") do={ :set sk $sn }
     }
     :set ($nm->$k) $sk
     :if ([:len $ml] > 0) do={ :set ml ($ml . ",") }
-    :set ml ($ml . "{\"key\":" . [$cfmJStr $k] . ",\"text\":" . [$cfmJStr $tx] . ",\"seit\":" . $sk . "}")
+    :set ml ($ml . "{\"key\":" . [$cfmJStr $k] . ",\"text\":" . [$cfmJStr $tx] . ",\"since\":" . $sk . "}")
   }
   :set cfmFleetM $nm
-  :local x ("\"geraete\":{" . $g . "},\"meldungen\":[" . $ml . "]")
+  :local x ("\"devices\":{" . $g . "},\"messages\":[" . $ml . "]")
   :if ($x = $cfmFleetX and [:len $sc] > 0) do={ :return false }
   :local v ("{\"t\":" . $now . ",\"manager\":" . [$cfmJStr $me] . "," . $x . "}")
   :if ([:len $sc] = 0) do={
@@ -318,7 +328,7 @@
   :local rg [$cfmRings]
   # aktuelle Probleme: Schlüssel "<art>:<gerät>" -> Text
   :local cur ({})
-  # je Gerät für cfm-fleet ($cfmFleet): {stumm;seit;ring;soll;ist;apply;ros;upg}
+  # je Gerät für cfm-fleet ($cfmFleet): {silent;since;ring;intended;live;apply;ros;upg}
   :local fl ({})
   :foreach name,d in=[$cfmInvLoad] do={
     :if ([$cfmEnrolled $d]) do={
@@ -333,7 +343,7 @@
       :if ([:typeof $bv] = "num" and ($bv >= $iv or $bv = $sv0)) do={ :set p ("bad v" . $bv . " " . $p) }
       :if ([:len $p] > 0) do={ :set ($cur->("apply:" . $name)) ({%NTF092 p=$p%}) }
       :local sn [:tonum ($s->"seen")]
-      :if ([:typeof $sn] = "num" and ($now - $sn) > $stale) do={ :set ($cur->("stumm:" . $name)) ({%NTF015 sn=(($now - $sn) / 60)%}) }
+      :if ([:typeof $sn] = "num" and ($now - $sn) > $stale) do={ :set ($cur->("silent:" . $name)) ({%NTF015 sn=(($now - $sn) / 60)%}) }
       :if ([:tostr ($s->"wfb")] = "1") do={ :set ($cur->("wlan:" . $name)) {%NTF016%} }
       # von BPDU-Guard gesperrte Ports (TODO 100): Der Port bleibt aus, bis ihn jemand aus- und einschaltet
       :if ([:len ($s->"bpdu")] > 0) do={ :set ($cur->("bpdu:" . $name)) ({%NTF017 bpdu=[:tostr ($s->"bpdu")]%}) }
@@ -356,20 +366,33 @@
       :local st0 ([:typeof $sn] = "num" and ($now - $sn) > $stale)
       :local ap "ok"; :if ([:len $p] > 0) do={ :set ap $p }
       :local rv [:tostr ($s->"ros")]
-      :set ($fl->$name) ({"stumm"=$st0;"seit"=$sn;"ring"=[:tonum ($d->"ring")];"soll"=$sv0;"ist"=$iv;"apply"=$ap;"ros"=[:pick $rv 0 [:find ($rv . " ") " "]];"upg"=$ug})
+      :set ($fl->$name) ({"silent"=$st0;"since"=$sn;"ring"=[:tonum ($d->"ring")];"intended"=$sv0;"live"=$iv;"apply"=$ap;"ros"=[:pick $rv 0 [:find ($rv . " ") " "]];"upg"=$ug})
     }
   }
   # Lizenz des Managers selbst (nur CHR hat next-renewal-at/deadline-at)
   :local lic ({})
   :onerror x in={ :set lic [/system/license/get] } do={}
   :local lm [$cfmNotifyLic now=[/system/clock/get date] renew=($lic->"next-renewal-at") deadline=($lic->"deadline-at") warn=$lw]
-  :if ([:len $lm] > 0) do={ :set ($cur->("lizenz:" . [/system/identity/get name])) ({%NTF098 lm=$lm%}) }
+  :if ([:len $lm] > 0) do={ :set ($cur->("license:" . [/system/identity/get name])) ({%NTF098 lm=$lm%}) }
   :global cfmFleet
   :onerror e in={ $cfmFleet cur=$cur fl=$fl b=$b now=$now lic=$lm chr=([:len [:tostr ($lic->"deadline-at")]] > 0) } do={ :log warning ({%NTF021 e=$e%}) }
   :if ($nourl) do={ :return 0 }
   # Wechsel gegen meta/notify.dat melden
   :local f ($b . "/meta/notify.dat")
   :local nj [$cfmJson $f]
+  # Übergang auf 0.9.0 (DG1.7.2): offene Meldungen mit deutschem Schlüssel umbenennen - sonst gingen ein "off"
+  # für stumm:/lizenz: und ein "on" für silent:/license: raus. Gespeichert mit der nächsten Änderung, bis dahin
+  # in jedem Tick
+  :local a0 ($nj->"act")
+  :if ([:typeof $a0] = "array") do={
+    :local mv ({})
+    :foreach k,a in=$a0 do={
+      :if ($k ~ "^stumm:") do={ :set ($mv->$k) ("silent:" . [:pick $k 6 [:len $k]]) }
+      :if ($k ~ "^lizenz:") do={ :set ($mv->$k) ("license:" . [:pick $k 7 [:len $k]]) }
+    }
+    :foreach k,nk in=$mv do={ :set ($a0->$nk) ($a0->$k); :set ($a0->$k) }
+    :set ($nj->"act") $a0
+  }
   :local sr [$cfmNotifySync cur=$cur a0=($nj->"act") now=$now]
   :local n ($sr->"n")
   :local down ($sr->"down")

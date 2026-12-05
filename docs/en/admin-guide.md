@@ -971,7 +971,7 @@ user and allow rule there again (except on the CAPsMAN).
 
 In the manager tick, the primary manager writes the fleet state as JSON into the source of the script `cfm-fleet`
 (which is never run), only when something changes: per device silent or reachable, ring, desired and actual version,
-result of the last apply, RouterOS version, a newer version (`rosNeu`, with `notify.url`) and the state of an
+result of the last apply, RouterOS version, a newer version (`rosNew`, with `notify.url`) and the state of an
 update, for a manager running as CHR the license; plus the open messages with the same states and keys as `notify`
 (8.9), also without `notify.url`. With `capsmanApi`, cfm also creates the read-only user on the managers (primary
 and backup, same allow rule for `capsmanApi.from`). HA reads the script with `tools/home-assistant/cfm_fleet.py`
@@ -1358,16 +1358,16 @@ All devices run neighbor discovery (LLDP, MNDP, CDP) on their bridge ports and r
 every agent run.
 
 ```
-$cfmLinks                  # show links and deviations, writes cfm/state/netzplan.md
+$cfmLinks                  # show links and deviations, writes cfm/state/topology.md
 $cfmLinks accept=yes       # freeze the current state as the target (baseline)
-$cfmLinks export=yes       # additionally netzplan.dot (Graphviz) and netzplan.csv
+$cfmLinks export=yes       # additionally topology.dot (Graphviz) and topology.csv
 ```
 
 * Status per link: `ok` (both sides report), `one-sided`, `external` (device outside cfm, e.g. a phone with LLDP),
   `new` (not in the baseline) and `missing` (in the baseline, but no longer reported).
 * Fixed expectations in the host file: `"links"={"ether1"="rtr1:ether2";"ether8"="-"}` (device:port, device only, or
   `-` for "nothing is connected here"). They apply immediately from `work/`, without a release.
-* `netzplan.md` contains a Mermaid diagram (renders in Gitea, GitHub, GitLab and many editors) and the link table; new
+* `topology.md` contains a Mermaid diagram (renders in Gitea, GitHub, GitLab and many editors) and the link table; new
   links are drawn thick, missing ones dashed. The file is only rewritten when something changes and ends up in the
   repo with the Git backup.
 * The manager checks on its own every 15 minutes and writes new deviations to the log (`cfm-NET014 Network: …`).
@@ -1490,10 +1490,10 @@ Output (shortened, three APs that hear each other at −50 dBm, two 80 MHz block
 ```text
 Candidates (channel/width) per AP: ap1 24 ap2 24 cm1 24 - up to 80 MHz, pool 5180,…,5560, dfs 1min-cac
 Current:          cost 200 ap1=5180/80 ap2=5200/80 cm1=5500/80
-Proposal wide    cost 40  ap1=5220/40 ap2=5180/40 cm1=5500/80
+Proposal wide   cost 40  ap1=5220/40 ap2=5180/40 cm1=5500/80
   Shares: foreign networks 0, own APs 0, DFS 0, power 0, width 40
   wifi.rsc: "radios"={"ap1"={"2"="2462";"5"="5220/40"};"ap2"={"2"="2437";"5"="5180/40"};"cm1"={"2"="2412";"5"="5500/80"}}
-Proposal robust  cost 0   …
+Proposal robust cost 0   …
 ```
 
 Limits as for 2.4 GHz: measured at the AP, load of the foreign networks unknown. In addition: the scan sees foreign
@@ -1531,9 +1531,9 @@ What to base the choice on:
 Example (one site, 18.11., three APs; ap1 hears ap2 at −74 dBm, ap1/cm1 −57, ap2/cm1 −52):
 
 ```text
-Proposal wide    cost 61  ap1=5660/40 ap2=5180/80 cm1=5500/80
+Proposal wide   cost 61  ap1=5660/40 ap2=5180/80 cm1=5500/80
   Shares: foreign networks 0, own APs 0, DFS 20, power 21, width 20
-Proposal robust  cost 40  ap1=5700/20 ap2=5660/40 cm1=5500/80
+Proposal robust cost 40  ap1=5700/20 ap2=5660/40 cm1=5500/80
   Shares: foreign networks 0, own APs 0, DFS 40, power 0, width 0
 ```
 
@@ -1665,22 +1665,23 @@ open notifications are kept in `meta/notify.dat`.
 | `ev` | when |
 |---|---|
 | `apply` | a device reports an apply error, a rollback (`failed …`, `rollback-watchdog`) or a still current `bad` version |
-| `stumm` (silent) | no new status since `notify.stale` (default 30 min; device clock as with `$cfmStatus`) |
+| `silent` | no new status since `notify.stale` (default 30 min; device clock as with `$cfmStatus`) |
 | `wlan` | AP runs in the local fallback (no CAPsMAN connected, DW1.6) |
 | `bpdu` | a bridge port is blocked by BPDU guard (role disabled, inactive until switched off and on; the text names the ports, TODO 100) |
 | `update` | RouterOS update failed, window missed or too little space |
 | `tls` | a device's certificate (DS3.6.1): error in the CSR or import (`st` `err` in the agent status), or it expires in less than `notify.tlsWarn` (default 14 days; renewal starts 30 days before, so the notification means: it is stuck). Without a certificate (just enabled, remaining days `-` in `$cfmTlsStatus`) no notification |
-| `lizenz` (license) | the manager's CHR license: `next-renewal-at` at least one day overdue, or `deadline-at` closer than `notify.licWarn` (default 14 days) |
+| `license` | the manager's CHR license: `next-renewal-at` at least one day overdue, or `deadline-at` closer than `notify.licWarn` (default 14 days) |
 | `onboard` | onboarding failed or expired, or it waits for the device-mode confirmation on the device (`"state":"once"`, no "ok again"; DO1.9) |
 | `primary` | only from the **backup manager**: fetching the mirror via SFTP from the primary has been failing since `notify.stale` (`device` = primary) |
 | `primary-tick` | only from the backup manager: primary reachable, but the newest mirrored device status is older than `notify.stale` – its manager tick is stuck |
 | `dnsreq` | only from a **router** with DNS self-service (DN3.2, 8.14), directly and immediately, not via the manager tick: a client has unblocked a domain (`result` `allowed`), extended it (`extended`) or was rejected because of `self.deny` (`denied`); `"state":"once"`, `level` `action`, plus `domain`, `client`, `result`, `until` (expiry, Unix time), `key` `dnsreq:<domain>`. Not repeated: if it does not arrive, only the router's log says `cfm-XDQ002 DNS unblock: notification not delivered: …` |
 | `ros` | new RouterOS version in the channel `rosChannel` (asked once a day at `upgrade.mikrotik.com`) while an adopted device is older (`"on"`, open in `meta/notify.dat` `roso`). `"off"` as soon as no device is older any more (checked in every tick, so shortly after the last `$cfmUpgrade`), or `"off"` with "superseded by …" if a newer version arrives before all are updated – then the `"on"` of the new one only after that. Devices left out on purpose keep the notification open: tick it off at the receiver (TODO 64) |
 
-The event names (`ev`, including `stumm` and `lizenz`) are fixed values for receivers and stay as they are.
+The event names (`ev`) are fixed values for receivers, the same in every language; before cfm 0.9.0, `silent` and
+`license` were `stumm` and `lizenz` (DG1.7.2).
 In addition, every notification carries `level`, `device` and `message` for simple receivers: `level` is `error`
-(`apply`, `onboard`, `stumm`, `primary`, `primary-tick`), `warning` (`wlan`, `bpdu`, `tls` and every "ok again"),
-`action` (admin intervention needed: `update`, `lizenz`, `ros`) or `info` (test notification); `device` is the affected
+(`apply`, `onboard`, `silent`, `primary`, `primary-tick`), `warning` (`wlan`, `bpdu`, `tls` and every "ok again"),
+`action` (admin intervention needed: `update`, `license`, `ros`) or `info` (test notification); `device` is the affected
 device (for `ros` the manager), `message` equals `text`. `key` matches `"on"` and `"off"` without comparing texts:
 `<ev>:<host>` (e.g. `apply:ap1`), for `ros` `ros:<version>` with the field `ver` (TODO 64); a receiver that turns
 notifications into tasks closes the task with the same `key` on `"off"`. For `ros` the manager needs a path to
@@ -2240,10 +2241,15 @@ to the primary manager (SSH); none of them changes anything on the devices thems
 | Tool | Direction | Writes | Token |
 |---|---|---|---|
 | `netbox-import.py` | cfm → NetBox, once at the start | NetBox (only new objects and empty fields) | with write permission |
-| `netbox-import.py --ist` | actual state → NetBox, regularly | only the actual-state fields `cfm_ist_*` | with write permission |
+| `netbox-import.py --live` | actual state → NetBox, regularly | only the actual-state fields `cfm_ist_*` | with write permission |
 | `netbox-abgleich.py` | compares plan, desired and actual state | nothing | read-only |
-| `netbox-uebernahme.py` | NetBox → site data | only with `--schreiben`, into the local overlay | read-only |
+| `netbox-uebernahme.py` | NetBox → site data | only with `--write`, into the local overlay | read-only |
 | custom script `cfm_abgleich.py` | like the comparison, from NetBox | nothing | none (database), SSH as `cfm-netbox` |
+
+The options are English since cfm 0.9.0 (DG1.7.2): `--write`, `--live`, `--adopt-plan`, `--overwrite`,
+`--read-only`, `--insecure`, `--save-plan`, `--all`, `--type-yaml`, `--vrf-net`, `--diff-file`. The old German ones
+(`--schreiben`, `--ist`, `--plan-uebernehmen` …) keep working until 1.0.0, with a warning – switch timers and scripts
+that use them.
 
 **Introduction at a site**, step by step (run this way at the second site against NetBox 4.6, TEST-STATUS):
 
@@ -2251,17 +2257,17 @@ to the primary manager (SSH); none of them changes anything on the devices thems
    from the Device-Type-Library; the import creates the site, custom fields and missing types (slug = `--site`). The
    media folder (`/opt/netbox/netbox/media`, a volume in the Docker image) must belong to the user of the NetBox
    process, otherwise types with a photo can no longer be deleted (`Permission denied`).
-2. Create a token **with** write permission, read a dry run of `netbox-import.py` without `--schreiben`, then run it
-   with `--schreiben`. If another site already uses the same networks (onboarding, WireGuard admin), the dry run says
-   so: then use `--vrf`/`--vrf-netz` (see *Initial import*). A second run shows nothing new.
-3. Block or delete the write token, unless `--ist` is meant to run regularly (then a separate token for it).
+2. Create a token **with** write permission, read a dry run of `netbox-import.py` without `--write`, then run it
+   with `--write`. If another site already uses the same networks (onboarding, WireGuard admin), the dry run says
+   so: then use `--vrf`/`--vrf-net` (see *Initial import*). A second run shows nothing new.
+3. Block or delete the write token, unless `--live` is meant to run regularly (then a separate token for it).
 4. `netbox-abgleich.py` with the read-only token: right after the import 0 deviations. Read the notes (`!`): missing
    `links` (ready-made line for the host file), disabled ports, devices outside cfm, devices without an actual state.
 5. From now on you plan in NetBox. Changes always go through the site data: `netbox-uebernahme.py` shows the proposal,
-   `--schreiben` writes it into the overlay, then `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`.
+   `--write` writes it into the overlay, then `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`.
    Then compare again. The other way round: what you change directly in cfm shows up in the comparison as a deviation
-   until it is added in NetBox (or `--ist --plan-uebernehmen` creates it).
-6. Optional: comparison at the push of a button in NetBox (*Triggering from NetBox*, `tools/netbox/README.md`), `--ist`
+   until it is added in NetBox (or `--live --adopt-plan` creates it).
+6. Optional: comparison at the push of a button in NetBox (*Triggering from NetBox*, `tools/netbox/README.md`), `--live`
    via a timer.
 
 **Preparing NetBox.** One site per cfm site. Device names as in the inventory. Three custom fields (type text):
@@ -2300,8 +2306,8 @@ tools/netbox-abgleich.py --netbox https://netbox.example --token-file ~/.netbox-
 ```
 
 Instead of `--token-file`, `NETBOX_TOKEN=…` also works. If NetBox has its own or a self-signed certificate (the Docker
-image brings one for `localhost`), pass the CA with `--ca <pem>`; `--unsicher` switches the check off (only in your own
-network). To read only NetBox, without the manager: `--plan-speichern plan.json` without `--manager`.
+image brings one for `localhost`), pass the CA with `--ca <pem>`; `--insecure` switches the check off (only in your own
+network). To read only NetBox, without the manager: `--save-plan plan.json` without `--manager`.
 
 The tool starts `$cfmNetbox` on the manager: the manager evaluates its site data (default: the last release;
 `--ver 0` = `work/`, i.e. including changes not yet released) and stores them under `state/`. The tool fetches them
@@ -2326,10 +2332,10 @@ get no `cfm_port`, so that they keep following `cfm_port_default`.
 tools/netbox-import.py --site <slug> --manager admin@<manager>                                  # only the plan from cfm
 tools/netbox-import.py --site <slug> --manager admin@<manager> --netbox https://netbox.example \
   --token-file ~/.netbox-token-rw                                                                # dry run
-tools/netbox-import.py … --schreiben                                                             # create
+tools/netbox-import.py … --write                                                             # create
 ```
 
-Without `--schreiben` the tool only reads NetBox and shows with `+` what it would create and with `~` what it would
+Without `--write` the tool only reads NetBox and shows with `+` what it would create and with `~` what it would
 add. To write you need a separate token **with** write permission. Delete it again after the import; the comparison
 gets by with the read-only one. Ideally create the device types from the NetBox Device-Type-Library (with interface
 templates) beforehand: the tool takes an existing MikroTik type with the same model or part number, otherwise one whose
@@ -2337,48 +2343,48 @@ model starts with the device's name. It compares with `board-name` and the Route
 reported since 2026-11-25 (`rb`, e.g. `C52iG-5HaxD2HaxD` for the hAP ax², `C52iG-5HaxD2HaxD-TC` in the library). If
 several match (e.g. `…RM` and `…IN`), it takes the first and says so; a match via `rb` takes precedence. If a type is
 missing (e.g. hAP be³, CHR), it creates it, with interface templates from the physical ports of the first device (type
-guessed from the name: `ether` = 1000base-t). `--typ-yaml <directory>` additionally writes a draft per new type in the
+guessed from the name: `ether` = 1000base-t). `--type-yaml <directory>` additionally writes a draft per new type in the
 library's format – a basis for a pull request, to be completed from the data sheet (speed, PoE, wifi, power supply). A
 device that has not reported anything yet arrives only with its MGMT address on `vlan<mgmtVlan>`.
 
 **Networks that several sites use identically** (e.g. onboarding VLAN 88, WireGuard admin, DT2.6): if the prefix
 already exists globally at another site, the import skips it together with its addresses and names the option. With
-`--vrf <site> --vrf-netz 192.168.88.0/24 --vrf-netz 192.168.250.0/24` it creates these networks and their addresses in
+`--vrf <site> --vrf-net 192.168.88.0/24 --vrf-net 192.168.250.0/24` it creates these networks and their addresses in
 a separate VRF; everything else stays global. The comparison finds the VRF itself via the site's prefixes.
 
 Then `tools/netbox-abgleich.py`: right after the import it should report no deviation.
 
-**Regular update (`--ist`, DT2.4).** After the initial import, `netbox-import.py --ist` keeps the actual-state fields in
+**Regular update (`--live`, DT2.4).** After the initial import, `netbox-import.py --live` keeps the actual-state fields in
 NetBox current, e.g. via a timer in the NetBox container (token with write permission):
 
 ```bash
-tools/netbox-import.py --site <slug> --manager cfm-netbox@<manager> --lesend --key <key> \
-  --netbox https://netbox.example --token-file ~/.netbox-token-rw --ist                # maintain actual state, show the rest
-tools/netbox-import.py … --ist --plan-uebernehmen                                      # also create new objects
+tools/netbox-import.py --site <slug> --manager cfm-netbox@<manager> --read-only --key <key> \
+  --netbox https://netbox.example --token-file ~/.netbox-token-rw --live                # maintain actual state, show the rest
+tools/netbox-import.py … --live --adopt-plan                                      # also create new objects
 ```
 
 * Actual-state fields (separate custom fields, only cfm writes them): `cfm_ist_ros` (RouterOS) and `cfm_ist_seen` (last
   status report, UTC) on the device, `cfm_ist_nachbar` (LLDP/MNDP: `<device>:<port>`) on the interface; an empty serial
   number is filled in, a different one only reported. Only what has changed is written.
-* The run shows new objects (device, port, cable, address …) like the dry run with `+`; `--plan-uebernehmen` creates
+* The run shows new objects (device, port, cable, address …) like the dry run with `+`; `--adopt-plan` creates
   them and fills empty plan fields. Different plan values (e.g. another `cfm_port`) stay in NetBox and then appear in
   the comparison's report – the planning belongs to NetBox. Only when cfm is right (e.g. after a rebuild you made in the
-  site data first) does `--ueberschreiben` replace them with the values from cfm: `cfm_role`, `cfm_port_default`,
+  site data first) does `--overwrite` replace them with the values from cfm: `cfm_role`, `cfm_port_default`,
   `cfm_port`, 802.1Q mode including VLANs, LAG, DNS name, role and interface of an address, primary IPv4 (DT2.9). Each
-  line `≠ … old -> new` names the old value; without `--plan-uebernehmen` or `--schreiben` it is only shown. The serial
+  line `≠ … old -> new` names the old value; without `--adopt-plan` or `--write` it is only shown. The serial
   number always stays.
 * Exit code 1 if the plan deviates.
 * It also works inside NetBox without timer and token: the custom script *cfm actual state* (`tools/netbox/cfm_abgleich.py`,
   DT2.8) as a recurring job (*Recurs every*), set up like the comparison in `tools/netbox/README.md`.
 
 **Applying the plan (NetBox → cfm, DT2.5).** What is planned in NetBox arrives in the site data as a proposal:
-`tools/netbox-uebernahme.py` shows a unified diff against the site overlay, `--schreiben` writes it there. NetBox itself
+`tools/netbox-uebernahme.py` shows a unified diff against the site overlay, `--write` writes it there. NetBox itself
 never writes into cfm – the change is applied only with `upload-seed.sh --site` and a release.
 
 ```bash
 tools/netbox-uebernahme.py --overlay site-a --netbox https://netbox.example --token-file ~/.netbox-token --site <slug>
-tools/netbox-uebernahme.py … --diff-datei vorschlag.diff     # as a file (patch -p1 -d site-a < vorschlag.diff)
-tools/netbox-uebernahme.py … --schreiben                     # change the overlay, then git diff, upload-seed.sh --site
+tools/netbox-uebernahme.py … --diff-file vorschlag.diff     # as a file (patch -p1 -d site-a < vorschlag.diff)
+tools/netbox-uebernahme.py … --write                     # change the overlay, then git diff, upload-seed.sh --site
 ```
 
 * `hosts/<device>.rsc`: `ports` from `cfm_port` of the interfaces, `portDefault` from `cfm_port_default`, `links` from
@@ -2404,7 +2410,7 @@ desired and actual state as user `cfm-netbox` from the primary manager. That use
 `cfm-netbox-run`; the script outputs desired and actual state as text (no SFTP). For this, put
 `"netbox"={"from"={"<IP of the container>/32"}}` into `global.rsc` and the container's key as
 `authorized_keys.cfm-netbox`; setup in the container: `tools/netbox/README.md`. The same from the command line:
-`netbox-abgleich.py … --manager cfm-netbox@<manager> --lesend --key <file>`.
+`netbox-abgleich.py … --manager cfm-netbox@<manager> --read-only --key <file>`.
 
 **Limits.** Cables to devices without LLDP/MNDP are seen only by NetBox and the host file. Addresses from DHCP (e.g. a
 WAN with `dhcp`) are missing in the export. The path via `cfm-netbox` always evaluates the last release (no `--ver`).
@@ -2420,9 +2426,9 @@ primary manager enters it in `work/leases.rsc`, checks it and issues a release.
 * Without `mac` it picks a random, locally administered MAC (`02:…`) – you then set it on the guest. Without `ip` it
   takes the first free address above the DHCP pool, otherwise below it, never the gateway, `dhcpGw` or .251–.254.
 * Name, MAC or IP already taken → abort, nothing changed. The same lease again (same name, VLAN, MAC) →
-  `LEASE vorhanden` (exists), no release. An error from `$cfmCheck` about the new lease takes it out again.
+  `LEASE exists`, no release. An error from `$cfmCheck` about the new lease takes it out again.
 * Release only if `work/` otherwise matches the last release – if there are other changes pending in the editor, the
-  lease stays in `work/` and the admin makes the release (`RELEASE nein (…)`: no release). If `leases.rsc` is open in
+  lease stays in `work/` and the admin makes the release (`RELEASE no (…)`). If `leases.rsc` is open in
   the cfm editor at that moment, it shows a notice with "Differences" and "Reload" (DT3.1.3). If all rings are on the
   newest version, the release goes to all of them, otherwise only to ring 0.
 * `acme=yes` outputs the CNAME `_acme-challenge.<name>.<domain>` for acme-dns (target from `lease.acme`); you have to
@@ -2431,8 +2437,10 @@ primary manager enters it in `work/leases.rsc`, checks it and issues a release.
   VLAN's block or, without a block, as an appended `:set` line); several leases on one line are deleted in the editor.
   `list [vlan=<vid>]` shows the leases. Afterwards run `pull-site.sh` so that the site overlay gets the current state.
 
-The lines `LEASE …`, `RELEASE …`, `CNAME …` and `ERGEBNIS …` are a protocol that `tools/cfm-lease.sh` and the Proxmox
-sweep evaluate; their keywords stay as they are for now (TODO 108).
+The lines `LEASE …`, `RELEASE …`, `CNAME …` and `RESULT …` are a protocol that `tools/cfm-lease.sh` and the Proxmox
+sweep evaluate: keywords (`ok`, `exists`, `removed`, `no`, `error`) are fixed English, reasons and errors are in the
+language of the build. Up to cfm 0.9.0 they were German (`ERGEBNIS ok`/`fehler`, `vorhanden`, `entfernt`, `nein`);
+both tools still understand both forms.
 
 **Setup.**
 
@@ -2441,8 +2449,8 @@ sweep evaluate; their keywords stay as they are for now (TODO 108).
    `work/authorized_keys.cfm-lease`, `$cfmRelease`.
 3. Call: `tools/cfm-lease.sh -k <key> cfm-lease@<manager> add name=web1 vlan=30` or directly
    `ssh cfm-lease@<manager> ':global cfmLeaseArg "add name=web1 vlan=30"; /system script run cfm-lease'`.
-   The output names `LEASE ok … ip=…`, `RELEASE v<N>` and at the end `ERGEBNIS ok` (result ok) or
-   `ERGEBNIS fehler: …` (result error).
+   The output names `LEASE ok … ip=…`, `RELEASE v<N>` and at the end `RESULT ok` or
+   `RESULT error: …`.
 4. REST (e.g. Home Assistant): `"rest"="yes"` and `www-ssl` in `services`; password into the vault
    (`$cfmSecret key=user.cfm-lease value=…`); the secret push sets it on the primary (also after the user has been
    created anew; `$cfmCheck` warns as long as it is missing), then `CFM_LEASE_PW=… tools/cfm-lease.sh -r
@@ -2688,7 +2696,7 @@ large and dotfiles under `work/`:
 ```bash
 tools/rsc-check.py                          # all .rsc files in the repo
 tools/rsc-check.py site/                    # your overlay
-tools/rsc-check.py --regeln                 # rules with explanation
+tools/rsc-check.py --rules                  # rules with explanation
 git config core.hooksPath tools/git-hooks   # pre-commit hook: blocks commits with errors
 ```
 
@@ -2817,7 +2825,7 @@ written differently than in the inventory (`host=hap-flur` finds `hAP-Flur`, DM1
 | `onb/` | working files of onboarding (`probe.rsc`, `probe.txt`, `go.rsc`, `<name>-bootstrap.rsc`) |
 | `cfm-bootstrap.rsc` | bootstrap file for new devices (`$cfmBootstrap`) |
 | `state/<name>/` | `status.dat`, `export.rsc`, `audit.txt`, `plan.txt` per device, open CSR `tls.csr` (DS3.6); `<name>` in lowercase (DM1.3.1) |
-| `state/netzplan.md` | network map (Mermaid + table), on request `netzplan.dot` and `netzplan.csv` |
+| `state/topology.md` | network map (Mermaid + table), on request `topology.dot` and `topology.csv` |
 | `state/wifiscan.json` | last measurement of `$cfmWifiScan` (one band; only with measured networks) |
 | `state/netbox.json`, `state/<name>/netbox.json` | evaluated site data for the NetBox comparison (`$cfmNetbox`, 8.21), only on request |
 | `sniff/` | fetched captures from `$cfmSniff` (`<name>-<time>.pcap`, DU2.3) |

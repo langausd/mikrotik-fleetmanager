@@ -4,42 +4,42 @@ APL000	-	Apply und Agent auf dem Gerät
 APL001	L	WLAN im lokalen Fallback - kein CAPsMAN verbunden
 APL002	L	Export fehlgeschlagen: {e}
 APL003	L	Manifest ohne MAC - verworfen
-APL004	L	Manifest-MAC ungueltig - verworfen
+APL004	L	Manifest-MAC ungültig - verworfen
 APL005	-	gelesen {c} Byte, Versuch {t}
 APL006	-	Download fehlgeschlagen, Versuch {t}
 APL007	L	Hash stimmt nicht: {fe} ({info})
 APL008	L	Apply startet, obwohl ein Manager-Befehl noch Daten importiert (120 s gewartet)
 APL009	L	Apply wartete {mw} s auf einen Manager-Befehl
-APL010	L	({cur} im Probelauf uebersprungen, {n} Objekte daraus beibehalten)
+APL010	L	({cur} im Probelauf übersprungen, {n} Objekte daraus beibehalten)
 APL011	L	post.json nicht geschrieben: {e3}
-APL012	L	Agent laeuft bereits - neuer Versuch in 30 s
+APL012	L	Agent läuft bereits - neuer Versuch in 30 s
 APL013	L	Agent läuft bereits - bitte später erneut
-APL014	L	kein Geraeteschluessel cfm:key - Geraet ist nicht enrolled ($cfmEnroll am Manager)
+APL014	L	kein Geräteschlüssel cfm:key - Gerät ist nicht enrolled ($cfmEnroll am Manager)
 APL015	L	Plan-Manifest nicht abrufbar
-APL016	-	{p}... gekuerzt: {n} weitere Zeilen ({p2} Zeichen) - eine Datei fasst nur ~60 KB; die Summe unten zaehlt alles\n
+APL016	-	{p}... gekürzt: {n} weitere Zeilen ({p2} Zeichen) - eine Datei fasst nur ~60 KB; die Summe unten zählt alles\n
 APL017	-	 (Stand work/): 
 APL018	-	 (Stand work/, ohne post.rsc)\n
 APL019	-	# FEHLER im Probelauf (ein Apply würde zurückrollen): 
-APL020	-	kein Manager erreichbar - der Agent laeuft als {ow}, der SFTP-Schluessel gehoert cfm: am Manager $cfmPush host={name} verwenden
+APL020	-	kein Manager erreichbar - der Agent läuft als {ow}, der SFTP-Schlüssel gehört cfm: am Manager $cfmPush host={name} verwenden
 APL021	L	nach dem Neustart kein Manager erreichbar - Bridge-Ports werden neu gestartet
 APL022	L	Manager nach dem Neustart der Bridge-Ports wieder erreichbar
 APL023	L	Manifest nicht abrufbar - neuer Versuch in {w}
-APL024	L	Watchdog - Manager erreichbar, v{pending} bestaetigt
+APL024	L	Watchdog - Manager erreichbar, v{pending} bestätigt
 APL025	L	Watchdog - kein Manager erreichbar nach Apply v{pending} -> Rollback
 APL026	L	kein Manager erreichbar
-APL027	L	v{v} ist als fehlerhaft markiert - uebersprungen (force am Manager: $cfmPush host={name} force=yes)
+APL027	L	v{v} ist als fehlerhaft markiert - übersprungen (force am Manager: $cfmPush host={name} force=yes)
 APL028	L	wende v{v} an (Rollen: base,{role})
 APL029	L	Apply v{v} fehlgeschlagen ({aerr}) -> Rollback
 APL030	L	slaves-static umgestellt - zweiter Apply folgt, sobald der CAP wieder verbunden ist
 APL031	L	RouterOS {tv} nicht installiert - Auftrag fehlgeschlagen
 APL032	L	RouterOS {tv}: {via} bietet {lv} - nichts installiert
 APL033	L	Platz fehlt: {free} KB frei, {req} KB nötig
-APL034	L	RouterOS {tv}: zu wenig Platz ({free} KB frei, {req} KB noetig) - nichts geladen
+APL034	L	RouterOS {tv}: zu wenig Platz ({free} KB frei, {req} KB nötig) - nichts geladen
 APL035	L	Paket-Download fehlgeschlagen: {fn}
-APL036	L	Paketgroesse stimmt nicht: {fn}
+APL036	L	Paketgröße stimmt nicht: {fn}
 APL037	L	Fenster verpasst {at}, neuen Auftrag erteilen
 APL038	L	RouterOS {tv}: Wartungsfenster {at} verpasst
-APL039	L	RouterOS {tv} geplant fuer {at}
+APL039	L	RouterOS {tv} geplant für {at}
 APL040	L	Neustart für {tv}
 APL041	L	geplantes RouterOS-Update verworfen
 APL042	L	RouterBOARD-Firmware {rbUpg} nach dem Neustart nicht aktiv (aktuell {rbCur}) - kein weiterer Neustart, /system/routerboard/upgrade von Hand
@@ -49,9 +49,9 @@ APL045	L	{nm} (VLAN {pv}) in cfm-iso nachgetragen
 APL046	L	cfm-iso: Verweis auf {cm} entfernt (Interface neu angelegt)
 APL047	L	cfm-iso nicht nachgetragen: {e}
 APL048	L	TLS: {e}
-APL049	L	Neustart fuer RouterOS-Update ({boot})
+APL049	L	Neustart für RouterOS-Update ({boot})
 APL050	L	override respektiert: {m} {k}
-APL051	L	Regelblock {m} {k} neu aufgebaut ({l} Eintraege)
+APL051	L	Regelblock {m} {k} neu aufgebaut ({l} Einträge)
 APL052	L	entfernen fehlgeschlagen: {m} {k}: {e}
 APL053	L	.rsc fehlt im Manifest (DG4.6)
 APL054	L	unbekanntes Port-Profil: 
@@ -60,9 +60,9 @@ APL056	-	{out}# {n} unverwaltete Objekte (ohne cfm-Tag/override)\n
 APL057	L	fehlgeschlagen {tv}
 APL058	L	fehlgeschlagen: {via} bietet {lv} statt {tv} ({st})
 APL059	L	geplant {tv} am {at}
-APL060	L	uebernommen: {m} {k}
+APL060	L	übernommen: {m} {k}
 APL061	L	neu: {m} {k}
-APL062	L	geaendert: {m} {k}:{s}
+APL062	L	geändert: {m} {k}:{s}
 APL063	L	gesetzt: {m}:{s}
 APL064	L	entfernt: {m} {k}
 APL065	L	audit {op} {ref} {m}{sum}
@@ -76,8 +76,8 @@ APL072	-	# Soll-Objekte
 APL900	-	WARNUNG 
 AUT000	-	Automatik des Managers
 AUT001	L	{name} meldet nach dem Push Secrets v{sv} (Vault v{vv}) - Secret-Push sofort
-AUT002	L	Spiegel v{v} unvollstaendig, neuer Versuch beim naechsten Lauf
-AUT003	L	Spiegel: kein Platz fuer {fn} ({sz} MB) - Geraete laden es nach einer Befoerderung nicht
+AUT002	L	Spiegel v{v} unvollständig, neuer Versuch beim nächsten Lauf
+AUT003	L	Spiegel: kein Platz für {fn} ({sz} MB) - Geräte laden es nach einer Beförderung nicht
 AUT004	L	Spiegel: Paket {fn} nicht abgerufen
 AUT005	L	Spiegel: Pakete {fv} entfernt (kein offener Auftrag)
 AUT006	L	Spiegel abgebrochen: {me}
@@ -99,18 +99,18 @@ BST003	L	myname "{myname}" steht nicht im Inventar ({invf}). Bekannt:{known}
 BST005	L	Gerät ist bereits Manager: kein Reset (für einen Neuaufbau erst von Hand zurücksetzen oder clean=no)
 BST006	L	diese Datei muss als {me} im Wurzelverzeichnis liegen
 BST007	L	User {admin} fehlt: admin im Kopf anpassen
-BST008	L	Bootstrap - Reset auf leere Config, danach laeuft der Bootstrap automatisch weiter
+BST008	L	Bootstrap - Reset auf leere Config, danach läuft der Bootstrap automatisch weiter
 BST009	-	Reset auf leere Config: das Gerät startet neu und setzt den Bootstrap danach selbst fort.
 BST010	-	Danach per SSH über {ip} am Uplink {uplink}; Fortschritt im Log (cfm: ...).
 BST011	L	Reset läuft
 BST012	L	Bootstrap Stufe 2 nach dem Reset
 BST013	L	Bootstrap - post fehlgeschlagen: {e}
 BST014	L	Bootstrap - post erledigt
-BST015	L	Bootstrap - Uebergabe an cfm folgt nach dem Hochfahren
+BST015	L	Bootstrap - Übergabe an cfm folgt nach dem Hochfahren
 BST016	L	Bootstrap Stufe 2 fehlgeschlagen: {e}
 BST018	L	Scheduler cfm-bootstrap-3 fehlt
-BST019	L	Bootstrap - Uebergabe an cfm erfolgt
-BST020	L	Bootstrap - Uebergabe an cfm noch nicht moeglich: {e}
+BST019	L	Bootstrap - Übergabe an cfm erfolgt
+BST020	L	Bootstrap - Übergabe an cfm noch nicht möglich: {e}
 BST021	L	Bootstrap Stufe 3 als cfm
 BST022	L	Host-Key-Export ohne ed25519-Datei - /ip/ssh/print prüfen (host-key-type)
 BST023	L	Bootstrap fehlgeschlagen: {err}
@@ -289,8 +289,8 @@ CHK164	L	hosts/{n}.rsc: portSwitch: button nur an einem Eintrag
 CHK165	L	hosts/{n}.rsc: {ps}: unbekanntes Port-Profil {sp} - fehlt in profiles.rsc (Profile einer neueren Vorlage nachtragen, Admin-Guide 4 "profiles.rsc")
 CHK166	L	hosts/{n}.rsc: {ps}: VLAN {arg} fehlt in vlans.rsc
 CHK167	L	hosts/{n}.rsc: {ps}: isoliertes VLAN {arg} an einem Port mit getaggten VLANs - dort wird nicht isoliert (nur reine Access-Ports)
-CHK168	L	hosts/{n}.rsc: {arg} und {ps} liegen beide untagged in VLAN {arg2}; mit stp=none faengt keine Bridge die Schleife ab
-CHK169	L	hosts/{n}.rsc: mehrere Ports mit getaggten VLANs bei stp=none; mit stp=none faengt keine Bridge die Schleife ab
+CHK168	L	hosts/{n}.rsc: {arg} und {ps} liegen beide untagged in VLAN {arg2}; mit stp=none fängt keine Bridge die Schleife ab
+CHK169	L	hosts/{n}.rsc: mehrere Ports mit getaggten VLANs bei stp=none; mit stp=none fängt keine Bridge die Schleife ab
 CHK170	-	hosts/{n}.rsc: bonds {bn}: 
 CHK171	L	{bw}mode {md} (802.3ad oder active-backup)
 CHK172	L	{bw}slaves fehlt
@@ -656,8 +656,8 @@ LDR100	-	keine Verbindung
 LEA000	-	Lease zwischen den Managern
 LEA001	-	nicht ladbar: {e}
 LEA002	-	noch kein Release
-LEA003	-	nein (release=no)
-LEA004	-	nein (work/ hat weitere Änderungen:{d} - Release macht der Admin)
+LEA003	-	release=no
+LEA004	-	work/ hat weitere Änderungen:{d} - Release macht der Admin
 LEA005	-	v{v} (nur Ring 0 - Ringe 1/2 stehen auf älteren Versionen, Router dort erst nach $cfmPromote)
 LEA006	-	Hinweis: .{h} liegt im DHCP-Pool {dh}
 LEA007	-	Warnung: {x}
@@ -672,6 +672,34 @@ LEA015	L	Vault: REST-Passwort des Lease-Users fehlt, $cfmSecret key=user.cfm-lea
 LEA016	L	global.rsc: lease rest=yes ohne www-ssl in services - REST geht nur über https
 LEA017	L	lease: authorized_keys.cfm-lease fehlt in work/ - Anmeldung per SSH nicht möglich
 LEA018	L	global.rsc: lease acme = CNAME-Ziel (acme-dns-Subdomain, z.B. 0123….auth.example.net)
+LEA019	-	Befehl add, del oder list
+LEA020	-	nicht Primary: Leases nur am Primary-Manager
+LEA021	-	work/leases.rsc fehlt
+LEA022	-	Daten in work/ nicht ladbar: {e}
+LEA023	-	name: Buchstaben, Ziffern und "-" (DNS-Label, bis 63 Zeichen)
+LEA024	-	Lease {n} gibt es nicht
+LEA025	-	Lease {n} hat eine andere MAC - nicht entfernt
+LEA026	-	Lease {n} steht nicht als eigene Zeile in leases.rsc - bitte im Editor löschen
+LEA027	-	Entfernen ergäbe kein gültiges leases.rsc - nichts geändert
+LEA028	-	lease: {n} entfernt
+LEA029	-	vlan {v} fehlt in vlans.rsc
+LEA030	-	VLAN {v} ohne DHCP der Router - die Lease wirkte nicht
+LEA031	-	mac ungültig (AA:BB:CC:DD:EE:FF)
+LEA032	-	unverändert
+LEA033	-	Name {n} schon vergeben (VLAN {v}, MAC {m})
+LEA034	-	Name {n} ist ein Gerät (gleicher DNS-Name)
+LEA035	-	MAC {m} schon bei {o}
+LEA036	-	ip = Host-Anteil 1-{x}
+LEA037	-	ip ist die Adresse des Gateways
+LEA038	-	ip .{h} schon bei {o}
+LEA039	-	keine freie Adresse außerhalb des Pools in VLAN {v}
+LEA040	-	allow {a}: nur Buchstaben, Ziffern, * . _ @ -
+LEA041	-	Einfügen ergäbe kein gültiges leases.rsc ({c}) - nichts geändert
+LEA042	-	Einfügen nicht wie erwartet - nichts geändert
+LEA043	-	Prüfung:{m} - nichts geändert
+LEA044	-	kein Befehl (add|del|list)
+LEA045	-	{t} (erwartet k=v)
+LEA046	-	unbekannter Schlüssel {k}
 MGR000	-	Manager
 MGR001	L	inventory.rsc: {e}
 MGR002	L	Daten geladen, obwohl der Agent noch anwendet (120 s gewartet)
@@ -683,7 +711,7 @@ MGR007	L	Hook {ev}: {output}
 MGR008	L	Hook {ev} fehlgeschlagen: {e}
 MGR009	L	isoliertes VLAN, aber keine MAC von Router {rn} im Status
 MGR010	L	Manifest-Regeln aus {src} nicht geladen: {e}
-MGR011	L	keine Manifest-Regeln fuer {src} (lib/mgr-mf.rsc) - deren Manifeste bleiben unveraendert
+MGR011	L	keine Manifest-Regeln für {src} (lib/mgr-mf.rsc) - deren Manifeste bleiben unverändert
 MGR012	L	{name}: Manifest-Regeln aus {how} fehlgeschlagen: {e}
 MGR013	L	{name}: Pflichtdatei fehlt in {src}: {w}
 MGR014	L	nicht Primary: Backup-Manager ist read-only ($cfmPromoteManager)
@@ -706,7 +734,7 @@ MGR030	-	Warnung: {x} von BPDU-Guard gesperrt (Port inaktiv) - Switch oder VM-Br
 MGR031	L	unbekannter Host {host}
 MGR032	L	mark/purge braucht sel=all oder sel=A1,A3
 MGR033	L	TLS - CSR von {name} nicht geholt: {e}
-MGR034	L	Archiv: {n} alte Versionen geloescht (behalten: {k} + genutzte)
+MGR034	L	Archiv: {n} alte Versionen gelöscht (behalten: {k} + genutzte)
 MGR035	L	Manager-Modul {p} nicht lesbar (5 Versuche): {le}
 MGR036	L	Manager-Modul {p} nicht lesbar: {le}
 MGR037	L	Manager-Modul {p} erst im {n}. Versuch lesbar ({le})
@@ -714,10 +742,10 @@ MGR038	L	Manager-Module lib/mgr-*.rsc fehlen im Manifest
 MGR039	L	tls: authorized_keys.cfm-cert fehlt - der Signer kann sich nicht anmelden
 MGR040	L	netbox: authorized_keys.cfm-netbox fehlt - NetBox kann sich nicht anmelden
 MGR041	L	Lease-User cfm-lease neu (REST) - Secret-Push angefordert
-MGR042	L	lease: authorized_keys.cfm-lease fehlt - Anmeldung per SSH nicht moeglich
-MGR043	L	Manager-Schluessel fuer {u} wuerde importiert
-MGR044	L	Manager-Schluessel fuer {u} fehlgeschlagen: {e}
-MGR045	L	Manager-Schluessel fuer {u} importiert
+MGR042	L	lease: authorized_keys.cfm-lease fehlt - Anmeldung per SSH nicht möglich
+MGR043	L	Manager-Schlüssel für {u} würde importiert
+MGR044	L	Manager-Schlüssel für {u} fehlgeschlagen: {e}
+MGR045	L	Manager-Schlüssel für {u} importiert
 MGR046	-	# cfm – Inventar (Manager-Metadaten, wirkt sofort). Auch von $cfmEnroll geschrieben.\n# Key = Identity; serial, role (base immer; router,switch,ap,capsman,manager,manager-backup), ring 0-2, ip (MGMT)\n
 MGR047	-	force=yes: Release trotz Prüffehlern
 MGR048	-	Release v{v} erstellt ({f} Dateien, {n} Manifeste) -> Ring 0{mt}
@@ -732,9 +760,9 @@ MGR056	L	mgr-tick:
 MGR057	L	follow: 
 MGR058	L	cfm-mgr: 
 MGR059	L	mgr-boot: 
-MGR060	L	mgr-tick laeuft trotz Onboarding-Tick (60 s gewartet)
-MGR061	L	mgr-tick uebersprungen (Vorlauf haengt)
-MGR062	L	mgr-onb-tick uebersprungen (Vorlauf haengt)
+MGR060	L	mgr-tick läuft trotz Onboarding-Tick (60 s gewartet)
+MGR061	L	mgr-tick übersprungen (Vorlauf hängt)
+MGR062	L	mgr-onb-tick übersprungen (Vorlauf hängt)
 MGR063	-	installiert
 MGR064	-	neueste
 MGR065	-	Push -> {name} FEHLER {o}
@@ -833,10 +861,10 @@ NET003	-	```mermaid\ngraph LR\n{nodes}{edges}```\n\n{tab}
 NET004	-	keine ($cfmLinks accept=yes)
 NET005	-	# Netzplan (cfm)\n\nStand: 
 NET006	-	 Links, Baseline: 
-NET007	-	graph netzplan {{\n  node [shape=box];\n
+NET007	-	graph topology {{\n  node [shape=box];\n
 NET008	-	Noch keine Baseline: $cfmLinks accept=yes friert den aktuellen Stand ein.
 NET009	-	Abweichung: {x}
-NET010	-	zusätzlich: 
+NET010	-	zusätzlich: {dot} und {csv}
 NET011	L	Kanal {k} mehrfach an {p}:{lst}
 NET012	-	keine Funkdaten: APs melden ihre Kanäle mit jedem Agent-Lauf (Status-Feld radios)
 NET013	-	* = live vom CAPsMAN (monitor), sonst Stand des letzten Agent-Laufs; dBm = am Anschluss + Antennengewinn = EIRP
@@ -903,7 +931,7 @@ ONB001	-	cfm-Bootstrap fertig. MGMT {ip} auf {vif} über {uplink}, Seriennummer 
 ONB002	-	Jetzt am Manager: $cfmEnroll name=<name> ip=<ip ohne /nn> role=<rolle> ring=<0-2>
 ONB006	L	Trust {n}: {output}
 ONB007	L	SFTP-User {du}: Import fehlgeschlagen: {e}
-ONB008	L	SSH-Sperre der Geraete nicht entfernt: {e}
+ONB008	L	SSH-Sperre der Geräte nicht entfernt: {e}
 ONB009	-	Rekey SFTP {host}: nicht aufgenommen - übersprungen
 ONB010	-	Rekey SFTP {host}: Identitätsprüfung fehlgeschlagen - übersprungen
 ONB012	-	Rekey SFTP {host}: gerade nicht möglich (Apply läuft oder Export fehlgeschlagen): {output}
@@ -914,7 +942,7 @@ ONB017	-	Rekey SFTP {host}: Umstellung auf dem Gerät fehlgeschlagen - alter Sch
 ONB018	-	Rekey SFTP {host}: Manager-Schlüssel auf {tc} Geräten, alter entfernt
 ONB019	-	Hinweis: Git-Host {host} kennt noch den alten Manager-Schlüssel - neuen aus meta/keys/{host2}.pem eintragen (ssh-keygen -i -m PKCS8 -f <datei>)
 ONB020	-	Rekey SFTP {host}: neuer SFTP-/Host-Schlüssel aktiv
-ONB021	L	SFTP-/Host-Schluessel {host} erneuert
+ONB021	L	SFTP-/Host-Schlüssel {host} erneuert
 ONB022	-	cfmEnroll: {name} -> {nn} (Schreibweise im Inventar)
 ONB023	L	Aufruf: $cfmEnroll name=<identity> ip=<erreichbare IP> [role=..] [ring=..] [rekey=yes] [noapply=yes]
 ONB024	L	Gerät nicht per SSH (User cfm) erreichbar: {output}
@@ -954,7 +982,7 @@ ONB063	-	 ist aktiv. Gerät jetzt einstecken bzw. einschalten - Stand: $cfmOnboa
 ONB064	-	keine Onboarding-Sitzung aktiv
 ONB065	-	Sitzung {s}  Status: {state}  Gerät: {name}  {msg}
 ONB066	L	Onboarding {s} beendet: {msg}
-ONB067	L	Onboarding (manuell): Port jetzt von Hand zurueck auf sein Profil stellen
+ONB067	L	Onboarding (manuell): Port jetzt von Hand zurück auf sein Profil stellen
 ONB068	-	Onboarding abgebrochen - den Port jetzt von Hand zurück auf sein Profil stellen
 ONB069	-	Onboarding abgebrochen, der Port fällt auf sein Profil zurück
 ONB070	-	Timeout im Status {st}
@@ -993,7 +1021,7 @@ ROS002	L	Download {fn} Versuch {n} fehlgeschlagen ({fe}) - neuer Versuch in {w} 
 ROS003	-	Download fehlgeschlagen nach {n} Versuchen ({fe})
 ROS004	-	kein RouterOS-Paket (NPK-Kennung fehlt)
 ROS005	-	kein RouterOS-Paket (NPK-Kennung fehlt), gelöscht
-ROS006	L	Paketversion {ver} geloescht (nicht mehr im Einsatz)
+ROS006	L	Paketversion {ver} gelöscht (nicht mehr im Einsatz)
 ROS007	-	keine offenen RouterOS-Aufträge
 ROS008	L	Aufruf: $cfmUpgrade ver=<x.y.z> host=<n>|ring=<r>|all=yes [at="YYYY-MM-DD HH:MM"] [via=internet|via=mirror mirror=<IP>] [check=yes]
 ROS009	L	{name} ist nicht aufgenommen
@@ -1010,7 +1038,7 @@ ROS019	-	über {vt}
 ROS020	-	nur Upgrades - kein Auftrag
 ROS021	-	Probe (check=yes): kein Auftrag erteilt
 ROS022	-	Auftrag {name}: upgrade auf {ver} über {vt} ({w})
-ROS023	L	RouterOS-Auftrag {ver} ueber {vt} fuer {ok} Geraete
+ROS023	L	RouterOS-Auftrag {ver} über {vt} für {ok} Geräte
 ROS025	-	zu wenig Platz
 ROS026	-	Bedarf {sum}
 ROS027	-	Pakete fehlen
@@ -1019,7 +1047,7 @@ ROS029	L	Update abgebrochen: {mhint}
 ROS030	-	{name}: zu wenig Platz für die Pakete (+1 MB Reserve) - kein Auftrag; aufräumen oder anders aktualisieren (TODO 38)
 ROS031	-	kein Gerät mit genug Platz - nichts zu tun
 ROS032	-	Auftrag {name}: {how} auf {ver} ({w})
-ROS033	L	RouterOS-Auftrag {ver} fuer {plan} Geraete
+ROS033	L	RouterOS-Auftrag {ver} für {plan} Geräte
 ROS034	L	RouterOS {name} -> {tv} erledigt
 ROS035	-	via=internet oder via=mirror mirror=<IP>
 ROS036	-	fehlt
@@ -1092,19 +1120,19 @@ SCN051	-	 (Grenze {x})
 SEC000	-	Vault und Secrets
 SEC001	L	Aufruf: $cfmSecret key=<user.NAME|psk.SSIDKEY|vaultpw|wg.admin|wg.site|ddns.auth> value=<geheim>
 SEC002	-	Vault: {key} gesetzt (Vault-Version {ver}). Verteilung folgt automatisch.
-SEC003	L	WireGuard-Schluessel der Router von {n} uebernommen (DR4.2)
-SEC004	L	WireGuard-Schluessel {vk} neu erzeugt
-SEC005	L	Secret-Push {name}: Identitaetspruefung fehlgeschlagen (Geraeteschluessel falsch oder Geraet nicht erreichbar) - uebersprungen
+SEC003	L	WireGuard-Schlüssel der Router von {n} übernommen (DR4.2)
+SEC004	L	WireGuard-Schlüssel {vk} neu erzeugt
+SEC005	L	Secret-Push {name}: Identitätsprüfung fehlgeschlagen (Geräteschlüssel falsch oder Gerät nicht erreichbar) - übersprungen
 SEC015	L	Secrets v{vv} -> {name}
-SEC016	L	Secret-Push {name} unvollstaendig/fehlgeschlagen: {output}
+SEC016	L	Secret-Push {name} unvollständig/fehlgeschlagen: {output}
 SEC017	L	Vault-Passwort fehlt: $cfmSecret key=vaultpw value=...
 SEC018	L	Vault-Backup geschrieben
 SEC019	L	Aufruf: $cfmRekey host=<name> | all=yes [sftp=yes]
 SEC020	-	Rekey {name}: Identitätsprüfung fehlgeschlagen - übersprungen
 SEC022	-	Rekey {name}: neuer Geräteschlüssel aktiv
-SEC023	L	Geraeteschluessel {name} erneuert
+SEC023	L	Geräteschlüssel {name} erneuert
 SEC024	-	Rekey {name}: gerade nicht möglich (Apply läuft oder nicht erreichbar), später erneut: {output}
-SEC025	L	CAPsMAN per Secret-Push eingeschaltet - Apply fuer die eigenen Radios
+SEC025	L	CAPsMAN per Secret-Push eingeschaltet - Apply für die eigenen Radios
 SHW000	-	Anzeigen und Probelauf
 SHW001	L	Aufruf: $cfmShow host=<name> [ver=<N>] [objects=yes]
 SHW002	-	{host} ({src}): Rollen base,{role}  Ring {ring} (v{ring2})  MGMT {ip}  Seriennr. {serial}  aufgenommen: {en}
@@ -1187,14 +1215,14 @@ SNF011	L	cfmSniff: duration {duration} ist keine Dauer (z.B. 2h, 30m)
 SNF012	L	cfmSniff: max in MB (Zahl)
 SNF013	L	cfmSniff: auf dem Manager sind keine {mx} MB frei für die Abholung - max kleiner wählen
 SNF016	L	cfmSniff: mirror={mp} ist kein Port-Name
-SNF020	L	cfmSniff: auf {host} ist schon ein Spiegel eingestellt - erst von Hand loesen
+SNF020	L	cfmSniff: auf {host} ist schon ein Spiegel eingestellt - erst von Hand lösen
 SNF021	L	cfmSniff: Spiegeln von {mp} auf {host} geht nicht (kein Switch-Chip, Port nicht am Chip oder andere RouterOS-Eigenschaften):{why}
 SNF022	L	Mitschnitt {host}: {mp} wird zur CPU gespiegelt
 SNF023	L	cfmSniff: Start auf {host} gescheitert: {out}
 SNF024	L	Mitschnitt auf {host} gestartet ({ml}, {du} min, max {mx} MB)
 SNF030	L	Mitschnitt {h} nicht abgeholt: {e}
 SNF031	L	Mitschnitt {h} abgeholt: {dst}
-SNF032	-	  laeuft: {n} bis {bis} ({mac})
+SNF032	-	  läuft: {n} bis {bis} ({mac})
 SNF034	-	Mitschnitt auf {host} läuft {min} min ({ml}, höchstens {mx} MB). Danach holt ihn der Manager-Tick nach {b}/sniff/; vorzeitig beenden: $cfmSniff host={host} stop=yes
 SNF035	L	Mitschnitt {h} fertig: {od}/{fn}
 SYS000	-	Rolle base
@@ -1205,7 +1233,7 @@ SYS008	L	portSwitch {nm}: Port {p} hat kein Profil - nicht umschaltbar
 SYS009	L	Port {p} aus Bridge genommen (Profil {spec})
 SYS010	-	# cfm (DP1.4): Port {port} ({nm}) {act} - jeder Apply schreibt es neu\n
 SYS011	L	Port {port} ({nm}) steht auf alt: {alt}
-SYS012	L	portSwitch {nm} entfernt: Zustandsdatei geloescht
+SYS012	L	portSwitch {nm} entfernt: Zustandsdatei gelöscht
 SYS013	L	{bk}-Taster startet {btn}
 SYS014	L	{bk}-Taster: cfm-Belegung entfernt
 SYS015	L	{bk}-Taster nicht belegt ({e}) - {btn} von Hand starten
@@ -1226,10 +1254,10 @@ TLS000	-	TLS-Zertifikate
 TLS009	-	tls.signer ist leer (global.rsc) - nichts zu holen
 TLS010	-	TLS {name}: nichts vom Signer ({e})
 TLS011	-	TLS {name}: Antwort des Signers ist kein Zertifikat - verworfen
-TLS012	-	TLS {name}: neues Zertifikat fuer {cn}
-TLS013	L	TLS - neues Zertifikat fuer {cn}
+TLS012	-	TLS {name}: neues Zertifikat für {cn}
+TLS013	L	TLS - neues Zertifikat für {cn}
 TLS014	-	Manifeste: {manifests}
-TLS015	-	TLS: kein Geraet mit offenem CSR (all=yes holt fuer alle)
+TLS015	-	TLS: kein Gerät mit offenem CSR (all=yes holt für alle)
 TLS016	-	{name}(kein TLS-Status - Agent ohne DS3.6 oder tls aus)
 TLS017	L	global.rsc: tls muss ein Array sein ({{"signer"=…}})
 TLS018	L	global.rsc: tls ohne signer - Zertifikate sind aus
@@ -1244,8 +1272,8 @@ TLS026	-	Gerät
 TLS027	-	Tage
 TLS028	-	Zustand
 TLS029	-	CSR am Manager / Fehler
-TLS030	-	TLS {name}: unveraendert
-TLS031	-	geaendert: 
+TLS030	-	TLS {name}: unverändert
+TLS031	-	geändert: 
 TNS000	-	Werkzeug new-site.py
 TNS001	-	new-site: {w} nicht gefunden (Beispieldaten geändert?)
 TNS002	-	Lokale Site aus den Beispieldaten anlegen (Overlay für upload-seed.sh).
@@ -1393,29 +1421,29 @@ WIF016	L	WLAN-Passphrase fehlt ({nm}) - Secret-Push angefordert
 WIF017	L	CAPsMAN bleibt aus, bis der Secret-Push die WLAN-Passphrasen gesetzt hat
 WIF018	-	!dynamic and (configuration="cfm-{k}" or configuration~"^cfm-{k2}-[0-9]+g")
 WIF019	-	# cfm (Rolle capsman, DW4.1/DW4.2): SSID {ssid} {act} - für Home Assistant, jeder Apply schreibt es neu\n
-WIF020	L	SSID {ssid} {st}: Interface {nm} wuerde geschaltet
+WIF020	L	SSID {ssid} {st}: Interface {nm} würde geschaltet
 WIF021	L	SSID {ssid} nicht mehr schaltbar: {n} Interfaces eingeschaltet, Zustandsdatei entfernt
 WIF022	-	Konfigurationen {have}, laut Regel {want}
 WIF023	-	dynamische Interfaces (vor DW4.2)
 WIF024	L	CAP-Radio {mi} veraltet ({why}) - neu provisionieren: /system/script/run cfm-reprov (~3 s ohne WLAN je AP)
-WIF025	L	Pruefung der CAP-Interfaces fehlgeschlagen: {e}
-WIF026	L	eigene Radios ({nr}) wuerden ueber den eigenen CAPsMAN provisioniert
-WIF027	L	eigene Radios ({nr}) wuerden zurueckgesetzt (capsmanRadios aus)
-WIF028	L	eigene Radios ({nr}) ueber den eigenen CAPsMAN provisioniert
-WIF029	L	eigene Radios ({nr}) zurueckgesetzt (capsmanRadios aus)
+WIF025	L	Prüfung der CAP-Interfaces fehlgeschlagen: {e}
+WIF026	L	eigene Radios ({nr}) würden über den eigenen CAPsMAN provisioniert
+WIF027	L	eigene Radios ({nr}) würden zurückgesetzt (capsmanRadios aus)
+WIF028	L	eigene Radios ({nr}) über den eigenen CAPsMAN provisioniert
+WIF029	L	eigene Radios ({nr}) zurückgesetzt (capsmanRadios aus)
 WIF030	L	eigenes Radio {mi}: Band {b} aus (wifi.rsc radios)
 WIF031	L	eigenes Radio {mi}: Band {b} wieder an
 WIF032	L	eigene Radios: Band aus/an nicht gesetzt: {e}
 WIF033	L	lib/lib-wifi.rsc fehlt im Manifest (DG4.3)
 WIF034	L	Paket wifi-qcom-ac: SSIDs bekommen ihr VLAN nicht vom CAPsMAN (TODO 23) - Rolle ap hier nicht verwenden
-WIF035	L	CAPsMAN-Zertifikate wuerden erneuert (verbunden: {cur}, bisher: {oldCm}, jetzt: {cmS})
+WIF035	L	CAPsMAN-Zertifikate würden erneuert (verbunden: {cur}, bisher: {oldCm}, jetzt: {cmS})
 WIF036	L	CAPsMAN-Zertifikate erneuert (verbunden: {cur}, bisher: {oldCm}, jetzt: {cmS})
 WIF037	L	mld-datapath nicht gesetzt: {e}
 WIF038	L	Radio {rn}: Band {b} aus (wifi.rsc radios)
 WIF039	L	Radio {rn}: CAPsMAN mit lokalem Fallback {cfg}, Datapath {mdpn}
 WIF040	L	Radio {rn} -> CAPsMAN, Datapath {dp}
 WIF041	L	slaves-static nicht abgeschaltet: {e}
-WIF042	L	statischer virtueller AP {vn} (an {mi}, ohne cfm-Kommentar) wuerde entfernt
+WIF042	L	statischer virtueller AP {vn} (an {mi}, ohne cfm-Kommentar) würde entfernt
 WIF043	L	statischer virtueller AP {vn} (an {mi}) entfernt - Rest aus slaves-static
 WIF044	L	SSID {ssid} {st}: Interface {nm} geschaltet
 WIF045	-	# cfm (Rolle capsman): CAPs mit veralteten Interfaces nacheinander neu provisionieren (~3 s ohne WLAN je AP),\n# danach den Schaltzustand der SSIDs durchsetzen. Die Liste schreibt jeder Apply neu.\n

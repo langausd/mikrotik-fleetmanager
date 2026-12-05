@@ -17,10 +17,12 @@ damit ein alter Stand (z.B. eines früheren Primary) nicht gewinnt. Nicht erreic
 keiner antwortet, endet es mit Fehler.
 
 Ausgabe (eine Zeile JSON, für einen command_line-Sensor mit json_attributes):
-  {"anzahl": <offene Meldungen>, "stand": "<ISO 8601>", "manager": "<Name>", "quelle": "<Adresse>",
-   "geraete": {"ap1": {"stumm": false, "ring": 1, "soll": 42, "ist": 42, "apply": "ok", "ros": "7.25.2", …}, …},
-   "meldungen": [{"key": "apply:ap1", "text": "…", "seit": "<ISO 8601>"}, …]}
-Zeiten sind die Uhr des Managers (Unixzeit, wie $cfmStatus), hier als ISO 8601 in UTC.
+  {"count": <offene Meldungen>, "updated": "<ISO 8601>", "manager": "<Name>", "source": "<Adresse>",
+   "devices": {"ap1": {"silent": false, "ring": 1, "intended": 42, "live": 42, "apply": "ok", "ros": "7.25.2", …}, …},
+   "messages": [{"key": "apply:ap1", "text": "…", "since": "<ISO 8601>"}, …]}
+Zeiten sind die Uhr des Managers (Unixzeit, wie $cfmStatus), hier als ISO 8601 in UTC. Die Schlüssel sind seit
+cfm 0.9.0 englisch (DG1.7.2); Manager mit älterem Stand (geraete, stumm, soll, ist …) liest das Skript ebenso und
+gibt auch dann die englischen Namen aus.
 
 Exit-Code 0 bei Erfolg, sonst 1 mit Meldung auf stderr (Home Assistant protokolliert sie).
 """
@@ -65,20 +67,31 @@ def read_fleet(api):
         raise ApiError("Skript cfm-fleet ist kein JSON: %s" % e)
 
 
-def ausgabe(fleet, quelle):
-    ger = {}
-    for n, g in (fleet.get("geraete") or {}).items():
-        g = dict(g)
-        if "seit" in g:
-            g["seit"] = iso(g["seit"])
-        ger[n] = g
-    mel = []
-    for m in fleet.get("meldungen") or []:
+# Schlüssel der Manager vor cfm 0.9.0 -> englisch (DG1.7.2)
+OLD_DEV = {"stumm": "silent", "seit": "since", "soll": "intended", "ist": "live", "rosNeu": "rosNew", "lizenz": "license"}
+OLD_KEY = {"stumm": "silent", "lizenz": "license"}
+
+
+def new_key(k):
+    p, sep, rest = str(k).partition(":")
+    return OLD_KEY.get(p, p) + sep + rest
+
+
+def output(fleet, source):
+    dev = {}
+    for n, g in (fleet.get("devices") or fleet.get("geraete") or {}).items():
+        g = {OLD_DEV.get(k, k): v for k, v in g.items()}
+        if "since" in g:
+            g["since"] = iso(g["since"])
+        dev[n] = g
+    msgs = []
+    for m in fleet.get("messages") or fleet.get("meldungen") or []:
         m = dict(m)
-        m["seit"] = iso(m.get("seit"))
-        mel.append(m)
-    return {"anzahl": len(mel), "stand": iso(fleet.get("t")), "manager": fleet.get("manager"), "quelle": quelle,
-            "geraete": ger, "meldungen": mel}
+        m["since"] = iso(m.pop("since", m.pop("seit", None)))
+        m["key"] = new_key(m.get("key", ""))
+        msgs.append(m)
+    return {"count": len(msgs), "updated": iso(fleet.get("t")), "manager": fleet.get("manager"), "source": source,
+            "devices": dev, "messages": msgs}
 
 
 def main():
@@ -106,7 +119,7 @@ def main():
                 best, quelle = f, h
         if best is None:
             raise ApiError("; ".join(fehler))
-        print(json.dumps(ausgabe(best, quelle), ensure_ascii=False))
+        print(json.dumps(output(best, quelle), ensure_ascii=False))
     except (ApiError, OSError) as e:
         print("cfm_fleet: %s" % e, file=sys.stderr)
         return 1

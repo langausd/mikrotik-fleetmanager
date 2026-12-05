@@ -103,7 +103,7 @@ Site-Daten (`global.rsc`, `vlans.rsc`, `wifi.rsc`, `wireguard.rsc`, `dns.rsc`, `
 `authorized_keys.<user>`). `upload-seed.sh` ruft es auf; von Hand zum Nachsehen:
 
 ```bash
-tools/feature-module.py site cfm/work/lib --alle    # je Modul ja/nein und der Grund
+tools/feature-module.py site cfm/work/lib --all     # je Modul ja/nein und der Grund
 ```
 
 Die Daten werden nicht ausgeführt, nur nach den Schlüsseln durchsucht. Im Zweifel (Wert per `:set`
@@ -173,7 +173,7 @@ und mehr.
 ```bash
 tools/rsc-check.py              # alle .rsc-Dateien im Repo
 tools/rsc-check.py site/        # dein Overlay
-tools/rsc-check.py --regeln     # alle Regeln mit Erklärung
+tools/rsc-check.py --rules      # alle Regeln mit Erklärung
 python3 tools/rsc-check-test.py # Tests des Prüfskripts
 ```
 
@@ -192,8 +192,8 @@ Webhook-IDs, WireGuard-Schlüssel, private Netze und die Standortnamen selbst.
 
 ```bash
 tools/release-check.py                    # getrackte Dateien + Commits seit dem letzten Tag (ohne Tag: seit origin/main)
-tools/release-check.py --seit v0.9.0      # Commits ab einem anderen Stand
-tools/release-check.py --nur-baum         # nur die getrackten Dateien
+tools/release-check.py --since v0.9.0     # Commits ab einem anderen Stand
+tools/release-check.py --tree-only        # nur die getrackten Dateien
 python3 tools/release-check-test.py       # Tests mit einem erfundenen Overlay
 ```
 
@@ -255,7 +255,7 @@ Abschnitt hält `docs/i18n-sync.json`. Beide Fassungen brauchen dieselben Übers
 tools/doc-sync.py check                    # was ist offen? (auch: Gerüst ungleich, kaputte Links, Codeblöcke)
 tools/doc-sync.py status                   # je Dokument: gleich / offen / markiert
 tools/doc-sync.py ok admin-guide 8.23      # Abschnitt nachgezogen oder nur korrigiert: bestätigen
-tools/doc-sync.py ok admin-guide 8.23 --nur de   # nur die deutsche Korrektur bestätigen, Übersetzung steht aus
+tools/doc-sync.py ok admin-guide 8.23 --only de  # nur die deutsche Korrektur bestätigen, Übersetzung steht aus
 tools/doc-sync.py mark admin-guide 8.23 en # englisch „Possibly outdated“ mit Link auf die deutsche Fassung
 tools/doc-sync.py stub admin-guide en docs/en/admin-guide.md   # neue Sprache als Gerüst anlegen
 python3 tools/doc-sync-test.py             # Tests
@@ -391,7 +391,7 @@ Capabilities (ein Android-Handy: gezielte Probes ohne BTM-Bit, Wildcard-Probes m
 deshalb nur auf den (Re)Association Request je SSID. FT und AKM nennt das Skript nur dort – Probe Requests tragen keine
 Mobility Domain. Fehlt der Association Request, sagt die letzte Zeile das. Steht dort „meldet KEIN BSS Transition“,
 hilft bei diesem Client nur eine Trennschwelle (`drop`/`join`/`hold`).
-`--alle` zeigt jeden Management-Frame der Clients (sonst Probe Requests nur zusammengefasst), `--probe` die Fähigkeiten
+`--all` zeigt jeden Management-Frame der Clients (sonst Probe Requests nur zusammengefasst), `--probe` die Fähigkeiten
 aus Probe Requests auch ohne `--mac` (zufällige MACs der Handys erscheinen dann einzeln).
 Mit PMF (WPA3) sind die Wechselvorschläge selbst verschlüsselt – das Skript zeigt dann nur Zeit, Richtung und Länge.
 Liest pcap/pcapng mit 802.11, Radiotap (mit Signal) oder TZSP; nur Standardbibliothek.
@@ -433,16 +433,16 @@ tools/netbox-abgleich.py --plan plan.json --state <verz>                        
   `cfm_port_default`, 802.1Q-Modus, Bond), Kabel (NetBox ↔ `links` im Hostfile ↔ LLDP/MNDP), VLANs, Prefixe,
   IP-Adressen (MGMT, Gateways/VIPs, feste Leases, WireGuard und alle Adressen auf den Geräten) und Tunnel der
   Standortkopplung.
-* Ausgabe je Bereich: `✘` Abweichung, `!` Hinweis, mit `--alle` auch `·` Info (z.B. Adressen, die nur in NetBox
-  stehen). `--json` gibt die Befunde als JSON aus, `--plan-speichern <datei>` legt den gelesenen Plan ab. Exit-Code
+* Ausgabe je Bereich: `✘` Abweichung, `!` Hinweis, mit `--all` auch `·` Info (z.B. Adressen, die nur in NetBox
+  stehen). `--json` gibt die Befunde als JSON aus, `--save-plan <datei>` legt den gelesenen Plan ab. Exit-Code
   0 ohne Abweichung, 1 mit, 2 bei einem Fehler.
 * `--port` (SSH) und `--base flash/cfm` wie bei `upload-seed.sh`.
-* `--plan-speichern <datei>` ohne `--state`/`--manager`: nur NetBox lesen und den Plan speichern (Test von Token und
+* `--save-plan <datei>` ohne `--state`/`--manager`: nur NetBox lesen und den Plan speichern (Test von Token und
   Zugriff, auch bevor `$cfmNetbox` auf dem Manager ist).
-* `--lesend [--key <datei>] [--known-hosts <datei>]`: Soll und Ist als User `cfm-netbox` holen (nur Lesen, `global.rsc` `netbox`; das Skript
+* `--read-only [--key <datei>] [--known-hosts <datei>]`: Soll und Ist als User `cfm-netbox` holen (nur Lesen, `global.rsc` `netbox`; das Skript
   `cfm-netbox-run` gibt die Dateien aus, kein SFTP; immer das letzte Release, die Ablage kennt der Manager). So ruft es das Custom Script in `tools/netbox/` auf.
 * Token anlegen (nur lesend) und ablegen: Admin-Guide 8.21. `--ca <pem>` für eine NetBox mit eigenem Zertifikat,
-  `--unsicher` prüft das Zertifikat nicht.
+  `--insecure` prüft das Zertifikat nicht.
 * `--vlan-group <slug>`: VLANs aus einer VLAN-Gruppe statt der Site. Token mit `nbt_` (NetBox 4.5) geht als Bearer,
   ältere als `Token`. Nur Standardbibliothek; Tests: `tools/netbox-abgleich-test.py`.
 
@@ -452,30 +452,30 @@ Einmaliger Start-Import cfm → NetBox (TODO 55 Baustein 2, DT2.3, Admin-Guide 8
 damit danach dort geplant und mit `netbox-abgleich.py` verglichen werden kann.
 
 ```bash
-tools/netbox-import.py --site <slug> --manager admin@192.168.10.2 --plan-speichern plan.json   # nur der Plan
+tools/netbox-import.py --site <slug> --manager admin@192.168.10.2 --save-plan plan.json   # nur der Plan
 tools/netbox-import.py --site <slug> --state <verz> --netbox https://netbox.example --token-file <rw-token>   # Probelauf
-tools/netbox-import.py … --schreiben                                                          # anlegen
+tools/netbox-import.py … --write                                                          # anlegen
 ```
 
 * Quellen wie beim Abgleich (`--manager` startet `$cfmNetbox`, oder `--state`; `--ver`, `--port`, `--base`).
-* Ohne `--netbox`: nur der Plan aus cfm (Zusammenfassung, Hinweise auf Übersprungenes, mit `--plan-speichern` als
-  Datei im Format des Abgleichs). Mit `--netbox` ohne `--schreiben`: Probelauf, NetBox wird nur gelesen, `+` =
-  würde angelegt, `~` = würde ergänzt. `--schreiben` braucht ein Token mit Schreibrecht.
+* Ohne `--netbox`: nur der Plan aus cfm (Zusammenfassung, Hinweise auf Übersprungenes, mit `--save-plan` als
+  Datei im Format des Abgleichs). Mit `--netbox` ohne `--write`: Probelauf, NetBox wird nur gelesen, `+` =
+  würde angelegt, `~` = würde ergänzt. `--write` braucht ein Token mit Schreibrecht.
 * Vorhandenes bleibt, nur leere Felder werden gefüllt; ein zweiter Lauf legt nichts an. Die Site wird angelegt, wenn
   sie fehlt. NetBox 3.7 bis 4.6 (`device_role`/`role`, `content_types`/`object_types`, Prefix-`site`/`scope` ab 4.2,
   Tunnel mit Kapselung WireGuard ab 4.0, davor `ip-ip`).
-* `--vlan-group`, `--ca`, `--unsicher` wie beim Abgleich. Tests: `tools/netbox-import-test.py` (NetBox im Speicher,
+* `--vlan-group`, `--ca`, `--insecure` wie beim Abgleich. Tests: `tools/netbox-import-test.py` (NetBox im Speicher,
   Rundlauf Import → Abgleich ohne Abweichung).
-* Netze, die mehrere Standorte nutzen: `--vrf <name> --vrf-netz <cidr>` (mehrfach) legt sie samt Adressen in eine VRF
+* Netze, die mehrere Standorte nutzen: `--vrf <name> --vrf-net <cidr>` (mehrfach) legt sie samt Adressen in eine VRF
   (DT2.6); ohne die Option bleibt ein Prefix einer anderen Site unberührt.
-* Regelmäßig (DT2.4): `--ist` pflegt nur Ist-Felder (`cfm_ist_ros`, `cfm_ist_seen`, `cfm_ist_nachbar`, leere
-  Seriennummer), zeigt neue Objekte und die Abweichungen des Plans; `--ist --plan-uebernehmen` legt Neues an und füllt
-  leere Plan-Felder; `--ueberschreiben` (mit `--schreiben` bzw. `--ist --plan-uebernehmen`) ersetzt auch abweichende
-  Plan-Werte durch die aus cfm (DT2.9, Zeilen `≠`). `--lesend --key … --known-hosts …` wie beim Abgleich (User
+* Regelmäßig (DT2.4): `--live` pflegt nur Ist-Felder (`cfm_ist_ros`, `cfm_ist_seen`, `cfm_ist_nachbar`, leere
+  Seriennummer), zeigt neue Objekte und die Abweichungen des Plans; `--live --adopt-plan` legt Neues an und füllt
+  leere Plan-Felder; `--overwrite` (mit `--write` bzw. `--live --adopt-plan`) ersetzt auch abweichende
+  Plan-Werte durch die aus cfm (DT2.9, Zeilen `≠`). `--read-only --key … --known-hosts …` wie beim Abgleich (User
   `cfm-netbox`). Exit-Code 1 bei Abweichungen.
 
 * Fehlt in NetBox ein Gerätetyp, legt der Import ihn mit Interface-Vorlagen aus den Ports des ersten Geräts an.
-  `--typ-yaml <verzeichnis>` schreibt je neuem Typ einen Entwurf für die Device-Type-Library (auch im Probelauf).
+  `--type-yaml <verzeichnis>` schreibt je neuem Typ einen Entwurf für die Device-Type-Library (auch im Probelauf).
 
 ## `wg-client-setup.sh`
 
@@ -564,8 +564,8 @@ tools/cfm-lease.sh -k ~/.ssh/cfm-lease cfm-lease@192.168.10.2 del name=web1
 CFM_LEASE_PW=… tools/cfm-lease.sh -r -c ca.pem cfm-lease@manager.example.net list vlan=30
 ```
 
-Ausgabe: `LEASE ok vlan=… name=… mac=… ip=…`, `RELEASE v<N>` bzw. `RELEASE nein (<Grund>)`, ggf. `CNAME …`, am Ende
-`ERGEBNIS ok` (Exit-Code 0) oder `ERGEBNIS fehler: …` (1). Für Proxmox: `tools/pve/`.
+Ausgabe: `LEASE ok vlan=… name=… mac=… ip=…`, `RELEASE v<N>` bzw. `RELEASE no (<Grund>)`, ggf. `CNAME …`, am Ende
+`RESULT ok` (Exit-Code 0) oder `RESULT error: …` (1); ein Manager vor cfm 0.9.0 schreibt `ERGEBNIS`, geht auch. Für Proxmox: `tools/pve/`.
 
 ## `netbox-uebernahme.py`
 
@@ -575,8 +575,8 @@ LAGs als `bonds` im Hostfile bzw. als MLAG-Bond in `mlag.rsc`, Tunnel `wg-site-*
 
 ```bash
 tools/netbox-uebernahme.py --overlay site-a --netbox https://netbox.example --token-file <ro-token> --site <slug>
-tools/netbox-uebernahme.py --overlay site-a --plan plan.json        # Plan aus netbox-abgleich.py --plan-speichern (ohne Leases)
-tools/netbox-uebernahme.py … --diff-datei vorschlag.diff | --schreiben
+tools/netbox-uebernahme.py --overlay site-a --plan plan.json        # Plan aus netbox-abgleich.py --save-plan (ohne Leases)
+tools/netbox-uebernahme.py … --diff-file vorschlag.diff | --write
 ```
 
 Nichts wird gelöscht, Kommentare und Reihenfolge bleiben; Exit-Code 0 = nichts zu tun, 1 = Vorschlag, 2 = Fehler.

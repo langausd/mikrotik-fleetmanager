@@ -40,7 +40,7 @@ WIFI = """# Kopf
 
 AUSGABE = """Kandidaten (Kanal/Breite) je AP: apA 25 apB 25 apC 4 - bis 80 MHz
 Aktuell:          Kosten 27 apA=5745/80 apB=5180/80 apC=5660/40
-Vorschlag breit  Kosten 20  apA=5745/80 apB=5260/80 apC=5660/40
+Vorschlag wide   Kosten 20  apA=5745/80 apB=5260/80 apC=5660/40
   Anteile: fremde Netze 0, eigene APs 0, DFS 20, Leistung 0, Breite 0
   wifi.rsc: "radios"={"apA"={"2"="2412";"5"="5745/80"};"apB"={"2"="2437";"5"="5260/80";"6"="6215"};"apC"={"2"="2462";"5"="5660/40"};"apX"={"5"="off"}}
 Vorschlag robust Kosten 3  apA=5745/80 apB=5825/20 apC=5660/40
@@ -48,6 +48,7 @@ Vorschlag robust Kosten 3  apA=5745/80 apB=5825/20 apC=5660/40
   wifi.rsc: "radios"={"apA"={"2"="2412";"5"="5745/80"};"apB"={"2"="2437";"5"="5825/20";"6"="6215"};"apC"={"2"="2462";"5"="5660/40"};"apX"={"5"="off"}}
 Pins mit Breite (DW3.8)
 """
+AUSGABE_EN = AUSGABE.replace("Vorschlag", "Proposal").replace("Kosten", "cost")
 
 
 def js(expr, **args):
@@ -62,9 +63,17 @@ def js(expr, **args):
 class Radios(unittest.TestCase):
     def test_vorschlaege_lesen(self):
         p = js("cfmRadios.proposals(A.o)", o=AUSGABE)
-        self.assertEqual([x["name"] for x in p], ["breit", "robust"])
+        self.assertEqual([x["name"] for x in p], ["wide", "robust"])
         self.assertEqual(p[0]["kosten"], "20")
         self.assertTrue(p[1]["line"].startswith('wifi.rsc: "radios"={"apA"'))
+
+    def test_vorschlaege_englisch(self):
+        # Wörter der Zeile kommen aus SCN015 der gebauten Sprache (DG1.7.2)
+        code = i18n.expand_lang(JS.read_text(encoding="utf-8"), "en") + "\nconst A = " + json.dumps({"o": AUSGABE_EN}) + \
+            ";\nprocess.stdout.write(JSON.stringify(cfmRadios.proposals(A.o)));\n"
+        r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, timeout=30)
+        p = json.loads(r.stdout)
+        self.assertEqual([(x["name"], x["kosten"]) for x in p], [("wide", "20"), ("robust", "3")])
 
     def test_fuenf_ghz_nur_band_5(self):
         line = js("cfmRadios.proposals(A.o)[0].line", o=AUSGABE)

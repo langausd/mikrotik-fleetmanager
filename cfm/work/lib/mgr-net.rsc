@@ -3,8 +3,8 @@
 #   $cfmLinks [accept=yes] [export=yes]
 #       Links aus den Nachbartabellen der Geräte (Status-Feld nb), Abgleich mit der Baseline
 #       (meta/links.dat; accept=yes friert den aktuellen Stand ein) und mit den Angaben "links"
-#       in work/hosts/<name>.rsc. Schreibt state/netzplan.md (Mermaid + Tabelle), mit
-#       export=yes zusätzlich state/netzplan.dot (Graphviz) und state/netzplan.csv.
+#       in work/hosts/<name>.rsc. Schreibt state/topology.md (Mermaid + Tabelle), mit
+#       export=yes zusätzlich state/topology.dot (Graphviz) und state/topology.csv (bis 0.9.0 netzplan.*, DG1.7.2).
 #   $cfmChannels   Kanäle der APs (Status-Feld radios); Warnung, wenn zwei APs am selben Switch
 #                  denselben Kanal nutzen (Näherung für "benachbart")
 #   (Kanal-Scan der APs mit Pin-Vorschlag, $cfmWifiScan: lib/mgr-scan.rsc)
@@ -155,7 +155,7 @@
   }
   :local edges ""
   :local dot ""
-  :local csv "geraet_a;port_a;geraet_b;port_b;status\n"
+  :local csv "device_a;port_a;device_b;port_b;status\n"
   :local tab {%NET002%}
   :local term ""
   :foreach k,l in=$lk do={
@@ -189,15 +189,17 @@
   }
   # nur schreiben, wenn sich der Inhalt geändert hat (die Git-Sicherung reagiert auf Änderungen)
   :local sig [:convert $body transform=md5 to=hex]
-  :local mf ($b . "/state/netzplan.md")
+  :local mf ($b . "/state/topology.md")
+  # Dateien vor 0.9.0 (deutscher Name) einmal entfernen
+  :foreach f in=[/file/find where name~("^" . $b . "/state/netzplan\\.(md|dot|csv)\$")] do={ /file/remove $f }
   :if ($quiet != "yes" or !([$cfmRead $mf] ~ $sig)) do={
     :local bld {%NET004%}
     :if ($hasBl) do={ :set bld [:pick [:tostr ($bj->"date")] 1 99] }
     $cfmWrite $mf ({%NET005%} . [/system/clock/get date] . " " . [/system/clock/get time] . ", " . [:len $lk] . {%NET006%} . $bld . "\n<!-- sig=" . $sig . " -->\n\n" . $body)
   }
   :if ($export = "yes") do={
-    $cfmWrite ($b . "/state/netzplan.dot") ({%NET007%} . $dot . "}\n")
-    $cfmWrite ($b . "/state/netzplan.csv") $csv
+    $cfmWrite ($b . "/state/topology.dot") ({%NET007%} . $dot . "}\n")
+    $cfmWrite ($b . "/state/topology.csv") $csv
   }
   :if ($quiet = "yes") do={ :return $dev }
   :global cfmHead
@@ -206,7 +208,7 @@
   :if (!$hasBl) do={ :put {%NET008%} }
   :foreach x in=$dev do={ :put ({%NET009 x=$x%}) }
   :put ({%NET030 mf=$mf%})
-  :if ($export = "yes") do={ :put ({%NET010%} . $b . "/state/netzplan.dot und netzplan.csv") }
+  :if ($export = "yes") do={ :put ({%NET010 dot=($b . "/state/topology.dot") csv="topology.csv"%}) }
   :return $dev
 }
 

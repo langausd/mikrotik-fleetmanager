@@ -143,7 +143,7 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
     $cfmLog {%MGR041%}
   }
   $cfmEnsure m="/user" k="user:cfm-lease" n=({"name"="cfm-lease"}) p=({"name"="cfm-lease";"group"="cfm-lease";"address"=$fa;"disabled"="no"}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
-  :local src ":global cfmLeaseArg; :local a [:tostr \$cfmLeaseArg]; :set cfmLeaseArg; :if ([:len [/system/script/job/find where script=\"cfm-lease\"]] > 1) do={ :put \"ERGEBNIS fehler: cfm-lease laeuft bereits\"; :error \"cfm-done\" }; /system script run cfm-mgr; :global cfmLeaseRun; \$cfmLeaseRun \$a"
+  :local src ":global cfmLeaseArg; :local a [:tostr \$cfmLeaseArg]; :set cfmLeaseArg; :if ([:len [/system/script/job/find where script=\"cfm-lease\"]] > 1) do={ :put \"RESULT error: cfm-lease busy\"; :error \"cfm-done\" }; /system script run cfm-mgr; :global cfmLeaseRun; \$cfmLeaseRun \$a"
   $cfmEnsure m="/system/script" k="sys:lease" n=({"name"="cfm-lease"}) p=({"name"="cfm-lease";"source"=$src;"policy"=$pol;"dont-require-permissions"="yes"})
   :local akx false
   :onerror e in={ :set akx ([:len [/file/get ($cfmDl . "/authorized_keys.cfm-lease") name]] > 0) } do={}

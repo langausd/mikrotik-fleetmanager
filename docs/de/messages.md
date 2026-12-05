@@ -1,6 +1,6 @@
 # Meldungen von cfm
 
-Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der Feature-Module (`cfm/work/lib/*.de.tsv`), nicht von Hand ändern. Jede Meldung beginnt mit ihrer ID `cfm-XXXnnn` (DG1.7.2). Werte für Auswertungen stehen direkt nach der ID mit Doppelpunkt (`cfm-WIF033:3 …`), `{name}` steht für einen eingesetzten Wert. Die ID bleibt in allen Sprachen gleich: die englische Fassung steht in [../en/messages.md](../en/messages.md).
+Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der Feature-Module (`cfm/work/lib/*.de.tsv`), nicht von Hand ändern. Jede Meldung beginnt mit ihrer ID `cfm-XXXnnn` (DG1.7.2). Werte für Auswertungen stehen direkt nach der ID mit Doppelpunkt (`cfm-WIF033:3 …`), `{name}` steht für einen eingesetzten Wert. Im Log stehen Umlaute als ae/oe/ue/ss (der Remote-Syslog von RouterOS kann kein UTF-8), in Ausgaben der Befehle wie hier. Die ID bleibt in allen Sprachen gleich: die englische Fassung steht in [../en/messages.md](../en/messages.md).
 
 [APL](#apl) · [AUT](#aut) · [BST](#bst) · [CHK](#chk) · [CHW](#chw) · [DNS](#dns) · [LEA](#lea) · [MGR](#mgr) · [NBX](#nbx) · [NET](#net) · [NTF](#ntf) · [ONB](#onb) · [ROS](#ros) · [RTR](#rtr) · [SEC](#sec) · [SHW](#shw) · [SNF](#snf) · [SYS](#sys) · [TLS](#tls) · [WIF](#wif) · [XFB](#xfb) · [XBD](#xbd) · [XIS](#xis) · [XPS](#xps) · [XSN](#xsn) · [XSK](#xsk) · [XTL](#xtl) · [XRP](#xrp) · [XSS](#xss) · [XDD](#xdd) · [XDN](#xdn) · [XDQ](#xdq) · [XIP](#xip) · [XST](#xst) · [XWG](#xwg)
 
@@ -12,35 +12,35 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-APL001` | `WLAN im lokalen Fallback - kein CAPsMAN verbunden` |
 | `cfm-APL002` | `Export fehlgeschlagen: {e}` |
 | `cfm-APL003` | `Manifest ohne MAC - verworfen` |
-| `cfm-APL004` | `Manifest-MAC ungueltig - verworfen` |
+| `cfm-APL004` | `Manifest-MAC ungültig - verworfen` |
 | `cfm-APL007` | `Hash stimmt nicht: {fe} ({info})` |
 | `cfm-APL008` | `Apply startet, obwohl ein Manager-Befehl noch Daten importiert (120 s gewartet)` |
 | `cfm-APL009` | `Apply wartete {mw} s auf einen Manager-Befehl` |
-| `cfm-APL010` | `({cur} im Probelauf uebersprungen, {n} Objekte daraus beibehalten)` |
+| `cfm-APL010` | `({cur} im Probelauf übersprungen, {n} Objekte daraus beibehalten)` |
 | `cfm-APL011` | `post.json nicht geschrieben: {e3}` |
-| `cfm-APL012` | `Agent laeuft bereits - neuer Versuch in 30 s` |
+| `cfm-APL012` | `Agent läuft bereits - neuer Versuch in 30 s` |
 | `cfm-APL013` | `Agent läuft bereits - bitte später erneut` |
-| `cfm-APL014` | `kein Geraeteschluessel cfm:key - Geraet ist nicht enrolled ($cfmEnroll am Manager)` |
+| `cfm-APL014` | `kein Geräteschlüssel cfm:key - Gerät ist nicht enrolled ($cfmEnroll am Manager)` |
 | `cfm-APL015` | `Plan-Manifest nicht abrufbar` |
 | `cfm-APL021` | `nach dem Neustart kein Manager erreichbar - Bridge-Ports werden neu gestartet` |
 | `cfm-APL022` | `Manager nach dem Neustart der Bridge-Ports wieder erreichbar` |
 | `cfm-APL023` | `Manifest nicht abrufbar - neuer Versuch in {w}` |
-| `cfm-APL024` | `Watchdog - Manager erreichbar, v{pending} bestaetigt` |
+| `cfm-APL024` | `Watchdog - Manager erreichbar, v{pending} bestätigt` |
 | `cfm-APL025` | `Watchdog - kein Manager erreichbar nach Apply v{pending} -> Rollback` |
 | `cfm-APL026` | `kein Manager erreichbar` |
-| `cfm-APL027` | `v{v} ist als fehlerhaft markiert - uebersprungen (force am Manager: $cfmPush host={name} force=yes)` |
+| `cfm-APL027` | `v{v} ist als fehlerhaft markiert - übersprungen (force am Manager: $cfmPush host={name} force=yes)` |
 | `cfm-APL028` | `wende v{v} an (Rollen: base,{role})` |
 | `cfm-APL029` | `Apply v{v} fehlgeschlagen ({aerr}) -> Rollback` |
 | `cfm-APL030` | `slaves-static umgestellt - zweiter Apply folgt, sobald der CAP wieder verbunden ist` |
 | `cfm-APL031` | `RouterOS {tv} nicht installiert - Auftrag fehlgeschlagen` |
 | `cfm-APL032` | `RouterOS {tv}: {via} bietet {lv} - nichts installiert` |
 | `cfm-APL033` | `Platz fehlt: {free} KB frei, {req} KB nötig` |
-| `cfm-APL034` | `RouterOS {tv}: zu wenig Platz ({free} KB frei, {req} KB noetig) - nichts geladen` |
+| `cfm-APL034` | `RouterOS {tv}: zu wenig Platz ({free} KB frei, {req} KB nötig) - nichts geladen` |
 | `cfm-APL035` | `Paket-Download fehlgeschlagen: {fn}` |
-| `cfm-APL036` | `Paketgroesse stimmt nicht: {fn}` |
+| `cfm-APL036` | `Paketgröße stimmt nicht: {fn}` |
 | `cfm-APL037` | `Fenster verpasst {at}, neuen Auftrag erteilen` |
 | `cfm-APL038` | `RouterOS {tv}: Wartungsfenster {at} verpasst` |
-| `cfm-APL039` | `RouterOS {tv} geplant fuer {at}` |
+| `cfm-APL039` | `RouterOS {tv} geplant für {at}` |
 | `cfm-APL040` | `Neustart für {tv}` |
 | `cfm-APL041` | `geplantes RouterOS-Update verworfen` |
 | `cfm-APL042` | `RouterBOARD-Firmware {rbUpg} nach dem Neustart nicht aktiv (aktuell {rbCur}) - kein weiterer Neustart, /system/routerboard/upgrade von Hand` |
@@ -50,9 +50,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-APL046` | `cfm-iso: Verweis auf {cm} entfernt (Interface neu angelegt)` |
 | `cfm-APL047` | `cfm-iso nicht nachgetragen: {e}` |
 | `cfm-APL048` | `TLS: {e}` |
-| `cfm-APL049` | `Neustart fuer RouterOS-Update ({boot})` |
+| `cfm-APL049` | `Neustart für RouterOS-Update ({boot})` |
 | `cfm-APL050` | `override respektiert: {m} {k}` |
-| `cfm-APL051` | `Regelblock {m} {k} neu aufgebaut ({l} Eintraege)` |
+| `cfm-APL051` | `Regelblock {m} {k} neu aufgebaut ({l} Einträge)` |
 | `cfm-APL052` | `entfernen fehlgeschlagen: {m} {k}: {e}` |
 | `cfm-APL053` | `.rsc fehlt im Manifest (DG4.6)` |
 | `cfm-APL054` | `unbekanntes Port-Profil: ` |
@@ -60,9 +60,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-APL057` | `fehlgeschlagen {tv}` |
 | `cfm-APL058` | `fehlgeschlagen: {via} bietet {lv} statt {tv} ({st})` |
 | `cfm-APL059` | `geplant {tv} am {at}` |
-| `cfm-APL060` | `uebernommen: {m} {k}` |
+| `cfm-APL060` | `übernommen: {m} {k}` |
 | `cfm-APL061` | `neu: {m} {k}` |
-| `cfm-APL062` | `geaendert: {m} {k}:{s}` |
+| `cfm-APL062` | `geändert: {m} {k}:{s}` |
 | `cfm-APL063` | `gesetzt: {m}:{s}` |
 | `cfm-APL064` | `entfernt: {m} {k}` |
 | `cfm-APL065` | `audit {op} {ref} {m}{sum}` |
@@ -75,8 +75,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | ID | Meldung |
 |---|---|
 | `cfm-AUT001` | `{name} meldet nach dem Push Secrets v{sv} (Vault v{vv}) - Secret-Push sofort` |
-| `cfm-AUT002` | `Spiegel v{v} unvollstaendig, neuer Versuch beim naechsten Lauf` |
-| `cfm-AUT003` | `Spiegel: kein Platz fuer {fn} ({sz} MB) - Geraete laden es nach einer Befoerderung nicht` |
+| `cfm-AUT002` | `Spiegel v{v} unvollständig, neuer Versuch beim nächsten Lauf` |
+| `cfm-AUT003` | `Spiegel: kein Platz für {fn} ({sz} MB) - Geräte laden es nach einer Beförderung nicht` |
 | `cfm-AUT004` | `Spiegel: Paket {fn} nicht abgerufen` |
 | `cfm-AUT005` | `Spiegel: Pakete {fv} entfernt (kein offener Auftrag)` |
 | `cfm-AUT006` | `Spiegel abgebrochen: {me}` |
@@ -101,16 +101,16 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-BST005` | `Gerät ist bereits Manager: kein Reset (für einen Neuaufbau erst von Hand zurücksetzen oder clean=no)` |
 | `cfm-BST006` | `diese Datei muss als {me} im Wurzelverzeichnis liegen` |
 | `cfm-BST007` | `User {admin} fehlt: admin im Kopf anpassen` |
-| `cfm-BST008` | `Bootstrap - Reset auf leere Config, danach laeuft der Bootstrap automatisch weiter` |
+| `cfm-BST008` | `Bootstrap - Reset auf leere Config, danach läuft der Bootstrap automatisch weiter` |
 | `cfm-BST011` | `Reset läuft` |
 | `cfm-BST012` | `Bootstrap Stufe 2 nach dem Reset` |
 | `cfm-BST013` | `Bootstrap - post fehlgeschlagen: {e}` |
 | `cfm-BST014` | `Bootstrap - post erledigt` |
-| `cfm-BST015` | `Bootstrap - Uebergabe an cfm folgt nach dem Hochfahren` |
+| `cfm-BST015` | `Bootstrap - Übergabe an cfm folgt nach dem Hochfahren` |
 | `cfm-BST016` | `Bootstrap Stufe 2 fehlgeschlagen: {e}` |
 | `cfm-BST018` | `Scheduler cfm-bootstrap-3 fehlt` |
-| `cfm-BST019` | `Bootstrap - Uebergabe an cfm erfolgt` |
-| `cfm-BST020` | `Bootstrap - Uebergabe an cfm noch nicht moeglich: {e}` |
+| `cfm-BST019` | `Bootstrap - Übergabe an cfm erfolgt` |
+| `cfm-BST020` | `Bootstrap - Übergabe an cfm noch nicht möglich: {e}` |
 | `cfm-BST021` | `Bootstrap Stufe 3 als cfm` |
 | `cfm-BST022` | `Host-Key-Export ohne ed25519-Datei - /ip/ssh/print prüfen (host-key-type)` |
 | `cfm-BST023` | `Bootstrap fehlgeschlagen: {err}` |
@@ -263,8 +263,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK165` | `hosts/{n}.rsc: {ps}: unbekanntes Port-Profil {sp} - fehlt in profiles.rsc (Profile einer neueren Vorlage nachtragen, Admin-Guide 4 "profiles.rsc")` |
 | `cfm-CHK166` | `hosts/{n}.rsc: {ps}: VLAN {arg} fehlt in vlans.rsc` |
 | `cfm-CHK167` | `hosts/{n}.rsc: {ps}: isoliertes VLAN {arg} an einem Port mit getaggten VLANs - dort wird nicht isoliert (nur reine Access-Ports)` |
-| `cfm-CHK168` | `hosts/{n}.rsc: {arg} und {ps} liegen beide untagged in VLAN {arg2}; mit stp=none faengt keine Bridge die Schleife ab` |
-| `cfm-CHK169` | `hosts/{n}.rsc: mehrere Ports mit getaggten VLANs bei stp=none; mit stp=none faengt keine Bridge die Schleife ab` |
+| `cfm-CHK168` | `hosts/{n}.rsc: {arg} und {ps} liegen beide untagged in VLAN {arg2}; mit stp=none fängt keine Bridge die Schleife ab` |
+| `cfm-CHK169` | `hosts/{n}.rsc: mehrere Ports mit getaggten VLANs bei stp=none; mit stp=none fängt keine Bridge die Schleife ab` |
 | `cfm-CHK171` | `{bw}mode {md} (802.3ad oder active-backup)` |
 | `cfm-CHK172` | `{bw}slaves fehlt` |
 | `cfm-CHK173` | `{bw}Port {x} steckt schon in {x2}` |
@@ -432,7 +432,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-MGR008` | `Hook {ev} fehlgeschlagen: {e}` |
 | `cfm-MGR009` | `isoliertes VLAN, aber keine MAC von Router {rn} im Status` |
 | `cfm-MGR010` | `Manifest-Regeln aus {src} nicht geladen: {e}` |
-| `cfm-MGR011` | `keine Manifest-Regeln fuer {src} (lib/mgr-mf.rsc) - deren Manifeste bleiben unveraendert` |
+| `cfm-MGR011` | `keine Manifest-Regeln für {src} (lib/mgr-mf.rsc) - deren Manifeste bleiben unverändert` |
 | `cfm-MGR012` | `{name}: Manifest-Regeln aus {how} fehlgeschlagen: {e}` |
 | `cfm-MGR013` | `{name}: Pflichtdatei fehlt in {src}: {w}` |
 | `cfm-MGR014` | `nicht Primary: Backup-Manager ist read-only ($cfmPromoteManager)` |
@@ -444,7 +444,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-MGR031` | `unbekannter Host {host}` |
 | `cfm-MGR032` | `mark/purge braucht sel=all oder sel=A1,A3` |
 | `cfm-MGR033` | `TLS - CSR von {name} nicht geholt: {e}` |
-| `cfm-MGR034` | `Archiv: {n} alte Versionen geloescht (behalten: {k} + genutzte)` |
+| `cfm-MGR034` | `Archiv: {n} alte Versionen gelöscht (behalten: {k} + genutzte)` |
 | `cfm-MGR035` | `Manager-Modul {p} nicht lesbar (5 Versuche): {le}` |
 | `cfm-MGR036` | `Manager-Modul {p} nicht lesbar: {le}` |
 | `cfm-MGR037` | `Manager-Modul {p} erst im {n}. Versuch lesbar ({le})` |
@@ -452,17 +452,17 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-MGR039` | `tls: authorized_keys.cfm-cert fehlt - der Signer kann sich nicht anmelden` |
 | `cfm-MGR040` | `netbox: authorized_keys.cfm-netbox fehlt - NetBox kann sich nicht anmelden` |
 | `cfm-MGR041` | `Lease-User cfm-lease neu (REST) - Secret-Push angefordert` |
-| `cfm-MGR042` | `lease: authorized_keys.cfm-lease fehlt - Anmeldung per SSH nicht moeglich` |
-| `cfm-MGR043` | `Manager-Schluessel fuer {u} wuerde importiert` |
-| `cfm-MGR044` | `Manager-Schluessel fuer {u} fehlgeschlagen: {e}` |
-| `cfm-MGR045` | `Manager-Schluessel fuer {u} importiert` |
+| `cfm-MGR042` | `lease: authorized_keys.cfm-lease fehlt - Anmeldung per SSH nicht möglich` |
+| `cfm-MGR043` | `Manager-Schlüssel für {u} würde importiert` |
+| `cfm-MGR044` | `Manager-Schlüssel für {u} fehlgeschlagen: {e}` |
+| `cfm-MGR045` | `Manager-Schlüssel für {u} importiert` |
 | `cfm-MGR056` | `mgr-tick: ` |
 | `cfm-MGR057` | `follow: ` |
 | `cfm-MGR058` | `cfm-mgr: ` |
 | `cfm-MGR059` | `mgr-boot: ` |
-| `cfm-MGR060` | `mgr-tick laeuft trotz Onboarding-Tick (60 s gewartet)` |
-| `cfm-MGR061` | `mgr-tick uebersprungen (Vorlauf haengt)` |
-| `cfm-MGR062` | `mgr-onb-tick uebersprungen (Vorlauf haengt)` |
+| `cfm-MGR060` | `mgr-tick läuft trotz Onboarding-Tick (60 s gewartet)` |
+| `cfm-MGR061` | `mgr-tick übersprungen (Vorlauf hängt)` |
+| `cfm-MGR062` | `mgr-onb-tick übersprungen (Vorlauf hängt)` |
 
 <a id="nbx"></a>
 ## NBX – NetBox
@@ -518,9 +518,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 |---|---|
 | `cfm-ONB006` | `Trust {n}: {output}` |
 | `cfm-ONB007` | `SFTP-User {du}: Import fehlgeschlagen: {e}` |
-| `cfm-ONB008` | `SSH-Sperre der Geraete nicht entfernt: {e}` |
+| `cfm-ONB008` | `SSH-Sperre der Geräte nicht entfernt: {e}` |
 | `cfm-ONB016` | `Rekey SFTP {host} abgebrochen, nicht erreicht:{miss}` |
-| `cfm-ONB021` | `SFTP-/Host-Schluessel {host} erneuert` |
+| `cfm-ONB021` | `SFTP-/Host-Schlüssel {host} erneuert` |
 | `cfm-ONB023` | `Aufruf: $cfmEnroll name=<identity> ip=<erreichbare IP> [role=..] [ring=..] [rekey=yes] [noapply=yes]` |
 | `cfm-ONB024` | `Gerät nicht per SSH (User cfm) erreichbar: {output}` |
 | `cfm-ONB025` | `Schlüsselexport fehlgeschlagen: {pub}` |
@@ -538,7 +538,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-ONB059` | `Onboarding (manuell) gestartet, {wo} schaltet der Admin` |
 | `cfm-ONB061` | `Port konnte nicht umgeschaltet werden (Switch wird zurückgesetzt): {r}` |
 | `cfm-ONB066` | `Onboarding {s} beendet: {msg}` |
-| `cfm-ONB067` | `Onboarding (manuell): Port jetzt von Hand zurueck auf sein Profil stellen` |
+| `cfm-ONB067` | `Onboarding (manuell): Port jetzt von Hand zurück auf sein Profil stellen` |
 | `cfm-ONB071` | `Onboarding abgebrochen: Timeout im Status {st}` |
 | `cfm-ONB079` | `Onboarding {nm}: {msg}` |
 | `cfm-ONB080` | `Onboarding wartet: {msg}` |
@@ -552,15 +552,15 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | ID | Meldung |
 |---|---|
 | `cfm-ROS002` | `Download {fn} Versuch {n} fehlgeschlagen ({fe}) - neuer Versuch in {w} s` |
-| `cfm-ROS006` | `Paketversion {ver} geloescht (nicht mehr im Einsatz)` |
+| `cfm-ROS006` | `Paketversion {ver} gelöscht (nicht mehr im Einsatz)` |
 | `cfm-ROS008` | `Aufruf: $cfmUpgrade ver=<x.y.z> host=<n>\|ring=<r>\|all=yes [at="YYYY-MM-DD HH:MM"] [via=internet\|via=mirror mirror=<IP>] [check=yes]` |
 | `cfm-ROS009` | `{name} ist nicht aufgenommen` |
 | `cfm-ROS011` | `kein passendes Gerät im Inventar` |
 | `cfm-ROS013` | `at liegt nicht in der Zukunft (jetzt {now})` |
 | `cfm-ROS016` | `Update abgebrochen:{err}` |
-| `cfm-ROS023` | `RouterOS-Auftrag {ver} ueber {vt} fuer {ok} Geraete` |
+| `cfm-ROS023` | `RouterOS-Auftrag {ver} über {vt} für {ok} Geräte` |
 | `cfm-ROS029` | `Update abgebrochen: {mhint}` |
-| `cfm-ROS033` | `RouterOS-Auftrag {ver} fuer {plan} Geraete` |
+| `cfm-ROS033` | `RouterOS-Auftrag {ver} für {plan} Geräte` |
 | `cfm-ROS034` | `RouterOS {name} -> {tv} erledigt` |
 
 <a id="rtr"></a>
@@ -579,16 +579,16 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | ID | Meldung |
 |---|---|
 | `cfm-SEC001` | `Aufruf: $cfmSecret key=<user.NAME\|psk.SSIDKEY\|vaultpw\|wg.admin\|wg.site\|ddns.auth> value=<geheim>` |
-| `cfm-SEC003` | `WireGuard-Schluessel der Router von {n} uebernommen (DR4.2)` |
-| `cfm-SEC004` | `WireGuard-Schluessel {vk} neu erzeugt` |
-| `cfm-SEC005` | `Secret-Push {name}: Identitaetspruefung fehlgeschlagen (Geraeteschluessel falsch oder Geraet nicht erreichbar) - uebersprungen` |
+| `cfm-SEC003` | `WireGuard-Schlüssel der Router von {n} übernommen (DR4.2)` |
+| `cfm-SEC004` | `WireGuard-Schlüssel {vk} neu erzeugt` |
+| `cfm-SEC005` | `Secret-Push {name}: Identitätsprüfung fehlgeschlagen (Geräteschlüssel falsch oder Gerät nicht erreichbar) - übersprungen` |
 | `cfm-SEC015` | `Secrets v{vv} -> {name}` |
-| `cfm-SEC016` | `Secret-Push {name} unvollstaendig/fehlgeschlagen: {output}` |
+| `cfm-SEC016` | `Secret-Push {name} unvollständig/fehlgeschlagen: {output}` |
 | `cfm-SEC017` | `Vault-Passwort fehlt: $cfmSecret key=vaultpw value=...` |
 | `cfm-SEC018` | `Vault-Backup geschrieben` |
 | `cfm-SEC019` | `Aufruf: $cfmRekey host=<name> \| all=yes [sftp=yes]` |
-| `cfm-SEC023` | `Geraeteschluessel {name} erneuert` |
-| `cfm-SEC025` | `CAPsMAN per Secret-Push eingeschaltet - Apply fuer die eigenen Radios` |
+| `cfm-SEC023` | `Geräteschlüssel {name} erneuert` |
+| `cfm-SEC025` | `CAPsMAN per Secret-Push eingeschaltet - Apply für die eigenen Radios` |
 
 <a id="shw"></a>
 ## SHW – Anzeigen und Probelauf
@@ -622,7 +622,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-SNF012` | `cfmSniff: max in MB (Zahl)` |
 | `cfm-SNF013` | `cfmSniff: auf dem Manager sind keine {mx} MB frei für die Abholung - max kleiner wählen` |
 | `cfm-SNF016` | `cfmSniff: mirror={mp} ist kein Port-Name` |
-| `cfm-SNF020` | `cfmSniff: auf {host} ist schon ein Spiegel eingestellt - erst von Hand loesen` |
+| `cfm-SNF020` | `cfmSniff: auf {host} ist schon ein Spiegel eingestellt - erst von Hand lösen` |
 | `cfm-SNF021` | `cfmSniff: Spiegeln von {mp} auf {host} geht nicht (kein Switch-Chip, Port nicht am Chip oder andere RouterOS-Eigenschaften):{why}` |
 | `cfm-SNF022` | `Mitschnitt {host}: {mp} wird zur CPU gespiegelt` |
 | `cfm-SNF023` | `cfmSniff: Start auf {host} gescheitert: {out}` |
@@ -642,7 +642,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-SYS008` | `portSwitch {nm}: Port {p} hat kein Profil - nicht umschaltbar` |
 | `cfm-SYS009` | `Port {p} aus Bridge genommen (Profil {spec})` |
 | `cfm-SYS011` | `Port {port} ({nm}) steht auf alt: {alt}` |
-| `cfm-SYS012` | `portSwitch {nm} entfernt: Zustandsdatei geloescht` |
+| `cfm-SYS012` | `portSwitch {nm} entfernt: Zustandsdatei gelöscht` |
 | `cfm-SYS013` | `{bk}-Taster startet {btn}` |
 | `cfm-SYS014` | `{bk}-Taster: cfm-Belegung entfernt` |
 | `cfm-SYS015` | `{bk}-Taster nicht belegt ({e}) - {btn} von Hand starten` |
@@ -654,7 +654,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 
 | ID | Meldung |
 |---|---|
-| `cfm-TLS013` | `TLS - neues Zertifikat fuer {cn}` |
+| `cfm-TLS013` | `TLS - neues Zertifikat für {cn}` |
 | `cfm-TLS017` | `global.rsc: tls muss ein Array sein ({{"signer"=…}})` |
 | `cfm-TLS018` | `global.rsc: tls ohne signer - Zertifikate sind aus` |
 | `cfm-TLS019` | `global.rsc: tls signer {sg} ist keine http(s)-URL` |
@@ -678,27 +678,27 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-WIF015` | `Konfiguration {name}: tx-power entfernt` |
 | `cfm-WIF016` | `WLAN-Passphrase fehlt ({nm}) - Secret-Push angefordert` |
 | `cfm-WIF017` | `CAPsMAN bleibt aus, bis der Secret-Push die WLAN-Passphrasen gesetzt hat` |
-| `cfm-WIF020` | `SSID {ssid} {st}: Interface {nm} wuerde geschaltet` |
+| `cfm-WIF020` | `SSID {ssid} {st}: Interface {nm} würde geschaltet` |
 | `cfm-WIF021` | `SSID {ssid} nicht mehr schaltbar: {n} Interfaces eingeschaltet, Zustandsdatei entfernt` |
 | `cfm-WIF024` | `CAP-Radio {mi} veraltet ({why}) - neu provisionieren: /system/script/run cfm-reprov (~3 s ohne WLAN je AP)` |
-| `cfm-WIF025` | `Pruefung der CAP-Interfaces fehlgeschlagen: {e}` |
-| `cfm-WIF026` | `eigene Radios ({nr}) wuerden ueber den eigenen CAPsMAN provisioniert` |
-| `cfm-WIF027` | `eigene Radios ({nr}) wuerden zurueckgesetzt (capsmanRadios aus)` |
-| `cfm-WIF028` | `eigene Radios ({nr}) ueber den eigenen CAPsMAN provisioniert` |
-| `cfm-WIF029` | `eigene Radios ({nr}) zurueckgesetzt (capsmanRadios aus)` |
+| `cfm-WIF025` | `Prüfung der CAP-Interfaces fehlgeschlagen: {e}` |
+| `cfm-WIF026` | `eigene Radios ({nr}) würden über den eigenen CAPsMAN provisioniert` |
+| `cfm-WIF027` | `eigene Radios ({nr}) würden zurückgesetzt (capsmanRadios aus)` |
+| `cfm-WIF028` | `eigene Radios ({nr}) über den eigenen CAPsMAN provisioniert` |
+| `cfm-WIF029` | `eigene Radios ({nr}) zurückgesetzt (capsmanRadios aus)` |
 | `cfm-WIF030` | `eigenes Radio {mi}: Band {b} aus (wifi.rsc radios)` |
 | `cfm-WIF031` | `eigenes Radio {mi}: Band {b} wieder an` |
 | `cfm-WIF032` | `eigene Radios: Band aus/an nicht gesetzt: {e}` |
 | `cfm-WIF033` | `lib/lib-wifi.rsc fehlt im Manifest (DG4.3)` |
 | `cfm-WIF034` | `Paket wifi-qcom-ac: SSIDs bekommen ihr VLAN nicht vom CAPsMAN (TODO 23) - Rolle ap hier nicht verwenden` |
-| `cfm-WIF035` | `CAPsMAN-Zertifikate wuerden erneuert (verbunden: {cur}, bisher: {oldCm}, jetzt: {cmS})` |
+| `cfm-WIF035` | `CAPsMAN-Zertifikate würden erneuert (verbunden: {cur}, bisher: {oldCm}, jetzt: {cmS})` |
 | `cfm-WIF036` | `CAPsMAN-Zertifikate erneuert (verbunden: {cur}, bisher: {oldCm}, jetzt: {cmS})` |
 | `cfm-WIF037` | `mld-datapath nicht gesetzt: {e}` |
 | `cfm-WIF038` | `Radio {rn}: Band {b} aus (wifi.rsc radios)` |
 | `cfm-WIF039` | `Radio {rn}: CAPsMAN mit lokalem Fallback {cfg}, Datapath {mdpn}` |
 | `cfm-WIF040` | `Radio {rn} -> CAPsMAN, Datapath {dp}` |
 | `cfm-WIF041` | `slaves-static nicht abgeschaltet: {e}` |
-| `cfm-WIF042` | `statischer virtueller AP {vn} (an {mi}, ohne cfm-Kommentar) wuerde entfernt` |
+| `cfm-WIF042` | `statischer virtueller AP {vn} (an {mi}, ohne cfm-Kommentar) würde entfernt` |
 | `cfm-WIF043` | `statischer virtueller AP {vn} (an {mi}) entfernt - Rest aus slaves-static` |
 | `cfm-WIF044` | `SSID {ssid} {st}: Interface {nm} geschaltet` |
 
@@ -748,7 +748,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 
 | ID | Meldung |
 |---|---|
-| `cfm-XSK001` | `Admin-SSH-Keys {u}: {na} neu, {nr} entfernt (Abgleich im Probelauf ueber den Kommentar)` |
+| `cfm-XSK001` | `Admin-SSH-Keys {u}: {na} neu, {nr} entfernt (Abgleich im Probelauf über den Kommentar)` |
 | `cfm-XSK002` | `authorized_keys.{u}: Key {i} nicht angelegt: {e}` |
 | `cfm-XSK003` | `authorized_keys.{u}: {fail} Key(s) fehlgeschlagen - vorhandene Keys bleiben stehen` |
 | `cfm-XSK004` | `entfernt: /user/ssh-keys {u} (doppelt)` |
@@ -758,9 +758,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 
 | ID | Meldung |
 |---|---|
-| `cfm-XTL005` | `TLS-Zertifikat fuer {cn} uebernommen (gueltig bis {after})` |
-| `cfm-XTL006` | `CSR oder Schluessel leer` |
-| `cfm-XTL007` | `TLS - neuer Schluessel und CSR fuer {cn}` |
+| `cfm-XTL005` | `TLS-Zertifikat für {cn} übernommen (gültig bis {after})` |
+| `cfm-XTL006` | `CSR oder Schlüssel leer` |
+| `cfm-XTL007` | `TLS - neuer Schlüssel und CSR für {cn}` |
 | `cfm-XTL008` | `TLS {cn}: {err}` |
 
 <a id="xrp"></a>
@@ -789,7 +789,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-XDD002` | `DynDNS: eigene Adresse nicht ermittelt ({ipUrl}): {e}` |
 | `cfm-XDD003` | `DynDNS: keine IPv4-Adresse von {ipUrl}` |
 | `cfm-XDD004` | `DynDNS: Update {name} fehlgeschlagen: {e}` |
-| `cfm-XDD005` | `DynDNS: Anbieter antwortet "{ans}" fuer {name}` |
+| `cfm-XDD005` | `DynDNS: Anbieter antwortet "{ans}" für {name}` |
 | `cfm-XDD006` | `DynDNS: {name} -> {ip} ({ans})` |
 
 <a id="xdn"></a>
@@ -797,7 +797,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 
 | ID | Meldung |
 |---|---|
-| `cfm-XDN002` | `dauerhafte Freischaltungen aus der DNS-Selbstbedienung (dnsui:perm) nach dns.rsc allow uebernehmen:{pm}` |
+| `cfm-XDN002` | `dauerhafte Freischaltungen aus der DNS-Selbstbedienung (dnsui:perm) nach dns.rsc allow übernehmen:{pm}` |
 
 <a id="xdq"></a>
 ## XDQ – Feature-Modul `lib/router.dnsreq.rsc`
@@ -819,9 +819,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 
 | ID | Meldung |
 |---|---|
-| `cfm-XST001` | `Standortkopplung: Schluessel von {ifn} weicht vom gemeinsamen der Router ab - Secret-Push angefordert (DR4.3)` |
-| `cfm-XST002` | `Standort {sn}: Endpoint {eh} nicht aufloesbar - Tunnel wartet auf die Gegenstelle bzw. cfm-wgsite` |
-| `cfm-XST003` | `Standort {sn}: pubkey fehlt - nur vorbereitet, ohne Routen und DNS (eigener Schluessel: wgsitepub in $cfmShow)` |
+| `cfm-XST001` | `Standortkopplung: Schlüssel von {ifn} weicht vom gemeinsamen der Router ab - Secret-Push angefordert (DR4.3)` |
+| `cfm-XST002` | `Standort {sn}: Endpoint {eh} nicht auflösbar - Tunnel wartet auf die Gegenstelle bzw. cfm-wgsite` |
+| `cfm-XST003` | `Standort {sn}: pubkey fehlt - nur vorbereitet, ohne Routen und DNS (eigener Schlüssel: wgsitepub in $cfmShow)` |
 | `cfm-XST005` | `Standortkopplung: ` |
 
 <a id="xwg"></a>
@@ -829,4 +829,4 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 
 | ID | Meldung |
 |---|---|
-| `cfm-XWG001` | `WireGuard: Schluessel weicht vom gemeinsamen der Router ab - Secret-Push angefordert (DR4.2)` |
+| `cfm-XWG001` | `WireGuard: Schlüssel weicht vom gemeinsamen der Router ab - Secret-Push angefordert (DR4.2)` |

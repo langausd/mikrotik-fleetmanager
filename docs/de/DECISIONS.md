@@ -280,6 +280,17 @@ Tabelle schreibt einheitlich mit Umlauten, der Generator setzt Texte in `:log` u
 um (Remote-Syslog macht aus Nicht-ASCII `?`, DU3.4; auch `:error` landet aus Scheduler und SSH im Log), alle
 anderen Ausgaben behalten die Umlaute.
 
+*Umgesetzt 2026-12-05:* Log-Kontext für die Umschrift sind `:log …`, `:error` und die Hüllen `$cfmLog`/`$cfmWarn`
+(`tools/i18n.py`, Zeichen ohne Umschrift sind ein Fehler beim Bauen); Muster fürs Labor (`text_re`) treffen beide
+Schreibweisen. Englisch wurden: Webhook-`ev`/`key` `silent`/`license`, alle Schlüssel von `cfm-fleet`
+(`count`, `updated`, `devices`, `messages`, `silent`, `since`, `intended`, `live`, `rosNew`, `license`;
+`cfm_fleet.py` liest alte Manager mit, offene Meldungen in `notify.dat` zieht der Manager still um),
+`state/topology.*` statt `netzplan.*` samt CSV-Kopf, WLAN-Plan `wide`, Lease-Protokoll `RESULT ok|error:`,
+`LEASE exists|removed`, `RELEASE no` (Gründe aus der Tabelle; beide Werkzeuge lesen auch das alte Protokoll),
+Optionen der NetBox- und Entwicklerwerkzeuge (alte deutsche als Alias, NetBox bis 1.0.0 mit Warnung).
+Bewusst geblieben: `portSwitch` `normal`/`alt` (englisch lesbar, in Hostfiles und Skriptnamen), Beispielnamen der
+Vorlage (Daten des Nutzers, keine Schlüssel).
+
 **Begründung:** Eine Quelle für alle Texte, kein Deutsch im Code und keine Gefahr, dass Code und Tabelle
 auseinanderlaufen; der Bauschritt ist ohnehin nötig, weil auf dem Gerät nur eine Sprache liegt. Maschinenwerte
 direkt an der ID machen Auswertungen sprachunabhängig.

@@ -321,7 +321,7 @@ z.B. aufs Handy weiter.
 |---|---|
 | `site` | Standort (z.B. `Haus`) |
 | `host` | betroffenes Gerät (leer bei der Probemeldung) |
-| `ev` | `apply`, `stumm`, `wlan`, `update`, `lizenz`, `ros`, `onboard`, `primary`, `primary-tick` (vom Backup-Manager: Primary weg bzw. hängt), `dnsreq` (von einem Router: Client hat per DNS-Selbstbedienung eine Domain freigeschaltet, DN3.2), `port` (vom Gerät mit dem Port: umgeschaltet, Abschnitt 8), `test` |
+| `ev` | `apply`, `silent`, `wlan`, `update`, `license` (`silent`/`license` vor cfm 0.9.0 `stumm`/`lizenz`), `ros`, `onboard`, `primary`, `primary-tick` (vom Backup-Manager: Primary weg bzw. hängt), `dnsreq` (von einem Router: Client hat per DNS-Selbstbedienung eine Domain freigeschaltet, DN3.2), `port` (vom Gerät mit dem Port: umgeschaltet, Abschnitt 8), `test` |
 | `state` | `on` = eingetreten, `off` = wieder in Ordnung bzw. erledigt (bei `ros`: alle Geräte haben die Version, oder sie ist überholt), `once` = einmalig (Onboarding, Probe, `dnsreq`); bei `port` der neue Zustand `normal` oder `alt` |
 | `msg` | Beschreibung ohne Standort und Gerät, beginnt mit der ID der Meldung (`cfm-NTF015 …`, Admin-Guide 2.8) |
 | `text` | fertiger Text: `<site>: <host> - <msg>` |
@@ -483,25 +483,28 @@ python3 /config/cfm/cfm_fleet.py 192.168.10.2,192.168.10.3
 Ausgabe, eine Zeile JSON (hier umbrochen):
 
 ```json
-{"anzahl": 1, "stand": "2026-11-26T01:10:00+00:00", "manager": "cm1", "quelle": "192.168.10.2",
- "geraete": {"ap1": {"stumm": true, "seit": "2026-11-26T00:31:00+00:00", "ring": 1, "soll": 42, "ist": 42,
+{"count": 1, "updated": "2026-11-26T01:10:00+00:00", "manager": "cm1", "source": "192.168.10.2",
+ "devices": {"ap1": {"silent": true, "since": "2026-11-26T00:31:00+00:00", "ring": 1, "intended": 42, "live": 42,
                      "apply": "ok", "ros": "7.25.2"},
-             "cm1": {"stumm": false, "ring": 2, "soll": 42, "ist": 42, "apply": "ok", "ros": "7.25.2",
-                     "rosNeu": "7.25.3", "lizenz": "ok"}},
- "meldungen": [{"key": "stumm:ap1", "text": "cfm-NTF013 stumm: kein Status", "seit": "2026-11-26T00:31:00+00:00"}]}
+             "cm1": {"silent": false, "ring": 2, "intended": 42, "live": 42, "apply": "ok", "ros": "7.25.2",
+                     "rosNew": "7.25.3", "license": "ok"}},
+ "messages": [{"key": "silent:ap1", "text": "cfm-NTF013 stumm: kein Status", "since": "2026-11-26T00:31:00+00:00"}]}
 ```
 
 | Feld je Gerät | Bedeutung |
 |---|---|
-| `stumm`, `seit` | kein Status seit `notify.stale` (Standard 30 min); `seit` = letzter Status, nur wenn stumm |
-| `ring`, `soll`, `ist` | Ring des Geräts, Release-Version seines Rings und die angewendete |
+| `silent`, `since` | kein Status seit `notify.stale` (Standard 30 min); `since` = letzter Status, nur wenn `silent` |
+| `ring`, `intended`, `live` | Ring des Geräts, Release-Version seines Rings (Soll) und die angewendete (Ist) |
 | `apply` | `ok` oder der Fehler des letzten Apply (wie in `$cfmStatus`) |
-| `ros`, `rosNeu` | RouterOS-Version; `rosNeu` nur, wenn es eine neuere gibt (der Manager fragt einmal am Tag, nur mit `notify.url`) |
+| `ros`, `rosNew` | RouterOS-Version; `rosNew` nur, wenn es eine neuere gibt (der Manager fragt einmal am Tag, nur mit `notify.url`) |
 | `update` | Zustand eines geplanten oder gescheiterten RouterOS-Updates (`$cfmUpgrade`), sonst fehlt das Feld |
-| `lizenz` | nur beim Manager als CHR: `ok` oder die Warnung zur Lizenz |
+| `license` | nur beim Manager als CHR: `ok` oder die Warnung zur Lizenz |
 
-`meldungen` sind dieselben Zustände wie die Meldungen aus Abschnitt 7 (`key` wie dort), auch ohne eingerichteten
-Webhook; `anzahl` zählt sie. Zeiten sind die Uhr des Managers, in UTC. Fehler nach stderr mit `cfm_fleet:` (z.B.
+Oben: `count` = Zahl der offenen Meldungen, `updated` = Zeitpunkt des Stands, `manager` = Name des schreibenden
+Managers, `source` = Adresse, von der gelesen wurde, `devices` = Geräte, `messages` = offene Meldungen. `messages`
+sind dieselben Zustände wie die Meldungen aus Abschnitt 7 (`key` wie dort), auch ohne eingerichteten Webhook.
+Die Schlüssel sind seit cfm 0.9.0 englisch (vorher `anzahl`, `geraete`, `stumm`, `soll`, `ist` …, DG1.7.2);
+`cfm_fleet.py` liest auch Manager mit älterem Stand und gibt immer die englischen Namen aus. Zeiten sind die Uhr des Managers, in UTC. Fehler nach stderr mit `cfm_fleet:` (z.B.
 „kein Skript cfm-fleet“: Manager-Stand ohne TODO 99 oder Backup-Manager). Optionen: `--config`, `--timeout`.
 
 ### 9.3 `configuration.yaml`
@@ -513,12 +516,12 @@ command_line:
       unique_id: cfm_fleet
       icon: mdi:lan
       command: python3 /config/cfm/cfm_fleet.py 192.168.10.2,192.168.10.3
-      value_template: '{{ value_json.anzahl }}'
+      value_template: '{{ value_json.count }}'
       json_attributes:
-        - stand
+        - updated
         - manager
-        - geraete
-        - meldungen
+        - devices
+        - messages
       command_timeout: 30
       scan_interval: 300
 ```
@@ -529,14 +532,14 @@ Attribute. Eine Markdown-Karte zeigt sie an:
 ```yaml
 type: markdown
 content: >-
-  {% set g = state_attr('sensor.cfm_netz', 'geraete') or {} %}
+  {% set g = state_attr('sensor.cfm_netz', 'devices') or {} %}
   {% for n, d in g.items() | sort %}
-  {{ '🔴' if d.stumm else ('🟠' if d.apply != 'ok' or d.ist != d.soll else '🟢') }}
-  **{{ n }}** v{{ d.ist }}{{ ' (Soll v' ~ d.soll ~ ')' if d.ist != d.soll }} · {{ d.ros }}
-  {{- ' → ' ~ d.rosNeu if d.rosNeu }}{{ ' · ' ~ d.apply if d.apply != 'ok' }}
+  {{ '🔴' if d.silent else ('🟠' if d.apply != 'ok' or d.live != d.intended else '🟢') }}
+  **{{ n }}** v{{ d.live }}{{ ' (Soll v' ~ d.intended ~ ')' if d.live != d.intended }} · {{ d.ros }}
+  {{- ' → ' ~ d.rosNew if d.rosNew }}{{ ' · ' ~ d.apply if d.apply != 'ok' }}
   {% endfor %}
-  {% for m in state_attr('sensor.cfm_netz', 'meldungen') or [] %}
-  ⚠️ {{ m.text }} ({{ as_datetime(m.seit) | as_local }})
+  {% for m in state_attr('sensor.cfm_netz', 'messages') or [] %}
+  ⚠️ {{ m.text }} ({{ as_datetime(m.since) | as_local }})
   {% endfor %}
 ```
 
@@ -548,10 +551,10 @@ template:
       - name: ap1 erreichbar
         unique_id: cfm_ap1_erreichbar
         device_class: connectivity
-        state: "{{ not (state_attr('sensor.cfm_netz', 'geraete') or {}).get('ap1', {}).get('stumm', true) }}"
+        state: "{{ not (state_attr('sensor.cfm_netz', 'devices') or {}).get('ap1', {}).get('silent', true) }}"
 ```
 
-**Verhalten:** Der Manager schreibt die Datei nur, wenn sich etwas ändert. `stand` ist also der Zeitpunkt der letzten
+**Verhalten:** Der Manager schreibt die Datei nur, wenn sich etwas ändert. `updated` ist also der Zeitpunkt der letzten
 Änderung, nicht der letzten Prüfung. Ein Abfrageintervall von 5 Minuten reicht, jede Abfrage meldet sich am Manager an
 und ab (zwei Zeilen im Log). Neue Geräte erscheinen ohne Änderung am YAML.
 

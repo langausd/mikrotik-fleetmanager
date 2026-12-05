@@ -179,14 +179,14 @@ class T(unittest.TestCase):
         dfile = os.path.join(self.d, "v.diff")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            rc = U.main(["--overlay", self.d, "--plan", pf, "--diff-datei", dfile])
+            rc = U.main(["--overlay", self.d, "--plan", pf, "--diff-file", dfile])
         self.assertEqual(rc, 1)
         self.assertIn("+++ b/hosts/sw1.rsc", out.getvalue())
-        self.assertIn("mit --schreiben", out.getvalue())
+        self.assertIn("mit --write", out.getvalue())
         with open(os.path.join(self.d, "hosts", "sw1.rsc")) as f:
             self.assertEqual(f.read(), SW1)
         with contextlib.redirect_stdout(io.StringIO()):
-            U.main(["--overlay", self.d, "--plan", pf, "--schreiben"])
+            U.main(["--overlay", self.d, "--plan", pf, "--write"])
             rc = U.main(["--overlay", self.d, "--plan", pf])
         self.assertEqual(rc, 0)  # zweiter Lauf: nichts mehr (VLAN-Vorschlag steht schon drin)
 

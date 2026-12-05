@@ -132,16 +132,24 @@ const cfmRadios = (() => {
     }
     return { text: out, changes, pretty };
   }
+  // Zeile "Vorschlag <plan> Kosten <n> …" in der Sprache des Builds (SCN015, DG1.7.2): Wörter aus dem Text der Meldung
+  const PROP = (() => {
+    const t = {%SCN015 md='\u0001' r='\u0002' s='\u0003'%};
+    const esc = (x) => x.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const word = t.split('\u0001')[0];
+    const cost = t.split('\u0001')[1].split('\u0002')[0];
+    return { line: new RegExp('^' + esc(word) + '\\s+(\\S+)\\s+' + esc(cost) + '\\s+(\\S+)'), start: new RegExp('^' + esc(word)) };
+  })();
   // Vorschläge aus der Ausgabe: [{name, kosten, line}]
   function proposals(out) {
     const res = [];
     const ls = String(out).split('\n');
     ls.forEach((l, i) => {
-      const m = /^Vorschlag\s+(\S+)\s+Kosten\s+(\S+)/.exec(l);
+      const m = PROP.line.exec(l);
       if (!m) return;
       for (let j = i + 1; j < Math.min(ls.length, i + 4); j++) {
         if (/^\s*wifi\.rsc: "radios"=/.test(ls[j])) { res.push({ name: m[1], kosten: m[2], line: ls[j].trim() }); break; }
-        if (/^Vorschlag/.test(ls[j])) break;
+        if (PROP.start.test(ls[j])) break;
       }
     });
     return res;

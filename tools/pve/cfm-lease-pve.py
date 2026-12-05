@@ -178,9 +178,9 @@ def sweep_gone(c, probe=False):
             continue
         good, lines = remote(c, args)
         for l in lines:
-            if l.startswith(("LEASE", "RELEASE", "ERGEBNIS", "Warnung", "Hinweis")):
+            if l.startswith(SHOW):
                 print("%s: %s" % (vmid, l))
-        gibts_nicht = any("gibt es nicht" in l for l in lines)
+        gibts_nicht = any(re.search(GONE, l) for l in lines)
         if good or gibts_nicht:
             os.remove(sf)
         else:
@@ -216,6 +216,12 @@ def plan_guest(c, kind, vmid, cfg):
     return a, ""
 
 
+# Zeilen des Managers (mgr-lease.rsc): Schlüsselwörter englisch seit cfm 0.9.0, davor deutsch (ERGEBNIS …)
+SHOW = ("LEASE", "RELEASE", "RESULT", "ERGEBNIS", "Warning", "Warnung", "Note", "Hinweis")
+# Lease am Manager schon weg (LEA024 de/en, vor 0.9.0 ohne ID)
+GONE = r"(cfm-LEA024 )?(Lease \S+ gibt es nicht|lease \S+ does not exist)"
+
+
 def state_file(c, vmid):
     return os.path.join(c["STATE"], "%s.done" % vmid)
 
@@ -229,7 +235,7 @@ def remote(c, args):
            "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=%s" % c["KNOWN_HOSTS"], c["MANAGER"], cmd]
     rc, so, se = run(ssh)
     lines = [l.rstrip("\r") for l in (so + se).splitlines() if l.strip()]
-    ok = any(l.startswith("ERGEBNIS ok") for l in lines)
+    ok = any(l.startswith(("RESULT ok", "ERGEBNIS ok")) for l in lines)
     return ok, lines
 
 
@@ -246,7 +252,7 @@ def do_guest(c, kind, vmid, cfg, probe=False, force=False):
         return True
     ok, lines = remote(c, args)
     for l in lines:
-        if l.startswith(("LEASE", "RELEASE", "CNAME", "ERGEBNIS", "Warnung", "Hinweis")):
+        if l.startswith(SHOW + ("CNAME",)):
             print("%s: %s" % (vmid, l))
     if ok:
         os.makedirs(c["STATE"], exist_ok=True)

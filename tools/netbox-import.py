@@ -8,25 +8,25 @@ gepflegt und mit netbox-abgleich.py verglichen.
 
 Vorhandenes wird nie geändert oder gelöscht, nur leere Felder werden gefüllt (Seriennummer, cfm_role,
 cfm_port_default, cfm_port, 802.1Q-Modus, LAG, DNS-Name, Zuordnung einer Adresse, primary IPv4). Ein zweiter Lauf
-legt nichts mehr an. Ohne --schreiben zeigt das Tool nur, was es täte (NetBox wird dabei nur gelesen).
+legt nichts mehr an. Ohne --write zeigt das Tool nur, was es täte (NetBox wird dabei nur gelesen).
 
 Aufruf (aus dem Wurzelverzeichnis des Repos):
   tools/netbox-import.py --site <slug> --manager admin@192.168.10.2 --netbox https://netbox.example --token-file <f>
-  tools/netbox-import.py … --schreiben                 # wirklich anlegen (Token mit Schreibrecht)
-  tools/netbox-import.py --site <slug> --state <verz> --plan-speichern plan.json   # ohne NetBox: nur der Plan
-Optionen wie netbox-abgleich.py: --state, --manager, --port, --base, --ver, --vlan-group, --ca, --unsicher.
+  tools/netbox-import.py … --write                 # wirklich anlegen (Token mit Schreibrecht)
+  tools/netbox-import.py --site <slug> --state <verz> --save-plan plan.json   # ohne NetBox: nur der Plan
+Optionen wie netbox-abgleich.py: --state, --manager, --port, --base, --ver, --vlan-group, --ca, --insecure.
 Regelmäßiges Update (TODO 55, DT2.4):
-  tools/netbox-import.py --site <slug> --manager … --netbox … --token-file <f> --ist
+  tools/netbox-import.py --site <slug> --manager … --netbox … --token-file <f> --live
       pflegt nur Ist-Felder (Custom Fields cfm_ist_ros, cfm_ist_seen am Gerät, cfm_ist_nachbar am Interface; leere
       Seriennummer), zeigt neue Objekte (wie der Probelauf) und die Abweichungen des Plans (wie netbox-abgleich.py);
       Plan-Felder bleiben, wie sie sind. Für einen Timer oder ein geplantes Custom Script.
-  … --ist --plan-uebernehmen    legt die neuen Objekte zusätzlich an und füllt leere Plan-Felder (wie --schreiben);
+  … --live --adopt-plan    legt die neuen Objekte zusätzlich an und füllt leere Plan-Felder (wie --write);
       abweichende Plan-Werte bleiben stehen und erscheinen im Bericht.
-  … --ueberschreiben            (mit --schreiben oder --ist --plan-uebernehmen, sonst nur gezeigt) ersetzt auch
+  … --overwrite            (mit --write oder --live --adopt-plan, sonst nur gezeigt) ersetzt auch
       abweichende Plan-Werte durch die aus cfm: cfm_role, cfm_port_default, cfm_port, 802.1Q-Modus samt VLANs, LAG,
       DNS-Name, Rolle und Interface einer Adresse, primary IPv4 (Zeilen mit "≠ … alt -> neu"). Seriennummer nie.
-  --lesend/--key/--known-hosts wie netbox-abgleich.py (User cfm-netbox).
-Exit-Code: 0 = gelaufen, 1 = (--ist) Abweichungen im Plan, 2 = Fehler.
+  --read-only/--key/--known-hosts wie netbox-abgleich.py (User cfm-netbox).
+Exit-Code: 0 = gelaufen, 1 = (--live) Abweichungen im Plan, 2 = Fehler.
 """
 import datetime
 import argparse
@@ -49,7 +49,7 @@ _s = ab._s
 
 CF = [("cfm_role", "cfm-Rollen", "dcim.device"), ("cfm_port_default", "cfm-Portprofil (Standard)", "dcim.device"),
       ("cfm_port", "cfm-Portprofil", "dcim.interface")]
-# Ist-Felder (--ist): nur von cfm geschrieben, nie Plan
+# Ist-Felder (--live): nur von cfm geschrieben, nie Plan
 IST_CF = [("cfm_ist_ros", "cfm Ist: RouterOS", "dcim.device"), ("cfm_ist_seen", "cfm Ist: zuletzt gemeldet", "dcim.device"),
           ("cfm_ist_nachbar", "cfm Ist: Nachbar (LLDP/MNDP)", "dcim.interface")]
 ROLLEN = [("router", "Router"), ("switch", "Switch"), ("capsman", "Access Point"), ("ap", "Access Point"),
@@ -297,7 +297,7 @@ def _natkey(s):
 def typ_yaml(t):
     """Entwurf einer Datei für die Device-Type-Library (netbox-community/devicetype-library) - von Hand prüfen und
     ergänzen: Port-Geschwindigkeiten (aus dem Namen geschätzt), PoE, wifi, Netzteil, Gewicht, Datenblatt-Link."""
-    L = ["---", "# Entwurf aus cfm (tools/netbox-import.py --typ-yaml), Ports von %s. Vor einem Pull-Request prüfen:" % t["dev"],
+    L = ["---", "# Entwurf aus cfm (tools/netbox-import.py --type-yaml), Ports von %s. Vor einem Pull-Request prüfen:" % t["dev"],
          "# Geschwindigkeit je Port (hier aus dem Namen geschätzt), PoE (poe_mode/poe_type), wifi-Interfaces,",
          "# power-ports aus dem Datenblatt; USB/microSD hat NetBox nicht als Komponente -> nur in comments.",
          "manufacturer: MikroTik", "model: %s" % _yq(t["model"]), "slug: %s" % t["slug"]]
@@ -327,7 +327,7 @@ def _yq(s):
 class Importer:
     def __init__(self, nb, site, schreiben=False, vlan_group=None, out=None, vrf=None, vrf_netze=(), ueber=False):
         self.nb = nb
-        # TODO 55: abweichende Plan-Werte durch die aus cfm ersetzen (nur auf Wunsch, --ueberschreiben)
+        # TODO 55: abweichende Plan-Werte durch die aus cfm ersetzen (nur auf Wunsch, --overwrite)
         self.ueber = ueber
         self.ueberschrieben = 0
         self.site = site
@@ -342,7 +342,7 @@ class Importer:
         self.ergaenzt = 0
         self.fake = 0
         self._typen = None
-        self.neue_typen = []   # für --typ-yaml: [{model, slug, part_number, interfaces: [(name, typ)], dev}]
+        self.neue_typen = []   # für --type-yaml: [{model, slug, part_number, interfaces: [(name, typ)], dev}]
         st = nb.status()
         m = re.match(r"(\d+)\.(\d+)", str(st.get("netbox-version", "")))
         self.ver = (int(m.group(1)), int(m.group(2))) if m else (4, 0)
@@ -375,7 +375,7 @@ class Importer:
         return self.nb.patch(path, obj["id"], data)
 
     def nimm(self, was, feld, alt, neu):
-        """Feld setzen? leer -> ja; abweichend -> nur mit --ueberschreiben (mit Zeile "≠"), gleich -> nein"""
+        """Feld setzen? leer -> ja; abweichend -> nur mit --overwrite (mit Zeile "≠"), gleich -> nein"""
         if alt in (None, "", [], set()):
             return True
         if alt == neu:
@@ -479,7 +479,7 @@ class Importer:
                                               "description": "cfm: Netze, die auch andere Standorte nutzen"},
                                              "VRF %s" % self.vrf)["id"]
         # Prefixe; ein globaler Prefix einer anderen Site = Netz eines anderen Standorts: weder ihn noch seine
-        # Adressen anfassen (sonst landeten die Adressen auf dessen Objekten), Hinweis auf --vrf-netz
+        # Adressen anfassen (sonst landeten die Adressen auf dessen Objekten), Hinweis auf --vrf-net
         self.fremd = []
         for p, vid in sorted(plan["prefixes"].items()):
             o = self.one("ipam/prefixes", prefix=p, **self.vrf_filter(p))
@@ -487,7 +487,7 @@ class Importer:
             if o and os_ is not None and os_ != sid:
                 self.fremd.append(ipaddress.ip_network(p, strict=False))
                 self.log("!", "Prefix %s gehört zu einer anderen Site - Prefix und Adressen übersprungen; nutzen "
-                         "mehrere Standorte das Netz: --vrf <name> --vrf-netz %s (DT2.6)" % (p, p))
+                         "mehrere Standorte das Netz: --vrf <name> --vrf-net %s (DT2.6)" % (p, p))
                 continue
             if o:
                 if vid is not None and vid in vl and not o.get("vlan"):
@@ -714,35 +714,36 @@ def ueb(imp, schreibt):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Start-Import cfm -> NetBox (TODO 55 Baustein 2), mit --ist regelmäßig")
+    argv = ab.old_options(argv)
+    ap = argparse.ArgumentParser(description="Start-Import cfm -> NetBox (TODO 55 Baustein 2), mit --live regelmäßig")
     ap.add_argument("--site", required=True, help="Slug der NetBox-Site (wird angelegt, wenn sie fehlt)")
     ap.add_argument("--netbox", help="URL der NetBox (ohne: nur den Plan bauen)")
     ap.add_argument("--token-file")
     ap.add_argument("--ca")
-    ap.add_argument("--unsicher", action="store_true")
+    ap.add_argument("--insecure", dest="unsicher", action="store_true")
     ap.add_argument("--vlan-group")
-    ap.add_argument("--vrf", help="VRF für Netze, die auch andere Standorte nutzen (DT2.6), mit --vrf-netz")
-    ap.add_argument("--vrf-netz", action="append", default=[], metavar="CIDR",
+    ap.add_argument("--vrf", help="VRF für Netze, die auch andere Standorte nutzen (DT2.6), mit --vrf-net")
+    ap.add_argument("--vrf-net", dest="vrf_netz", action="append", default=[], metavar="CIDR",
                     help="Netz in die VRF legen (mehrfach), z.B. 192.168.88.0/24")
-    ap.add_argument("--schreiben", action="store_true", help="wirklich anlegen (sonst Probelauf)")
-    ap.add_argument("--typ-yaml", metavar="VERZ", help="für neu angelegte Gerätetypen je einen Entwurf im Format der "
+    ap.add_argument("--write", dest="schreiben", action="store_true", help="wirklich anlegen (sonst Probelauf)")
+    ap.add_argument("--type-yaml", dest="typ_yaml", metavar="VERZ", help="für neu angelegte Gerätetypen je einen Entwurf im Format der "
                     "Device-Type-Library schreiben (auch im Probelauf)")
-    ap.add_argument("--plan-speichern")
+    ap.add_argument("--save-plan", dest="plan_speichern", metavar="DATEI")
     ap.add_argument("--state")
     ap.add_argument("--manager")
     ap.add_argument("--port", type=int, default=22)
     ap.add_argument("--base", default="cfm")
     ap.add_argument("--ver", type=int)
-    ap.add_argument("--ist", action="store_true", help="regelmäßig: nur Ist-Felder pflegen, Neues und Abweichungen zeigen")
-    ap.add_argument("--plan-uebernehmen", action="store_true", help="mit --ist: neue Objekte anlegen, leere Plan-Felder füllen")
-    ap.add_argument("--ueberschreiben", action="store_true",
-                    help="auch abweichende Plan-Werte durch die aus cfm ersetzen (mit --schreiben bzw. --ist --plan-uebernehmen)")
-    ap.add_argument("--lesend", action="store_true", help="als User cfm-netbox (nur Lesen, global.rsc netbox)")
+    ap.add_argument("--live", dest="ist", action="store_true", help="regelmäßig: nur Ist-Felder pflegen, Neues und Abweichungen zeigen")
+    ap.add_argument("--adopt-plan", dest="plan_uebernehmen", action="store_true", help="mit --live: neue Objekte anlegen, leere Plan-Felder füllen")
+    ap.add_argument("--overwrite", dest="ueberschreiben", action="store_true",
+                    help="auch abweichende Plan-Werte durch die aus cfm ersetzen (mit --write bzw. --live --adopt-plan)")
+    ap.add_argument("--read-only", dest="lesend", action="store_true", help="als User cfm-netbox (nur Lesen, global.rsc netbox)")
     ap.add_argument("--key", help="SSH-Schlüssel (z.B. für cfm-netbox)")
-    ap.add_argument("--known-hosts", help="known_hosts-Datei für --lesend")
+    ap.add_argument("--known-hosts", help="known_hosts-Datei für --read-only")
     a = ap.parse_args(argv)
     if bool(a.vrf) != bool(a.vrf_netz):
-        ap.error("--vrf und --vrf-netz nur zusammen")
+        ap.error("--vrf und --vrf-net nur zusammen")
     tmp = None
     try:
         if a.state:
@@ -779,18 +780,18 @@ def main(argv=None):
         if not tok:
             ap.error("API-Token fehlt (--token-file oder NETBOX_TOKEN)")
         if a.plan_uebernehmen and not a.ist:
-            ap.error("--plan-uebernehmen nur mit --ist (sonst --schreiben)")
+            ap.error("--adopt-plan nur mit --live (sonst --write)")
         nbc = ab.NetBox(a.netbox, tok, a.ca, a.unsicher)
         if a.ist:
             # 1. neue Objekte (gezeigt bzw. angelegt), 2. Ist-Felder (schreibt immer), 3. Abweichungen des Plans
             imp = Importer(nbc, a.site, a.plan_uebernehmen, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz, ueber=a.ueberschreiben)
             print("NetBox %d.%d, Site %s - neue Objekte und leere Plan-Felder %s" % (
-                imp.ver[0], imp.ver[1], a.site, "(lege an)" if a.plan_uebernehmen else "(nur gezeigt, --plan-uebernehmen legt an)"))
+                imp.ver[0], imp.ver[1], a.site, "(lege an)" if a.plan_uebernehmen else "(nur gezeigt, --adopt-plan legt an)"))
             imp.run(plan)
             print("%d %s, %d %s%s" % (imp.neu, "angelegt" if a.plan_uebernehmen else "neu", imp.ergaenzt,
                                       "ergänzt" if a.plan_uebernehmen else "zu ergänzen", ueb(imp, a.plan_uebernehmen)))
             if not imp.one("dcim/sites", slug=a.site):
-                print("Site %s fehlt in NetBox - erst der Start-Import (--schreiben) oder --plan-uebernehmen" % a.site)
+                print("Site %s fehlt in NetBox - erst der Start-Import (--write) oder --adopt-plan" % a.site)
                 return 0
             ii = Importer(nbc, a.site, True, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz)
             print("Ist-Felder")
@@ -813,7 +814,7 @@ def main(argv=None):
         print("%d %s, %d %s%s" % (imp.neu, "angelegt" if a.schreiben else "anzulegen", imp.ergaenzt,
                                   "ergänzt" if a.schreiben else "zu ergänzen", ueb(imp, a.schreiben)))
         if not a.schreiben and (imp.neu or imp.ergaenzt):
-            print("Mit --schreiben anlegen (Token mit Schreibrecht), danach tools/netbox-abgleich.py.")
+            print("Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-abgleich.py.")
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:600]
         print("FEHLER: NetBox %s %s: %s" % (e.code, e.reason, body), file=sys.stderr)

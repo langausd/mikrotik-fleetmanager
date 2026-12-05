@@ -534,12 +534,12 @@ else
   [ "${mflt:-0}" -gt 0 ] && ok "cm1: MNDP mit Quelle 0.0.0.0 still verworfen (DR2.5)" || bad "cm1: MNDP mit Quelle 0.0.0.0 angekommen (raw $mraw), Drop-Regel zählt nicht (Filter ${mflt:-?})"
 fi
 [ -n "$n0" ] && [ -n "$n1" ] && [ "$n1" -le "$n0" ] && ok "cm1: kein cfm-drop für MNDP mit Quelle 0.0.0.0" || bad "cm1: cfm-drop für 0.0.0.0:5678 im Log ($n0 -> $n1)"
-expect 1 '[/file/get [find where name="cfm/state/netzplan.md"] contents] ~ "graph LR"' "netzplan.md mit Mermaid-Diagramm"
+expect 1 '[/file/get [find where name="cfm/state/topology.md"] contents] ~ "graph LR"' "topology.md mit Mermaid-Diagramm"
 mgr '$cfmLinks accept=yes' | grep -q "$(txr NET001 ks="2")" && ok "Baseline mit 2 Links eingefroren" || bad "Baseline"
 mgr ':global e2eH [/file/get [/file/find name="cfm/work/hosts/sw1.rsc"] contents]; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=($e2eH . ":set (\$cfmHost->\"links\") {\"ether2\"=\"cm1:ether3\"}\n")' >/dev/null
 out=$(mgr '$cfmLinks export=yes')
 echo "$out" | grep -q "$(txr NET033 name=".*sw1" pt="ether2" w="cm1:ether3" got="cm1:ether2.*")" && ok "Hostfile-Angabe links wird geprüft" || { bad "Erwartung nicht geprüft"; echo "$out" | tail -4; }
-expect 1 '[:len [/file/find where name="cfm/state/netzplan.dot"]] = 1 and [/file/get [find where name="cfm/state/netzplan.csv"] contents] ~ "geraet_a;port_a"' "Export: netzplan.dot und netzplan.csv"
+expect 1 '[:len [/file/find where name="cfm/state/topology.dot"]] = 1 and [/file/get [find where name="cfm/state/topology.csv"] contents] ~ "device_a;port_a"' "Export: topology.dot und topology.csv"
 mgr ':global e2eH; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=$e2eH' >/dev/null
 # NetBox-Abgleich (TODO 55): $cfmNetbox schreibt das Soll, der Agent meldet seine Ethernet-Ports, das Tool vergleicht
 # mit einem kleinen Plan (ein Kabel cm1:ether2 - sw1:ether2, keine Ports, keine Adressen)
@@ -630,7 +630,7 @@ out=$(mgr ':global cfmScanBlk; :put ("BL=" . [:tostr [$cfmScanBlk "5500/ax/Ceee/
 echo "$out" | grep -q "BL=5490;5570|5650;5690|5170;5190" && ok "Block eines Kanals mit Zusatz /D bzw. /I (5500/ax/Ceee/D -> 5490-5570, TODO 95)" || { bad "cfmScanBlk mit /D"; echo "$out"; }
 mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"5\",\"t\":\"e2e\",\"own\":{\"m00:00:00:00:0A:01\":\"apA\",\"m00:00:00:00:0B:01\":\"apB\",\"m00:00:00:00:0C:01\":\"apC\"},\"pw\":{\"apA\":{\"ch\":\"5180/ax/Ceee\",\"f\":5180,\"tx\":20},\"apB\":{\"ch\":\"5200/ax/eCee\",\"f\":5200,\"tx\":20},\"apC\":{\"ch\":\"5500/ax/Ceee\",\"f\":5500}},\"aps\":{\"apA\":[[\"m00:00:00:00:0B:01\",\"E\",5200,-50],[\"m00:00:00:00:0C:01\",\"E\",5500,-50]],\"apB\":[[\"m00:00:00:00:0A:01\",\"E\",5180,-50],[\"m00:00:00:00:0C:01\",\"E\",5500,-50]],\"apC\":[[\"m00:00:00:00:0A:01\",\"E\",5180,-50],[\"m00:00:00:00:0B:01\",\"E\",5200,-50],[\"m00:00:00:00:00:99\",\"Nachbar\",5180,-60,5170,5250]]}}")' | grep -i "error"
 out=$(mgr '$cfmWifiScan data=yes')
-l=$(echo "$out" | grep "^$(txr "SCN015|SCN045" md="breit.*" cs="breit.*")")
+l=$(echo "$out" | grep "^$(txr "SCN015|SCN045" md="wide.*" cs="wide.*")")
 echo "$out" | grep -q "^$(txr 'SCN013|SCN044' r=200 cur=200 cs=' *apA=5180/80 apB=5200/80 apC=5500/80.*' s=' *apA=5180/80 apB=5200/80 apC=5500/80.*')" && ok "WLAN-Scan 5 GHz: aktueller Stand mit Breite und Kosten" || { bad "WLAN-Scan 5 GHz Aktuell"; echo "$out" | tail -9; }
 # Kanal vor dem Scan (pre=, TODO 95) geht vor monitor-Werte der Messung; apC mit Zusatz /D bleibt 80 MHz breit
 o95=$(mgr ':global cfmJson; :global cfmScanPlan; :global cfmInvLoad; :local sc [$cfmJson "cfm/state/wifiscan.json"]; $cfmScanPlan sc=$sc nb=({}) aps=({"apA";"apB";"apC"}) bd="5" inv=[$cfmInvLoad] pre=({"apA-5g"="5240/ax/eeeC/D";"apC-5g"="5500/ax/Ceee/D"})')
@@ -639,13 +639,13 @@ echo "$o95" | grep -q "^$(txr SCN014 cs=" .*apA=5240/80 apB=5200/80 apC=5500/80.
 echo "$l" | grep -q "$KOSTEN 40 " && echo "$l" | grep -q "apC=55[0-6]0/80" && echo "$l" | grep -Eq "apA=5[123][0-9]0/80" && echo "$l" | grep -Eq "apB=5[123][0-9]0/80" && ok "WLAN-Scan 5 GHz breit: apC 80 MHz auf 100-112, apA/apB je 80 MHz auf 36-48 bzw. 52-64" || { bad "WLAN-Scan 5 GHz breit"; echo "$out" | tail -9; }
 ba=$(echo "$l" | grep -o "apA=5[0-9]*" | cut -d= -f2); bb=$(echo "$l" | grep -o "apB=5[0-9]*" | cut -d= -f2)
 [ -n "$ba" ] && [ -n "$bb" ] && [ $(( (ba - 5180) / 80 )) != $(( (bb - 5180) / 80 )) ] && ok "WLAN-Scan 5 GHz breit: apA und apB in getrennten 80-MHz-Blöcken" || bad "apA/apB überlappen ($ba/$bb)"
-echo "$out" | grep -q "^$(txr "SCN015|SCN045" md="robust " r="20" cs="robust " bc="20")" && echo "$out" | grep -A2 "^$VORSCHLAG breit" | grep -Eq 'wifi.rsc: "radios"=\{"apA"=\{"5"="5[123][0-9]0/(40|80)"\};"apB"' && ok "WLAN-Scan 5 GHz: Plan robust und Zeile radios mit Breite" || { bad "WLAN-Scan 5 GHz robust/radios"; echo "$out" | tail -9; }
+echo "$out" | grep -q "^$(txr "SCN015|SCN045" md="robust " r="20" cs="robust " bc="20")" && echo "$out" | grep -A2 "^$VORSCHLAG wide" | grep -Eq 'wifi.rsc: "radios"=\{"apA"=\{"5"="5[123][0-9]0/(40|80)"\};"apB"' && ok "WLAN-Scan 5 GHz: Plan robust und Zeile radios mit Breite" || { bad "WLAN-Scan 5 GHz robust/radios"; echo "$out" | tail -9; }
 # Liste je AP ersetzt den Pool (5640 Wetterradar fällt bei dfs 1min-cac weg, 5660/80 reicht über 5725),
 # Band aus, Pins anderer Bänder bleiben in der Zeile; all=yes nimmt alle EU-Kanäle dazu
 mgr ':global e2eW [/file/get [/file/find name="cfm/work/wifi.rsc"] contents]; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eW . ":set (\$cfmWifi->\"radios\") {\"apB\"={\"5\"=\"5640,5660,5680\";\"2\"=\"2437\"};\"apX\"={\"5\"=\"off\"}}\n")' >/dev/null
 out=$(mgr '$cfmWifiScan data=yes')
-echo "$out" | grep -q "^$(txr SCN010 ns=" apA 36 apB 4 apC 36")" && echo "$out" | grep -q "^$(txr "SCN015|SCN045" md="breit  " r="60" s=" apA=5[12][0-9]0/80 apB=56[68]0/40 apC=55[0-6]0/80.*" cs="breit  " bc="60")" && ok "WLAN-Scan 5 GHz: Liste je AP, kein Block über 5725 MHz, kein Wetterradar" || { bad "WLAN-Scan 5 GHz Liste je AP"; echo "$out" | tail -9; }
-echo "$out" | grep -q "^$(txr SCN014 cs=" apA=5180/80 $(txr SCN012 cs=apB=5200/80) apC=5500/80")" && echo "$out" | grep -A2 "^$(txr 'SCN015|SCN045' md='breit.*' cs='breit.*')" | grep -q '"apB"={"2"="2437";"5"="56[68]0/40"};"apC"={"5"="55[0-6]0/80"};"apX"={"5"="off"}}' && ok "WLAN-Scan 5 GHz: aktueller Kanal außerhalb der Liste, Zeile radios behält 2,4-GHz-Pin und Band aus" || { bad "Aktuell/Zeile radios"; echo "$out" | grep "wifi.rsc\|Aktuell"; }
+echo "$out" | grep -q "^$(txr SCN010 ns=" apA 36 apB 4 apC 36")" && echo "$out" | grep -q "^$(txr "SCN015|SCN045" md="wide   " r="60" s=" apA=5[12][0-9]0/80 apB=56[68]0/40 apC=55[0-6]0/80.*" cs="wide   " bc="60")" && ok "WLAN-Scan 5 GHz: Liste je AP, kein Block über 5725 MHz, kein Wetterradar" || { bad "WLAN-Scan 5 GHz Liste je AP"; echo "$out" | tail -9; }
+echo "$out" | grep -q "^$(txr SCN014 cs=" apA=5180/80 $(txr SCN012 cs=apB=5200/80) apC=5500/80")" && echo "$out" | grep -A2 "^$(txr 'SCN015|SCN045' md='wide.*' cs='wide.*')" | grep -q '"apB"={"2"="2437";"5"="56[68]0/40"};"apC"={"5"="55[0-6]0/80"};"apX"={"5"="off"}}' && ok "WLAN-Scan 5 GHz: aktueller Kanal außerhalb der Liste, Zeile radios behält 2,4-GHz-Pin und Band aus" || { bad "Aktuell/Zeile radios"; echo "$out" | grep "wifi.rsc\|Aktuell"; }
 mgr '$cfmWifiScan data=yes all=yes' | grep -q "^$(txr SCN010 ns=" apA 42 apB 4 apC 42")" && ok "WLAN-Scan 5 GHz all=yes: alle EU-Kanäle" || bad "WLAN-Scan all=yes"
 # dfs je AP (TODO 92): apB darf Wetterradar -> 5640 mit 20, 40 und 80 MHz kommen dazu (4 -> 7), Zeile nennt die Abweichung
 mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eW . ":set (\$cfmWifi->\"radios\") {\"apB\"={\"5\"=\"5640,5660,5680\"}}\n:set (\$cfmWifi->\"dfs\") {\"apB\"=\"10min-cac\"}\n")' >/dev/null
@@ -656,7 +656,7 @@ mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=$e2e
 mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eW . ":set (\$cfmWifi->\"channels\"->\"5\"->\"freq\") \"5180,5200,5220,5240,5500,5520,5540,5560\"\n")' >/dev/null
 mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"5\",\"t\":\"e2e\",\"own\":{\"m00:00:00:00:0A:01\":\"apA\",\"m00:00:00:00:0B:01\":\"apB\",\"m00:00:00:00:0C:01\":\"apC\"},\"pw\":{\"apA\":{\"f\":5180,\"tx\":20},\"apB\":{\"f\":5180,\"tx\":20},\"apC\":{\"f\":5180,\"tx\":20}},\"aps\":{\"apA\":[[\"m00:00:00:00:0B:01\",\"E\",5200,-88],[\"m00:00:00:00:0C:01\",\"E\",5500,-88]],\"apB\":[[\"m00:00:00:00:0A:01\",\"E\",5180,-88],[\"m00:00:00:00:0C:01\",\"E\",5500,-88]],\"apC\":[[\"m00:00:00:00:0A:01\",\"E\",5180,-88],[\"m00:00:00:00:0B:01\",\"E\",5200,-88]]}}")' | grep -i "error"
 out=$(mgr '$cfmWifiScan data=yes')
-echo "$out" | grep -q "^$(txr "SCN015|SCN045" md="breit  " r="48" cs="breit  " bc="48")" && echo "$out" | grep -q "$(txr SCN017 fo="0" ind="28" dm="20")" && echo "$out" | grep -q "^$(txr "SCN015|SCN045" md="robust " r="0" cs="robust " bc="0")" && ok "WLAN-Scan 5 GHz: breit mit, robust ohne Überlappung eigener APs" || { bad "breit/robust"; echo "$out" | tail -7; }
+echo "$out" | grep -q "^$(txr "SCN015|SCN045" md="wide   " r="48" cs="wide   " bc="48")" && echo "$out" | grep -q "$(txr SCN017 fo="0" ind="28" dm="20")" && echo "$out" | grep -q "^$(txr "SCN015|SCN045" md="robust " r="0" cs="robust " bc="0")" && ok "WLAN-Scan 5 GHz: breit mit, robust ohne Überlappung eigener APs" || { bad "breit/robust"; echo "$out" | tail -7; }
 mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=$e2eW' >/dev/null
 # Leistung als EIRP (TODO 96): tx am Anschluss + Antennengewinn g. apA 17+6 = 23 = Grenze -> Reserve bis 30 nur
 # angenommen (1 je dB: 7 < DFS 20, apA bleibt auf 36-48); apB 15+0 und apC 17 ohne g bleiben Grenze des Radios. Ohne
@@ -664,11 +664,11 @@ mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=$e2e
 mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"5\",\"t\":\"e2e\",\"own\":{},\"pw\":{\"apA\":{\"ch\":\"5180/ax/Ceee\",\"f\":5180,\"tx\":17,\"g\":6},\"apB\":{\"ch\":\"5180/ax/Ceee\",\"f\":5180,\"tx\":15,\"g\":0},\"apC\":{\"ch\":\"5180/ax/Ceee\",\"f\":5180,\"tx\":17}},\"aps\":{\"apA\":[],\"apB\":[],\"apC\":[]}}")' | grep -i "error"
 out=$(mgr '$cfmWifiScan data=yes')
 echo "$out" | grep -q "^  $(txr SCN006 pl0="apA 5180: 17+6=23 dBm$(txr SCN051 x=23)")\$" && echo "$out" | grep -q "^  $(txr SCN005 pl0="apB 5180: 15+0=15 dBm$(txr SCN051 x=23)" cap=15)\$" && echo "$out" | grep -q "^  $(txr SCN005 pl0="$(txr SCN004 pl0='apC 5180: 17')$(txr SCN051 x=23)" cap=17)\$" && ok "WLAN-Scan 5 GHz: Leistung vor dem Scan als EIRP mit Antennengewinn (TODO 96)" || { bad "Leistung EIRP"; echo "$out" | grep -A4 "^Leistung"; }
-echo "$out" | grep -Eq "^$(txe "SCN015|SCN045" md="breit  " r="7" s=" apA=5[12][0-9]0/80 apB=5[12][0-9]0/80 apC=5[12][0-9]0/80.*" cs="breit  " bc="7")" && ok "WLAN-Scan 5 GHz: ohne Netze ein Vorschlag, angenommene Reserve (7 dB) wiegt den DFS-Malus nicht auf" || { bad "Vorschlag freies Spektrum/EIRP"; echo "$out" | tail -7; }
+echo "$out" | grep -Eq "^$(txe "SCN015|SCN045" md="wide   " r="7" s=" apA=5[12][0-9]0/80 apB=5[12][0-9]0/80 apC=5[12][0-9]0/80.*" cs="wide   " bc="7")" && ok "WLAN-Scan 5 GHz: ohne Netze ein Vorschlag, angenommene Reserve (7 dB) wiegt den DFS-Malus nicht auf" || { bad "Vorschlag freies Spektrum/EIRP"; echo "$out" | tail -7; }
 # Suche (TODO 96): fünf APs wie an einem Standort am 19.11. (K = 4 je AP) - Vorschlag nie schlechter als der laufende Plan
 mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"5\",\"t\":\"e2e\",\"own\":{\"m00:00:00:00:0A:01\":\"apA\",\"m00:00:00:00:0B:01\":\"apB\",\"m00:00:00:00:0C:01\":\"apC\",\"m00:00:00:00:0D:01\":\"apD\",\"m00:00:00:00:0E:01\":\"apE\"},\"pw\":{\"apA\":{\"ch\":\"5500/ax/Ceee/D\",\"f\":5500,\"tx\":24,\"g\":6},\"apB\":{\"ch\":\"5180/ax/Ceee\",\"f\":5180,\"tx\":15,\"g\":8},\"apC\":{\"ch\":\"5180/ax/Ceee\",\"f\":5180,\"tx\":15,\"g\":8},\"apD\":{\"ch\":\"5180/ax/Ceee\",\"f\":5180,\"tx\":17,\"g\":6},\"apE\":{\"ch\":\"5500/ax/Ceee/D\",\"f\":5500,\"tx\":24,\"g\":6}},\"aps\":{\"apA\":[[\"m00:00:00:00:0C:01\",\"E\",5180,-53],[\"mAA:00:00:00:00:01\",\"X\",5220,-76]],\"apB\":[],\"apC\":[[\"m00:00:00:00:0A:01\",\"E\",5500,-53],[\"m00:00:00:00:0E:01\",\"E\",5500,-74],[\"mAA:00:00:00:00:02\",\"X\",5220,-78],[\"mAA:00:00:00:00:03\",\"Y\",5220,-78]],\"apD\":[],\"apE\":[[\"m00:00:00:00:0C:01\",\"E\",5180,-74],[\"m00:00:00:00:0B:01\",\"E\",5180,-93],[\"mAA:00:00:00:00:04\",\"Z\",5500,-83]]}}")' | grep -i "error"
 out=$(mgr '$cfmWifiScan data=yes')
-ka=$(echo "$out" | grep "^$(txr "SCN013|SCN014|SCN044")" | grep -o "$KOSTEN [0-9]*" | tr -dc 0-9); kb=$(echo "$out" | grep "^$(txr "SCN015|SCN045" md="breit.*" cs="breit.*")" | grep -o "$KOSTEN [0-9]*" | tr -dc 0-9)
+ka=$(echo "$out" | grep "^$(txr "SCN013|SCN014|SCN044")" | grep -o "$KOSTEN [0-9]*" | tr -dc 0-9); kb=$(echo "$out" | grep "^$(txr "SCN015|SCN045" md="wide.*" cs="wide.*")" | grep -o "$KOSTEN [0-9]*" | tr -dc 0-9)
 [ -n "$ka" ] && [ -n "$kb" ] && [ "$kb" -le "$ka" ] && ok "WLAN-Scan 5 GHz: fünf APs, breit ($kb) nicht schlechter als der laufende Plan ($ka)" || { bad "Suche schlechter als Aktuell ($kb > $ka)"; echo "$out" | tail -8; }
 echo "$out" | grep -A1 "^$(txr 'SCN015|SCN045' md='robust.*' cs='robust.*')" | grep -q "$(txr SCN017 fo="[0-9]*" ind="0")" && ! echo "$out" | grep "^$(txr "SCN015|SCN045" md="robust.*" cs="robust.*")" | grep -q "$(txr SCN016)" && ok "WLAN-Scan 5 GHz robust: fünf APs ohne Überlappung eigener APs" || { bad "robust fünf APs"; echo "$out" | grep -A1 "^$(txr 'SCN015|SCN045' md='robust.*' cs='robust.*')"; }
 nd=$(echo "$out" | grep "^$(txr 'SCN015|SCN045')" | grep -o "=55[0-9]0/" | wc -l); [ "$nd" -le 6 ] && ok "WLAN-Scan 5 GHz: nicht alle APs auf DFS ($nd von 10 Pins in breit/robust)" || { bad "zu viel DFS ($nd)"; echo "$out" | grep "^$(txr 'SCN015|SCN045')"; }
@@ -688,10 +688,10 @@ mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"6\",\"t
 mgr '$cfmWifiScan data=yes' | grep -q "$(txr SCN002 bd='6')" && ok "WLAN-Scan 6 GHz ohne channels 6: kein Vorschlag" || bad "WLAN-Scan 6 GHz ohne channels"
 mgr ':global e2eW [/file/get [/file/find name="cfm/work/wifi.rsc"] contents]; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eW . ":set (\$cfmWifi->\"channels\"->\"6\") {\"band\"=\"6ghz-ax\";\"freq\"=\"5975,6055,6135\";\"width\"=\"20/40/80/160mhz\";\"sec\"=\"wpa3-psk\";\"pmf\"=\"required\"}\n")' >/dev/null
 out=$(mgr '$cfmWifiScan data=yes')
-echo "$out" | grep -q "^$(txr 'SCN015|SCN045' md='breit  ' cs='breit  ' r=0 bc=0 s=' *apA=6135/160 apB=\(5975\|6055\)/160.*')" && ok "WLAN-Scan 6 GHz: zwei 160-MHz-Blöcke, apB meidet das fremde Netz" || { bad "WLAN-Scan 6 GHz"; echo "$out" | tail -6; }
+echo "$out" | grep -q "^$(txr 'SCN015|SCN045' md='wide   ' cs='wide   ' r=0 bc=0 s=' *apA=6135/160 apB=\(5975\|6055\)/160.*')" && ok "WLAN-Scan 6 GHz: zwei 160-MHz-Blöcke, apB meidet das fremde Netz" || { bad "WLAN-Scan 6 GHz"; echo "$out" | tail -6; }
 # 6 GHz ohne gemessene Netze (TODO 96, Hardware 19.11.: zwei APs hörten nichts): Vorschlag mit voller Breite
 mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"6\",\"t\":\"e2e\",\"own\":{},\"aps\":{\"apA\":[],\"apB\":[]}}")' | grep -i "error"
-mgr '$cfmWifiScan data=yes' | grep -Eq "^$(txe "SCN015|SCN045" md="breit  " r="0" s=" apA=[0-9]+/160 apB=[0-9]+/160.*" cs="breit  " bc="0")" && ok "WLAN-Scan 6 GHz: freies Spektrum, Vorschlag mit 160 MHz" || { bad "WLAN-Scan 6 GHz leer"; mgr '$cfmWifiScan data=yes' | tail -4; }
+mgr '$cfmWifiScan data=yes' | grep -Eq "^$(txe "SCN015|SCN045" md="wide   " r="0" s=" apA=[0-9]+/160 apB=[0-9]+/160.*" cs="wide   " bc="0")" && ok "WLAN-Scan 6 GHz: freies Spektrum, Vorschlag mit 160 MHz" || { bad "WLAN-Scan 6 GHz leer"; mgr '$cfmWifiScan data=yes' | tail -4; }
 mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=$e2eW' >/dev/null
 mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"2\",\"t\":\"e2e\",\"own\":{},\"aps\":{\"apA\":[],\"apB\":[]}}")' | grep -i "error" 
 mgr '$cfmWifiScan data=yes' | grep -q "$(txr SCN023)" && ok "WLAN-Scan data=yes ohne Netze: kein Vorschlag" || bad "WLAN-Scan data=yes ohne Netze"
@@ -999,7 +999,7 @@ expect 3 '![/ip/service/get [find name=api] disabled] and [/user/get [find name=
 # Flottenzustand (TODO 99): HA liest das Skript cfm-fleet per API von beiden Managern (API-Weiterleitung des Labors)
 printf '{"user":"hatest","password":"Api-Lab-2026"}' > "$LAB/fleet-ha.json"
 out=$(python3 "$ROOT/tools/home-assistant/cfm_fleet.py" --config "$LAB/fleet-ha.json" "127.0.0.1:$((LABPORT+18)),127.0.0.1:$((LABPORT+38))" 2>&1)
-echo "$out" | python3 -c 'import json,sys; j=json.load(sys.stdin); g=j["geraete"]; assert j["manager"]=="cm1" and set(g)>={"cm1","sw1","cm2"} and g["sw1"]["apply"]=="ok" and isinstance(g["sw1"]["ist"],int) and g["sw1"]["stumm"] is False and j["stand"], j' 2>/dev/null && ok "cfm_fleet.py: Skript cfm-fleet über die API der Manager (cm1, sw1, cm2)" || { bad "cfm_fleet.py"; echo "$out" | tail -3; }
+echo "$out" | python3 -c 'import json,sys; j=json.load(sys.stdin); g=j["devices"]; assert j["manager"]=="cm1" and set(g)>={"cm1","sw1","cm2"} and g["sw1"]["apply"]=="ok" and isinstance(g["sw1"]["live"],int) and isinstance(g["sw1"]["intended"],int) and g["sw1"]["silent"] is False and j["updated"], j' 2>/dev/null && ok "cfm_fleet.py: Skript cfm-fleet über die API der Manager (cm1, sw1, cm2)" || { bad "cfm_fleet.py"; echo "$out" | tail -3; }
 # Fallback-Anzeige (TODO 40d): Status-Feld wfb passt zum CAP-Zustand (CHR ohne Radios: verbunden oder nicht)
 conn=$(r 3 ':put [:len [:tostr [/interface/wifi/cap/get current-caps-man-identity]]]' | tail -1 | tr -dc 0-9)
 t0=$(stat cm2 t); mgr '$cfmPush host=cm2 force=yes' >/dev/null
@@ -1192,17 +1192,23 @@ agentwait 1 "$rv" cm1 || true
 expect 2 '[/ip/service/get [find name=api] disabled] and [:len [/user/find where name=hatest]] = 0 and [:len [/ip/firewall/filter/find where comment~"^cfm:capi"]] = 0 and [:len [/system/script/find where name~"^cfm-port-"]] = 0' "sw1: ohne portSwitch und capsmanApi API, User, Freigabe und Skripte weg"
 r 2 '/interface/eoip/remove [find name=dock]' >/dev/null
 # Umlaute oben als Bytes (\C3\BC): die Konsole verwirft Mehrbyte-Zeichen aus der ssh-Befehlszeile
-# Zustände von sw1 im gesammelten Status vortäuschen: stumm, Apply-Fehler, WLAN lokal, Update fehlgeschlagen
+# Zustände von sw1 im gesammelten Status vortäuschen: silent (kein Status), Apply-Fehler, WLAN lokal, Update fehlgeschlagen
 setst() { mgr ':global cfmJson; :global cfmWrite; :global cfmRead; :global cfmNow; :global e2eS; :if ([:typeof $e2eS] != "str") do={ :set e2eS [$cfmRead "cfm/state/sw1/status.dat"] }; :local s [$cfmJson "cfm/state/sw1/status.dat"]; :set ($s->"seen") ([$cfmNow] - 3600); :set ($s->"res") "failed e2e"; :set ($s->"wfb") 1; :set ($s->"upg") "'"$(tx APL057 tv=7.0.0)"'"; $cfmWrite "cfm/state/sw1/status.dat" [:serialize to=json $s]; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])'; }
 rest() { mgr ':global cfmWrite; :global e2eS; $cfmWrite "cfm/state/sw1/status.dat" $e2eS; :set e2eS; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])'; }
 # Zählungen nur für sw1: ros meldet seit TODO 64 auch "on" (host leer)
 ON='"host": "sw1", "ev": "[a-z]*", "state": "on"'; OFF='"host": "sw1", "ev": "[a-z]*", "state": "off"'
 setst >/dev/null
-nwait "$ON" 4 && for e in stumm apply wlan update; do grep -q "\"host\": \"sw1\", \"ev\": \"$e\", \"state\": \"on\"" "$NL" || bad "keine Meldung $e"; done && ok "vier Meldungen beim Eintreten (stumm, apply, wlan, update)" || { bad "Meldungen beim Eintreten: $(grep -c "$ON" "$NL")"; grep "$ON" "$NL" | cut -c1-160; }
-grep '"ev": "apply", "state": "on"' "$NL" | grep -q '"level": "error"' && grep '"ev": "stumm", "state": "on"' "$NL" | grep -q '"level": "error"' && grep '"ev": "wlan", "state": "on"' "$NL" | grep -q '"level": "warning"' && grep '"ev": "update", "state": "on"' "$NL" | grep -q '"level": "action"' && ok "level: apply/stumm error, wlan warning, update action" || bad "level beim Eintreten: $(grep '"state": "on"' "$NL" | grep -o '"ev": "[a-z]*".*"level": "[a-z]*"' | sed 's/"state.*"level"/ level/' | tr '\n' ' ')"
-grep '"ev": "apply", "state": "on"' "$NL" | grep -q '"msg": "'"$(txr NTF092 p='failed e2e')"'"' && grep '"ev": "stumm", "state": "on"' "$NL" | grep -q '"msg": "'"$(txr NTF015 sn='6[0-9]')"'"' && ok "Texte: Apply-Fehler, stumm seit 60 min" || bad "Meldungstexte: $(grep '"state": "on"' "$NL" | cut -c1-200 | head -2)"
+nwait "$ON" 4 && for e in silent apply wlan update; do grep -q "\"host\": \"sw1\", \"ev\": \"$e\", \"state\": \"on\"" "$NL" || bad "keine Meldung $e"; done && ok "vier Meldungen beim Eintreten (silent, apply, wlan, update)" || { bad "Meldungen beim Eintreten: $(grep -c "$ON" "$NL")"; grep "$ON" "$NL" | cut -c1-160; }
+grep '"ev": "apply", "state": "on"' "$NL" | grep -q '"level": "error"' && grep '"ev": "silent", "state": "on"' "$NL" | grep -q '"level": "error"' && grep '"ev": "wlan", "state": "on"' "$NL" | grep -q '"level": "warning"' && grep '"ev": "update", "state": "on"' "$NL" | grep -q '"level": "action"' && ok "level: apply/stumm error, wlan warning, update action" || bad "level beim Eintreten: $(grep '"state": "on"' "$NL" | grep -o '"ev": "[a-z]*".*"level": "[a-z]*"' | sed 's/"state.*"level"/ level/' | tr '\n' ' ')"
+grep '"ev": "apply", "state": "on"' "$NL" | grep -q '"msg": "'"$(txr NTF092 p='failed e2e')"'"' && grep '"ev": "silent", "state": "on"' "$NL" | grep -q '"msg": "'"$(txr NTF015 sn='6[0-9]')"'"' && ok "Texte: Apply-Fehler, silent seit 60 min" || bad "Meldungstexte: $(grep '"state": "on"' "$NL" | cut -c1-200 | head -2)"
 setst >/dev/null; sleep 2
 [ "$(grep -c "$ON" "$NL")" = 4 ] && ok "kein zweites Mal, solange der Zustand bleibt" || bad "Wiederholung: $(grep -c "$ON" "$NL") Meldungen"
+# Übergang auf 0.9.0 (DG1.7.2): offene Meldung mit dem alten Schlüssel stumm:sw1 in notify.dat - wird still als
+# silent:sw1 übernommen, weder "off" für den alten noch ein zweites "on"
+o0=$(grep -c "$OFF" "$NL")
+mgr ':global cfmJson; :global cfmWrite; :local j [$cfmJson "cfm/meta/notify.dat"]; :local a ($j->"act"); :set ($a->"stumm:sw1") ($a->"silent:sw1"); :set ($a->"silent:sw1"); :set ($j->"act") $a; $cfmWrite "cfm/meta/notify.dat" [:serialize to=json $j]' >/dev/null
+setst >/dev/null; sleep 2
+[ "$(grep -c "$ON" "$NL")" = 4 ] && [ "$(grep -c "$OFF" "$NL")" = "$o0" ] && ok "Übergang 0.9.0: offene Meldung stumm:sw1 still als silent:sw1 übernommen" || bad "Übergang stumm -> silent: $(grep -c "$ON" "$NL") on, $(( $(grep -c "$OFF" "$NL") - o0 )) off"
 rest >/dev/null
 nwait "$OFF" 4 && grep '"ev": "apply", "state": "off"' "$NL" | grep -q '"msg": "'"$(txr NTF096 m="$(txr NTF092 p='failed e2e')")"'"' && ok "vier Meldungen \"wieder ok\"" || { bad "Meldungen wieder ok: $(grep -c "$OFF" "$NL")"; }
 [ "$(grep "$OFF" "$NL" | grep -c '"level": "warning"')" = 4 ] && ok "\"wieder ok\" mit level warning" || bad "level von wieder ok"
@@ -1661,24 +1667,24 @@ expect 1 '[:len [/file/find where name="e2e-le.txt"]] = 0' "cfm-lease: kein Schr
 o=$("${LK[@]}" ':global cfmLeaseArg "add name=e2e-ct vlan=30 acme=yes"; /system script run cfm-lease' 2>&1 | tr -d '\r')
 mac=$(echo "$o" | sed -n 's/^LEASE ok .*mac=\([0-9A-F:]*\) .*/\1/p')
 rl=$(echo "$o" | sed -n 's/^RELEASE v\([0-9]*\).*/\1/p')
-echo "$o" | grep -q "^LEASE ok vlan=30 name=e2e-ct mac=02:.* ip=192.168.30.201" && echo "$o" | grep -q "^ERGEBNIS ok" && [ -n "$rl" ] \
+echo "$o" | grep -q "^LEASE ok vlan=30 name=e2e-ct mac=02:.* ip=192.168.30.201" && echo "$o" | grep -q "^RESULT ok" && [ -n "$rl" ] \
   && ok "cfm-lease add: MAC $mac, erste freie Adresse über dem Pool (.201), Release v$rl" || { bad "cfm-lease add"; echo "$o" | tail -8; }
 echo "$o" | grep -q "^CNAME _acme-challenge.e2e-ct.internal. CNAME abc.auth.example.net." && ok "acme=yes: CNAME-Zeile aus lease.acme" || bad "acme=yes: CNAME fehlt"
 agentwait 2 "$rl" sw1 && expect 2 "[:len [/ip/dhcp-server/lease/find where comment=\"cfm:lease:30:e2e-ct\" and mac-address=\"$mac\" and address=\"192.168.30.201\"]] = 1" "sw1: Lease e2e-ct nach dem Release am DHCP-Server" || bad "Apply v$rl (Lease): sw1 $(stat sw1 res)"
 o=$("${LK[@]}" ':global cfmLeaseArg "add name=e2e-ct vlan=30"; /system script run cfm-lease' 2>&1 | tr -d '\r')
-echo "$o" | grep -q "^LEASE vorhanden" && echo "$o" | grep -q "^RELEASE nein (unverändert)" && ok "zweiter Aufruf: vorhanden, kein Release" || { bad "zweiter Aufruf"; echo "$o" | tail -4; }
+echo "$o" | grep -q "^LEASE exists" && echo "$o" | grep -q "^RELEASE no ($(txr LEA032))" && ok "zweiter Aufruf: exists, kein Release" || { bad "zweiter Aufruf"; echo "$o" | tail -4; }
 o=$("${LK[@]}" ":global cfmLeaseArg \"add name=e2e-x vlan=30 mac=$mac\"; /system script run cfm-lease" 2>&1 | tr -d '\r')
-echo "$o" | grep -q "^ERGEBNIS fehler: MAC .* schon bei e2e-ct" && ok "MAC doppelt: Abbruch" || { bad "MAC doppelt"; echo "$o" | tail -3; }
+echo "$o" | grep -q "^RESULT error: $(txr LEA035 m='.*' o=e2e-ct)" && ok "MAC doppelt: Abbruch" || { bad "MAC doppelt"; echo "$o" | tail -3; }
 o=$("${LK[@]}" ':global cfmLeaseArg "add name=e2e-y vlan=30 ip=201"; /system script run cfm-lease' 2>&1 | tr -d '\r')
-echo "$o" | grep -q "^ERGEBNIS fehler: ip .201 schon bei e2e-ct" && ok "IP doppelt: Abbruch" || { bad "IP doppelt"; echo "$o" | tail -3; }
+echo "$o" | grep -q "^RESULT error: $(txr LEA038 h=201 o=e2e-ct)" && ok "IP doppelt: Abbruch" || { bad "IP doppelt"; echo "$o" | tail -3; }
 o=$("${LK[@]}" ':global cfmLeaseArg "add name=e2e-z vlan=30 ip=1;/system/identity/set name=boese"; /system script run cfm-lease' 2>&1 | tr -d '\r')
 expect 1 '[/system/identity/get name] != "boese"' "Argumente werden nicht ausgeführt"
 # del mit mac (Sweep gelöschter Gäste, TODO 102): andere MAC -> nichts entfernt
 o=$("${LK[@]}" ':global cfmLeaseArg "del name=e2e-ct mac=02:00:00:00:00:99 release=no"; /system script run cfm-lease' 2>&1 | tr -d '\r')
-echo "$o" | grep -q "^ERGEBNIS fehler: Lease e2e-ct hat eine andere MAC - nicht entfernt" && ok "cfm-lease del mit fremder MAC: abgewiesen" || { bad "cfm-lease del mit fremder MAC"; echo "$o" | tail -3; }
+echo "$o" | grep -q "^RESULT error: $(txr LEA025 n=e2e-ct)" && ok "cfm-lease del mit fremder MAC: abgewiesen" || { bad "cfm-lease del mit fremder MAC"; echo "$o" | tail -3; }
 # wie REST: /execute in einem Aufruf (die :global gilt in derselben Sitzung), mit der richtigen MAC
 o=$("${LK[@]}" ":put [/execute script=\":global cfmLeaseArg \\\"del name=e2e-ct mac=$mac release=no\\\"; /system script run cfm-lease\" as-string]" 2>&1 | tr -d '\r')
-echo "$o" | grep -q "LEASE entfernt vlan=30 name=e2e-ct" && ok "cfm-lease del mit MAC per /execute (Weg von REST)" || { bad "cfm-lease del per /execute"; echo "$o" | tail -4; }
+echo "$o" | grep -q "LEASE removed vlan=30 name=e2e-ct" && ok "cfm-lease del mit MAC per /execute (Weg von REST)" || { bad "cfm-lease del per /execute"; echo "$o" | tail -4; }
 # aufräumen: lease aus -> GC entfernt User, Skript und Freigabe
 mgr ':global e2eG14p; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14p; /file/remove [find name="cfm/work/authorized_keys.cfm-lease"]' >/dev/null
 rv=$(mgr '$cfmRelease msg=" ohne Leases von aussen" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)

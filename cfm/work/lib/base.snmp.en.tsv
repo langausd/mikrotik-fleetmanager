@@ -1,0 +1,2 @@
+# Texts of the feature module lib/base.snmp.rsc (DG1.7.2, tools/i18n.py): ID<TAB>flags<TAB>text, IDs start with X
+XSN001	L	SNMP community {su} new - secret push requested

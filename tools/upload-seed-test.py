@@ -6,6 +6,8 @@ import os
 import pathlib
 import shutil
 import subprocess
+import sys
+import tarfile
 import tempfile
 import textwrap
 import unittest
@@ -88,7 +90,7 @@ class UploadSeed(unittest.TestCase):
         os.chmod(os.path.join(bin_, "ssh"), 0o755)
         self.log = os.path.join(self.tmp, "sftp.log")
         self.env = dict(os.environ, PATH=bin_ + os.pathsep + os.environ["PATH"], FAKE_SFTP_ROOT=self.mgr,
-                        FAKE_SFTP_LOG=self.log, FAKE_SSH_OUT="")
+                        FAKE_SFTP_LOG=self.log, FAKE_SSH_OUT="", CFM_LANG="de")
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
@@ -162,6 +164,79 @@ class UploadSeed(unittest.TestCase):
         # später ohne --site: zählen die Daten des Managers (dort liegen sie jetzt)
         self.upload("--overlay", ov)
         self.assertEqual(self.lib(), ["ap.fbwatch.rsc", "base.iso.rsc", "base.sshkeys.rsc", "capsman.reprov.rsc"])
+
+    def _markers(self):
+        """Dateien auf dem Manager, die noch Text-Marker {% %} enthalten (DG1.7.2: Generator Pflicht)."""
+        rest = []
+        for base, _, files in os.walk(os.path.join(self.mgr, "cfm")):
+            for f in files:
+                with open(os.path.join(base, f), encoding="utf-8", errors="replace") as fh:
+                    if "{%" in fh.read():
+                        rest.append(f)
+        return rest
+
+    def test_sprache_fehlt_bricht_ab(self):
+        env = dict(self.env)
+        del env["CFM_LANG"]
+        r = subprocess.run([str(ROOT / "tools/upload-seed.sh"), "admin@manager"], env=env, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("--lang", r.stdout + r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.mgr, "cfm")))
+
+    def test_sprache_en_ohne_marker(self):
+        out = self.upload("--lang", "en")
+        self.assertIn("en", out)
+        self.assertEqual(self._markers(), [])
+        with open(os.path.join(self.mgr, "cfm/work/lib/mgr-check.rsc"), encoding="utf-8") as fh:
+            self.assertIn("cfm-CHK128 global.rsc: services names unknown service", fh.read())
+        # Tabellen der Feature-Module (lib/<rolle>.<feature>.<sprache>.tsv) gehen nicht aufs Gerät
+        self.assertEqual([f for f in os.listdir(os.path.join(self.mgr, "cfm/work/lib")) if f.endswith(".tsv")], [])
+        with open(os.path.join(self.mgr, "cfm/work/lib/ap.fbwatch.rsc"), encoding="utf-8") as fh:
+            self.assertIn("cfm-XFB001 CAPsMAN", fh.read())
+
+    def test_sprache_aus_overlay_lang_nicht_hochgeladen(self):
+        ov = os.path.join(self.tmp, "site")
+        os.makedirs(ov)
+        with open(os.path.join(ov, "lang"), "w") as fh:
+            fh.write("en\n")
+        env = dict(self.env)
+        del env["CFM_LANG"]
+        r = subprocess.run([str(ROOT / "tools/upload-seed.sh"), "admin@manager", "--overlay", ov], env=env,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self._markers(), [])
+        self.assertFalse(os.path.exists(os.path.join(self.mgr, "cfm/work/lang")))
+        with open(os.path.join(self.mgr, "cfm/work/lib/lib.rsc"), encoding="utf-8") as fh:
+            self.assertIn("adopted: ", fh.read())
+
+    def test_release_archiv_sprache_fest(self):
+        # Release-Archiv (tools/release-build.py): Texte schon eingesetzt, release-lang ist Vorgabe, andere
+        # Sprache wird abgelehnt
+        out = os.path.join(self.tmp, "dist")
+        r = subprocess.run([sys.executable, str(ROOT / "tools/release-build.py"), "--worktree", "--lang", "en",
+                            "--version", "0.0.1-test", "--out", out], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with tarfile.open(os.path.join(out, "cfm-0.0.1-test-en.tar.gz")) as tf:
+            tf.extractall(self.tmp, filter="data")
+        script = os.path.join(self.tmp, "cfm-0.0.1-test-en", "tools/upload-seed.sh")
+        r = subprocess.run([script, "admin@manager", "--lang", "de"], env=self.env, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Release-Archiv (en)", r.stderr)
+        env = dict(self.env)
+        del env["CFM_LANG"]
+        r = subprocess.run([script, "admin@manager"], env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(self._markers(), [])
+        with open(os.path.join(self.mgr, "cfm/work/lib/mgr-version.rsc"), encoding="utf-8") as fh:
+            self.assertIn(':global cfmVersion "0.0.1-test"', fh.read())
+
+    def test_bootstrap_gebaut_nur_im_wurzelverzeichnis(self):
+        # --bootstrap mit der Vorlage (Marker): Texte eingesetzt, Datei nur im Wurzelverzeichnis, nicht unter cfm/
+        out = self.upload("--bootstrap", str(ROOT / "bootstrap/bootstrap-manager.rsc"))
+        self.assertIn("bootstrap-manager.rsc", out)
+        with open(os.path.join(self.mgr, "bootstrap-manager.rsc"), encoding="utf-8") as fh:
+            self.assertNotIn("{%", fh.read())
+        self.assertFalse(os.path.exists(os.path.join(self.mgr, "cfm/bootstrap")))
 
     def test_site_ohne_hostfiles_der_vorlage(self):
         # mit --site und Overlay: Hostfiles nur aus dem Overlay, nie die der Vorlage (Labor: ap1, cm1 …);

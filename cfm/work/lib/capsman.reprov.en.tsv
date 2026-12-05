@@ -1,0 +1,6 @@
+# Texts of the feature module lib/capsman.reprov.rsc (DG1.7.2, tools/i18n.py): ID<TAB>flags<TAB>text, IDs start with X
+XRP001	L	reprov: no outdated CAPs
+XRP002	L	reprov: {a} reprovisioned
+XRP003	L	reprov: own radios reprovisioned
+XRP004	-	 and own radios
+XRP005	L	:{n} reprov-alle: {l} CAPs{t} reprovisioned

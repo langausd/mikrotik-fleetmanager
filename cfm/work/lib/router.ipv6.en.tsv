@@ -1,0 +1,2 @@
+# Texts of the feature module lib/router.ipv6.rsc (DG1.7.2, tools/i18n.py): ID<TAB>flags<TAB>text, IDs start with X
+XIP001	L	IPv6: only the router with routerId 1 (this one has {rid})

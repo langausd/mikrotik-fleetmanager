@@ -13,6 +13,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Tests des Prüfskripts
         run: python3 tools/rsc-check-test.py -v
+      - name: Meldungstabellen und Marker (DG1.7.2), Katalog docs/<sprache>/messages.md aktuell
+        run: |
+          python3 tools/i18n-test.py -v
+          python3 tools/i18n.py check
+          python3 tools/i18n.py catalog --check
+      - name: Web-Oberflächen gebaut (tools/editor/build.py)
+        run: python3 tools/editor/build.py --check
       - name: RouterOS-Fallen in allen .rsc-Dateien
         run: python3 tools/rsc-check.py
       - name: Feature-Module je Site (DG4.6)

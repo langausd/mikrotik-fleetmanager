@@ -60,7 +60,7 @@
   :local r ({"fn"=$fn;"sz"=0;"err"=""})
   :global cfmFileEx
   :if (![$cfmFileEx $lp]) do={
-    :if ($dl = "no") do={ :set ($r->"err") "fehlt"; :return $r }
+    :if ($dl = "no") do={ :set ($r->"err") {%ROS036%}; :return $r }
     :local url ("https://download.mikrotik.com/routeros/" . $ver . "/" . $fn)
     # Bis zu drei Versuche (5 s, 20 s Pause): Einzelne Abbrüche ("Bad message") kamen im Labor wiederholt vor,
     # der nächste Versuch gelang jeweils. Auch eine Datei ohne NPK-Kennung (abgeschnitten) lädt neu.
@@ -70,32 +70,32 @@
     :while (!$done and $n < 3) do={
       :set n ($n + 1)
       :set fe ""
-      :if ($n = 1) do={ :put ("lade " . $url) } else={ :put ("lade " . $url . " (Versuch " . $n . ")") }
+      :if ($n = 1) do={ :put ({%ROS037 url=$url%}) } else={ :put ({%ROS038 url=$url n=$n%}) }
       :onerror e in={ /tool/fetch url=$url dst-path=$lp as-value } do={ :set fe $e }
       :if ([:len $fe] = 0) do={
         :delay 1s
-        :if ([$cfmPkgOk $lp]) do={ :set done true } else={ :set fe "keine NPK-Kennung" }
+        :if ([$cfmPkgOk $lp]) do={ :set done true } else={ :set fe {%ROS001%} }
       }
       :if (!$done) do={
         :onerror e in={ /file/remove [find where name=$lp] } do={}
         :if ($n < 3) do={
           :local w 5
           :if ($n = 2) do={ :set w 20 }
-          :log warning ("cfm: Download " . $fn . " Versuch " . $n . " fehlgeschlagen (" . $fe . ") - neuer Versuch in " . $w . " s")
+          :log warning ({%ROS002 fn=$fn n=$n fe=$fe w=$w%})
           :delay ([:totime ($w . "s")])
         }
       }
     }
     :if (!$done) do={
-      :set ($r->"err") ("Download fehlgeschlagen nach " . $n . " Versuchen (" . $fe . ")")
+      :set ($r->"err") ({%ROS003 n=$n fe=$fe%})
       :return $r
     }
   }
   :if (![$cfmPkgOk $lp]) do={
     # Probe (dl=no) ändert nichts; sonst weg damit, der nächste Auftrag lädt neu
-    :if ($dl = "no") do={ :set ($r->"err") "kein RouterOS-Paket (NPK-Kennung fehlt)"; :return $r }
+    :if ($dl = "no") do={ :set ($r->"err") {%ROS004%}; :return $r }
     /file/remove [find where name=$lp]
-    :set ($r->"err") "kein RouterOS-Paket (NPK-Kennung fehlt), gelöscht"
+    :set ($r->"err") {%ROS005%}
     :return $r
   }
   :set ($r->"sz") [/file/get [find where name=$lp] size]
@@ -128,7 +128,7 @@
       :foreach x in=[/file/find where name~("^" . $vd . "/")] do={ /file/remove $x }
       :onerror e in={ /file/remove [find where name=$vd] } do={}
       :set n ($n + 1)
-      :log info ("cfm: Paketversion " . $ver . " geloescht (nicht mehr im Einsatz)")
+      :log info ({%ROS006 ver=$ver%})
     }
   }
   :return $n
@@ -147,40 +147,40 @@
   :local inv [$cfmInvLoad]
   # ohne ver/cancel: offene Aufträge anzeigen
   :if ([:len $ver] = 0 and $cancel != "yes") do={
-    :if ([:len $ord] = 0) do={ :put "keine offenen RouterOS-Aufträge" }
+    :if ([:len $ord] = 0) do={ :put {%ROS007%} }
     :foreach name,o in=$ord do={
       :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
-      :local w "sofort"
+      :local w {%ROS039%}
       :if ([:len [:tostr ($o->"at")]] > 0) do={ :set w [:pick [:tostr ($o->"at")] 1 99] }
       :put ([$cfmPad $name 10] . [$cfmPad ([:tostr ($s->"ros")] . " -> " . [:pick [:tostr ($o->"rv")] 1 99]) 32] . [$cfmPad $w 18] . [:tostr ($s->"upg")])
     }
     :return ""
   }
   :local chk ($check = "yes")
-  :if (!$chk and ![$cfmIsPrimary]) do={ :error "nicht Primary: Backup-Manager ist read-only (\$cfmPromoteManager)" }
-  :if ([:len $host] = 0 and [:len [:tostr $ring]] = 0 and $all != "yes") do={ :error "Aufruf: \$cfmUpgrade ver=<x.y.z> host=<n>|ring=<r>|all=yes [at=\"YYYY-MM-DD HH:MM\"] [via=internet|via=mirror mirror=<IP>] [check=yes]" }
+  :if (!$chk and ![$cfmIsPrimary]) do={ :error {%MGR014%} }
+  :if ([:len $host] = 0 and [:len [:tostr $ring]] = 0 and $all != "yes") do={ :error {%ROS008%} }
   # eingebautes Update (TODO 38, DV1.5): das Gerät lädt selbst - aus dem Internet oder von einem Spiegel
   :local vi [:tostr $via]
   :local mip [:tostr $mirror]
-  :if ([:len $vi] > 0 and $vi != "internet" and $vi != "mirror") do={ :error "via=internet oder via=mirror mirror=<IP>" }
-  :if ($vi = "mirror" and !($mip ~ "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+\$")) do={ :error "via=mirror braucht mirror=<IPv4-Adresse des Spiegels> (tools/upgrade-mirror.py)" }
+  :if ([:len $vi] > 0 and $vi != "internet" and $vi != "mirror") do={ :error ({%ROS035%}) }
+  :if ($vi = "mirror" and !($mip ~ "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+\$")) do={ :error {%ROS040%} }
   # nur aufgenommene Geräte (TODO 28): Platzhalter melden nie Architektur/Pakete und hielten den Auftrag auf
   :local tg ({})
   :foreach name,d in=$inv do={
     :if ($all = "yes" or $host = $name or ([:len [:tostr $ring]] > 0 and [:tostr $ring] = [:tostr ($d->"ring")])) do={
       :if ([$cfmEnrolled $d]) do={ :set ($tg->$name) $d } else={
-        :if ($host = $name) do={ :error ($name . " ist nicht aufgenommen") }
-        :put ($name . ": nicht aufgenommen - übersprungen")
+        :if ($host = $name) do={ :error ({%ROS009 name=$name%}) }
+        :put ({%ROS010 name=$name%})
       }
     }
   }
-  :if ([:len $tg] = 0) do={ :error "kein passendes Gerät im Inventar" }
+  :if ([:len $tg] = 0) do={ :error {%ROS011%} }
 
   # --- Auftrag zurückziehen ---
   :if ($cancel = "yes") do={
     :local no ({})
     :foreach name,o in=$ord do={
-      :if ([:typeof ($tg->$name)] = "nothing") do={ :set ($no->$name) $o } else={ :put ("Auftrag " . $name . " zurückgezogen") }
+      :if ([:typeof ($tg->$name)] = "nothing") do={ :set ($no->$name) $o } else={ :put ({%ROS012 name=$name%}) }
     }
     $cfmWrite $of [:serialize to=json $no]
     $cfmManifests
@@ -192,9 +192,9 @@
   # --- Zeitpunkt prüfen ---
   :local when [:tostr $at]
   :if ([:len $when] > 0) do={
-    :if ([:len $when] != 16 or [:pick $when 4 5] != "-" or [:pick $when 10 11] != " " or [:pick $when 13 14] != ":") do={ :error "at im Format \"YYYY-MM-DD HH:MM\" angeben" }
+    :if ([:len $when] != 16 or [:pick $when 4 5] != "-" or [:pick $when 10 11] != " " or [:pick $when 13 14] != ":") do={ :error {%ROS041%} }
     :local now ([/system/clock/get date] . " " . [:pick [/system/clock/get time] 0 5])
-    :if ([$cfmDtNum $when] <= [$cfmDtNum $now]) do={ :error ("at liegt nicht in der Zukunft (jetzt " . $now . ")") }
+    :if ([$cfmDtNum $when] <= [$cfmDtNum $now]) do={ :error ({%ROS013 now=$now%}) }
   }
 
   # --- je Gerät: Architektur + Pakete aus dem Status, Upgrade oder Downgrade ---
@@ -208,8 +208,8 @@
     :set cur [:pick $cur 0 [:find ($cur . " ") " "]]
     :local arch [:tostr ($s->"arch")]
     :local pk ($s->"pkgs")
-    :if ([:len $arch] = 0 or [:len $pk] = 0) do={ :set err ($err . " " . $name . " (Status ohne Architektur/Pakete, nächsten Agent-Lauf abwarten)") } else={
-      :if ($cur = $ver) do={ :put ($name . ": hat bereits " . $ver) } else={
+    :if ([:len $arch] = 0 or [:len $pk] = 0) do={ :set err ({%ROS014 err=$err name=$name%}) } else={
+      :if ($cur = $ver) do={ :put ({%ROS015 name=$name ver=$ver%}) } else={
         :local how "upgrade"
         :if (![$cfmVerGe $ver $cur]) do={ :set how "downgrade" }
         :set ($plan->$name) ({"arch"=$arch;"pkgs"=$pk;"how"=$how;"cur"=$cur;"fs"=($s->"fs")})
@@ -217,22 +217,22 @@
       }
     }
   }
-  :if ([:len $err] > 0) do={ :error ("Update abgebrochen:" . $err) }
-  :if ([:len $plan] = 0) do={ :put "nichts zu tun"; :return "" }
+  :if ([:len $err] > 0) do={ :error ({%ROS016 err=$err%}) }
+  :if ([:len $plan] = 0) do={ :put {%ROS017%}; :return "" }
 
   # --- via=internet|mirror: keine Pakete auf dem Manager, kein Platzbedarf im Flash (das eingebaute
   #     Update lädt bei wenig Flash in den RAM); es kann nur auf die angebotene Version aktualisieren ---
   :if ([:len $vi] > 0) do={
     :local vt $vi
-    :if ($vi = "mirror") do={ :set vt ("Spiegel " . $mip) }
+    :if ($vi = "mirror") do={ :set vt ({%ROS018 mip=$mip%}) }
     :local ok ({})
     :foreach name,pl in=$plan do={
-      :local t ("über " . $vt)
-      :if (($pl->"how") != "upgrade") do={ :set t "nur Upgrades - kein Auftrag" } else={ :set ($ok->$name) $pl }
+      :local t ({%ROS019 vt=$vt%})
+      :if (($pl->"how") != "upgrade") do={ :set t {%ROS020%} } else={ :set ($ok->$name) $pl }
       :put ([$cfmPad $name 12] . [$cfmPad (($pl->"cur") . " -> " . $ver) 20] . [$cfmPad ($pl->"arch") 8] . $t)
     }
-    :if ($chk) do={ :put "Probe (check=yes): kein Auftrag erteilt"; :return "" }
-    :if ([:len $ok] = 0) do={ :put "nichts zu tun"; :return "" }
+    :if ($chk) do={ :put {%ROS021%}; :return "" }
+    :if ([:len $ok] = 0) do={ :put {%ROS017%}; :return "" }
     :local id ("i" . [$cfmNow])
     :local wat ""
     :if ([:len $when] > 0) do={ :set wat ("@" . $when) }
@@ -241,12 +241,12 @@
     $cfmWrite $of [:serialize to=json $ord]
     $cfmManifests
     :foreach name,pl in=$ok do={
-      :local w "sofort"
+      :local w {%ROS039%}
       :if ([:len $when] > 0) do={ :set w ("am " . $when) }
-      :put ("Auftrag " . $name . ": upgrade auf " . $ver . " über " . $vt . " (" . $w . ")")
+      :put ({%ROS022 name=$name ver=$ver vt=$vt w=$w%})
       $cfmPush host=$name
     }
-    :log info ("cfm: RouterOS-Auftrag " . $ver . " ueber " . $vt . " fuer " . [:len $ok] . " Geraete")
+    :log info ({%ROS023 ver=$ver vt=$vt ok=[:len $ok]%})
     :return ""
   }
 
@@ -261,7 +261,7 @@
   }
   :local pdir ([$cfmPkgDir] . "/" . $ver)
   :local mhint ""
-  :if ([:len $miss] > 0) do={ :set mhint ("Pakete fehlen oder sind ungültig - von https://download.mikrotik.com/routeros/" . $ver . "/<Datei> laden und nach " . $pdir . "/ legen:" . $miss) }
+  :if ([:len $miss] > 0) do={ :set mhint ({%ROS042 ver=$ver pdir=$pdir miss=$miss%}) }
 
   # --- freier Platz je Gerät (TODO 38): Die Pakete landen im Flash; 1 MB Reserve für Config, Log und
   #     die Sicherung des Agents. Geräte ohne Angabe (flash/-Verzeichnis, älterer Agent) prüft der Agent ---
@@ -275,27 +275,27 @@
     }
     :local fs [:tostr ($pl->"fs")]
     :local vd "ok"
-    :local fstxt "frei ?"
+    :local fstxt {%ROS043%}
     :if ([:len $fs] > 0) do={
-      :set fstxt ("frei " . [$cfmMiB $fs])
-      :if (!$unk and ($sum + 1048576) > [:tonum $fs]) do={ :set vd "zu wenig Platz"; :set ($nospace->$name) 1 }
+      :set fstxt ({%ROS044 x=[$cfmMiB $fs]%})
+      :if (!$unk and ($sum + 1048576) > [:tonum $fs]) do={ :set vd {%ROS025%}; :set ($nospace->$name) 1 }
     }
-    :local ntxt "Bedarf ?"
-    :if (!$unk) do={ :set ntxt ("Bedarf " . [$cfmMiB $sum]) }
-    :if ($unk) do={ :set vd "Pakete fehlen" }
+    :local ntxt {%ROS045%}
+    :if (!$unk) do={ :set ntxt ({%ROS026 sum=[$cfmMiB $sum]%}) }
+    :if ($unk) do={ :set vd {%ROS027%} }
     :put ([$cfmPad $name 12] . [$cfmPad (($pl->"cur") . " -> " . $ver) 20] . [$cfmPad ($pl->"how") 10] . [$cfmPad ($pl->"arch") 8] . [$cfmPad $ntxt 18] . [$cfmPad $fstxt 16] . $vd)
   }
   :if ($chk) do={
-    :if ([:len $mhint] > 0) do={ :global cfmPutLines; $cfmPutLines $mhint } else={ :put ("alle Pakete liegen in " . $pdir . "/") }
-    :put "Probe (check=yes): kein Auftrag erteilt"
+    :if ([:len $mhint] > 0) do={ :global cfmPutLines; $cfmPutLines $mhint } else={ :put ({%ROS028%} . $pdir . "/") }
+    :put {%ROS021%}
     :return ""
   }
-  :if ([:len $miss] > 0) do={ :error ("Update abgebrochen: " . $mhint) }
+  :if ([:len $miss] > 0) do={ :error ({%ROS029 mhint=$mhint%}) }
   :foreach name,x in=$nospace do={
-    :put ($name . ": zu wenig Platz für die Pakete (+1 MB Reserve) - kein Auftrag; aufräumen oder anders aktualisieren (TODO 38)")
+    :put ({%ROS030 name=$name%})
     :set ($plan->$name)
   }
-  :if ([:len $plan] = 0) do={ :put "kein Gerät mit genug Platz - nichts zu tun"; :return "" }
+  :if ([:len $plan] = 0) do={ :put {%ROS031%}; :return "" }
 
   # --- Aufträge schreiben, Manifeste neu signieren, Geräte anstoßen ---
   :local id ("i" . [$cfmNow])
@@ -310,12 +310,12 @@
   $cfmWrite $of [:serialize to=json $ord]
   $cfmManifests
   :foreach name,pl in=$plan do={
-    :local w "sofort"
+    :local w {%ROS039%}
     :if ([:len $when] > 0) do={ :set w ("am " . $when) }
-    :put ("Auftrag " . $name . ": " . ($pl->"how") . " auf " . $ver . " (" . $w . ")")
+    :put ({%ROS032 name=$name how=($pl->"how") ver=$ver w=$w%})
     $cfmPush host=$name
   }
-  :log info ("cfm: RouterOS-Auftrag " . $ver . " fuer " . [:len $plan] . " Geraete")
+  :log info ({%ROS033 ver=$ver plan=[:len $plan]%})
   :return ""
 }
 
@@ -334,7 +334,7 @@
     :local tv [:pick [:tostr ($o->"rv")] 1 99]
     :if ([:pick $r 0 [:find ($r . " ") " "]] = $tv) do={
       :set done ($done + 1)
-      :log info ("cfm: RouterOS " . $name . " -> " . $tv . " erledigt")
+      :log info ({%ROS034 name=$name tv=$tv%})
     } else={ :set ($no->$name) $o }
   }
   :if ($done > 0) do={

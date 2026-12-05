@@ -25,6 +25,12 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 ROOT=$(cd ../.. && pwd)
+# Sprache der Ausgaben (DG1.7.2): CFM_LANG, sonst lang im Overlay. tx = Text einer ID, txr/txe = grep-Muster
+# (BRE/ERE) aus ID und Werten, fehlende Werte als ".*"
+LANGX=${CFM_LANG:-$(cat seed-vrrp/lang)}
+tx() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" "$@"; }
+txr() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" --re "$@"; }
+txe() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" --ere "$@"; }
 export LAB=${LAB:-${XDG_CACHE_HOME:-$HOME/.cache}/cfm-chr-lab}
 export LABPORT=${LABPORT:-2200} LABSOCK=${LABSOCK:-12000}
 O=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
@@ -122,12 +128,12 @@ SFTP_OPTS="-i $LAB/lab_key ${O[*]}" SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUI
   "$ROOT/tools/upload-seed.sh" admin@127.0.0.1 --port $((LABPORT+10)) --overlay "$PWD/seed-vrrp" --seed-inventory --all-features >/dev/null && ok "Seed hochgeladen" || bad "Seed hochladen fehlgeschlagen"
 sed -e 's/^:local uplink "ether1"/:local uplink "ether2"/' \
     -e 's|^:local post ""|:local post ":if ([:len [/ip/dhcp-client/find where interface=ether1]] = 0) do={ /ip/dhcp-client/add interface=ether1 disabled=no add-default-route=no }"|' \
-    "$ROOT/bootstrap/bootstrap-manager.rsc" > "$LAB/bm-vrrp.rsc"
+    <(python3 "$ROOT/tools/i18n.py" expand --lang "$LANGX" "$ROOT/bootstrap/bootstrap-manager.rsc") > "$LAB/bm-vrrp.rsc"
 echo "put $LAB/bm-vrrp.rsc bootstrap-manager.rsc" | put 1
 timeout 90 ./lab.sh ssh 1 '/import bootstrap-manager.rsc verbose=no' >/dev/null 2>&1
 sleep 15; waitssh 1
-for _ in $(seq 1 60); do r 1 ':put [:len [/log/find where message="cfm: Primary-Manager bereit"]]' | tail -1 | grep -qx 1 && break; sleep 5; done
-r 1 ':put [:len [/log/find where message="cfm: Primary-Manager bereit"]]' | tail -1 | grep -qx 1 && ok "Manager-Bootstrap" || bad "Manager-Bootstrap"
+for _ in $(seq 1 60); do r 1 ':put [:len [/log/find where message~"^cfm-BST025 "]]' | tail -1 | grep -qx 1 && break; sleep 5; done
+r 1 ':put [:len [/log/find where message~"^cfm-BST025 "]]' | tail -1 | grep -qx 1 && ok "Manager-Bootstrap" || bad "Manager-Bootstrap"
 agentwait 1 1 cm1 && ok "cm1 hat v1 angewendet" || bad "cm1 Apply v1"
 
 step "3. r1, r2, sw1: Bootstrap + Enroll"
@@ -138,7 +144,7 @@ for i in 2 3 5; do
   [ $i = 5 ] && { n=sw1; ip=192.168.10.30; }
   sed -e 's|^:local ip ".*"|:local ip "'"$ip"'/24"|' -e 's/^:local uplink "ether1"/:local uplink "ether2"/' "$LAB/bs-vrrp.rsc" > "$LAB/bs-$n.rsc"
   echo "put $LAB/bs-$n.rsc cfm-bootstrap.rsc" | put $i
-  r $i '/import cfm-bootstrap.rsc verbose=no' | grep -q "Bootstrap fertig" && ok "Bootstrap $n" || bad "Bootstrap $n"
+  r $i '/import cfm-bootstrap.rsc verbose=no' | grep -q "$(txr ONB001)" && ok "Bootstrap $n" || bad "Bootstrap $n"
   mgr "\$cfmEnroll name=$n ip=$ip role=switch ring=0" | grep -q "Enrolled" && ok "Enroll $n" || bad "Enroll $n"
 done
 agentwait 2 1 r1 && ok "r1 hat v1 angewendet" || bad "r1 Apply v1"
@@ -205,7 +211,7 @@ wgleak() { r 4 ':put ("P=" . [/ip/firewall/filter/get [find comment=wgleak] pack
 [ "$(wgep)" = "192.168.20.2" ] && ok "Endpoint des Clients bleibt die VIP .20.2" || bad "Endpoint des Clients: $(wgep)"
 # Selbstheilung: r2 bekommt von Hand einen anderen Schlüssel -> der Apply fordert den Secret-Push an (sv=0;
 # geprüft am Log von r2, den Status könnte der Manager-Tick schon wieder überholt haben)
-wglog() { r 3 ':put ("L=" . [:len [/log/find where message~"WireGuard: Schl"]])' | grep -o 'L=[0-9]*' | tr -dc 0-9; }
+wglog() { r 3 ':put ("L=" . [:len [/log/find where message~"^cfm-XWG001 "]])' | grep -o 'L=[0-9]*' | tr -dc 0-9; }
 xk=$(r 4 ':local i [/interface/wireguard/add name=wgx listen-port=51821]; :put ("K=" . [/interface/wireguard/get $i private-key]); /interface/wireguard/remove $i' | grep -o 'K=.*' | cut -d= -f2-)
 r 3 "/interface/wireguard/set [find name=wg-admin] private-key=\"$xk\"" >/dev/null
 for _ in $(seq 1 40); do r 3 ':put [:len [/system/script/job/find where script="cfm-agent"]]' | tail -1 | grep -qx 0 && break; sleep 3; done
@@ -258,9 +264,9 @@ wgsite ""
 for n in r1 r2 cm1; do mgr ':local f [/file/find name="cfm/work/hosts/'$n'.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmG->\"policy\"->\"site2\") \"lan,iot\"; :set (\$cfmG->\"policy\"->\"lan\") \"iot,guest,wan,site2\"\n")' >/dev/null; done
 # Prüfung: Standort als Zone in der Policy, Warnung ohne Zugang im Vault; Fehlerfälle
 out=$(mgr ':global cfmCheck; :local c [$cfmCheck]; :put ("E=" . [:len ($c->"err")]); :foreach e in=($c->"err") do={ :put ("ERR " . $e) }; :foreach e in=($c->"warn") do={ :put ("W " . $e) }')
-echo "$out" | grep -q "^E=0" && echo "$out" | grep -q "W wireguard.rsc: self.ddns: kein Zugang im Vault" && ok "Prüfung: Zone site2 in der Policy ok, Hinweis auf ddns.auth" || { bad "Prüfung Standortkopplung"; echo "$out" | head -6; }
+echo "$out" | grep -q "^E=0" && echo "$out" | grep -q "W cfm-CHK031 " && ok "Prüfung: Zone site2 in der Policy ok, Hinweis auf ddns.auth" || { bad "Prüfung Standortkopplung"; echo "$out" | head -6; }
 out=$(mgr ':global e2eW5d [/file/get [/file/find name="cfm/work/wireguard.rsc"] contents]; :global cfmCheck; /file/set [/file/find name="cfm/work/wireguard.rsc"] contents=($e2eW5d . ":set (\$cfmWg->\"sites\"->\"Lan\") {\"nets\"={\"192.168.20.0/24\";\"x\"};\"port\"=13231;\"endpoint\"=\"a b:x\";\"domain\"=\"q.example\"}\n:set (\$cfmWg->\"self\"->\"ddns\"->\"type\") \"ftp\"\n"); :local c [$cfmCheck]; :foreach e in=($c->"err") do={ :put ("ERR " . $e) }; :foreach e in=($c->"warn") do={ :put ("W " . $e) }')
-n=0; for m in "sites Lan: Name nur aus Kleinbuchstaben" "sites Lan: nets: 192.168.20.0/24 ist das eigene VLAN 20" "sites Lan: nets: x ist kein Netz" "sites Lan: port 13231 schon bei listenPort" "sites Lan: endpoint a b:x: Port ist keine Zahl" "sites Lan: domain braucht dns" "W wireguard.rsc: sites Lan: pubkey fehlt" "self.ddns: type ftp"; do echo "$out" | grep -qF "$m" && n=$((n+1)); done
+n=0; for m in "$(txr CHK007 sw='.*sites Lan: ')" "$(txr CHK013 sw='.*sites Lan: ' n=192.168.20.0/24 vid=20)" "$(txr CHK012 sw='.*sites Lan: ' n=x)" "$(txr CHK016 sw='.*sites Lan: ' sp=13231 sp2=listenPort)" "$(txr CHK018 sw='.*sites Lan: ' ep='a b:x')" "$(txr CHK022 sw='.*sites Lan: ')" "W cfm-CHK010 .*Lan" "$(txr CHK028 dw='.*self.ddns: ' dt=ftp)"; do echo "$out" | grep -q "$m" && n=$((n+1)); done
 [ $n = 8 ] && ok "Prüfung: Standort-Name, Netze, Port, Endpoint, domain ohne dns, pubkey, ddns type (8 Meldungen)" || { bad "Prüfung Standort-Fehlerfälle: $n/8"; echo "$out" | grep -E "Lan|ddns" | head -8; }
 mgr ':global e2eW5d; /file/set [/file/find name="cfm/work/wireguard.rsc"] contents=$e2eW5d' >/dev/null
 mgr '$cfmSecret key=ddns.auth value="lab:geheim"' >/dev/null
@@ -278,13 +284,13 @@ expect 5 '[:len [/ip/route/find where comment~"^cfm:rt:site:"]] = 0' "sw1 (eigen
 # jetzt mit dem Schlüssel der Gegenstelle
 wgsite "$spub"
 out=$(mgr ':global cfmCheck; :local c [$cfmCheck]; :put ("E=" . [:len ($c->"err")]); :foreach e in=($c->"warn") do={ :put ("W " . $e) }')
-echo "$out" | grep -q "^E=0" && echo "$out" | grep -qF "W vlans.rsc: VLAN 20: asymRouting 192.168.77.0/24 geht durch den Standort-Tunnel site2" && ok "Prüfung: asymRouting-Netz = Netz eines Standorts mit pubkey -> Warnung (DR3.2.1)" || { bad "Prüfung asymRouting gegen sites"; echo "$out" | grep -i "asym\|^E=" | head -4; }
+echo "$out" | grep -q "^E=0" && echo "$out" | grep -q "W cfm-CHK040 .*VLAN 20.*192.168.77.0/24.*site2" && ok "Prüfung: asymRouting-Netz = Netz eines Standorts mit pubkey -> Warnung (DR3.2.1)" || { bad "Prüfung asymRouting gegen sites"; echo "$out" | grep -i "asym\|^E=" | head -4; }
 mgr '$cfmRelease all=yes' >/dev/null
 for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 5 $n || bad "$n: v5 nicht angewendet ($(stat $n res))"; done
 for i in 2 3 1; do
   expect $i '[:len [/ip/firewall/raw/find where comment~"^cfm:raw:" and dst-address="192.168.77.0/24"]] = 0 and [:len [/ip/firewall/raw/find where comment~"^cfm:raw:" and dst-address="192.168.99.0/24"]] = 1 and [:len [/ip/firewall/raw/find where comment~"^cfm:raw:"]] = 2' "vm$i: notrack für 192.168.77.0/24 entfällt mit dem Tunnel, Internet und 192.168.99.0/24 bleiben (DR3.2.1)"
 done
-expect 2 '[:len [/log/find where message~"192.168.77.0/24 geht durch den Standort-Tunnel site2"]] >= 1' "r1: Warnung im Log (asymRouting-Netz durch den Tunnel)"
+expect 2 '[:len [/log/find where message~"^cfm-RTR005 .*192.168.77.0/24.*site2"]] >= 1' "r1: Warnung im Log (asymRouting-Netz durch den Tunnel)"
 [ "$(sitestate 2)" = "an/tun" ] && [ "$(sitestate 3)" = "aus/vip" ] && [ "$(sitestate 1)" = "aus/vip" ] && ok "wg-site-site2 nur am Master r1 an (Route durch den Tunnel), Backups routen über die MGMT-VIP (Distanz 10)" || bad "Standort-Zustand r1 $(sitestate 2), r2 $(sitestate 3), cm1 $(sitestate 1)"
 expect 2 '[:tostr [/interface/wireguard/peers/get [find where comment~"^cfm:wgp:site:site2"] endpoint-address]] = "198.51.100.1" and [/interface/wireguard/peers/get [find where comment~"^cfm:wgp:site:site2"] endpoint-port] = 13232 and [:tostr [/interface/wireguard/peers/get [find where comment~"^cfm:wgp:site:site2"] allowed-address]] = "192.168.77.0/24"' "r1: Peer mit Endpoint site2.lab über den Upstream aufgelöst (198.51.100.1:13232), allowed-address = Netze des Standorts"
 expect 2 '[:len [/ip/firewall/nat/find where comment~"^cfm:nat" and action=dst-nat and dst-address="192.168.20.2" and dst-port="13232" and to-addresses="192.168.20.251"]] = 1' "r1: dst-nat VIP:13232 auf die eigene Adresse (Gegenstelle bleibt an der VIP)"
@@ -302,10 +308,10 @@ sitetunnel 192.168.20.1 && ok "Tunnel: site2 erreicht das LAN (Antwort über die
 # DynDNS: Skript und Scheduler auf allen Routern, Update nur vom Master (r1) - der Name löst nicht auf, also jede Minute
 expect 2 '[:len [/system/scheduler/find where name="cfm-ddns" and interval=1m]] = 1 and [:len [/system/script/find where name="cfm-ddns" and source~"lab.dyn.example"]] = 1 and [/ppp/secret/get [find where name="cfm:ddns"] password] = "lab:geheim"' "r1: Skript cfm-ddns, Zugang aus dem Vault (cfm:ddns)"
 r 2 '/system/script/run cfm-ddns' >/dev/null; sleep 2
-grep -q '"hostname": "lab.dyn.example", "myip": "127.0.0.1", "auth": "lab:geheim", "ua": "cfm-ddns/1"' "$LAB/ddns.jsonl" 2>/dev/null && ok "DynDNS: Update mit hostname, myip (aus ipUrl) und HTTP-Basic beim Anbieter angekommen" || { bad "DynDNS-Update fehlt"; cat "$LAB/ddns.jsonl" 2>/dev/null | tail -2; r 2 '/log/print where message~"cfm-ddns"' | tail -3; }
+grep -q '"hostname": "lab.dyn.example", "myip": "127.0.0.1", "auth": "lab:geheim", "ua": "cfm-ddns/1"' "$LAB/ddns.jsonl" 2>/dev/null && ok "DynDNS: Update mit hostname, myip (aus ipUrl) und HTTP-Basic beim Anbieter angekommen" || { bad "DynDNS-Update fehlt"; cat "$LAB/ddns.jsonl" 2>/dev/null | tail -2; r 2 '/log/print where message~"^cfm-XDD"' | tail -3; }
 n0=$(wc -l < "$LAB/ddns.jsonl" 2>/dev/null || echo 0); r 3 '/system/script/run cfm-ddns' >/dev/null; sleep 2
 [ "$(wc -l < "$LAB/ddns.jsonl")" = "$n0" ] && ok "DynDNS: der Backup r2 sendet kein Update" || bad "r2 hat ein DynDNS-Update gesendet"
-expect 2 '[:len [/log/find where message~"cfm-ddns: lab.dyn.example -> 127.0.0.1"]] >= 1' "r1: Log-Zeile zum DynDNS-Update"
+expect 2 '[:len [/log/find where message~"^cfm-XDD006 .*lab.dyn.example -> 127.0.0.1"]] >= 1' "r1: Log-Zeile zum DynDNS-Update"
 
 step "6. Ausfall: r1 verliert den Uplink -> r2 übernimmt"
 # DHCP/WG schaltet on-master erst nach 5 s ein (DR1.5)

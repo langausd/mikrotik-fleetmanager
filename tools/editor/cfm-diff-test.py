@@ -9,9 +9,13 @@ Ohne gjs und node werden die Tests übersprungen.
 """
 import json
 import pathlib
+import sys
 import shutil
 import subprocess
 import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import i18n  # noqa: E402
 
 HIER = pathlib.Path(__file__).resolve().parent
 JS = HIER / "cfm-diff.js"
@@ -20,7 +24,7 @@ NODE = shutil.which("node")
 
 
 def diff(a, b, k=2):
-    src = JS.read_text(encoding="utf-8")
+    src = i18n.expand_lang(JS.read_text(encoding="utf-8"), "de")
     prog = src + "\nconst r = lineDiff(" + json.dumps(a) + ", " + json.dumps(b) + ", " + str(k) + ");\n"
     if GJS:
         prog += "print(JSON.stringify(r));\n"

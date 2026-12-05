@@ -18,3 +18,6 @@ site-*/
 
 # Python (Tests von tools/rsc-check.py)
 __pycache__/
+
+# Release-Archive (tools/release-build.py)
+dist/

@@ -243,7 +243,7 @@
       if (now - S.saved > 60e3) save();
     } catch (e) {
       S.err = e.message;
-      if (/^401/.test(e.message)) { stop(); restOk(false); loginView('Anmeldung abgelaufen - bitte neu anmelden.'); S.busy = false; return; }
+      if (/^401/.test(e.message)) { stop(); restOk(false); loginView({%MON001%}); S.busy = false; return; }
     }
     S.busy = false;
     render();
@@ -302,10 +302,10 @@
     const m = $('main');
     if (!m) return;
     const st = $('.st');
-    st.textContent = (S.err ? 'Fehler: ' + S.err : S.last ? 'Stand ' + hms(S.last) : 'lädt …') + ' · ' + Object.keys(S.cur).length + ' WLAN-Clients';
+    st.textContent = {%MON100 x=((S.err ? {%MON002 err=S.err%} : S.last ? {%MON003 x=hms(S.last)%} : {%MON004%})) x2=Object.keys(S.cur).length%};
     if (S.tab !== 'wlan') return;          // die Suche baut ihre Ansicht selbst (Eingaben behalten den Fokus)
     const top = m.scrollTop;
-    m.replaceChildren(...(S.isCm ? [] : [cmHint()]), el('h3', {}, 'APs jetzt'), tiles(), el('h3', {}, 'Zeitleiste'), timeline(), el('h3', {}, 'Ereignisse'), events());
+    m.replaceChildren(...(S.isCm ? [] : [cmHint()]), el('h3', {}, {%MON005%}), tiles(), el('h3', {}, {%MON103%}), timeline(), el('h3', {}, {%MON104%}), events());
     m.scrollTop = top;
   }
   function tiles() {
@@ -316,16 +316,16 @@
       const fr = {};
       for (const n in S.ifs) { const f = S.ifs[n]; if (f.ap === ap && !f.master && !f.off && f.freq) fr[f.band] = bandTxt(f.band) + ' ' + f.freq; }
       const t = el('div', { class: 'tile', style: '--c:' + apCol(ap) },
-        el('h4', {}, ap, el('small', { class: 'leer' }, ap === S.ident ? '(dieses Gerät)' : '')),
+        el('h4', {}, ap, el('small', { class: 'leer' }, ap === S.ident ? {%MON007%} : '')),
         el('div', { class: 'fr' }, Object.keys(fr).sort().map((b) => fr[b]).join(' · ') || ' '));
-      if (S.caps[ap] && S.caps[ap] !== 'Ok') t.append(el('div', { class: 'off' }, 'CAP-Zustand: ' + S.caps[ap]));
+      if (S.caps[ap] && S.caps[ap] !== 'Ok') t.append(el('div', { class: 'off' }, {%MON114 st=(S.caps[ap])%}));
       const cl = Object.values(S.cur).filter((c) => c.ap === ap).sort((a, b) => (b.sig ?? -999) - (a.sig ?? -999));
-      if (!cl.length) t.append(el('div', { class: 'leer' }, 'keine Clients'));
+      if (!cl.length) t.append(el('div', { class: 'leer' }, {%MON008%}));
       for (const c of cl) {
         const r = S.ev.slice().reverse().find((e) => e.mac === c.mac && e.kind === 'roam' && now - e.t < 60e3);
         const w = c.sig === null ? 0 : Math.max(4, Math.min(100, (c.sig + 90) / 60 * 100));
-        const n = el('span', { class: 'n', title: c.mac + (S.names[c.mac] && S.names[c.mac].ip ? ' · ' + S.names[c.mac].ip : '') + ' · SSID ' + c.ssid + ' · ' + c.iface + ' · Rate ' + c.tx + ' / ' + c.rx + ' · verbunden seit ' + hms(c.since) + ' (Klick: umbenennen)' },
-          name(c.mac), el('small', {}, r ? '← ' + r.from.ap : 'seit ' + hm(c.since)));
+        const n = el('span', { class: 'n', title: c.mac + (S.names[c.mac] && S.names[c.mac].ip ? ' · ' + S.names[c.mac].ip : '') + ' · SSID ' + c.ssid + ' · ' + c.iface + ' · Rate ' + c.tx + ' / ' + c.rx + {%MON009%} + hms(c.since) + {%MON107%} },
+          name(c.mac), el('small', {}, r ? '← ' + r.from.ap : {%MON010 x=hm(c.since)%}));
         n.addEventListener('click', () => rename(c.mac));
         t.append(el('div', { class: 'cl' + (r ? ' neu' : '') }, n, el('span', { class: 'bd' }, bandTxt(c.band)),
           el('div', { class: 'bar' }, el('i', { style: 'width:' + w + '%;background:' + sigCol(c.sig) })),
@@ -333,7 +333,7 @@
       }
       box.append(t);
     }
-    if (!aps.length) box.append(el('div', { class: 'leer' }, 'Keine WLAN-Interfaces gefunden - die WLAN-Ansicht gehört in WebFig des CAPsMAN.'));
+    if (!aps.length) box.append(el('div', { class: 'leer' }, {%MON012%}));
     return box;
   }
   // Abschnitte aus dem Log (vor dem Öffnen der Seite): connected bis disconnected bzw. bis zur nächsten Verbindung
@@ -375,8 +375,8 @@
         if (b - a < 0.5) return;
         const r = sv('rect', { x: a, y: y + (log ? 3 : 0), width: Math.max(1, b - a), height: RH - (log ? 6 : 0), fill: apCol(s.ap), 'fill-opacity': log ? 0.35 : s.band === '2' ? 0.6 : 0.9 });
         const sg = s.sig.map((p) => p[1]);
-        r.append(tip(s.ap + ' ' + bandTxt(s.band) + ' (' + s.iface + '), ' + hms(s.from) + '–' + (s.to ? hms(s.to) : 'jetzt') +
-          (sg.length ? ', Signal ' + Math.max(...sg) + ' … ' + Math.min(...sg) + ' dBm' : '') + (log ? ' – aus dem Log' : '')));
+        r.append(tip(s.ap + ' ' + bandTxt(s.band) + ' (' + s.iface + '), ' + hms(s.from) + '–' + (s.to ? hms(s.to) : {%MON013%}) +
+          (sg.length ? {%MON014 x=Math.max(...sg) x2=Math.min(...sg)%} : '') + (log ? {%MON015%} : '')));
         g.append(r);
         if (b - a > 34) g.append(sv('text', { x: a + 3, y: y + 14, fill: '#fff', style: 'fill:#fff;pointer-events:none' }, s.ap.slice(0, Math.floor((b - a) / 7)) + ' ' + (s.band === '2' ? '2,4' : s.band)));
         if (!log && s.sig.length) {
@@ -401,33 +401,33 @@
         mark(e.t, logTxt(e));
       }
     });
-    if (!rows.length) g.append(sv('text', { x: LW, y: TOP + 14, class: 'ax' }, 'noch keine Daten in diesem Zeitraum'));
+    if (!rows.length) g.append(sv('text', { x: LW, y: TOP + 14, class: 'ax' }, {%MON016%}));
     const lg = el('div', { class: 'lg' });
     Object.keys(apList()).sort().forEach((ap) => lg.append(el('span', { style: '--c:' + apCol(ap) }, ap)));
-    lg.append(el('small', { class: 'leer' }, 'kräftig 5/6 GHz, blass 2,4 GHz, schmal = aus dem Log; Linie = Signal (-90 … -30 dBm); ▼ = Wechsel'));
+    lg.append(el('small', { class: 'leer' }, {%MON017%}));
     return el('div', { class: 'tl' }, g, lg);
   }
   function evTxt(e) {
     const d = (p) => p ? p.ap + ' ' + bandTxt(p.band) + (p.sig !== null && p.sig !== undefined ? ' (' + p.sig + ' dBm)' : '') : '';
-    return { roam: 'Wechsel ' + d(e.from) + ' → ' + d(e.to), reconnect: 'neu verbunden an ' + d(e.to), connect: 'verbunden an ' + d(e.to), disconnect: 'getrennt von ' + d(e.from) }[e.kind] || e.kind;
+    return { roam: {%MON105 a=d(e.from) b=d(e.to)%}, reconnect: {%MON018 x=d(e.to)%}, connect: {%MON019 x=d(e.to)%}, disconnect: {%MON020 x=d(e.from)%} }[e.kind] || e.kind;
   }
   // Log-Ereignis wie die übrigen: AP und Band statt Interface, Grund ohne Signalangabe
   function logTxt(e) {
     const ifTxt = (n) => { const f = S.ifs[n]; return f ? f.ap + ' ' + bandTxt(f.band) : n; };
     const w = (e.prev ? ifTxt(e.prev) + ' → ' : '') + ifTxt(e.iface);
     const r = e.txt.replace(/,?\s*signal(?: strength)?[:=]?\s*-\d+/i, '').replace(/^[,\s]+/, '');
-    return { connected: 'verbunden an ', disconnected: 'getrennt von ', roamed: 'Wechsel ' }[e.kind] + w +
+    return { connected: {%MON021%}, disconnected: {%MON022%}, roamed: {%MON106%} }[e.kind] + w +
       (e.sig !== null ? ' (' + e.sig + ' dBm)' : '') + (r ? ': ' + r : '');
   }
   function events() {
     const l = S.ev.map((e) => ({ t: e.t, mac: e.mac, txt: evTxt(e), src: '' }))
       .concat(S.logEv.map((e) => ({ t: e.t, mac: e.mac, txt: logTxt(e), src: 'Log' })))
       .filter((e) => e.t > Date.now() - S.span).sort((a, b) => b.t - a.t).slice(0, 80);
-    if (!l.length) return el('div', { class: 'leer' }, 'keine Ereignisse in diesem Zeitraum');
+    if (!l.length) return el('div', { class: 'leer' }, {%MON023%});
     return el('table', {}, ...l.map((e) => el('tr', {}, el('td', {}, hms(e.t)), el('td', {}, name(e.mac)), el('td', { class: 'w' }, e.txt), el('td', { class: 'leer' }, e.src))));
   }
   function rename(mac) {
-    const v = prompt('Name für ' + mac + ' (leer = Name aus DHCP):', S.alias[mac] || '');
+    const v = prompt({%MON024 mac=mac%}, S.alias[mac] || '');
     if (v === null) return;
     if (v.trim()) S.alias[mac] = v.trim(); else delete S.alias[mac];
     save(); render();
@@ -482,16 +482,15 @@
   // Link zu WebFig eines anderen Geräts (gleiches Protokoll wie diese Seite)
   const wf = (ip, txt) => el('a', { href: location.protocol + '//' + ip + '/webfig/', target: '_blank' }, txt);
   function cmHint() {
-    const b = el('div', { class: 'hinweis' }, 'Dies ist nicht der CAPsMAN: Hier sieht die WLAN-Ansicht höchstens eigene Radios, nicht die Clients der APs. ' +
-      'Das Lesezeichen in WebFig des CAPsMAN öffnen: ');
+    const b = el('div', { class: 'hinweis' }, {%MON025%});
     S.cms.forEach((c, i) => { if (i) b.append(', '); b.append(wf(c.ip, c.n + ' (' + c.ip + ')')); });
-    if (!S.cms.length) b.append('Gerät mit Rolle capsman bzw. der Manager.');
+    if (!S.cms.length) b.append({%MON026%});
     return b;
   }
   async function search() {
     if (F.busy) return;
-    if (!F.q && !FK.some((k) => F[k])) { F.note = 'Suchtext oder einen Filter angeben.'; findView(); return; }
-    F.busy = true; F.note = 'Suche läuft (etwa eine Sekunde je Gerät) …'; findView();
+    if (!F.q && !FK.some((k) => F[k])) { F.note = {%MON027%}; findView(); return; }
+    F.busy = true; F.note = {%MON028%}; findView();
     const cmd = '$cfmFind "' + esc(F.q) + '"' + FK.map((k) => F[k] ? ' ' + k + '="' + esc(F[k]) + '"' : '').join('') + ' quiet=yes';
     const body = '/system script run cfm-mgr; :global cfmFind; :onerror e in={ :put ("' + JS + '" . [:serialize to=json [' + cmd + ']]) } do={ :put ("FEHLER: " . $e) }; :put "' + ENDE + '"';
     const fn = 'cfm-mon-' + Date.now() + '.txt';
@@ -519,11 +518,11 @@
       const jl = ls.find((l) => l.startsWith(JS));
       const jt = jl ? jl.slice(JS.length).trim() : '';
       F.hits = jt ? JSON.parse(jt) : null;
-      if (jl && !jt) ls.push('Der Manager lieferte nichts: $cfmFind fehlt dort (Framework vor DU1.4?).');
-      F.note = ls.filter((l) => !l.startsWith(JS)).join('\n') || (fertig ? '' : 'keine Rückmeldung nach 5 min');
+      if (jl && !jt) ls.push({%MON029%});
+      F.note = ls.filter((l) => !l.startsWith(JS)).join('\n') || (fertig ? '' : {%MON030%});
       if (!Array.isArray(F.hits)) F.hits = [];
     } catch (e) {
-      F.note = 'Fehler: ' + e.message + (/40[13]|permission|not allowed/i.test(e.message) ? ' – die Suche braucht einen User der Gruppe full' : '');
+      F.note = {%MON031 message=e.message x=((/40[13]|permission|not allowed/i.test(e.message) ? {%MON101%} : ''))%};
     }
     F.busy = false;
     findView();
@@ -539,11 +538,11 @@
       const ips = arr(h.ip);
       const sig = w ? parseInt(w.sig, 10) : NaN;
       let info = '';
-      if (w) info = 'seit ' + w.up + (w.rate ? ' · ' + Math.round(+w.rate / 1e6) + ' Mbit/s' : '');
-      else if (+h.links > 0) info = 'cfm-Gerät, ' + (+h.links > 1 ? h.links + ' Links per LLDP' : 'per LLDP');
-      else if (b.length && (h.uplink === true || h.uplink === 'true')) info = 'über Uplink zu ' + b[3];
-      else if (b.length) info = [b[3] ? 'Nachbar ' + b[3] : '', +b[4] > 1 ? b[4] + ' MACs am Port' : ''].filter(Boolean).join(', ');
-      else info = 'nur ARP/Lease bei ' + String(h.src || '?');
+      if (w) info = {%MON032 up=w.up x=((w.rate ? ' · ' + Math.round(+w.rate / 1e6) + ' Mbit/s' : ''))%};
+      else if (+h.links > 0) info = {%MON033 x=(+h.links > 1 ? h.links + ' Links per LLDP' : 'per LLDP')%};
+      else if (b.length && (h.uplink === true || h.uplink === 'true')) info = {%MON034 x=b[3]%};
+      else if (b.length) info = [b[3] ? {%MON115 x=(b[3])%} : '', +b[4] > 1 ? {%MON035 x=b[4]%} : ''].filter(Boolean).join(', ');
+      else info = {%MON036 x=(String(h.src || '?'))%};
       return { mac, nm, ips, dev: w ? String(w.ap) : b[0] || '', port: w ? '' : b[1] || '', band: w ? String(w.band) : '',
         vlan: String(w ? w.vid : b[2] || ''), ssid: w ? String(w.ssid) : '', sig: isNaN(sig) ? null : sig, info, wl: !!w,
         ort: w ? w.ap + ' ' + w.band : b.length ? b[0] + ' ' + b[1] : '' };
@@ -553,14 +552,11 @@
     const m = $('main');
     if (!m || S.tab !== 'find') return;
     if (!S.mgr) {
-      m.replaceChildren(el('div', { class: 'hinweis' }, 'Die Suche läuft auf dem cfm-Manager, dies ist er nicht. Das Lesezeichen in WebFig des Managers ' +
-        'öffnen (User der Gruppe full)' + (S.mgrAddr ? ': ' : '.'), ...(S.mgrAddr ? [wf(S.mgrAddr, S.mgrAddr)] : [])));
+      m.replaceChildren(el('div', { class: 'hinweis' }, {%MON037 x=(S.mgrAddr ? ': ' : '.')%}, ...(S.mgrAddr ? [wf(S.mgrAddr, S.mgrAddr)] : [])));
       return;
     }
     if (!S.findOk) {
-      m.replaceChildren(el('div', { class: 'note' }, 'Dieser Manager hat die Suche noch nicht: Seine Manager-Module sind älter als DU1.4 ' +
-        '(2026-10-16), dort ist $cfmFind noch ein interner Helfer. Sie kommt mit dem Framework-Update ' +
-        '(upload-seed.sh, $cfmRelease), sobald der Manager die neue Version selbst angewendet hat (sein Ring).'));
+      m.replaceChildren(el('div', { class: 'note' }, {%MON038%}));
       return;
     }
     let form = $('.ff');
@@ -572,12 +568,12 @@
         return i;
       };
       form = el('form', { class: 'ff', onsubmit: (e) => { e.preventDefault(); search(); } },
-        inp('q', 'MAC, IP, Name, Gerät:Port, AP, SSID', 'q'),
-        el('label', {}, 'Gerät', inp('host', 'z.B. sw1')), el('label', {}, 'Port', inp('port', 'ether7')),
+        inp('q', {%MON039%}, 'q'),
+        el('label', {}, {%MON040%}, inp('host', {%MON108%})), el('label', {}, {%MON041%}, inp('port', 'ether7')),
         el('label', {}, 'AP', inp('ap', '')), el('label', {}, 'SSID', inp('ssid', '')),
-        el('label', {}, 'VLAN', inp('vlan', '')), el('label', {}, 'Signal ≤', inp('signal', '-75')),
-        el('button', { class: 'prim', type: 'submit' }, 'Suchen'),
-        el('button', { type: 'button', onclick: () => { ['q', ...FK].forEach((k) => { F[k] = ''; }); form.querySelectorAll('input').forEach((i) => { i.value = ''; }); } }, 'Leeren'));
+        el('label', {}, 'VLAN', inp('vlan', '')), el('label', {}, {%MON042%}, inp('signal', '-75')),
+        el('button', { class: 'prim', type: 'submit' }, {%MON109%}),
+        el('button', { type: 'button', onclick: () => { ['q', ...FK].forEach((k) => { F[k] = ''; }); form.querySelectorAll('input').forEach((i) => { i.value = ''; }); } }, {%MON110%}));
       m.replaceChildren(form, el('div', { class: 'res' }));
       form.querySelector('input').focus();
     }
@@ -597,22 +593,22 @@
         form.querySelectorAll('input').forEach((i) => { i.value = F[i.dataset.k]; });
         search();
       };
-      const a = (txt, set, title) => { const x = el('a', { title: title || 'danach suchen' }, txt); x.addEventListener('click', () => go(set)); return x; };
+      const a = (txt, set, title) => { const x = el('a', { title: title || {%MON111%} }, txt); x.addEventListener('click', () => go(set)); return x; };
       const th = (k, t) => { const h = el('th', { title: 'sortieren' }, t + (F.sort === k ? (F.dir > 0 ? ' ▲' : ' ▼') : '')); h.addEventListener('click', () => { F.dir = F.sort === k ? -F.dir : 1; F.sort = k; findView(); }); return h; };
       const tr = rs.map((r) => {
-        const ort = r.wl ? [a(r.dev, { ap: r.dev }, 'Clients dieses APs'), ' ' + r.band]
-          : r.dev ? [a(r.dev, { host: r.dev }, 'alles an diesem Gerät'), ' ', a(r.port, { host: r.dev, port: r.port }, 'was hängt an diesem Port?')] : ['–'];
+        const ort = r.wl ? [a(r.dev, { ap: r.dev }, {%MON043%}), ' ' + r.band]
+          : r.dev ? [a(r.dev, { host: r.dev }, {%MON044%}), ' ', a(r.port, { host: r.dev, port: r.port }, {%MON045%})] : ['–'];
         const w = r.sig === null ? 0 : Math.max(4, Math.min(100, (r.sig + 90) / 60 * 100));
-        return el('tr', {}, el('td', {}, r.nm), el('td', { class: 'm' }, a(r.mac, { q: r.mac }, 'nur diese MAC')),
+        return el('tr', {}, el('td', {}, r.nm), el('td', { class: 'm' }, a(r.mac, { q: r.mac }, {%MON046%})),
           el('td', { class: 'm', title: r.ips.join(', ') }, r.ips[0] || '', r.ips.length > 1 ? ' +' + (r.ips.length - 1) : ''),
-          el('td', {}, ...ort), el('td', {}, r.vlan ? a(r.vlan, { vlan: r.vlan }, 'alles in diesem VLAN') : ''),
-          el('td', {}, r.ssid ? a(r.ssid, { ssid: r.ssid }, 'alle Clients dieser SSID') : ''),
+          el('td', {}, ...ort), el('td', {}, r.vlan ? a(r.vlan, { vlan: r.vlan }, {%MON047%}) : ''),
+          el('td', {}, r.ssid ? a(r.ssid, { ssid: r.ssid }, {%MON048%}) : ''),
           el('td', { class: 'm' }, ...(r.sig === null ? [] : [el('div', { class: 'bar' }, el('i', { style: 'width:' + w + '%;background:' + sigCol(r.sig) })), String(r.sig)])),
           el('td', { class: 'w' }, r.info));
       });
-      out.push(el('div', { class: 'note' }, rs.length + ' Treffer'));
-      if (rs.length) out.push(el('table', { class: 'hits' }, el('tr', {}, th('name', 'Name'), th('mac', 'MAC'), th('ip', 'IP'), th('ort', 'Ort'),
-        th('vlan', 'VLAN'), th('ssid', 'SSID'), th('sig', 'Signal'), el('th', {}, 'Info')), ...tr));
+      out.push(el('div', { class: 'note' }, {%MON116 n=(rs.length)%}));
+      if (rs.length) out.push(el('table', { class: 'hits' }, el('tr', {}, th('name', {%MON049%}), th('mac', 'MAC'), th('ip', 'IP'), th('ort', {%MON112%}),
+        th('vlan', 'VLAN'), th('ssid', 'SSID'), th('sig', {%MON050%}), el('th', {}, {%MON113%})), ...tr));
     }
     res.replaceChildren(...out);
   }
@@ -657,40 +653,40 @@
       try { S.ident = (await rest('GET', '/system/identity')).name; ok = true; } catch (e) { restOk(false); }
       if (ok) { mainView(); return; }
     }
-    const u = el('input', { name: 'username', placeholder: 'Benutzer', autocomplete: 'username' });
-    const p = el('input', { name: 'password', type: 'password', placeholder: 'Passwort', autocomplete: 'current-password' });
+    const u = el('input', { name: 'username', placeholder: {%MON051%}, autocomplete: 'username' });
+    const p = el('input', { name: 'password', type: 'password', placeholder: {%MON052%}, autocomplete: 'current-password' });
     const msg = el('div', { class: 'fehler' }, hinweis || '');
     const go = async (e) => {
       e.preventDefault();
       msg.textContent = '';
       const st = await xhrLogin(u.value, p.value);
-      if (st !== 200) { msg.textContent = 'Anmeldung fehlgeschlagen (' + (st || 'keine Verbindung') + ').'; p.select(); return; }
+      if (st !== 200) { msg.textContent = {%MON053 x=(st || {%MON102%})%}; p.select(); return; }
       restOk(true);
-      try { S.ident = (await rest('GET', '/system/identity')).name; } catch (e2) { msg.textContent = 'Fehler: ' + e2.message; return; }
+      try { S.ident = (await rest('GET', '/system/identity')).name; } catch (e2) { msg.textContent = {%MON054 message=e2.message%}; return; }
       mainView();
     };
     root.append(el('form', { class: 'login', onsubmit: go }, el('b', {}, 'cfm-Monitor'),
-      el('div', {}, 'WLAN-Clients und Roaming (in WebFig des CAPsMAN, Lesen genügt) und Gerätesuche (in WebFig des Managers, Gruppe full). Anmeldung an der REST-API dieses Geräts.'),
-      u, p, el('button', { class: 'prim', type: 'submit' }, 'Anmelden'), msg,
-      el('button', { type: 'button', onclick: hide }, 'Schließen')));
+      el('div', {}, {%MON055%}),
+      u, p, el('button', { class: 'prim', type: 'submit' }, {%MON056%}), msg,
+      el('button', { type: 'button', onclick: hide }, {%MON057%})));
     u.focus();
   }
   async function mainView() {
     root.querySelectorAll('header,main,.login').forEach((n) => n.remove());
     await detect();
-    const span = el('select', { title: 'Zeitraum der Zeitleiste', class: 'wl' },
+    const span = el('select', { title: {%MON058%}, class: 'wl' },
       ...[['15 min', 15 * 60e3], ['1 h', 3600e3], ['6 h', 6 * 3600e3], ['24 h', 24 * 3600e3]].map(([l, v]) => {
         const o = el('option', { value: v }, l); if (v === S.span) o.selected = true; return o;
       }));
     span.addEventListener('change', () => { S.span = +span.value; render(); });
-    const ev = el('select', { title: 'Abfrage alle …', class: 'wl' },
-      ...[5, 10, 30].map((v) => { const o = el('option', { value: v }, 'alle ' + v + ' s'); if (v === S.every) o.selected = true; return o; }));
+    const ev = el('select', { title: {%MON059%}, class: 'wl' },
+      ...[5, 10, 30].map((v) => { const o = el('option', { value: v }, {%MON060 v=v%}); if (v === S.every) o.selected = true; return o; }));
     ev.addEventListener('change', () => { S.every = +ev.value; S.tick = 0; start(); });
     const tb = (t, l) => { const b = el('button', { class: 'tab', type: 'button' }, l); b.dataset.t = t; b.addEventListener('click', () => tab(t)); return b; };
-    root.append(el('header', {}, el('b', {}, 'cfm-Monitor – ' + S.ident), tb('wlan', 'WLAN'), tb('find', 'Suche'), el('span', { class: 'st' }, ''),
+    root.append(el('header', {}, el('b', {}, {%MON061 ident=S.ident%}), tb('wlan', 'WLAN'), tb('find', {%MON062%}), el('span', { class: 'st' }, ''),
       el('span', { class: 'sp' }), span, ev,
-      el('button', { class: 'wl', onclick: () => { if (confirm('Verlauf im Browser löschen?')) { S.hist = {}; S.ev = []; save(); render(); } } }, 'Verlauf leeren'),
-      el('button', { onclick: hide }, 'Schließen')), el('main', {}));
+      el('button', { class: 'wl', onclick: () => { if (confirm({%MON063%})) { S.hist = {}; S.ev = []; save(); render(); } } }, {%MON064%}),
+      el('button', { onclick: hide }, {%MON057%})), el('main', {}));
     S.first = true; S.cur = {}; S.tick = 0;
     start();
     // Start im Reiter Suche, wenn dies der Manager, aber nicht der CAPsMAN ist bzw. kein WLAN hat

@@ -36,7 +36,7 @@
   :global cfmLeases
   :local keep $cfmLeases
   :local r ""
-  :onerror e in={ :set cfmLeases ({}); [[:parse $1]]; :set r $cfmLeases } do={ :set r ("nicht ladbar: " . $e) }
+  :onerror e in={ :set cfmLeases ({}); [[:parse $1]]; :set r $cfmLeases } do={ :set r ({%LEA001 e=$e%}) }
   :set cfmLeases $keep
   :return $r
 }
@@ -119,7 +119,7 @@
   :global cfmMB; :global cfmRings; :global cfmJson
   :local b [$cfmMB]
   :local v ([$cfmRings]->"latest")
-  :if ([:tonum $v] = 0) do={ :return "noch kein Release" }
+  :if ([:tonum $v] = 0) do={ :return {%LEA002%} }
   :local ix ([$cfmJson ($b . "/archive/v" . $v . "/index.dat")]->"files")
   :if ([:typeof $ix] != "array") do={ :return ("archive/v" . $v . "/index.dat fehlt") }
   :local d ""; :local seen ({})
@@ -140,9 +140,9 @@
 # Release nach einer Änderung an leases.rsc; Rückgabe "v<N>" oder "nein (<Grund>)"
 :global cfmLeaseRelease do={
   :global cfmLeaseWorkDiff; :global cfmRelease; :global cfmRings
-  :if ($1 = "no") do={ :return "nein (release=no)" }
+  :if ($1 = "no") do={ :return {%LEA003%} }
   :local d [$cfmLeaseWorkDiff]
-  :if ([:len $d] > 0) do={ :return ("nein (work/ hat weitere Änderungen:" . $d . " - Release macht der Admin)") }
+  :if ([:len $d] > 0) do={ :return ({%LEA004 d=$d%}) }
   # Ringe auf demselben Stand: an alle (die Lease ist die einzige Änderung), sonst nur Ring 0
   :local rg [$cfmRings]
   :local all "no"
@@ -150,7 +150,7 @@
   :local v ""
   :onerror e in={ :set v [$cfmRelease msg=$2 all=$all] } do={ :return ("nein (" . $e . ")") }
   :if ($all = "yes") do={ :return ("v" . $v) }
-  :return ("v" . $v . " (nur Ring 0 - Ringe 1/2 stehen auf älteren Versionen, Router dort erst nach \$cfmPromote)")
+  :return ({%LEA005 v=$v%})
 }
 
 :global cfmLease do={
@@ -274,7 +274,7 @@
     :if ([:typeof $h] != "num" or $h < 1 or $h > $hmax) do={ :return [$fail ("ip = Host-Anteil 1-" . $hmax)] }
     :if ($h = $gwh or $h = $dgw) do={ :return [$fail "ip ist die Adresse des Gateways"] }
     :if ([:typeof ($usedIp->[:tostr $h])] != "nothing") do={ :return [$fail ("ip ." . $h . " schon bei " . ($usedIp->[:tostr $h]))] }
-    :if ([$inPool $h $pool]) do={ :put ("Hinweis: ." . $h . " liegt im DHCP-Pool " . $dh) }
+    :if ([$inPool $h $pool]) do={ :put ({%LEA006 h=$h dh=$dh%}) }
   } else={
     :local top $hmax
     :if ($top > 250) do={ :set top 250 }
@@ -313,9 +313,9 @@
     :return [$fail ("Prüfung:" . $mine . " - nichts geändert")]
   }
   :put ("LEASE ok vlan=" . $vid . " name=" . $nm . " mac=" . $mc . " ip=" . (($nn->"addr") + $h))
-  :foreach x in=($ck->"warn") do={ :if ([:typeof [:find $x (" " . $nm . ":")]] = "num") do={ :put ("Warnung: " . $x) } }
+  :foreach x in=($ck->"warn") do={ :if ([:typeof [:find $x (" " . $nm . ":")]] = "num") do={ :put ({%LEA007 x=$x%}) } }
   :if ($other > 0) do={
-    :put ("RELEASE nein (" . $other . " andere Prüffehler in work/ - \$cfmCheck)")
+    :put ("RELEASE nein (" . $other . {%LEA008%})
   } else={
     :put ("RELEASE " . [$cfmLeaseRelease [:tostr $release] ("lease: " . $nm . " (VLAN " . $vid . ")")])
   }
@@ -326,7 +326,7 @@
     :if ([:len $tg] > 0) do={
       :put ("CNAME _acme-challenge." . $fq . ". CNAME " . $tg . ".")
     } else={
-      :put ("CNAME _acme-challenge." . $fq . ". CNAME <acme-dns-Subdomain> (global.rsc lease.acme fehlt)")
+      :put ("CNAME _acme-challenge." . $fq . {%LEA009%})
     }
   }
   :put "ERGEBNIS ok"
@@ -353,7 +353,7 @@
     :if ([:typeof $p] != "num") do={ :put ("ERGEBNIS fehler: " . $t . " (erwartet k=v)"); :return false }
     :local k [:pick $t 0 $p]; :local v [:pick $t ($p + 1) [:len $t]]
     :if (!($keys ~ ("," . $k . ","))) do={ :put ("ERGEBNIS fehler: unbekannter Schlüssel " . $k); :return false }
-    :if (!($v ~ "^[A-Za-z0-9:._@*,-]*\$")) do={ :put ("ERGEBNIS fehler: " . $k . ": unzulässige Zeichen"); :return false }
+    :if (!($v ~ "^[A-Za-z0-9:._@*,-]*\$")) do={ :put ("ERGEBNIS fehler: " . $k . {%LEA010%}); :return false }
     :set ($a->$k) $v
   }
   :return [$cfmLease ($w->0) name=($a->"name") vlan=($a->"vlan") mac=($a->"mac") ip=($a->"ip") wifi=($a->"wifi") allow=($a->"allow") acme=($a->"acme") release=($a->"release")]
@@ -365,23 +365,23 @@
   :local err ({}); :local warn ({})
   :local lc ($cfmG->"lease")
   :if ([:typeof $lc] = "array" and [:len $lc] > 0) do={
-    :foreach k,x in=$lc do={ :if ($k != "from" and $k != "rest" and $k != "acme") do={ :set ($warn->[:len $warn]) ("global.rsc: lease " . $k . " unbekannt (from, rest, acme)") } }
-    :if ([:len ($lc->"from")] = 0) do={ :set ($warn->[:len $warn]) "global.rsc: lease ohne from - niemand kann Leases eintragen (kein User cfm-lease)" }
+    :foreach k,x in=$lc do={ :if ($k != "from" and $k != "rest" and $k != "acme") do={ :set ($warn->[:len $warn]) ({%LEA011 k=$k%}) } }
+    :if ([:len ($lc->"from")] = 0) do={ :set ($warn->[:len $warn]) {%LEA012%} }
     :foreach a in=($lc->"from") do={
       :local s [:tostr $a]; :local p [:find $s "/"]
       :if ([:typeof $p] = "num") do={ :set s [:pick $s 0 $p] }
-      :if ([:typeof [:toip $s]] != "ip") do={ :set ($err->[:len $err]) ("global.rsc: lease from: " . $a . " ist keine IPv4-Adresse/kein Netz") }
+      :if ([:typeof [:toip $s]] != "ip") do={ :set ($err->[:len $err]) ({%LEA013 a=$a%}) }
     }
     :local r [:tostr ($lc->"rest")]
-    :if ([:len $r] > 0 and $r != "yes" and $r != "no") do={ :set ($err->[:len $err]) "global.rsc: lease rest nur \"yes\" oder \"no\"" }
+    :if ([:len $r] > 0 and $r != "yes" and $r != "no") do={ :set ($err->[:len $err]) {%LEA014%} }
     :global cfmVaultGet
-    :if ($r = "yes" and [:len [$cfmVaultGet "user.cfm-lease"]] = 0) do={ :set ($warn->[:len $warn]) "Vault: REST-Passwort des Lease-Users fehlt, \$cfmSecret key=user.cfm-lease value=... (dann \$cfmSecretPush)" }
-    :if ($r = "yes" and [:len [:tostr ($cfmG->"services"->"www-ssl")]] = 0) do={ :set ($warn->[:len $warn]) "global.rsc: lease rest=yes ohne www-ssl in services - REST geht nur über https" }
+    :if ($r = "yes" and [:len [$cfmVaultGet "user.cfm-lease"]] = 0) do={ :set ($warn->[:len $warn]) {%LEA015%} }
+    :if ($r = "yes" and [:len [:tostr ($cfmG->"services"->"www-ssl")]] = 0) do={ :set ($warn->[:len $warn]) {%LEA016%} }
     :local ok false
     :onerror e in={ :set ok ([:len [/file/get ($w . "/authorized_keys.cfm-lease") name]] > 0) } do={}
-    :if (!$ok and $r != "yes") do={ :set ($warn->[:len $warn]) "lease: authorized_keys.cfm-lease fehlt in work/ - Anmeldung per SSH nicht möglich" }
+    :if (!$ok and $r != "yes") do={ :set ($warn->[:len $warn]) {%LEA017%} }
     :local tg [:tostr ($lc->"acme")]
-    :if ([:len $tg] > 0 and !($tg ~ "^[A-Za-z0-9_.-]+\$")) do={ :set ($err->[:len $err]) "global.rsc: lease acme = CNAME-Ziel (acme-dns-Subdomain, z.B. 0123….auth.example.net)" }
+    :if ([:len $tg] > 0 and !($tg ~ "^[A-Za-z0-9_.-]+\$")) do={ :set ($err->[:len $err]) {%LEA018%} }
   }
   :return ({"err"=$err;"warn"=$warn})
 }

@@ -36,7 +36,7 @@
 :foreach x,bn in=$slv do={
   :foreach pid in=[/interface/bridge/port/find where interface=$x and !dynamic] do={
     :if ($cfmDry != true) do={ /interface/bridge/port/remove $pid }
-    $cfmLog ("Port " . $x . " aus der Bridge genommen (Slave von " . $bn . ")")
+    $cfmLog ({%XBD001 x=$x bn=$bn%})
   }
   :set ($cfmIdx->"/interface/bridge/port"->("bp:" . $x))
   :if ([:len [/interface/ethernet/find where name=$x]] > 0) do={ $cfmSet m="/interface/ethernet" n=({"name"=$x}) p=({"disabled"="no"}) }

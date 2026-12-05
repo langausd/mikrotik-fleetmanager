@@ -22,7 +22,7 @@
   :local hn [$cfmHostName $host]; :local host $hn
   $cfmLoadData
   :local sg [:tostr ($cfmG->"tls"->"signer")]
-  :if ([:len $sg] = 0) do={ :put "tls.signer ist leer (global.rsc) - nichts zu holen"; :return 0 }
+  :if ([:len $sg] = 0) do={ :put {%TLS009%}; :return 0 }
   :while ([:pick $sg ([:len $sg] - 1) [:len $sg]] = "/") do={ :set sg [:pick $sg 0 ([:len $sg] - 1)] }
   :local b [$cfmMB]
   :if (![$cfmFileEx ($b . "/live/c")]) do={ :onerror e in={ /file/add name=($b . "/live/c") type=directory } do={} }
@@ -40,9 +40,9 @@
           /tool/fetch url=($sg . "/" . $cn . ".pem") dst-path=$tmp as-value
           :delay 300ms
           :set c [/file/get $tmp contents]
-        } do={ :put ("TLS " . $name . ": nichts vom Signer (" . $e . ")") }
+        } do={ :put ({%TLS010 name=$name e=$e%}) }
         :onerror e in={ /file/remove $tmp } do={}
-        :if ([:len $c] > 0 and !($c ~ "BEGIN CERTIFICATE")) do={ :put ("TLS " . $name . ": Antwort des Signers ist kein Zertifikat - verworfen"); :set c "" }
+        :if ([:len $c] > 0 and !($c ~ "BEGIN CERTIFICATE")) do={ :put ({%TLS011 name=$name%}); :set c "" }
         :if ([:len $c] > 0) do={
           :local sfn ""
           :for i from=0 to=([:len ($d->"serial")] - 1) do={ :local x [:pick ($d->"serial") $i]; :if ($x = "/") do={ :set x "_" }; :set sfn ($sfn . $x) }
@@ -52,18 +52,18 @@
           :if ($old != $c) do={
             $cfmWrite $lf $c
             :set ($ch->$name) 1
-            :put ("TLS " . $name . ": neues Zertifikat fuer " . $cn)
-            :log info ("cfm: TLS - neues Zertifikat fuer " . $cn)
-          } else={ :put ("TLS " . $name . ": unveraendert") }
+            :put ({%TLS012 name=$name cn=$cn%})
+            :log info ({%TLS013 cn=$cn%})
+          } else={ :put ({%TLS030 name=$name%}) }
         }
       }
     }
   }
   :if ([:len $ch] > 0) do={
-    :put ("Manifeste: " . [$cfmManifests])
+    :put ({%TLS014 manifests=[$cfmManifests]%})
     :foreach n,x in=$ch do={ $cfmPush host=$n }
   }
-  :if ($nn = 0) do={ :put "TLS: kein Geraet mit offenem CSR (all=yes holt fuer alle)" }
+  :if ($nn = 0) do={ :put {%TLS015%} }
   :return [:len $ch]
 }
 
@@ -72,17 +72,17 @@
   :global cfmInvLoad; :global cfmMB; :global cfmJson; :global cfmPad; :global cfmFileEx; :global cfmEnrolled
   :local b [$cfmMB]
   :global cfmHead
-  :put [$cfmHead ({({"Gerät";12});({"Name";28});({"Tage";6});({"Zustand";9});({"CSR am Manager / Fehler";0})}) color=$color]
+  :put [$cfmHead ({({{%TLS026%};12});({"Name";28});({{%TLS027%};6});({{%TLS028%};9});({{%TLS029%};0})}) color=$color]
   :foreach name,d in=[$cfmInvLoad] do={
     :if ([$cfmEnrolled $d]) do={
       :local t ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"tls")
       :local cs "-"
-      :if ([$cfmFileEx ($b . "/state/" . [$cfmLower $name] . "/tls.csr")]) do={ :set cs "ja" }
+      :if ([$cfmFileEx ($b . "/state/" . [$cfmLower $name] . "/tls.csr")]) do={ :set cs {%SHW070%} }
       :if ([:typeof $t] = "array") do={
         :local dd [:tostr ($t->"d")]
         :if ($dd = "-1") do={ :set dd "-" }
         :put ([$cfmPad $name 12] . [$cfmPad [:tostr ($t->"cn")] 28] . [$cfmPad $dd 6] . [$cfmPad [:tostr ($t->"st")] 9] . $cs . " " . [:tostr ($t->"e")])
-      } else={ :put ([$cfmPad $name 12] . "(kein TLS-Status - Agent ohne DS3.6 oder tls aus)") }
+      } else={ :put ({%TLS016 name=[$cfmPad $name 12]%}) }
     }
   }
 }
@@ -93,30 +93,30 @@
   :local err ({}); :local warn ({})
   :local t ($cfmG->"tls")
   :if ([:typeof $t] = "nothing") do={ :return ({"err"=$err;"warn"=$warn}) }
-  :if ([:typeof $t] != "array") do={ :set ($err->[:len $err]) "global.rsc: tls muss ein Array sein ({\"signer\"=…})"; :return ({"err"=$err;"warn"=$warn}) }
+  :if ([:typeof $t] != "array") do={ :set ($err->[:len $err]) {%TLS017%}; :return ({"err"=$err;"warn"=$warn}) }
   :local sg [:tostr ($t->"signer")]
   :if ([:len $sg] = 0) do={
-    :if ([:len $t] > 0) do={ :set ($warn->[:len $warn]) "global.rsc: tls ohne signer - Zertifikate sind aus" }
+    :if ([:len $t] > 0) do={ :set ($warn->[:len $warn]) {%TLS018%} }
     :return ({"err"=$err;"warn"=$warn})
   }
-  :if (!($sg ~ "^https?://")) do={ :set ($err->[:len $err]) ("global.rsc: tls signer " . $sg . " ist keine http(s)-URL") }
+  :if (!($sg ~ "^https?://")) do={ :set ($err->[:len $err]) ({%TLS019 sg=$sg%}) }
   :local dom [:tostr ($cfmG->"domain")]
-  :if ([:len $dom] = 0 or !($dom ~ "[.]")) do={ :set ($warn->[:len $warn]) ("global.rsc: tls: domain " . $dom . " ist keine öffentliche Domain - eine öffentliche CA stellt dafür nichts aus") }
-  :if ([:len ($t->"from")] = 0) do={ :set ($warn->[:len $warn]) "global.rsc: tls ohne from - der Signer kann die CSRs nicht lesen (kein User cfm-cert)" }
+  :if ([:len $dom] = 0 or !($dom ~ "[.]")) do={ :set ($warn->[:len $warn]) ({%TLS020 dom=$dom%}) }
+  :if ([:len ($t->"from")] = 0) do={ :set ($warn->[:len $warn]) {%TLS021%} }
   :foreach a in=($t->"from") do={
     :local ip [:tostr $a]
     :if ([:typeof [:find $ip "/"]] != "nil") do={ :set ip [:pick $ip 0 [:find $ip "/"]] }
-    :if ([:typeof [:toip $ip]] != "ip") do={ :set ($err->[:len $err]) ("global.rsc: tls from: " . $a . " ist keine IPv4-Adresse/kein Netz") }
+    :if ([:typeof [:toip $ip]] != "ip") do={ :set ($err->[:len $err]) ({%TLS022 a=$a%}) }
   }
   :local sv ($t->"services")
   :if ([:typeof $sv] = "nothing") do={ :set sv {"www-ssl";"api-ssl"} }
   :foreach x in=$sv do={
-    :if ($x != "www-ssl" and $x != "api-ssl") do={ :set ($err->[:len $err]) ("global.rsc: tls services: " . $x . " (nur www-ssl, api-ssl)") } else={
-      :if ([:typeof ($cfmG->"services"->$x)] = "nothing") do={ :set ($warn->[:len $warn]) ("global.rsc: tls services nennt " . $x . ", services aber nicht - der Dienst bleibt aus") }
+    :if ($x != "www-ssl" and $x != "api-ssl") do={ :set ($err->[:len $err]) ({%TLS023 x=$x%}) } else={
+      :if ([:typeof ($cfmG->"services"->$x)] = "nothing") do={ :set ($warn->[:len $warn]) ({%TLS024 x=$x%}) }
     }
   }
   :local ok false
   :onerror e in={ :set ok ([:len [/file/get ($w . "/authorized_keys.cfm-cert") name]] > 0) } do={}
-  :if (!$ok and [:len ($t->"from")] > 0) do={ :set ($warn->[:len $warn]) "tls: authorized_keys.cfm-cert fehlt in work/ - der Signer kann sich nicht anmelden" }
+  :if (!$ok and [:len ($t->"from")] > 0) do={ :set ($warn->[:len $warn]) {%TLS025%} }
   :return ({"err"=$err;"warn"=$warn})
 }

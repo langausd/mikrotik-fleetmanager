@@ -18,10 +18,10 @@
   :global cfmCheckRun
   :local ck [$cfmCheckRun dir=$dir]
   :if ($quiet != "yes") do={
-    :foreach w in=($ck->"warn") do={ :put ("Warnung: " . $w) }
-    :foreach x in=($ck->"err") do={ :put ("Fehler: " . $x) }
-    :foreach x in=($ck->"note") do={ :put ("Hinweis: " . $x) }
-    :put ("Prüfung: " . [:len ($ck->"err")] . " Fehler, " . [:len ($ck->"warn")] . " Warnungen")
+    :foreach w in=($ck->"warn") do={ :put ({%CHK062 w=$w%}) }
+    :foreach x in=($ck->"err") do={ :put ({%CHK063 x=$x%}) }
+    :foreach x in=($ck->"note") do={ :put ({%CHK064 x=$x%}) }
+    :put ({%CHK065 err=[:len ($ck->"err")] warn=[:len ($ck->"warn")]%})
   }
   :return $ck
 }
@@ -45,9 +45,9 @@
   # Helfer aus lib/lib.rsc (lädt $cfmLoadData mit): fehlen sie, liefern Aufrufe stillschweigend
   # nichts und die Prüfung liefe halb blind
   :if ([:typeof $cfmNet] = "nothing" or [:typeof $cfmTarget] = "nothing") do={
-    :set ($err->[:len $err]) "lib/lib.rsc nicht geladen: Prüfung von VLAN-Netzen und Policy-Zielen nicht möglich"
+    :set ($err->[:len $err]) {%CHK066%}
   }
-  :if ([:len $le] > 0) do={ :set cfmMgrData 0; :set ($err->0) ("Daten in work/ nicht ladbar: " . $le); :return ({"err"=$err;"warn"=$warn}) }
+  :if ([:len $le] > 0) do={ :set cfmMgrData 0; :set ($err->0) ({%CHK067 le=$le%}); :return ({"err"=$err;"warn"=$warn}) }
   # mlag.rsc (DP2.2) selbst laden: $cfmLoadData des installierten Managers kennt sie vor DP2.2 nicht
   :set cfmMlag ({})
   :if ([$fex ($w . "/mlag.rsc")]) do={ :onerror e in={ [[:parse [/file/get ($w . "/mlag.rsc") contents]]] } do={ :set ($err->[:len $err]) ("mlag.rsc: " . $e) } }
@@ -61,8 +61,8 @@
     :local c [:find $sp ":"]
     :if ([:typeof $c] != "nil") do={ :set pn [:pick $sp 0 $c]; :set arg [:pick $sp ($c + 1) [:len $sp]] }
     :local pr ($cfmProfiles->$pn)
-    :if ([:typeof $pr] != "array") do={ :return ("unbekanntes Port-Profil " . $sp . " - fehlt in profiles.rsc (Profile einer neueren Vorlage nachtragen, Admin-Guide 4 \"profiles.rsc\")") }
-    :if ([:tostr ($pr->"untag")] = "arg" and [:typeof ($cfmVlans->$arg)] != "array") do={ :return ("VLAN " . $arg . " fehlt in vlans.rsc") }
+    :if ([:typeof $pr] != "array") do={ :return ({%CHK068 sp=$sp%}) }
+    :if ([:tostr ($pr->"untag")] = "arg" and [:typeof ($cfmVlans->$arg)] != "array") do={ :return ({%CHK069 arg=$arg%}) }
     :return ""
   }
   # MLAG-Knoten: wirksame STP-Priorität je Knoten (Vergleich unten)
@@ -96,9 +96,9 @@
   # Port-Profile
   :foreach pn,pr in=$cfmProfiles do={
     :local u [:tostr ($pr->"untag")]
-    :if ([:len $u] > 0 and $u != "arg" and [:typeof ($cfmVlans->$u)] != "array") do={ :set ($err->[:len $err]) ("profiles.rsc: " . $pn . ": untag " . $u . " ist kein VLAN") }
+    :if ([:len $u] > 0 and $u != "arg" and [:typeof ($cfmVlans->$u)] != "array") do={ :set ($err->[:len $err]) ({%CHK070 pn=$pn u=$u%}) }
     :local bs [$badSpec ($pr->"tag") z=$zones]
-    :if ([:len $bs] > 0) do={ :set ($err->[:len $err]) ("profiles.rsc: " . $pn . ": unbekannte VLANs/Zonen:" . $bs) }
+    :if ([:len $bs] > 0) do={ :set ($err->[:len $err]) ({%CHK071 pn=$pn bs=$bs%}) }
   }
   # VLANs der AP-Uplinks (Client-VLAN je MAC unten; WLAN und PPSK prüft lib/mgr-checkw.rsc)
   :local apTag [:tostr ($cfmProfiles->"trunk-ap"->"tag")]
@@ -106,19 +106,19 @@
   :foreach vid,v in=$cfmVlans do={
     :local dg [:tostr ($v->"dhcpGw")]
     :if ([:len $dg] > 0) do={
-      :local w ("vlans.rsc: VLAN " . $vid . ": dhcpGw " . $dg . " ")
+      :local w ({%CHK072 vid=$vid dg=$dg%})
       :local h [:tonum $dg]
       :local dh [:tostr ($v->"dhcp")]
-      :if ([:typeof $h] != "num" or $h < 1 or $h > 254) do={ :set ($err->[:len $err]) ($w . "muss ein Host-Anteil 1-254 sein") } else={
-        :if ([:len $dh] = 0 or $dh = "no") do={ :set ($warn->[:len $warn]) ($w . "wirkt nur mit dhcp") } else={
+      :if ([:typeof $h] != "num" or $h < 1 or $h > 254) do={ :set ($err->[:len $err]) ({%CHK073 w=$w%}) } else={
+        :if ([:len $dh] = 0 or $dh = "no") do={ :set ($warn->[:len $warn]) ({%CHK074 w=$w%}) } else={
           :local s [:find $dh "-"]
           :if ([:typeof $s] = "num") do={
-            :if ($h >= [:tonum [:pick $dh 0 $s]] and $h <= [:tonum [:pick $dh ($s + 1) [:len $dh]]]) do={ :set ($err->[:len $err]) ($w . "liegt im DHCP-Bereich " . $dh) }
+            :if ($h >= [:tonum [:pick $dh 0 $s]] and $h <= [:tonum [:pick $dh ($s + 1) [:len $dh]]]) do={ :set ($err->[:len $err]) ({%CHK075 w=$w dh=$dh%}) }
           }
         }
         :local gwh [:tonum ($v->"gw")]
         :if ([:typeof $gwh] != "num") do={ :set gwh 1 }
-        :if ($h = $gwh) do={ :set ($warn->[:len $warn]) ($w . "ist das Gateway selbst (Eintrag überflüssig)") }
+        :if ($h = $gwh) do={ :set ($warn->[:len $warn]) ({%CHK076 w=$w%}) }
       }
     }
   }
@@ -127,9 +127,9 @@
   :local lName ({}); :local lWifi ({})
   :foreach vid,ls in=$cfmLeases do={
     :local v ($cfmVlans->[:tostr $vid])
-    :if ([:typeof $v] != "array") do={ :set ($err->[:len $err]) ("leases.rsc: VLAN " . $vid . " fehlt in vlans.rsc") } else={
+    :if ([:typeof $v] != "array") do={ :set ($err->[:len $err]) ({%CHK077 vid=$vid%}) } else={
       :local dh [:tostr ($v->"dhcp")]
-      :if ([:len $dh] = 0 or $dh = "no" or [:tostr ($v->"onboard")] = "yes") do={ :set ($warn->[:len $warn]) ("leases.rsc: VLAN " . $vid . " ohne DHCP der Router - die Leases wirken nicht") }
+      :if ([:len $dh] = 0 or $dh = "no" or [:tostr ($v->"onboard")] = "yes") do={ :set ($warn->[:len $warn]) ({%CHK078 vid=$vid%}) }
       :local nn [$cfmNet $vid]
       :local hmax 254
       :if ([:len [:tostr ($nn->"pfx")]] > 0) do={
@@ -141,105 +141,105 @@
       :if ([:typeof $gwh] != "num") do={ :set gwh 1 }
       :local lMac ({}); :local lIp ({})
       :foreach ln,ld in=$ls do={
-        :local w ("leases.rsc: VLAN " . $vid . " " . $ln . ": ")
-        :if (!($ln ~ "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\$")) do={ :set ($err->[:len $err]) ($w . "Name nur aus Buchstaben, Ziffern und \"-\" (DNS)") }
-        :if ([:typeof ($lName->$ln)] != "nothing") do={ :set ($err->[:len $err]) ($w . "Name schon in VLAN " . ($lName->$ln)) }
+        :local w ({%CHK079 vid=$vid ln=$ln%})
+        :if (!($ln ~ "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\$")) do={ :set ($err->[:len $err]) ({%CHK080 w=$w%}) }
+        :if ([:typeof ($lName->$ln)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK081 w=$w ln=($lName->$ln)%}) }
         :set ($lName->$ln) $vid
         :local mac [$cfmMacUp ($ld->"mac")]
-        :if (!($mac ~ "^([0-9A-F][0-9A-F]:){5}[0-9A-F][0-9A-F]\$")) do={ :set ($err->[:len $err]) ($w . "MAC fehlt oder ungültig (AA:BB:CC:DD:EE:FF)") } else={
-          :if ([:typeof ($lMac->$mac)] != "nothing") do={ :set ($err->[:len $err]) ($w . "MAC schon bei " . ($lMac->$mac)) }
+        :if (!($mac ~ "^([0-9A-F][0-9A-F]:){5}[0-9A-F][0-9A-F]\$")) do={ :set ($err->[:len $err]) ({%CHK082 w=$w%}) } else={
+          :if ([:typeof ($lMac->$mac)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK083 w=$w mac=($lMac->$mac)%}) }
           :set ($lMac->$mac) $ln
           # Client-VLAN je MAC (DW2.6): ein Gerät mit zufälliger MAC je SSID landet nach einem Wechsel wieder im
           # VLAN der SSID; das VLAN muss auf den AP-Uplinks liegen (wie bei PPSK)
           :if ([:tostr ($ld->"wifi")] = "yes") do={
-            :if ([:typeof ($lWifi->$mac)] != "nothing") do={ :set ($err->[:len $err]) ($w . "wifi: MAC schon mit wifi in VLAN " . ($lWifi->$mac) . " - nur ein VLAN je MAC") }
+            :if ([:typeof ($lWifi->$mac)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK084 w=$w mac=($lWifi->$mac)%}) }
             :set ($lWifi->$mac) $vid
-            :if ([:typeof [:find "26AE" [:pick $mac 1 2]]] = "num") do={ :set ($warn->[:len $warn]) ($w . "wifi: lokal verwaltete (zufällige) MAC - wechselt das Gerät sie, gilt wieder das VLAN der SSID") }
-            :if ([:len $apTag] > 0 and ![$inSpec $apTag v=[:tostr $vid]]) do={ :set ($warn->[:len $warn]) ($w . "wifi: VLAN " . $vid . " fehlt im AP-Uplink-Profil trunk-ap") }
+            :if ([:typeof [:find "26AE" [:pick $mac 1 2]]] = "num") do={ :set ($warn->[:len $warn]) ({%CHK085 w=$w%}) }
+            :if ([:len $apTag] > 0 and ![$inSpec $apTag v=[:tostr $vid]]) do={ :set ($warn->[:len $warn]) ({%CHK086 w=$w vid=$vid%}) }
           }
         }
         :local wf [:tostr ($ld->"wifi")]
-        :if ([:len $wf] > 0 and $wf != "yes" and $wf != "no") do={ :set ($err->[:len $err]) ($w . "wifi nur \"yes\" oder \"no\"") }
+        :if ([:len $wf] > 0 and $wf != "yes" and $wf != "no") do={ :set ($err->[:len $err]) ({%CHK087 w=$w%}) }
         # Freigaben je Client (DR2.9): Listen aus global.rsc allow, NAT-Kennzeichen wie in der Policy
         :if ([:len ($ld->"allow")] > 0) do={
-          :if ([:typeof ($ld->"allow")] != "array") do={ :set ($err->[:len $err]) ($w . "allow als Liste {\"*liste\";\"liste2\"}") } else={
+          :if ([:typeof ($ld->"allow")] != "array") do={ :set ($err->[:len $err]) ({%CHK088 w=$w%}) } else={
             :foreach t0 in=($ld->"allow") do={
               :local pt [$cfmTarget $t0]
-              :if ([:typeof ($cfmG->"allow"->($pt->"t"))] != "array") do={ :set ($err->[:len $err]) ($w . "allow " . $t0 . ": Liste " . ($pt->"t") . " fehlt in global.rsc allow") }
+              :if ([:typeof ($cfmG->"allow"->($pt->"t"))] != "array") do={ :set ($err->[:len $err]) ({%CHK089 w=$w t0=$t0 t=($pt->"t")%}) }
               :local nat [:tostr ($pt->"nat")]
-              :if ([:len $nat] > 0 and $nat != "masq" and [:typeof [:toip $nat]] != "ip") do={ :set ($err->[:len $err]) ($w . "allow " . $t0 . ": ungültiges NAT-Kennzeichen (*liste oder liste@Adresse)") }
+              :if ([:len $nat] > 0 and $nat != "masq" and [:typeof [:toip $nat]] != "ip") do={ :set ($err->[:len $err]) ({%CHK090 w=$w t0=$t0%}) }
             }
-            :if ([:tostr ($v->"l3")] = "no") do={ :set ($warn->[:len $warn]) ($w . "allow wirkt nicht - VLAN ohne Routing (l3=no)") }
+            :if ([:tostr ($v->"l3")] = "no") do={ :set ($warn->[:len $warn]) ({%CHK091 w=$w%}) }
           }
         }
         :local h [:tonum ($ld->"ip")]
-        :if ([:typeof $h] != "num" or $h < 1 or $h > $hmax) do={ :set ($err->[:len $err]) ($w . "ip = Host-Anteil 1-" . $hmax) } else={
-          :if ($h = $gwh) do={ :set ($err->[:len $err]) ($w . "ip ist die Adresse des Gateways") }
-          :if ([:tostr $h] = [:tostr ($v->"dhcpGw")]) do={ :set ($err->[:len $err]) ($w . "ip ist dhcpGw (Gateway der Clients)") }
-          :if ([:typeof ($lIp->[:tostr $h])] != "nothing") do={ :set ($err->[:len $err]) ($w . "ip schon bei " . ($lIp->[:tostr $h])) }
+        :if ([:typeof $h] != "num" or $h < 1 or $h > $hmax) do={ :set ($err->[:len $err]) ({%CHK219 w=$w hmax=$hmax%}) } else={
+          :if ($h = $gwh) do={ :set ($err->[:len $err]) ({%CHK092 w=$w%}) }
+          :if ([:tostr $h] = [:tostr ($v->"dhcpGw")]) do={ :set ($err->[:len $err]) ({%CHK093 w=$w%}) }
+          :if ([:typeof ($lIp->[:tostr $h])] != "nothing") do={ :set ($err->[:len $err]) ({%CHK094 w=$w h=($lIp->[:tostr $h])%}) }
           :set ($lIp->[:tostr $h]) $ln
-          :if ($h >= 251 and $h <= 254) do={ :set ($warn->[:len $warn]) ($w . ".251-.254 nutzen VRRP-Router als eigene Adresse (routerId 1-4)") }
+          :if ($h >= 251 and $h <= 254) do={ :set ($warn->[:len $warn]) ({%CHK095 w=$w%}) }
         }
       }
     }
   }
   :foreach hn,hd in=[$cfmInvLoad] do={
-    :if ([:typeof ($lName->$hn)] != "nothing") do={ :set ($err->[:len $err]) ("leases.rsc: Name " . $hn . " ist auch ein Gerät (gleicher DNS-Name)") }
+    :if ([:typeof ($lName->$hn)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK096 hn=$hn%}) }
   }
   # NTP-Umleitung (DN2.2): nur "redirect", braucht ein Router-Interface
   :foreach vid,v in=$cfmVlans do={
     :local nt [:tostr ($v->"ntp")]
-    :if ([:len $nt] > 0 and $nt != "redirect") do={ :set ($err->[:len $err]) ("vlans.rsc: VLAN " . $vid . ": ntp " . $nt . " (nur redirect)") }
-    :if ($nt = "redirect" and [:tostr ($v->"l3")] = "no") do={ :set ($warn->[:len $warn]) ("vlans.rsc: VLAN " . $vid . ": ntp redirect ohne Router (l3=no) wirkt nicht") }
+    :if ([:len $nt] > 0 and $nt != "redirect") do={ :set ($err->[:len $err]) ({%CHK097 vid=$vid nt=$nt%}) }
+    :if ($nt = "redirect" and [:tostr ($v->"l3")] = "no") do={ :set ($warn->[:len $warn]) ({%CHK098 vid=$vid%}) }
   }
   # DNS der Router (DN3.1): Adressen gültig, Größe lesbar, Adlisten per https, Domains ohne Leerzeichen,
   # Log-Schalter; unbekannte Schlüssel (Tippfehler) als Warnung
   :local dn "dns.rsc: "
   :local dnOk do={ :return ([:tostr $1] ~ "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)+\\.?\$") }
   :foreach k,v in=$cfmDns do={
-    :if (!($k ~ "^(servers|cache|adlists|allow|forward|log|self)\$")) do={ :set ($warn->[:len $warn]) ($dn . "unbekannter Schlüssel " . $k . " (servers, cache, adlists, allow, forward, log, self)") }
+    :if (!($k ~ "^(servers|cache|adlists|allow|forward|log|self)\$")) do={ :set ($warn->[:len $warn]) ({%CHK099 dn=$dn k=$k%}) }
   }
-  :foreach a in=($cfmDns->"servers") do={ :if ([:typeof [:toip $a]] != "ip") do={ :set ($err->[:len $err]) ($dn . "servers: " . $a . " ist keine IPv4-Adresse") } }
+  :foreach a in=($cfmDns->"servers") do={ :if ([:typeof [:toip $a]] != "ip") do={ :set ($err->[:len $err]) ({%CHK100 dn=$dn a=$a%}) } }
   :local dc [:tostr ($cfmDns->"cache")]
-  :if ([:len $dc] > 0 and [:typeof [$cfmKib $dc]] != "num") do={ :set ($err->[:len $err]) ($dn . "cache " . $dc . " (z.B. 64M, Einheiten k/M/G oder KiB als Zahl)") }
-  :if ([:len ($cfmDns->"adlists")] > 0 and [:len $dc] = 0) do={ :set ($warn->[:len $warn]) ($dn . "adlists ohne cache - die Listen liegen im DNS-Cache (RouterOS-Standard 2M), je 100 000 Namen gut 7 MB") }
+  :if ([:len $dc] > 0 and [:typeof [$cfmKib $dc]] != "num") do={ :set ($err->[:len $err]) ({%CHK101 dn=$dn dc=$dc%}) }
+  :if ([:len ($cfmDns->"adlists")] > 0 and [:len $dc] = 0) do={ :set ($warn->[:len $warn]) ({%CHK102 dn=$dn%}) }
   :foreach u in=($cfmDns->"adlists") do={
     :local us [:tostr $u]
     :if ([:pick $us 0 8] != "https://") do={
-      :if ([:pick $us 0 7] = "http://") do={ :set ($warn->[:len $warn]) ($dn . "adlists: " . $us . " ohne https (keine Zertifikatsprüfung)") } else={ :set ($err->[:len $err]) ($dn . "adlists: " . $us . " ist keine http(s)-URL") }
+      :if ([:pick $us 0 7] = "http://") do={ :set ($warn->[:len $warn]) ({%CHK103 dn=$dn us=$us%}) } else={ :set ($err->[:len $err]) ({%CHK104 dn=$dn us=$us%}) }
     }
   }
-  :foreach a in=($cfmDns->"allow") do={ :if (![$dnOk $a]) do={ :set ($err->[:len $err]) ($dn . "allow: " . $a . " ist kein Domainname") } }
+  :foreach a in=($cfmDns->"allow") do={ :if (![$dnOk $a]) do={ :set ($err->[:len $err]) ({%CHK105 dn=$dn a=$a%}) } }
   :foreach fd,fs in=($cfmDns->"forward") do={
-    :if (![$dnOk $fd]) do={ :set ($err->[:len $err]) ($dn . "forward: " . $fd . " ist kein Domainname") }
-    :foreach a in=[:toarray $fs] do={ :if ([:typeof [:toip $a]] != "ip") do={ :set ($err->[:len $err]) ($dn . "forward " . $fd . ": " . $a . " ist keine IPv4-Adresse") } }
+    :if (![$dnOk $fd]) do={ :set ($err->[:len $err]) ({%CHK106 dn=$dn fd=$fd%}) }
+    :foreach a in=[:toarray $fs] do={ :if ([:typeof [:toip $a]] != "ip") do={ :set ($err->[:len $err]) ({%CHK107 dn=$dn fd=$fd a=$a%}) } }
   }
   :local dlm ($cfmDns->"log"->"memory")
-  :if ([:len [:tostr $dlm]] > 0 and !([:tostr $dlm] ~ "^[0-9]+\$")) do={ :set ($err->[:len $err]) ($dn . "log memory " . $dlm . " (Zeilen als Zahl, 0 = aus)") }
+  :if ([:len [:tostr $dlm]] > 0 and !([:tostr $dlm] ~ "^[0-9]+\$")) do={ :set ($err->[:len $err]) ({%CHK108 dn=$dn dlm=$dlm%}) }
   :local dls [:tostr ($cfmDns->"log"->"syslog")]
-  :if ([:len $dls] > 0 and $dls != "yes" and $dls != "no") do={ :set ($err->[:len $err]) ($dn . "log syslog " . $dls . " (yes oder no)") }
-  :if ($dls = "yes" and [:len [:tostr ($cfmG->"syslog")]] = 0) do={ :set ($warn->[:len $warn]) ($dn . "log syslog=yes wirkt nur mit syslog in global.rsc") }
+  :if ([:len $dls] > 0 and $dls != "yes" and $dls != "no") do={ :set ($err->[:len $err]) ({%CHK109 dn=$dn dls=$dls%}) }
+  :if ($dls = "yes" and [:len [:tostr ($cfmG->"syslog")]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK110 dn=$dn%}) }
   # DNS-Selbstbedienung (DN3.2): Zonen vorhanden, deny als Domainnamen, hours 1..168, User-Name, RAM-Log nötig
   :local ds ($cfmDns->"self")
   :if ([:typeof $ds] = "array") do={
-    :foreach k,v in=$ds do={ :if (!($k ~ "^(zones|deny|hours|user)\$")) do={ :set ($warn->[:len $warn]) ($dn . "self: unbekannter Schlüssel " . $k . " (zones, deny, hours, user)") } }
-    :if ([:len ($ds->"zones")] = 0) do={ :set ($warn->[:len $warn]) ($dn . "self ohne zones - Selbstbedienung aus") }
+    :foreach k,v in=$ds do={ :if (!($k ~ "^(zones|deny|hours|user)\$")) do={ :set ($warn->[:len $warn]) ({%CHK111 dn=$dn k=$k%}) } }
+    :if ([:len ($ds->"zones")] = 0) do={ :set ($warn->[:len $warn]) ({%CHK112 dn=$dn%}) }
     :foreach z in=($ds->"zones") do={
       :local zf false
       :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"zone")] = $z and [:tostr ($v->"l3")] != "no") do={ :set zf true } }
-      :if (!$zf) do={ :set ($err->[:len $err]) ($dn . "self zones: keine geroutete Zone " . $z . " in vlans.rsc") }
+      :if (!$zf) do={ :set ($err->[:len $err]) ({%CHK113 dn=$dn z=$z%}) }
     }
-    :foreach a in=($ds->"deny") do={ :if (![$dnOk $a] or [:tostr $a] ~ "[A-Z]") do={ :set ($err->[:len $err]) ($dn . "self deny: " . $a . " ist kein Domainname (klein geschrieben)") } }
+    :foreach a in=($ds->"deny") do={ :if (![$dnOk $a] or [:tostr $a] ~ "[A-Z]") do={ :set ($err->[:len $err]) ({%CHK114 dn=$dn a=$a%}) } }
     :local sh [:tostr ($ds->"hours")]
-    :if ([:len $sh] > 0 and (!($sh ~ "^[0-9]+\$") or [:tonum $sh] < 1 or [:tonum $sh] > 168)) do={ :set ($err->[:len $err]) ($dn . "self hours " . $sh . " (Stunden, 1 bis 168)") }
+    :if ([:len $sh] > 0 and (!($sh ~ "^[0-9]+\$") or [:tonum $sh] < 1 or [:tonum $sh] > 168)) do={ :set ($err->[:len $err]) ({%CHK115 dn=$dn sh=$sh%}) }
     :local su [:tostr ($ds->"user")]
     :if ([:len $su] = 0) do={ :set su "dns" }
-    :if (!($su ~ "^[a-z][a-z0-9_-]*\$") or [:typeof ($cfmG->"users"->$su)] != "nothing" or $su = [:tostr ($cfmG->"capsmanApi"->"user")]) do={ :set ($err->[:len $err]) ($dn . "self user " . $su . " (Kleinbuchstaben, nicht einer der users oder der capsmanApi-User)") }
+    :if (!($su ~ "^[a-z][a-z0-9_-]*\$") or [:typeof ($cfmG->"users"->$su)] != "nothing" or $su = [:tostr ($cfmG->"capsmanApi"->"user")]) do={ :set ($err->[:len $err]) ({%CHK116 dn=$dn su=$su%}) }
     :if ([:len ($ds->"zones")] > 0) do={
-      :if ([:len [$cfmVaultGet ("user." . $su)]] = 0) do={ :set ($warn->[:len $warn]) ($dn . "self: Passwort fehlt, \$cfmSecret key=user." . $su . " value=... (bis dahin ist der User aus)") }
-      :if ([:tonum $dlm] = 0 or [:len [:tostr $dlm]] = 0) do={ :set ($err->[:len $err]) ($dn . "self braucht log memory (das Lesezeichen liest den RAM-Puffer cfmdns)") }
-      :if ([:len [:tostr ($cfmG->"notify"->"url")]] = 0) do={ :set ($warn->[:len $warn]) ($dn . "self ohne notify.url in global.rsc - Freischaltungen werden nicht gemeldet") }
-      :if ([:len ($cfmDns->"servers")] = 0) do={ :set ($warn->[:len $warn]) ($dn . "self ohne servers: Freischaltungen gehen an wan.dns der Router, ein Router ohne wan.dns bekommt keine Selbstbedienung") }
+      :if ([:len [$cfmVaultGet ("user." . $su)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK117 dn=$dn su=$su%}) }
+      :if ([:tonum $dlm] = 0 or [:len [:tostr $dlm]] = 0) do={ :set ($err->[:len $err]) ({%CHK118 dn=$dn%}) }
+      :if ([:len [:tostr ($cfmG->"notify"->"url")]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK119 dn=$dn%}) }
+      :if ([:len ($cfmDns->"servers")] = 0) do={ :set ($warn->[:len $warn]) ({%CHK120 dn=$dn%}) }
     }
   }
   # Asymmetrisches Routing (DR3.2, DR3.2.1): in lib/mgr-checkn.rsc ($cfmCheckNet), neben den Standort-Netzen
@@ -250,36 +250,36 @@
       :local lv [:tostr ($v->$f)]
       :if ([:len $lv] > 0) do={
         :set any true
-        :if ([:typeof [$cfmLimit $lv]] != "array") do={ :set ($err->[:len $err]) ("vlans.rsc: VLAN " . $vid . ": " . $f . " " . $lv . " (Download/Upload, z.B. 50M/10M; Einheiten k, M, G ohne Komma)") }
+        :if ([:typeof [$cfmLimit $lv]] != "array") do={ :set ($err->[:len $err]) ({%CHK121 vid=$vid f=$f lv=$lv%}) }
       }
     }
-    :if ($any and ([:tostr ($v->"l3")] = "no" or [:len ([$cfmNet $vid]->"net")] = 0)) do={ :set ($warn->[:len $warn]) ("vlans.rsc: VLAN " . $vid . ": limit ohne Router-Interface (l3=no) oder Subnetz wirkt nicht") }
+    :if ($any and ([:tostr ($v->"l3")] = "no" or [:len ([$cfmNet $vid]->"net")] = 0)) do={ :set ($warn->[:len $warn]) ({%CHK122 vid=$vid%}) }
   }
   # Isolierte VLANs (DP3.1): isolate yes/no, Ausnahmen auflösbar (Name mit MAC in leases.rsc oder MAC),
   # nicht das Onboarding-VLAN, ohne Router nur Broadcast und Ausnahmen
   :foreach vid,v in=$cfmVlans do={
     :local is [:tostr ($v->"isolate")]
-    :local vw ("vlans.rsc: VLAN " . $vid . ": ")
-    :if ([:len $is] > 0 and $is != "yes" and $is != "no") do={ :set ($err->[:len $err]) ($vw . "isolate " . $is . " (yes oder no)") }
+    :local vw ({%CHK045 vid=$vid%})
+    :if ([:len $is] > 0 and $is != "yes" and $is != "no") do={ :set ($err->[:len $err]) ({%CHK123 vw=$vw is=$is%}) }
     :if ($is = "yes") do={
-      :if ([:tostr ($v->"onboard")] = "yes") do={ :set ($err->[:len $err]) ($vw . "das Onboarding-VLAN nicht isolieren") }
-      :if ([:tostr ($v->"l3")] = "no") do={ :set ($warn->[:len $warn]) ($vw . "isolate ohne Router (l3=no) - die Clients erreichen nur Broadcast und die Ausnahmen") }
+      :if ([:tostr ($v->"onboard")] = "yes") do={ :set ($err->[:len $err]) ({%CHK124 vw=$vw%}) }
+      :if ([:tostr ($v->"l3")] = "no") do={ :set ($warn->[:len $warn]) ({%CHK125 vw=$vw%}) }
       :foreach a in=[:toarray ($v->"isolateAllow")] do={
         :local mac [:tostr $a]
         :local ok ([:len $mac] = 17 and $mac ~ "^[0-9A-Fa-f][0-9A-Fa-f](:[0-9A-Fa-f][0-9A-Fa-f])+\$")
-        :if (!$ok and [:len [:tostr ($cfmLeases->$vid->$a->"mac")]] = 0) do={ :set ($err->[:len $err]) ($vw . "isolateAllow " . $a . ": weder MAC-Adresse noch Name mit MAC in leases.rsc (VLAN " . $vid . ")") }
+        :if (!$ok and [:len [:tostr ($cfmLeases->$vid->$a->"mac")]] = 0) do={ :set ($err->[:len $err]) ({%CHK126 vw=$vw a=$a vid=$vid%}) }
       }
     } else={
-      :if ([:len [:tostr ($v->"isolateAllow")]] > 0) do={ :set ($warn->[:len $warn]) ($vw . "isolateAllow wirkt nur mit isolate=yes") }
+      :if ([:len [:tostr ($v->"isolateAllow")]] > 0) do={ :set ($warn->[:len $warn]) ({%CHK127 vw=$vw%}) }
     }
   }
   # IP-Dienste: nur RouterOS-Namen (http/https blieben stillschweigend wirkungslos), jeder Port nur
   # einmal (www-ssl und reverse-proxy stehen ab Werk beide auf 443)
   :local svp ({})
   :foreach sn,sp in=($cfmG->"services") do={
-    :if (!($sn ~ "^(telnet|ftp|www|www-ssl|reverse-proxy|api|api-ssl|ssh|winbox)\$")) do={ :set ($err->[:len $err]) ("global.rsc: services nennt unbekannten Dienst " . $sn . " (RouterOS-Namen: telnet, ftp, www, www-ssl, reverse-proxy, api, api-ssl, ssh, winbox)") }
+    :if (!($sn ~ "^(telnet|ftp|www|www-ssl|reverse-proxy|api|api-ssl|ssh|winbox)\$")) do={ :set ($err->[:len $err]) ({%CHK128 sn=$sn%}) }
     :local pk [:tostr $sp]
-    :if ([:typeof ($svp->$pk)] != "nothing") do={ :set ($err->[:len $err]) ("global.rsc: services: Port " . $pk . " doppelt (" . ($svp->$pk) . ", " . $sn . ")") }
+    :if ([:typeof ($svp->$pk)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK129 pk=$pk pk2=($svp->$pk) sn=$sn%}) }
     :set ($svp->$pk) $sn
   }
   # Zonen-Matrix, Management-Zugang, MGMT-VLAN; gekoppelte Standorte (DR4.3) sind Zonen
@@ -287,26 +287,26 @@
   :foreach z,x in=$zones do={ :set ($pz->$z) 1 }
   :foreach sn,sd in=($cfmWg->"sites") do={ :set ($pz->$sn) 1 }
   :foreach z,to in=($cfmG->"policy") do={
-    :if ([:typeof ($pz->$z)] = "nothing") do={ :set ($err->[:len $err]) ("global.rsc: policy nennt Zone " . $z . ", kein VLAN hat diese Zone (und kein Standort in wireguard.rsc heißt so)") }
+    :if ([:typeof ($pz->$z)] = "nothing") do={ :set ($err->[:len $err]) ({%CHK130 z=$z%}) }
     :foreach t0 in=[:toarray $to] do={
       :local pt [$cfmTarget $t0]
       :local t ($pt->"t")
       :local al ([:pick $t 0 6] = "allow:")
       :if ($al) do={
-        :if ([:typeof ($cfmG->"allow"->[:pick $t 6 [:len $t]])] != "array") do={ :set ($err->[:len $err]) ("global.rsc: policy " . $z . " -> " . $t0 . ": Liste fehlt in allow") }
+        :if ([:typeof ($cfmG->"allow"->[:pick $t 6 [:len $t]])] != "array") do={ :set ($err->[:len $err]) ({%CHK131 z=$z t0=$t0%}) }
       } else={
-        :if ($t != "*" and $t != "wan" and $t != "mtupdate" and [:typeof ($pz->$t)] = "nothing") do={ :set ($err->[:len $err]) ("global.rsc: policy " . $z . " -> unbekannte Zone " . $t) }
+        :if ($t != "*" and $t != "wan" and $t != "mtupdate" and [:typeof ($pz->$t)] = "nothing") do={ :set ($err->[:len $err]) ({%CHK132 z=$z t=$t%}) }
       }
       # NAT-Kennzeichen (DR2.3): nur für Ziele ins Internet bzw. Freigabelisten, Adresse gültig
       :local nat [:tostr ($pt->"nat")]
       :if ([:len $nat] > 0) do={
-        :if ($t != "wan" and $t != "mtupdate" and !$al) do={ :set ($err->[:len $err]) ("global.rsc: policy " . $z . " -> " . $t0 . ": NAT nur für wan, mtupdate und allow:<Liste>") }
-        :if ($nat != "masq" and [:typeof [:toip $nat]] != "ip") do={ :set ($err->[:len $err]) ("global.rsc: policy " . $z . " -> " . $t0 . ": ungültiges NAT-Kennzeichen (*ziel oder ziel@Adresse)") }
+        :if ($t != "wan" and $t != "mtupdate" and !$al) do={ :set ($err->[:len $err]) ({%CHK133 z=$z t0=$t0%}) }
+        :if ($nat != "masq" and [:typeof [:toip $nat]] != "ip") do={ :set ($err->[:len $err]) ({%CHK134 z=$z t0=$t0%}) }
       }
     }
   }
   :foreach ln,lst in=($cfmG->"allow") do={
-    :if ([:typeof $lst] != "array") do={ :set ($err->[:len $err]) ("global.rsc: allow " . $ln . " ist keine Liste") } else={
+    :if ([:typeof $lst] != "array") do={ :set ($err->[:len $err]) ({%CHK135 ln=$ln%}) } else={
       # Ports je Eintrag (DP3.1): "ziel:tcp/443,8883" bzw. "ziel:udp/123"; ein anderer Zusatz nach ":" ist ein
       # Tippfehler (sonst würde er als Hostname aufgelöst)
       :foreach h in=$lst do={
@@ -316,19 +316,19 @@
         :if ([:typeof $c] != "nil") do={
           :local sp [:pick $e ($c + 1) [:len $e]]
           :set hh [:pick $e 0 $c]
-          :if (!($sp ~ "^(tcp|udp)/[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*\$") or [:typeof [:find $sp ":"]] != "nil") do={ :set ($err->[:len $err]) ("global.rsc: allow " . $ln . ": " . $e . " - Ports als ziel:tcp/443,8883 oder ziel:udp/123") }
+          :if (!($sp ~ "^(tcp|udp)/[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*\$") or [:typeof [:find $sp ":"]] != "nil") do={ :set ($err->[:len $err]) ({%CHK136 ln=$ln e=$e%}) }
         }
         # "*.domain" (DR2.8): nur als Präfix, Rest ein Domainname
         :if ([:typeof [:find $hh "*"]] != "nil") do={
-          :if ([:pick $hh 0 2] != "*." or !([:pick $hh 2 [:len $hh]] ~ "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)+\\.?\$")) do={ :set ($err->[:len $err]) ("global.rsc: allow " . $ln . ": " . $e . " - Domain-Freigabe als *.domain.example (samt Subdomains)") }
+          :if ([:pick $hh 0 2] != "*." or !([:pick $hh 2 [:len $hh]] ~ "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)+\\.?\$")) do={ :set ($err->[:len $err]) ({%CHK137 ln=$ln e=$e%}) }
         }
       }
     }
   }
   :foreach z in=[:toarray ($cfmG->"mgmtAccess")] do={
-    :if ([:typeof ($zones->$z)] = "nothing") do={ :set ($err->[:len $err]) ("global.rsc: mgmtAccess nennt unbekannte Zone " . $z) }
+    :if ([:typeof ($zones->$z)] = "nothing") do={ :set ($err->[:len $err]) ({%CHK138 z=$z%}) }
   }
-  :if ([:typeof ($cfmVlans->[:tostr ($cfmG->"mgmtVlan")])] != "array") do={ :set ($err->[:len $err]) ("global.rsc: mgmtVlan " . ($cfmG->"mgmtVlan") . " fehlt in vlans.rsc") }
+  :if ([:typeof ($cfmVlans->[:tostr ($cfmG->"mgmtVlan")])] != "array") do={ :set ($err->[:len $err]) ({%CHK139 mgmtVlan=($cfmG->"mgmtVlan")%}) }
 
   # Inventar + Hostfiles
   :local ips ({})
@@ -338,7 +338,7 @@
   :local lcn ({})
   :foreach n,d in=$inv do={
     :local l [$cfmLower $n]
-    :if ([:len $l] > 0 and [:typeof ($lcn->$l)] != "nothing") do={ :set ($err->[:len $err]) ("inventory: " . ($lcn->$l) . " und " . $n . " unterscheiden sich nur in der Schreibweise - host= trifft sie nicht eindeutig") }
+    :if ([:len $l] > 0 and [:typeof ($lcn->$l)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK140 l=($lcn->$l) n=$n%}) }
     :set ($lcn->$l) $n
   }
   # Feature-Module (DG4.6): tools/upload-seed.sh lädt nur die hoch, die die Site-Daten nutzen. Schaltet eine Site ein
@@ -350,70 +350,70 @@
   # Router mit VRRP (routerId im Hostfile): Name des ersten, für die Prüfung der VRRP-IDs ($cfmCheckNet, DR1.6)
   :local vrr ""
   :if ($rtr and [:len $cfmDns] > 0) do={ :set ($fneed->"router.dns") "dns.rsc" }
-  :if ($rtr and [:len ($cfmDns->"self"->"zones")] > 0) do={ :set ($fneed->"router.dnsreq") "dns.rsc self" }
-  :if ($rtr and [:len ($cfmWg->"peers")] > 0) do={ :set ($fneed->"router.wg") "wireguard.rsc peers" }
-  :if ($rtr and [:len ($cfmWg->"sites")] > 0) do={ :set ($fneed->"router.site") "wireguard.rsc sites" }
-  :if ($rtr and [:tostr ($cfmWg->"self"->"ddns"->"type")] = "dyndns2") do={ :set ($fneed->"router.ddns") "wireguard.rsc self.ddns" }
-  :if ([:typeof ($cfmG->"snmp")] = "array") do={ :if ([:len ($cfmG->"snmp"->"from")] > 0) do={ :set ($fneed->"base.snmp") "global.rsc snmp" } }
-  :if ([:len [:tostr ($cfmG->"tls"->"signer")]] > 0) do={ :set ($fneed->"base.tls") "global.rsc tls" }
-  :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"isolate")] = "yes") do={ :set ($fneed->"base.iso") ("vlans.rsc isolate, VLAN " . $vid) } }
+  :if ($rtr and [:len ($cfmDns->"self"->"zones")] > 0) do={ :set ($fneed->"router.dnsreq") {%CHK141%} }
+  :if ($rtr and [:len ($cfmWg->"peers")] > 0) do={ :set ($fneed->"router.wg") {%CHK142%} }
+  :if ($rtr and [:len ($cfmWg->"sites")] > 0) do={ :set ($fneed->"router.site") {%CHK143%} }
+  :if ($rtr and [:tostr ($cfmWg->"self"->"ddns"->"type")] = "dyndns2") do={ :set ($fneed->"router.ddns") {%CHK144%} }
+  :if ([:typeof ($cfmG->"snmp")] = "array") do={ :if ([:len ($cfmG->"snmp"->"from")] > 0) do={ :set ($fneed->"base.snmp") {%CHK145%} } }
+  :if ([:len [:tostr ($cfmG->"tls"->"signer")]] > 0) do={ :set ($fneed->"base.tls") {%CHK146%} }
+  :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"isolate")] = "yes") do={ :set ($fneed->"base.iso") ({%CHK147 vid=$vid%}) } }
   :foreach u,g in=($cfmG->"users") do={ :if ([$fex ($w . "/authorized_keys." . $u)]) do={ :set ($fneed->"base.sshkeys") ("authorized_keys." . $u) } }
-  :foreach vid,v in=$cfmVlans do={ :if ($rtr and ([:len [:tostr ($v->"limit")]] > 0 or [:len [:tostr ($v->"limitClient")]] > 0)) do={ :set ($fneed->"router.limit") ("vlans.rsc limit, VLAN " . $vid) } }
-  :foreach vid,v in=$cfmVlans do={ :local i6 [:tostr ($v->"ipv6")]; :if ($rtr and [:len $i6] > 0 and $i6 != "no" and [:tostr ($v->"l3")] != "no") do={ :set ($fneed->"router.ipv6") ("vlans.rsc ipv6, VLAN " . $vid) } }
+  :foreach vid,v in=$cfmVlans do={ :if ($rtr and ([:len [:tostr ($v->"limit")]] > 0 or [:len [:tostr ($v->"limitClient")]] > 0)) do={ :set ($fneed->"router.limit") ({%CHK148 vid=$vid%}) } }
+  :foreach vid,v in=$cfmVlans do={ :local i6 [:tostr ($v->"ipv6")]; :if ($rtr and [:len $i6] > 0 and $i6 != "no" and [:tostr ($v->"l3")] != "no") do={ :set ($fneed->"router.ipv6") ({%CHK149 vid=$vid%}) } }
   :if ([:len $cfmMlag] > 0) do={ :set ($fneed->"base.bond") "mlag.rsc" }
   # schaltbare SSIDs (DW4.1): Rümpfe der Skripte auf dem CAPsMAN; cfm-reprov braucht er immer
   :foreach k,s in=($cfmWifi->"ssids") do={
     :if ($k != [:tostr ($cfmWifi->"master")] and [:len [:tostr ($s->"switch")]] > 0) do={
-      :set ($fneed->"capsman.ssid") ("wifi.rsc switch, SSID " . $k); :set ($fneed->"capsman.ssidcheck") ("wifi.rsc switch, SSID " . $k)
+      :set ($fneed->"capsman.ssid") ({%CHK150 k=$k%}); :set ($fneed->"capsman.ssidcheck") ({%CHK150 k=$k%})
     }
   }
   :set ($fneed->"capsman.reprov") "CAPsMAN"
   # lokaler Fallback weiterer SSIDs und cfm-iso nach dem Verbinden (DW1.12): Rumpf von cfm-fallback auf den APs
-  :foreach k,s in=($cfmWifi->"ssids") do={ :if ([:tostr ($s->"fallback")] = "yes") do={ :set ($fneed->"ap.fbwatch") ("wifi.rsc fallback, SSID " . $k) } }
-  :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"isolate")] = "yes") do={ :set ($fneed->"ap.fbwatch") ("vlans.rsc isolate, VLAN " . $vid) } }
+  :foreach k,s in=($cfmWifi->"ssids") do={ :if ([:tostr ($s->"fallback")] = "yes") do={ :set ($fneed->"ap.fbwatch") ({%CHK151 k=$k%}) } }
+  :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"isolate")] = "yes") do={ :set ($fneed->"ap.fbwatch") ({%CHK147 vid=$vid%}) } }
   # bonds im Hostfile: unten beim Import der Hostfiles, geprüft am Ende
   :foreach n,d in=$inv do={
     :local ip [:tostr ($d->"ip")]
     :if ([:len $ip] > 0) do={
-      :if ([:typeof ($ips->$ip)] != "nothing") do={ :set ($err->[:len $err]) ("inventory: MGMT-IP " . $ip . " doppelt (" . ($ips->$ip) . ", " . $n . ")") }
+      :if ([:typeof ($ips->$ip)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK152 ip=$ip ip2=($ips->$ip) n=$n%}) }
       :set ($ips->$ip) $n
     }
     :foreach r in=[:toarray ($d->"role")] do={
-      :if (![$fex ($w . "/roles/" . $r . ".rsc")]) do={ :set ($err->[:len $err]) ("inventory: " . $n . ": Rolle " . $r . " ohne roles/" . $r . ".rsc") }
+      :if (![$fex ($w . "/roles/" . $r . ".rsc")]) do={ :set ($err->[:len $err]) ({%CHK153 n=$n r=$r r2=$r%}) }
     }
     # AP mit wifi-qcom-ac (TODO 23): übernimmt vlan-id nicht vom CAPsMAN - Pakete aus dem letzten Status
     :if (("," . [:tostr ($d->"role")] . ",") ~ ",ap,") do={
       :local sp ""
       :onerror e in={ :set sp [:tostr ([:deserialize from=json [/file/get ($b . "/state/" . [$cfmLower $n] . "/status.dat") contents]]->"pkgs")] } do={}
-      :if ($sp ~ "wifi-qcom-ac") do={ :set ($warn->[:len $warn]) ("inventory: " . $n . " hat das Paket wifi-qcom-ac - SSIDs bekommen dort ihr VLAN nicht vom CAPsMAN (TODO 23)") }
+      :if ($sp ~ "wifi-qcom-ac") do={ :set ($warn->[:len $warn]) ({%CHK154 n=$n%}) }
     }
     :local hf ($w . "/hosts/" . [$cfmLower $n] . ".rsc")
-    :if (![$fex $hf]) do={ :set ($warn->[:len $warn]) ("inventory: " . $n . " hat kein hosts/" . [$cfmLower $n] . ".rsc") } else={
+    :if (![$fex $hf]) do={ :set ($warn->[:len $warn]) ({%CHK155 n=$n n2=[$cfmLower $n]%}) } else={
       :set cfmMgrData ([:tonsec [:timestamp]] / 1000000000)
       :set cfmHost ({})
       :local he ""
       :onerror e in={ [[:parse [/file/get $hf contents]]] } do={ :set he $e }
       :if ([:len $he] > 0) do={ :set ($err->[:len $err]) ("hosts/" . [$cfmLower $n] . ".rsc: " . $he) } else={
         :if ([:len $vrr] = 0 and (("," . [:tostr ($d->"role")] . ",") ~ ",router,") and [:len [:tostr ($cfmHost->"routerId")]] > 0) do={ :set vrr $n }
-        :if ([:len ($cfmHost->"bonds")] > 0) do={ :set ($fneed->"base.bond") ("hosts/" . [$cfmLower $n] . ".rsc bonds") }
+        :if ([:len ($cfmHost->"bonds")] > 0) do={ :set ($fneed->"base.bond") ({%CHK156 n=[$cfmLower $n]%}) }
         # umschaltbare Ports (DP1.4): Name a-z0-9, Port mit Profil, alt-Profil gültig (unten mit den übrigen)
         :local psx ({})
         :if ([:typeof ($cfmHost->"portSwitch")] = "array") do={ :set psx ($cfmHost->"portSwitch") }
-        :if ([:len $psx] > 0) do={ :set ($fneed->"base.portsw") ("hosts/" . [$cfmLower $n] . ".rsc portSwitch") }
+        :if ([:len $psx] > 0) do={ :set ($fneed->"base.portsw") ({%CHK157 n=[$cfmLower $n]%}) }
         :local nbt 0
         :foreach nm,x in=$psx do={
-          :local pw ("hosts/" . [$cfmLower $n] . ".rsc: portSwitch " . $nm . ": ")
-          :if (!($nm ~ "^[a-z0-9]+\$")) do={ :set ($err->[:len $err]) ($pw . "Name nur a-z0-9") }
+          :local pw ({%CHK158 n=[$cfmLower $n] nm=$nm%})
+          :if (!($nm ~ "^[a-z0-9]+\$")) do={ :set ($err->[:len $err]) ({%CHK159 pw=$pw%}) }
           :local pp [:tostr ($x->"port")]
-          :if ([:len $pp] = 0) do={ :set ($err->[:len $err]) ($pw . "port fehlt") } else={
-            :if ([:typeof ($cfmHost->"ports"->$pp)] = "nothing" and [:len [:tostr ($cfmHost->"portDefault")]] = 0) do={ :set ($err->[:len $err]) ($pw . "Port " . $pp . " hat kein Profil (ports/portDefault)") }
+          :if ([:len $pp] = 0) do={ :set ($err->[:len $err]) ({%CHK160 pw=$pw%}) } else={
+            :if ([:typeof ($cfmHost->"ports"->$pp)] = "nothing" and [:len [:tostr ($cfmHost->"portDefault")]] = 0) do={ :set ($err->[:len $err]) ({%CHK161 pw=$pw pp=$pp%}) }
           }
-          :if ([:len [:tostr ($x->"alt")]] = 0) do={ :set ($err->[:len $err]) ($pw . "alt fehlt") }
+          :if ([:len [:tostr ($x->"alt")]] = 0) do={ :set ($err->[:len $err]) ({%CHK162 pw=$pw%}) }
           :local bt [:tostr ($x->"button")]
-          :if ([:len $bt] > 0 and $bt != "mode" and $bt != "reset" and $bt != "no") do={ :set ($err->[:len $err]) ($pw . "button = mode, reset oder no") }
+          :if ([:len $bt] > 0 and $bt != "mode" and $bt != "reset" and $bt != "no") do={ :set ($err->[:len $err]) ({%CHK163 pw=$pw%}) }
           :if ($bt = "mode" or $bt = "reset") do={ :set nbt ($nbt + 1) }
         }
-        :if ($nbt > 1) do={ :set ($err->[:len $err]) ("hosts/" . [$cfmLower $n] . ".rsc: portSwitch: button nur an einem Eintrag") }
+        :if ($nbt > 1) do={ :set ($err->[:len $err]) ({%CHK164 n=[$cfmLower $n]%}) }
         # stp="none" (Bridge ohne RSTP, DP1.2): Dann faengt niemand eine Schleife ab. Zwei Ports im
         # selben VLAN oder mehrere Trunks sind dort ein Fehler - auf einem normalen Switch dagegen
         # ueblich, deshalb nur bei stp="none" pruefen.
@@ -430,14 +430,14 @@
           :local c [:find $sp ":"]
           :if ([:typeof $c] != "nil") do={ :set pn [:pick $sp 0 $c]; :set arg [:pick $sp ($c + 1) [:len $sp]] }
           :local pr ($cfmProfiles->$pn)
-          :if ([:typeof $pr] != "array") do={ :set ($err->[:len $err]) ("hosts/" . [$cfmLower $n] . ".rsc: " . ($ps->0) . ": unbekanntes Port-Profil " . $sp . " - fehlt in profiles.rsc (Profile einer neueren Vorlage nachtragen, Admin-Guide 4 \"profiles.rsc\")") } else={
-            :if ([:tostr ($pr->"untag")] = "arg" and [:typeof ($cfmVlans->$arg)] != "array") do={ :set ($err->[:len $err]) ("hosts/" . [$cfmLower $n] . ".rsc: " . ($ps->0) . ": VLAN " . $arg . " fehlt in vlans.rsc") }
+          :if ([:typeof $pr] != "array") do={ :set ($err->[:len $err]) ({%CHK165 n=[$cfmLower $n] ps=($ps->0) sp=$sp%}) } else={
+            :if ([:tostr ($pr->"untag")] = "arg" and [:typeof ($cfmVlans->$arg)] != "array") do={ :set ($err->[:len $err]) ({%CHK166 n=[$cfmLower $n] ps=($ps->0) arg=$arg%}) }
             # isoliertes VLAN ungetaggt an einem Port mit weiteren getaggten VLANs: kein Client-Port (DP3.1)
-            :if ([:tostr ($pr->"untag")] = "arg" and [:tostr ($cfmVlans->$arg->"isolate")] = "yes" and [:len [:tostr ($pr->"tag")]] > 0) do={ :set ($warn->[:len $warn]) ("hosts/" . [$cfmLower $n] . ".rsc: " . ($ps->0) . ": isoliertes VLAN " . $arg . " an einem Port mit getaggten VLANs - dort wird nicht isoliert (nur reine Access-Ports)") }
+            :if ([:tostr ($pr->"untag")] = "arg" and [:tostr ($cfmVlans->$arg->"isolate")] = "yes" and [:len [:tostr ($pr->"tag")]] > 0) do={ :set ($warn->[:len $warn]) ({%CHK167 n=[$cfmLower $n] ps=($ps->0) arg=$arg%}) }
             :if ($nostp) do={
               :if ([:tostr ($pr->"untag")] = "arg") do={
                 :if ([:typeof ($uvid->$arg)] != "nothing") do={
-                  :set ($warn->[:len $warn]) ("hosts/" . [$cfmLower $n] . ".rsc: " . ($uvid->$arg) . " und " . ($ps->0) . " liegen beide untagged in VLAN " . $arg . "; mit stp=none faengt keine Bridge die Schleife ab")
+                  :set ($warn->[:len $warn]) ({%CHK168 n=[$cfmLower $n] arg=($uvid->$arg) ps=($ps->0) arg2=$arg%})
                 } else={ :set ($uvid->$arg) ($ps->0) }
               }
               :if ([:len [:tostr ($pr->"tag")]] > 0) do={ :set ($trunks->($ps->0)) 1 }
@@ -445,23 +445,23 @@
           }
         }
         :if ([:len $trunks] > 1) do={
-          :set ($warn->[:len $warn]) ("hosts/" . [$cfmLower $n] . ".rsc: mehrere Ports mit getaggten VLANs bei stp=none; mit stp=none faengt keine Bridge die Schleife ab")
+          :set ($warn->[:len $warn]) ({%CHK169 n=[$cfmLower $n]%})
         }
         # Bonds (DP2.1): Modus, Slaves (nicht doppelt, nicht zugleich unter ports), Profil unter ports
         :local hsl ({})
         :foreach bn,bd in=($cfmHost->"bonds") do={
-          :local bw ("hosts/" . [$cfmLower $n] . ".rsc: bonds " . $bn . ": ")
+          :local bw ({%CHK170 n=[$cfmLower $n] bn=$bn%})
           :local md [:tostr ($bd->"mode")]
-          :if ([:len $md] > 0 and $md != "802.3ad" and $md != "active-backup") do={ :set ($err->[:len $err]) ($bw . "mode " . $md . " (802.3ad oder active-backup)") }
-          :if ([:len [:tostr ($bd->"slaves")]] = 0) do={ :set ($err->[:len $err]) ($bw . "slaves fehlt") }
+          :if ([:len $md] > 0 and $md != "802.3ad" and $md != "active-backup") do={ :set ($err->[:len $err]) ({%CHK171 bw=$bw md=$md%}) }
+          :if ([:len [:tostr ($bd->"slaves")]] = 0) do={ :set ($err->[:len $err]) ({%CHK172 bw=$bw%}) }
           :foreach x in=[:toarray ($bd->"slaves")] do={
-            :if ([:typeof ($hsl->$x)] != "nothing") do={ :set ($err->[:len $err]) ($bw . "Port " . $x . " steckt schon in " . ($hsl->$x)) }
+            :if ([:typeof ($hsl->$x)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK173 bw=$bw x=$x x2=($hsl->$x)%}) }
             :set ($hsl->$x) $bn
-            :if ([:typeof ($cfmHost->"ports"->$x)] != "nothing") do={ :set ($warn->[:len $warn]) ($bw . "Port " . $x . " ist Slave, sein Eintrag unter ports gilt nicht") }
+            :if ([:typeof ($cfmHost->"ports"->$x)] != "nothing") do={ :set ($warn->[:len $warn]) ({%CHK174 bw=$bw x=$x%}) }
           }
           :local pp [:tostr ($bd->"primary")]
-          :if ([:len $pp] > 0 and [:typeof ($hsl->$pp)] = "nothing") do={ :set ($err->[:len $err]) ($bw . "primary " . $pp . " ist kein Slave") }
-          :if ([:typeof ($cfmHost->"ports"->$bn)] = "nothing") do={ :set ($warn->[:len $warn]) ($bw . "kein Profil unter ports - der Bond kommt nicht in die Bridge") }
+          :if ([:len $pp] > 0 and [:typeof ($hsl->$pp)] = "nothing") do={ :set ($err->[:len $err]) ({%CHK175 bw=$bw pp=$pp%}) }
+          :if ([:typeof ($cfmHost->"ports"->$bn)] = "nothing") do={ :set ($warn->[:len $warn]) ({%CHK176 bw=$bw%}) }
         }
         # MLAG (DP2.2): Ports aus mlag.rsc nicht zugleich im Hostfile, kein stp=none
         :local hm [$cfmMlagOf $n]
@@ -471,15 +471,15 @@
           :foreach x in=[:toarray ($hm->"peerSlaves")] do={ :set ($mps->$x) ($hm->"peer") }
           :foreach bn,bd in=($hm->"bonds") do={
             :foreach x in=[:toarray ($bd->"slaves")] do={
-              :if ([:typeof ($mps->$x)] != "nothing") do={ :set ($err->[:len $err]) ($mw . "Port " . $x . " steckt in " . ($mps->$x) . " und " . $bn) }
+              :if ([:typeof ($mps->$x)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK177 mw=$mw x=$x x2=($mps->$x) bn=$bn%}) }
               :set ($mps->$x) $bn
             }
-            :if ([:typeof ($cfmHost->"bonds"->$bn)] != "nothing" or [:typeof ($cfmHost->"ports"->$bn)] != "nothing") do={ :set ($err->[:len $err]) ($mw . "Bond " . $bn . " steht auch im Hostfile") }
+            :if ([:typeof ($cfmHost->"bonds"->$bn)] != "nothing" or [:typeof ($cfmHost->"ports"->$bn)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK178 mw=$mw bn=$bn%}) }
           }
           :foreach x,bn in=$mps do={
-            :if ([:typeof ($hsl->$x)] != "nothing" or [:typeof ($cfmHost->"ports"->$x)] != "nothing") do={ :set ($err->[:len $err]) ($mw . "Port " . $x . " (" . $bn . ") steht auch im Hostfile unter ports/bonds") }
+            :if ([:typeof ($hsl->$x)] != "nothing" or [:typeof ($cfmHost->"ports"->$x)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK179 mw=$mw x=$x bn=$bn%}) }
           }
-          :if ([:tostr ($cfmHost->"stp")] = "none") do={ :set ($err->[:len $err]) ($mw . "stp=none - MLAG braucht auf beiden Knoten dieselbe STP-Einstellung") }
+          :if ([:tostr ($cfmHost->"stp")] = "none") do={ :set ($err->[:len $err]) ({%CHK217 mw=$mw%}) }
           :local sp [:tostr ($hm->"stp")]
           :if ([:len $sp] = 0) do={ :set sp [:tostr ($cfmHost->"stpPrio")] }
           :if ([:len $sp] = 0) do={ :set sp "0x8000" }
@@ -490,12 +490,12 @@
           :local pe [:tostr $lw]
           :local c2 [:find $pe ":"]
           :if ([:typeof $c2] != "nil") do={ :set pe [:pick $pe 0 $c2] }
-          :if ($pe != "-" and [:typeof ($inv->$pe)] != "array") do={ :set ($warn->[:len $warn]) ("hosts/" . [$cfmLower $n] . ".rsc: links " . $lp . ": " . $pe . " steht nicht im Inventar") }
+          :if ($pe != "-" and [:typeof ($inv->$pe)] != "array") do={ :set ($warn->[:len $warn]) ({%CHK180 n=[$cfmLower $n] lp=$lp pe=$pe%}) }
         }
         # eigene Radios des CAPsMAN (TODO 24): wirken nur auf dem CAPsMAN
         :if ([:tostr ($cfmHost->"capsmanRadios")] = "yes") do={
           :local rl ("," . [:tostr ($d->"role")] . ",")
-          :if (!($rl ~ ",capsman,") and !($rl ~ ",manager,")) do={ :set ($warn->[:len $warn]) ("hosts/" . [$cfmLower $n] . ".rsc: capsmanRadios ohne Rolle capsman - wirkt nur auf dem CAPsMAN") }
+          :if (!($rl ~ ",capsman,") and !($rl ~ ",manager,")) do={ :set ($warn->[:len $warn]) ({%CHK181 n=[$cfmLower $n]%}) }
         }
       }
     }
@@ -507,28 +507,28 @@
     :local mw ("mlag.rsc: " . $pn . ": ")
     :local pk do={ :if ([:typeof $1] = "array") do={ :return [:tostr ($1->$2)] }; :return [:tostr $1] }
     :local nodes [:toarray ($p->"nodes")]
-    :if ([:len $nodes] != 2) do={ :set ($err->[:len $err]) ($mw . "nodes braucht genau zwei Geräte") } else={
+    :if ([:len $nodes] != 2) do={ :set ($err->[:len $err]) ({%CHK182 mw=$mw%}) } else={
       :foreach x in=$nodes do={
-        :if ([:typeof ($inv->$x)] != "array") do={ :set ($err->[:len $err]) ($mw . $x . " steht nicht im Inventar") }
-        :if ([:typeof ($mnode->$x)] != "nothing") do={ :set ($err->[:len $err]) ($mw . $x . " ist schon Knoten von " . ($mnode->$x)) }
+        :if ([:typeof ($inv->$x)] != "array") do={ :set ($err->[:len $err]) ({%CHK183 mw=$mw x=$x%}) }
+        :if ([:typeof ($mnode->$x)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK184 mw=$mw x=$x x2=($mnode->$x)%}) }
         :set ($mnode->$x) $pn
-        :if ([:len [$pk ($p->"peer") $x]] = 0) do={ :set ($err->[:len $err]) ($mw . "peer: keine Ports für " . $x) }
+        :if ([:len [$pk ($p->"peer") $x]] = 0) do={ :set ($err->[:len $err]) ({%CHK185 mw=$mw x=$x%}) }
       }
       :local n0 [:pick $nodes 0]; :local n1 [:pick $nodes 1]
       :local r0 [:tostr ($inv->$n0->"ring")]; :local r1 [:tostr ($inv->$n1->"ring")]
       :if ([:len $r0] = 0) do={ :set r0 "2" }
       :if ([:len $r1] = 0) do={ :set r1 "2" }
-      :if ($r0 != $r1) do={ :set ($err->[:len $err]) ($mw . $n0 . " (Ring " . $r0 . ") und " . $n1 . " (Ring " . $r1 . ") in denselben Ring legen - sonst läuft ein Knoten mit MLAG, der andere ohne") }
-      :if ([:typeof [:find $nodes [:tostr ($p->"primary")]]] = "nil") do={ :set ($err->[:len $err]) ($mw . "primary muss " . $n0 . " oder " . $n1 . " sein") }
-      :if ([:typeof ($mstp->$n0)] = "num" and [:typeof ($mstp->$n1)] = "num" and ($mstp->$n0) != ($mstp->$n1)) do={ :set ($err->[:len $err]) ($mw . "STP-Priorität von " . $n0 . " und " . $n1 . " verschieden - stpPrio im Paar setzen") }
+      :if ($r0 != $r1) do={ :set ($err->[:len $err]) ({%CHK186 mw=$mw n0=$n0 r0=$r0 n1=$n1 r1=$r1%}) }
+      :if ([:typeof [:find $nodes [:tostr ($p->"primary")]]] = "nil") do={ :set ($err->[:len $err]) ({%CHK187 mw=$mw n0=$n0 n1=$n1%}) }
+      :if ([:typeof ($mstp->$n0)] = "num" and [:typeof ($mstp->$n1)] = "num" and ($mstp->$n0) != ($mstp->$n1)) do={ :set ($err->[:len $err]) ({%CHK188 mw=$mw n0=$n0 n1=$n1%}) }
       :local ids ({})
       :foreach bn,bd in=($p->"bonds") do={
         :local id [:tonum ($bd->"id")]
-        :if ([:typeof $id] != "num" or $id < 1) do={ :set ($err->[:len $err]) ($mw . "bonds " . $bn . ": id fehlt (Zahl ab 1)") } else={
-          :if ([:typeof ($ids->[:tostr $id])] != "nothing") do={ :set ($err->[:len $err]) ($mw . "mlag-id " . $id . " doppelt (" . ($ids->[:tostr $id]) . ", " . $bn . ")") }
+        :if ([:typeof $id] != "num" or $id < 1) do={ :set ($err->[:len $err]) ({%CHK189 mw=$mw bn=$bn%}) } else={
+          :if ([:typeof ($ids->[:tostr $id])] != "nothing") do={ :set ($err->[:len $err]) ({%CHK220 mw=$mw id=$id a=($ids->[:tostr $id]) bn=$bn%}) }
           :set ($ids->[:tostr $id]) $bn
         }
-        :foreach x in=$nodes do={ :if ([:len [$pk ($bd->"ports") $x]] = 0) do={ :set ($err->[:len $err]) ($mw . "bonds " . $bn . ": keine Ports für " . $x) } }
+        :foreach x in=$nodes do={ :if ([:len [$pk ($bd->"ports") $x]] = 0) do={ :set ($err->[:len $err]) ({%CHK190 mw=$mw bn=$bn x=$x%}) } }
         :local pe [$profOk ($bd->"profile")]
         :if ([:len $pe] > 0) do={ :set ($err->[:len $err]) ($mw . "bonds " . $bn . ": " . $pe) }
       }
@@ -539,21 +539,21 @@
   :if ([:len ($cfmWifi->"ssids")] > 0) do={
     :local cmn ({})
     :foreach n,d in=$inv do={ :if (("," . [:tostr ($d->"role")] . ",") ~ ",capsman,") do={ :set ($cmn->[:len $cmn]) $n } }
-    :if ([:len $cmn] = 0) do={ :set ($warn->[:len $warn]) "inventory: kein Gerät mit Rolle capsman – CAPsMAN bleibt übergangsweise auf dem Primary-Manager (DW1.5)" }
-    :if ([:len $cmn] > 1) do={ :set ($err->[:len $err]) ("inventory: Rolle capsman mehrfach vergeben (" . [:tostr $cmn] . ") – nur ein CAPsMAN vorgesehen (DW1.5)") }
+    :if ([:len $cmn] = 0) do={ :set ($warn->[:len $warn]) {%CHK191%} }
+    :if ([:len $cmn] > 1) do={ :set ($err->[:len $err]) ({%CHK192 cmn=[:tostr $cmn]%}) }
   }
   # Benachrichtigungen (DU4.1): URL mit http(s)://, Zeiten lesbar
   :local nfy ($cfmG->"notify")
   :if ([:typeof $nfy] = "array") do={
     :local nu [:tostr ($nfy->"url")]
-    :if ([:len $nu] > 0 and !($nu ~ "^https?://[^/]+")) do={ :set ($err->[:len $err]) ("global.rsc: notify url " . $nu . " ist keine http(s)-URL") }
+    :if ([:len $nu] > 0 and !($nu ~ "^https?://[^/]+")) do={ :set ($err->[:len $err]) ({%CHK193 nu=$nu%}) }
     :foreach nk in={"stale";"licWarn";"tlsWarn"} do={
       :local nv [:tostr ($nfy->$nk)]
       :local tok false
       :onerror x in={ :if ([:typeof [:totime $nv]] = "time") do={ :set tok true } } do={}
-      :if ([:len $nv] > 0 and !$tok) do={ :set ($err->[:len $err]) ("global.rsc: notify " . $nk . "=" . $nv . " ist keine Zeitangabe (z.B. 30m, 14d)") }
+      :if ([:len $nv] > 0 and !$tok) do={ :set ($err->[:len $err]) ({%CHK194 nk=$nk nv=$nv%}) }
     }
-  } else={ :if ([:typeof $nfy] != "nothing") do={ :set ($err->[:len $err]) "global.rsc: notify muss ein Array sein ({\"url\"=…})" } }
+  } else={ :if ([:typeof $nfy] != "nothing") do={ :set ($err->[:len $err]) {%CHK195%} } }
   # API-Zugang auf dem CAPsMAN (DU2.1): Adressen gültig, Passwort im Vault
   :local capi ($cfmG->"capsmanApi")
   :if ([:typeof $capi] = "array") do={
@@ -561,12 +561,12 @@
       :foreach a in=($capi->"from") do={
         :local ip [:tostr $a]
         :if ([:typeof [:find $ip "/"]] != "nil") do={ :set ip [:pick $ip 0 [:find $ip "/"]] }
-        :if ([:typeof [:toip $ip]] != "ip") do={ :set ($err->[:len $err]) ("global.rsc: capsmanApi from: " . $a . " ist keine IPv4-Adresse/kein Netz") }
+        :if ([:typeof [:toip $ip]] != "ip") do={ :set ($err->[:len $err]) ({%CHK196 a=$a%}) }
       }
       :local au [:tostr ($capi->"user")]
       :if ([:len $au] = 0) do={ :set au "homeassistant" }
-      :if ([:typeof ($cfmG->"users"->$au)] != "nothing") do={ :set ($err->[:len $err]) ("global.rsc: capsmanApi user " . $au . " steht auch in users (Admin) - eigenen Namen wählen") }
-      :if ([:len [$cfmVaultGet ("user." . $au)]] = 0) do={ :set ($warn->[:len $warn]) ("Vault: Passwort des API-Users fehlt, \$cfmSecret key=user." . $au . " value=...") }
+      :if ([:typeof ($cfmG->"users"->$au)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK197 au=$au%}) }
+      :if ([:len [$cfmVaultGet ("user." . $au)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK198 au=$au%}) }
     }
   }
   # SNMPv3 für LibreNMS (TODO 54): Adressen, Protokoll, Passwörter im Vault (RouterOS: mindestens 8 Zeichen)
@@ -576,18 +576,18 @@
       :foreach a in=($snmp->"from") do={
         :local ip [:tostr $a]
         :if ([:typeof [:find $ip "/"]] != "nil") do={ :set ip [:pick $ip 0 [:find $ip "/"]] }
-        :if ([:typeof [:toip $ip]] != "ip") do={ :set ($err->[:len $err]) ("global.rsc: snmp from: " . $a . " ist keine IPv4-Adresse/kein Netz") }
+        :if ([:typeof [:toip $ip]] != "ip") do={ :set ($err->[:len $err]) ({%CHK199 a=$a%}) }
       }
       :local sa [:tostr ($snmp->"auth")]
-      :if ([:len $sa] > 0 and !($sa ~ "^(SHA1|SHA256|SHA384|SHA512)\$")) do={ :set ($err->[:len $err]) ("global.rsc: snmp auth=" . $sa . " unbekannt (SHA1|SHA256|SHA384|SHA512)") }
+      :if ([:len $sa] > 0 and !($sa ~ "^(SHA1|SHA256|SHA384|SHA512)\$")) do={ :set ($err->[:len $err]) ({%CHK200 sa=$sa%}) }
       :foreach k in={"snmp.auth";"snmp.priv"} do={
         :local pw [$cfmVaultGet $k]
-        :if ([:len $pw] = 0) do={ :set ($warn->[:len $warn]) ("Vault: SNMP-Passwort fehlt, \$cfmSecret key=" . $k . " value=...") } else={
-          :if ([:len $pw] < 8) do={ :set ($err->[:len $err]) ("Vault: " . $k . " ist kürzer als 8 Zeichen (RouterOS lehnt es ab)") }
+        :if ([:len $pw] = 0) do={ :set ($warn->[:len $warn]) ({%CHK201 k=$k%}) } else={
+          :if ([:len $pw] < 8) do={ :set ($err->[:len $err]) ({%CHK202 k=$k%}) }
         }
       }
     }
-  } else={ :if ([:typeof $snmp] != "nothing") do={ :set ($err->[:len $err]) "global.rsc: snmp muss ein Array sein ({\"from\"=…})" } }
+  } else={ :if ([:typeof $snmp] != "nothing") do={ :set ($err->[:len $err]) {%CHK203%} } }
   # Zertifikate (DS3.6) und NetBox-Zugang (DT2.3): Prüfung in lib/mgr-tls.rsc bzw. lib/mgr-netbox.rsc
   :global cfmCheckTls; :global cfmCheckNetbox
   :if ([:typeof $cfmCheckTls] != "nothing") do={
@@ -608,24 +608,24 @@
     :foreach e in=($ct->"warn") do={ :set ($warn->[:len $warn]) $e }
   }
   :local slf [:tostr ($cfmG->"syslogFormat")]
-  :if ([:len $slf] > 0 and $slf != "syslog" and $slf != "default") do={ :set ($err->[:len $err]) ("global.rsc: syslogFormat=" . $slf . " unbekannt (syslog|default)") }
+  :if ([:len $slf] > 0 and $slf != "syslog" and $slf != "default") do={ :set ($err->[:len $err]) ({%CHK204 slf=$slf%}) }
   # WLAN-Debug-Log (DU3.5): {"<Gerät>"=<RAM-Zeilen>}; der Name muss genau so im Inventar stehen (die Rolle vergleicht
   # mit dem eigenen Namen)
   :local wdg ($cfmG->"wifiDebug")
   :if ([:typeof $wdg] = "array") do={
     :foreach dn,ln in=$wdg do={
-      :if ([:typeof ($inv->$dn)] != "array") do={ :set ($warn->[:len $warn]) ("global.rsc: wifiDebug nennt " . $dn . ", nicht im Inventar (Groß/Klein wie dort)") }
+      :if ([:typeof ($inv->$dn)] != "array") do={ :set ($warn->[:len $warn]) ({%CHK205 dn=$dn%}) }
       :local n [:tonum $ln]
-      :if ([:typeof $n] != "num" or $n < 1000 or $n > 100000) do={ :set ($err->[:len $err]) ("global.rsc: wifiDebug " . $dn . "=" . [:tostr $ln] . ": RAM-Zeilen 1000-100000") }
+      :if ([:typeof $n] != "num" or $n < 1000 or $n > 100000) do={ :set ($err->[:len $err]) ({%CHK206 dn=$dn ln=[:tostr $ln]%}) }
     }
-    :if ([:len $wdg] > 0) do={ :set ($note->[:len $note]) ("global.rsc: wifiDebug an (" . [:len $wdg] . " Gerät(e)) - Puffer cfmwdebug wieder abschalten, wenn die Messung vorbei ist") }
-  } else={ :if ([:typeof $wdg] != "nothing" and [:len [:tostr $wdg]] > 0) do={ :set ($err->[:len $err]) "global.rsc: wifiDebug muss ein Array sein ({\"<Gerät>\"=50000})" } }
+    :if ([:len $wdg] > 0) do={ :set ($note->[:len $note]) ({%CHK207 wdg=[:len $wdg]%}) }
+  } else={ :if ([:typeof $wdg] != "nothing" and [:len [:tostr $wdg]] > 0) do={ :set ($err->[:len $err]) {%CHK208%} } }
   # WLAN (lib/mgr-checkw.rsc, TODO 73): aus demselben Stand wie die Daten laden - $cfmRelease importiert
   # nur diese Datei aus work/, die installierte WLAN-Prüfung wäre nach einem Framework-Update veraltet.
   # Fehlt die Datei im Stand (Probelauf aus einem alten Verzeichnis), prüft die installierte.
   :if ([$fex ($w . "/lib/mgr-checkw.rsc")]) do={ :onerror e in={ [[:parse [/file/get ($w . "/lib/mgr-checkw.rsc") contents]]] } do={ :set ($err->[:len $err]) ("lib/mgr-checkw.rsc: " . $e) } }
   :global cfmCheckWifi
-  :if ([:typeof $cfmCheckWifi] = "nothing") do={ :set ($err->[:len $err]) "lib/mgr-checkw.rsc fehlt: WLAN-Daten nicht geprüft - Framework hochladen: tools/upload-seed.sh" } else={
+  :if ([:typeof $cfmCheckWifi] = "nothing") do={ :set ($err->[:len $err]) {%CHK209%} } else={
     :local cw [$cfmCheckWifi inv=$inv]
     :foreach x in=($cw->"err") do={ :set ($err->[:len $err]) $x }
     :foreach x in=($cw->"warn") do={ :set ($warn->[:len $warn]) $x }
@@ -634,7 +634,7 @@
   # WireGuard (lib/mgr-checkn.rsc: Admin-Peers, Standortkopplung, DynDNS), aus demselben Stand wie oben
   :if ([$fex ($w . "/lib/mgr-checkn.rsc")]) do={ :onerror e in={ [[:parse [/file/get ($w . "/lib/mgr-checkn.rsc") contents]]] } do={ :set ($err->[:len $err]) ("lib/mgr-checkn.rsc: " . $e) } }
   :global cfmCheckNet
-  :if ([:typeof $cfmCheckNet] = "nothing") do={ :set ($err->[:len $err]) "lib/mgr-checkn.rsc fehlt: wireguard.rsc nicht geprüft - Framework hochladen: tools/upload-seed.sh" } else={
+  :if ([:typeof $cfmCheckNet] = "nothing") do={ :set ($err->[:len $err]) {%CHK210%} } else={
     :local cn [$cfmCheckNet z=$zones vrr=$vrr]
     :foreach x in=($cn->"err") do={ :set ($err->[:len $err]) $x }
     :foreach x in=($cn->"warn") do={ :set ($warn->[:len $warn]) $x }
@@ -648,10 +648,10 @@
     :local fn [/file/get $f name]
     :local rel [:pick $fn ([:len $w] + 1) [:len $fn]]
     :local u [:pick $rel 16 [:len $rel]]
-    :if ([:typeof ($cfmG->"users"->$u)] = "nothing" and $u != "cfm-cert" and $u != "cfm-netbox" and $u != "cfm-lease") do={ :set ($warn->[:len $warn]) ($rel . ": " . $u . " steht nicht in global.rsc users - die Keys wirken nirgends") }
-    :if ($u = "cfm-cert" and [:typeof ($cfmG->"users"->$u)] != "nothing") do={ :set ($err->[:len $err]) "global.rsc users: cfm-cert ist der User des Zertifikat-Signers (DS3.6) - anderen Namen wählen" }
-    :if ($u = "cfm-lease" and [:typeof ($cfmG->"users"->$u)] != "nothing") do={ :set ($err->[:len $err]) "global.rsc users: cfm-lease ist der User für Leases von außen (DN1.3) - anderen Namen wählen" }
-    :if ($u = "cfm-netbox" and [:typeof ($cfmG->"users"->$u)] != "nothing") do={ :set ($err->[:len $err]) "global.rsc users: cfm-netbox ist der User des NetBox-Abgleichs (DT2.3) - anderen Namen wählen" }
+    :if ([:typeof ($cfmG->"users"->$u)] = "nothing" and $u != "cfm-cert" and $u != "cfm-netbox" and $u != "cfm-lease") do={ :set ($warn->[:len $warn]) ({%CHK211 rel=$rel u=$u%}) }
+    :if ($u = "cfm-cert" and [:typeof ($cfmG->"users"->$u)] != "nothing") do={ :set ($err->[:len $err]) {%CHK212%} }
+    :if ($u = "cfm-lease" and [:typeof ($cfmG->"users"->$u)] != "nothing") do={ :set ($err->[:len $err]) {%CHK213%} }
+    :if ($u = "cfm-netbox" and [:typeof ($cfmG->"users"->$u)] != "nothing") do={ :set ($err->[:len $err]) {%CHK214%} }
     :local ln 0
     :local t ([/file/get $f contents] . "\n")
     :while ([:len $t] > 0) do={
@@ -663,13 +663,13 @@
       :if ([:len $l] > 0 and [:pick $l 0 1] != "#") do={
         :local ok false
         :if ($l ~ "^(ssh-ed25519|ssh-rsa|sk-ssh-ed25519@openssh\\.com) [A-Za-z0-9+/]+=*( |\$)") do={ :set ok true }
-        :if (!$ok) do={ :set ($err->[:len $err]) ($rel . ": Zeile " . $ln . ": kein gültiger OpenSSH-Public-Key (\"<typ> <base64> [kommentar]\", Typ ssh-ed25519, ssh-rsa oder sk-ssh-ed25519@openssh.com, keine Optionen wie command=... davor)") }
+        :if (!$ok) do={ :set ($err->[:len $err]) ({%CHK215 rel=$rel ln=$ln%}) }
       }
     }
   }
 
   :foreach m,why in=$fneed do={
-    :if (![$fex ($w . "/lib/" . $m . ".rsc")]) do={ :set ($err->[:len $err]) ("lib/" . $m . ".rsc fehlt, " . $why . " nutzt das Feature (DG4.6) - Framework hochladen: tools/upload-seed.sh") }
+    :if (![$fex ($w . "/lib/" . $m . ".rsc")]) do={ :set ($err->[:len $err]) ({%CHK216 m=$m why=$why%}) }
   }
 
   # Hostfiles setzen u.U. Overrides in cfmG -> Daten neu laden

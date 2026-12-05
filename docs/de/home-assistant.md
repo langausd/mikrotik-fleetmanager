@@ -1,5 +1,7 @@
 # Gast-WLAN und Ports aus Home Assistant schalten, Meldungen von cfm empfangen
 
+*English: [../en/home-assistant.md](../en/home-assistant.md)*
+
 Anleitung für die Einbindung in Home Assistant (HA): Abschnitte 1–6 schalten das Gast-WLAN,
 [Abschnitt 7](#7-benachrichtigungen-von-cfm) empfängt Meldungen des Netz-Managers (DU4.1),
 [Abschnitt 8](#8-umschaltbaren-port-schalten-dockingstation) schaltet einen Port, z.B. den einer Dockingstation, zwischen
@@ -321,7 +323,7 @@ z.B. aufs Handy weiter.
 | `host` | betroffenes Gerät (leer bei der Probemeldung) |
 | `ev` | `apply`, `stumm`, `wlan`, `update`, `lizenz`, `ros`, `onboard`, `primary`, `primary-tick` (vom Backup-Manager: Primary weg bzw. hängt), `dnsreq` (von einem Router: Client hat per DNS-Selbstbedienung eine Domain freigeschaltet, DN3.2), `port` (vom Gerät mit dem Port: umgeschaltet, Abschnitt 8), `test` |
 | `state` | `on` = eingetreten, `off` = wieder in Ordnung bzw. erledigt (bei `ros`: alle Geräte haben die Version, oder sie ist überholt), `once` = einmalig (Onboarding, Probe, `dnsreq`); bei `port` der neue Zustand `normal` oder `alt` |
-| `msg` | Beschreibung ohne Standort und Gerät |
+| `msg` | Beschreibung ohne Standort und Gerät, beginnt mit der ID der Meldung (`cfm-NTF015 …`, Admin-Guide 2.8) |
 | `text` | fertiger Text: `<site>: <host> - <msg>` |
 | `time` | Zeit des Managers |
 | `level` | `error`, `warning` (auch jedes „wieder ok“), `action` (Admin-Eingriff nötig: Update gescheitert, Lizenz, neue RouterOS-Version), `info` (Probe) |
@@ -350,7 +352,7 @@ Nur Wichtiges aufs Handy, z.B. ohne „wieder ok“: Bedingung
 ebenfalls an diesen Webhook; wer sie nicht aufs Handy will: `{{ trigger.json.ev != 'port' }}` (Abschnitt 8.3 nutzt sie). `local_only: true` lässt nur Aufrufe aus
 dem lokalen Netz zu; der Manager schickt aus dem LAN.
 
-**Fehlersuche:** Kommt nichts an, steht im Log des Managers `cfm: Meldung nicht zugestellt …`
+**Fehlersuche:** Kommt nichts an, steht im Log des Managers `cfm-NTF003 Meldung nicht zugestellt …`
 (Netzweg, Port 8123, falsche ID). HA beantwortet auch eine unbekannte Webhook-ID mit `200` – ein
 Tippfehler in der ID fällt also nur dadurch auf, dass die Automation nicht auslöst (Trace der
 Automation ansehen).
@@ -486,7 +488,7 @@ Ausgabe, eine Zeile JSON (hier umbrochen):
                      "apply": "ok", "ros": "7.25.2"},
              "cm1": {"stumm": false, "ring": 2, "soll": 42, "ist": 42, "apply": "ok", "ros": "7.25.2",
                      "rosNeu": "7.25.3", "lizenz": "ok"}},
- "meldungen": [{"key": "stumm:ap1", "text": "stumm: kein Status", "seit": "2026-11-26T00:31:00+00:00"}]}
+ "meldungen": [{"key": "stumm:ap1", "text": "cfm-NTF013 stumm: kein Status", "seit": "2026-11-26T00:31:00+00:00"}]}
 ```
 
 | Feld je Gerät | Bedeutung |

@@ -60,7 +60,7 @@
 #                                      Gerät suchen (MAC, IP, Name, Port, AP/SSID/Signal), live
 #   $cfmWifiScan [host=<ap>] [band=2|5|6] [duration=10s] [data=yes] [all=yes]
 #                                      Kanal-Scan aller APs nacheinander, Pin-Vorschlag für 2,4 GHz
-#   $cfmSniff host=<router> mac=<MAC,..>|lease=<Name,..> [dauer=2h] [max=20] [iface=..] [mirror=<Port>]
+#   $cfmSniff host=<router> mac=<MAC,..>|lease=<Name,..> [duration=2h] [max=20] [iface=..] [mirror=<Port>]
 #                                      Mitschnitt nur dieser Geräte, der Tick holt ihn nach sniff/ (DU2.3)
 #   $cfmSniff host=<n> stop=yes | $cfmSniff   vorzeitig beenden | Übersicht
 #   $cfmBootstrap                      bootstrap.rsc für neue Geräte erzeugen
@@ -175,7 +175,7 @@
 :global cfmInvLoad do={
   :global cfmMB; :global cfmInv
   :set cfmInv ({})
-  :onerror e in={ [[:parse [/file/get ([$cfmMB] . "/meta/inventory.rsc") contents]]] } do={ :log warning ("cfm: inventory.rsc: " . $e) }
+  :onerror e in={ [[:parse [/file/get ([$cfmMB] . "/meta/inventory.rsc") contents]]] } do={ :log warning ({%MGR001 e=$e%}) }
   :return $cfmInv
 }
 # Kleinschreibung (nur A-Z; RouterOS kennt kein tolower). Leer bleibt leer - ":for … to=-1" liefe rückwärts.
@@ -208,7 +208,7 @@
 }
 :global cfmInvSave do={
   :global cfmWrite; :global cfmMB
-  :local s "# cfm – Inventar (Manager-Metadaten, wirkt sofort). Auch von \$cfmEnroll geschrieben.\n# Key = Identity; serial, role (base immer; router,switch,ap,capsman,manager,manager-backup), ring 0-2, ip (MGMT)\n:global cfmInv {\n"
+  :local s ({%MGR046%} . ":global cfmInv {\n")
   :local sep ""
   :foreach n,d in=$1 do={
     :set s ($s . $sep . "  \"" . $n . "\"={\"serial\"=\"" . ($d->"serial") . "\";\"role\"=\"" . ($d->"role") . "\";\"ring\"=" . ($d->"ring") . ";\"ip\"=\"" . ($d->"ip") . "\"}")
@@ -246,7 +246,7 @@
   # solange er läuft (Sperre gesetzt und Job vorhanden), höchstens 120 s
   :local aw 0
   :while ($cfmApplyBusy = true and [:len [/system/script/job/find where script="cfm-agent"]] > 0 and $aw < 120) do={ :delay 1s; :set aw ($aw + 1) }
-  :if ($aw >= 120) do={ :log warning "cfm: Daten geladen, obwohl der Agent noch anwendet (120 s gewartet)" }
+  :if ($aw >= 120) do={ :log warning {%MGR002%} }
   # Gegenrichtung: Ein Apply, der jetzt startet, wartet, solange cfmMgrData jünger als 30 s ist (der
   # Agent liest dieselben globalen Variablen). hold=yes: nicht freigeben, der Aufrufer importiert
   # danach noch Hostfiles und frischt den Zeitstempel selbst auf ($cfmCheck, $cfmShow)
@@ -306,7 +306,7 @@
   :set cfmMgrWork ({})
   :set cfmMgrRb [$cfmMgrRollback]
   :if ([:len $cfmMgrRb] > 0) do={
-    :put ("cfm-mgr: Rollback von v" . $cfmMgrRb . " auf diesem Manager - es gilt der installierte Code, work/lib/ bleibt ungenutzt")
+    :put ({%MGR003 mgrRb=$cfmMgrRb%})
     :return 0
   }
   :local ld ""
@@ -323,13 +323,13 @@
         :set ($cfmMgrWork->[:len $cfmMgrWork]) $m
         :set ld ($ld . ", " . $m)
       } do={
-        :put ("cfm-mgr: work/lib/" . $m . ".rsc nicht geladen (" . $e . "), es gilt das installierte Skript")
-        :log warning ("cfm: work/lib/" . $m . ".rsc nicht geladen: " . $e)
+        :put ({%MGR004 m=$m e=$e%})
+        :log warning ({%MGR005 m=$m e=$e%})
         :onerror e2 in={ /system/script/run ("cfm-" . $m) } do={}
       }
     }
   }
-  :if ([:len $ld] > 0) do={ :put ("cfm-mgr: aus work/lib/ (weicht vom installierten Stand ab): " . [:pick $ld 2 [:len $ld]]) }
+  :if ([:len $ld] > 0) do={ :put ({%MGR006 ld=[:pick $ld 2 [:len $ld]]%}) }
   :return [:len $cfmMgrWork]
 }
 
@@ -365,8 +365,8 @@
   :local hh "-"; :if ([:len [:tostr $host]] > 0) do={ :set hh $host }
   :onerror e in={
     :local r [/system/ssh-exec address=($h->"host") user=($h->"user") command=($ev . " " . $hv . " " . $hh) as-value]
-    :log info ("cfm: Hook " . $ev . ": " . [:pick ($r->"output") 0 200])
-  } do={ :log warning ("cfm: Hook " . $ev . " fehlgeschlagen: " . $e) }
+    :log info ({%MGR007 ev=$ev output=[:pick ($r->"output") 0 200]%})
+  } do={ :log warning ({%MGR008 ev=$ev e=$e%}) }
   :return ""
 }
 
@@ -419,7 +419,7 @@
       :if (("," . [:tostr ($rd->"role")] . ",") ~ ",router,") do={
         :local rm ""
         :onerror e in={ :set rm [:tostr ([$cfmJson ($b . "/state/" . [$cfmLower $rn] . "/status.dat")]->"mac")] } do={}
-        :if ([:len $rm] > 0) do={ :set ($rmac->[:len $rmac]) $rm } else={ :log warning ("cfm: isoliertes VLAN, aber keine MAC von Router " . $rn . " im Status") }
+        :if ([:len $rm] > 0) do={ :set ($rmac->[:len $rmac]) $rm } else={ :log warning ({%MGR009 rn=$rn%}) }
       }
     }
   }
@@ -443,18 +443,18 @@
     :local how ""
     :local mf ($b . "/" . $src . "/lib/mgr-mf.rsc")
     :if ([$cfmFileEx $mf]) do={
-      :onerror e in={ [[:parse [/file/get $mf contents]]]; :set how $src } do={ :log warning ("cfm: Manifest-Regeln aus " . $src . " nicht geladen: " . $e) }
+      :onerror e in={ [[:parse [/file/get $mf contents]]]; :set how $src } do={ :log warning ({%MGR010 src=$src e=$e%}) }
     }
     :if ([:len $how] = 0 and [:len [/system/script/find where name="cfm-mgr-mf"]] > 0) do={
-      :onerror e in={ /system/script/run cfm-mgr-mf; :set how "installiert" } do={}
+      :onerror e in={ /system/script/run cfm-mgr-mf; :set how {%MGR063%} } do={}
     }
     :if ([:len $how] = 0) do={
       :local lf ($b . "/archive/v" . ($rg->"latest") . "/lib/mgr-mf.rsc")
-      :if ([$cfmFileEx $lf]) do={ :onerror e in={ [[:parse [/file/get $lf contents]]]; :set how "neueste" } do={} }
+      :if ([$cfmFileEx $lf]) do={ :onerror e in={ [[:parse [/file/get $lf contents]]]; :set how {%MGR064%} } do={} }
     }
     :global cfmMfWant
     :if ([:len $how] = 0 or [:typeof $cfmMfWant] = "nothing") do={
-      :log warning ("cfm: keine Manifest-Regeln fuer " . $src . " (lib/mgr-mf.rsc) - deren Manifeste bleiben unveraendert")
+      :log warning ({%MGR011 src=$src%})
     } else={
      :local fx ([$cfmJson ($b . "/" . $src . "/index.dat")]->"files")
      :foreach name,vr in=$dv do={
@@ -474,13 +474,13 @@
         :local rol [:tostr ($d->"role")]
         :if ($pl > 0 and [:len $role] > 0) do={ :set rol $role }
         :local want ({})
-        :onerror e in={ :set want [$cfmMfWant name=$name role=$rol fx=$fx] } do={ :log warning ("cfm: " . $name . ": Manifest-Regeln aus " . $how . " fehlgeschlagen: " . $e) }
+        :onerror e in={ :set want [$cfmMfWant name=$name role=$rol fx=$fx] } do={ :log warning ({%MGR012 name=$name how=$how e=$e%}) }
         :local fl ({})
         :local ok ([:len $want] > 0)
         :foreach w in=$want do={
           :local h ($fx->($w->0))
           :if ([:len $h] > 0) do={ :set ($fl->[:len $fl]) ({($w->0);$h;($w->1)}) } else={
-            :if (($w->2) = 1) do={ :set ok false; :log warning ("cfm: " . $name . ": Pflichtdatei fehlt in " . $src . ": " . ($w->0)) }
+            :if (($w->2) = 1) do={ :set ok false; :log warning ({%MGR013 name=$name src=$src w=($w->0)%}) }
           }
         }
         :if ($ok) do={
@@ -516,7 +516,10 @@
   :return $cnt
 }
 
-# work/-Dateien auf Größe (/file get liest nur ~60 KB) und Syntax (:parse) prüfen -> "" oder Liste
+# work/-Dateien auf Größe (/file get liest nur ~60 KB), Syntax (:parse) und nicht eingesetzte Texte prüfen -> "" oder Liste.
+# Not inserted texts: a file copied from the source tree instead of an archive of tools/release-build.py or
+# tools/upload-seed.sh still holds markers (DG1.7.2); the marker start is written in two parts here, so the
+# generator leaves this line alone
 # dir=<verzeichnis>: statt work/ ($cfmPlan from=)
 :global cfmParseWork do={
   :global cfmMB
@@ -527,7 +530,9 @@
   :foreach f in=[/file/find where name~("^" . $b . "/" . $w . "/") and type!="directory"] do={
     :local n [/file/get $f name]
     :if ([/file/get $f size] > 60000) do={ :set bad ($bad . " " . $n . " (>60KB)") } else={
-      :if ($n ~ "\\.rsc\$") do={ :onerror e in={ :local x [:parse [/file/get $f contents]] } do={ :set bad ($bad . " " . $n . " (" . $e . ")") } }
+      :local mk false
+      :if ($n ~ "\\.(rsc|js)\$") do={ :if ([:typeof [:find [/file/get $f contents] ("{" . "%")]] = "num") do={ :set mk true; :set bad ($bad . " " . $n . {%MGR067%}) } }
+      :if (!$mk and $n ~ "\\.rsc\$") do={ :onerror e in={ :local x [:parse [/file/get $f contents]] } do={ :set bad ($bad . " " . $n . " (" . $e . ")") } }
     }
   }
   :return $bad
@@ -538,9 +543,9 @@
   :global cfmMB; :global cfmIsPrimary; :global cfmWrite; :global cfmRings; :global cfmManifests
   :global cfmHook; :global cfmPush; :global cfmNow; :global cfmParseWork; :global cfmCheck; :global cfmArchivePrune
   :local b [$cfmMB]
-  :if (![$cfmIsPrimary]) do={ :error "nicht Primary: Backup-Manager ist read-only (\$cfmPromoteManager)" }
+  :if (![$cfmIsPrimary]) do={ :error {%MGR014%} }
   :local bad [$cfmParseWork]
-  :if ([:len $bad] > 0) do={ :error ("Release abgebrochen:" . $bad) }
+  :if ([:len $bad] > 0) do={ :error ({%MGR015 bad=$bad%}) }
   # inhaltliche Prüfung (mgr-check): Fehler stoppen das Release, force=yes übergeht sie.
   # Der Prüfer kommt aus work/ (TODO 21): Nach einem Framework-Update kennt der installierte die
   # neuen Kennzeichen noch nicht und hielte das erste Release auf. Lädt die neue Fassung nicht,
@@ -550,17 +555,17 @@
   :global cfmMgrRollback
   :local rb [$cfmMgrRollback]
   :if ([:len $rb] > 0) do={
-    :put ("Warnung: v" . $rb . " wurde auf diesem Manager zurückgerollt (Apply-Fehler oder Watchdog). Die Manager-Befehle laufen mit dem installierten Code, nicht mit work/lib/ - das Release geht trotzdem raus; scheitert es auf dem Manager wieder, rollt er zurück und markiert die Version als bad.")
+    :put ({%MGR016 rb=$rb%})
   } else={
-    :onerror e in={ [[:parse [/file/get ($b . "/work/lib/mgr-check.rsc") contents]]] } do={ :put ("Hinweis: Prüfer aus work/ nicht geladen (" . $e . "), es prüft der installierte") }
+    :onerror e in={ [[:parse [/file/get ($b . "/work/lib/mgr-check.rsc") contents]]] } do={ :put ({%MGR017 e=$e%}) }
   }
   :global cfmCheck
   :local ck [$cfmCheck quiet=yes]
-  :foreach w in=($ck->"warn") do={ :put ("Warnung: " . $w) }
+  :foreach w in=($ck->"warn") do={ :put ({%CHK062 w=$w%}) }
   :if ([:len ($ck->"err")] > 0) do={
-    :foreach e in=($ck->"err") do={ :put ("Fehler: " . $e) }
-    :if ($force != "yes") do={ :error ("Release abgebrochen (Prüfung): " . [:len ($ck->"err")] . " Fehler - beheben oder force=yes") }
-    :put "force=yes: Release trotz Prüffehlern"
+    :foreach e in=($ck->"err") do={ :put ({%MGR018 e=$e%}) }
+    :if ($force != "yes") do={ :error ({%MGR019 err=[:len ($ck->"err")]%}) }
+    :put ({%MGR047%})
   }
   :local files [/file/find where name~("^" . $b . "/work/") and type!="directory"]
   :local rg [$cfmRings]
@@ -590,10 +595,10 @@
   # Kommentar mit Leerzeichen absetzen (msg="Text" wie msg=" Text")
   :local mt [:tostr $msg]
   :if ([:len $mt] > 0 and [:pick $mt 0 1] != " ") do={ :set mt (" " . $mt) }
-  :put ("Release v" . $v . " erstellt (" . [:len $idx] . " Dateien, " . $n . " Manifeste) -> Ring 0" . $mt)
-  :log info ("cfm: Release v" . $v . " " . [:tostr $msg])
+  :put ({%MGR048 v=$v f=[:len $idx] n=$n mt=$mt%})
+  :log info ({%MGR020 v=$v msg=[:tostr $msg]%})
   :local pr [$cfmArchivePrune]
-  :if ($pr > 0) do={ :put ("Archiv: " . $pr . " alte Versionen gelöscht") }
+  :if ($pr > 0) do={ :put ({%MGR021 pr=$pr%}) }
   $cfmHook ev="release" ver=$v
   :if ($all = "yes") do={ $cfmPush } else={ $cfmPush ring=0 }
   :return $v
@@ -614,8 +619,8 @@
   :set ($rg->("t" . $r)) [$cfmNow]
   $cfmWrite ([$cfmMB] . "/meta/rings.dat") [:serialize to=json $rg]
   $cfmManifests
-  :put ("Ring " . $r . " -> v" . $v)
-  :log info ("cfm: Ring " . $r . " -> v" . $v)
+  :put ({%MGR022 r=$r v=$v%})
+  :log info ({%MGR023 r=$r v=$v%})
   $cfmHook ev="promote" ver=$v host=("ring" . $r)
   $cfmPush ring=$r
 }
@@ -623,7 +628,7 @@
 :global cfmRollback do={
   :global cfmMB; :global cfmRelease; :global cfmWrite; :global cfmHook; :global cfmFileEx; :global cfmLower
   :local b [$cfmMB]
-  :if (![$cfmFileEx ($b . "/archive/v" . $ver . "/index.dat")]) do={ :error ("Version v" . $ver . " nicht im Archiv") }
+  :if (![$cfmFileEx ($b . "/archive/v" . $ver . "/index.dat")]) do={ :error ({%MGR024 ver=$ver%}) }
   # work/ sichern und durch den alten Stand ersetzen, dann normal releasen
   :foreach f in=[/file/find where name~("^" . $b . "/work/") and type!="directory"] do={ /file/remove $f }
   :foreach f in=[/file/find where name~("^" . $b . "/archive/v" . $ver . "/") and type!="directory"] do={
@@ -634,7 +639,7 @@
     :if ($rel != "index.dat") do={ :onerror e in={ /file/copy $f name=($b . "/work/" . $rel) } do={ $cfmWrite ($b . "/work/" . $rel) [/file/get $f contents] } }
   }
   # force: ein alter, bewährter Stand soll nicht an neueren Prüfregeln scheitern
-  :local v [$cfmRelease msg=(" Rollback auf v" . $ver) all=$all force="yes"]
+  :local v [$cfmRelease msg=({%MGR049 ver=$ver%}) all=$all force="yes"]
   $cfmHook ev="rollback" ver=$v host=("from-v" . $ver)
 }
 
@@ -659,11 +664,11 @@
           :put ("Push -> " . $name)
           # CAPsMAN: nach dem Apply nachfassen, ob er Secrets braucht ($cfmFollow)
           :if ([:typeof ($cms->$name)] != "nothing") do={ :set ($fq->$name) $t }
-        } else={ :put ("Push -> " . $name . " FEHLER " . ($r->"output")) }
+        } else={ :put ({%MGR065 name=$name o=($r->"output")%}) }
       } else={ :set skip ($skip . " " . $name) }
     }
   }
-  :if ([:len $skip] > 0) do={ :put ("kein Push (nicht aufgenommen):" . $skip) }
+  :if ([:len $skip] > 0) do={ :put ({%MGR025 skip=$skip%}) }
   :if ([:len $fq] > 0) do={ $cfmFollowAdd $fq }
 }
 
@@ -693,15 +698,15 @@
     }
   }
   :global cfmVersion
-  :put ("Framework " . [:tostr $cfmVersion] . "   Releases: latest v" . ($rg->"latest") . "  Ring0 v" . ($rg->"r0") . "  Ring1 v" . ($rg->"r1") . "  Ring2 v" . ($rg->"r2") . "   Vault v" . [:tonum ($vj->"ver")])
-  :if ([:len $fr] > 0) do={ :put ("frisch abgeholt:" . $fr) }
+  :put ({%MGR026 version=[:tostr $cfmVersion] latest=($rg->"latest") r0=($rg->"r0") r1=($rg->"r1") r2=($rg->"r2") ver=[:tonum ($vj->"ver")]%})
+  :if ([:len $fr] > 0) do={ :put ({%MGR027 fr=$fr%}) }
   :local ord [$cfmJson ($b . "/meta/upgrade.dat")]
   # NAME-Spalte so breit wie der längste Name (mindestens 10)
   :local nw 10
   :foreach n,x in=$inv do={ :if ([:len $n] >= $nw) do={ :set nw ([:len $n] + 1) } }
   :local bw ({})
   :global cfmHead
-  :put [$cfmHead ({({"Name";$nw});({"Ring";5});({"Soll";6});({"Ist";6});({"Ergebnis";26});({"SV";4});({"RouterOS";16});({"Zuletzt";0})}) color=$color]
+  :put [$cfmHead ({({{%MGR050%};$nw});({{%MGR051%};5});({{%MGR052%};7});({{%MGR053%};7});({{%MGR054%};26});({"SV";4});({"RouterOS";16});({{%MGR055%};0})}) color=$color]
   :foreach name,d in=$inv do={
     :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
     :local ros [:tostr ($s->"ros")]
@@ -722,16 +727,16 @@
     :local sv0 [:tonum ($rg->("r" . ($d->"ring")))]; :if ([:typeof $sv0] != "num") do={ :set sv0 0 }
     :if ([:typeof $bv] = "num" and ($bv >= $iv or $bv = $sv0)) do={ :set res ("bad v" . $bv . " " . $res) }
     :if ([:len [:tostr ($s->"fwe")]] > 0) do={ :set res ($res . " fw " . ($s->"fwe") . "!") }
-    :if ([:tostr ($s->"wfb")] = "1") do={ :set res ($res . " WLAN lokal") }
+    :if ([:tostr ($s->"wfb")] = "1") do={ :set res ({%MGR028 res=$res%}) }
     # von BPDU-Guard gesperrte Ports (TODO 100): kurz in der Spalte, ausführlich unter der Tabelle
     :if ([:len ($s->"bpdu")] > 0) do={
       :set res ("BPDU! " . $res)
       :set ($bw->[:len $bw]) ($name . ": " . [:tostr ($s->"bpdu")])
     }
-    :if (![$cfmEnrolled $d]) do={ :set res "nicht aufgenommen" }
-    :put ([$cfmPad $name $nw] . [$cfmPad ($d->"ring") 5] . [$cfmPad ("v" . ($rg->("r" . ($d->"ring")))) 6] . [$cfmPad ("v" . [:tostr ($s->"v")]) 6] . [$cfmPad [:pick $res 0 25] 26] . [$cfmPad $sv 4] . [$cfmPad $ros 16] . $age)
+    :if (![$cfmEnrolled $d]) do={ :set res {%MGR029%} }
+    :put ([$cfmPad $name $nw] . [$cfmPad ($d->"ring") 5] . [$cfmPad ("v" . ($rg->("r" . ($d->"ring")))) 7] . [$cfmPad ("v" . [:tostr ($s->"v")]) 7] . [$cfmPad [:pick $res 0 25] 26] . [$cfmPad $sv 4] . [$cfmPad $ros 16] . $age)
   }
-  :foreach x in=$bw do={ :put ("Warnung: " . $x . " von BPDU-Guard gesperrt (Port inaktiv) - Switch oder VM-Bridge dahinter? Profil vport:<vid> oder trunk, dann Port einmal aus und an") }
+  :foreach x in=$bw do={ :put ({%MGR030 x=$x%}) }
 }
 
 # ---------- Audit (Hand-Objekte auf einem Gerät) ----------
@@ -740,10 +745,10 @@
   :global cfmInvLoad; :global cfmExec; :global cfmHook; :global cfmHostName
   :local hn [$cfmHostName $host]; :local host $hn
   :local d ([$cfmInvLoad]->$host)
-  :if ([:typeof $d] != "array") do={ :error ("unbekannter Host " . $host) }
+  :if ([:typeof $d] != "array") do={ :error ({%MGR031 host=$host%}) }
   :local o $op; :if ([:len $o] = 0) do={ :set o "report" }
   :local s $sel; :if ([:len $s] = 0) do={ :set s "all" }
-  :if ($o != "report" and [:len $sel] = 0) do={ :error "mark/purge braucht sel=all oder sel=A1,A3" }
+  :if ($o != "report" and [:len $sel] = 0) do={ :error {%MGR032%} }
   :local r [$cfmExec ip=($d->"ip") cmd=(":global cfmArg {\"mode\"=\"audit\";\"op\"=\"" . $o . "\";\"sel\"=\"" . $s . "\"}; /system script run cfm-agent")]
   :put ($r->"output")
   :global cfmWrite; :global cfmMB
@@ -781,7 +786,7 @@
           :local nc [:tostr ($new->"csr")]
           :if ([:len $nc] > 0) do={
             :if ($nc != [:tostr ($old->"csr")] or ![$cfmFileEx ($sd . "/tls.csr")]) do={
-              :onerror e in={ /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $got . "/tls.csr") user="cfm" dst-path=($sd . "/tls.csr") as-value } do={ :log warning ("cfm: TLS - CSR von " . $name . " nicht geholt: " . $e) }
+              :onerror e in={ /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $got . "/tls.csr") user="cfm" dst-path=($sd . "/tls.csr") as-value } do={ :log warning ({%MGR033 name=$name e=$e%}) }
             }
           } else={
             :if ([$cfmFileEx ($sd . "/tls.csr")]) do={ :onerror e in={ /file/remove ($sd . "/tls.csr") } do={} }
@@ -826,6 +831,6 @@
       :set n ($n + 1)
     }
   }
-  :if ($n > 0) do={ :log info ("cfm: Archiv: " . $n . " alte Versionen geloescht (behalten: " . $k . " + genutzte)") }
+  :if ($n > 0) do={ :log info ({%MGR034 n=$n k=$k%}) }
   :return $n
 }

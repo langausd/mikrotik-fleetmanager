@@ -1,0 +1,8 @@
+# Texte des Feature-Moduls lib/router.dnsreq.rsc (DG1.7.2, tools/i18n.py): ID<TAB>Flags<TAB>Text, IDs mit X
+XDQ001	L	DNS-Freischaltung abgelaufen: {name}
+XDQ002	L	DNS-Freischaltung: Meldung nicht zugestellt: {e}
+XDQ003	-	DNS-Freischaltung {d} fuer {h} h{cl}
+XDQ004	-	DNS-Freischaltung {d}: schon frei{cl}
+XDQ005	-	DNS-Freischaltung {d} abgelehnt (self.deny){cl}
+XDQ006	-	DNS-Freischaltung {d} abgelehnt (kein gueltiger Name){cl}
+XDQ007	-	, Client {ip}

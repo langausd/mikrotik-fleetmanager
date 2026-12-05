@@ -109,7 +109,7 @@
     :local tn 0
     :foreach ap,nets in=($sc->"aps") do={ :set tn ($tn + [:len $nets]) }
     :set bd [:tostr ($sc->"band")]
-    :if ($tn = 0 and ($bd = "2" or [:len ($sc->"aps")] = 0)) do={ :put "keine Messung mit Netzen in state/wifiscan.json - erst ohne data=yes scannen"; :return false }
+    :if ($tn = 0 and ($bd = "2" or [:len ($sc->"aps")] = 0)) do={ :put {%SCN023%}; :return false }
   } else={
     # rsc-check: erlaubt json-typ (t nur für Menschen, cfm liest es nicht zurück)
     :set sc ({"band"=$bd;"t"=([/system/clock/get date] . " " . [/system/clock/get time]);"own"=({});"aps"=({});"pw"=({})})
@@ -120,7 +120,7 @@
         :set ($sc->"aps") ($old->"aps")
         :if ([:typeof ($old->"own")] = "array") do={ :set ($sc->"own") ($old->"own") }
         :if ([:typeof ($old->"pw")] = "array") do={ :set ($sc->"pw") ($old->"pw") }
-        :put "übrige APs aus der letzten Messung (state/wifiscan.json)"
+        :put {%SCN024%}
       }
     }
     # eigene BSSIDs vom CAPsMAN: Interface-Name <AP>-<Band>g[n], MAC = BSSID
@@ -138,7 +138,7 @@
       }
     }
     :local bre ($bd . "ghz")
-    :if ([:totime $dur] < 10s) do={ :put ("duration " . $dur . " -> 10s (über den CAPsMAN liefern kürzere Scans nichts)"); :set dur "10s" }
+    :if ([:totime $dur] < 10s) do={ :put ({%SCN025 dur=$dur%}); :set dur "10s" }
     :local cml [$cfmCapsmen $inv]
     :if ($bd != "2") do={ :global cfmChLive; :set lv0 [$cfmChLive inv=$inv] }
     # der CAPsMAN selbst, wenn er mitfunkt (capsmanRadios, TODO 46): seine Radios heißen wie die der
@@ -184,10 +184,10 @@
       # in der CAC lieferte am 2026-12-01 beim Scan 0 Netze
       :if ($dk > 0) do={
         :local w0 [$cfmScanWait ips=$ips n=$wn bd=$bd max=$mx first=0 ap=$name]
-        :if ($w0 > 0) do={ :put ("  " . $name . ": sendet nach " . $w0 . " s (CAC vor dem Scan abgewartet)") }
+        :if ($w0 > 0) do={ :put ({%SCN026 name=$name w0=$w0%}) }
       }
       :if (true) do={
-        :put ("Scan " . $name . " (" . $bd . " GHz, " . $dur . " je Radio) ...")
+        :put ({%SCN027 name=$name bd=$bd dur=$dur%})
         # zuerst auf dem CAPsMAN am Interface <AP>-<Band>g; nur die vier gebrauchten Felder zurück
         :local lst ({})
         :local via ""
@@ -198,7 +198,7 @@
             :local r [$cfmExec ip=($c->"ip") cmd=$cc]
             :local out [:tostr ($r->"output")]
             :if ([:pick $out 0 4] != "none") do={
-              :onerror e in={ :set lst [:deserialize from=json $out]; :set via ($c->"n") } do={ :put ("  " . $name . ": keine Daten vom CAPsMAN " . ($c->"n") . " (" . [:pick $out 0 120] . ")") }
+              :onerror e in={ :set lst [:deserialize from=json $out]; :set via ($c->"n") } do={ :put ({%SCN028 name=$name n=($c->"n") out=[:pick $out 0 120]%}) }
             }
           }
         }
@@ -208,12 +208,12 @@
           :local r [$cfmExec ip=($d->"ip") cmd=$cmd]
           # kein Radio im Band (z.B. 6 GHz an einem ax-AP): nicht in die Messung, sonst bekäme er einen Vorschlag
           :if ([:pick [:tostr ($r->"output")] 0 4] = "none") do={ :set via "-" } else={
-            :onerror e in={ :set lst [:deserialize from=json ($r->"output")]; :set via "AP" } do={ :put ("  " . $name . ": keine Daten (" . [:pick ($r->"output") 0 120] . ")") }
+            :onerror e in={ :set lst [:deserialize from=json ($r->"output")]; :set via "AP" } do={ :put ({%NET019 name=$name output=[:pick ($r->"output") 0 120]%}) }
           }
         }
         :local nets ({})
         :foreach x in=$lst do={
-          :if ([:len [:tostr ($x->"err")]] > 0) do={ :put ("  " . $name . ": Scan-Fehler " . ($x->"err")) } else={
+          :if ([:len [:tostr ($x->"err")]] > 0) do={ :put ({%SCN048 name=$name e=($x->"err")%}) } else={
             # Feldnamen auf Hardware (hAP ax³, 7.24.4): address, channel ("2437/ax"), signal, ssid,
             # security, active - die Alternativen bleiben für andere Versionen
             :local bss [:tostr ($x->"address")]; :if ([:len $bss] = 0) do={ :set bss [:tostr ($x->"bssid")] }
@@ -225,19 +225,19 @@
             :if ([:typeof $fq] = "num" and [:len $sg] > 0) do={ :set ($nets->[:len $nets]) ({("m" . $bss);[:tostr ($x->"ssid")];$fq;[:tonum $sg];($bl->0);($bl->1)}) }
           }
         }
-        :if ($via = "-") do={ :put ("  " . $name . ": kein Radio im Band " . $bd . " GHz - übersprungen") }
+        :if ($via = "-") do={ :put ({%SCN030 name=$name bd=$bd%}) }
         :if ($via = "" and !$isAp) do={
-          :put ("  " . $name . ": eigene Radios senden nicht (capsmanRadios aus) - nicht im Vorschlag")
+          :put ({%SCN031 name=$name%})
         }
         # ohne Daten (Scan-Fehler) nicht in die Messung: ein leerer Eintrag hieße "freies Spektrum"
         :if ($via != "-" and $via != "") do={
           :set ($sc->"aps"->$name) $nets
-          :put ("  " . [:len $nets] . " Netze (über " . $via . ")")
+          :put ({%SCN032 nets=[:len $nets] via=$via%})
           # nach dem Scan auf DFS: warten, bis das Radio wieder sendet, bevor der nächste AP scannt (TODO 104)
           :if ($dk > 0 and $iOrd < $nOrd) do={
-            :put ("  " . $name . ": DFS-Kanal - warte auf das Ende der CAC (höchstens " . $mx . " s) ...")
+            :put ({%SCN033 name=$name mx=$mx%})
             :local w1 [$cfmScanWait ips=$ips n=$wn bd=$bd max=$mx first=5 ap=$name]
-            :if ($w1 < 0) do={ :put ("  " . $name . ": nach " . $mx . " s noch stumm - die folgenden APs hören ihn evtl. nicht") } else={ :put ("  " . $name . ": sendet wieder nach " . $w1 . " s") }
+            :if ($w1 < 0) do={ :put ({%SCN034 name=$name mx=$mx%}) } else={ :put ({%SCN035 name=$name w1=$w1%}) }
           }
         }
       }
@@ -246,8 +246,8 @@
     :foreach ap,nets in=($sc->"aps") do={ :set tn ($tn + [:len $nets]) }
     # 5/6 GHz (TODO 96): gemessen, aber nichts gehört = freies Spektrum - der Vorschlag gilt trotzdem (volle Breite);
     # 2,4 GHz und ganz ohne Messung wie bisher kein Vorschlag
-    :if ($tn = 0 and ($bd = "2" or [:len ($sc->"aps")] = 0)) do={ :put "keine Netze gemessen - kein Vorschlag, state/wifiscan.json bleibt unverändert"; :return false }
-    :if ($tn = 0) do={ :put "keine Netze gemessen (auch keine eigenen) - Vorschlag für ein freies Spektrum" }
+    :if ($tn = 0 and ($bd = "2" or [:len ($sc->"aps")] = 0)) do={ :put {%SCN036%}; :return false }
+    :if ($tn = 0) do={ :put {%SCN037%} }
     # Kanal und Sendeleistung (monitor am CAPsMAN, vor dem Scan gelesen) für Band 5/6: aktueller Stand und
     # Leistungsgrenze (TODO 93, 95); APs aus einer älteren Messung (host=) behalten ihre Werte
     :if ($bd != "2") do={
@@ -293,15 +293,15 @@
     :set ($aps->[:len $aps]) $ap
     :local row ""
     :foreach fk,v in=$byf do={ :set row ($row . " " . $fk . ":" . ($v->0) . "/" . ($v->1)) }
-    :put ([$cfmPad $ap 12] . "fremd (MHz:Anzahl/stärkstes dBm):" . $row)
+    :put ({%SCN038 ap=[$cfmPad $ap 12] row=$row%})
   }
-  :foreach k,sg in=$nb do={ :put ("eigener Nachbar " . $k . " " . $sg . " dBm") }
+  :foreach k,sg in=$nb do={ :put ({%SCN039 k=$k sg=$sg%}) }
   # 5 und 6 GHz: Kanal und Breite je AP (TODO 93, DW3.9)
   :if ($bd != "2") do={ :global cfmScanPlan; :return [$cfmScanPlan sc=$sc nb=$nb aps=$aps bd=$bd inv=$inv all=$all pre=$lv0] }
   :local na [:len $aps]
-  :if ($na = 0) do={ :put "keine Scan-Daten"; :return false }
+  :if ($na = 0) do={ :put {%SCN040%}; :return false }
   # andere Funknetze (TODO 51) aus dem Arbeitsstand
-  :onerror e in={ $cfmLoadData ver=0 } do={ :put ("wifi.rsc nicht ladbar, ohne andere Funknetze: " . $e) }
+  :onerror e in={ $cfmLoadData ver=0 } do={ :put ({%SCN041 e=$e%}) }
   :local oth ($cfmWifi->"others")
   :if ([:typeof $oth] != "array") do={ :set oth ({}) }
   :foreach k,e in=$oth do={
@@ -311,11 +311,11 @@
     :local ch [:tostr ($e->"ch")]
     :local nr [:tostr ($e->"near")]
     :local d $t
-    :if ($t = "zigbee" or $t = "thread") do={ :set d ($d . " Kanal " . $ch); :if ([:len $ch] = 0) do={ :set d ($d . "auto") } }
+    :if ($t = "zigbee" or $t = "thread") do={ :set d ({%SCN042 d=$d ch=$ch%}); :if ([:len $ch] = 0) do={ :set d ($d . "auto") } }
     :if ($t = "bt") do={ :set fs ",2402-2480" }
     :if ([:len $fs] > 0) do={ :set d ($d . ", " . [:pick $fs 1 [:len $fs]] . " MHz") }
-    :if ([:len $nr] > 0) do={ :set d ($d . ", bei " . $nr) }
-    :put ("anderes Netz " . $k . ": " . $d)
+    :if ([:len $nr] > 0) do={ :set d ($d . {%SCN049 nr=$nr%}) }
+    :put ({%SCN043 k=$k d=$d%})
   }
   # aktueller Stand (Status-Feld radios: "c2412/ax/…")
   :local cur ({})
@@ -411,7 +411,7 @@
           :if ($bk = 0 or $v < $bs) do={ :set bs $v; :set bk $z }
         }
         :set ($used->[:len $used]) $bk
-        :set out ($out . "  " . $k . " (" . $t . "): Kanal " . $bk . " (" . (2405 + (5 * ($bk - 11))) . " MHz)\n")
+        :set out ($out . {%SCN050 k=$k t=$t bk=$bk mhz=(2405 + (5 * ($bk - 11)))%})
       }
     }
     :return $out
@@ -419,7 +419,7 @@
   :if ($curOk) do={
     :local s ""
     :for i from=0 to=($na - 1) do={ :set s ($s . " " . ($aps->$i) . "=" . ($cur->$i)) }
-    :put ("Aktuell:            Kosten " . [$cost aps=$aps fc=$fc nb=$nb pl=$cur] . " " . $s)
+    :put ({%SCN044 cur=[$cost aps=$aps fc=$fc nb=$nb pl=$cur] s=$s%})
   }
   :foreach cs in={{"1/6/11";{2412;2437;2462}};{"1/5/9/13";{2412;2432;2452;2472}};{"1/5/9";{2412;2432;2452}}} do={
     :local fr ($cs->1)
@@ -457,11 +457,11 @@
       :set s ($s . " " . ($aps->$i) . "=" . ($best->$i))
       :set wr ($wr . ";\"" . ($aps->$i) . "\"={\"2\"=\"" . ($best->$i) . "\"}")
     }
-    :put ("Vorschlag " . [$cfmPad ($cs->0) 9] . "Kosten " . $bc . " " . $s)
+    :put ({%SCN045 cs=[$cfmPad ($cs->0) 9] bc=$bc s=$s%})
     :put ("  wifi.rsc: \"radios\"={" . [:pick $wr 1 [:len $wr]] . "}")
     :local ao [$auto aps=$aps pl=$best oth=$oth]
-    :if ([:len $ao] > 0) do={ :global cfmPutLines; :put "  Kanal für neue 802.15.4-Netze:"; $cfmPutLines $ao }
+    :if ([:len $ao] > 0) do={ :global cfmPutLines; :put {%SCN046%}; $cfmPutLines $ao }
   }
-  :put "Pins in wifi.rsc behalten Kanäle anderer Bänder bei - bestehende 5/6-GHz-Pins in die Zeile übernehmen."
+  :put {%SCN047%}
   :return true
 }

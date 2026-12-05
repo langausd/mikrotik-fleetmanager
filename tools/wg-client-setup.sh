@@ -20,8 +20,10 @@
 # `nmcli connection import type wireguard file ...` angelegt (Standard-wg-quick-Format), nicht
 # aktiv geschaltet (autoconnect no) – aktivieren mit `nmcli connection up <name>`.
 set -euo pipefail
+root=$(cd "$(dirname "$0")/.." && pwd); . "$root/tools/i18n.sh"
 
-cmd=${1:?Aufruf: wg-client-setup.sh genkey|connect [Optionen]}; shift
+[ $# -ge 1 ] || { t TWG001 >&2; exit 1; }
+cmd=$1; shift
 
 default_keyfile() { echo "$HOME/.config/wireguard/$1.key"; }
 
@@ -30,7 +32,7 @@ case $cmd in
     keyfile=""
     while [ $# -gt 0 ]; do case $1 in
       --keyfile) keyfile=$2; shift 2;;
-      *) echo "unbekannt: $1"; exit 1;; esac; done
+      *) t TOL002 a="$1"; exit 1;; esac; done
     [ -n "$keyfile" ] || keyfile=$(default_keyfile cfm-mgmt)
     # Schlüssel mit wg aus wireguard-tools, sonst mit OpenSSL (TODO 57: ohne root lässt sich das Paket
     # oft nicht nachinstallieren). Beides ist X25519: privat = die letzten 32 Byte des PKCS#8-DER von
@@ -44,20 +46,20 @@ case $cmd in
       pub() { { printf '\x30\x2e\x02\x01\x00\x30\x05\x06\x03\x2b\x65\x6e\x04\x22\x04\x20'; base64 -d; } \
                 | openssl pkey -inform DER -pubout -outform DER | tail -c 32 | base64; }
     else
-      echo "wg-client-setup.sh: weder 'wg' (Paket wireguard-tools) noch 'openssl' gefunden" >&2; exit 1
+      t TWG002 >&2; exit 1
     fi
     mkdir -p "$(dirname "$keyfile")"
     if [ -f "$keyfile" ]; then
-      echo "Schlüssel existiert schon, wird nicht überschrieben: $keyfile" >&2
+      t TWG003 f="$keyfile" >&2
     else
       (umask 077 && gen > "$keyfile")
-      echo "Neuer privater Schlüssel gespeichert: $keyfile" >&2
+      t TWG004 f="$keyfile" >&2
     fi
-    echo "Public Key (für wireguard.rsc, peers.<name>.pubkey):"
+    t TWG005
     pub < "$keyfile"
     ;;
   connect)
-    command -v nmcli >/dev/null || { echo "wg-client-setup.sh: 'nmcli' (NetworkManager) fehlt" >&2; exit 1; }
+    command -v nmcli >/dev/null || { t TWG006 >&2; exit 1; }
     name=""; endpoint=""; server_pubkey=""; address=""; allowed_ips=""; keyfile=""; keepalive=25
     while [ $# -gt 0 ]; do case $1 in
       --name) name=$2; shift 2;;
@@ -67,12 +69,12 @@ case $cmd in
       --allowed-ips) allowed_ips=$2; shift 2;;
       --keyfile) keyfile=$2; shift 2;;
       --keepalive) keepalive=$2; shift 2;;
-      *) echo "unbekannt: $1"; exit 1;; esac; done
-    : "${name:?--name fehlt}"; : "${endpoint:?--endpoint fehlt}"
-    : "${server_pubkey:?--server-pubkey fehlt}"; : "${address:?--address fehlt}"
-    : "${allowed_ips:?--allowed-ips fehlt}"
+      *) t TOL002 a="$1"; exit 1;; esac; done
+    for o in name endpoint server_pubkey address allowed_ips; do
+      [ -n "${!o}" ] || { t TWG007 o="--$(echo $o | tr _ -)" >&2; exit 1; }
+    done
     [ -n "$keyfile" ] || keyfile=$(default_keyfile "$name")
-    [ -f "$keyfile" ] || { echo "kein Schlüssel unter $keyfile – erst 'genkey --keyfile $keyfile' ausführen" >&2; exit 1; }
+    [ -f "$keyfile" ] || { t TWG008 f="$keyfile" f2="$keyfile" >&2; exit 1; }
 
     tmpdir=$(mktemp -d); trap 'rm -rf "$tmpdir"' EXIT
     conf="$tmpdir/$name.conf"
@@ -90,11 +92,11 @@ case $cmd in
 
     if nmcli -t -f NAME connection show | grep -qx "$name"; then
       nmcli connection delete "$name" >/dev/null
-      echo "vorhandene Verbindung \"$name\" ersetzt" >&2
+      t TWG009 n="$name" >&2
     fi
     nmcli connection import type wireguard file "$conf" >/dev/null
     nmcli connection modify "$name" connection.autoconnect no
-    echo "Verbindung \"$name\" angelegt (autoconnect aus). Aktivieren mit: nmcli connection up $name"
+    t TWG010 n="$name" n2="$name"
     ;;
-  *) echo "unbekannt: $cmd (genkey|connect)"; exit 1;;
+  *) t TWG011 c="$cmd"; exit 1;;
 esac

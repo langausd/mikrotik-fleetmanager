@@ -43,5 +43,5 @@
 :local s ""
 :onerror e in={ :set s [/system routerboard get serial-number] } do={}
 :if ([:len $s] = 0) do={ :onerror e in={ :set s [/system/license/get system-id] } do={} }
-:put ("cfm-Bootstrap fertig. MGMT " . $ip . " auf " . $vif . " über " . $uplink . ", Seriennummer " . $s)
-:put "Jetzt am Manager: \$cfmEnroll name=<name> ip=<ip ohne /nn> role=<rolle> ring=<0-2>"
+:put ({%ONB001 ip=$ip vif=$vif uplink=$uplink s=$s%})
+:put {%ONB002%}

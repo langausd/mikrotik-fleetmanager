@@ -10,9 +10,13 @@ die Tests übersprungen.
 """
 import json
 import pathlib
+import sys
 import shutil
 import subprocess
 import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import i18n  # noqa: E402
 
 HIER = pathlib.Path(__file__).resolve().parent
 JS = HIER / "cfm-radios.js"
@@ -47,7 +51,7 @@ Pins mit Breite (DW3.8)
 
 
 def js(expr, **args):
-    code = JS.read_text(encoding="utf-8") + "\nconst A = " + json.dumps(args) + ";\nprocess.stdout.write(JSON.stringify(" + expr + "));\n"
+    code = i18n.expand_lang(JS.read_text(encoding="utf-8"), "de") + "\nconst A = " + json.dumps(args) + ";\nprocess.stdout.write(JSON.stringify(" + expr + "));\n"
     r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, timeout=30)
     if r.returncode != 0:
         raise AssertionError(r.stderr)

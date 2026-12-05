@@ -23,7 +23,7 @@
 # -------------------
 :local b "cfm"
 :if ([:len [/file/find where name="flash" and type="directory"]] > 0) do={ :set b "flash/cfm" }
-:if ([:len [/file/find where name=($b . "/work/lib/mgr-core.rsc")]] = 0) do={ :error ("Seed fehlt: " . $b . "/work/ hochladen (tools/upload-seed.sh)") }
+:if ([:len [/file/find where name=($b . "/work/lib/mgr-core.rsc")]] = 0) do={ :error ({%BST030 b=$b%}) }
 # myname gegen das mitgelieferte Inventar prüfen: Ein Tippfehler - auch nur in der
 # Groß-/Kleinschreibung - legt beim Selbst-Enroll einen zweiten Eintrag an, und das Hostfile
 # hosts/<myname>.rsc greift nicht (fehlendes Hostfile ist nur eine Warnung, der Apply läuft durch).
@@ -31,11 +31,11 @@
 :if ([:len [/file/find where name=$invf]] > 0) do={
   :global cfmInv
   :set cfmInv ({})
-  :onerror e in={ /import file-name=$invf verbose=no } do={ :error ("inventory.rsc nicht lesbar: " . $e) }
+  :onerror e in={ /import file-name=$invf verbose=no } do={ :error ({%BST002 e=$e%}) }
   :if ([:typeof ($cfmInv->$myname)] != "array") do={
     :local known ""
     :foreach n,d in=$cfmInv do={ :set known ($known . " " . $n) }
-    :error ("myname \"" . $myname . "\" steht nicht im Inventar (" . $invf . "). Bekannt:" . $known)
+    :error ({%BST003 myname=$myname invf=$invf known=$known%})
   }
 }
 # Dateinamen klein (TODO 103): hosts/<name>.rsc und meta/keys/<name>.pem wie $cfmLower (lib/mgr-core.rsc)
@@ -43,7 +43,7 @@
 :local lo "abcdefghijklmnopqrstuvwxyz"; :local up "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 :for i from=0 to=([:len $myname] - 1) do={ :local c [:pick $myname $i]; :local p [:find $up $c]; :if ([:typeof $p] = "num") do={ :set c [:pick $lo $p] }; :set myfile ($myfile . $c) }
 :if ([:len [/file/find where name=($b . "/work/hosts/" . $myfile . ".rsc")]] = 0) do={
-  :put ("WARNUNG: " . $b . "/work/hosts/" . $myfile . ".rsc fehlt - dieses Gerät bekommt keine Ports/Parameter")
+  :put ({%BST031 b=$b f=$myfile%})
 }
 
 # Ablauf mit clean="yes" in Stufen, erkannt an Markierungsdateien unter cfm/:
@@ -85,31 +85,31 @@
 }
 
 :if ($stage = "1") do={
-  :if ([:len [/system/script/find where name="cfm-mgr"]] > 0) do={ :error "Gerät ist bereits Manager: kein Reset (für einen Neuaufbau erst von Hand zurücksetzen oder clean=no)" }
-  :if ([:len [/file/find where name=$me]] = 0) do={ :error ("diese Datei muss als " . $me . " im Wurzelverzeichnis liegen") }
-  :if ([:len [/user/find where name=$admin]] = 0) do={ :error ("User " . $admin . " fehlt: admin im Kopf anpassen") }
+  :if ([:len [/system/script/find where name="cfm-mgr"]] > 0) do={ :error {%BST005%} }
+  :if ([:len [/file/find where name=$me]] = 0) do={ :error ({%BST006 me=$me%}) }
+  :if ([:len [/user/find where name=$admin]] = 0) do={ :error ({%BST007 admin=$admin%}) }
   # Reste eines abgebrochenen Bootstraps: Die Schlüssel von cfm passen danach nicht mehr sicher
   # zum Host-Key, Stufe 2 legt den User und der Bootstrap die Schlüssel neu an
   /user/ssh-keys/private/remove [find where user=cfm]
   /user/remove [find where name=cfm]
   /file/add name=$m2 contents="cfm: Bootstrap Stufe 2 nach dem Reset"
-  :log warning "cfm: Bootstrap - Reset auf leere Config, danach laeuft der Bootstrap automatisch weiter"
-  :put "Reset auf leere Config: das Gerät startet neu und setzt den Bootstrap danach selbst fort."
-  :put ("Danach per SSH über " . $ip . " am Uplink " . $uplink . "; Fortschritt im Log (cfm: ...).")
+  :log warning {%BST008%}
+  :put {%BST009%}
+  :put ({%BST010 ip=$ip uplink=$uplink%})
   :delay 2s
   # keep-users: User, Passwörter und SSH-Schlüssel bleiben, der Zugang geht nicht verloren
   /system/reset-configuration no-defaults=yes skip-backup=yes keep-users=yes run-after-reset=$me
-  :error "cfm: Reset läuft"
+  :error {%BST011%}
 }
 
 :if ($stage = "2") do={
   /file/remove [find where name=$m2]
-  :log info "cfm: Bootstrap Stufe 2 nach dem Reset"
+  :log info {%BST012%}
   :delay 10s
   # Ein Fehler bricht ein run-after-reset-Skript ab (Log: "error while running run-after-reset
   # script"), deshalb ist alles abgesichert; ein Fehler in post gibt nur eine Warnung
   :if ([:len $post] > 0) do={
-    :onerror e in={ :local pf [:parse $post]; $pf; :log info "cfm: Bootstrap - post erledigt" } do={ :log warning ("cfm: Bootstrap - post fehlgeschlagen: " . $e) }
+    :onerror e in={ :local pf [:parse $post]; $pf; :log info {%BST014%} } do={ :log warning ({%BST013 e=$e%}) }
   }
   :onerror e in={
     $mgmt uplink=$uplink mv=$mv ip=$ip gw=$gw
@@ -117,8 +117,8 @@
     /user/add name=cfm group=full comment="cfm-sys:user" password=$pw
     /file/add name=$mu contents=$pw
     /system/scheduler/add name=cfm-bootstrap-2 interval=15s on-event=("/import " . $me)
-    :log info "cfm: Bootstrap - Uebergabe an cfm folgt nach dem Hochfahren"
-  } do={ :log error ("cfm: Bootstrap Stufe 2 fehlgeschlagen: " . $e) }
+    :log info {%BST015%}
+  } do={ :log error ({%BST016 e=$e%}) }
 }
 
 :if ($stage = "u") do={
@@ -128,11 +128,11 @@
   :onerror e in={
     /tool/fetch upload=yes url="sftp://127.0.0.1/cfm-uebergabe.auto.rsc" src-path="cfm-uebergabe.rsc" user=cfm password=$pw
     :delay 2s
-    :if ([:len [/system/scheduler/find where name="cfm-bootstrap-3"]] = 0) do={ :error "Scheduler cfm-bootstrap-3 fehlt" }
+    :if ([:len [/system/scheduler/find where name="cfm-bootstrap-3"]] = 0) do={ :error {%BST018%} }
     /file/remove [find where name=$mu]
     /system/scheduler/remove [find where name="cfm-bootstrap-2"]
-    :log info "cfm: Bootstrap - Uebergabe an cfm erfolgt"
-  } do={ :log info ("cfm: Bootstrap - Uebergabe an cfm noch nicht moeglich: " . $e) }
+    :log info {%BST019%}
+  } do={ :log info ({%BST020 e=$e%}) }
   /file/remove [find where name~"^cfm-uebergabe"]
 }
 
@@ -140,7 +140,7 @@
   /file/remove [find where name=$m3]
   /system/scheduler/remove [find where name="cfm-bootstrap-3"]
   /user/set [find where name=cfm] password=[:rndstr length=40 from=$pwc]
-  :log info "cfm: Bootstrap Stufe 3 als cfm"
+  :log info {%BST021%}
 }
 
 :if ($stage = "0" or $stage = "3") do={
@@ -185,7 +185,7 @@
     /ip/ssh/export-host-key key-file-prefix=cfm-id
     :delay 1s
     :if ([:len [/file/find where name="cfm-id_ed25519_pub.pem"]] = 0) do={
-      :error "Host-Key-Export ohne ed25519-Datei - /ip/ssh/print prüfen (host-key-type)"
+      :error {%BST022%}
     }
     :local pub [/file/get cfm-id_ed25519_pub.pem contents]
     /user/ssh-keys/remove [find where user=cfm]
@@ -211,11 +211,11 @@
     $cfmRelease msg=" initial"
     $cfmEnroll name=$myname ip=[:pick $ip 0 [:find $ip "/"]] role=$role ring=2
   } do={
-    :log error ("cfm: Bootstrap fehlgeschlagen: " . $err)
-    :error ("Bootstrap fehlgeschlagen: " . $err)
+    :log error ({%BST023 err=$err%})
+    :error ({%BST024 err=$err%})
   }
-  :log info "cfm: Primary-Manager bereit"
-  :put "Primary-Manager bereit. Nächste Schritte:"
-  :put "  \$cfmSecret key=user.<admin> value=...   \$cfmSecret key=psk.main value=...   \$cfmSecret key=vaultpw value=..."
-  :put "  \$cfmBootstrap  -> cfm/cfm-bootstrap.rsc für neue Geräte"
+  :log info {%BST025%}
+  :put {%BST026%}
+  :put {%BST027%}
+  :put {%BST028%}
 }

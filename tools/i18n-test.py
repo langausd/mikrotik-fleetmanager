@@ -1,0 +1,108 @@
+#!/usr/bin/env python3
+"""Tests für tools/i18n.py (DG1.7.2): Marker, Escaping je Zielsprache, Log-IDs, Muster für das Labor."""
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import i18n  # noqa: E402
+
+TAB = {
+    "TST001": {"log": True, "text": "Apply auf {h} fehlgeschlagen: {e}"},
+    "TST002": {"log": False, "text": 'Wert "{v}" kostet $5\\nzweite Zeile'},
+    "TST003": {"log": True, "text": ":{res}:{d} Rest {t}"},
+    "TST004": {"log": False, "text": "Klammer {{x}} bleibt"},
+    "TST005": {"log": False, "text": "nur {a}"},
+    "TST006": {"log": False, "text": "</script> {n}"},
+}
+
+
+class Render(unittest.TestCase):
+    def test_rsc_log_mit_id_und_verkettung(self):
+        out = i18n.expand(':log error ({%TST001 h=$host e=($err . "!")%})', TAB, "rsc")
+        self.assertEqual(out, ':log error ("cfm-TST001 Apply auf " . $host . " fehlgeschlagen: " . ($err . "!"))')
+
+    def test_rsc_escaping(self):
+        out = i18n.expand("({%TST002 v=$x%})", TAB, "rsc")
+        self.assertEqual(out, '("Wert \\"" . $x . "\\" kostet \\$5\\nzweite Zeile")')
+
+    def test_maschinenwerte_direkt_an_der_id(self):
+        out = i18n.expand("({%TST003 res=$r d=$d t=$t%})", TAB, "rsc")
+        self.assertTrue(out.startswith('("cfm-TST003:" . $r . ":" . $d . " Rest " . $t'), out)
+
+    def test_doppelte_klammer(self):
+        self.assertEqual(i18n.expand("{%TST004%}", TAB, "js"), '"Klammer {x} bleibt"')
+
+    def test_einzelner_platzhalter_bleibt_string(self):
+        # nur ein Platzhalter: "" davor, damit das Ergebnis ein String ist
+        self.assertEqual(i18n.expand("{%TST005 a=$n%}", TAB, "rsc"), '"nur " . $n')
+        self.assertEqual(i18n.expand("{%TST005 a=n%}", TAB, "js"), '"nur " + (n)')
+
+    def test_js_skript_ende_maskiert(self):
+        self.assertIn("<\\/script>", i18n.expand("{%TST006 n=1%}", TAB, "js"))
+
+    def test_marker_im_argument(self):
+        out = i18n.expand("x = {%TST005 a=(ok ? {%TST004%} : '')%};", TAB, "js")
+        self.assertEqual(out, "x = \"nur \" + ((ok ? \"Klammer {x} bleibt\" : ''));")
+
+    def test_platzhalter_passen_nicht(self):
+        with self.assertRaises(i18n.I18nError):
+            i18n.expand("{%TST001 h=$h%}", TAB, "rsc")
+        with self.assertRaises(i18n.I18nError):
+            i18n.expand("{%TST005 a=$a b=$b%}", TAB, "rsc")
+
+    def test_unbekannte_id(self):
+        with self.assertRaises(i18n.I18nError):
+            i18n.expand("{%TST999%}", TAB, "rsc")
+
+    def test_einzelne_klammer_im_text(self):
+        with self.assertRaises(i18n.I18nError):
+            i18n.parse_text("kaputt { hier")
+
+
+class Tabellen(unittest.TestCase):
+    def test_sprachen_gleich(self):
+        # beide Tabellen: gleiche IDs, Flags, Platzhalter und Maschinenwerte
+        de, en = i18n.load_table("de"), i18n.load_table("en")
+        self.assertEqual(sorted(de), sorted(en))
+        for m in de:
+            self.assertEqual(de[m]["log"], en[m]["log"], m)
+            self.assertEqual(sorted(i18n.placeholders(de[m]["text"])), sorted(i18n.placeholders(en[m]["text"])), m)
+            self.assertEqual(i18n.machine_prefix(de[m]["text"]), i18n.machine_prefix(en[m]["text"]), m)
+
+    def test_build_dir_entfernt_modultabellen(self):
+        with tempfile.TemporaryDirectory() as d:
+            lib = os.path.join(d, "work", "lib")
+            os.makedirs(lib)
+            with open(os.path.join(lib, "x.y.rsc"), "w") as fh:
+                fh.write(":log info ({%XYY001 n=$n%})\n")
+            for lg, t in (("de", "Modul {n}"), ("en", "module {n}")):
+                with open(os.path.join(lib, f"x.y.{lg}.tsv"), "w") as fh:
+                    fh.write(f"XYY001\tL\t{t}\n")
+            i18n.build_dir(d, "en")
+            self.assertEqual(sorted(os.listdir(lib)), ["x.y.rsc"])
+            with open(os.path.join(lib, "x.y.rsc")) as fh:
+                self.assertEqual(fh.read(), ':log info ("cfm-XYY001 module " . $n)\n')
+
+
+class Muster(unittest.TestCase):
+    def test_text_re_trifft_den_text(self):
+        t = i18n.text("APL033", "en", free=5, req=9)
+        self.assertTrue(re.search(i18n.text_re("APL033", "en", ere=True), t))
+        self.assertTrue(re.search(i18n.text_re("APL033", "en", ere=True, req="9"), t))
+        self.assertFalse(re.search(i18n.text_re("APL033", "en", ere=True, req="8"), t))
+
+    def test_unbekannte_id_nie_leeres_muster(self):
+        r = subprocess.run([sys.executable, os.path.join(HERE, "i18n.py"), "text", "--lang", "de", "--re", "APL" + "999"],
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertTrue(r.stdout)  # grep -q "" träfe alles
+        self.assertNotIn(r.stdout, "cfm-APL033 Platz fehlt")
+
+
+if __name__ == "__main__":
+    unittest.main()

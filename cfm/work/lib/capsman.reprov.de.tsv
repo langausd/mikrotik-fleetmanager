@@ -1,0 +1,6 @@
+# Texte des Feature-Moduls lib/capsman.reprov.rsc (DG1.7.2, tools/i18n.py): ID<TAB>Flags<TAB>Text, IDs mit X
+XRP001	L	reprov: keine veralteten CAPs
+XRP002	L	reprov: {a} neu provisioniert
+XRP003	L	reprov: eigene Radios neu provisioniert
+XRP004	-	 und eigene Radios
+XRP005	L	:{n} reprov-alle: {l} CAPs{t} neu provisioniert

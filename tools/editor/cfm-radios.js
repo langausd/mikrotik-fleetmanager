@@ -15,7 +15,7 @@ const cfmRadios = (() => {
       if (c === '"') {
         if (txt.startsWith('"radios"=', i)) {
           const o = i + '"radios"='.length;
-          if (txt[o] !== '{') throw new Error('"radios" ist kein Array');
+          if (txt[o] !== '{') throw new Error({%EDT600%});
           const e = close(txt, o);
           return { start: i, end: e };
         }
@@ -42,7 +42,7 @@ const cfmRadios = (() => {
       if (c === '}') { d--; if (d === 0) return i + 1; }
       i++;
     }
-    throw new Error('Klammer zu "radios" nicht geschlossen');
+    throw new Error({%EDT601%});
   }
   // {"a"={"2"="2412";"5"="5180/80"};"b"={…}} -> [[ap, [[band, wert], …]], …] (Reihenfolge bleibt)
   function parse(s) {
@@ -50,7 +50,7 @@ const cfmRadios = (() => {
     const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
     const str = () => {
       ws();
-      if (s[i] !== '"') throw new Error('Zeichenkette erwartet bei ' + JSON.stringify(s.slice(i, i + 20)));
+      if (s[i] !== '"') throw new Error({%EDT602 x=(JSON.stringify(s.slice(i, i + 20)))%});
       const e = skipStr(s, i);
       const v = s.slice(i + 1, e - 1);
       i = e;
@@ -58,7 +58,7 @@ const cfmRadios = (() => {
     };
     const arr = (inner) => {
       ws();
-      if (s[i] !== '{') throw new Error('{ erwartet bei ' + JSON.stringify(s.slice(i, i + 20)));
+      if (s[i] !== '{') throw new Error({%EDT603 x=(JSON.stringify(s.slice(i, i + 20)))%});
       i++;
       const out = [];
       ws();
@@ -66,25 +66,25 @@ const cfmRadios = (() => {
       for (;;) {
         const k = str();
         ws();
-        if (s[i] !== '=') throw new Error('= erwartet hinter "' + k + '"');
+        if (s[i] !== '=') throw new Error({%EDT208 k=k%});
         i++;
         ws();
         let v;
         // Werte als Rohtext (mit Anführungszeichen, wenn sie welche hatten) - so bleibt "2412" ein Text
         if (inner) {
           if (s[i] === '"') { const st = i; str(); v = s.slice(st, i); }
-          else { const m = /^[-0-9]+/.exec(s.slice(i)); if (!m) throw new Error('Wert erwartet für "' + k + '"'); v = m[0]; i += m[0].length; }
+          else { const m = /^[-0-9]+/.exec(s.slice(i)); if (!m) throw new Error({%EDT604 k=k%}); v = m[0]; i += m[0].length; }
         } else v = arr(true);
         out.push([k, v]);
         ws();
         if (s[i] === ';') { i++; continue; }
         if (s[i] === '}') { i++; return out; }
-        throw new Error('; oder } erwartet bei ' + JSON.stringify(s.slice(i, i + 20)));
+        throw new Error({%EDT605 x=(JSON.stringify(s.slice(i, i + 20)))%});
       }
     };
     const r = arr(false);
     ws();
-    if (i !== s.length) throw new Error('Rest hinter dem Array: ' + JSON.stringify(s.slice(i, i + 20)));
+    if (i !== s.length) throw new Error({%EDT606 x=(JSON.stringify(s.slice(i, i + 20)))%});
     return r;
   }
   const q = (v) => '"' + v + '"';
@@ -93,13 +93,13 @@ const cfmRadios = (() => {
   // Zeile aus der Ausgabe ('  wifi.rsc: "radios"={…}') -> Array-Text
   function lineValue(line) {
     const p = line.indexOf('"radios"=');
-    if (p < 0) throw new Error('keine Zeile "radios"');
+    if (p < 0) throw new Error({%EDT607%});
     return line.slice(p + '"radios"='.length).trim();
   }
   // txt = wifi.rsc, line = Zeile aus $cfmWifiScan, band = "2"|"5"|"6", note = Text für den Rückweg-Kommentar
   function apply(txt, line, band, note) {
     const r = find(txt);
-    if (!r) throw new Error('wifi.rsc hat keinen Eintrag "radios" - erst "radios"={}; in :global cfmWifi anlegen');
+    if (!r) throw new Error({%EDT608%});
     const oldTxt = txt.slice(r.start + '"radios"='.length, r.end);
     const cur = parse(oldTxt);
     const prop = parse(lineValue(line));
@@ -113,7 +113,7 @@ const cfmRadios = (() => {
       const ov = bb ? bb[1] : '';
       if (unq(ov) === unq(nv)) return;
       if (bb) bb[1] = nv; else e[1].push([band, nv]);
-      changes.push(ap + ' ' + band + ': ' + (unq(ov) || '(ohne Pin)') + ' -> ' + unq(nv));
+      changes.push(ap + ' ' + band + ': ' + (unq(ov) || {%EDT609%}) + ' -> ' + unq(nv));
     });
     // Einrückung der Zeile mit "radios", eine Zeile je AP wie in den Site-Dateien
     const ls = txt.lastIndexOf('\n', r.start) + 1;
@@ -122,7 +122,7 @@ const cfmRadios = (() => {
     let out = txt.slice(0, r.start) + pretty + txt.slice(r.end);
     if (changes.length) {
       const old1 = '"radios"={' + parse(oldTxt).map(([a, b]) => apStr(a, b)).join(';') + '}';
-      const com = '# ' + note + ' (' + changes.join(', ') + '). Rückweg: ' + old1;
+      const com = {%EDT610 note=note x=(changes.join(', ')) old1=old1%};
       // hinter das Ende des Arrays (erste Zeile "}" nach dem Eintrag), sonst ans Dateiende
       const m = /\n\}[ \t]*(\r?\n|$)/.exec(out.slice(r.start));
       if (m) {

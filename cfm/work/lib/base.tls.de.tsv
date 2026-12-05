@@ -1,0 +1,9 @@
+# Texte des Feature-Moduls lib/base.tls.rsc (DG1.7.2, tools/i18n.py): ID<TAB>Flags<TAB>Text, IDs mit X
+XTL001	-	Zertifikat bereit, aber kein Schluessel (tls.key) - neuer CSR
+XTL002	-	Zertifikat nicht geladen oder Hash falsch
+XTL003	-	Import: {e}
+XTL004	-	Zertifikat passt nicht zum Schluessel oder Namen - verworfen
+XTL005	L	TLS-Zertifikat fuer {cn} uebernommen (gueltig bis {after})
+XTL006	L	CSR oder Schluessel leer
+XTL007	L	TLS - neuer Schluessel und CSR fuer {cn}
+XTL008	L	TLS {cn}: {err}

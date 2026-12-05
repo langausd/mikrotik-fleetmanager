@@ -5,7 +5,12 @@
 # (z.B. im WebFig-Terminal per /file/edit); ein normaler Upload bringt nur den Framework-Code
 # (lib/, roles/), tools/pull-site.sh holt die Site-Daten als Sicherung ins Overlay (DT2.2).
 #   tools/upload-seed.sh admin@192.168.10.2 [--port 22] [--overlay DIR] [--base cfm] [--site]
-#                        [--seed-inventory [--force]] [--bootstrap DATEI] [--all-features]
+#                        [--seed-inventory [--force]] [--bootstrap DATEI] [--all-features] [--lang de|en]
+# --lang:   language of the framework texts on the devices (DG1.7.2). The code contains only message IDs; this
+#           script builds the language variant in its staging directory (tools/i18n.py). Order: --lang, the
+#           environment variable CFM_LANG, the file "lang" in the overlay (one line: de or en, tools/new-site.py
+#           writes it). Without any of them the script stops. In a release archive (tools/release-build.py) the
+#           texts are already built: its file release-lang is the default, another language is refused.
 # --site:   auch die Site-Daten hochladen und damit die auf dem Manager ersetzen (vorher werden die
 #           Dateien genannt, die dort anders sind). Ohne --site bleiben sie auf dem Manager unberührt.
 # --overlay: Dateien aus DIR (gleiche Struktur wie cfm/work, plus meta/) überschreiben
@@ -34,8 +39,12 @@
 #            Fehler (z.B. Kommentar in einem Array-Literal) bricht das Skript ab, ohne etwas hochzuladen.
 # --no-check: diese Prüfung überspringen.
 set -euo pipefail
-dest=${1:?Ziel user@host fehlt}; shift
-port=22; overlay=""; base=cfm; seed_inventory=""; bootstrap=""; force=""; site=""; all_features=""; no_check=""
+root=$(cd "$(dirname "$0")/.." && pwd)
+# Output language (DG1.7.2): CFM_LANG, otherwise the locale; once the site language is known, that one
+. "$root/tools/i18n.sh"
+[ $# -ge 1 ] || { t TOL001 >&2; exit 1; }
+dest=$1; shift
+port=22; overlay=""; base=cfm; seed_inventory=""; bootstrap=""; force=""; site=""; all_features=""; no_check=""; lang=""
 while [ $# -gt 0 ]; do case $1 in
   --port) port=$2; shift 2;; --overlay) overlay=$2; shift 2;; --base) base=$2; shift 2;;
   --seed-inventory) seed_inventory=1; site=1; shift;;
@@ -43,23 +52,38 @@ while [ $# -gt 0 ]; do case $1 in
   --force) force=1; shift;;
   --all-features) all_features=1; shift;;
   --no-check) no_check=1; shift;;
+  --lang) lang=$2; shift 2;;
   # --bootstrap ohne Pfad: Datei aus dem Overlay nehmen (erst nach dem Parsen auflösbar)
   --bootstrap) if [ $# -ge 2 ] && [ -f "$2" ]; then bootstrap=$2; shift 2; else bootstrap="-"; shift; fi;;
-  *) echo "unbekannt: $1"; exit 1;; esac; done
+  *) t TOL002 a="$1"; exit 1;; esac; done
 if [ "$bootstrap" = "-" ]; then
-  [ -n "$overlay" ] || { echo "--bootstrap ohne Pfad braucht --overlay"; exit 1; }
+  [ -n "$overlay" ] || { t TUP003; exit 1; }
   bootstrap="$overlay/bootstrap-manager.rsc"
 fi
-if [ -n "$bootstrap" ] && [ ! -f "$bootstrap" ]; then echo "Bootstrap-Datei fehlt: $bootstrap"; exit 1; fi
-root=$(cd "$(dirname "$0")/.." && pwd)
+if [ -n "$bootstrap" ] && [ ! -f "$bootstrap" ]; then t TUP004 f="$bootstrap"; exit 1; fi
+# Sprache (DG1.7.2): --lang, sonst CFM_LANG, sonst <overlay>/lang - ohne Angabe kein Upload
+[ -z "$lang" ] && lang=${CFM_LANG:-}
+[ -z "$lang" ] && [ -n "$overlay" ] && [ -f "$overlay/lang" ] && lang=$(tr -d ' \r\n' < "$overlay/lang")
+# Release-Archiv (tools/release-build.py): Texte schon eingesetzt, nur diese Sprache möglich
+if [ -f "$root/release-lang" ]; then
+  rl=$(tr -d ' \r\n' < "$root/release-lang")
+  [ -z "$lang" ] && lang=$rl
+  if [ "$lang" != "$rl" ]; then
+    t TUP005 l="$lang" rl="$rl" l2="$lang" >&2
+    exit 1
+  fi
+fi
+langs=$(python3 "$root/tools/i18n.py" langs)
+if [ -z "$lang" ]; then
+  t TUP006 ls="$(echo $langs | tr ' ' '|')" >&2
+  exit 1
+fi
+case " $langs " in *" $lang "*) ;; *) t TUP007 l="$lang" ls="$langs" >&2; exit 1;; esac
+tl=$lang
 # Anmeldung vorab prüfen: Batch-SFTP (-b) fragt kein Passwort ab und meldet ohne passenden SSH-Key nur
 # "Connection closed" (TODO 29)
 probe_err=$(echo "pwd" | sftp -q -b - -P "$port" ${SFTP_OPTS:-} "$dest" 2>&1 >/dev/null) || {
-  echo "FEHLER: keine SFTP-Anmeldung per SSH-Key an $dest (Port $port) möglich." >&2
-  echo "  sftp: $(printf '%s' "$probe_err" | tail -1)" >&2
-  echo "  Das Skript braucht einen SSH-Key (Batch-SFTP fragt kein Passwort ab):" >&2
-  echo "  Public Key auf dem Gerät hinterlegen (/user/ssh-keys/import user=<user> public-key-file=<datei>)," >&2
-  echo "  ssh-agent laden oder den Key per SFTP_OPTS=\"-i <key>\" angeben. Test: ssh -p $port $dest" >&2
+  t TUP008 dest="$dest" port="$port" err="$(printf '%s' "$probe_err" | tail -1)" port2="$port" dest2="$dest" >&2
   exit 1
 }
 stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
@@ -71,22 +95,30 @@ if [ -n "$overlay" ]; then
   for d in "$overlay"/*; do
     n=$(basename "$d")
     case $n in
-      meta) ;;
+      meta|lang) ;;
       hosts|roles|lib) [ -d "$d" ] && cp -r "$d" "$stage/work/" ;;
       # die per --bootstrap gewählte Datei geht separat ins Wurzelverzeichnis, nicht nach work/
       bootstrap*.rsc) { [ -n "$bootstrap" ] && cmp -s "$d" "$bootstrap"; } || skipped="$skipped $n" ;;
       # Editor-Sicherungen (z.B. authorized_keys.alice~) nie hochladen
       *~|\#*\#) skipped="$skipped $n" ;;
       # die gemeinsame authorized_keys gilt seit DS3.3 nicht mehr ($cfmCheck lehnt sie ab)
-      authorized_keys) skipped="$skipped $n"; echo "authorized_keys nicht hochgeladen: Keys je Person in authorized_keys.<user> (DS3.3)" >&2 ;;
+      authorized_keys) skipped="$skipped $n"; t TUP009 >&2 ;;
       *.rsc|authorized_keys.*) [ -f "$d" ] && cp "$d" "$stage/work/" ;;
       *) skipped="$skipped $n" ;;
     esac
   done
-  [ -n "$skipped" ] && echo "nicht hochgeladen (nur lokal):$skipped"
+  [ -n "$skipped" ] && t TUP010 l="$skipped"
 fi
 # Editor-Sicherungen auch in hosts/, roles/, lib/ (z.B. sw1.rsc~ von tools/pull-site.sh) nie hochladen
 find "$stage" -type f \( -name '*~' -o -name '#*#' -o -name '.#*' \) -delete
+# Sprachvariante bauen (DG1.7.2): Message-IDs {%ID …%} durch die Texte der Sprache ersetzen, auch in einer
+# Bootstrap-Datei mit Markern (Vorlage bootstrap/; Kopien in alten Overlays haben keine)
+python3 "$root/tools/i18n.py" build --lang "$lang" "$stage" >/dev/null || { t TUP011 l="$lang" >&2; exit 1; }
+if [ -n "$bootstrap" ] && grep -q '{%' "$bootstrap"; then
+  mkdir -p "$stage/bootstrap"; cp "$bootstrap" "$stage/bootstrap/"; bootstrap="$stage/bootstrap/$(basename "$bootstrap")"
+  python3 "$root/tools/i18n.py" build --lang "$lang" "$stage/bootstrap" >/dev/null || { t TUP012 >&2; exit 1; }
+fi
+t TUP013 l="$lang"
 # Version des Frameworks (TODO 106): Git-Stand an $cfmVersion hängen, damit $cfmStatus zeigt, was läuft.
 # "geändert" = nicht committete Änderungen am Framework-Code (lib/, roles/, web/); ohne Git (z.B. aus einem
 # Release-Archiv) bleibt die Version aus der Datei
@@ -106,9 +138,7 @@ if [ -n "$seed_inventory" ] && [ -z "$force" ]; then
     echte=$(grep -o '"serial"="[^"]*"' "$remote" | sed 's/.*="\(.*\)"/\1/' | grep -vE '^(SERIAL-.*)?$' | head -3 | tr '\n' ' ' || true)
     if [ -n "$echte" ]; then
       rm -f "$remote"
-      echo "ABBRUCH: $dest:$base/meta/inventory.rsc enthält echte Seriennummern ($echte...)." >&2
-      echo "Ein Upload der Vorlage würde sie überschreiben, die Geräte fänden ihr Manifest nicht mehr." >&2
-      echo "Ohne --seed-inventory hochladen (Inventar bleibt unangetastet) oder --force erzwingen." >&2
+      t TUP014 d="$dest" b="$base" e="$echte" >&2
       exit 1
     fi
   fi
@@ -123,7 +153,7 @@ lower_hosts() {
     n=$(basename "$f"); l=$(printf '%s' "$n" | tr 'A-Z' 'a-z')
     if [ "$n" != "$l" ]; then mv "$f" "$stage/work/hosts/$l"; gross="$gross $n"; fi
   done
-  [ -n "$gross" ] && echo "Hostfiles klein hochgeladen (TODO 103):$gross"
+  [ -n "$gross" ] && t TUP015 l="$gross"
   return 0
 }
 # Site-Daten (DT2.2): Dateien direkt in work/ und hosts/. Ohne --site bleiben sie auf dem Manager, wie
@@ -131,7 +161,7 @@ lower_hosts() {
 if [ -z "$site" ]; then
   find "$stage/work" -maxdepth 1 -type f -delete
   rm -rf "$stage/work/hosts"
-  echo "Site-Daten nicht hochgeladen (führt der Manager; --site lädt sie hoch, tools/pull-site.sh holt sie)"
+  t TUP016
 elif [ -z "$seed_inventory" ]; then
   # Mit Overlay sind die Hostfiles der Vorlage (Labor: hosts/ap1.rsc, cm1.rsc …) nie Site-Daten - sie landeten
   # sonst auf dem Manager und in jedem Release (gefunden 2026-11-08 auf einem Standort). Dateien direkt in work/,
@@ -144,13 +174,13 @@ elif [ -z "$seed_inventory" ]; then
     for f in "$stage/work"/*; do
       [ -f "$f" ] && [ ! -f "$overlay/$(basename "$f")" ] && ergaenzt="$ergaenzt $(basename "$f")"
     done
-    [ -n "$ergaenzt" ] && echo "--site: aus der Vorlage ergänzt (nicht im Overlay):$ergaenzt"
+    [ -n "$ergaenzt" ] && t TUP017 l="$ergaenzt"
     # Port-Profile (TODO 100): Die profiles.rsc des Overlays ersetzt die der Vorlage ganz. Kennt sie ein Profil
     # der Vorlage nicht (z.B. vport, neu seit DP1.2), fehlt es am Standort - nur ein Hinweis, kein Abbruch
     if [ -f "$overlay/profiles.rsc" ]; then
       profile() { grep -oE '^[[:space:]]*"[A-Za-z0-9_-]+"=\{|\$cfmProfiles->"[A-Za-z0-9_-]+"' "$1" | grep -oE '"[A-Za-z0-9_-]+"' | tr -d '"' | sort -u; }
       fehlt=$(comm -23 <(profile "$root/cfm/work/profiles.rsc") <(profile "$overlay/profiles.rsc") | tr '\n' ' ')
-      [ -n "$fehlt" ] && echo "--site: Profile der Vorlage fehlen in profiles.rsc des Overlays: ${fehlt% } (bei Bedarf nachtragen, Admin-Guide 4)"
+      [ -n "$fehlt" ] && t TUP018 l="${fehlt% }"
     fi
   fi
   lower_hosts
@@ -163,8 +193,8 @@ elif [ -z "$seed_inventory" ]; then
     if [ ! -f "$remote/$f" ]; then neu="$neu $f"; elif ! cmp -s "$remote/$f" "$stage/work/$f"; then anders="$anders $f"; fi
   done < "$remote/liste"
   rm -rf "$remote"
-  if [ -n "$anders" ]; then echo "--site ersetzt auf dem Manager (dort anders):$anders"; fi
-  if [ -n "$neu" ]; then echo "--site legt auf dem Manager neu an:$neu"; fi
+  if [ -n "$anders" ]; then t TUP019 l="$anders"; fi
+  if [ -n "$neu" ]; then t TUP020 l="$neu"; fi
 fi
 [ -n "$site" ] && [ -n "$seed_inventory" ] && lower_hosts
 # Feature-Module (DG4.6): Site-Daten des Managers holen (wie tools/pull-site.sh), mit --site die hochgeladenen
@@ -185,37 +215,31 @@ if [ -z "$all_features" ]; then
     if [ -d "$stage/work/hosts" ]; then cp -r "$stage/work/hosts/." "$sd/work/hosts/"; fi
   fi
   if [ ! -f "$sd/work/global.rsc" ]; then
-    echo "Feature-Module: keine Site-Daten auf dem Manager (und kein --site) - alle hochgeladen"
-  elif ! command -v python3 >/dev/null; then
-    echo "Feature-Module: python3 fehlt - alle hochgeladen" >&2
+    t TUP021
   elif ! feat_unused=$(python3 "$root/tools/feature-module.py" "$sd/work" "$stage/work/lib" 2>&1); then
-    echo "Feature-Module: Prüfung fehlgeschlagen ($feat_unused) - alle hochgeladen" >&2; feat_unused=""
+    t TUP022 e="$feat_unused" >&2; feat_unused=""
   fi
   for m in $feat_unused; do
     rm -f "$stage/work/$m"
     if grep -qxF "$m" "$sd/lib-remote"; then feat_weg="$feat_weg $m"; fi
   done
   if [ -n "$feat_unused" ]; then
-    echo "Feature-Module nicht hochgeladen (die Site nutzt sie nicht):$(for m in $feat_unused; do m=${m#lib/}; printf ' %s' "${m%.rsc}"; done)"
+    t TUP023 l="$(for m in $feat_unused; do m=${m#lib/}; printf ' %s' "${m%.rsc}"; done)"
   fi
   rm -rf "$sd"; trap 'rm -rf "$stage"' EXIT
 fi
 if [ -z "$seed_inventory" ] && [ -f "$stage/meta/inventory.rsc" ]; then
   rm -f "$stage/meta/inventory.rsc"
-  echo "meta/inventory.rsc nicht hochgeladen (lebt auf dem Gerät, siehe --seed-inventory)"
+  t TUP024
 fi
 # Statische Prüfung (tools/rsc-check.py) des Stands, der hochgeht: Fehler wie ein Kommentar in einem Array-Literal
 # fielen sonst erst bei $cfmCheck auf dem Manager auf (Hostfile, 2026-11-06). Hinweise brechen nicht ab.
 if [ -z "$no_check" ]; then
-  if ! command -v python3 >/dev/null; then
-    echo "rsc-check: python3 fehlt - nicht geprüft" >&2
-  else
-    bs=""; [ -n "$bootstrap" ] && bs=$(cd "$(dirname "$bootstrap")" && pwd)/$(basename "$bootstrap")
-    if ! rc_out=$(cd "$stage" && python3 "$root/tools/rsc-check.py" work meta ${bs:+"$bs"} 2>&1); then
-      printf '%s\n' "$rc_out" | grep -v ' HINWEIS ' >&2 || true
-      echo "ABBRUCH: rsc-check meldet Fehler (siehe oben) - nichts hochgeladen. --no-check überspringt die Prüfung." >&2
-      exit 1
-    fi
+  bs=""; [ -n "$bootstrap" ] && bs=$(cd "$(dirname "$bootstrap")" && pwd)/$(basename "$bootstrap")
+  if ! rc_out=$(cd "$stage" && python3 "$root/tools/rsc-check.py" work meta ${bs:+"$bs"} 2>&1); then
+    printf '%s\n' "$rc_out" | grep -v ' HINWEIS ' >&2 || true
+    t TUP025 >&2
+    exit 1
   fi
 fi
 # Verzeichnisse in einem Batch anlegen (idempotent). Für ein schon vorhandenes Verzeichnis meldet
@@ -223,7 +247,8 @@ fi
 # "already exists" - diese Zeilen ausblenden, andere Meldungen bleiben sichtbar.
 mkbatch=$(mktemp); trap 'rm -rf "$stage" "$mkbatch"' EXIT
 echo "-mkdir $base" > "$mkbatch"
-(cd "$stage" && find . -mindepth 1 -type d | sed "s|^\./|-mkdir $base/|") >> "$mkbatch"
+# bootstrap/ = gebaute Bootstrap-Datei (--bootstrap), geht separat ins Wurzelverzeichnis
+(cd "$stage" && find . -mindepth 1 -path ./bootstrap -prune -o -type d -print | sed "s|^\./|-mkdir $base/|") >> "$mkbatch"
 { sftp -q -b "$mkbatch" -P "$port" ${SFTP_OPTS:-} "$dest" 2>&1 >/dev/null | tr -d '\r' | grep -v '^remote mkdir ".*": Unknown status$' >&2; } || true
 
 # Dateien einzeln hochladen (nicht als ein großes Batch-Kommando): ein Batch-`put` schlägt hier
@@ -232,7 +257,7 @@ echo "-mkdir $base" > "$mkbatch"
 # einer Pipe gelesen, damit die Schleife nicht in einer Subshell läuft (n/failed blieben sonst
 # nach der Schleife auf ihrem Ausgangswert).
 filelist=$(mktemp); trap 'rm -rf "$stage" "$mkbatch" "$filelist"' EXIT
-(cd "$stage" && find . -type f | sed 's|^\./||') > "$filelist"
+(cd "$stage" && find . -path ./bootstrap -prune -o -type f -print | sed 's|^\./||') > "$filelist"
 n=0; failed=""
 while IFS= read -r f; do
   ok=0
@@ -244,28 +269,28 @@ while IFS= read -r f; do
   if [ "$ok" = 1 ]; then
     n=$((n + 1))
   else
-    echo "FEHLER beim Hochladen (3 Versuche): $f" >&2
+    t TUP026 f="$f" >&2
     failed="$failed $f"
   fi
 done < "$filelist"
 total=$(wc -l < "$filelist")
 if [ -n "$failed" ]; then
-  echo "Seed unvollständig hochgeladen nach $dest:$base/ ($n von $total Dateien) - erneut versuchen" >&2
+  t TUP027 d="$dest" b="$base" n="$n" t="$total" >&2
   exit 1
 fi
-echo "Seed hochgeladen nach $dest:$base/ ($total Dateien)"
+t TUP028 d="$dest" b="$base" t="$total"
 # nicht gebrauchte Feature-Module auch auf dem Manager entfernen (erst nach einem vollständigen Upload)
 if [ -n "$feat_weg" ]; then
   if for m in $feat_weg; do echo "rm $base/work/$m"; done | sftp -q -b - -P "$port" ${SFTP_OPTS:-} "$dest" >/dev/null 2>&1; then
-    echo "Feature-Module auf dem Manager entfernt:$(for m in $feat_weg; do m=${m#lib/}; printf ' %s' "${m%.rsc}"; done)"
+    t TUP029 l="$(for m in $feat_weg; do m=${m#lib/}; printf ' %s' "${m%.rsc}"; done)"
   else
-    echo "WARNUNG: nicht gebrauchte Feature-Module auf dem Manager nicht entfernt:$feat_weg" >&2
+    t TUP030 l="$feat_weg" >&2
   fi
 fi
 if [ -n "$bootstrap" ]; then
   bn=$(basename "$bootstrap")
   case $bn in
-    *.auto.rsc) echo "FEHLER: $bn würde beim Hochladen sofort ausgeführt - umbenennen" >&2; exit 1;;
+    *.auto.rsc) t TUP031 f="$bn" >&2; exit 1;;
   esac
   ok=0
   for attempt in 1 2 3; do
@@ -273,24 +298,23 @@ if [ -n "$bootstrap" ]; then
       ok=1; break
     fi
   done
-  [ "$ok" = 1 ] || { echo "FEHLER beim Hochladen (3 Versuche): $bn" >&2; exit 1; }
-  echo "Bootstrap hochgeladen: $bn (Wurzelverzeichnis)"
-  echo "Nächster Schritt auf dem Gerät: Kopf prüfen, dann /import $bn"
+  [ "$ok" = 1 ] || { t TUP026 f="$bn" >&2; exit 1; }
+  t TUP032 f="$bn"
+  t TUP033 f="$bn"
 else
   # cfm-mgr lädt geänderte Manager-Module gleich aus work/lib/ (DM1.4) - aber nur der neue Lader, den erst das
   # Release mit DM1.4 anlegt. Ein Manager davor lüde mit cfm-mgr die alten Module (Befund 2026-11-16, TODO 86):
   # per ssh nachsehen, ob der installierte cfm-mgr $cfmMgrFromWork aufruft (dieselben Optionen wie sftp)
   lader=$(ssh -p "$port" -o BatchMode=yes -o ConnectTimeout=10 ${SFTP_OPTS:-} "$dest" \
     ':put ([:typeof [:find [/system/script/get cfm-mgr source] "cfmMgrFromWork"]] = "num")' 2>/dev/null </dev/null | tr -d '\r' | tail -1 || true)
-  neu_hint="/system script run cfm-mgr (nimmt geänderte lib/mgr-*.rsc aus work/), dann \$cfmDiff und \$cfmRelease msg=\"…\""
-  alt_hint="geänderte Manager-Module direkt vor dem Release importieren: /import cfm/work/lib/<modul>.rsc verbose=no je geändertem lib/mgr-*.rsc (nicht cfm-mgr - der lädt die alten), dann \$cfmDiff und \$cfmRelease msg=\"…\" (Admin-Guide 8.1, Übergang)"
+  neu_hint=$(t TUP034); alt_hint=$(t TUP035)
   case $lader in
-    true) echo "Nächster Schritt am Manager: $neu_hint" ;;
-    false) echo "Der Manager hat noch den Lader vor DM1.4 (cfm-mgr ohne cfmMgrFromWork)."
-           echo "Nächster Schritt am Manager: $alt_hint" ;;
-    *) echo "Lader des Managers nicht ermittelt (ssh) - nächster Schritt am Manager:"
-       echo "  mit cfmMgrFromWork in cfm-mgr (DM1.4): $neu_hint"
-       echo "  ohne (Lader vor DM1.4): $alt_hint" ;;
+    true) t TUP036 h="$neu_hint" ;;
+    false) t TUP037
+           t TUP036 h="$alt_hint" ;;
+    *) t TUP038
+       t TUP039 h="$neu_hint"
+       t TUP040 h="$alt_hint" ;;
   esac
-  echo "(Ersteinrichtung: Bootstrap mit --bootstrap hochladen, dann /import bootstrap-manager.rsc)"
+  t TUP041
 fi

@@ -1,0 +1,4 @@
+# Texte des Feature-Moduls lib/ap.fbwatch.rsc (DG1.7.2, tools/i18n.py): ID<TAB>Flags<TAB>Text, IDs mit X
+XFB001	L	CAPsMAN wieder verbunden - lokale Fallback-SSIDs aus:{s}
+XFB002	L	kein CAPsMAN seit ~{fbN} s - lokale Fallback-SSIDs an:{s}
+XFB003	L	{nm} (VLAN {pv}) in cfm-iso nachgetragen (cfm-fallback)

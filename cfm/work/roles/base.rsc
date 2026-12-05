@@ -45,7 +45,7 @@ $cfmEnsure m="/interface/bridge" k="br" n=({"name"=$br}) p=$brp a=({"vlan-filter
 :local brc ({})
 :onerror e in={ :set brc [/interface/bridge/get [find where name=$br and !dynamic]] } do={}
 :local hasMl ([:typeof ($brc->"mlag-peer-port")] != "nothing")
-:if ([:len $ml] > 0 and !$hasMl) do={ :error "MLAG (mlag.rsc) braucht RouterOS 7.22 oder neuer" }
+:if ([:len $ml] > 0 and !$hasMl) do={ :error {%SYS005%} }
 :if ($hasMl and [:len $ml] = 0 and [:tostr ($brc->"mlag-peer-port")] != "none") do={ $cfmSet m="/interface/bridge" n=({"name"=$br}) p=({"mlag-peer-port"="none"}) }
 # gewollte Bonds: aus dem Hostfile, dazu Peer- und MLAG-Bonds des Paars
 :local bw ({})
@@ -66,7 +66,7 @@ $cfmIndex "/interface/bridge/port"
     }
     :set ($cfmIdx->"/interface/bridge/port"->("bp:" . $bn))
     :set ($cfmIdx->"/interface/bonding"->$k)
-    $cfmLog ("Bond " . $bn . " entfernt, seine Ports bekommen wieder ihr eigenes Profil")
+    $cfmLog ({%SYS006 bn=$bn%})
   }
 }
 :local slv ({})
@@ -87,7 +87,7 @@ $cfmIndex "/interface/bridge/port"
 }
 :if ([:typeof ($cfmHost->"ports")] = "array") do={
   :foreach p,spec in=($cfmHost->"ports") do={
-    :if ([:typeof ($slv->$p)] = "nothing") do={ :set ($ports->$p) $spec } else={ $cfmLog ("Port " . $p . " ist Slave von " . ($slv->$p) . ": Profil " . $spec . " gilt nicht") }
+    :if ([:typeof ($slv->$p)] = "nothing") do={ :set ($ports->$p) $spec } else={ $cfmLog ({%SYS007 p=$p p2=($slv->$p) spec=$spec%}) }
   }
 }
 :foreach bn,sp in=$bspec do={ :set ($ports->$bn) $sp }
@@ -99,7 +99,7 @@ $cfmIndex "/interface/bridge/port"
 :if ([:typeof ($cfmHost->"portSwitch")] = "array") do={
   :foreach nm,x in=($cfmHost->"portSwitch") do={
     :local p [:tostr ($x->"port")]
-    :if ([:typeof ($ports->$p)] = "nothing") do={ $cfmWarn ("portSwitch " . $nm . ": Port " . $p . " hat kein Profil - nicht umschaltbar") } else={
+    :if ([:typeof ($ports->$p)] = "nothing") do={ $cfmWarn ({%SYS008 nm=$nm p=$p%}) } else={
       :local st "normal"
       :onerror e in={ :if ([:tostr [/file/get ($cfmDir . "/port-" . $nm . ".txt") contents]] = "alt") do={ :set st "alt" } } do={}
       :set ($psw->$nm) ({"port"=$p;"normal"=($ports->$p);"alt"=[:tostr ($x->"alt")];"st"=$st;"button"=[:tostr ($x->"button")]})
@@ -165,7 +165,7 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
     :foreach bid in=[/interface/bridge/port/find where interface=$p and !dynamic] do={
       :if (!([:tostr [/interface/bridge/port/get $bid comment]] ~ "^cfm")) do={
         :if ($cfmDry != true) do={ /interface/bridge/port/remove $bid }
-        $cfmLog ("Port " . $p . " aus Bridge genommen (Profil " . $spec . ")")
+        $cfmLog ({%SYS009 p=$p spec=$spec%})
       }
     }
   }
@@ -232,12 +232,12 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
     :if ([:len $site] = 0) do={ :set site [:tostr ($cfmG->"domain")] }
     :set site [$san $site]
     :foreach act in={"normal";"alt";"toggle"} do={
-      :local src ("# cfm (DP1.4): Port " . ($x->"port") . " (" . $nm . ") " . $act . " - jeder Apply schreibt es neu\n")
+      :local src ({%SYS010 port=($x->"port") nm=$nm act=$act%})
       :set src ($src . ":local st \"" . $act . "\"\n:local nm \"" . $nm . "\"\n:local p \"" . ($x->"port") . "\"\n:local br \"" . $br . "\"\n:local sf \"" . $sf . "\"\n:local hw " . [:tostr $hasHw] . "\n:local c {" . $c . "}\n:local nu \"" . $nu . "\"\n:local site \"" . $site . "\"\n")
       :set src ($src . $body . "\n\$portsw st=\$st nm=\$nm p=\$p br=\$br sf=\$sf hw=\$hw c=\$c nu=\$nu site=\$site\n")
       $cfmEnsure m="/system/script" k=("sys:port-" . $nm . "-" . $act) n=({"name"=("cfm-port-" . $nm . "-" . $act)}) p=({"name"=("cfm-port-" . $nm . "-" . $act);"source"=$src;"policy"="ftp,read,write,test";"dont-require-permissions"="yes"})
     }
-    :if (($x->"st") = "alt") do={ $cfmLog ("Port " . ($x->"port") . " (" . $nm . ") steht auf alt: " . ($x->"alt")) }
+    :if (($x->"st") = "alt") do={ $cfmLog ({%SYS011 port=($x->"port") nm=$nm alt=($x->"alt")%}) }
     :if (($x->"button") = "mode" or ($x->"button") = "reset") do={ :set btn ("cfm-port-" . $nm . "-toggle"); :set cfmPortBtn ("/system script run " . $btn); :set btk ($x->"button") }
   }
 }
@@ -247,7 +247,7 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
   :local nm [:pick $fn ([:len $cfmDir] + 6) ([:len $fn] - 4)]
   :if ([:typeof ($psw->$nm)] = "nothing") do={
     :if ($cfmDry != true) do={ /file/remove $f }
-    $cfmLog ("portSwitch " . $nm . " entfernt: Zustandsdatei geloescht")
+    $cfmLog ({%SYS012 nm=$nm%})
   }
 }
 # Taster (button="mode" bzw. "reset"): startet das toggle-Skript; nicht (mehr) belegte Taster mit cfm-Belegung wieder
@@ -262,13 +262,13 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
     :local en [[:parse (":return [" . $mn . " get enabled]")]]
     :if ($btk = $bk and ($ev != $cfmPortBtn or !$en)) do={
       :if ($cfmDry != true) do={ :local f [:parse (":global cfmPortBtn; " . $mn . " set enabled=yes on-event=\$cfmPortBtn hold-time=0s..1m")]; $f }
-      $cfmLog ($bk . "-Taster startet " . $btn)
+      $cfmLog ({%SYS013 bk=$bk btn=$btn%})
     }
     :if ($btk != $bk and $ev ~ "cfm-port-") do={
       :if ($cfmDry != true) do={ :local f [:parse ($mn . " set enabled=no on-event=\"\"")]; $f }
-      $cfmLog ($bk . "-Taster: cfm-Belegung entfernt")
+      $cfmLog ({%SYS014 bk=$bk%})
     }
-  } do={ :if ($btk = $bk) do={ $cfmWarn ($bk . "-Taster nicht belegt (" . $e . ") - " . $btn . " von Hand starten") } }
+  } do={ :if ($btk = $bk) do={ $cfmWarn ({%SYS015 bk=$bk e=$e btn=$btn%}) } }
 }
 
 # --- Management: VLAN-Interface, IP, Route, DNS ---
@@ -349,7 +349,7 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   # Neu angelegt trägt der User ein Zufallspasswort und ist aus: Secret-Push anfordern (SV 0, wie SNMP)
   :if ([:len [/user/find where name=$au]] = 0 and $cfmDry != true) do={
     :onerror e in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={}
-    $cfmLog ("API-User " . $au . " neu - Secret-Push angefordert")
+    $cfmLog ({%SYS016 au=$au%})
   }
   $cfmEnsure m="/user" k=("user:" . $au) n=({"name"=$au}) p=({"name"=$au;"group"="cfm-api"}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"];"disabled"="yes"})
   :local fl ({})
@@ -579,7 +579,7 @@ $cfmSet m="/system/clock" p=({"time-zone-autodetect"="no";"time-zone-name"=($cfm
   :if ([:pick $t 0] = "info" and [:tostr $t] != [:tostr [:toarray $lm]]) do={
     $cfmRun "/system/logging/set" I=$id P=({"topics"=$lm})
     :set ($cfmStat->"set") (($cfmStat->"set") + 1)
-    $cfmLog ("gesetzt: /system/logging: topics=" . $lm)
+    $cfmLog ({%SYS017 lm=$lm%})
   }
 }
 

@@ -11,11 +11,15 @@ import ctypes
 import ctypes.util
 import importlib.util
 import pathlib
+import sys
 import random
 import shutil
 import subprocess
 import tempfile
 import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import i18n  # noqa: E402
 
 HIER = pathlib.Path(__file__).resolve().parent
 QR_JS = HIER / "cfm-qr.js"
@@ -50,7 +54,7 @@ GJS = shutil.which("gjs")
 
 def encode(texts):
     """Liste von Texten -> Liste von (version, mask, matrix) aus cfm-qr.js (ein gjs-Lauf für alle)."""
-    drv = QR_JS.read_text(encoding="utf-8") + """
+    drv = i18n.expand_lang(QR_JS.read_text(encoding="utf-8"), "de") + """
 const T = JSON.parse(%s);
 T.forEach((t) => {
   const r = cfmQr.encode(t);
@@ -75,7 +79,7 @@ T.forEach((t) => {
 
 
 def js_eval(expr):
-    drv = QR_JS.read_text(encoding="utf-8") + "\nprint(JSON.stringify(%s));\n" % expr
+    drv = i18n.expand_lang(QR_JS.read_text(encoding="utf-8"), "de") + "\nprint(JSON.stringify(%s));\n" % expr
     with tempfile.TemporaryDirectory() as d:
         f = pathlib.Path(d) / "qr-eval.js"
         f.write_text(drv, encoding="utf-8")

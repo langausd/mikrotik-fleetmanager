@@ -22,7 +22,7 @@
   }
   :local x ($c->$s)
   :local bp [/interface/bridge/port/find where interface=$p and !dynamic]
-  :if ([:len $bp] = 0) do={ :log warning ("cfm: Port " . $p . " ist kein Bridge-Port - nicht umgeschaltet"); :return false }
+  :if ([:len $bp] = 0) do={ :log warning ({%XPS001 p=$p%}); :return false }
   # erst Rahmen/Edge, dann die VLAN-Tabelle, zuletzt die neue PVID
   /interface/bridge/port/set $bp frame-types=($x->"ft") edge=($x->"ed") bpdu-guard=($x->"bg")
   :local tg ({})
@@ -63,13 +63,14 @@
   # behielte es die alte bis zum Ablauf der Lease); zugleich sichtbare Rückmeldung (Port-LED, Netzwerk-Symbol)
   :onerror e in={ /interface/disable [find where name=$p]; :delay 3s; /interface/enable [find where name=$p] } do={}
   :onerror e in={ /file/set $sf contents=$s } do={ /file/add name=$sf contents=$s }
-  :log info ("cfm: Port " . $p . " (" . $nm . ") auf " . $s . ": " . ($x->"spec"))
+  :log info ({%XPS002 p=$p nm=$nm s=$s spec=($x->"spec")%})
   # Meldung an den Webhook (DP1.4.1): ev "port", state = neuer Zustand; HA fragt daraufhin den Schalter neu ab
   :if ([:len $nu] > 0) do={
     :local id [/system/identity/get name]
-    :local t ($site . ": " . $id . " - Port " . $p . " (" . $nm . ") auf " . $s)
-    :local j ("{\"site\":\"" . $site . "\",\"host\":\"" . $id . "\",\"ev\":\"port\",\"state\":\"" . $s . "\",\"msg\":\"Port " . $p . " (" . $nm . ") auf " . $s . "\",\"text\":\"" . $t . "\",\"time\":\"" . [/system/clock/get date] . " " . [/system/clock/get time] . "\",\"level\":\"info\",\"device\":\"" . $id . "\",\"message\":\"" . $t . "\",\"key\":\"port:" . $id . ":" . $nm . "\",\"port\":\"" . $nm . "\",\"interface\":\"" . $p . "\"}")
-    :onerror e in={ /tool/fetch url=$nu http-method=post http-header-field="Content-Type: application/json" http-data=$j output=none } do={ :log warning ("cfm: Port " . $p . ": Meldung nicht zugestellt: " . $e) }
+    :local m ({%XPS005 p=$p nm=$nm s=$s%})
+    :local t ($site . ": " . $id . " - " . $m)
+    :local j ("{\"site\":\"" . $site . "\",\"host\":\"" . $id . "\",\"ev\":\"port\",\"state\":\"" . $s . "\",\"msg\":\"" . $m . "\",\"text\":\"" . $t . "\",\"time\":\"" . [/system/clock/get date] . " " . [/system/clock/get time] . "\",\"level\":\"info\",\"device\":\"" . $id . "\",\"message\":\"" . $t . "\",\"key\":\"port:" . $id . ":" . $nm . "\",\"port\":\"" . $nm . "\",\"interface\":\"" . $p . "\"}")
+    :onerror e in={ /tool/fetch url=$nu http-method=post http-header-field="Content-Type: application/json" http-data=$j output=none } do={ :log warning ({%XPS003 p=$p e=$e%}) }
   }
   :return true
 }

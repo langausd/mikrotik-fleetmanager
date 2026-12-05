@@ -11,17 +11,19 @@
 # gelöscht (die kleinen sind neuer). Bei Dateien in beiden Schreibweisen: gleicher Inhalt -> alte weg, sonst Abbruch
 # für diese Datei mit Meldung. Archive (archive/v*) bleiben, wie sie sind: $cfmRollback schreibt Hostfiles klein.
 set -euo pipefail
-dest=${1:?Ziel user@host fehlt}; shift
+root=$(cd "$(dirname "$0")/.." && pwd); . "$root/tools/i18n.sh"
+[ $# -ge 1 ] || { t TOL001 >&2; exit 1; }
+dest=$1; shift
 port=22; base=cfm; dry=""; reload=1
 while [ $# -gt 0 ]; do case $1 in
   --port) port=$2; shift 2;; --base) base=$2; shift 2;; --dry-run) dry=1; shift;; --no-reload) reload=""; shift;;
-  *) echo "unbekannt: $1" >&2; exit 1;; esac; done
+  *) t TOL002 a="$1" >&2; exit 1;; esac; done
 sf() { sftp -q -b - -P "$port" ${SFTP_OPTS:-} "$dest"; }
 sshc() { ssh -p "$port" ${SSH_OPTS:-} -o BatchMode=yes "$dest" "$1"; }
 lower() { printf '%s' "$1" | tr 'A-Z' 'a-z'; }
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 if [ -n "$reload" ] && [ -z "$dry" ]; then
-  sshc '/system script run cfm-mgr' >/dev/null 2>&1 && echo "Manager-Module neu geladen (cfm-mgr)" || echo "WARNUNG: cfm-mgr nicht gestartet" >&2
+  sshc '/system script run cfm-mgr' >/dev/null 2>&1 && t TLN001 || t TLN002 >&2
 fi
 # ls -l: Typ (d/-) und Name je Zeile; fehlende Verzeichnisse (z.B. work/hosts beim Backup) sind kein Fehler
 liste() { printf -- '-ls -l %s\n' "$1" | sf 2>/dev/null | tr -d '\r' | grep -E '^[d-]' | awk '{t=substr($1,1,1); $1=$2=$3=$4=$5=$6=$7=$8=""; sub(/^ +/,""); print t" "$0}' || true; }
@@ -43,24 +45,24 @@ for dir in state meta/keys work/hosts; do
         [ -n "$f" ] || continue
         if hat "$f" "$tmp/b"; then add "-rm $src/$f"; else add "rename $src/$f $dst/$f"; fi
       done < "$tmp/a"
-      add "-rmdir $src"; echo "  $dir/$name -> $l (zusammengeführt, $l bleibt führend)"
+      add "-rmdir $src"; t TLN003 dir="$dir" name="$name" l="$l" l2="$l"
     else
       mkdir -p "$tmp/c"; printf 'get %s %s/c/alt\nget %s %s/c/neu\n' "$src" "$tmp" "$dst" "$tmp" | sf >/dev/null 2>&1 || true
-      if cmp -s "$tmp/c/alt" "$tmp/c/neu"; then add "-rm $src"; echo "  $dir/$name: $l gibt es schon, gleicher Inhalt - alte weg"
-      else echo "  KONFLIKT $dir/$name und $l mit verschiedenem Inhalt - von Hand klären" >&2; konflikt=$((konflikt + 1)); fi
+      if cmp -s "$tmp/c/alt" "$tmp/c/neu"; then add "-rm $src"; t TLN004 dir="$dir" name="$name" l="$l"
+      else t TLN005 dir="$dir" name="$name" l="$l" >&2; konflikt=$((konflikt + 1)); fi
     fi
   done < "$tmp/l"
 done
-if [ "$n" = 0 ]; then echo "nichts umzubenennen ($dest:$base)"; exit 0; fi
-if [ -n "$dry" ]; then echo "(--dry-run) $n Einträge, nichts geändert"; exit 0; fi
-printf '%s' "$ops" | sf >/dev/null 2>"$tmp/err" || { echo "FEHLER bei SFTP:" >&2; cat "$tmp/err" >&2; exit 1; }
+if [ "$n" = 0 ]; then t TLN006 d="$dest" b="$base"; exit 0; fi
+if [ -n "$dry" ]; then t TLN007 n="$n"; exit 0; fi
+printf '%s' "$ops" | sf >/dev/null 2>"$tmp/err" || { t TLN008 >&2; cat "$tmp/err" >&2; exit 1; }
 : > "$tmp/rest"
 for dir in state meta/keys work/hosts; do
   liste "$base/$dir" > "$tmp/l"
   while read -r t name; do
-    if [ -n "$name" ] && [ "$(lower "$name")" != "$name" ]; then echo "  noch: $dir/$name" | tee -a "$tmp/rest"; fi
+    if [ -n "$name" ] && [ "$(lower "$name")" != "$name" ]; then t TLN009 dir="$dir" name="$name" | tee -a "$tmp/rest"; fi
   done < "$tmp/l"
 done
 rest=$(grep -c . "$tmp/rest" || true)
-echo "$((n - konflikt)) Einträge umbenannt, $rest übrig, $konflikt Konflikte"
+t TLN010 n="$((n - konflikt))" r="$rest" k="$konflikt"
 [ "$rest" = 0 ] && [ "$konflikt" = 0 ]

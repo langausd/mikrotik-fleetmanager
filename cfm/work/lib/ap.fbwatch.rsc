@@ -28,7 +28,7 @@
     :foreach i in=$fb do={
       :if (![/interface/wifi/get $i disabled]) do={ /interface/wifi/set $i disabled=yes; :set s ($s . " " . [/interface/wifi/get $i name]) }
     }
-    :if ([:len $s] > 0) do={ :log info ("cfm: CAPsMAN wieder verbunden - lokale Fallback-SSIDs aus:" . $s) }
+    :if ([:len $s] > 0) do={ :log info ({%XFB001 s=$s%}) }
     :set cfmFbC true
   } else={
     :set cfmFbN ($cfmFbN + 1)
@@ -38,7 +38,7 @@
       :foreach i in=$fb do={
         :if ([/interface/wifi/get $i disabled]) do={ /interface/wifi/set $i disabled=no; :set s ($s . " " . [/interface/wifi/get $i name]) }
       }
-      :if ([:len $s] > 0) do={ :log warning ("cfm: kein CAPsMAN seit ~" . ($cfmFbN * 10) . " s - lokale Fallback-SSIDs an:" . $s) }
+      :if ([:len $s] > 0) do={ :log warning ({%XFB002 fbN=($cfmFbN * 10) s=$s%}) }
     }
   }
   :if ([:len $iso] > 0 and [:len [/interface/list/find where name="cfm-iso"]] > 0) do={
@@ -49,7 +49,7 @@
         :if ([:typeof ($iso->$pv)] != "nothing" and [:len [/interface/wifi/find where name=$nm]] > 0) do={
           :if ([:len [/interface/list/member/find where list="cfm-iso" and interface=$nm]] = 0) do={
             /interface/list/member/add list="cfm-iso" interface=$nm comment=("cfm:ilm:ISO:" . $nm)
-            :log info ("cfm: " . $nm . " (VLAN " . $pv . ") in cfm-iso nachgetragen (cfm-fallback)")
+            :log info ({%XFB003 nm=$nm pv=$pv%})
           }
         }
       }
@@ -58,12 +58,12 @@
         :if ([:len [/interface/find where name=$inm]] = 0) do={
           :local cm [:tostr [/interface/list/member/get $mi comment]]
           /interface/list/member/remove $mi
-          :log info ("cfm: cfm-iso: Verweis auf " . [:pick $cm 12 [:len $cm]] . " entfernt (Interface neu angelegt)")
+          :log info ({%APL046 cm=[:pick $cm 12 [:len $cm]]%})
         }
       }
       :set cfmFbIsoE
     } do={
-      :if ($cfmFbIsoE != true) do={ :log warning ("cfm: cfm-iso nicht nachgetragen: " . $e); :set cfmFbIsoE true }
+      :if ($cfmFbIsoE != true) do={ :log warning ({%APL047 e=$e%}); :set cfmFbIsoE true }
     }
   }
 }

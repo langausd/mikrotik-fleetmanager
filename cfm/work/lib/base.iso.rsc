@@ -28,7 +28,7 @@
   :foreach a in=[:toarray ($cfmVlans->$vid->"isolateAllow")] do={
     :local mac [:tostr $a]
     :if (!([:len $mac] = 17 and $mac ~ "^[0-9A-Fa-f][0-9A-Fa-f](:[0-9A-Fa-f][0-9A-Fa-f])+\$")) do={ :set mac [:tostr ($cfmLeases->$vid->$a->"mac")] }
-    :if ([:len $mac] > 0) do={ :set ($am->[$cfmMacUp $mac]) 1 } else={ $cfmLog ("isolateAllow " . $a . " (VLAN " . $vid . "): keine MAC in leases.rsc") }
+    :if ([:len $mac] > 0) do={ :set ($am->[$cfmMacUp $mac]) 1 } else={ $cfmLog ({%XIS001 a=$a vid=$vid%}) }
   }
 }
 :set ($fl->[:len $fl]) ({"chain"="forward";"in-interface-list"="cfm-iso";"dst-mac-address"="FF:FF:FF:FF:FF:FF/FF:FF:FF:FF:FF:FF";"action"="accept"})
@@ -43,7 +43,7 @@
 # greifen dann nicht, MAC-Matcher immer. Die IP-Regeln danach ergänzen nur.
 :set ($fl->[:len $fl]) ({"chain"="forward";"in-interface-list"="cfm-iso";"dst-mac-address"="00:00:5E:00:01:00/FF:FF:FF:FF:FF:00";"action"="accept"})
 :foreach mac in=($cfmMf->"rmac") do={ :set ($fl->[:len $fl]) ({"chain"="forward";"in-interface-list"="cfm-iso";"dst-mac-address"=([$cfmMacUp $mac] . "/FF:FF:FF:FF:FF:FF");"action"="accept"}) }
-:if ([:len ($cfmMf->"rmac")] = 0) do={ $cfmLog "isolierte VLANs: keine Router-MACs im Manifest - Clients erreichen das Gateway nur, wenn der Filter IP-Adressen sieht" }
+:if ([:len ($cfmMf->"rmac")] = 0) do={ $cfmLog {%XIS002%} }
 :foreach r in=$ipr do={ :set ($fl->[:len $fl]) $r }
 :set ($fl->[:len $fl]) ({"chain"="forward";"in-interface-list"="cfm-iso";"action"="drop"})
 $cfmBlock m="/interface/bridge/filter" k="iso" l=$fl

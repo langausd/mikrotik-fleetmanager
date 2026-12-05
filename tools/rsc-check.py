@@ -316,7 +316,24 @@ def check_rsc(path, text):
 
 def check_file(path, data, upload=True):
     """Prüft eine Datei: Inhalt (.rsc), Größe und Name (unter cfm/work/). upload=False: liegt in einem
-    Overlay dort, wo tools/upload-seed.sh nichts hochlädt (z.B. Exporte als Notiz) - ohne Größenregel."""
+    Overlay dort, wo tools/upload-seed.sh nichts hochlädt (z.B. Exporte als Notiz) - ohne Größenregel.
+    Quellen mit Message-IDs ({%ID …%}, DG1.7.2) are checked once per language, as the generator builds them
+    (line numbers stay the same, the markers never span lines)."""
+    if b"{%" in data and path.endswith(".rsc"):
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import i18n
+        seen, out = set(), []
+        for lang in i18n.langs():
+            try:
+                built = i18n.expand(data.decode("utf-8"), i18n.load_table(lang), "rsc").encode("utf-8")
+            except i18n.I18nError as ex:
+                out.append(Finding(path, 1, FEHLER, "syntax", f"i18n ({lang}): {ex}"))
+                continue
+            for f in check_file(path, built, upload):
+                if (f.line, f.rule) not in seen:
+                    seen.add((f.line, f.rule))
+                    out.append(f._replace(text=f.text + f" [{lang}]"))
+        return out
     p = path.replace(os.sep, "/")
     work = "/cfm/work/" in "/" + p
     out = []

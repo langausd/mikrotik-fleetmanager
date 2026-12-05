@@ -187,13 +187,13 @@
     }
     :if ($fb) do={
       :set ($s->"wfb") 1
-      :log warning "cfm: WLAN im lokalen Fallback - kein CAPsMAN verbunden"
+      :log warning {%APL001%}
     }
   }
   # status.json zuerst: legt cfm/out/ an (auf frischen Geräten sonst "invalid file name" beim Export)
   $cfmWrite ($d . "/out/status.json") [:serialize to=json $s]
   :if ($exp = true) do={
-    :onerror e in={ /export terse file=($d . "/out/export") } do={ :log warning ("cfm: Export fehlgeschlagen: " . $e) }
+    :onerror e in={ /export terse file=($d . "/out/export") } do={ :log warning ({%APL002 e=$e%}) }
   }
   :return true
 }
@@ -202,10 +202,10 @@
 :global cfmMfRead do={
   :local raw [/file/get $1 contents]
   :local p [:find $raw "\n# mac="]
-  :if ([:typeof $p] = "nil") do={ :error "Manifest ohne MAC - verworfen" }
+  :if ([:typeof $p] = "nil") do={ :error {%APL003%} }
   :local body [:pick $raw 0 $p]
   :local mac [:pick $raw ($p + 7) ($p + 135)]
-  :if ([:convert ($key . [:convert $body transform=sha512 to=hex]) transform=sha512 to=hex] != $mac) do={ :error "Manifest-MAC ungueltig - verworfen" }
+  :if ([:convert ($key . [:convert $body transform=sha512 to=hex]) transform=sha512 to=hex] != $mac) do={ :error {%APL004%} }
   :return [:deserialize from=json $body]
 }
 
@@ -245,11 +245,11 @@
           :if ([$cfmFetch r=($src . "/" . ($fe->0)) l=$lp prefer=$mgr] != "") do={
             :delay 300ms
             :local c [/file/get $lp contents]
-            :if ([:convert $c transform=sha512 to=hex] = ($fe->1)) do={ :set ok true } else={ :set info ("gelesen " . [:len $c] . " Byte, Versuch " . $t) }
-          } else={ :set info ("Download fehlgeschlagen, Versuch " . $t) }
+            :if ([:convert $c transform=sha512 to=hex] = ($fe->1)) do={ :set ok true } else={ :set info ({%APL005 c=[:len $c] t=$t%}) }
+          } else={ :set info ({%APL006 t=$t%}) }
         }
       }
-      :if (!$ok) do={ :error ("Hash stimmt nicht: " . ($fe->0) . " (" . $info . ")") }
+      :if (!$ok) do={ :error ({%APL007 fe=($fe->0) info=$info%}) }
     }
   }
   :return true
@@ -270,8 +270,8 @@
   :global cfmMgrData
   :local mw 0
   :while ([:typeof $cfmMgrData] = "num" and $cfmMgrData > 0 and (([:tonsec [:timestamp]] / 1000000000) - $cfmMgrData) < 30 and $mw < 120) do={ :delay 1s; :set mw ($mw + 1) }
-  :if ($mw >= 120) do={ :log warning "cfm: Apply startet, obwohl ein Manager-Befehl noch Daten importiert (120 s gewartet)" } else={
-    :if ($mw > 0) do={ :log info ("cfm: Apply wartete " . $mw . " s auf einen Manager-Befehl") }
+  :if ($mw >= 120) do={ :log warning {%APL008%} } else={
+    :if ($mw > 0) do={ :log info ({%APL009 mw=$mw%}) }
   }
   :global cfmApplyBusy; :set cfmApplyBusy true
   :global cfmHost; :set cfmHost ({})
@@ -298,7 +298,7 @@
               }
             }
           }
-          $cfmLog ("(" . $cur . " im Probelauf uebersprungen, " . $n . " Objekte daraus beibehalten)")
+          $cfmLog ({%APL010 cur=$cur n=$n%})
         } else={
           :local pre ({})
           :if ($cur ~ "\\.post\\.rsc\$") do={
@@ -318,7 +318,7 @@
               }
             }
             # nur für den Probelauf: ein Schreibfehler darf den Apply nicht zurückrollen
-            :onerror e3 in={ $cfmWrite $pf [:serialize to=json ({"file"=$cur;"keys"=$keys})] } do={ $cfmLog ("post.json nicht geschrieben: " . $e3) }
+            :onerror e3 in={ $cfmWrite $pf [:serialize to=json ({"file"=$cur;"keys"=$keys})] } do={ $cfmLog ({%APL011 e3=$e3%}) }
           }
         }
       }
@@ -342,8 +342,8 @@
 # Sitzung (Scheduler, Push per SSH) der Lauf kam. Ein übersprungener Lauf, z.B. ein Push
 # während eines Applys, wird nach 30 s nachgeholt; ein erzwungener bleibt dabei erzwungen.
 :if ([:len [/system/script/job/find where script="cfm-agent"]] > 1 and $arg != "wd") do={
-  :log info "cfm: Agent laeuft bereits - neuer Versuch in 30 s"
-  :put "cfm: Agent läuft bereits - bitte später erneut"
+  :log info {%APL012%}
+  :put {%APL013%}
   :if ([:len [/system/scheduler/find where name="cfm-agent-retry"]] = 0) do={
     :local ev "/system/scheduler/remove [find where name=cfm-agent-retry]; /system script run cfm-agent"
     :if ($arg = "force") do={ :set ev (":global cfmArg \"force\"; " . $ev) }
@@ -372,7 +372,7 @@
     :local kid [/ppp/secret/find where name="cfm:key"]
     :set key [/ppp/secret/get $kid password]
     :set sv [/ppp/secret/get $kid comment]
-  } do={ :error "kein Geraeteschluessel cfm:key - Geraet ist nicht enrolled (\$cfmEnroll am Manager)" }
+  } do={ :error {%APL014%} }
   :local st ({})
   :onerror e in={ :set st [:deserialize from=json [/file/get ($dir . "/state.json") contents]] } do={}
 
@@ -389,7 +389,7 @@
     # --- Probelauf (vom Manager per $cfmPlan ausgelöst): nichts anwenden, nur berichten ---
     :if (($arg->"mode") = "plan") do={
       :local pmgr [$cfmFetch r=("plan/m/" . $sfn . ".mf") l=($dir . "/plan.mf") prefer=($st->"mgr")]
-      :if ($pmgr = "") do={ :error "Plan-Manifest nicht abrufbar" }
+      :if ($pmgr = "") do={ :error {%APL015%} }
       :local pm [$cfmMfRead ($dir . "/plan.mf") key=$key]
       :local pd ($dir . "/pl")
       $cfmGetFiles mf=$pm d=$pd mgr=$pmgr
@@ -416,15 +416,15 @@
         :while ([:typeof $q] = "num" and $q < $lim) do={ :set p ($q + 1); :set q [:find $body "\n" $q] }
         :local n 0
         :while ([:typeof $q] = "num") do={ :set n ($n + 1); :set q [:find $body "\n" $q] }
-        :set body ([:pick $body 0 $p] . "... gekuerzt: " . $n . " weitere Zeilen (" . ([:len $body] - $p) . " Zeichen) - eine Datei fasst nur ~60 KB; die Summe unten zaehlt alles\n")
+        :set body ({%APL016 p=[:pick $body 0 $p] n=$n p2=([:len $body] - $p)%})
       }
-      :local rep ("# id=" . [:tostr ($arg->"id")] . "\n" . $body . "# Plan " . ($pm->"name") . " (Stand work/): " . [:tostr $cfmStat] . "\n")
+      :local rep ("# id=" . [:tostr ($arg->"id")] . "\n" . $body . "# Plan " . ($pm->"name") . {%APL017%} . [:tostr $cfmStat] . "\n")
       :if (($arg->"show") = "yes") do={
         # /file/get liest nur ~60 KB: lange Listen (Manager mit vielen Skripten) kürzen
-        :if ([:len $cfmShowOut] > 50000) do={ :set cfmShowOut ([:pick $cfmShowOut 0 50000] . "\n… gekürzt (über 50 000 Zeichen)\n") }
-        :set rep ("# id=" . [:tostr ($arg->"id")] . "\n# Soll-Objekte " . ($pm->"name") . " (Stand work/, ohne post.rsc)\n" . $cfmShowOut)
+        :if ([:len $cfmShowOut] > 50000) do={ :set cfmShowOut ([:pick $cfmShowOut 0 50000] . {%APL068%}) }
+        :set rep ("# id=" . [:tostr ($arg->"id")] . "\n" . {%APL072%} . " " . ($pm->"name") . {%APL018%} . $cfmShowOut)
       }
-      :if ([:len $perr] > 0) do={ :set rep ($rep . "# FEHLER im Probelauf (ein Apply würde zurückrollen): " . [:pick $perr 0 2000] . "\n") }
+      :if ([:len $perr] > 0) do={ :set rep ($rep . {%APL019%} . [:pick $perr 0 2000] . "\n") }
       $cfmWrite ($dir . "/out/plan.txt") $rep
       :put $rep
       :error "cfm-done"
@@ -445,7 +445,7 @@
     } do={}
     :if ([:len $ow] > 0) do={
       # :put für das Terminal, aus dem der Agent gestartet wurde; der Fehler selbst landet im Log
-      :local m ("kein Manager erreichbar - der Agent laeuft als " . $ow . ", der SFTP-Schluessel gehoert cfm: am Manager \$cfmPush host=" . [/system/identity/get name] . " verwenden")
+      :local m ({%APL020 ow=$ow name=[/system/identity/get name]%})
       :put $m
       :error $m
     }
@@ -455,7 +455,7 @@
   # Ports neu starten. Findet der Boot-Lauf keinen Manager, die Ethernet-Ports der Bridge einmal
   # aus- und einschalten, erneut versuchen.
   :if ($mgr = "" and $arg = "boot") do={
-    :log warning "cfm: nach dem Neustart kein Manager erreichbar - Bridge-Ports werden neu gestartet"
+    :log warning {%APL021%}
     :local bp ({})
     :foreach p in=[/interface/bridge/port/find where !disabled] do={
       :local ifn [/interface/bridge/port/get $p interface]
@@ -466,14 +466,14 @@
     :foreach ifn in=$bp do={ /interface/ethernet/enable [find where name=$ifn] }
     :delay 15s
     :set mgr [$cfmFetch r=$mfr l=$mfl prefer=($st->"mgr")]
-    :if ($mgr != "") do={ :log warning "cfm: Manager nach dem Neustart der Bridge-Ports wieder erreichbar" }
+    :if ($mgr != "") do={ :log warning {%APL022%} }
   }
   # Wiederholungen mit exponentieller Pause (8/16/32/64 s, zusammen 2 min, TODO 44): Solange ein
   # Backup-Manager seinen Spiegel zieht (~1 min), beantwortet der SFTP-Server des Primary keine
   # weiteren Downloads. Gilt auch für den Watchdog-Lauf - er rollte sonst fälschlich zurück.
   :local w 8s
   :while ($mgr = "" and $w <= 64s) do={
-    :log info ("cfm: Manifest nicht abrufbar - neuer Versuch in " . [:tostr $w])
+    :log info ({%APL023 w=[:tostr $w]%})
     :delay $w
     :set w ($w * 2)
     :set mgr [$cfmFetch r=$mfr l=$mfl prefer=($st->"mgr")]
@@ -484,11 +484,11 @@
     /system/scheduler/remove [find where name="cfm-watchdog"]
     :if ([:len [:tostr ($st->"pending")]] > 0) do={
       :if ($mgr != "") do={
-        :log info ("cfm: Watchdog - Manager erreichbar, v" . ($st->"pending") . " bestaetigt")
+        :log info ({%APL024 pending=($st->"pending")%})
         :set ($st->"pending")
         $cfmWrite ($dir . "/state.json") [:serialize to=json $st]
       } else={
-        :log error ("cfm: Watchdog - kein Manager erreichbar nach Apply v" . ($st->"pending") . " -> Rollback")
+        :log error ({%APL025 pending=($st->"pending")%})
         :set ($st->"bad") ($st->"pending")
         :set ($st->"pending")
         :set ($st->"res") "rollback-watchdog"
@@ -499,7 +499,7 @@
     }
     :error "cfm-done"
   }
-  :if ($mgr = "") do={ :error "kein Manager erreichbar" }
+  :if ($mgr = "") do={ :error {%APL026%} }
   :set ($st->"mgr") $mgr
 
   # --- Manifest prüfen ---
@@ -520,12 +520,12 @@
   :if ($arg = "force") do={ :set need true }
   :if ($need and ($st->"bad") = $v and $arg != "force") do={
     :set need false
-    :log warning ("cfm: v" . $v . " ist als fehlerhaft markiert - uebersprungen (force am Manager: \$cfmPush host=" . ($mf->"name") . " force=yes)")
+    :log warning ({%APL027 v=$v name=($mf->"name")%})
   }
 
   :local applied false
   :if ($need) do={
-    :log info ("cfm: wende v" . $v . " an (Rollen: base," . ($mf->"role") . ")")
+    :log info ({%APL028 v=$v role=($mf->"role")%})
     $cfmGetFiles mf=$mf d=$cfmDl mgr=$mgr
     # Sicherung + Watchdog
     /system/backup/save name=($dir . "/pre") password=$key encryption=aes-sha256
@@ -536,7 +536,7 @@
     # Anwenden
     :local aerr [$cfmImportAll mf=$mf d=$cfmDl]
     :if ([:len $aerr] > 0) do={
-      :log error ("cfm: Apply v" . $v . " fehlgeschlagen (" . $aerr . ") -> Rollback")
+      :log error ({%APL029 v=$v aerr=$aerr%})
       :set ($st->"bad") $v
       :set ($st->"pending")
       :set ($st->"res") ("failed " . $aerr)
@@ -569,8 +569,8 @@
     :global cfmApFollow
     :if ($cfmApFollow = true) do={
       /system/scheduler/remove [find where name="cfm-apfollow"]
-      /system/scheduler/add name="cfm-apfollow" interval=30s comment="cfm-sys:apfollow" on-event=":global cfmApN; :if ([:typeof \$cfmApN] != \"num\") do={ :set cfmApN 0 }; :set cfmApN (\$cfmApN + 1); :local c false; :onerror e in={ :set c ([:len [:tostr [/interface/wifi/cap/get current-caps-man-identity]]] > 0) } do={}; :if (\$c or \$cfmApN > 20) do={ /system/scheduler/remove [find where name=\"cfm-apfollow\"]; :set cfmApN; :if (\$c) do={ :delay 20s; :log info \"cfm: CAP wieder verbunden - zweiter Apply nach slaves-static\"; :global cfmArg \"force\"; /system script run cfm-agent } }"
-      :log info "cfm: slaves-static umgestellt - zweiter Apply folgt, sobald der CAP wieder verbunden ist"
+      /system/scheduler/add name="cfm-apfollow" interval=30s comment="cfm-sys:apfollow" on-event=(":global cfmApN; :if ([:typeof \$cfmApN] != \"num\") do={ :set cfmApN 0 }; :set cfmApN (\$cfmApN + 1); :local c false; :onerror e in={ :set c ([:len [:tostr [/interface/wifi/cap/get current-caps-man-identity]]] > 0) } do={}; :if (\$c or \$cfmApN > 20) do={ /system/scheduler/remove [find where name=\"cfm-apfollow\"]; :set cfmApN; :if (\$c) do={ :delay 20s; :log info \"" . {%APL069%} . "\"; :global cfmArg \"force\"; /system script run cfm-agent } }")
+      :log info {%APL030%}
     }
     :set cfmApFollow
     :set applied true
@@ -579,7 +579,7 @@
       :set ($st->"pending")
       /system/scheduler/remove [find where name="cfm-watchdog"]
     }
-    :log info ("cfm: v" . $v . " angewendet " . [:tostr $cfmStat])
+    :log info ({%APL070 v=$v st=[:tostr $cfmStat]%})
   }
 
   # --- RouterOS-Auftrag ($cfmUpgrade am Manager) ---
@@ -601,9 +601,9 @@
       :if (($st->"upa") = $tag) do={
         # Auftrag schon ausgeführt (Neustart oder Fenster verpasst), Gerät trotzdem nicht auf der
         # Zielversion: nicht endlos wiederholen, der Admin erteilt bei Bedarf einen neuen Auftrag
-        :if (!([:tostr ($st->"upg")] ~ "^(fehlgeschlagen|Fenster|Platz)")) do={
-          :log error ("cfm: RouterOS " . $tv . " nicht installiert - Auftrag fehlgeschlagen")
-          :set ($st->"upg") ("fehlgeschlagen " . $tv)
+        :if (!([:tostr ($st->"upg")] ~ "^cfm-APL0(33|37|57|58)")) do={
+          :log error ({%APL031 tv=$tv%})
+          :set ($st->"upg") ({%APL057 tv=$tv%})
         }
         :set clean true
       } else={
@@ -635,8 +635,8 @@
         :while ($w < 30 and [:tostr [/system/package/update/get status]] ~ "finding|calculating") do={ :delay 1s; :set w ($w + 1) }
         :local lv [:tostr [/system/package/update/get latest-version]]
         :if ($lv = $tv) do={ :set act "/system/package/update/install" } else={
-          :set ($st->"upg") ("fehlgeschlagen: " . $via . " bietet " . $lv . " statt " . $tv . " (" . [:tostr [/system/package/update/get status]] . ")")
-          :log error ("cfm: RouterOS " . $tv . ": " . $via . " bietet " . $lv . " - nichts installiert")
+          :set ($st->"upg") ({%APL058 via=$via lv=$lv tv=$tv st=[:tostr [/system/package/update/get status]]%})
+          :log error ({%APL032 tv=$tv via=$via lv=$lv%})
         }
        } else={
         # Platz vorab prüfen (TODO 38): Ein voller Flash lässt auch Config und Log scheitern. Der Manager
@@ -648,15 +648,15 @@
         :if (!($dir ~ "^flash/") and $free < $req) do={
          :set ($st->"upa") $tag
          :set ($st->"upf") ({})
-         :set ($st->"upg") ("Platz fehlt: " . ($free / 1024) . " KB frei, " . ($req / 1024) . " KB nötig")
-         :log error ("cfm: RouterOS " . $tv . ": zu wenig Platz (" . ($free / 1024) . " KB frei, " . ($req / 1024) . " KB noetig) - nichts geladen")
+         :set ($st->"upg") ({%APL033 free=($free / 1024) req=($req / 1024)%})
+         :log error ({%APL034 tv=$tv free=($free / 1024) req=($req / 1024)%})
         } else={
          # Pakete in die Wurzel laden: dort installiert RouterOS sie beim nächsten Start
          :foreach pf in=($ro->"files") do={
            :local fn ($pf->0)
-           :if ([$cfmFetch r=(($ro->"path") . "/" . $fn) l=$fn prefer=$mgr abs="yes"] = "") do={ :error ("Paket-Download fehlgeschlagen: " . $fn) }
+           :if ([$cfmFetch r=(($ro->"path") . "/" . $fn) l=$fn prefer=$mgr abs="yes"] = "") do={ :error ({%APL035 fn=$fn%}) }
            :delay 1s
-           :if ([/file/get [find where name=$fn] size] != [:tonum ($pf->1)]) do={ :error ("Paketgroesse stimmt nicht: " . $fn) }
+           :if ([/file/get [find where name=$fn] size] != [:tonum ($pf->1)]) do={ :error ({%APL036 fn=$fn%}) }
            :set ($fl->[:len $fl]) $fn
          }
          :set ($st->"upf") $fl
@@ -678,15 +678,15 @@
             # Fenster schon vorbei (Gerät war offline oder der Download dauerte zu lange):
             # nicht außerhalb des Fensters neu starten, Pakete verwerfen
             :foreach fn in=$fl do={ :onerror e in={ /file/remove [find where name=$fn] } do={} }
-            :set ($st->"upg") ("Fenster verpasst " . $at . ", neuen Auftrag erteilen")
-            :log warning ("cfm: RouterOS " . $tv . ": Wartungsfenster " . $at . " verpasst")
+            :set ($st->"upg") ({%APL037 at=$at%})
+            :log warning ({%APL038 tv=$tv at=$at%})
           } else={
             /system/scheduler/add name=cfm-upgrade start-date=[:pick $at 0 10] start-time=([:pick $at 11 16] . ":00") interval=0 comment=$tag on-event=("/system/scheduler/remove [find where name=cfm-upgrade]; " . $act)
-            :set ($st->"upg") ("geplant " . $tv . " am " . $at)
-            :log warning ("cfm: RouterOS " . $tv . " geplant fuer " . $at)
+            :set ($st->"upg") ({%APL059 tv=$tv at=$at%})
+            :log warning ({%APL039 tv=$tv at=$at%})
           }
         } else={
-          :set ($st->"upg") ("Neustart für " . $tv)
+          :set ($st->"upg") ({%APL040 tv=$tv%})
           :set boot $act
         }
        }
@@ -694,7 +694,7 @@
     }
   } else={
     # kein offener Auftrag (mehr): geplanten Neustart verwerfen
-    :if ([:len $upn] > 0) do={ /system/scheduler/remove $upn; :log info "cfm: geplantes RouterOS-Update verworfen" }
+    :if ([:len $upn] > 0) do={ /system/scheduler/remove $upn; :log info {%APL041%} }
     :set ($st->"upa"); :set ($st->"upg")
     :set clean true
   }
@@ -734,7 +734,7 @@
     :if ([:len $rbUpg] > 0 and $rbUpg != $rbCur) do={
       :if ([:tostr ($st->"fw")] = $fwv) do={
         :if ([:tostr ($st->"fwe")] != $fwv) do={
-          :log error ("cfm: RouterBOARD-Firmware " . $rbUpg . " nach dem Neustart nicht aktiv (aktuell " . $rbCur . ") - kein weiterer Neustart, /system/routerboard/upgrade von Hand")
+          :log error ({%APL042 rbUpg=$rbUpg rbCur=$rbCur%})
           :set ($st->"fwe") $fwv
         }
       } else={
@@ -742,9 +742,9 @@
           :local fx [:parse "/system/routerboard/upgrade"]
           $fx
           :delay 10s
-        } do={ :log error ("cfm: RouterBOARD-Firmware " . $rbUpg . " flashen fehlgeschlagen: " . $e) }
+        } do={ :log error ({%APL043 rbUpg=$rbUpg e=$e%}) }
         :set ($st->"fw") $fwv
-        :log warning ("cfm: RouterBOARD-Firmware " . $rbUpg . " geflasht (aktuell " . $rbCur . ") - Neustart zum Aktivieren")
+        :log warning ({%APL044 rbUpg=$rbUpg rbCur=$rbCur%})
         :set boot "/system/reboot"
       }
     } else={ :set ($st->"fw"); :set ($st->"fwe") }
@@ -763,7 +763,7 @@
         :if ([:typeof (($st->"iso")->$pv)] != "nothing" and [:len [/interface/wifi/find where name=$nm]] > 0) do={
           :if ([:len [/interface/list/member/find where list="cfm-iso" and interface=$nm]] = 0) do={
             /interface/list/member/add list="cfm-iso" interface=$nm comment=("cfm:ilm:ISO:" . $nm)
-            :log info ("cfm: " . $nm . " (VLAN " . $pv . ") in cfm-iso nachgetragen")
+            :log info ({%APL045 nm=$nm pv=$pv%})
           }
         }
       }
@@ -773,10 +773,10 @@
           # Name aus dem Kommentar - das Interface selbst zeigt nur noch *<Nummer>
           :local cm [:tostr [/interface/list/member/get $mi comment]]
           /interface/list/member/remove $mi
-          :log info ("cfm: cfm-iso: Verweis auf " . [:pick $cm 12 [:len $cm]] . " entfernt (Interface neu angelegt)")
+          :log info ({%APL046 cm=[:pick $cm 12 [:len $cm]]%})
         }
       }
-    } do={ :log warning ("cfm: cfm-iso nicht nachgetragen: " . $e) }
+    } do={ :log warning ({%APL047 e=$e%}) }
   }
 
   # --- TLS-Zertifikat (DS3.6): bei jedem Lauf, nicht nur beim Apply - Code aus lib/base.tls.rsc der angewendeten Version ---
@@ -786,7 +786,7 @@
       $tf
       :global cfmTls
       :set st [$cfmTls tls=($mf->"tls") st=$st key=$key mgr=$mgr]
-    } do={ :log warning ("cfm: TLS: " . $e) }
+    } do={ :log warning ({%APL048 e=$e%}) }
   } else={
     :if ([:typeof ($st->"tls")] != "nothing") do={ :set ($st->"tls"); :set ($st->"csr") }
   }
@@ -800,9 +800,9 @@
   $cfmWrite ($dir . "/state.json") [:serialize to=json $st]
   $cfmReport st=$st serial=$serial target=$v sv=$sv now=$now exp=$exp
   :if ([:len $boot] > 0) do={
-    :log warning ("cfm: Neustart fuer RouterOS-Update (" . $boot . ")")
+    :log warning ({%APL049 boot=$boot%})
     :delay 2s
     :execute $boot
   }
-} do={ :if (!($err ~ "^cfm-done")) do={ :log error ("cfm: " . $err) } }
+} do={ :if (!($err ~ "^cfm-done")) do={ :if ($err ~ "^cfm-[A-Z][A-Z][A-Z][0-9][0-9][0-9]") do={ :log error $err } else={ :log error ("cfm-APL000 " . $err) } } }
 }

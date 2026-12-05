@@ -212,7 +212,7 @@ $cfmSet m="/ip/dns" p=$dp
 :if ($wild) do={
   :if ([:len $dup] > 0) do={ :set fwdTo "cfm-upstream" } else={
     :onerror e in={ :set fwdTo [:tostr [/ip/dns/get dynamic-servers]] } do={}
-    :if ([:len $fwdTo] = 0) do={ $cfmWarn "allow: *.domain braucht einen Upstream (wan.dns oder dns.rsc servers) - Domain-Freigaben nicht angelegt (DR2.8)" }
+    :if ([:len $fwdTo] = 0) do={ $cfmWarn {%RTR001%} }
   }
   # Geräte mit eigenem DNS-Cache halten Adressen länger als die TTL: Einträge 30 min über die TTL hinaus behalten
   :if ([:typeof ([/ip/dns/get]->"address-list-extra-time")] != "nothing") do={ $cfmSet m="/ip/dns" p=({"address-list-extra-time"=[:totime "30m"]}) }
@@ -286,14 +286,14 @@ $cfmSet m="/system/ntp/server" p=({"enabled"="yes"})
   :local diu [:tostr ($dd->"ipUrl")]
   :if ([:len $diu] = 0) do={ :set diu "https://api.ipify.org" }
   :local san do={ :local o ""; :for i from=0 to=([:len $1] - 1) do={ :local ch [:pick $1 $i]; :if ($ch != "\"" and $ch != "\\" and $ch != "\$") do={ :set o ($o . $ch) } }; :return $o }
-  :local src "# cfm (Rolle router, DR4.4): DynDNS-Update nach dyndns2 - nur auf dem Master des WAN-VLANs, nur bei neuer Adresse. Jeder Apply schreibt es neu\n"
+  :local src {%RTR002%}
   :set src ($src . ":local url \"" . [$san [:tostr ($dd->"url")]] . "\"\n:local name \"" . [$san [:tostr ($dd->"name")]] . "\"\n:local ipUrl \"" . [$san $diu] . "\"\n")
   :set src ($src . ":local wgV \"" . $wgV . "\"\n:local dns \"" . [$san $up1] . "\"\n")
   :set src ($src . [$cfmBody "router.ddns"] . "\n\$ddns url=\$url name=\$name ipUrl=\$ipUrl wgV=\$wgV dns=\$dns\n")
   $cfmEnsure m="/system/script" k="sys:ddns" n=({"name"="cfm-ddns"}) p=({"name"="cfm-ddns";"source"=$src;"policy"="read,write,test"})
   $cfmEnsure m="/system/scheduler" k="sys:ddns" n=({"name"="cfm-ddns"}) p=({"name"="cfm-ddns";"interval"=$di;"start-time"="startup";"on-event"="/system/script/run cfm-ddns";"policy"="read,write,test"})
 }
-:if ($ddt = "api") do={ $cfmWarn "wireguard.rsc self.ddns type api ist noch nicht umgesetzt (DR4.4) - kein DynDNS-Update" }
+:if ($ddt = "api") do={ $cfmWarn {%RTR003%} }
 
 # --- Adresslisten ---
 :foreach n in={"10.0.0.0/8";"172.16.0.0/12";"192.168.0.0/16"} do={
@@ -572,7 +572,7 @@ $cfmBlock m="/ip/firewall/nat" k="nat" l=$natR
     :local as [:tostr $a]
     :if ($as = "internet") do={
       :if (($natZ->$asymZ) = 1) do={
-        $cfmWarn ("asymRouting: Zone " . $asymZ . " hat NAT ins Internet (policy) - notrack nicht gesetzt (DR3.2)")
+        $cfmWarn ({%RTR004 asymZ=$asymZ%})
       } else={
         :set ($rw->[:len $rw]) ({"chain"="prerouting";"action"="notrack";"in-interface-list"="WAN";"src-address"=$wanNet;"dst-address-list"="!cfm-private"})
       }
@@ -584,7 +584,7 @@ $cfmBlock m="/ip/firewall/nat" k="nat" l=$natR
         }
       }
       :if ([:len $tun] > 0) do={
-        $cfmWarn ("asymRouting: " . $as . " geht durch den Standort-Tunnel " . $tun . " - notrack nicht gesetzt (DR3.2.1)")
+        $cfmWarn ({%RTR005 as=$as tun=$tun%})
       } else={
         :set ($rw->[:len $rw]) ({"chain"="prerouting";"action"="notrack";"in-interface-list"="WAN";"src-address"=$wanNet;"dst-address"=$as})
       }

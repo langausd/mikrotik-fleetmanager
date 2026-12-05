@@ -4,7 +4,8 @@
 Aufruf: tools/release-check.py [--seit <ref>] [--nur-baum] [--overlay DIR ...] [--release]
 
 Mit --release zusätzlich: Übersetzungen der Doku (tools/doc-sync.py check --release, DG1.7.1). Offene Abschnitte
-ohne Hinweis verhindern das Release; markierte Abschnitte stehen als Liste für „Known issues“ in den Notes.
+ohne Hinweis verhindern das Release; markierte Abschnitte stehen als Liste für „Known issues“ in den Notes. Dazu die
+Meldungstabellen (tools/i18n.py check) und der Katalog docs/<sprache>/messages.md (tools/i18n.py catalog --check).
 
 Die Muster kommen aus den lokalen Overlays (site-*/, von Git ignoriert): MAC-Adressen, Seriennummern, Gerätenamen
 aus dem Inventar, Domains, Webhook-IDs, WireGuard-Schlüssel, private Netze (/24) und die Standortnamen selbst
@@ -172,6 +173,13 @@ def main():
             print("Known issues für die Release-Notes (Übersetzung ausstehend bzw. veraltet):\n" + ki, end="")
         if rc:
             print("Übersetzungen: offene Abschnitte ohne Hinweis (tools/doc-sync.py check) – kein Release.")
+        # Meldungstabellen und Katalog (DG1.7.2): Fehler oder veralteter Katalog verhindern das Release
+        for args in (["check"], ["catalog", "--check"]):
+            r = subprocess.run([sys.executable, str(ROOT / "tools" / "i18n.py"), *args], capture_output=True, text=True)
+            print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr.strip())
+            if r.returncode:
+                print(r.stdout + r.stderr, end="")
+                rc = 1
         erg = main_standortdaten(a)
         return erg or (1 if rc else 0)
     return main_standortdaten(a)
@@ -187,7 +195,8 @@ def main_standortdaten(a):
     treffer = collections.Counter()
     zeilen = []
     if rx:
-        for f in git("ls-files").split("\n"):
+        # auch neue, noch nicht committete Dateien (nicht ignoriert): sie gehen mit dem nächsten Commit hinaus
+        for f in git("ls-files", "--cached", "--others", "--exclude-standard").split("\n"):
             if not f or f.startswith("site-") or f in EIGENE:
                 continue
             p = ROOT / f

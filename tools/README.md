@@ -8,6 +8,10 @@ dem Wurzelverzeichnis des Repos auf (`tools/…`). Hilfe zu den Optionen steht j
 und Pull einen **SSH-Key** am Manager: Beide nutzen Batch-SFTP, und das kann kein Passwort abfragen.
 Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vor dem Aufruf an.
 
+**Sprache der Ausgaben** (DG1.7.2): `--lang`, sonst `CFM_LANG`, sonst die Datei `lang` des Overlays, sonst die
+Sprache des Release-Archivs, sonst die Locale (`de_*` → deutsch, sonst englisch). Übersetzt sind `upload-seed.sh`, `pull-site.sh`, `lower-names.sh`,
+`new-site.py`, `wifi-sign.py`, `pcap-ziele.py`, `wg-client-setup.sh` und `upgrade-mirror.py`; die übrigen antworten noch deutsch.
+
 | Werkzeug | Wofür |
 |---|---|
 | [`upload-seed.sh`](#upload-seedsh) | Framework-Code (und beim ersten Mal die Site-Daten) auf den Manager laden |
@@ -18,6 +22,8 @@ Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vo
 | [`feature-module.py`](#feature-modulepy) | welche Feature-Module eine Site braucht (nutzt `upload-seed.sh`) |
 | [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` vor jedem Commit, Warnung bei offenen Übersetzungen |
 | [`release-check.py`](#release-checkpy) | vor Push oder Release: keine Standortdaten im öffentlichen Teil des Repos |
+| [`i18n.py`](#i18npy) | Meldungstexte je Sprache: Marker im Code durch Texte ersetzen, Tabellen prüfen, Meldungskatalog |
+| [`release-build.py`](#release-buildpy) | Release-Archive bauen, eines je Sprache (`cfm-<version>-<sprache>.tar.gz`) |
 | [`doc-sync.py`](#doc-syncpy) | Übersetzungen der Doku abschnittsweise verfolgen: was ist in einer Sprache nachzuziehen? |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor und cfm-DNS als Lesezeichen für WebFig |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS-Update für Geräte ohne Internet |
@@ -36,7 +42,7 @@ Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vo
 | [`home-assistant/cfm_port.py`](#home-assistantcfm_portpy) | Umschaltbaren Port (Dockingstation) aus Home Assistant schalten |
 | [`home-assistant/cfm_fleet.py`](#home-assistantcfm_fleetpy) | Zustand aller Geräte (Skript `cfm-fleet` des Managers) für Home Assistant |
 | [`cert-signer/`](cert-signer/README.md) | Signer für Gerätezertifikate (Let's Encrypt per acme-dns, DS3.6): CSRs vom Manager lesen, signieren, Manager anstoßen |
-| [`chr-lab/`](chr-lab/README.md) | Testlabor mit RouterOS-CHR in QEMU (eigene Anleitung); `fake-ddns.py` = dyndns2-Attrappe für den DynDNS-Test |
+| [`chr-lab/`](chr-lab/README_de.md) | Testlabor mit RouterOS-CHR in QEMU (eigene Anleitung); `fake-ddns.py` = dyndns2-Attrappe für den DynDNS-Test |
 | [`branding/`](branding/README.md) | Prototyp für das cfm-Branding-Paket: Stub, CAPs-Mode-Skript, cfm auf der WebFig-Login-Seite (Plan: docs/de/NETINSTALL.md, noch nicht gebaut) |
 
 **Typischer Ablauf:** `new-site.py` → Daten anpassen, `rsc-check.py site/` → `upload-seed.sh … --seed-inventory
@@ -77,6 +83,10 @@ tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootst
 * Vor dem Upload prüft `rsc-check.py` alles, was hinübergeht (auch die Bootstrap-Datei). Bei einem Fehler,
   z.B. einem Kommentar in einem Array-Literal, bricht das Skript ab, ohne etwas hochzuladen;
   `--no-check` überspringt die Prüfung.
+* Sprache (DG1.7.2): Der Code enthält statt Texten nur Marker (`i18n.py`); das Skript setzt beim Hochladen die
+  Texte einer Sprache ein. Welche: `--lang de|en`, sonst `CFM_LANG`, sonst die Datei `lang` im Overlay (legt
+  `new-site.py` an), sonst Abbruch. Aus einem Release-Archiv gilt dessen Sprache (`release-lang`), eine andere
+  lehnt das Skript ab.
 * Version (DG1.5): Das Skript hängt den Git-Stand an `$cfmVersion` in `lib/mgr-version.rsc` und nennt ihn
   („Framework 0.9.0-dev (a1b2c3d)“, mit „geändert“ bei nicht committeten Änderungen an `lib/`, `roles/`,
   `web/`). `$cfmStatus` zeigt ihn auf dem Manager in der ersten Zeile.
@@ -149,6 +159,8 @@ tools/new-site.py site --name cm1 --uplink ether1 --user <your-user> --mgmt-extr
 * Ergebnis: das Verzeichnis `site/` mit allen Datendateien, eine `STAND.md` mit den nächsten
   Schritten (was du vor dem Einsatz anpassen musst) und ein `bootstrap-manager.rsc` mit ausgefülltem Kopf.
 * `--mgmt-extra` darf mehrfach vorkommen. `--force` schreibt auch in ein nicht leeres Verzeichnis.
+* `--lang de|en` wählt die Sprache der Meldungen (ohne: `CFM_LANG`, sonst deutsch bei deutscher Locale, sonst
+  englisch); sie steht in `site/lang` und gilt für `upload-seed.sh`.
 * Weiter geht es mit der `STAND.md` und dem Admin-Guide, Abschnitt 6.1.
 
 ## `rsc-check.py`
@@ -194,6 +206,44 @@ python3 tools/release-check-test.py       # Tests mit einem erfundenen Overlay
 * Ältere Historie prüft es bewusst nicht (zwei alte Fundstellen sind als unkritisch eingestuft).
 * `--release` prüft zusätzlich die Übersetzungen (`doc-sync.py check --release`) und gibt die Liste für „Known
   issues“ aus.
+
+## `i18n.py`
+
+Der Code unter `cfm/work/` und `bootstrap/` enthält keine Meldungstexte, sondern Marker wie `{%APL012 host=$h%}`
+(DG1.7.2). Die Texte stehen je Sprache in `cfm/i18n/<sprache>.tsv` (`ID`, Flag `L` = Log-Meldung mit
+`cfm-<ID> ` davor, Text mit `{platzhaltern}`); Feature-Module bringen eigene Tabellen mit
+(`lib/<rolle>.<feature>.<sprache>.tsv`, IDs mit X).
+
+```bash
+tools/i18n.py check                        # Tabellen und alle Marker prüfen (auch CI und Pre-Commit)
+tools/i18n.py text --lang en APL033 free=1 req=2   # Text einer ID; --re/--ere als grep-Muster (Labor)
+tools/i18n.py expand --lang de cfm/work/lib/agent.rsc   # eine Datei mit eingesetzten Texten
+tools/i18n.py catalog                      # docs/<sprache>/messages.md neu schreiben (--check: aktuell?)
+python3 tools/i18n-test.py                 # Tests des Generators (auch in der GitHub Action)
+```
+
+* Neue Meldung: ID in beiden Tabellen eintragen (nächste freie Nummer des Bereichs, nie eine alte wieder
+  vergeben), im Code den Marker setzen, `check` und `catalog` aufrufen.
+* Eine Datei aus dem Quellbaum direkt auf den Manager kopieren geht nicht mehr: `$cfmRelease` lehnt Dateien mit
+  Markern ab. Hochladen mit `upload-seed.sh`, einzeln mit `expand`.
+* Werkzeuge nutzen dieselben Tabellen (Bereiche `T..`, gemeinsame Texte `TOL`): Shell-Skripte mit
+  `. tools/i18n.sh` und `t <ID> name=wert`, Python mit `i18n.translator(i18n.tool_lang(...))`. Längere Vorlagen
+  liegen je Sprache in `tools/templates/` (z.B. `STAND.<sprache>.md` für `new-site.py`).
+
+## `release-build.py`
+
+Baut die Release-Archive (DG1.7.2), je Sprache eines: `dist/cfm-<version>-<sprache>.tar.gz` plus `SHA256SUMS`.
+Im Archiv stehen Code und Bootstrap mit eingesetzten Texten, `install.html` der Lesezeichen in der Sprache, die
+Werkzeuge mit allen Tabellen und die Doku in allen Sprachen; nie ein `site-*`.
+
+```bash
+tools/release-build.py --ref v0.9.0        # aus dem Tag (git archive), Version aus lib/mgr-version.rsc
+tools/release-build.py --worktree --version 0.9.0-test   # Probe aus dem Arbeitsbaum, vor dem Commit
+```
+
+* Prüft je Archiv: kein Marker übrig, keine Datei unter `work/` über 60 KB, kein `site-*`. Bei einem Fehler
+  Exit 1, es entsteht kein Archiv. Es lädt nichts hoch und setzt keinen Tag.
+* Ablauf eines Releases: [RELEASE.md](../docs/de/RELEASE.md).
 
 ## `doc-sync.py`
 
@@ -299,14 +349,14 @@ welche Namen und Ports das Gerät anspricht. Das Skript liest dazu einen Mitschn
 1. Mitschnitt aufnehmen, während das Gerät arbeitet (App bedienen, Programm starten), am besten
    einige Stunden: an einer Fritz!Box unter `http://fritz.box/html/capture.html` die Schnittstelle,
    an der das Gerät hängt (WLAN oder LAN) – der Mitschnitt ist ein Download im Browser und reißt ab, sobald der
-   Rechner das Netz wechselt. Besser am cfm-Router: `$cfmSniff host=<router> lease=<name> dauer=12h` auf dem
+   Rechner das Netz wechselt. Besser am cfm-Router: `$cfmSniff host=<router> lease=<name> duration=12h` auf dem
    Manager (Admin-Guide, DU2.3) schneidet nur dieses Gerät mit, der Manager legt die Datei unter `sniff/` ab
    (`scp <user>@<manager>:cfm/sniff/<datei>.pcap .`).
 2. Auswerten:
 
 ```bash
 tools/pcap-ziele.py mitschnitt.eth --leases site/leases.rsc        # welche Geräte sind drin?
-tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --liste waschmaschine
+tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --list waschmaschine
 ```
 
 Je Gerät siehst du die DNS-Anfragen, die Verbindungen ins Internet (Port, Adresse, Name aus DNS,
@@ -499,7 +549,7 @@ Assistant: [docs/de/home-assistant.md](../docs/de/home-assistant.md), Abschnitt 
 ## `chr-lab/`
 
 Das Testlabor startet RouterOS als virtuelle Maschinen und spielt ganze Abläufe durch (Aufnahme,
-Release, Rollback, Onboarding, VRRP, MLAG …). Anleitung: [chr-lab/README.md](chr-lab/README.md).
+Release, Rollback, Onboarding, VRRP, MLAG …). Anleitung: [chr-lab/README_de.md](chr-lab/README_de.md).
 
 ## `cfm-lease.sh`
 

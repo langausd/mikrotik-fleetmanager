@@ -44,7 +44,7 @@
     :if ($cur != $spub) do={
       :set asked true
       :if ($cfmDry != true) do={ :onerror e in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={} }
-      $cfmLog ("Standortkopplung: Schluessel von " . $ifn . " weicht vom gemeinsamen der Router ab - Secret-Push angefordert (DR4.3)")
+      $cfmLog ({%XST001 ifn=$ifn%})
     }
   }
   $cfmEnsure m="/interface/list/member" k=("ilm:site:" . $sn) n=({"list"=("Z-" . $sn);"interface"=$ifn}) p=({"list"=("Z-" . $sn);"interface"=$ifn})
@@ -65,12 +65,12 @@
         :set ($names->[:len $names]) ({("wgp:site:" . $sn);$eh})
         :local rip ""
         :onerror e in={ :if ([:len $up] > 0) do={ :set rip [:tostr [:resolve domain-name=$eh server=$up]] } else={ :set rip [:tostr [:resolve domain-name=$eh]] } } do={}
-        :if ([:len $rip] > 0) do={ :set ($pp->"endpoint-address") $rip } else={ $cfmWarn ("Standort " . $sn . ": Endpoint " . $eh . " nicht aufloesbar - Tunnel wartet auf die Gegenstelle bzw. cfm-wgsite") }
+        :if ([:len $rip] > 0) do={ :set ($pp->"endpoint-address") $rip } else={ $cfmWarn ({%XST002 sn=$sn eh=$eh%}) }
       }
     }
     $cfmEnsure m="/interface/wireguard/peers" k=("wgp:site:" . $sn) n=({"interface"=$ifn;"public-key"=$pk}) p=$pp
   } else={
-    :if ([:len $pk] = 0) do={ $cfmWarn ("Standort " . $sn . ": pubkey fehlt - nur vorbereitet, ohne Routen und DNS (eigener Schluessel: wgsitepub in \$cfmShow)") }
+    :if ([:len $pk] = 0) do={ $cfmWarn ({%XST003 sn=$sn%}) }
   }
   # Routen zu den Netzen des Standorts; bei VRRP Rückfall über die MGMT-VIP (Distanz 10), solange der Tunnel hier aus ist.
   # Nur mit pubkey (DR4.3.1): vorher hat der Tunnel keine Gegenstelle
@@ -96,8 +96,8 @@
 :if ([:len $names] > 0) do={
   :local lst ""
   :foreach e in=$names do={ :if ([:len $lst] > 0) do={ :set lst ($lst . ";") }; :set lst ($lst . "{\"" . ($e->0) . "\";\"" . ($e->1) . "\"}") }
-  :local src "# cfm (Rolle router, DR4.3): Endpoint-Namen der Standortkopplung aufloesen, Adresse bei Aenderung setzen. Jeder Apply schreibt es neu\n"
-  :set src ($src . ":local up \"" . $up . "\"\n:foreach e in={" . $lst . "} do={\n  :onerror err in={\n    :local ip\n    :if ([:len \$up] > 0) do={ :set ip [:resolve domain-name=(\$e->1) server=\$up] } else={ :set ip [:resolve domain-name=(\$e->1)] }\n    :local i [/interface/wireguard/peers/find where comment~(\"^cfm:\" . (\$e->0))]\n    :if ([:len \$i] > 0) do={\n      :if ([:tostr [/interface/wireguard/peers/get \$i endpoint-address]] != [:tostr \$ip]) do={ /interface/wireguard/peers/set \$i endpoint-address=\$ip; :log info (\"cfm: Standortkopplung: \" . (\$e->1) . \" -> \" . \$ip) }\n    }\n  } do={}\n}\n")
+  :local src {%XST004%}
+  :set src ($src . ":local up \"" . $up . "\"\n:foreach e in={" . $lst . "} do={\n  :onerror err in={\n    :local ip\n    :if ([:len \$up] > 0) do={ :set ip [:resolve domain-name=(\$e->1) server=\$up] } else={ :set ip [:resolve domain-name=(\$e->1)] }\n    :local i [/interface/wireguard/peers/find where comment~(\"^cfm:\" . (\$e->0))]\n    :if ([:len \$i] > 0) do={\n      :if ([:tostr [/interface/wireguard/peers/get \$i endpoint-address]] != [:tostr \$ip]) do={ /interface/wireguard/peers/set \$i endpoint-address=\$ip; :log info (\"" . {%XST005%} . "\" . (\$e->1) . \" -> \" . \$ip) }\n    }\n  } do={}\n}\n")
   $cfmEnsure m="/system/script" k="sys:wgsite" n=({"name"="cfm-wgsite"}) p=({"name"="cfm-wgsite";"source"=$src;"policy"="read,write,test"})
   $cfmEnsure m="/system/scheduler" k="sys:wgsite" n=({"name"="cfm-wgsite"}) p=({"name"="cfm-wgsite";"interval"="2m";"start-time"="startup";"on-event"="/system/script/run cfm-wgsite";"policy"="read,write,test"})
 }

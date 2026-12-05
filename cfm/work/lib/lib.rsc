@@ -82,19 +82,26 @@
   :set cfmShowOut ($cfmShowOut . $m . " " . $k . ":" . $s . "\n")
 }
 :global cfmLog do={
-  :global cfmDry; :global cfmPlanOut
-  :if ($cfmDry = true) do={ :set cfmPlanOut ($cfmPlanOut . $1 . "\n") } else={ :log info ("cfm: " . $1) }
+  :global cfmDry; :global cfmPlanOut; :global cfmMsgId
+  :if ($cfmDry = true) do={ :set cfmPlanOut ($cfmPlanOut . [$cfmMsgId $1] . "\n") } else={ :log info [$cfmMsgId $1] }
 }
 :global cfmWarn do={
-  :global cfmDry; :global cfmPlanOut
-  :if ($cfmDry = true) do={ :set cfmPlanOut ($cfmPlanOut . "WARNUNG " . $1 . "\n") } else={ :log warning ("cfm: " . $1) }
+  :global cfmDry; :global cfmPlanOut; :global cfmMsgId
+  :if ($cfmDry = true) do={ :set cfmPlanOut ($cfmPlanOut . {%APL900%} . [$cfmMsgId $1] . "\n") } else={ :log warning [$cfmMsgId $1] }
+}
+# Every message starts with its ID cfm-XXXnnn (DG1.7.2); text without one (e.g. a RouterOS error passed through)
+# gets the generic ID cfm-APL000, so a filter on "^cfm-" still finds every line of cfm
+:global cfmMsgId do={
+  :local m [:tostr $1]
+  :if ($m ~ "^cfm-[A-Z][A-Z][A-Z][0-9][0-9][0-9]") do={ :return $m }
+  :return ("cfm-APL000 " . $m)
 }
 
 # Wert für die Probelauf-Ausgabe kürzen: Skript-Quelltexte (z.B. neue Manager-Module) sprengten
 # sonst plan.txt – /file/set scheitert mit "maximum message size exceeded"
 :global cfmShort do={
   :local v [:tostr $1]
-  :if ([:len $v] > 120) do={ :return ([:pick $v 0 80] . "... (" . [:len $v] . " Zeichen)") }
+  :if ([:len $v] > 120) do={ :return ([:pick $v 0 80] . {%APL071 n=[:len $v]%}) }
   :return $v
 }
 
@@ -257,7 +264,7 @@
       :local cur [$cfmRun ($m . "/get") I=$cid]
       :if ([:tostr ($cur->"comment")] ~ "^cfm-override") do={
         :set ($cfmStat->"skip") (($cfmStat->"skip") + 1)
-        $cfmLog ("override respektiert: " . $m . " " . $k)
+        $cfmLog ({%APL050 m=$m k=$k%})
         :return $cid
       }
       :set id $cid
@@ -270,7 +277,7 @@
         :local ok [:pick $oc 4 $os]
         :if ($ok != $k and ($cfmIdx->$m->$ok) = $cid) do={ :set ($cfmIdx->$m->$ok) }
       }
-      $cfmLog ("uebernommen: " . $m . " " . $k)
+      $cfmLog ({%APL060 m=$m k=$k%})
     }
   }
   :if ([:typeof $id] = "nothing") do={
@@ -280,7 +287,7 @@
     :set id [$cfmRun ($m . "/add") P=$pp]
     :set ($cfmIdx->$m->$k) $id
     :set ($cfmStat->"add") (($cfmStat->"add") + 1)
-    $cfmLog ("neu: " . $m . " " . $k)
+    $cfmLog ({%APL061 m=$m k=$k%})
     :return $id
   }
   :local cur [$cfmRun ($m . "/get") I=$id]
@@ -292,7 +299,7 @@
     :set ($cfmStat->"set") (($cfmStat->"set") + 1)
     :local s ""
     :foreach kk,vv in=$ch do={ :set s ($s . " " . $kk); :if ($cfmDry = true) do={ :set s ($s . "=" . [$cfmShort $vv]) } }
-    $cfmLog ("geaendert: " . $m . " " . $k . ":" . $s)
+    $cfmLog ({%APL062 m=$m k=$k s=$s%})
   }
   :set ($cfmIdx->$m->$k) $id
   :return $id
@@ -321,7 +328,7 @@
       :set ($cfmStat->"set") (($cfmStat->"set") + 1)
       :local s ""
       :foreach kk,vv in=$ch do={ :set s ($s . " " . $kk); :if ($cfmDry = true) do={ :set s ($s . "=" . [$cfmShort $vv]) } }
-      $cfmLog ("gesetzt: " . $m . ":" . $s)
+      $cfmLog ({%APL063 m=$m s=$s%})
     }
   }
   :return [:len $ids]
@@ -384,7 +391,7 @@
   }
   :set ($cfmStat->"add") (($cfmStat->"add") + [:len $l])
   :set ($cfmStat->"rem") (($cfmStat->"rem") + [:len $old])
-  $cfmLog ("Regelblock " . $m . " " . $k . " neu aufgebaut (" . [:len $l] . " Eintraege)")
+  $cfmLog ({%APL051 m=$m k=$k l=[:len $l]%})
   :return true
 }
 
@@ -400,8 +407,8 @@
           :onerror e in={
             $cfmRun ($m . "/remove") I=$id
             :set ($cfmStat->"rem") (($cfmStat->"rem") + 1)
-            $cfmLog ("entfernt: " . $m . " " . $k)
-          } do={ $cfmWarn ("entfernen fehlgeschlagen: " . $m . " " . $k . ": " . $e) }
+            $cfmLog ({%APL064 m=$m k=$k%})
+          } do={ $cfmWarn ({%APL052 m=$m k=$k e=$e%}) }
         }
       }
     }
@@ -420,7 +427,7 @@
   :local f ($cfmDl . "/lib/" . $1 . ".rsc")
   :local ok false
   :onerror e in={ :set ok ([:len [/file/get $f name]] > 0) } do={}
-  :if (!$ok) do={ :error ("lib/" . $1 . ".rsc fehlt im Manifest (DG4.6)") }
+  :if (!$ok) do={ :error ("lib/" . $1 . {%APL053%}) }
   /import file-name=$f verbose=no
   :return true
 }
@@ -430,7 +437,7 @@
   :global cfmDl
   :local t ""
   :onerror e in={ :set t [/file/get ($cfmDl . "/lib/" . $1 . ".rsc") contents] } do={}
-  :if ([:len $t] = 0) do={ :error ("lib/" . $1 . ".rsc fehlt im Manifest (DG4.6)") }
+  :if ([:len $t] = 0) do={ :error ("lib/" . $1 . {%APL053%}) }
   :return $t
 }
 
@@ -568,7 +575,7 @@
   :local s [:find $1 ":"]
   :if ([:typeof $s] != "nil") do={ :set name [:pick $1 0 $s]; :set arg [:pick $1 ($s + 1) [:len $1]] }
   :local pr ($cfmProfiles->$name)
-  :if ([:typeof $pr] != "array") do={ :error ("unbekanntes Port-Profil: " . $1 . " (fehlt in profiles.rsc)") }
+  :if ([:typeof $pr] != "array") do={ :error ({%APL054%} . $1 . {%APL055%}) }
   :local u [:tostr ($pr->"untag")]
   :if ($u = "arg") do={ :set u $arg }
   :local tg ({})
@@ -671,15 +678,15 @@
                 :set act " -> override"
               } else={
                 $cfmRun ($m . "/remove") I=$id
-                :set act " -> entfernt"
+                :set act ({%APL066%})
               }
-            } do={ :set act (" -> FEHLER " . $e2) }
-            $cfmLog ("audit " . $op . " " . $ref . " " . $m . $sum)
+            } do={ :set act ({%APL067 e=$e2%}) }
+            $cfmLog ({%APL065 op=$op ref=$ref m=$m sum=$sum%})
           }
           :set out ($out . $ref . " " . $m . $sum . $act . "\n")
         }
       }
     } do={}
   }
-  :return ($out . "# " . $n . " unverwaltete Objekte (ohne cfm-Tag/override)\n")
+  :return ({%APL056 out=$out n=$n%})
 }

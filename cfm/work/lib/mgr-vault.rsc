@@ -20,7 +20,7 @@
 }
 :global cfmSecret do={
   :global cfmVaultSet; :global cfmJson; :global cfmWrite; :global cfmMB
-  :if ([:len $key] = 0 or [:len $value] = 0) do={ :error "Aufruf: \$cfmSecret key=<user.NAME|psk.SSIDKEY|vaultpw|wg.admin|wg.site|ddns.auth> value=<geheim>" }
+  :if ([:len $key] = 0 or [:len $value] = 0) do={ :error {%SEC001%} }
   $cfmVaultSet $key $value
   :local f ([$cfmMB] . "/meta/vault.dat")
   :local vj [$cfmJson $f]
@@ -29,7 +29,7 @@
   :if ($key = "wg.admin") do={ :global cfmWgKeyPair; :set ($vj->"wgpub") ([$cfmWgKeyPair $value]->"pub") }
   :if ($key = "wg.site") do={ :global cfmWgKeyPair; :set ($vj->"wgsitepub") ([$cfmWgKeyPair $value]->"pub") }
   $cfmWrite $f [:serialize to=json $vj]
-  :put ("Vault: " . $key . " gesetzt (Vault-Version " . ($vj->"ver") . "). Verteilung folgt automatisch.")
+  :put ({%SEC002 key=$key ver=($vj->"ver")%})
 }
 
 # WireGuard-Schlüsselpaar über ein abgeschaltetes Hilfs-Interface: $1 = privater Schlüssel (leer = neu
@@ -71,13 +71,13 @@
         :local o [:tostr ([$cfmExec ip=($d->"ip") cmd=$wc]->"output")]
         :if ([:len $o] >= 44 and [:pick $o 43 44] = "=") do={
           :set priv [:pick $o 0 44]
-          :log info ("cfm: WireGuard-Schluessel der Router von " . $n . " uebernommen (DR4.2)")
+          :log info ({%SEC003 n=$n%})
         }
       }
     }
   }
   :local kp [$cfmWgKeyPair $priv]
-  :if ([:len $priv] = 0) do={ :log info ("cfm: WireGuard-Schluessel " . $vk . " neu erzeugt") }
+  :if ([:len $priv] = 0) do={ :log info ({%SEC004 vk=$vk%}) }
   :if ($neu) do={
     $cfmVaultSet $vk ($kp->"priv")
     :set ($vj->"ver") ([:tonum ($vj->"ver")] + 1)
@@ -104,7 +104,7 @@
    :if (([:len $host] = 0 or $host = $name) and [$cfmEnrolled $d]) do={
     # Identitätsprüfung: Secrets nur an ein Gerät, das seinen Geräteschlüssel kennt
     :if (![$cfmChallenge ip=($d->"ip") serial=($d->"serial")]) do={
-      :log warning ("cfm: Secret-Push " . $name . ": Identitaetspruefung fehlgeschlagen (Geraeteschluessel falsch oder Geraet nicht erreichbar) - uebersprungen")
+      :log warning ({%SEC005 name=$name%})
     } else={
       :local c ":local ok true;"
       :local upw false
@@ -238,10 +238,10 @@
       :set c ($c . ":local ra false;")
       :if ($iscm and [:len [$cfmVaultGet ("psk." . [:tostr ($cfmWifi->"master")])]] > 0) do={ :set c ($c . ":if (\$ok) do={ :onerror e in={ :if (![/interface/wifi/capsman/get enabled] and [:len [/interface/wifi/radio/find where local]] > 0) do={ :set ra true }; /interface/wifi/capsman/set enabled=yes } do={} };") }
       :set c ($c . ":if (\$ok) do={ /ppp/secret/set [find where name=\"cfm:key\"] comment=\"cfm-sys:key sv=" . $vv . "\" };")
-      :set c ($c . ":if (\$ra) do={ :execute \":global cfmArg \\\"force\\\"; /system script run cfm-agent\"; :log info \"cfm: CAPsMAN per Secret-Push eingeschaltet - Apply fuer die eigenen Radios\" }; :put \$ok")
+      :set c ($c . ":if (\$ra) do={ :execute \":global cfmArg \\\"force\\\"; /system script run cfm-agent\"; :log info \"" . {%SEC025%} . "\" }; :put \$ok")
       :local r [$cfmExec ip=($d->"ip") cmd=$c]
-      :if (($r->"output") ~ "true") do={ :set done ($done + 1); :log info ("cfm: Secrets v" . $vv . " -> " . $name) } else={
-        :log warning ("cfm: Secret-Push " . $name . " unvollstaendig/fehlgeschlagen: " . [:pick ($r->"output") 0 120]) }
+      :if (($r->"output") ~ "true") do={ :set done ($done + 1); :log info ({%SEC015 vv=$vv name=$name%}) } else={
+        :log warning ({%SEC016 name=$name output=[:pick ($r->"output") 0 120]%}) }
     }
    }
   }
@@ -251,7 +251,7 @@
 :global cfmVaultBackup do={
   :global cfmVaultGet; :global cfmMB; :global cfmJson; :global cfmWrite; :global cfmHook
   :local pw [$cfmVaultGet "vaultpw"]
-  :if ([:len $pw] = 0) do={ :error "Vault-Passwort fehlt: \$cfmSecret key=vaultpw value=..." }
+  :if ([:len $pw] = 0) do={ :error {%SEC017%} }
   :local b [$cfmMB]
   :local vn ($b . "/vault/" . [/system/identity/get name] . "-vault")
   /system/backup/save name=$vn password=$pw encryption=aes-sha256
@@ -263,7 +263,7 @@
   :local vj [$cfmJson $f]
   :set ($vj->"bver") ($vj->"ver")
   $cfmWrite $f [:serialize to=json $vj]
-  :log info "cfm: Vault-Backup geschrieben"
+  :log info {%SEC018%}
   $cfmHook ev="vault"
 }
 
@@ -286,8 +286,8 @@
   :global cfmInvLoad; :global cfmChallenge; :global cfmExec; :global cfmVaultSet; :global cfmManifests
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmIsPrimary; :global cfmEnrolled; :global cfmHostName
   :local hn [$cfmHostName $host]; :local host $hn
-  :if (![$cfmIsPrimary]) do={ :error "nicht Primary: Backup-Manager ist read-only (\$cfmPromoteManager)" }
-  :if ([:len $host] = 0 and $all != "yes") do={ :error "Aufruf: \$cfmRekey host=<name> | all=yes [sftp=yes]" }
+  :if (![$cfmIsPrimary]) do={ :error {%MGR014%} }
+  :if ([:len $host] = 0 and $all != "yes") do={ :error {%SEC019%} }
   :local n 0
   # sftp=yes: SFTP-/Host-Schlüssel statt Geräteschlüssel (DS2.5, lib/mgr-enroll.rsc); Manager zuletzt
   :if ($sftp = "yes") do={
@@ -302,16 +302,16 @@
   }
   :foreach name,d in=[$cfmInvLoad] do={
     :if (($all = "yes" and [$cfmEnrolled $d]) or $host = $name) do={
-      :if (![$cfmChallenge ip=($d->"ip") serial=($d->"serial")]) do={ :put ("Rekey " . $name . ": Identitätsprüfung fehlgeschlagen - übersprungen") } else={
+      :if (![$cfmChallenge ip=($d->"ip") serial=($d->"serial")]) do={ :put ({%SEC020 name=$name%}) } else={
         :local k [:rndstr length=64 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]
         :local c (":if ([:len [/system/scheduler/find where name=\"cfm-watchdog\"]] = 0 and [:len [/system/script/job/find where script=\"cfm-agent\"]] = 0) do={ /ppp/secret/set [find where name=\"cfm:key\"] password=\"" . $k . "\"; :put rekey-ok } else={ :put busy }")
         :local r [$cfmExec ip=($d->"ip") cmd=$c]
         :if (($r->"output") ~ "rekey-ok") do={
           $cfmVaultSet ("mac." . ($d->"serial")) $k
           :set n ($n + 1)
-          :put ("Rekey " . $name . ": neuer Geräteschlüssel aktiv")
-          :log info ("cfm: Geraeteschluessel " . $name . " erneuert")
-        } else={ :put ("Rekey " . $name . ": gerade nicht möglich (Apply läuft oder nicht erreichbar), später erneut: " . [:pick ($r->"output") 0 80]) }
+          :put ({%SEC022 name=$name%})
+          :log info ({%SEC023 name=$name%})
+        } else={ :put ({%SEC024 name=$name output=[:pick ($r->"output") 0 80]%}) }
       }
     }
   }

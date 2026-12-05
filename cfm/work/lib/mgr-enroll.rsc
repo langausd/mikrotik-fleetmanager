@@ -27,7 +27,7 @@
   :foreach n,d in=$inv do={
     :if (([:len $host] = 0 or $host = $n) and [$cfmEnrolled $d]) do={
       :local r [$cfmExec ip=($d->"ip") cmd=$c]
-      :if (($r->"output") ~ "true") do={ :set cnt ($cnt + 1) } else={ :log warning ("cfm: Trust " . $n . ": " . [:pick ($r->"output") 0 120]) }
+      :if (($r->"output") ~ "true") do={ :set cnt ($cnt + 1) } else={ :log warning ({%ONB006 n=$n output=[:pick ($r->"output") 0 120]%}) }
     }
   }
   :return $cnt
@@ -65,7 +65,7 @@
   /file/add name=$fn contents=$k
   :delay 500ms
   :local ok false
-  :onerror e in={ /user/ssh-keys/import user=$du public-key-file=$fn; :set ok true } do={ :log warning ("cfm: SFTP-User " . $du . ": Import fehlgeschlagen: " . $e) }
+  :onerror e in={ /user/ssh-keys/import user=$du public-key-file=$fn; :set ok true } do={ :log warning ({%ONB007 du=$du e=$e%}) }
   :onerror e in={ /file/remove $fn } do={}
   :if ($ok and $add != "yes") do={ :foreach i in=$old do={ :onerror e in={ /user/ssh-keys/remove $i } do={} } }
   :return $ok
@@ -78,7 +78,7 @@
   :foreach name,d in=[$cfmInvLoad] do={ :if ([$cfmDevUser name=$name serial=($d->"serial")]) do={ :set n ($n + 1) } }
   # SSH der Geräte nicht mehr abweisen (DS2.5.1): sofort, nicht erst beim nächsten Apply. Fehlt meta/PROMOTED
   # (von Hand freigeschaltet), setzt der nächste Apply die Regel wieder
-  :onerror e in={ /ip/firewall/filter/remove [find where src-address-list="cfm-bkssh"] } do={ :log warning ("cfm: SSH-Sperre der Geraete nicht entfernt: " . $e) }
+  :onerror e in={ /ip/firewall/filter/remove [find where src-address-list="cfm-bkssh"] } do={ :log warning ({%ONB008 e=$e%}) }
   :return $n
 }
 
@@ -125,9 +125,9 @@
   :global cfmBootstrap; :global cfmG; :global cfmLoadData
   :local inv [$cfmInvLoad]
   :local d ($inv->$host)
-  :if ([:typeof $d] != "array" or ![$cfmEnrolled $d]) do={ :put ("Rekey SFTP " . $host . ": nicht aufgenommen - übersprungen"); :return false }
+  :if ([:typeof $d] != "array" or ![$cfmEnrolled $d]) do={ :put ({%ONB009 host=$host%}); :return false }
   :local mgr ((("," . ($d->"role") . ",") ~ ",manager"))
-  :if (![$cfmChallenge ip=($d->"ip") serial=($d->"serial")]) do={ :put ("Rekey SFTP " . $host . ": Identitätsprüfung fehlgeschlagen - übersprungen"); :return false }
+  :if (![$cfmChallenge ip=($d->"ip") serial=($d->"serial")]) do={ :put ({%ONB010 host=$host%}); :return false }
   # 1) neuer Host-Key
   :local c ":if ([:len [/system/scheduler/find where name=\"cfm-watchdog\"]] = 0 and [:len [/system/script/job/find where script=\"cfm-agent\"]] = 0) do={ /ip/ssh/set host-key-type=ed25519; /ip/ssh/regenerate-host-key; :delay 1s; /file/remove [find where name~\"^cfm-rk\"]; /ip/ssh/export-host-key key-file-prefix=cfm-rk; :delay 1s; :put \"<<PUB\"; :put [/file/get cfm-rk_ed25519_pub.pem contents]; :put \"PUB>>\";"
   :if ($mgr) do={ :set c ($c . " :put \"<<PRV\"; :put [/file/get cfm-rk_ed25519.pem contents]; :put \"PRV>>\"; /file/remove [find where name~\"^cfm-rk\"];") }
@@ -137,12 +137,12 @@
   :local prv ""
   :if ($mgr) do={ :set prv [$cfmBetween ($r->"output") "<<PRV" "PRV>>"] }
   :if (!($pub ~ "BEGIN PUBLIC KEY") or ($mgr and !($prv ~ "PRIVATE KEY"))) do={
-    :put ("Rekey SFTP " . $host . ": gerade nicht möglich (Apply läuft oder Export fehlgeschlagen): " . [:pick ($r->"output") 0 80])
+    :put ({%ONB012 host=$host output=[:pick ($r->"output") 0 80]%})
     :return false
   }
   :set pub [:pick $pub [:find $pub "-----BEGIN"] [:len $pub]]
   # 2) neuen Schlüssel zusätzlich hinterlegen
-  :if (![$cfmDevUser name=$host serial=($d->"serial") pem=$pub add=yes]) do={ :put ("Rekey SFTP " . $host . ": Import bei cfmd-" . $host . " fehlgeschlagen - abgebrochen"); :return false }
+  :if (![$cfmDevUser name=$host serial=($d->"serial") pem=$pub add=yes]) do={ :put ({%ONB013 host=$host host2=$host%}); :return false }
   :if ($mgr) do={
     :local ac ("/file/add name=cfm-rk.pem contents=\"" . [$cfmPemEsc $pub] . "\"; :delay 300ms; :onerror x in={ /user/ssh-keys/import user=cfm public-key-file=cfm-rk.pem; :put rk-ok } do={ :put (\"rk-fail \" . \$x) }; :onerror x in={ /file/remove cfm-rk.pem } do={}")
     :local miss ""
@@ -153,10 +153,10 @@
       }
     }
     :if ([:len $miss] > 0) do={
-      :put ("Rekey SFTP " . $host . ": neuer Manager-Schlüssel nicht auf allen Geräten (" . $miss . " ) - abgebrochen, der alte gilt weiter")
+      :put ({%ONB015 host=$host miss=$miss%})
       $cfmTrust
       $cfmDevUser name=$host serial=($d->"serial")
-      :log warning ("cfm: Rekey SFTP " . $host . " abgebrochen, nicht erreicht:" . $miss)
+      :log warning ({%ONB016 host=$host miss=$miss%})
       :return false
     }
   }
@@ -170,7 +170,7 @@
   :set prv ""
   :set r [$cfmExec ip=($d->"ip") cmd=$sc]
   :if (!(($r->"output") ~ "rk-ok")) do={
-    :put ("Rekey SFTP " . $host . ": Umstellung auf dem Gerät fehlgeschlagen - alter Schlüssel gilt weiter: " . [:pick ($r->"output") 0 80])
+    :put ({%ONB017 host=$host output=[:pick ($r->"output") 0 80]%})
     $cfmDevUser name=$host serial=($d->"serial")
     :if ($mgr) do={ $cfmTrust }
     :return false
@@ -180,13 +180,13 @@
   $cfmDevUser name=$host serial=($d->"serial")
   :if ($mgr) do={
     :local tc [$cfmTrust]
-    :put ("Rekey SFTP " . $host . ": Manager-Schlüssel auf " . $tc . " Geräten, alter entfernt")
+    :put ({%ONB018 host=$host tc=$tc%})
     :if ([$cfmFileEx ([$cfmMB] . "/cfm-bootstrap.rsc")]) do={ $cfmBootstrap }
     :if ([:typeof $cfmG] != "array") do={ $cfmLoadData }
-    :if ([:len [:tostr ($cfmG->"hook"->"host")]] > 0) do={ :put ("Hinweis: Git-Host " . ($cfmG->"hook"->"host") . " kennt noch den alten Manager-Schlüssel - neuen aus meta/keys/" . [$cfmLower $host] . ".pem eintragen (ssh-keygen -i -m PKCS8 -f <datei>)") }
+    :if ([:len [:tostr ($cfmG->"hook"->"host")]] > 0) do={ :put ({%ONB019 host=($cfmG->"hook"->"host") host2=[$cfmLower $host]%}) }
   }
-  :put ("Rekey SFTP " . $host . ": neuer SFTP-/Host-Schlüssel aktiv")
-  :log info ("cfm: SFTP-/Host-Schluessel " . $host . " erneuert")
+  :put ({%ONB020 host=$host%})
+  :log info ({%ONB021 host=$host%})
   :return true
 }
 
@@ -196,34 +196,34 @@
   :global cfmMB; :global cfmExec; :global cfmInvLoad; :global cfmInvSave; :global cfmVaultSet
   :global cfmManifests; :global cfmWrite; :global cfmRings; :global cfmG; :global cfmLoadData; :global cfmHostName
   :local nn [$cfmHostName $name]
-  :if ([:len $nn] > 0 and $nn != $name) do={ :put ("cfmEnroll: " . $name . " -> " . $nn . " (Schreibweise im Inventar)") }
+  :if ([:len $nn] > 0 and $nn != $name) do={ :put ({%ONB022 name=$name nn=$nn%}) }
   :local name $nn
-  :if ([:len $name] = 0 or [:len $ip] = 0) do={ :error "Aufruf: \$cfmEnroll name=<identity> ip=<erreichbare IP> [role=..] [ring=..] [rekey=yes] [noapply=yes]" }
+  :if ([:len $name] = 0 or [:len $ip] = 0) do={ :error {%ONB023%} }
   :local b [$cfmMB]
   $cfmLoadData
   # 1) Seriennummer
   :local sc ":local s; :onerror e in={:set s [/system routerboard get serial-number]} do={}; :if ([:len \$s]=0) do={:onerror e in={:set s [/system/license/get system-id]} do={}}; :if ([:len \$s]=0) do={:onerror e in={:set s [/system/license/get software-id]} do={}}; :put \$s"
   :local r [$cfmExec ip=$ip cmd=$sc]
-  :if (($r->"exit-code") != 0) do={ :error ("Gerät nicht per SSH (User cfm) erreichbar: " . ($r->"output")) }
+  :if (($r->"exit-code") != 0) do={ :error ({%ONB024 output=($r->"output")%}) }
   :local serial [:pick ($r->"output") 0 [:find ($r->"output") "\r"]]
   :if ([:typeof [:find ($r->"output") "\r"]] = "nil") do={ :set serial [:pick ($r->"output") 0 [:find (($r->"output") . "\n") "\n"]] }
   # 2) Geräteschlüssel (asymmetrisch): Host-Key ed25519 erzeugen/exportieren, Private-Key für User cfm
   :local rk "no"; :if ($rekey = "yes") do={ :set rk "yes" }
   :set r [$cfmExec ip=$ip cmd=(":if ([:len [/user/ssh-keys/private/find where user=cfm]] = 0 or \"" . $rk . "\" = \"yes\") do={ /ip/ssh/set host-key-type=ed25519; /ip/ssh/regenerate-host-key; :delay 1s; /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; /user/ssh-keys/private/remove [find where user=cfm]; /user/ssh-keys/private/import user=cfm private-key-file=cfm-id_ed25519.pem } else={ /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s }; :put [/file/get cfm-id_ed25519_pub.pem contents]; /file/remove [find where name~\"^cfm-id\"]")]
   :local pub ($r->"output")
-  :if (!($pub ~ "BEGIN PUBLIC KEY")) do={ :error ("Schlüsselexport fehlgeschlagen: " . $pub) }
+  :if (!($pub ~ "BEGIN PUBLIC KEY")) do={ :error ({%ONB025 pub=$pub%}) }
   :local kf ($b . "/meta/keys/" . [$cfmLower $name] . ".pem")
   $cfmWrite $kf [:pick $pub [:find $pub "-----BEGIN"] [:len $pub]]
   :local du ("cfmd-" . $name)
   :global cfmDevUser
-  :if (![$cfmDevUser name=$name serial=$serial]) do={ :error ("SFTP-User " . $du . ": Schlüssel-Import fehlgeschlagen (Log)") }
+  :if (![$cfmDevUser name=$name serial=$serial]) do={ :error ({%ONB026 du=$du%}) }
   # 3) Inventar (Ersatzgerät: alte Seriennummer + MAC-Schlüssel entfernen)
   :local inv [$cfmInvLoad]
   :local d ($inv->$name)
   :if ([:typeof $d] != "array") do={ :set d ({"role"="switch";"ring"=2}) }
   :if ([:len [:tostr ($d->"serial")]] > 0 and ($d->"serial") != $serial) do={
     /ppp/secret/remove [find where name=("cfm:mac." . ($d->"serial"))]
-    :put ("Ersatzgerät: " . ($d->"serial") . " -> " . $serial)
+    :put ({%ONB027 serial=($d->"serial") serial2=$serial%})
   }
   :set ($d->"serial") $serial
   :set ($d->"ip") $ip
@@ -253,21 +253,21 @@
   :if (!(($r->"output") ~ "ok")) do={
     # device-mode home sperrt fetch und scheduler (TODO 101): Freigabe nur am Gerät
     :local dh ""
-    :if (($r->"output") ~ "device-mode") do={ :set dh " - am Gerät /system/device-mode/update mode=advanced, dann Mode-/Reset-Taster oder Strom aus und an (Admin-Guide 7.1)" }
-    :error ("Agent-Installation fehlgeschlagen: " . ($r->"output") . $dh)
+    :if (($r->"output") ~ "device-mode") do={ :set dh {%ONB031%} }
+    :error ({%ONB032 output=($r->"output") dh=$dh%})
   }
   # 6) Vertrauen: neues Gerät kennt alle Manager; neuer Manager wird allen Geräten bekannt
   :global cfmTrust
   :if (("," . ($d->"role") . ",") ~ ",manager") do={ $cfmTrust } else={ $cfmTrust host=$name }
   :if ($noapply = "yes") do={
-    :put ("Enrolled ohne Apply: " . $name . " (" . $serial . ", " . ($d->"role") . ", Ring " . ($d->"ring") . ") – Scheduler aus. Jetzt \$cfmPlan host=" . $name)
-    :log info ("cfm: enrolled (noapply) " . $name . " " . $serial)
+    :put ({%ONB033 name=$name serial=$serial role=($d->"role") ring=($d->"ring") name2=$name%})
+    :log info ({%ONB034 name=$name serial=$serial%})
     :return ""
   }
   :local ex ":execute \"/system script run cfm-agent\""
   $cfmExec ip=$ip cmd=$ex
-  :put ("Enrolled: " . $name . " (" . $serial . ", " . ($d->"role") . ", Ring " . ($d->"ring") . ") – erster Pull läuft. Secrets folgen automatisch nach dem ersten Apply.")
-  :log info ("cfm: enrolled " . $name . " " . $serial)
+  :put ({%ONB035 name=$name serial=$serial role=($d->"role") ring=($d->"ring")%})
+  :log info ({%ONB036 name=$name serial=$serial%})
 }
 
 # ---------- Bootstrap-Datei für neue Geräte ----------
@@ -297,25 +297,25 @@
   :local ipx ([:tostr ($na + 99)] . "/" . $pfx)
   :local up "ether1"
   :local out ($b . "/cfm-bootstrap.rsc")
-  :local hint "# Auf neuem/zurückgesetztem Gerät: IP/Uplink anpassen, dann /import cfm-bootstrap.rsc\n# Danach am Manager: \$cfmEnroll name=<name> ip=<ip> role=<rolle> ring=<0-2>\n"
+  :local hint {%ONB037%}
   # name=<n>: gerätespezifisch für den Onboarding-Push (MGMT-IP aus dem Inventar, alle Ports)
   :global cfmHostName
   :local nn [$cfmHostName $name]; :local name $nn
   :if ([:len $name] > 0) do={
     :local d ([$cfmInvLoad]->$name)
-    :if ([:typeof $d] != "array") do={ :error ("unbekanntes Gerät " . $name) }
+    :if ([:typeof $d] != "array") do={ :error ({%ONB038 name=$name%}) }
     :set ipx (($d->"ip") . "/" . $pfx)
     :set up "*"
     :set out ($b . "/onb/" . [$cfmLower $name] . "-bootstrap.rsc")
-    :set hint ("# gerätespezifisch für " . $name . " (Onboarding-Push, läuft per run-after-reset)\n")
+    :set hint ({%ONB039 name=$name%})
   }
-  :local s ("# cfm bootstrap – erzeugt am " . [/system/clock/get date] . " von " . [/system/identity/get name] . "\n" . $hint)
+  :local s ({%ONB040%} . [/system/clock/get date] . " von " . [/system/identity/get name] . "\n" . $hint)
   :set s ($s . ":local ip \"" . $ipx . "\"\n:local uplink \"" . $up . "\"\n:local mv " . $mv . "\n:local gw \"" . $gwip . "\"\n")
   :set s ($s . ":local keys {" . [:pick $keys 1 [:len $keys]] . "}\n")
   :global cfmRings
   :local body [$cfmRead ($b . "/archive/v" . ([$cfmRings]->"latest") . "/lib/bootstrap-body.rsc")]
   :if ([:len $body] = 0) do={ :set body [$cfmRead ($b . "/work/lib/bootstrap-body.rsc")] }
   $cfmWrite $out ($s . $body)
-  :if ([:len $name] = 0) do={ :put ("geschrieben: " . $out . " (per Winbox/SFTP holen)") }
+  :if ([:len $name] = 0) do={ :put ({%ONB041 out=$out%}) }
   :return $out
 }

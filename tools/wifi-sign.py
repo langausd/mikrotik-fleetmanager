@@ -22,6 +22,10 @@ import re
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i18n  # noqa: E402
+t = i18n.translator(i18n.tool_lang(site=i18n.argv_opt("--overlay")))
+
 A4 = (595.276, 841.89)  # Punkte (1/72 Zoll)
 MM = 72 / 25.4
 
@@ -91,8 +95,8 @@ def from_manager(target, key, port=None):
         if line.startswith("P="):
             return line[2:]
         if line.startswith("P-"):
-            sys.exit("Vault: %s fehlt auf dem Manager ($cfmSecret key=psk.%s value=…)" % (name, key))
-    sys.exit("Passphrase nicht gelesen (ssh %s): %s" % (target, (out.stderr or out.stdout).strip()[:200]))
+            sys.exit(t("TWS001", n=name, k=key))
+    sys.exit(t("TWS002", t=target, e=(out.stderr or out.stdout).strip()[:200]))
 
 
 def fit(ctx, text, family, weight, max_w, size):
@@ -185,29 +189,29 @@ def render(out, ssid, passphrase, typ, title=None, hint=None, hidden=False):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="WLAN-Schild als A4-PDF (QR-Code, SSID, Passphrase, de/en)")
-    ap.add_argument("--overlay", help="Site-Overlay mit wifi.rsc (z.B. site-b)")
-    ap.add_argument("--ssid", default="guest", help='SSID-Schlüssel in wifi.rsc "ssids" (Standard guest)')
-    ap.add_argument("--name", help="SSID direkt angeben (statt aus wifi.rsc)")
-    ap.add_argument("--sec", help='Verschlüsselung wie in wifi.rsc, z.B. "wpa2-psk,wpa3-psk" (Standard aus wifi.rsc)')
-    ap.add_argument("--manager", help="user@host des Managers: Passphrase per SSH aus dem Vault")
-    ap.add_argument("--port", type=int, help="SSH-Port des Managers")
-    ap.add_argument("--passphrase-stdin", action="store_true", help="Passphrase von stdin lesen")
-    ap.add_argument("--title", help='Überschrift, zweisprachig mit "|", z.B. "Gäste-WLAN|Guest Wi-Fi"')
-    ap.add_argument("--hint", help="Zeile am unteren Rand, z.B. Gültigkeit oder Ansprechpartner")
-    ap.add_argument("--hidden", action="store_true", help="SSID wird nicht ausgestrahlt (H:true im QR-Code)")
-    ap.add_argument("-o", "--out", help="Ziel-PDF (Standard: wlan-<SSID>.pdf im aktuellen Verzeichnis)")
+    ap = argparse.ArgumentParser(description=t("TWS003"))
+    ap.add_argument("--overlay", help=t("TWS004"))
+    ap.add_argument("--ssid", default="guest", help=t("TWS005"))
+    ap.add_argument("--name", help=t("TWS006"))
+    ap.add_argument("--sec", help=t("TWS007"))
+    ap.add_argument("--manager", help=t("TWS008"))
+    ap.add_argument("--port", type=int, help=t("TWS009"))
+    ap.add_argument("--passphrase-stdin", action="store_true", help=t("TWS010"))
+    ap.add_argument("--title", help=t("TWS011"))
+    ap.add_argument("--hint", help=t("TWS012"))
+    ap.add_argument("--hidden", action="store_true", help=t("TWS013"))
+    ap.add_argument("-o", "--out", help=t("TWS014"))
     a = ap.parse_args(argv)
 
     ssid, sec = a.name, a.sec
     if a.overlay:
         defaults, ssids = parse_wifi(os.path.join(a.overlay, "wifi.rsc"))
         if a.ssid not in ssids:
-            sys.exit("wifi.rsc: SSID-Schlüssel %s fehlt (vorhanden: %s)" % (a.ssid, ", ".join(sorted(ssids)) or "keiner"))
+            sys.exit(t("TWS015", k=a.ssid, l=", ".join(sorted(ssids)) or t("TWS016")))
         ssid = ssid or ssids[a.ssid].get("ssid")
         sec = sec or ssids[a.ssid].get("sec") or defaults.get("sec")
     if not ssid:
-        sys.exit("SSID fehlt: --overlay <site> [--ssid <schlüssel>] oder --name <SSID>")
+        sys.exit(t("TWS017"))
     typ = auth_type(sec or "wpa2-psk")
 
     pw = ""
@@ -217,20 +221,20 @@ def main(argv=None):
         elif a.manager:
             pw = from_manager(a.manager, a.ssid, a.port)
         else:
-            pw = getpass.getpass("Passphrase für %s: " % ssid)
+            pw = getpass.getpass(t("TWS018", s=ssid))
         if not pw:
-            sys.exit("Passphrase leer")
+            sys.exit(t("TWS019"))
 
     try:
         import cairo  # noqa: F401
         import segno  # noqa: F401
     except ImportError as e:
-        sys.exit("%s – Debian/Ubuntu: sudo apt install python3-segno python3-cairo" % e)
+        sys.exit(t("TWS020", e=e))
     out = a.out or "wlan-%s.pdf" % re.sub(r"[^A-Za-z0-9_.-]", "_", ssid)
     fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     os.close(fd)
     render(out, ssid, pw, typ, a.title, a.hint, a.hidden)
-    print("%s: %s (%s), Passphrase im PDF – nicht ins Repo legen" % (out, ssid, typ))
+    print(t("TWS021", o=out, s=ssid, t=typ))
 
 
 if __name__ == "__main__":

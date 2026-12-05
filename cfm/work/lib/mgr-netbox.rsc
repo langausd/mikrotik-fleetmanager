@@ -26,7 +26,7 @@
   :if ([:len [:tostr $ver]] > 0) do={ :set v [:tonum $ver] }
   :local dir ($b . "/work")
   :if ($v > 0) do={ :set dir ($b . "/archive/v" . $v) }
-  :if (![$cfmFileEx ($dir . "/global.rsc")]) do={ :error ("Stand nicht vorhanden: " . $dir) }
+  :if (![$cfmFileEx ($dir . "/global.rsc")]) do={ :error ({%NBX001 dir=$dir%}) }
   :local inv [$cfmInvLoad]
   # hold=yes: Ein Apply auf diesem Gerät wartet, bis alle Hostfiles gelesen sind (cfmMgrData, $cfmLoadData)
   $cfmLoadData ver=$v hold="yes"
@@ -156,16 +156,16 @@
   :local err ({}); :local warn ({})
   :local nb ($cfmG->"netbox")
   :if ([:typeof $nb] = "nothing") do={ :return ({"err"=$err;"warn"=$warn}) }
-  :if ([:typeof $nb] != "array") do={ :set ($err->0) "global.rsc: netbox muss ein Array sein ({\"from\"=…})"; :return ({"err"=$err;"warn"=$warn}) }
+  :if ([:typeof $nb] != "array") do={ :set ($err->0) {%NBX002%}; :return ({"err"=$err;"warn"=$warn}) }
   :if ([:len $nb] = 0) do={ :return ({"err"=$err;"warn"=$warn}) }
-  :if ([:len ($nb->"from")] = 0) do={ :set ($warn->[:len $warn]) "global.rsc: netbox ohne from - NetBox kann sich nicht anmelden (kein User cfm-netbox)" }
+  :if ([:len ($nb->"from")] = 0) do={ :set ($warn->[:len $warn]) {%NBX003%} }
   :foreach a in=($nb->"from") do={
     :local ip [:tostr $a]
     :if ([:typeof [:find $ip "/"]] != "nil") do={ :set ip [:pick $ip 0 [:find $ip "/"]] }
-    :if ([:typeof [:toip $ip]] != "ip") do={ :set ($err->[:len $err]) ("global.rsc: netbox from: " . $a . " ist keine IPv4-Adresse/kein Netz") }
+    :if ([:typeof [:toip $ip]] != "ip") do={ :set ($err->[:len $err]) ({%NBX004 a=$a%}) }
   }
   :local ok false
   :onerror e in={ :set ok ([:len [/file/get ($w . "/authorized_keys.cfm-netbox") name]] > 0) } do={}
-  :if (!$ok and [:len ($nb->"from")] > 0) do={ :set ($warn->[:len $warn]) "netbox: authorized_keys.cfm-netbox fehlt in work/ - NetBox kann sich nicht anmelden" }
+  :if (!$ok and [:len ($nb->"from")] > 0) do={ :set ($warn->[:len $warn]) {%NBX005%} }
   :return ({"err"=$err;"warn"=$warn})
 }

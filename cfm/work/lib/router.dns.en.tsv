@@ -1,0 +1,3 @@
+# Texts of the feature module lib/router.dns.rsc (DG1.7.2, tools/i18n.py): ID<TAB>flags<TAB>text, IDs start with X
+XDN001	-	# cfm (role router, DN3.2): DNS self-service - unblock requests from the log, clean up expiry. Every apply rewrites it\n
+XDN002	L	take permanent unblocks from the DNS self-service (dnsui:perm) into dns.rsc allow:{pm}

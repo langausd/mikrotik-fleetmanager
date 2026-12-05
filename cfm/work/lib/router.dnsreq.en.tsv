@@ -1,0 +1,8 @@
+# Texts of the feature module lib/router.dnsreq.rsc (DG1.7.2, tools/i18n.py): ID<TAB>flags<TAB>text, IDs start with X
+XDQ001	L	DNS unblock expired: {name}
+XDQ002	L	DNS unblock: notification not delivered: {e}
+XDQ003	-	DNS unblock {d} for {h} h{cl}
+XDQ004	-	DNS unblock {d}: already allowed{cl}
+XDQ005	-	DNS unblock {d} denied (self.deny){cl}
+XDQ006	-	DNS unblock {d} denied (not a valid name){cl}
+XDQ007	-	, client {ip}

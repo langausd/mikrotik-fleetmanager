@@ -1,0 +1,6 @@
+# Texte des Feature-Moduls lib/router.site.rsc (DG1.7.2, tools/i18n.py): ID<TAB>Flags<TAB>Text, IDs mit X
+XST001	L	Standortkopplung: Schluessel von {ifn} weicht vom gemeinsamen der Router ab - Secret-Push angefordert (DR4.3)
+XST002	L	Standort {sn}: Endpoint {eh} nicht aufloesbar - Tunnel wartet auf die Gegenstelle bzw. cfm-wgsite
+XST003	L	Standort {sn}: pubkey fehlt - nur vorbereitet, ohne Routen und DNS (eigener Schluessel: wgsitepub in $cfmShow)
+XST004	-	# cfm (Rolle router, DR4.3): Endpoint-Namen der Standortkopplung aufloesen, Adresse bei Aenderung setzen. Jeder Apply schreibt es neu\n
+XST005	L	Standortkopplung: 

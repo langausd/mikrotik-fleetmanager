@@ -93,7 +93,7 @@ const cfmQr = (() => {
     const bytes = Array.from(new TextEncoder().encode(text));
     let v = 1;
     while (v <= 40 && 4 + (v < 10 ? 8 : 16) + bytes.length * 8 > dataCodewords(v) * 8) v++;
-    if (v > 40) throw new Error('Text zu lang für einen QR-Code');
+    if (v > 40) throw new Error({%EDT500%});
     // Bitstrom: Modus 0100, Länge, Daten, Ende, auffüllen
     const bits = [];
     const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };

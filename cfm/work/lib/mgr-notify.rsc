@@ -46,11 +46,11 @@
   :local nc ($cfmG->"notify")
   :local u [:tostr ($nc->"url")]
   :if ([:len $u] = 0) do={
-    :if ($test = "yes") do={ :put "notify.url ist leer - Benachrichtigungen aus" }
+    :if ($test = "yes") do={ :put {%NTF001%} }
     :return false
   }
   :local e [:tostr $ev]; :local s [:tostr $st]; :local m [:tostr $msg]; :local h [:tostr $host]
-  :if ($test = "yes") do={ :set e "test"; :set s "once"; :set m "Probemeldung von cfm" }
+  :if ($test = "yes") do={ :set e "test"; :set s "once"; :set m {%NTF002%} }
   :local k [:tostr $key]
   :if ([:len $k] = 0) do={ :set k ($e . ":" . $h) }
   :if ([:len $s] = 0) do={ :set s "once" }
@@ -74,9 +74,9 @@
   :onerror x in={
     /tool/fetch url=$u http-method=post http-header-field="Content-Type: application/json" http-data=$j output=none as-value
     :set ok true
-  } do={ :log warning ("cfm: Meldung nicht zugestellt (" . $e . " " . $h . "): " . $x) }
-  :if ($ok) do={ :log info ("cfm: Meldung " . $e . "/" . $s . " " . $h . ": " . [:pick $m 0 120]) }
-  :if ($test = "yes") do={ :if ($ok) do={ :put ("zugestellt an " . $u) } else={ :put ("nicht zugestellt an " . $u . " (Log)") } }
+  } do={ :log warning ({%NTF003 e=$e h=$h x=$x%}) }
+  :if ($ok) do={ :log info ({%NTF004%} . $e . "/" . $s . " " . $h . ": " . [:pick $m 0 120]) }
+  :if ($test = "yes") do={ :if ($ok) do={ :put ({%NTF006 u=$u%}) } else={ :put ({%NTF005 u=$u%}) } }
   :return $ok
 }
 
@@ -108,8 +108,8 @@
   :local rn [:tostr $renew]
   :if ([:len $rn] > 0) do={
     :local rd [$cfmDays $rn]
-    :if ($rd < 0) do={ :set r ("CHR-Lizenz: next-renewal-at unlesbar (" . $rn . ")") } else={
-      :if ($rd < $today) do={ :set r ("CHR-Lizenz: Erneuerung überfällig seit " . [:pick $rn 0 10] . " (Weg zu licence.mikrotik.com prüfen)") }
+    :if ($rd < 0) do={ :set r ({%NTF007 rn=$rn%}) } else={
+      :if ($rd < $today) do={ :set r ({%NTF008 rn=[:pick $rn 0 10]%}) }
     }
   }
   :local dl [:tostr $deadline]
@@ -117,7 +117,7 @@
     :local dd [$cfmDays $dl]
     :if ($dd >= 0 and ($dd - $today) <= [:tonum $warn]) do={
       :if ([:len $r] > 0) do={ :set r ($r . "; ") }
-      :set r ($r . "CHR-Lizenz läuft am " . [:pick $dl 0 10] . " ab (in " . ($dd - $today) . " Tagen)")
+      :set r ({%NTF009 r=$r dl=[:pick $dl 0 10] today=($dd - $today)%})
     }
   }
   :return $r
@@ -136,7 +136,7 @@
     :local d [:tostr ($r->"data")]
     :local p [:find $d " "]
     :if ([:typeof $p] = "nil") do={ :set v $d } else={ :set v [:pick $d 0 $p] }
-  } do={ :log warning ("cfm: neueste RouterOS-Version nicht abrufbar: " . $x) }
+  } do={ :log warning ({%NTF010 x=$x%}) }
   :if (!($v ~ "^[0-9]+\\.[0-9]+")) do={ :set v "" }
   :return $v
 }
@@ -165,7 +165,7 @@
   :foreach k,a in=$act do={
     :if (!$down and [:typeof ($cur->$k)] = "nothing") do={
       :local p [:find $k ":"]
-      :if ([$cfmNotify ev=[:pick $k 0 $p] host=[:pick $k ($p + 1) [:len $k]] st="off" msg=("wieder ok (war: " . [:tostr ($a->"m")] . ")") key=$k]) do={
+      :if ([$cfmNotify ev=[:pick $k 0 $p] host=[:pick $k ($p + 1) [:len $k]] st="off" msg=({%NTF096 m=[:tostr ($a->"m")]%}) key=$k]) do={
         :set ($gone->$k) 1
         :set n ($n + 1)
       } else={ :set down true }
@@ -201,7 +201,7 @@
   :foreach name,d in=$inv do={ :if ([:tostr ($d->"ip")] = $pip) do={ :set pn $name } }
   :local cur ({})
   :if (($now - $cfmMirLast) > $stale) do={
-    :set ($cur->("primary:" . $pn)) ("Primary nicht erreichbar: Spiegel-Abruf per SFTP seit " . (($now - $cfmMirLast) / 60) . " min gescheitert (Geräte laufen mit ihrem Stand weiter; bei längerem Ausfall \$cfmPromoteManager)")
+    :set ($cur->("primary:" . $pn)) ({%NTF011 mirLast=(($now - $cfmMirLast) / 60)%})
   } else={
     :local nw 0
     :foreach name,d in=$inv do={
@@ -210,7 +210,7 @@
         :if ([:typeof $sn] = "num" and $sn > $nw) do={ :set nw $sn }
       }
     }
-    :if ($nw > 0 and ($now - $nw) > $stale) do={ :set ($cur->("primary-tick:" . $pn)) ("Primary erreichbar, aber sein Tick steht: neuester Gerätestatus " . (($now - $nw) / 60) . " min alt (Scheduler cfm-mgr-tick und Log auf dem Primary prüfen)") }
+    :if ($nw > 0 and ($now - $nw) > $stale) do={ :set ($cur->("primary-tick:" . $pn)) ({%NTF012 nw=(($now - $nw) / 60)%}) }
   }
   :local f ($b . "/meta/notify-b.dat")
   :local nj [$cfmJson $f]
@@ -267,7 +267,7 @@
     :if ([:typeof $sk] != "num") do={ :set sk $now }
     :local tx [:tostr $t]
     :if ($k ~ "^stumm:") do={
-      :set tx "stumm: kein Status"
+      :set tx {%NTF013%}
       :local sn [:tonum ($fl->[:pick $k 6 [:len $k]]->"seit")]
       :if ([:typeof $sn] = "num") do={ :set sk $sn }
     }
@@ -280,7 +280,7 @@
   :if ($x = $cfmFleetX and [:len $sc] > 0) do={ :return false }
   :local v ("{\"t\":" . $now . ",\"manager\":" . [$cfmJStr $me] . "," . $x . "}")
   :if ([:len $sc] = 0) do={
-    /system/script/add name=cfm-fleet policy="" comment="cfm-sys:fleet Flottenzustand (JSON) für Home Assistant, nicht ausführen" source=$v
+    /system/script/add name=cfm-fleet policy="" comment=("cfm-sys:fleet " . {%NTF097%}) source=$v
   } else={ /system/script/set $sc source=$v }
   :set cfmFleetX $x
   :return true
@@ -293,7 +293,7 @@
   :if ([:typeof $cfmNotBusy] = "num" and ([$cfmNow] - $cfmNotBusy) < 300) do={ :return 0 }
   :set cfmNotBusy [$cfmNow]
   :local n 0
-  :onerror e in={ :set n [$cfmNotifyTick0] } do={ :log warning ("cfm: notify: " . $e) }
+  :onerror e in={ :set n [$cfmNotifyTick0] } do={ :log warning ({%NTF014 e=$e%}) }
   :set cfmNotBusy
   :return $n
 }
@@ -331,28 +331,28 @@
       :local iv [:tonum ($s->"v")]; :if ([:typeof $iv] != "num") do={ :set iv 0 }
       :local sv0 [:tonum ($rg->("r" . ($d->"ring")))]; :if ([:typeof $sv0] != "num") do={ :set sv0 0 }
       :if ([:typeof $bv] = "num" and ($bv >= $iv or $bv = $sv0)) do={ :set p ("bad v" . $bv . " " . $p) }
-      :if ([:len $p] > 0) do={ :set ($cur->("apply:" . $name)) ("Apply-Fehler: " . $p) }
+      :if ([:len $p] > 0) do={ :set ($cur->("apply:" . $name)) ({%NTF092 p=$p%}) }
       :local sn [:tonum ($s->"seen")]
-      :if ([:typeof $sn] = "num" and ($now - $sn) > $stale) do={ :set ($cur->("stumm:" . $name)) ("stumm: kein Status seit " . (($now - $sn) / 60) . " min") }
-      :if ([:tostr ($s->"wfb")] = "1") do={ :set ($cur->("wlan:" . $name)) "WLAN lokal: kein CAPsMAN verbunden" }
+      :if ([:typeof $sn] = "num" and ($now - $sn) > $stale) do={ :set ($cur->("stumm:" . $name)) ({%NTF015 sn=(($now - $sn) / 60)%}) }
+      :if ([:tostr ($s->"wfb")] = "1") do={ :set ($cur->("wlan:" . $name)) {%NTF016%} }
       # von BPDU-Guard gesperrte Ports (TODO 100): Der Port bleibt aus, bis ihn jemand aus- und einschaltet
-      :if ([:len ($s->"bpdu")] > 0) do={ :set ($cur->("bpdu:" . $name)) ("Port " . [:tostr ($s->"bpdu")] . " von BPDU-Guard gesperrt - Profil vport:<vid> oder trunk, dann Port aus und an") }
+      :if ([:len ($s->"bpdu")] > 0) do={ :set ($cur->("bpdu:" . $name)) ({%NTF017 bpdu=[:tostr ($s->"bpdu")]%}) }
       # TLS (TODO 25, DS3.6.1): Fehler des Agents (CSR, Import) oder Ablauf in weniger als tlsWarn Tagen. Ohne
       # Zertifikat (d = -1, z.B. kurz nach dem Einschalten) keine Meldung
       :local tl ($s->"tls")
       :if ([:typeof $tl] = "array") do={
         :local te [:tostr ($tl->"e")]
         :local td [:tonum ($tl->"d")]
-        :if ([:tostr ($tl->"st")] = "err" or [:len $te] > 0) do={ :set ($cur->("tls:" . $name)) ("TLS-Fehler: " . $te . " (\$cfmTlsStatus)") } else={
+        :if ([:tostr ($tl->"st")] = "err" or [:len $te] > 0) do={ :set ($cur->("tls:" . $name)) ({%NTF091 te=$te%}) } else={
           :if ([:typeof $td] = "num" and $td >= 0 and $td < $tw) do={
-            :local tt ("läuft in " . $td . " Tagen ab")
-            :if ($td = 0) do={ :set tt "ist abgelaufen oder läuft heute ab" }
-            :set ($cur->("tls:" . $name)) ("Zertifikat " . [:tostr ($tl->"cn")] . " " . $tt . " - Erneuerung hängt? Signer und \$cfmTlsStatus prüfen")
+            :local tt ({%NTF018 td=$td%})
+            :if ($td = 0) do={ :set tt {%NTF019%} }
+            :set ($cur->("tls:" . $name)) ({%NTF020 cn=[:tostr ($tl->"cn")] tt=$tt%})
           }
         }
       }
       :local ug [:tostr ($s->"upg")]
-      :if ($ug ~ "^(fehlgeschlagen|Fenster verpasst|Platz fehlt)") do={ :set ($cur->("update:" . $name)) ("RouterOS-Update: " . $ug) }
+      :if ($ug ~ "^cfm-APL0(33|37|57|58)") do={ :set ($cur->("update:" . $name)) ({%NTF090 ug=$ug%}) }
       :local st0 ([:typeof $sn] = "num" and ($now - $sn) > $stale)
       :local ap "ok"; :if ([:len $p] > 0) do={ :set ap $p }
       :local rv [:tostr ($s->"ros")]
@@ -363,9 +363,9 @@
   :local lic ({})
   :onerror x in={ :set lic [/system/license/get] } do={}
   :local lm [$cfmNotifyLic now=[/system/clock/get date] renew=($lic->"next-renewal-at") deadline=($lic->"deadline-at") warn=$lw]
-  :if ([:len $lm] > 0) do={ :set ($cur->("lizenz:" . [/system/identity/get name])) $lm }
+  :if ([:len $lm] > 0) do={ :set ($cur->("lizenz:" . [/system/identity/get name])) ({%NTF098 lm=$lm%}) }
   :global cfmFleet
-  :onerror e in={ $cfmFleet cur=$cur fl=$fl b=$b now=$now lic=$lm chr=([:len [:tostr ($lic->"deadline-at")]] > 0) } do={ :log warning ("cfm: cfm-fleet: " . $e) }
+  :onerror e in={ $cfmFleet cur=$cur fl=$fl b=$b now=$now lic=$lm chr=([:len [:tostr ($lic->"deadline-at")]] > 0) } do={ :log warning ({%NTF021 e=$e%}) }
   :if ($nourl) do={ :return 0 }
   # Wechsel gegen meta/notify.dat melden
   :local f ($b . "/meta/notify.dat")
@@ -399,7 +399,7 @@
   :if (!$down and [:len $ro] > 1) do={
     :local ov [:pick $ro 1 [:len $ro]]
     :if ([:len [$older $ov b=$b]] = 0) do={
-      :if ([$cfmNotify ev="ros" host="" st="off" msg=("RouterOS " . $ov . " auf allen Geräten") key=("ros:" . $ov) ver=$ov]) do={
+      :if ([$cfmNotify ev="ros" host="" st="off" msg=({%NTF093 ov=$ov%}) key=("ros:" . $ov) ver=$ov]) do={
         :set ($nj->"roso") ""; :set ro ""; :set n ($n + 1); :set chg true
       } else={ :set down true }
     }
@@ -412,7 +412,7 @@
     :local old [$older $nv b=$b]
     :if ([:len $old] > 0) do={
       :local ch [:tostr ($cfmG->"rosChannel")]; :if ([:len $ch] = 0) do={ :set ch "stable" }
-      :if ([$cfmNotify ev="ros" host="" st="on" msg=("RouterOS " . $nv . " (" . $ch . ") verfügbar, älter:" . $old . " - prüfen mit \$cfmUpgrade ver=" . $nv . " all=yes check=yes") key=("ros:" . $nv) ver=$nv]) do={
+      :if ([$cfmNotify ev="ros" host="" st="on" msg=({%NTF095 nv=$nv ch=$ch old=$old%}) key=("ros:" . $nv) ver=$nv]) do={
         :set ($nj->"roso") $sv; :set ro $sv; :set n ($n + 1); :set chg true
       } else={ :set down true }
     }
@@ -431,11 +431,11 @@
         # eine ältere offene Version zuerst schließen: beim Empfänger bleibt nie mehr als eine offen
         :if ([:len $ro] > 1 and $ro != ("v" . $nv)) do={
           :local ov [:pick $ro 1 [:len $ro]]
-          :set ok [$cfmNotify ev="ros" host="" st="off" msg=("RouterOS " . $ov . " überholt durch " . $nv) key=("ros:" . $ov) ver=$ov]
+          :set ok [$cfmNotify ev="ros" host="" st="off" msg=({%NTF094 ov=$ov nv=$nv%}) key=("ros:" . $ov) ver=$ov]
           :if ($ok) do={ :set ($nj->"roso") ""; :set n ($n + 1) }
         }
         :local ch [:tostr ($cfmG->"rosChannel")]; :if ([:len $ch] = 0) do={ :set ch "stable" }
-        :if ($ok) do={ :set ok [$cfmNotify ev="ros" host="" st="on" msg=("RouterOS " . $nv . " (" . $ch . ") verfügbar, älter:" . $old . " - prüfen mit \$cfmUpgrade ver=" . $nv . " all=yes check=yes") key=("ros:" . $nv) ver=$nv] }
+        :if ($ok) do={ :set ok [$cfmNotify ev="ros" host="" st="on" msg=({%NTF095 nv=$nv ch=$ch old=$old%}) key=("ros:" . $nv) ver=$nv] }
         :if ($ok) do={ :set ($nj->"rosv") ("v" . $nv); :set ($nj->"roso") ("v" . $nv); :set n ($n + 1) } else={ :set ($nj->"rost") 0 }
       } else={ :set ($nj->"rosv") ("v" . $nv) }
     }

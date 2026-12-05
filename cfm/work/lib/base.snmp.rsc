@@ -26,7 +26,7 @@
 # Neu angelegt (erster Rollout, anderer user) trägt sie Zufallspasswörter: Secret-Push anfordern (SV 0)
 :if ([:len [/snmp/community/find where name=$su]] = 0 and $cfmDry != true) do={
   :onerror e in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={}
-  $cfmLog ("SNMP-Community " . $su . " neu - Secret-Push angefordert")
+  $cfmLog ({%XSN001 su=$su%})
 }
 $cfmEnsure m="/snmp/community" k=("snmp:" . $su) n=({"name"=$su}) p=({"name"=$su;"addresses"=$sf;"security"="private";"authentication-protocol"=$sa;"encryption-protocol"="AES";"read-access"="yes";"write-access"="no"}) a=({"authentication-password"=[:rndstr length=32 from=$rc];"encryption-password"=[:rndstr length=32 from=$rc]})
 $cfmSet m="/snmp/community" n=({"default"=true}) p=({"disabled"="yes"})

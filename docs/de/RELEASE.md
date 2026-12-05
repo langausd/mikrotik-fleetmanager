@@ -3,7 +3,7 @@
 Entwurf aus der Nachtschicht 1./2.12.2026 als Grundlage für das Wochenende 5./6.12. Umgesetzt sind seit 3.12. die
 Version im Framework, die Standortdaten-Prüfung, ein Entwurf der Release-Notes und die Lizenz; kein Tag, kein
 Release. Entschieden (Nutzer, 3.12., DG1.6): SemVer, erstes Release `0.9.0` als Pre-Release, Lizenz MPL-2.0; Sprache
-(DG1.7); Zusage und Name (4.12., DG1.8). Alle Fragen unten sind entschieden; nach `0.9.0` wird hieraus die Checkliste
+(DG1.7, 5.12. DG1.7.2: `0.9.0` schon zweisprachig, ein Archiv je Sprache); Zusage und Name (4.12., DG1.8). Alle Fragen unten sind entschieden; nach `0.9.0` wird hieraus die Checkliste
 für jedes weitere Release.
 
 „Release“ heißt hier: ein Stand des Repos mit Tag und Release-Notes auf GitHub. Das ist etwas anderes als
@@ -36,15 +36,25 @@ für jedes weitere Release.
    * Labor grün auf der RouterOS-Version der Standorte: `e2e.sh fresh`, `e2e-vrrp.sh`, `e2e-mlag.sh` und die
      Varianten von `e2e-onboard.sh`. Bekannte Wackler wiederholen (TODO „Bekannte Fehler“).
    * Tool-Tests (`tools/*-test.py`, `tools/editor/*-test.py`), `rsc-check.py` über alles, `build.py --check`.
+   * Übersetzungen der Meldungen (DG1.7.2): `tools/i18n.py check` ohne Fehler, Katalog aktuell
+     (`tools/i18n.py catalog --check`); beides prüft auch `release-check.py --release`. Labor mindestens `e2e.sh`
+     auch mit `CFM_LANG=en`.
    * Standortdaten-Prüfung: `tools/release-check.py` (*umgesetzt 2026-12-03, DG1.5*). Die Muster kommen aus den
      lokalen Overlays, das Skript nennt nur Datei, Zeile und Art, nie den Wert. Mit `--release` prüft es auch die
      Übersetzungen (`tools/doc-sync.py`, DG1.7.1): offene Abschnitte ohne Hinweis verhindern das Release, markierte
      kommen als „Known issues“ in die Notes.
-   * Release-Notes: Entwurf für das erste Release in [release-notes/0.9.0.md](../release-notes/0.9.0.md).
+   * Release-Notes: Entwurf für das erste Release in [release-notes/0.9.0_de.md](../release-notes/0.9.0_de.md).
    * TEST-STATUS: Was auf Hardware offen ist, steht in den Notes als „ungeprüft auf Hardware“.
    * Mindestens ein Standort läuft mit genau diesem Commit (Upload, `$cfmRelease`, ein Tag ohne Befund).
-5. **Inhalt:** der Repo-Stand ohne `site-*` und `.claude/`, dazu ein `git archive` als Asset (das, was `upload-seed.sh`
-   braucht). `tools/editor/install.html` als eigenes Asset, weil es das Lesezeichen enthält.
+5. **Inhalt:** *umgesetzt 2026-12-05 (DG1.7.2):* je Sprache ein fertig gebautes Archiv aus dem Tag,
+   `tools/release-build.py --ref v0.9.0` → `dist/cfm-0.9.0-de.tar.gz`, `dist/cfm-0.9.0-en.tar.gz` und `SHA256SUMS`
+   (Code mit eingesetzten Texten, `install.html` in der Sprache, Werkzeuge mit allen Tabellen, Doku in allen
+   Sprachen, ohne `site-*` und `.claude/`). Die drei Dateien kommen als Assets an das GitHub-Release.
+   `upload-seed.sh` aus einem entpackten Archiv nimmt dessen Sprache und lehnt eine andere ab.
+6. **Ablauf am Release-Tag:** `-dev` in `lib/mgr-version.rsc` entfernen, Release-Notes fertig (Zahlen unter
+   „Getestet“, Entwurfszeile weg), `tools/release-check.py --release`, committen, annotierten Tag setzen,
+   `tools/release-build.py --ref v<version>`, pushen (Commit und Tag), GitHub-Release als Pre-Release mit den Notes
+   und den Assets; danach die nächste Version mit `-dev` eintragen.
 
 ## Offene Fragen an den Nutzer
 
@@ -53,7 +63,8 @@ für jedes weitere Release.
   (`tools/branding/` ist eigener Code, MikroTiks `index2.html` liegt nicht im Repo).
 * ~~**Sprache**~~ – *entschieden 2026-12-03 (Nutzer, DG1.7): `0.9.0` überwiegend deutsch; bis `1.0.0` Doku und
   Framework englisch und deutsch (TODO 108). Neue Dokumente ab sofort englisch mit `_de`-Variante
-  (`CONTRIBUTING.md`/`CONTRIBUTING_de.md`).*
+  (`CONTRIBUTING.md`/`CONTRIBUTING_de.md`). Geändert 2026-12-05 (DG1.7.2): `0.9.0` erscheint schon zweisprachig,
+  Meldungen mit ID `cfm-XXXnnn`, ein Archiv je Sprache.*
 * ~~**Zielgruppe und Zusage**~~ – *entschieden 2026-12-04 (Nutzer, DG1.8): für Dritte gepflegt. Breaking Changes auch in
   `0.x` nur, wenn unvermeidbar (sonst Übergang mit Warnung), dann mit Umstellungshinweis unter „Umstellung nötig“;
   Issues nach bestem Bemühen, ohne zugesagte Fristen, Fehlerbehebungen als PATCH-Release.*

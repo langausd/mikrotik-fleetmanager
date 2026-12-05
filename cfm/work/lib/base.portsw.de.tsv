@@ -1,0 +1,5 @@
+# Texte des Feature-Moduls lib/base.portsw.rsc (DG1.7.2, tools/i18n.py): ID<TAB>Flags<TAB>Text, IDs mit X
+XPS001	L	Port {p} ist kein Bridge-Port - nicht umgeschaltet
+XPS002	L	Port {p} ({nm}) auf {s}: {spec}
+XPS003	L	Port {p}: Meldung nicht zugestellt: {e}
+XPS005	L	Port {p} ({nm}) auf {s}

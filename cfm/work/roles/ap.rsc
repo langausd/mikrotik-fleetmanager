@@ -12,7 +12,7 @@
 # ============================================================
 :global cfmG; :global cfmMf; :global cfmEnsure; :global cfmSet; :global cfmLog; :global cfmDry
 :global cfmWifi; :global cfmWifiRender
-:if ([:typeof $cfmWifiRender] = "nothing") do={ :error "lib/lib-wifi.rsc fehlt im Manifest (DG4.3)" }
+:if ([:typeof $cfmWifiRender] = "nothing") do={ :error {%WIF033%} }
 
 :local mv [:tostr ($cfmG->"mgmtVlan")]
 
@@ -21,7 +21,7 @@
 :global cfmWarn
 :local qac 0
 :onerror e in={ :set qac [:len [/system/package/find where name="wifi-qcom-ac" and !disabled and !available]] } do={ :set qac [:len [/system/package/find where name="wifi-qcom-ac" and !disabled]] }
-:if ($qac > 0) do={ $cfmWarn "Paket wifi-qcom-ac: SSIDs bekommen ihr VLAN nicht vom CAPsMAN (TODO 23) - Rolle ap hier nicht verwenden" }
+:if ($qac > 0) do={ $cfmWarn {%WIF034%} }
 
 # CAPsMAN-Geräte aus dem Manifest (fehlt cm bei einem Manager vor DW1.5: alle Manager, Namen offen lassen)
 :local cmA ({}); :local cmN ({})
@@ -60,11 +60,11 @@ $cfmEnsure m="/interface/wifi/datapath" k="wdp-cap" n=({"name"=$dp}) p=({"name"=
   :local foreign ([:len $cur] > 0 and [:typeof [:find $cmN $cur]] = "nil")
   :local moved ([:len $oldCm] > 0 and $oldCm != $cmS)
   :if (($foreign or $moved) and [:len [/certificate/find where trust-store=capsman]] > 0) do={
-    :if ($cfmDry = true) do={ $cfmLog ("CAPsMAN-Zertifikate wuerden erneuert (verbunden: " . $cur . ", bisher: " . $oldCm . ", jetzt: " . $cmS . ")") } else={
+    :if ($cfmDry = true) do={ $cfmLog ({%WIF035 cur=$cur oldCm=$oldCm cmS=$cmS%}) } else={
       /interface/wifi/cap/set certificate=none
       /certificate/remove [find where trust-store=capsman]
       /interface/wifi/cap/set certificate=request
-      $cfmLog ("CAPsMAN-Zertifikate erneuert (verbunden: " . $cur . ", bisher: " . $oldCm . ", jetzt: " . $cmS . ")")
+      $cfmLog ({%WIF036 cur=$cur oldCm=$oldCm cmS=$cmS%})
     }
   }
 }
@@ -83,7 +83,7 @@ $cfmSet m="/interface/wifi/cap" p=$cp
 :local mvl [:tostr ($cfmWifi->"ssids"->[:tostr ($cfmWifi->"master")]->"vlan")]
 :if ([:len $mvl] > 0) do={ :set ($mdpp->"vlan-id") [:tonum $mvl] }
 $cfmEnsure m="/interface/wifi/datapath" k="wdp-mld" n=({"name"=$mdp}) p=$mdpp
-:onerror e in={ $cfmSet m="/interface/wifi/cap" p=({"mld-datapath"=$mdp}) } do={ $cfmLog ("mld-datapath nicht gesetzt: " . $e) }
+:onerror e in={ $cfmSet m="/interface/wifi/cap" p=({"mld-datapath"=$mdp}) } do={ $cfmLog ({%WIF037 e=$e%}) }
 
 # Lokaler Fallback (DW1.6): Profile wie beim CAPsMAN, Master-Konfiguration cfm-l<Band> je Band
 :local lcf [$cfmWifiRender ap=[:tostr ($cfmMf->"name")]]
@@ -126,20 +126,20 @@ $cfmPskMissing
   :if ($cfg = "off") do={
     :if (!$curX) do={
       :if ($cfmDry != true) do={ /interface/wifi/set $i disabled=yes }
-      $cfmLog ("Radio " . $rn . ": Band " . $b . " aus (wifi.rsc radios)")
+      $cfmLog ({%WIF038 rn=$rn b=$b%})
     }
   } else={
   :if ([:len $cfg] > 0) do={
     :set ($rads->$rn) $b
     :if ($curM != "capsman-or-local" or $curC != $cfg or $curD != $mdpn or $curX = true) do={
       :if ($cfmDry != true) do={ /interface/wifi/set $i configuration=$cfg configuration.manager=capsman-or-local datapath=$mdpn disabled=no }
-      $cfmLog ("Radio " . $rn . ": CAPsMAN mit lokalem Fallback " . $cfg . ", Datapath " . $mdpn)
+      $cfmLog ({%WIF039 rn=$rn cfg=$cfg mdpn=$mdpn%})
     }
     :if ($smld and $cfmDry != true) do={ /interface/wifi/unset $i value-name=mld-interface }
   } else={
     :if ($curM != "capsman" or $curD != $dp) do={
       :if ($cfmDry != true) do={ /interface/wifi/set $i configuration.manager=capsman datapath=$dp }
-      $cfmLog ("Radio " . $rn . " -> CAPsMAN, Datapath " . $dp)
+      $cfmLog ({%WIF040 rn=$rn dp=$dp%})
     }
   }
   }
@@ -182,7 +182,7 @@ $cfmIndex "/interface/wifi"
   :onerror e in={
     $cfmSet m="/interface/wifi/cap" p=({"slaves-static"="no"})
     :if ($cfmDry != true) do={ :global cfmApFollow; :set cfmApFollow true }
-  } do={ $cfmLog ("slaves-static nicht abgeschaltet: " . $e) }
+  } do={ $cfmLog ({%WIF041 e=$e%}) }
 }
 # Übrig gebliebene statische virtuelle APs (TODO 85, DW1.12): Ohne slaves-static legt der CAPsMAN seine virtuellen
 # APs dynamisch an; statische mit master-interface ohne Kommentar cfm… stammen aus der Zeit mit slaves-static (je
@@ -199,9 +199,9 @@ $cfmIndex "/interface/wifi"
     # "cfm:wdp…" ist der Kommentar des Datapaths, den RouterOS am Interface ohne eigenen Kommentar zeigt (2026-11-17)
     :if ([:len $mi] > 0 and (!($cm ~ "^cfm") or ($cm ~ "^cfm:wdp"))) do={
       :local vn [/interface/wifi/get $i name]
-      :if ($cfmDry = true) do={ $cfmLog ("statischer virtueller AP " . $vn . " (an " . $mi . ", ohne cfm-Kommentar) wuerde entfernt") } else={
+      :if ($cfmDry = true) do={ $cfmLog ({%WIF042 vn=$vn mi=$mi%}) } else={
         /interface/wifi/remove $i
-        $cfmLog ("statischer virtueller AP " . $vn . " (an " . $mi . ") entfernt - Rest aus slaves-static")
+        $cfmLog ({%WIF043 vn=$vn mi=$mi%})
       }
     }
   }
@@ -236,7 +236,7 @@ $cfmIndex "/interface/wifi"
   :local isl ""
   :foreach vid,x in=$isv do={ :set isl ($isl . ";\"" . $vid . "\"=1") }
   :if ([:len $isl] > 0) do={ :set isl [:pick $isl 1 [:len $isl]] }
-  :local src ("# cfm (Rolle ap, DW1.12): lokale Fallback-SSIDs nach der CAPsMAN-Verbindung schalten, cfm-iso nachtragen. Jeder Apply schreibt es neu\n:local iso ({" . $isl . "})\n")
+  :local src ({%WIF048%} . ":local iso ({" . $isl . "})\n")
   :set src ($src . [$cfmBody "ap.fbwatch"] . "\n\$fbwatch iso=\$iso\n")
   $cfmEnsure m="/system/script" k="sys:fallback" n=({"name"="cfm-fallback"}) p=({"name"="cfm-fallback";"source"=$src;"policy"="read,write,test"})
   $cfmEnsure m="/system/scheduler" k="sys:fallback" n=({"name"="cfm-fallback"}) p=({"name"="cfm-fallback";"interval"="10s";"start-time"="startup";"on-event"="/system/script/run cfm-fallback";"disabled"="no"})

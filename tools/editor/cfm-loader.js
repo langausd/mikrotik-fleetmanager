@@ -6,9 +6,9 @@
 (() => {
   document.getElementById('cfmld')?.remove();
   const APPS = [
-    { file: 'cfm-editor.js', title: 'cfm-Editor', note: 'Site-Daten bearbeiten, Probelauf, Release', where: 'nur auf dem Manager' },
-    { file: 'cfm-monitor.js', title: 'cfm-Monitor', note: 'WLAN-Clients live, Gerätesuche', where: 'auf dem Manager und dem CAPsMAN' },
-    { file: 'cfm-dns.js', title: 'cfm-DNS', note: 'Gesperrte Namen, Freischaltung anfragen', where: 'auf den Routern' },
+    { file: 'cfm-editor.js', title: 'cfm-Editor', note: {%LDR001%}, where: {%LDR002%} },
+    { file: 'cfm-monitor.js', title: 'cfm-Monitor', note: {%LDR003%}, where: {%LDR004%} },
+    { file: 'cfm-dns.js', title: 'cfm-DNS', note: {%LDR005%}, where: {%LDR006%} },
   ];
   // freigegebener Stand (Agent, cfm/dl) vor dem hochgeladenen (Manager, work/ - erst nach dem Release verteilt)
   const DIRS = ['cfm/dl/web/', 'flash/cfm/dl/web/', 'cfm/work/web/', 'flash/cfm/work/web/'];
@@ -59,22 +59,22 @@
   };
 
   function loginView(hinweis) {
-    const u = el('input', { name: 'username', placeholder: 'Benutzer', autocomplete: 'username' });
-    const p = el('input', { name: 'password', type: 'password', placeholder: 'Passwort', autocomplete: 'current-password' });
+    const u = el('input', { name: 'username', placeholder: {%LDR007%}, autocomplete: 'username' });
+    const p = el('input', { name: 'password', type: 'password', placeholder: {%LDR008%}, autocomplete: 'current-password' });
     const msg = el('div', { class: 'fehler' }, hinweis || '');
     const go = async (e) => {
       e.preventDefault();
       msg.textContent = '';
       const st = await xhrLogin(u.value, p.value);
-      if (st !== 200) { msg.textContent = 'Anmeldung fehlgeschlagen (' + (st || 'keine Verbindung') + ').'; p.select(); return; }
+      if (st !== 200) { msg.textContent = {%LDR009 x=(st || {%LDR100%})%}; p.select(); return; }
       restOk(true);
       try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* ohne Merker fragt cfm-DNS selbst */ }
-      menu().catch((e2) => { msg.textContent = 'Fehler: ' + e2.message; });
+      menu().catch((e2) => { msg.textContent = {%LDR010 message=e2.message%}; });
     };
     box(el('form', { onsubmit: go, style: 'display:grid;gap:8px' }, el('b', {}, 'cfm'),
-      el('div', {}, 'Anmeldung an der REST-API dieses Geräts (Editor: User der Gruppe full, Monitor: Leserecht genügt, DNS: User der DNS-Selbstbedienung).'),
-      u, p, el('button', { class: 'prim', type: 'submit' }, 'Anmelden'), msg,
-      el('button', { type: 'button', onclick: close }, 'Schließen')));
+      el('div', {}, {%LDR011%}),
+      u, p, el('button', { class: 'prim', type: 'submit' }, {%LDR012%}), msg,
+      el('button', { type: 'button', onclick: close }, {%LDR013%})));
     u.focus();
   }
 
@@ -91,27 +91,27 @@
     msg.textContent = '';
     try {
       const src = (await rest('POST', '/file/get', { '.id': f['.id'], 'value-name': 'contents' })).ret || '';
-      if (src.length < 100) throw new Error(f.name + ' ist leer oder unvollständig');
+      if (src.length < 100) throw new Error({%LDR014 name=f.name%});
       close();
       new Function(src)();
-    } catch (e) { msg.textContent = 'Fehler: ' + e.message; }
+    } catch (e) { msg.textContent = {%LDR010 message=e.message%}; }
   }
 
   async function menu() {
     let ident = '';
-    try { ident = (await rest('GET', '/system/identity')).name; } catch (e) { restOk(false); loginView('Bitte erneut anmelden.'); return; }
+    try { ident = (await rest('GET', '/system/identity')).name; } catch (e) { restOk(false); loginView({%LDR015%}); return; }
     const found = await Promise.all(APPS.map((a) => find(a.file)));
     const msg = el('div', { class: 'fehler' });
     const knoepfe = APPS.map((a, i) => found[i]
       ? el('button', { class: 'prim', onclick: () => start(found[i], msg) }, a.title, el('br'), el('small', { style: 'color:#dfe' }, a.note))
-      : el('button', { disabled: '', title: a.where }, a.title, el('br'), el('small', {}, 'nicht auf diesem Gerät (' + a.where + ')')));
-    box(el('div', { class: 'k', style: 'display:grid;gap:8px' }, el('b', {}, 'cfm – ' + ident), ...knoepfe,
-      found.some(Boolean) ? '' : el('small', {}, 'Keine cfm-Lesezeichen auf diesem Gerät: Framework mit tools/upload-seed.sh hochladen und releasen (DT3.2), oder die vollständigen Lesezeichen aus install.html nehmen.'),
-      msg, el('button', { type: 'button', onclick: close }, 'Schließen')));
+      : el('button', { disabled: '', title: a.where }, a.title, el('br'), el('small', {}, {%LDR016 where=a.where%})));
+    box(el('div', { class: 'k', style: 'display:grid;gap:8px' }, el('b', {}, {%LDR017 ident=ident%}), ...knoepfe,
+      found.some(Boolean) ? '' : el('small', {}, {%LDR018%}),
+      msg, el('button', { type: 'button', onclick: close }, {%LDR013%})));
     // nur eine Fundstelle: gleich starten
     const n = found.filter(Boolean);
     if (n.length === 1) start(n[0], msg);
   }
 
-  if (restOk()) menu().catch((e) => loginView('Fehler: ' + e.message)); else loginView();
+  if (restOk()) menu().catch((e) => loginView({%LDR010 message=e.message%})); else loginView();
 })();

@@ -1,0 +1,5 @@
+# Texte des Feature-Moduls lib/base.sshkeys.rsc (DG1.7.2, tools/i18n.py): ID<TAB>Flags<TAB>Text, IDs mit X
+XSK001	L	Admin-SSH-Keys {u}: {na} neu, {nr} entfernt (Abgleich im Probelauf ueber den Kommentar)
+XSK002	L	authorized_keys.{u}: Key {i} nicht angelegt: {e}
+XSK003	L	authorized_keys.{u}: {fail} Key(s) fehlgeschlagen - vorhandene Keys bleiben stehen
+XSK004	L	entfernt: /user/ssh-keys {u} (doppelt)

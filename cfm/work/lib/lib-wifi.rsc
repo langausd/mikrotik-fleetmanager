@@ -189,7 +189,7 @@
       :onerror e in={
         :if ([:len [:tostr [/interface/wifi/security/get [find where name=$nm] multi-passphrase-group]]] > 0) do={
           /interface/wifi/security/unset [find where name=$nm] multi-passphrase-group
-          $cfmLog ("PPSK-Gruppe an " . $nm . " entfernt")
+          $cfmLog ({%WIF010 nm=$nm%})
         }
       } do={}
     }
@@ -205,7 +205,7 @@
     :if (!$isoS and $cfmDry != true) do={
       :onerror e in={
         :local il [:tostr [/interface/wifi/datapath/get [find where name=$nm] interface-list]]
-        :if ([:len $il] > 0 and $il != "none") do={ /interface/wifi/datapath/unset [find where name=$nm] interface-list; $cfmLog ("Datapath " . $nm . ": nicht mehr isoliert") }
+        :if ([:len $il] > 0 and $il != "none") do={ /interface/wifi/datapath/unset [find where name=$nm] interface-list; $cfmLog ({%WIF011 nm=$nm%}) }
       } do={}
     }
     # datapath je Band mit Trennschwelle: wie oben, dazu die Liste des Bands (nicht bei isolierten VLANs)
@@ -253,7 +253,7 @@
       # fand den Eintrag noch nicht und wiederholt sich nicht (Hardware 2026-11-28: "wrong pass" bis $cfmSecretPush)
       :if ($cfmDry != true and [:len [/interface/wifi/security/multi-passphrase/find where comment=("cfm:mpp:" . $k . "." . $e)]] = 0) do={
         :onerror err in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={}
-        $cfmLog ("PPSK-Eintrag " . $k . "." . $e . " neu - Secret-Push angefordert")
+        $cfmLog ({%WIF012 k=$k e=$e%})
       }
       $cfmEnsure m="/interface/wifi/security/multi-passphrase" k=("mpp:" . $k . "." . $e) p=$mp a=({"passphrase"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
     }
@@ -276,9 +276,9 @@
         :onerror e in={
           :if ([:tostr [/interface/wifi/security/multi-passphrase/get $mid passphrase]] != $ppw) do={
             /interface/wifi/security/multi-passphrase/set $mid passphrase=$ppw
-            $cfmLog ("PPSK " . $k . ": Eintrag der normalen Passphrase an das Profil angeglichen")
+            $cfmLog ({%WIF013 k=$k%})
           }
-        } do={ $cfmLog ("PPSK " . $k . ": Passphrase nicht angeglichen: " . $e) }
+        } do={ $cfmLog ({%WIF014 k=$k e=$e%}) }
       }
     }
   }
@@ -304,7 +304,7 @@
         :local i [/interface/wifi/configuration/find where name=$cn]
         :if ([:len $i] > 0 and [:len [:tostr [/interface/wifi/configuration/get $i tx-power]]] > 0) do={
           /interface/wifi/configuration/unset $i tx-power
-          $cfmLog ("Konfiguration " . $name . ": tx-power entfernt")
+          $cfmLog ({%WIF015 name=$name%})
         }
       } do={}
     }
@@ -486,7 +486,7 @@
   } do={}
   :if ($miss) do={
     :onerror e in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={}
-    $cfmLog ("WLAN-Passphrase fehlt (" . $nm . ") - Secret-Push angefordert")
+    $cfmLog ({%WIF016 nm=$nm%})
   }
   :return $miss
 }
@@ -502,7 +502,7 @@
   :local en "yes"
   :if ([$cfmPskMissing]) do={
     :set en "no"
-    $cfmWarn "CAPsMAN bleibt aus, bis der Secret-Push die WLAN-Passphrasen gesetzt hat"
+    $cfmWarn {%WIF017%}
   }
   $cfmSet m="/interface/wifi/capsman" p=({"enabled"=$en;"interfaces"=("vlan" . [:tostr ($cfmG->"mgmtVlan")]);"certificate"="auto";"ca-certificate"="auto";"require-peer-certificate"="no";"upgrade-policy"="none"})
   # Schaltbare SSIDs (DW4.1, DW4.2): Jede SSID mit "switch" hat feste Interfaces (Regeln mit create-enabled).
@@ -532,11 +532,11 @@
     :local s ($cfmWifi->"ssids"->$k)
     :local sf ($cfmDir . "/ssid-" . $k . ".txt")
     # Interfaces der SSID: Konfiguration cfm-<key> bzw. je Band cfm-<key>-<Band>g (Schlüssel nur a-z0-9)
-    :local sel ("!dynamic and (configuration=\"cfm-" . $k . "\" or configuration~\"^cfm-" . $k . "-[0-9]+g\")")
+    :local sel ({%WIF018 k=$k k2=$k%})
     :local aos 0
     :if ([:len [:tostr ($s->"autoOff")]] > 0) do={ :set aos ([:tonsec [:totime ($s->"autoOff")]] / 1000000000) }
     :foreach act in={"on";"off"} do={
-      :local src ("# cfm (Rolle capsman, DW4.1/DW4.2): SSID " . ($s->"ssid") . " " . $act . " - für Home Assistant, jeder Apply schreibt es neu\n")
+      :local src ({%WIF019 ssid=($s->"ssid") act=$act%})
       :set src ($src . ":local st \"" . $act . "\"\n:local k \"" . $k . "\"\n:local ssid " . [$esc [:tostr ($s->"ssid")]] . "\n:local sf " . [$esc $sf] . "\n:local aos " . $aos . "\n")
       :set src ($src . $bsw . "\n\$ssidsw st=\$st k=\$k ssid=\$ssid sf=\$sf aos=\$aos\n")
       $cfmEnsure m="/system/script" k=("sys:ssid-" . $k . "-" . $act) n=({"name"=("cfm-ssid-" . $k . "-" . $act)}) p=({"name"=("cfm-ssid-" . $k . "-" . $act);"source"=$src;"policy"="ftp,read,write,test";"dont-require-permissions"="yes"})
@@ -555,9 +555,9 @@
     :foreach i in=[$ff] do={
       :if ([/interface/wifi/get $i disabled] != ($st = "off")) do={
         :local nm [/interface/wifi/get $i name]
-        :if ($cfmDry = true) do={ $cfmLog ("SSID " . ($s->"ssid") . " " . $st . ": Interface " . $nm . " wuerde geschaltet") } else={
+        :if ($cfmDry = true) do={ $cfmLog ({%WIF020 ssid=($s->"ssid") st=$st nm=$nm%}) } else={
           /interface/wifi/set $i disabled=$dis
-          $cfmLog ("SSID " . ($s->"ssid") . " " . $st . ": Interface " . $nm . " geschaltet")
+          $cfmLog ({%WIF044 ssid=($s->"ssid") st=$st nm=$nm%})
         }
         :set ($cfmStat->"set") (($cfmStat->"set") + 1)
       }
@@ -577,11 +577,11 @@
         :set n ($n + 1)
       }
       :if ($cfmDry != true) do={ /file/remove $sf }
-      $cfmLog ("SSID " . [:tostr ($s->"ssid")] . " nicht mehr schaltbar: " . $n . " Interfaces eingeschaltet, Zustandsdatei entfernt")
+      $cfmLog ({%WIF021 ssid=[:tostr ($s->"ssid")] n=$n%})
     }
   }
   :if ([:len $ck] > 0) do={
-    :set ck ("# cfm (Rolle capsman, DW4.1/DW4.2): Zustand der schaltbaren SSIDs für Home Assistant, Auto-Aus, Interfaces\n:local ssids ({" . $ck . "})\n" . [$cfmBody "capsman.ssidcheck"] . "\n\$ssidcheck ssids=\$ssids\n")
+    :set ck ({%WIF047%} . ":local ssids ({" . $ck . "})\n" . [$cfmBody "capsman.ssidcheck"] . "\n\$ssidcheck ssids=\$ssids\n")
     $cfmEnsure m="/system/script" k="sys:ssid-check" n=({"name"="cfm-ssid-check"}) p=({"name"="cfm-ssid-check";"source"=$ck;"policy"="ftp,read,write,test"})
     $cfmEnsure m="/system/scheduler" k="sys:ssid-check" n=({"name"="cfm-ssid-check"}) p=({"name"="cfm-ssid-check";"interval"="10m";"start-time"="startup";"on-event"="/system/script/run cfm-ssid-check";"disabled"="no"})
   }
@@ -628,20 +628,20 @@
         :if ([/interface/wifi/get $m dynamic]) do={ :set dyn true }
         :if ($have != $want or $dyn) do={
           :set ($stale->$id) 1
-          :local why ("Konfigurationen " . $have . ", laut Regel " . $want)
-          :if ($dyn) do={ :set why "dynamische Interfaces (vor DW4.2)" }
-          $cfmWarn ("CAP-Radio " . $mi . " veraltet (" . $why . ") - neu provisionieren: /system/script/run cfm-reprov (~3 s ohne WLAN je AP)")
+          :local why ({%WIF022 have=$have want=$want%})
+          :if ($dyn) do={ :set why {%WIF023%} }
+          $cfmWarn ({%WIF024 mi=$mi why=$why%})
         }
       }
     }
-  } do={ $cfmWarn ("Pruefung der CAP-Interfaces fehlgeschlagen: " . $e) }
+  } do={ $cfmWarn ({%WIF025 e=$e%}) }
   :local al ""
   :foreach a,x in=$stale do={
     :if ([:len $al] > 0) do={ :set al ($al . ";") }
     :set al ($al . [$esc $a])
   }
   # Rumpf: lib/capsman.reprov.rsc (DG4.6)
-  :local rp ("# cfm (Rolle capsman): CAPs mit veralteten Interfaces nacheinander neu provisionieren (~3 s ohne WLAN je AP),\n# danach den Schaltzustand der SSIDs durchsetzen. Die Liste schreibt jeder Apply neu.\n:local aps ({" . $al . "})\n")
+  :local rp ({%WIF045%} . ":local aps ({" . $al . "})\n")
   :set rp ($rp . [$cfmBody "capsman.reprov"] . "\n\$reprov aps=\$aps\n")
   $cfmEnsure m="/system/script" k="sys:reprov" n=({"name"="cfm-reprov"}) p=({"name"="cfm-reprov";"source"=$rp;"policy"="read,write,test"})
   # Eigene Radios (TODO 24, DW1.7): Ein CAPsMAN verwaltet sich laut MikroTik nicht selbst als CAP, kann
@@ -656,7 +656,7 @@
   # oben nicht sieht (multi-link-mode beim Umschalten von MLO), selten, vom Menschen gestartet
   :local ow "no"
   :if ($lr) do={ :set ow "yes" }
-  :local rpa ("# cfm (Rolle capsman): ALLE CAPs nacheinander neu provisionieren (~3 s ohne WLAN je AP), mit capsmanRadios\n# zuletzt die eigenen Radios; danach den Schaltzustand der SSIDs durchsetzen. Z.B. nach dem Umschalten von MLO.\n:local aps ({})\n")
+  :local rpa ({%WIF046%} . ":local aps ({})\n")
   :set rpa ($rpa . [$cfmBody "capsman.reprov"] . "\n\$reprov aps=\$aps alle=\"yes\" own=\"" . $ow . "\"\n")
   $cfmEnsure m="/system/script" k="sys:reprov-alle" n=({"name"="cfm-reprov-alle"}) p=({"name"="cfm-reprov-alle";"source"=$rpa;"policy"="read,write,test"})
   :local sf ($cfmDir . "/wifi-local.txt")
@@ -670,7 +670,7 @@
     :if ($lr and $en != "yes") do={ :set h $old }
     :if ($h != $old) do={
       :if ($cfmDry = true) do={
-        :if ($lr) do={ $cfmLog ("eigene Radios (" . $nr . ") wuerden ueber den eigenen CAPsMAN provisioniert") } else={ $cfmLog ("eigene Radios (" . $nr . ") wuerden zurueckgesetzt (capsmanRadios aus)") }
+        :if ($lr) do={ $cfmLog ({%WIF026 nr=$nr%}) } else={ $cfmLog ({%WIF027 nr=$nr%}) }
       } else={
         :if ($lr) do={
           # Wi-Fi 7 (hAP be³): ab Werk hängen die Radios am statischen, abgeschalteten MLD - so blieben sie aus
@@ -681,7 +681,7 @@
           :if ($smld) do={ :foreach i in=[/interface/wifi/find where default-name~"^wifi" and !dynamic] do={ :onerror e in={ /interface/wifi/unset $i value-name=mld-interface } do={} } }
           /interface/wifi/radio/provision [find where local]
           :if ([:len $old] = 0) do={ /file/add name=$sf contents=$h } else={ /file/set $sf contents=$h }
-          $cfmLog ("eigene Radios (" . $nr . ") ueber den eigenen CAPsMAN provisioniert")
+          $cfmLog ({%WIF028 nr=$nr%})
           # Schaltbare SSIDs (DW4.2): Die eigenen Radios haben jetzt neue feste Interfaces, alle eingeschaltet -
           # den Schaltzustand gleich durchsetzen, nicht erst mit dem nächsten cfm-ssid-check (bis zu 10 min)
           :if ([:len $cfmSsidSw] > 0) do={ :delay 3s; :onerror e in={ /system/script/run [find name="cfm-ssid-check"] } do={} }
@@ -693,7 +693,7 @@
           :delay 1s
           /interface/wifi/provisioning/enable $on
           /file/remove $sf
-          $cfmLog ("eigene Radios (" . $nr . ") zurueckgesetzt (capsmanRadios aus)")
+          $cfmLog ({%WIF029 nr=$nr%})
         }
       }
     }
@@ -718,11 +718,11 @@
             :local dis "no"
             :if ($off) do={ :set dis "yes" }
             :if ($cfmDry != true) do={ /interface/wifi/set $i disabled=$dis }
-            :if ($off) do={ $cfmLog ("eigenes Radio " . $mi . ": Band " . $b . " aus (wifi.rsc radios)") } else={ $cfmLog ("eigenes Radio " . $mi . ": Band " . $b . " wieder an") }
+            :if ($off) do={ $cfmLog ({%WIF030 mi=$mi b=$b%}) } else={ $cfmLog ({%WIF031 mi=$mi b=$b%}) }
           }
         }
       }
-    } do={ $cfmWarn ("eigene Radios: Band aus/an nicht gesetzt: " . $e) }
+    } do={ $cfmWarn ({%WIF032 e=$e%}) }
   }
   # Lese-Zugang per API (DU2.1): User, Gruppe und Freigabe legt die Rolle base an (auch für umschaltbare Ports)
   :return true

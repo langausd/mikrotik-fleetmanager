@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 108). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 109). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,8 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-05 (Hardware): 109 – Switch-Chip übernimmt einen Profilwechsel erst nach Aus/Ein des Bridge-Ports**
+  (hAP be³ Media, 7.25.2).
 * **Neu 2026-12-03 (Nutzer): 108 – Doku und Framework zweisprachig bis `1.0.0` (DG1.7).**
 * **Neu 2026-12-01 (Nutzer): 106 – erstes Release des Frameworks, geplant fürs Wochenende 5./6.12.**
 * **Neu 2026-12-01 (Hardware, erster Standort, 7.25.2):** 104 (`$cfmWifiScan` wartet die CAC nicht ab; *umgesetzt
@@ -551,11 +553,13 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     Voraussetzungen (RouterOS-Version, Labor grün, Hardware-Stand aus TEST-STATUS), Prüfung auf Standortdaten
     (`site-*` nur lokal), was ein Release enthält (Repo-Stand, `git archive`, Upload per `upload-seed.sh`) und was
     bewusst offen bleibt (TODO-Übersicht). *Vorbereitet 2./3.12. (DG1.5): `$cfmVersion` mit Git-Stand in `$cfmStatus`,
-    `tools/release-check.py`, Entwurf [release-notes/0.9.0.md](../release-notes/0.9.0.md). Entschieden 3.12.
+    `tools/release-check.py`, Entwurf [release-notes/0.9.0_de.md](../release-notes/0.9.0_de.md). Entschieden 3.12.
     (DG1.6): SemVer, erstes Release `0.9.0` als Pre-Release, Lizenz MPL-2.0 (`LICENSE`, `CONTRIBUTING.md`);
     Sprache (DG1.7): `0.9.0` überwiegend deutsch, zweisprachig bis `1.0.0` (108). Entschieden 4.12. (DG1.8): für
     Dritte gepflegt, Namen bleiben (Projekt `mikrotik-fleetmanager`, darin `cfm`). Offen: Tag.*
-108. **Doku und Framework zweisprachig (englisch/deutsch) bis `1.0.0`** (Nutzer, 2026-12-03, DG1.7). Schema
+108. **Doku und Framework zweisprachig (englisch/deutsch) bis `1.0.0`** (Nutzer, 2026-12-03, DG1.7;
+    *entschieden 5.12., DG1.7.2: IDs `cfm-XXXnnn` mit Maschinenwerten `:wert` direkt dahinter, Quelle nur mit
+    Schlüsseln, Generator Pflicht, benannte Platzhalter, `0.9.0` schon zweisprachig – Umsetzung Nachtschicht 5./6.12.*). Schema
     (4.12. umgestellt): `docs/en/` und `docs/de/` mit gleichen englischen Dateinamen, in der Wurzel `<name>.md`
     englisch und `<name>_de.md` deutsch, gegenseitig verlinkt; neue Dokumente ab sofort so (erledigt:
     `CONTRIBUTING.md`). Vorher zu klären und umzubauen:
@@ -574,7 +578,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Meldungen, wie
       `upload-seed.sh` und `$cfmMgrFromWork` die Variante wählen (auch ohne Release, direkt aus Git), Prüfung auf
       fehlende Übersetzungen, Web-Oberflächen. *Nutzer 4.12.:* Die englische Doku zitiert Meldungen und Ausgaben schon
-      englisch (Hinweis oben im Guide), jedes Paar steht in [GLOSSARY.md](../GLOSSARY.md#framework-output) – Quelle
+      englisch (Hinweis oben im Guide), jedes Paar stand in GLOSSARY.md („Framework output“, *seit 5.12. ersetzt durch die Tabellen `cfm/i18n/` und den Katalog `docs/<sprache>/messages.md`, DG1.7.2*) – Quelle
       der englischen Tabelle. Schlüssel und Feldnamen der Site-Daten sind schon englisch; deutsche
       Werte in der Vorlage (z.B. Zonennamen) sind kein Breaking Change (DG1.6), nur Doku.
     * **Kürzel für Log-Meldungen** (*entschieden 4.12., DG1.7*): jede Meldung beginnt mit einem festen,
@@ -587,3 +591,45 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     * Was Befehlsnamen oder die Schreibweise der Site-Daten ändert, vor `1.0.0` erledigen (danach Breaking Change,
       DG1.6). Die Kürzel vor `1.0.0` einführen, damit Auswertungen ab dann darauf bauen können; Meldungstexte und
       Vorlage lassen sich auch später übersetzen.
+    * *Entschieden 5.12. (Nutzer, DG1.7.2):* Maschinenwerte und Werkzeug-Optionen (auch NetBox) englisch, Soll/Ist
+      = `intended`/`live`; Tabelle mit Umlauten, Generator schreibt `:log`/`:error` in ASCII um. Umsetzung offen.
+    * **Offen aus der Umstellung (Nachtschicht 5./6.12., zur Entscheidung):** deutsche Maschinenwerte und Namen, die
+      Code, Home Assistant oder Werkzeuge lesen (nicht nur der Nutzer): portSwitch-Zustände `normal`/`alt`/`toggle`
+      (Hostfile-Schlüssel `alt`, Skripte `cfm-port-<nm>-alt`), Plan-Namen `breit`/`robust` von `$cfmWifiScan`,
+      Schlüssel von `cfm-fleet` (`stumm`, `seit`, `soll`, `ist`, `lizenz`, `meldungen`, `geraete`), Webhook-`ev`
+      `stumm`/`lizenz`, Dateien `netzplan.md/.dot/.csv` mit CSV-Kopf `geraet_a;port_a;…`, Lease-Protokoll (`LEASE`,
+      `RELEASE`, `ERGEBNIS fehler: …`), Beispielwerte der Vorlage (`drucker`, `gast`, `kameras`). Umbenannt (nur vom
+      Nutzer aufgerufen): `$cfmSniff dauer=` → `duration=`. Link-Zustände in `$cfmLinks`/CSV jetzt englische Codes
+      (`new`, `missing`, `external`, `oneway`), Anzeige übersetzt. Werkzeuge: übersetzt `upload-seed.sh`,
+      `pull-site.sh`, `lower-names.sh`, `new-site.py` (STAND.md-Vorlage je Sprache), `wifi-sign.py`,
+      `pcap-ziele.py` (Option `--list` neben `--liste`), `wg-client-setup.sh`, `upgrade-mirror.py`; noch deutsch die NetBox-Werkzeuge
+      (dazu deutsche Optionen `--schreiben`, `--lesend`, `--unsicher`, `--ist`, `--plan-uebernehmen`,
+      `--ueberschreiben`, `--plan-speichern`: englische Namen als Alias?), wlan-btm, cert-signer,
+      home-assistant (Fehlermeldungen), pve, cfm-git-sync sowie die Entwicklerwerkzeuge (rsc-check, release-check,
+      doc-sync, feature-module, i18n.py, chr-lab). Dateiname `STAND.md` bleibt in beiden Sprachen. Doku englisch:
+      README, CONTRIBUTING, Admin-Guide, home-assistant, Release-Notes; offen bis `1.0.0` ROUTEROS-QUIRKS, RADIUS,
+      NETINSTALL, TEST-STATUS, tools/README (chr-lab/README englisch, deutsch `README_de.md`; Arbeitsakten DECISIONS/TODO/DONE bleiben deutsch).
+      doc-sync warnt bei home-assistant über Codeblöcke, die sich nicht nur in Kommentaren unterscheiden – dort
+      absichtlich (übersetzte Entitätsnamen). Code-Kommentare deutsch (neue englisch).
+    * **Texte zur Entscheidung (Nachtschicht 5./6.12.):** *deutsch:* Log-Texte mischen Umlaute (94 Einträge mit
+      Flag `L`) und Umschrift `ae/oe/ue` (88, wegen DU3.4 „Log nur ASCII“) – Vorschlag: Tabellen einheitlich mit
+      Umlauten, der Generator schreibt `L`-Texte in `.rsc` beim Bauen in ASCII um; Befehls- und Skriptnamen wie
+      `cfm-reprov-alle` stehen in Meldungen beider Sprachen (siehe Liste oben). *englisch:* `enrolled`/`Enroll` in den
+      Onboarding-Meldungen (ONB033–036, APL014) neben „adopt“ aus GLOSSARY – Befehl heißt `$cfmEnroll`, Vorschlag:
+      „enrolled“ für den Befehl lassen, im Fließtext „adopt“; „Secret push“ als fester Begriff in GLOSSARY
+      aufnehmen; die WLAN-Schild-Überschrift (EDT096) ist absichtlich zweisprachig.
+109. **Bridge-Port nach Profilwechsel neu in den Switch-Chip laden** (Hardware 2026-12-05, hAP be³ Media, QCA-8386,
+    7.25.2; [ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md#auf-hardware-verifizierte-routeros-eigenheiten)): Nach `access:177` →
+    `hybrid:177` per cfm-Editor verwarf der Chip an einem Kabel-Port getaggte Frames, obwohl Bridge-Port und VLAN-Tabelle
+    stimmten; erst ein Aus/Ein des Bridge-Ports half. Vorschlag: Hat der Apply (Rolle `base`) an einem Bridge-Port mit
+    `hw=yes` `pvid` oder `frame-types` geändert, den Port nach der VLAN-Tabelle kurz `disable`/`enable` – nur bei
+    echter Änderung, nie bei jedem Apply. Zu klären:
+    * Nur Profilwechsel oder auch neue VLANs auf bestehenden Trunks? Nur QCA-8386 bzw. be³ Media (nach
+      `/interface/ethernet/switch` `type` einschränken) oder alle Switch-Chips?
+    * Uplink bzw. Port der Management-Verbindung: Aus/Ein unterbricht den Weg zum Manager und löst RSTP aus – als
+      Hintergrund-Job (`:execute`) zuletzt, oder dort nur warnen?
+    * Dock-Umschaltung (`lib/base.portsw.rsc`): trennt bisher nur den Link (`/interface disable`, 3 s) – reicht das,
+      oder auch dort den Bridge-Port? (Nutzer: läuft meist ohne angesteckten Laptop, bisher unauffällig.)
+    * Nachstellen an einem be³ Media mit freiem Kabel-Port: access → hybrid per Release,
+      getaggt testen (Bridge-Host-Tabelle je VID), dann Link-Flap gegen Bridge-Port-Aus/Ein; 7.25.1 gegen 7.25.2;
+      ggf. an MikroTik melden. Im CHR-Labor (kein Switch-Chip) nur der Code-Pfad prüfbar.

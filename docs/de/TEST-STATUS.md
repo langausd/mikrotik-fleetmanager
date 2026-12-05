@@ -2,7 +2,7 @@
 
 Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-02).
 Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
-[tools/chr-lab/README.md](../../tools/chr-lab/README.md). Nummern wie DW1.5 verweisen auf
+[tools/chr-lab/README_de.md](../../tools/chr-lab/README_de.md). Nummern wie DW1.5 verweisen auf
 [DECISIONS.md](DECISIONS.md), Nummern wie „TODO 58“ auf [TODO.md](TODO.md), Eigenheiten von RouterOS stehen in
 [ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md).
 
@@ -224,6 +224,12 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   14d. traf den Wackler cm2 (2 ✘ in 14b, Diagnose → Ursache Spiegel gegen Wiederholungen des Agenten, behoben in
   `$cfmFetch`). Danach `e2e.sh fresh` mit dem Fix und 14r: **637/638**; 14b/14c grün, das ✘ war ein Fehler im
   Prüfausdruck von 14r (`[:tostr dns]` in `find where`), korrigiert, 14r am Labor einzeln wiederholt: 17/17.
+  2026-12-05 (Nachtschicht DG1.7.2: Message-IDs, Texte aus Tabellen, Werkzeuge übersetzt): `e2e.sh fresh` englisch
+  (`CFM_LANG=en`) **638/638**; deutsch **634/640**, alle 6 ✘ in 14c an cm2 (Rolle `ap` nicht angewendet: ein
+  verspäteter Report des vorigen Laufs ließ `applied` gelingen, derselbe Wackler wie 2026-11-28) → `applied <name>
+  [rolle]` wartet jetzt auf einen Report mit der Rolle; Neulauf deutsch **638/638**, 14c grün. `e2e-onboard.sh` 14/14,
+  `dhcp` 15/15, `manual` 18/18, `e2e-vrrp.sh` **184/184**, `e2e-mlag.sh` 71/72 (Prüfung „Bond-Modus“ suchte noch den
+  Text ohne ID, auf `txr CHK171` umgestellt), Neulauf **72/72**.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

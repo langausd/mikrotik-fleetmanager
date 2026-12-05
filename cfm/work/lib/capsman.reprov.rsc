@@ -19,13 +19,13 @@
       :if ([:len $id] > 0 and [:typeof ($seen->$id)] = "nothing") do={ :set ($seen->$id) 1; :set ($l->[:len $l]) $id }
     }
   }
-  :if ([:len $l] = 0 and [:tostr $alle] != "yes") do={ :log info "cfm: reprov: keine veralteten CAPs" }
+  :if ([:len $l] = 0 and [:tostr $alle] != "yes") do={ :log info {%XRP001%} }
   :foreach a in=$l do={
     :foreach r in=[/interface/wifi/radio/find where !local] do={
       :local c [:tostr [/interface/wifi/radio/get $r cap]]
       :if ([:pick $c 0 [:find $c "@"]] = $a) do={ /interface/wifi/radio/provision $r }
     }
-    :log info ("cfm: reprov: " . $a . " neu provisioniert")
+    :log info ({%XRP002 a=$a%})
     :delay 8s
     :if ([:len [/system/script/find where name="cfm-ssid-check"]] > 0) do={ /system/script/run cfm-ssid-check }
     :delay 20s
@@ -33,13 +33,13 @@
   # eigene Radios nur mit capsmanRadios: ohne würden die Regeln ohne identity-regexp sie als AP einschalten
   :if ([:tostr $own] = "yes" and [:len [/interface/wifi/radio/find where local]] > 0) do={
     /interface/wifi/radio/provision [find where local]
-    :log info "cfm: reprov: eigene Radios neu provisioniert"
+    :log info {%XRP003%}
     :delay 8s
     :if ([:len [/system/script/find where name="cfm-ssid-check"]] > 0) do={ /system/script/run cfm-ssid-check }
   }
   :if ([:tostr $alle] = "yes") do={
     :local t ""
-    :if ([:tostr $own] = "yes") do={ :set t " und eigene Radios" }
-    :log info ("cfm: reprov-alle: " . [:len $l] . " CAPs" . $t . " neu provisioniert")
+    :if ([:tostr $own] = "yes") do={ :set t {%XRP004%} }
+    :log info ({%XRP005 n=[:len $l] l=[:len $l] t=$t%})
   }
 }

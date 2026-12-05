@@ -33,10 +33,10 @@
       :onerror e in={ :set c [/file get $fn contents]; :set ok true } do={ :set le $e }
     }
     :if (!$ok) do={
-      :log error ("cfm: Manager-Modul " . $p . " nicht lesbar (5 Versuche): " . $le)
-      :error ("Manager-Modul " . $p . " nicht lesbar: " . $le)
+      :log error ({%MGR035 p=$p le=$le%})
+      :error ({%MGR036 p=$p le=$le%})
     }
-    :if ($n > 1) do={ :log warning ("cfm: Manager-Modul " . $p . " erst im " . $n . ". Versuch lesbar (" . $le . ")") }
+    :if ($n > 1) do={ :log warning ({%MGR037 p=$p n=$n le=$le%}) }
     :set ($msrc->$p) $c
   }
 }
@@ -47,10 +47,10 @@
   $cfmEnsure m="/system/script" k=("sys:mgr-" . $mn) n=({"name"=$s}) p=({"name"=$s;"source"=$c;"policy"=$pol})
   :set nmod ($nmod + 1)
 }
-:if ($nmod = 0) do={ :error "Manager-Module lib/mgr-*.rsc fehlen im Manifest" }
+:if ($nmod = 0) do={ :error {%MGR038%} }
 # Lader: erst die installierten Module, dann die abweichenden aus work/lib/ ($cfmMgrFromWork, DM1.4; fehlt die
 # Funktion, liefert der Aufruf still nichts)
-:local ld ":foreach s in=[/system/script/find where name~\"^cfm-mgr-\"] do={ /system/script/run \$s }; :global cfmMgrFromWork; :onerror e in={ \$cfmMgrFromWork } do={ :log warning (\"cfm: cfm-mgr: \" . \$e) }"
+:local ld (":foreach s in=[/system/script/find where name~\"^cfm-mgr-\"] do={ /system/script/run \$s }; :global cfmMgrFromWork; :onerror e in={ \$cfmMgrFromWork } do={ :log warning (\"" . {%MGR058%} . "\" . \$e) }")
 $cfmEnsure m="/system/script" k="sys:mgr" n=({"name"="cfm-mgr"}) p=({"name"="cfm-mgr";"source"=$ld;"policy"=$pol})
 # Allgemeiner Tick (Status, Ring-Aufstieg, Secret-Sync, Updates, Netzplan, Hook, Vault-Backup):
 # Intervall aus global.rsc "mgrTick" (Default 10m, falls nicht gesetzt). Das Onboarding braucht
@@ -64,11 +64,11 @@ $cfmEnsure m="/system/script" k="sys:mgr" n=({"name"="cfm-mgr"}) p=({"name"="cfm
 # 30 s, solange cfmTickBusy gesetzt ist, und lässt danach seine Minute aus. Er wartet nie auf einen
 # allgemeinen Tick, der selbst noch wartet (sonst warteten beide aufeinander), und kommt auch bei
 # mgrTick=1m (Labor) zum Zug. Jeder überspringt sich außerdem, solange sein Vorlauf läuft (DM2.1).
-$cfmEnsure m="/system/scheduler" k="sys:mgr-tick" n=({"name"="cfm-mgr-tick"}) p=({"name"="cfm-mgr-tick";"start-time"="startup";"interval"=$mgrTick;"on-event"=":if ([:len [/system/script/job/find where script=\"cfm-mgr-tick\"]] < 2) do={ :local w 0; :while ([:len [/system/script/job/find where script=\"cfm-mgr-onb-tick\"]] > 0 and \$w < 30) do={ :delay 2s; :set w (\$w + 1) }; :if (\$w >= 30) do={ :log warning \"cfm: mgr-tick laeuft trotz Onboarding-Tick (60 s gewartet)\" }; :global cfmTickBusy; :set cfmTickBusy true; :onerror e in={ /system script run cfm-mgr; :global cfmTick; \$cfmTick } do={ :log warning (\"cfm: mgr-tick: \" . \$e) }; :set cfmTickBusy false } else={ :log warning \"cfm: mgr-tick uebersprungen (Vorlauf haengt)\" }"})
+$cfmEnsure m="/system/scheduler" k="sys:mgr-tick" n=({"name"="cfm-mgr-tick"}) p=({"name"="cfm-mgr-tick";"start-time"="startup";"interval"=$mgrTick;"on-event"=(":if ([:len [/system/script/job/find where script=\"cfm-mgr-tick\"]] < 2) do={ :local w 0; :while ([:len [/system/script/job/find where script=\"cfm-mgr-onb-tick\"]] > 0 and \$w < 30) do={ :delay 2s; :set w (\$w + 1) }; :if (\$w >= 30) do={ :log warning \"" . {%MGR060%} . "\" }; :global cfmTickBusy; :set cfmTickBusy true; :onerror e in={ /system script run cfm-mgr; :global cfmTick; \$cfmTick } do={ :log warning (\"" . {%MGR056%} . "\" . \$e) }; :set cfmTickBusy false } else={ :log warning \"" . {%MGR061%} . "\" }")})
 # Nach dem Start die Manager-Funktionen gleich laden: Ein Scheduler mit start-time=startup und Intervall läuft
 # zum ersten Mal erst nach Ablauf des Intervalls, nicht beim Booten (Labor 7.25.1, ROUTEROS-QUIRKS) - bis zum
 # ersten Tick fehlten sonst alle $cfm*-Befehle (DM2.1.1)
-$cfmEnsure m="/system/scheduler" k="sys:mgr-boot" n=({"name"="cfm-mgr-boot"}) p=({"name"="cfm-mgr-boot";"start-time"="startup";"interval"="0s";"on-event"=":delay 10s; :onerror e in={ /system script run cfm-mgr } do={ :log warning (\"cfm: mgr-boot: \" . \$e) }"})
+$cfmEnsure m="/system/scheduler" k="sys:mgr-boot" n=({"name"="cfm-mgr-boot"}) p=({"name"="cfm-mgr-boot";"start-time"="startup";"interval"="0s";"on-event"=(":delay 10s; :onerror e in={ /system script run cfm-mgr } do={ :log warning (\"" . {%MGR059%} . "\" . \$e) }")})
 # Aufträge in meta/onboard.dat? Über den Namen statt /file/find (TODO 21: eine Suche über alle
 # Dateien kostete auf Hardware jede Minute über 100 ms). Ablage wie $cfmMB.
 # Falle beim on-event: Der String wird zweimal geparst (beim Erzeugen und bei jedem Lauf). Ein
@@ -76,7 +76,7 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-boot" n=({"name"="cfm-mgr-boot"}) p=
 # deshalb \\\$, sonst "syntax error" bei jedem Lauf (Hardware, 2026-09-22).
 :local mb "cfm"
 :onerror e in={ :if ([/file/get "flash" type] = "directory") do={ :set mb "flash/cfm" } } do={}
-$cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-tick"}) p=({"name"="cfm-mgr-onb-tick";"start-time"="startup";"interval"="1m";"on-event"=(":if ([:len [/system/script/job/find where script=\"cfm-mgr-onb-tick\"]] < 2) do={ :local s 0; :onerror e in={ :set s [/file/get \"" . $mb . "/meta/onboard.dat\" size] } do={}; :if (\$s > 2) do={ :global cfmTickBusy; :local w 0; :while (\$cfmTickBusy = true and [:len [/system/script/job/find where script=\"cfm-mgr-tick\"]] > 0 and \$w < 15) do={ :delay 2s; :set w (\$w + 1) }; :if (\$w < 15) do={ /system script run cfm-mgr; :global cfmOnbTickRun; \$cfmOnbTickRun } } } else={ :log warning \"cfm: mgr-onb-tick uebersprungen (Vorlauf haengt)\" }")})
+$cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-tick"}) p=({"name"="cfm-mgr-onb-tick";"start-time"="startup";"interval"="1m";"on-event"=(":if ([:len [/system/script/job/find where script=\"cfm-mgr-onb-tick\"]] < 2) do={ :local s 0; :onerror e in={ :set s [/file/get \"" . $mb . "/meta/onboard.dat\" size] } do={}; :if (\$s > 2) do={ :global cfmTickBusy; :local w 0; :while (\$cfmTickBusy = true and [:len [/system/script/job/find where script=\"cfm-mgr-tick\"]] > 0 and \$w < 15) do={ :delay 2s; :set w (\$w + 1) }; :if (\$w < 15) do={ /system script run cfm-mgr; :global cfmOnbTickRun; \$cfmOnbTickRun } } } else={ :log warning \"" . {%MGR062%} . "\" }")})
 
 # --- Signer der Zertifikate (DS3.6, global.rsc tls): User cfm-cert nur mit ssh,read (liest state/<name>/tls.csr),
 #     nur von tls.from, nur per Key (authorized_keys.cfm-cert; ohne Datei kann er sich nicht anmelden), und das Skript
@@ -88,7 +88,7 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
   :foreach x in=($tls->"from") do={ :local a [:tostr $x]; :if (!($a ~ "/")) do={ :set a ($a . "/32") }; :if ([:len $fa] > 0) do={ :set fa ($fa . ",") }; :set fa ($fa . $a) }
   $cfmEnsure m="/user/group" k="grp:cert" n=({"name"="cfm-cert"}) p=({"name"="cfm-cert";"policy"="ssh,read"})
   $cfmEnsure m="/user" k="user:cfm-cert" n=({"name"="cfm-cert"}) p=({"name"="cfm-cert";"group"="cfm-cert";"address"=$fa;"disabled"="no"}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
-  :local src ":if ([:len [/system/script/job/find where script=\"cfm-cert-pull\"]] > 1) do={ :put \"cfm-cert-pull laeuft bereits\"; :error \"cfm-done\" }; /system script run cfm-mgr; :global cfmTlsPull; :put (\"geaendert: \" . [\$cfmTlsPull])"
+  :local src (":if ([:len [/system/script/job/find where script=\"cfm-cert-pull\"]] > 1) do={ :put \"" . {%MGR066 job="cfm-cert-pull"%} . "\"; :error \"cfm-done\" }; /system script run cfm-mgr; :global cfmTlsPull; :put (\"" . {%TLS031%} . "\" . [\$cfmTlsPull])")
   $cfmEnsure m="/system/script" k="sys:cert-pull" n=({"name"="cfm-cert-pull"}) p=({"name"="cfm-cert-pull";"source"=$src;"policy"=$pol;"dont-require-permissions"="yes"})
   # Key des Signers: dieselbe Logik wie die Admin-Keys (Sollzustand aus der Datei), nur für diesen User
   :local akx false
@@ -98,7 +98,7 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
     :set cfmCtx ({"users"={"cfm-cert"="cfm-cert"}})
     $cfmFeat "base.sshkeys"
     :set cfmCtx ({})
-  } else={ $cfmLog "tls: authorized_keys.cfm-cert fehlt - der Signer kann sich nicht anmelden" }
+  } else={ $cfmLog {%MGR039%} }
 }
 
 # --- NetBox-Abgleich (DT2.3, global.rsc netbox): User cfm-netbox nur mit ssh,read, nur
@@ -113,7 +113,7 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
   :foreach x in=($nbc->"from") do={ :local a [:tostr $x]; :if (!($a ~ "/")) do={ :set a ($a . "/32") }; :if ([:len $fa] > 0) do={ :set fa ($fa . ",") }; :set fa ($fa . $a) }
   $cfmEnsure m="/user/group" k="grp:netbox" n=({"name"="cfm-netbox"}) p=({"name"="cfm-netbox";"policy"="ssh,read"})
   $cfmEnsure m="/user" k="user:cfm-netbox" n=({"name"="cfm-netbox"}) p=({"name"="cfm-netbox";"group"="cfm-netbox";"address"=$fa;"disabled"="no"}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
-  :local src ":if ([:len [/system/script/job/find where script=\"cfm-netbox-run\"]] > 1) do={ :put \"cfm-netbox-run laeuft bereits\"; :error \"cfm-done\" }; /system script run cfm-mgr; :global cfmNetboxOut; \$cfmNetboxOut"
+  :local src (":if ([:len [/system/script/job/find where script=\"cfm-netbox-run\"]] > 1) do={ :put \"" . {%MGR066 job="cfm-netbox-run"%} . "\"; :error \"cfm-done\" }; /system script run cfm-mgr; :global cfmNetboxOut; \$cfmNetboxOut")
   $cfmEnsure m="/system/script" k="sys:netbox-run" n=({"name"="cfm-netbox-run"}) p=({"name"="cfm-netbox-run";"source"=$src;"policy"=$pol;"dont-require-permissions"="yes"})
   :local akx false
   :onerror e in={ :set akx ([:len [/file/get ($cfmDl . "/authorized_keys.cfm-netbox") name]] > 0) } do={}
@@ -122,7 +122,7 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
     :set cfmCtx ({"users"={"cfm-netbox"="cfm-netbox"}})
     $cfmFeat "base.sshkeys"
     :set cfmCtx ({})
-  } else={ $cfmLog "netbox: authorized_keys.cfm-netbox fehlt - NetBox kann sich nicht anmelden" }
+  } else={ $cfmLog {%MGR040%} }
 }
 
 # --- Leases von außen (DN1.3, global.rsc lease): User cfm-lease nur mit ssh,read (rest=yes: dazu api,rest-api),
@@ -140,7 +140,7 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
   # REST: Neu angelegt trägt der User ein Zufallspasswort - Secret-Push anfordern (SV 0), der setzt user.cfm-lease
   :if ([:tostr ($lsc->"rest")] = "yes" and [:len [/user/find where name="cfm-lease"]] = 0 and $cfmDry != true) do={
     :onerror e in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={}
-    $cfmLog "Lease-User cfm-lease neu (REST) - Secret-Push angefordert"
+    $cfmLog {%MGR041%}
   }
   $cfmEnsure m="/user" k="user:cfm-lease" n=({"name"="cfm-lease"}) p=({"name"="cfm-lease";"group"="cfm-lease";"address"=$fa;"disabled"="no"}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
   :local src ":global cfmLeaseArg; :local a [:tostr \$cfmLeaseArg]; :set cfmLeaseArg; :if ([:len [/system/script/job/find where script=\"cfm-lease\"]] > 1) do={ :put \"ERGEBNIS fehler: cfm-lease laeuft bereits\"; :error \"cfm-done\" }; /system script run cfm-mgr; :global cfmLeaseRun; \$cfmLeaseRun \$a"
@@ -152,7 +152,7 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
     :set cfmCtx ({"users"={"cfm-lease"="cfm-lease"}})
     $cfmFeat "base.sshkeys"
     :set cfmCtx ({})
-  } else={ :if ([:tostr ($lsc->"rest")] != "yes") do={ $cfmLog "lease: authorized_keys.cfm-lease fehlt - Anmeldung per SSH nicht moeglich" } }
+  } else={ :if ([:tostr ($lsc->"rest")] != "yes") do={ $cfmLog {%MGR042%} } }
 }
 
 # --- SFTP-Zugang der Geräte (User cfmd-<name> legt $cfmEnroll an) ---
@@ -162,10 +162,10 @@ $cfmEnsure m="/user/group" k="grp:dev" n=({"name"="cfm-dev"}) p=({"name"="cfm-de
 #     Schlüssel des angemeldeten Users – nötig, sobald der Werks-User admin abgeschaltet ist ---
 :foreach u,g in=($cfmG->"users") do={
   :if ([:len [/user/find where name=$u]] > 0 and [:len [/user/ssh-keys/private/find where user=$u]] = 0) do={
-    :if ($cfmDry = true) do={ $cfmLog ("Manager-Schluessel fuer " . $u . " wuerde importiert") } else={
+    :if ($cfmDry = true) do={ $cfmLog ({%MGR043 u=$u%}) } else={
       /ip/ssh/export-host-key key-file-prefix=cfm-uk
       :delay 1s
-      :onerror e in={ /user/ssh-keys/private/import user=$u private-key-file=cfm-uk_ed25519.pem; $cfmLog ("Manager-Schluessel fuer " . $u . " importiert") } do={ $cfmLog ("Manager-Schluessel fuer " . $u . " fehlgeschlagen: " . $e) }
+      :onerror e in={ /user/ssh-keys/private/import user=$u private-key-file=cfm-uk_ed25519.pem; $cfmLog ({%MGR045 u=$u%}) } do={ $cfmLog ({%MGR044 u=$u e=$e%}) }
       :onerror e in={ /file/remove [find where name~"^cfm-uk"] } do={}
     }
   }
@@ -218,6 +218,6 @@ $cfmEnsure m="/user/group" k="grp:dev" n=({"name"="cfm-dev"}) p=({"name"="cfm-de
 #     rendert keinen CAPsMAN mehr – bei einem Ausfall zieht die Rolle capsman auf ein anderes Gerät ---
 :global cfmIsCapsman; :global cfmCapsmanOn
 :if (!$backup and [$cfmIsCapsman] and ![$cfmHas "capsman"]) do={
-  :if ([:typeof $cfmCapsmanOn] = "nothing") do={ :error "lib/lib-wifi.rsc fehlt im Manifest (DG4.3)" }
+  :if ([:typeof $cfmCapsmanOn] = "nothing") do={ :error {%WIF033%} }
   $cfmCapsmanOn
 }

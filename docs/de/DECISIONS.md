@@ -161,7 +161,8 @@ Offenlegung) · GPL-3.0/EUPL-1.2 (Pflicht fürs ganze Werk, schreckt eher ab).
 Verzeichnis je Sprache, `docs/en/` und `docs/de/`, mit gleichen englischen Dateinamen in beiden (`docs/de/DONE.md`,
 nicht `ERLEDIGT.md`); was es nur in einer Sprache gibt, liegt nur dort. Sprachneutral bleiben `docs/GLOSSARY.md`,
 `docs/i18n-sync.json` und `docs/release-notes/`. Ausnahme Wurzel: `README.md` und `CONTRIBUTING.md` sind englisch,
-die deutsche Fassung liegt als `README_de.md`/`CONTRIBUTING_de.md` daneben. Die Fassungen verlinken sich gegenseitig
+die deutsche Fassung liegt als `README_de.md`/`CONTRIBUTING_de.md` daneben; ebenso READMEs in `tools/` (zuerst
+`tools/chr-lab/README.md`, 2026-12-05). Die Fassungen verlinken sich gegenseitig
 oben im Dokument. Neue Dokumente beginnen ab sofort so (zuerst `CONTRIBUTING.md`/`CONTRIBUTING_de.md`). `LICENSE` gibt es nur englisch: Mozilla veröffentlicht keine
 amtliche Übersetzung, maßgeblich ist der englische Text. Für deutsche Leser verlinken `CONTRIBUTING_de.md`, README und
 Release-Notes die inoffizielle Übersetzung von SALTO Systems, dazu eine Kopie im Internet Archive (falls der Link
@@ -219,6 +220,73 @@ vergleicht. Ein Gerüst mit Nummern hält das Markdown lesbar; Verweise im Code 
 **Verworfen:** Anker je Überschrift (`<span id>`/`<a id>`: funktionieren auf GitHub, machen aber das rohe Markdown
 schwer lesbar) · Hashes als Kommentar in jedem Abschnitt (jede Bestätigung änderte die Doku-Datei) · Hook, der den
 Commit blockiert (stört beim schrittweisen Übersetzen) · Admin-Guide in Kapitel-Dateien teilen.
+
+##### <a id="dg1.7.2"></a>DG1.7.2 · Message-IDs `cfm-XXXnnn`, Quelle nur mit Schlüsseln, Generator Pflicht, `0.9.0` zweisprachig
+
+*2026-12-05 · Nutzer, TODO 106, 108*
+
+**Entscheidung:**
+* **`0.9.0` erscheint schon zweisprachig** (ändert DG1.7 „`0.9.0` überwiegend deutsch“): erst die Umstellung, dann
+  das Release mit einem Archiv je Sprache.
+* **Quelle nur mit Schlüsseln, Generator Pflicht:** Im Code stehen nur IDs mit Werten, kein Meldungstext. Jeder Weg
+  aufs Gerät (`upload-seed.sh`, `$cfmMgrFromWork`, Labor, Release) baut vorher per Generator die Sprachvariante.
+* **ID-Format `cfm-XXXnnn`:** `cfm-`, Bereich aus drei Großbuchstaben, drei Ziffern, z.B. `cfm-APL012` – sicher zu
+  greppen, auch per RegEx, alles von cfm lässt sich nach `cfm` filtern. Werte, die eine automatische Auswertung
+  braucht, schließen **direkt mit Doppelpunkt** an die ID an, vor dem freien Text, z.B.
+  `cfm-WIF666:17 Radios mit identischer Frequenz in direkter Nachbarschaft (20 dB oder stärker)` – die 17 liest
+  ein Werkzeug neben der ID, ohne den Text zu verstehen.
+* **Benannte Platzhalter** im Text: `{host}`; der Generator baut daraus die RouterOS-Verkettung, die Reihenfolge ist
+  je Sprache frei; fehlende oder überzählige Namen sind ein Fehler.
+* **Sichtbare ID** bei allem, was eine Meldung ist: RouterOS-Log (auch Plan-Zeilen aus `$cfmLog`), Fehler und
+  Warnungen von `$cfmCheck`, Benachrichtigungen. Ohne ID: Tabellen, Hilfe, Web-Oberflächen. Das Log-Präfix `cfm: `
+  entfällt (die ID beginnt mit `cfm-`).
+* **Bereiche nach Funktion** (z.B. APL, CHK, WIF, DNS, ONB, BKP, REL, LEA), Liste in der Doku; IDs werden nie neu
+  vergeben, ändert sich die Bedeutung, gibt es eine neue ID. Maschinenwerte dort, wo heute schon Tests, Werkzeuge,
+  HA oder der Monitor Werte aus dem Text lesen, und sonst überall, wo es sprachlich passt.
+* **Sprachwahl:** Datei `lang` im Site-Overlay (`de`/`en`, `new-site.py` fragt), `--lang` überschreibt, ohne beides
+  bricht `upload-seed.sh` ab. Die Standorte des Nutzers bleiben deutsch.
+* **Web-Oberflächen** wie `.rsc`: Marker in den Quellen unter `tools/editor`, Texte beim Bauen eingesetzt, kein
+  Sprachschalter im Browser.
+* **Werkzeuge (`tools/`)** über dieselbe Tabelle, Sprache zur Laufzeit: `--lang`, sonst `CFM_LANG`, sonst `lang` der
+  Site, sonst die Locale (`de_*` → de, sonst en).
+* **Feature-Module** bringen ihre Tabelle neben dem Modul mit (`lib/<rolle>.<feature>.<sprache>.tsv`), ihre IDs
+  beginnen mit `X` (z.B. `cfm-XFB001`).
+* **Release-Archiv** je Sprache, fertig gebaut (keine Marker), Werkzeuge mit allen Tabellen, die Doku immer in allen
+  Sprachen (Verweise auf eine noch nicht übersetzte Fassung bleiben gültig).
+* **Meldungskatalog** `docs/<sprache>/messages.md`, aus den Tabellen erzeugt; der Abschnitt „Framework output“ in
+  GLOSSARY.md entfällt, der Guide zitiert Meldungen mit ID.
+* **Deutsche Texte** beim Umstellen: Offensichtliches gleich glätten, schwierigere Fälle als Liste zur Entscheidung.
+  Englisch nach GLOSSARY und MikroTik-Begriffen, Zweifelsfälle als Liste. Code-Kommentare: neue und geänderte
+  englisch, der Rest später (TODO).
+* **Deutsche Befehls- und Parameternamen:** alle auflisten; was nur der Nutzer direkt aufruft (nicht der übrige
+  Code), gleich englisch, der Rest nach Entscheidung.
+
+**Umsetzung (Nachtschicht 5./6.12.):** `tools/i18n.py` (Generator, `check`, `catalog`, `text --re/--ere` für das
+Labor), Tabellen `cfm/i18n/de.tsv`/`en.tsv` und je Feature-Modul; `upload-seed.sh` baut beim Hochladen,
+`tools/release-build.py` die Archive (`release-lang` im Archiv, `upload-seed.sh` lehnt dann eine andere Sprache
+ab). Benachrichtigungen tragen die ID der Meldung in `msg`/`text` (Auswertung weiter über `ev`/`key`). Die
+Zustände der Links in `$cfmLinks` und `netzplan.csv` sind feste englische Codes (`ok`, `new`, `missing`,
+`external`, `oneway`), die Anzeige übersetzt. `$cfmRelease` lehnt Dateien unter `work/` ab, die noch Marker enthalten
+(von Hand aus dem Git-Baum kopiert). Umbenannt, weil nur vom Admin aufgerufen: `$cfmSniff dauer=` → `duration=`.
+Werkzeuge nehmen ihre Texte aus denselben Tabellen (Bereiche `T..`; Shell `tools/i18n.sh`, Python
+`i18n.tool_lang`/`translator`, längere Vorlagen in `tools/templates/<name>.<sprache>.*`); Sprache: `--lang`,
+`CFM_LANG`, `lang` des Overlays, `release-lang` des Archivs, Locale. Übersetzt sind bisher die Werkzeuge des
+Einstiegs (upload-seed, pull-site, lower-names, new-site, wifi-sign, pcap-ziele, wg-client-setup, upgrade-mirror).
+Offen zur Entscheidung (deutsche Namen, die Code, Home Assistant oder Werkzeuge lesen): TODO 108.
+*Entschieden 2026-12-05 (Nutzer):* Maschinenwerte und Optionen der Werkzeuge werden grundsätzlich englisch, auch die
+der NetBox-Werkzeuge. Soll/Ist heißen `intended`/`live` (NetBox-Abgleich: Plan in NetBox, `intended` in den
+Site-Daten, `live` an den Geräten; `cfm-fleet`-Schlüssel `soll`/`ist` → `intended`/`live`). Umlaute: Die deutsche
+Tabelle schreibt einheitlich mit Umlauten, der Generator setzt Texte in `:log` und `:error` beim Bauen in `ae`/`oe`/`ue`/`ss`
+um (Remote-Syslog macht aus Nicht-ASCII `?`, DU3.4; auch `:error` landet aus Scheduler und SSH im Log), alle
+anderen Ausgaben behalten die Umlaute.
+
+**Begründung:** Eine Quelle für alle Texte, kein Deutsch im Code und keine Gefahr, dass Code und Tabelle
+auseinanderlaufen; der Bauschritt ist ohnehin nötig, weil auf dem Gerät nur eine Sprache liegt. Maschinenwerte
+direkt an der ID machen Auswertungen sprachunabhängig.
+
+**Verworfen:** `0.9.0` deutsch und die Umstellung erst danach (Vorschlag) · Code bleibt deutsch lauffähig, Englisch per
+Ersetzung (Text doppelt, Ersetzen fehleranfällig) · `[APL012]` (Vorschlag; schlechter zu filtern) · Ziffern-IDs wie
+`E1201` (nicht sprechend) · nummerierte Platzhalter `{1}`.
 
 #### <a id="dg1.8"></a>DG1.8 · Gepflegt für Dritte; Name `cfm` im Code, `mikrotik-fleetmanager` als Repo
 
@@ -2536,7 +2604,7 @@ die SSID). Wo soll cfm mitschneiden und wohin mit der Datei?
 **Optionen (gewählt fett):** jedes Gerät, Datei dort, Abholen per scp · **nur Geräte mit Rolle `router` oder
 `manager`, der Manager holt die Datei nach dem Ende selbst ab** · Streaming per TZSP an einen Rechner
 
-**Entscheidung:** `$cfmSniff host=<n> mac=…|lease=… [dauer=2h] [max=20] [iface=…]` startet per SSH `/tool/sniffer` auf
+**Entscheidung:** `$cfmSniff host=<n> mac=…|lease=… [duration=2h] [max=20] [iface=…]` (bis 5.12.2026 `dauer=`, DG1.7.2) startet per SSH `/tool/sniffer` auf
 dem Gerät, nur die genannten MACs (höchstens 16), Datei `cfm/out/sniff.pcap` mit Grenze `max` MB; ein Scheduler
 `cfm-sniff-stop` stoppt nach `dauer`. Der Auftrag steht in `meta/sniff.dat`; der Manager-Tick (`$cfmSniffTick`) holt
 die Datei eine Minute nach dem Ende per SFTP nach `sniff/<n>-<Datum>-<Zeit>.pcap` und löscht sie auf dem Gerät.
@@ -3618,3 +3686,11 @@ künftigen englischen Texten statt deutsch mit Glosse; ein Hinweis oben im Admin
 `1.0.0` deutsch ausgibt. Jedes Paar steht in `docs/GLOSSARY.md` (Abschnitt „Framework output“), die englische
 Texttabelle (TODO 108) übernimmt es. Verworfen: deutsch mit Glosse bis `1.0.0` (jede Stelle zweimal anfassen) ·
 nur umschreiben ohne Zitat (Ausgabe schlecht wiederzuerkennen).
+### Meldungs-IDs und zweisprachiges Release (2026-12-05/06)
+
+Nutzer (Befragung vor der Nachtschicht): `0.9.0` erscheint schon zweisprachig, Meldungen mit ID `cfm-XXXnnn` und
+Maschinenwerten direkt hinter der ID, Quelle nur mit Schlüsseln, Generator Pflicht, Tabellen je Sprache und je
+Feature-Modul, ein Release-Archiv je Sprache, Katalog statt GLOSSARY-Abschnitt (DG1.7.2). Umgesetzt in der Nachtschicht
+5./6.12.: Code, Web-Oberflächen und Labor-Skripte auf IDs, `tools/i18n.py`, `tools/release-build.py`, Admin-Guide 2.8,
+Release-Notes in beiden Sprachen; offen: Werkzeuge unter `tools/`, übrige Doku englisch, deutsche Namen zur
+Entscheidung (TODO 108).

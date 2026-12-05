@@ -1,0 +1,6 @@
+# Texts of the feature module lib/router.site.rsc (DG1.7.2, tools/i18n.py): ID<TAB>flags<TAB>text, IDs start with X
+XST001	L	Site-to-site link: key of {ifn} differs from the shared one of the routers - secret push requested (DR4.3)
+XST002	L	Site {sn}: endpoint {eh} not resolvable - tunnel waits for the other side or cfm-wgsite
+XST003	L	Site {sn}: pubkey missing - only prepared, without routes and DNS (own key: wgsitepub in $cfmShow)
+XST004	-	# cfm (role router, DR4.3): resolve endpoint names of the site-to-site link, set the address on change. Every apply rewrites it\n
+XST005	L	Site-to-site link: 

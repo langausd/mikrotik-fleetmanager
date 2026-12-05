@@ -16,6 +16,12 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 ROOT=$(cd ../.. && pwd)
+# Sprache der Ausgaben (DG1.7.2): CFM_LANG, sonst lang im Overlay. tx = Text einer ID, txr/txe = grep-Muster
+# (BRE/ERE) aus ID und Werten, fehlende Werte als ".*"
+LANGX=${CFM_LANG:-$(cat seed/lang)}
+tx() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" "$@"; }
+txr() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" --re "$@"; }
+txe() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" --ere "$@"; }
 export LAB=${LAB:-${XDG_CACHE_HOME:-$HOME/.cache}/cfm-chr-lab}
 export LABPORT=${LABPORT:-2200} LABSOCK=${LABSOCK:-12000}
 O=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
@@ -47,9 +53,9 @@ SFTP_OPTS="-i $LAB/lab_key ${O[*]}" SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUI
   "$ROOT/tools/upload-seed.sh" admin@127.0.0.1 --port $((LABPORT+10)) --overlay "$PWD/seed" --seed-inventory --all-features >/dev/null && ok "Seed hochgeladen" || bad "Seed hochladen fehlgeschlagen"
 # hier der Weg ohne Reset (clean="no"), den Reset testet e2e.sh
 sed -e 's/^:local uplink "ether1"/:local uplink "ether2"/' -e 's/^:local clean "yes"/:local clean "no" /' \
-    "$ROOT/bootstrap/bootstrap-manager.rsc" > "$LAB/bm.rsc"
+    <(python3 "$ROOT/tools/i18n.py" expand --lang "$LANGX" "$ROOT/bootstrap/bootstrap-manager.rsc") > "$LAB/bm.rsc"
 echo "put $LAB/bm.rsc bootstrap-manager.rsc" | put 1
-r 1 '/import bootstrap-manager.rsc verbose=no' | grep -q "Primary-Manager bereit" && ok "Manager-Bootstrap" || bad "Manager-Bootstrap"
+r 1 '/import bootstrap-manager.rsc verbose=no' | grep -q "$(txr "BST025|BST026")" && ok "Manager-Bootstrap" || bad "Manager-Bootstrap"
 for _ in $(seq 1 45); do [ "$(stat cm1 v)" = 1 ] && break; sleep 4; done
 [ "$(stat cm1 v)" = 1 ] && ok "cm1 hat v1 angewendet" || bad "cm1 Apply v1"
 expect 1 '[:len [/ip/dhcp-server/find where name=dhcp88]] = 1' "cm1: DHCP im Onboarding-VLAN 88"
@@ -71,15 +77,15 @@ if [ $dm = 1 ]; then
 fi
 
 step "3. Registrieren + Onboarding-Port cm1/ether3"
-mgr "\$cfmRegister name=ob1 serial=\"$serial\" role=switch,router ring=0 ip=192.168.10.23" | grep -q "Registriert" && ok "ob1 registriert" || bad "Registrierung"
+mgr "\$cfmRegister name=ob1 serial=\"$serial\" role=switch,router ring=0 ip=192.168.10.23" | grep -q "$(txr ONB045)" && ok "ob1 registriert" || bad "Registrierung"
 if [ $man = 1 ]; then
   # "von Hand": dieselbe Umschaltung wie cfm, aber ohne dessen Fail-safe-Timer
   mgr '$cfmOnbPort sw=cm1 port=ether3 on=yes' >/dev/null
   r 1 '/system/scheduler/remove [find where name=cfm-onboard-revert]' >/dev/null
-  mgr '$cfmOnboard manual=yes name=ob1 sw=cm1 port=ether3' | grep -q "Onboarding ohne verwalteten Switch" && ok "Onboarding manuell gestartet" || bad "cfmOnboard manual=yes"
-  mgr '$cfmOnboardStatus' | grep -q "Sitzung manuell cm1/ether3" && ok "Status zeigt die manuelle Sitzung" || bad "Status der manuellen Sitzung"
+  mgr '$cfmOnboard manual=yes name=ob1 sw=cm1 port=ether3' | grep -q "$(txr ONB060)" && ok "Onboarding manuell gestartet" || bad "cfmOnboard manual=yes"
+  mgr '$cfmOnboardStatus' | grep -q "$(txr ONB065 s="$(txr ONB095 w=cm1/ether3)")" && ok "Status zeigt die manuelle Sitzung" || bad "Status der manuellen Sitzung"
 else
-  mgr '$cfmOnboard sw=cm1 port=ether3 name=ob1' | grep -q "ist aktiv" && ok "Onboarding-Port aktiv" || bad "cfmOnboard"
+  mgr '$cfmOnboard sw=cm1 port=ether3 name=ob1' | grep -q "$(txr ONB063)" && ok "Onboarding-Port aktiv" || bad "cfmOnboard"
 fi
 expect 1 '[/interface/bridge/port/get [find interface=ether3] pvid] = 88' "cm1/ether3: PVID = Onboarding-VLAN"
 
@@ -88,23 +94,23 @@ last=""; fs=0; dmw=0
 for _ in $(seq 1 90); do
   st=$(mgr '$cfmOnboardStatus' | tail -1)
   [ "$st" != "$last" ] && echo "   $st" && last=$st
-  if [ $dm = 1 ] && [ $dmw = 0 ] && echo "$st" | grep -q "Status: devmode .*device-mode home sperrt fetch scheduler"; then
+  if [ $dm = 1 ] && [ $dmw = 0 ] && echo "$st" | grep -q "$(txr ONB065 state=devmode)device-mode home"; then
     dmw=1; ok "Onboarding wartet im Zustand devmode mit Anleitung"
-    mgr ':put [:len [/log/find where message~"^cfm: Onboarding ob1: device-mode home sperrt"]]' | tail -1 | grep -qx 1 && ok "Warnung im Log (einmal)" || bad "Warnung zu device-mode im Log"
+    mgr ':put [:len [/log/find where message~"^cfm-ONB079 .*ob1.*home"]]' | tail -1 | grep -qx 1 && ok "Warnung im Log (einmal)" || bad "Warnung zu device-mode im Log"
     sleep 150   # zweite Probe: bleibt im Zustand, keine zweite Warnung
-    mgr ':put [:len [/log/find where message~"^cfm: Onboarding ob1: device-mode home sperrt"]]' | tail -1 | grep -qx 1 && mgr '$cfmOnboardStatus' | tail -1 | grep -q "Status: devmode\|Status: wait\|Status: probe" && ok "nach erneuter Probe weiter devmode, keine zweite Warnung" || bad "erneute Probe bei device-mode home"
+    mgr ':put [:len [/log/find where message~"^cfm-ONB079 .*ob1.*home"]]' | tail -1 | grep -qx 1 && mgr '$cfmOnboardStatus' | tail -1 | grep -q "Status: devmode\|Status: wait\|Status: probe" && ok "nach erneuter Probe weiter devmode, keine zweite Warnung" || bad "erneute Probe bei device-mode home"
     devmode advanced
     [ "$(r 3 ':put [/system/device-mode/get mode]' | tail -1)" = advanced ] && ok "vm3: device-mode advanced (Freigabe am Gerät)" || bad "vm3: Freigabe device-mode"
   fi
   [ $man = 1 ] && r 1 ':put [:len [/system/scheduler/find where name=cfm-onboard-revert]]' | tail -1 | grep -qx 1 && fs=1
-  echo "$st" | grep -q "keine Onboarding-Sitzung" && break
+  echo "$st" | grep -q "$(txr ONB064)" && break
   sleep 15
 done
 [ $dm = 1 ] && [ $dmw = 0 ] && bad "Onboarding hat device-mode home nicht erkannt"
 [ $man = 1 ] && { [ $fs = 0 ] && ok "manuell: kein Fail-safe-Timer am Switch" || bad "manuell: Fail-safe-Timer angelegt"; }
-mgr ':foreach l in=[/log/find where message~"Onboarding"] do={:put [/log/get $l message]}' | tail -3 | sed 's/^/   log: /'
-mgr ':put [:len [/log/find where message~"beendet: erfolgreich: ob1"]]' | tail -1 | grep -qx 1 && ok "Onboarding erfolgreich beendet" || bad "Onboarding nicht erfolgreich"
-[ $dm = 1 ] && { mgr ':put [:len [/log/find where message~"^cfm: Onboarding ob1: device-mode advanced erlaubt fetch und scheduler"]]' | tail -1 | grep -qx 1 && ok "nach der Freigabe weiter (Log)" || bad "keine Log-Zeile nach der Freigabe"; }
+mgr ':foreach l in=[/log/find where message~"^cfm-ONB"] do={:put [/log/get $l message]}' | tail -3 | sed 's/^/   log: /'
+mgr ':put [:len [/log/find where message~"^cfm-ONB066 .*'"$(tx ONB099 nm=ob1)"'"]]' | tail -1 | grep -qx 1 && ok "Onboarding erfolgreich beendet" || bad "Onboarding nicht erfolgreich"
+[ $dm = 1 ] && { mgr ':put [:len [/log/find where message~"^cfm-ONB081 .*ob1.*advanced"]]' | tail -1 | grep -qx 1 && ok "nach der Freigabe weiter (Log)" || bad "keine Log-Zeile nach der Freigabe"; }
 # den Status holt der allgemeine Manager-Tick ab, der parallel zum Onboarding-Tick läuft: kurz warten
 for _ in $(seq 1 24); do [ "$(stat ob1 res)" = ok ] && break; sleep 5; done
 [ "$(stat ob1 res)" = ok ] && ok "ob1 meldet Apply ok (v$(stat ob1 v))" || bad "ob1 Status: $(stat ob1 res)"
@@ -115,7 +121,7 @@ if [ $man = 1 ]; then
   sleep 30
   expect 1 '[/interface/bridge/port/get [find interface=ether3] pvid] = 88' "manuell: cfm lässt den Port stehen"
   # nur die Warnzeile selbst (RouterOS protokolliert auch Datei-Inhalte, die den Text enthalten)
-  mgr ':put [:len [/log/find where message~"^cfm: Onboarding .manuell.: Port jetzt von Hand"]]' | tail -1 | grep -qx 1 && ok "manuell: Log erinnert an das Zurückstellen" || bad "manuell: keine Erinnerung im Log"
+  mgr ':put [:len [/log/find where message~"^cfm-ONB067 "]]' | tail -1 | grep -qx 1 && ok "manuell: Log erinnert an das Zurückstellen" || bad "manuell: keine Erinnerung im Log"
   # der Admin stellt zurück - hier per erzwungenem Apply des (im Labor doch verwalteten) cm1
   mgr '$cfmPush host=cm1 force=yes' >/dev/null
 fi

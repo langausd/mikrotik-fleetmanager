@@ -1,0 +1,5 @@
+# Texts of the feature module lib/base.portsw.rsc (DG1.7.2, tools/i18n.py): ID<TAB>flags<TAB>text, IDs start with X
+XPS001	L	Port {p} is not a bridge port - not switched
+XPS002	L	Port {p} ({nm}) to {s}: {spec}
+XPS003	L	Port {p}: notification not delivered: {e}
+XPS005	L	Port {p} ({nm}) to {s}

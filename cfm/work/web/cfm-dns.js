@@ -1,6 +1,6 @@
-// cfm-dns.js ad880f4f1546 - erzeugt von tools/editor/build.py, nicht von Hand ändern
+// cfm-dns.js 500ab1534bbd - erzeugt von tools/editor/build.py, nicht von Hand ändern
 (() => {
-const STAND = 'ad880f4f1546';
+const STAND = '500ab1534bbd';
 const alt = window.__cfmDns;
 if (alt && alt.stand === STAND) { alt.show(); return; }
 if (alt && alt.drop) alt.drop();
@@ -71,7 +71,7 @@ if (v) sessionStorage.setItem(k, v); else sessionStorage.removeItem(k);
 };
 async function whoami() {
 const u = (await rest('GET', '/user?name=' + encodeURIComponent(S.user)))[0];
-if (!u) throw new Error('User ' + S.user + ' nicht gefunden');
+if (!u) throw new Error({%DNU001 user=S.user%});
 const g = (await rest('GET', '/user/group?name=' + encodeURIComponent(u.group)))[0] || {};
 S.admin = String(g.policy || '').split(/[;,]/).includes('write');
 let ips = null;
@@ -151,28 +151,28 @@ function start() { stop(); S.timer = setInterval(poll, S.every * 1000); poll(); 
 const valid = (d) => d.length <= 253 && /^[a-z0-9_]([a-z0-9_-]*[a-z0-9])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9])?)+$/.test(d);
 const denied = (d) => S.deny.find((x) => d === x || d.endsWith('.' + x));
 async function request(name) {
-let d = prompt('Domain freischalten (gilt samt Subdomains und für alle Geräte in diesem Netz, ' + Math.round(S.dur / 3600) + ' h).\nZum Beispiel den Teil hinter dem ersten Punkt kürzen:', name);
+let d = prompt({%DNU002 x=(Math.round(S.dur / 3600))%}, name);
 if (d === null) return;
 d = d.trim().toLowerCase().replace(/^\*\./, '').replace(/\.$/, '');
-if (!valid(d)) { note('rot', d + ' ist kein gültiger Domainname.'); return; }
+if (!valid(d)) { note('rot', {%DNU003 d=d%}); return; }
 const dn = denied(d);
-if (dn) { note('rot', d + ' ist von der Selbstbedienung ausgenommen (' + dn + '). Bitte den Admin fragen.'); return; }
-note('', 'Anfrage für ' + d + ' läuft …');
+if (dn) { note('rot', {%DNU004 d=d dn=dn%}); return; }
+note('', {%DNU005 d=d%});
 try {
 await rest('POST', '/execute', { script: ':log info "cfm-dnsreq: ' + d + ' ' + (S.ip || '') + '"; /system/script/run cfm-dnsreq', 'as-string': 'yes' });
 const l = await rest('GET', '/log?buffer=memory&.proplist=message');
-const z = l.map((e) => String(e.message)).filter((m) => m.startsWith('cfm: DNS-Freischaltung ' + d + ' ')).pop();
+const z = l.map((e) => String(e.message)).filter((m) => m.startsWith('cfm-DNS010:') && m.split(' ')[0].split(':')[2] === d).pop();
 await loadStatic();
-if (!z) note('hinweis', 'Anfrage abgeschickt, Ergebnis noch offen – das Skript läuft spätestens in einer Minute.');
-else note(/abgelehnt/.test(z) ? 'rot' : 'ok', z.replace(/^cfm: /, '').replace(/ req=\w+$/, '') + '. Neu laden der Seite (oder ein paar Sekunden warten) – Geräte merken sich die Sperre oft noch kurz.');
-} catch (e) { note('rot', 'Anfrage fehlgeschlagen: ' + e.message); }
+if (!z) note('hinweis', {%DNU006%});
+else note(/^cfm-DNS010:(denied|invalid):/.test(z) ? 'rot' : 'ok', {%DNU007 x=(z.slice(z.indexOf(' ') + 1))%});
+} catch (e) { note('rot', {%DNU008 message=e.message%}); }
 render();
 }
 async function perm(x) {
 try { await rest('PATCH', '/ip/dns/static/' + encodeURIComponent(x['.id']), { comment: 'dnsui:perm ' + (x.comment.split(' ')[1] || '') + ' ' + new Date().toISOString().slice(0, 10) }); await loadStatic(); render(); } catch (e) { note('rot', e.message); }
 }
 async function drop(x) {
-if (!confirm(x.name + ' wieder sperren?')) return;
+if (!confirm({%DNU104 name=x.name%})) return;
 try { await rest('DELETE', '/ip/dns/static/' + encodeURIComponent(x['.id'])); await loadStatic(); render(); } catch (e) { note('rot', e.message); }
 }
 let msgBox = null;
@@ -186,25 +186,25 @@ function render() {
 const main = $('main');
 if (!main) return;
 const stEl = $('.st');
-if (stEl) stEl.textContent = (S.err ? 'Fehler: ' + S.err : S.last ? 'Stand ' + hms(S.last) : 'lädt …') + (S.busy ? ' …' : '');
+if (stEl) stEl.textContent = (S.err ? {%DNU009 err=S.err%} : S.last ? {%DNU010 x=hms(S.last)%} : {%DNU011%}) + (S.busy ? ' …' : '');
 main.replaceChildren();
 if (msgBox) main.append(el('div', { class: msgBox.cls || 'note' }, msgBox.txt, ' ', el('button', { class: 'klein', onclick: () => note() }, 'ok')));
-if (!S.admin && !S.ip) main.append(el('div', { class: 'hinweis' }, 'Eigene IP nicht erkannt – bitte neu laden.'));
-if (!S.self) main.append(el('div', { class: 'hinweis' }, 'Auf diesem Router ist keine Selbstbedienung eingerichtet (dns.rsc self) – nur Ansicht.'));
+if (!S.admin && !S.ip) main.append(el('div', { class: 'hinweis' }, {%DNU012%}));
+if (!S.self) main.append(el('div', { class: 'hinweis' }, {%DNU013%}));
 const r = rows();
 if (S.tab === 'block') {
 const g = {};
 for (const x of r) if (x.res === 'block') { const e = g[x.name] || (g[x.name] = { n: 0, t: 0, ips: new Set() }); e.n++; e.t = Math.max(e.t, x.t); e.ips.add(x.ip); }
 const l = Object.entries(g).sort((a, b) => b[1].t - a[1].t);
-main.append(el('div', { class: 'note' }, l.length + ' gesperrte Namen' + (S.win ? ' in den letzten ' + S.win + ' min' : '') + (S.sel ? ' für ' + who(S.sel) : ' (alle Clients)') + '. Gesperrt = Adliste, die Antwort ist 0.0.0.0.'));
-if (!r.length) main.append(el('div', { class: 'hinweis' }, 'Keine Abfragen gefunden. Fragt dieses Gerät einen anderen DNS-Server oder nutzt der Browser „DNS über HTTPS“ (DoH)? Dann sieht der Router nichts.'));
+main.append(el('div', { class: 'note' }, {%DNU014 nl=l.length x=(S.win ? {%DNU100 win=S.win%} : '') x2=((S.sel ? {%DNU101 x=who(S.sel)%} : {%DNU102%}))%}));
+if (!r.length) main.append(el('div', { class: 'hinweis' }, {%DNU015%}));
 if (l.length) {
-const tb = el('table', {}, el('tr', {}, el('th', {}, 'zuletzt'), el('th', {}, 'Name'), el('th', {}, 'Anzahl'), ...(S.sel ? [] : [el('th', {}, 'Clients')]), el('th', {}, '')));
+const tb = el('table', {}, el('tr', {}, el('th', {}, {%DNU016%}), el('th', {}, {%DNU017%}), el('th', {}, {%DNU018%}), ...(S.sel ? [] : [el('th', {}, {%DNU019%})]), el('th', {}, '')));
 for (const [n, e] of l) {
 const fr = S.st.find((x) => n === x.name || n.endsWith('.' + x.name));
 tb.append(el('tr', {}, el('td', {}, hm(e.t)), el('td', { class: 'm w' }, n), el('td', {}, String(e.n)),
 ...(S.sel ? [] : [el('td', { class: 'w' }, [...e.ips].map(who).join(', '))]),
-el('td', {}, fr ? el('span', { class: 'gr' }, 'frei') : S.self ? el('button', { class: 'klein prim', onclick: () => request(n) }, 'Freischalten anfragen') : '')));
+el('td', {}, fr ? el('span', { class: 'gr' }, {%DNU020%}) : S.self ? el('button', { class: 'klein prim', onclick: () => request(n) }, {%DNU021%}) : '')));
 }
 main.append(tb);
 }
@@ -213,26 +213,26 @@ const g = {};
 for (const x of r) { const e = g[x.name] || (g[x.name] = { n: 0, t: 0, res: '', ans: '' }); e.n++; if (x.t >= e.t) { e.t = x.t; e.res = x.res || '?'; e.ans = x.ans || ''; } }
 const f = S.filt.toLowerCase();
 const l = Object.entries(g).filter(([n]) => !f || n.includes(f)).sort((a, b) => b[1].n - a[1].n).slice(0, 300);
-const inp = el('input', { placeholder: 'Name enthält …', value: S.filt });
+const inp = el('input', { placeholder: {%DNU022%}, value: S.filt });
 inp.addEventListener('change', () => { S.filt = inp.value; render(); });
-main.append(el('div', { class: 'ff' }, inp, el('span', { class: 'note' }, r.length + ' Abfragen, ' + Object.keys(g).length + ' Namen (die 300 häufigsten)')));
-const tb = el('table', {}, el('tr', {}, el('th', {}, 'Anzahl'), el('th', {}, 'Name'), el('th', {}, 'zuletzt'), el('th', {}, 'Ergebnis')));
-const rt = { ok: 'ok', block: 'gesperrt', nx: 'gibt es nicht', nodata: 'kein Eintrag', '?': '…' };
+main.append(el('div', { class: 'ff' }, inp, el('span', { class: 'note' }, {%DNU023 nr=r.length x=Object.keys(g).length%})));
+const tb = el('table', {}, el('tr', {}, el('th', {}, {%DNU018%}), el('th', {}, {%DNU017%}), el('th', {}, {%DNU016%}), el('th', {}, {%DNU024%})));
+const rt = { ok: 'ok', block: {%DNU025%}, nx: {%DNU026%}, nodata: {%DNU027%}, '?': '…' };
 for (const [n, e] of l) tb.append(el('tr', {}, el('td', {}, String(e.n)), el('td', { class: 'm w' }, n), el('td', {}, hm(e.t)),
 el('td', { class: 'w' + (e.res === 'block' ? ' rot' : '') }, rt[e.res] + (e.ans ? ' ' + e.ans : ''))));
 main.append(tb);
 } else {
-main.append(el('div', { class: 'note' }, 'Ausnahmen von der Adliste auf diesem Router: aus dns.rsc allow (fest), aus der Selbstbedienung (befristet, ' + Math.round(S.dur / 3600) + ' h) und dauerhaft gemachte (bitte nach dns.rsc allow übernehmen).'));
-const tb = el('table', {}, el('tr', {}, el('th', {}, 'Name'), el('th', {}, 'Art'), el('th', {}, 'bis / von'), el('th', {}, '')));
+main.append(el('div', { class: 'note' }, {%DNU028 x=(Math.round(S.dur / 3600))%}));
+const tb = el('table', {}, el('tr', {}, el('th', {}, {%DNU017%}), el('th', {}, {%DNU029%}), el('th', {}, {%DNU030%}), el('th', {}, '')));
 for (const x of S.st.slice().sort((a, b) => a.name.localeCompare(b.name))) {
 const c = String(x.comment);
 const p = c.split(' ');
-let art = 'dns.rsc allow', info = '';
-if (c.startsWith('dnsui:tmp:')) { art = 'befristet'; info = hm(+p[0].slice(10) * 1000) + (p[1] ? ', ' + who(p[1]) : ''); }
-if (c.startsWith('dnsui:perm')) { art = 'dauerhaft (Selbstbedienung)'; info = (p[1] ? who(p[1]) : '') + (p[2] ? ', ' + p[2] : ''); }
+let kind = 'allow', art = 'dns.rsc allow', info = '';
+if (c.startsWith('dnsui:tmp:')) { kind = 'tmp'; art = {%DNU106%}; info = hm(+p[0].slice(10) * 1000) + (p[1] ? ', ' + who(p[1]) : ''); }
+if (c.startsWith('dnsui:perm')) { kind = 'perm'; art = {%DNU107%}; info = (p[1] ? who(p[1]) : '') + (p[2] ? ', ' + p[2] : ''); }
 const kn = [];
-if (S.admin && art === 'befristet') kn.push(el('button', { class: 'klein prim', onclick: () => perm(x) }, 'dauerhaft'));
-if (S.admin && art !== 'dns.rsc allow') kn.push(el('button', { class: 'klein', onclick: () => drop(x) }, 'entfernen'));
+if (S.admin && kind === 'tmp') kn.push(el('button', { class: 'klein prim', onclick: () => perm(x) }, {%DNU108%}));
+if (S.admin && kind !== 'allow') kn.push(el('button', { class: 'klein', onclick: () => drop(x) }, {%DNU109%}));
 tb.append(el('tr', {}, el('td', { class: 'm w' }, x.name), el('td', {}, art), el('td', {}, info), el('td', {}, ...kn)));
 }
 main.append(tb);
@@ -244,24 +244,24 @@ function show() { root.style.display = 'flex'; if ($('header')) start(); }
 window.__cfmDns = { stand: STAND, show, drop: () => { stop(); root.remove(); return true; } };
 async function mainView() {
 root.querySelectorAll('header,main,.login').forEach((n) => n.remove());
-try { await whoami(); await loadSelf(); await loadNames(); } catch (e) { loginView('Fehler: ' + e.message); return; }
-const sel = el('select', { title: 'Client' });
+try { await whoami(); await loadSelf(); await loadNames(); } catch (e) { loginView({%DNU031 message=e.message%}); return; }
+const sel = el('select', { title: {%DNU032%} });
 const opts = [];
-if (S.admin) opts.push(['', 'alle Clients']);
+if (S.admin) opts.push(['', {%DNU033%}]);
 for (const ip of S.ips) opts.push([ip, 'ich: ' + who(ip)]);
 if (S.admin) for (const ip of Object.keys(S.names).sort()) if (!S.ips.includes(ip)) opts.push([ip, who(ip)]);
 for (const [v, l] of opts) { const o = el('option', { value: v }, l); if (v === S.sel) o.selected = true; sel.append(o); }
 sel.addEventListener('change', () => { S.sel = sel.value; if (S.ips.includes(sel.value)) S.ip = sel.value; render(); });
-const win = el('select', { title: 'Zeitraum' }, ...[[5, '5 min'], [15, '15 min'], [60, '1 h'], [0, 'alles im Log']].map(([v, l]) => {
+const win = el('select', { title: {%DNU105%} }, ...[[5, '5 min'], [15, '15 min'], [60, '1 h'], [0, {%DNU034%}]].map(([v, l]) => {
 const o = el('option', { value: v }, l); if (v === S.win) o.selected = true; return o;
 }));
 win.addEventListener('change', () => { S.win = +win.value; render(); });
-const ev = el('select', { title: 'Neu laden alle …' }, ...[15, 30, 60].map((v) => { const o = el('option', { value: v }, 'alle ' + v + ' s'); if (v === S.every) o.selected = true; return o; }));
+const ev = el('select', { title: {%DNU035%} }, ...[15, 30, 60].map((v) => { const o = el('option', { value: v }, {%DNU036 v=v%}); if (v === S.every) o.selected = true; return o; }));
 ev.addEventListener('change', () => { S.every = +ev.value; start(); });
 const tb = (t, l) => { const b = el('button', { class: 'tab', type: 'button' }, l); b.dataset.t = t; b.addEventListener('click', () => tab(t)); return b; };
-root.append(el('header', {}, el('b', {}, 'cfm-DNS – ' + S.ident), tb('block', 'Gesperrt'), tb('top', 'Abfragen'), tb('allow', 'Freischaltungen'),
+root.append(el('header', {}, el('b', {}, {%DNU037 ident=S.ident%}), tb('block', {%DNU038%}), tb('top', {%DNU039%}), tb('allow', {%DNU040%}),
 el('span', { class: 'st' }, ''), el('span', { class: 'sp' }), (S.admin || S.ips.length > 1) ? sel : el('span', { class: 'st' }, S.ip ? 'ich: ' + who(S.ip) : ''), win, ev,
-el('button', { onclick: poll }, 'Neu laden'), el('button', { onclick: hide }, 'Schließen')), el('main', {}));
+el('button', { onclick: poll }, {%DNU041%}), el('button', { onclick: hide }, {%DNU042%})), el('main', {}));
 tab(S.tab);
 start();
 }
@@ -273,22 +273,22 @@ let ok = false;
 try { S.ident = (await rest('GET', '/system/identity')).name; ok = true; } catch (e) { sess('cfmRestOk', ''); }
 if (ok) { mainView(); return; }
 }
-const u = el('input', { name: 'username', placeholder: 'Benutzer', autocomplete: 'username', value: S.user });
-const p = el('input', { name: 'password', type: 'password', placeholder: 'Passwort', autocomplete: 'current-password' });
+const u = el('input', { name: 'username', placeholder: {%DNU043%}, autocomplete: 'username', value: S.user });
+const p = el('input', { name: 'password', type: 'password', placeholder: {%DNU044%}, autocomplete: 'current-password' });
 const msg = el('div', { class: 'fehler' }, hinweis || '');
 const go = async (e) => {
 e.preventDefault();
 msg.textContent = '';
 const st = await xhrLogin(u.value, p.value);
-if (st !== 200) { msg.textContent = 'Anmeldung fehlgeschlagen (' + (st || 'keine Verbindung') + ').'; p.select(); return; }
+if (st !== 200) { msg.textContent = {%DNU045 x=(st || {%DNU103%})%}; p.select(); return; }
 sess('cfmRestOk', '1'); sess('cfmRestUser', u.value); S.user = u.value;
-try { S.ident = (await rest('GET', '/system/identity')).name; } catch (e2) { msg.textContent = 'Fehler: ' + e2.message; return; }
+try { S.ident = (await rest('GET', '/system/identity')).name; } catch (e2) { msg.textContent = {%DNU031 message=e2.message%}; return; }
 mainView();
 };
 root.append(el('form', { class: 'login', onsubmit: go }, el('b', {}, 'cfm-DNS'),
-el('div', {}, 'DNS-Abfragen dieses Netzes: was gesperrt wurde, Freischaltung anfragen. Anmeldung an der REST-API dieses Routers (User für die DNS-Selbstbedienung oder Admin).'),
-u, p, el('button', { class: 'prim', type: 'submit' }, 'Anmelden'), msg,
-el('button', { type: 'button', onclick: hide }, 'Schließen')));
+el('div', {}, {%DNU046%}),
+u, p, el('button', { class: 'prim', type: 'submit' }, {%DNU047%}), msg,
+el('button', { type: 'button', onclick: hide }, {%DNU042%})));
 (S.user ? p : u).focus();
 }
 loginView();

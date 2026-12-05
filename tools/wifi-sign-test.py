@@ -8,6 +8,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ["CFM_LANG"] = "de"  # Meldungen der Tests deutsch (DG1.7.2)
 spec = importlib.util.spec_from_file_location("wifisign", os.path.join(HERE, "wifi-sign.py"))
 ws = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ws)

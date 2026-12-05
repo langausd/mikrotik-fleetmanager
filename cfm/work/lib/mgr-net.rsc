@@ -71,8 +71,8 @@
             }
           }
           :if ($w = "-") do={ :set ok ([:len $got] = 0) }
-          :if ([:len $got] = 0) do={ :set got "nichts" }
-          :if (!$ok) do={ :set ($out->[:len $out]) ($name . " " . $pt . ": erwartet " . $w . ", gefunden " . $got) }
+          :if ([:len $got] = 0) do={ :set got {%NET032%} }
+          :if (!$ok) do={ :set ($out->[:len $out]) ({%NET033 name=$name pt=$pt w=$w got=$got%}) }
         }
       }
     }
@@ -93,26 +93,28 @@
     :local ks ({})
     :foreach k,l in=$lk do={ :set ($ks->[:len $ks]) $k }
     $cfmWrite $bf [:serialize to=json ({"links"=$ks;"date"=("@" . [/system/clock/get date] . " " . [/system/clock/get time])})]
-    :if ($quiet != "yes") do={ :put ("Baseline gespeichert: " . [:len $ks] . " Links") }
+    :if ($quiet != "yes") do={ :put ({%NET001 ks=[:len $ks]%}) }
   }
   :local bj [$cfmJson $bf]
   :local hasBl ([:typeof ($bj->"links")] = "array")
   :local bl ({})
   :if ($hasBl) do={ :foreach x in=($bj->"links") do={ :set ($bl->[:tostr $x]) 1 } }
 
-  # Status je Link: ok | einseitig (nur eine Seite meldet) | extern | neu (nicht in der Baseline)
+  # Link state (code, also in the CSV): ok | oneway (only one side reports) | external | new (not in the baseline)
+  # | missing (baseline link nobody reports any more); shown translated via $stx
+  :local stx {"ok"="ok";"new"={%NET037%};"missing"={%NET038%};"external"={%NET039%};"oneway"={%NET040%}}
   :local seen ({})
   :foreach k,l in=$lk do={
     :local rk (($l->"b") . ":" . ($l->"pb") . "|" . ($l->"a") . ":" . ($l->"pa"))
     :local st "ok"
     :if ($hasBl) do={
-      :if ([:typeof ($bl->$k)] = "nothing" and [:typeof ($bl->$rk)] = "nothing") do={ :set st "neu" } else={ :set ($seen->$k) 1; :set ($seen->$rk) 1 }
+      :if ([:typeof ($bl->$k)] = "nothing" and [:typeof ($bl->$rk)] = "nothing") do={ :set st "new" } else={ :set ($seen->$k) 1; :set ($seen->$rk) 1 }
     }
-    :if ($st = "ok" and ($l->"ext")) do={ :set st "extern" }
-    :if ($st = "ok" and !($l->"beide")) do={ :set st "einseitig" }
+    :if ($st = "ok" and ($l->"ext")) do={ :set st "external" }
+    :if ($st = "ok" and !($l->"beide")) do={ :set st "oneway" }
     :set ($lk->$k->"st") $st
   }
-  # Baseline-Links, die niemand mehr meldet: fehlt
+  # baseline links nobody reports any more: missing
   :if ($hasBl) do={
     :foreach x,v in=$bl do={
       :if ([:typeof ($seen->$x)] = "nothing") do={
@@ -120,13 +122,13 @@
         :local l1 [:pick $x 0 $p]
         :local l2 [:pick $x ($p + 1) [:len $x]]
         :local c1 [:find $l1 ":"]
-        :local r ({"a"=[:pick $l1 0 $c1];"pa"=[:pick $l1 ($c1 + 1) [:len $l1]];"ext"=false;"st"="fehlt";"b"="";"pb"=""})
+        :local r ({"a"=[:pick $l1 0 $c1];"pa"=[:pick $l1 ($c1 + 1) [:len $l1]];"ext"=false;"st"="missing";"b"="";"pb"=""})
         :if ([:pick $l2 0 1] = "~") do={ :set ($r->"ext") true; :set ($r->"b") [:pick $l2 1 [:len $l2]] } else={
           :local c2 [:find $l2 ":"]
           :set ($r->"b") [:pick $l2 0 $c2]
           :set ($r->"pb") [:pick $l2 ($c2 + 1) [:len $l2]]
         }
-        :set ($lk->("fehlt|" . $x)) $r
+        :set ($lk->("missing|" . $x)) $r
       }
     }
   }
@@ -134,10 +136,10 @@
   # Abweichungen: Baseline (neu/fehlt) und Hostfile-Angaben
   :local dev ({})
   :foreach k,l in=$lk do={
-    :if (($l->"st") = "neu" or ($l->"st") = "fehlt") do={
+    :if (($l->"st") = "new" or ($l->"st") = "missing") do={
       :local bp ($l->"b")
       :if ([:len ($l->"pb")] > 0) do={ :set bp ($bp . ":" . ($l->"pb")) }
-      :set ($dev->[:len $dev]) (($l->"st") . ": " . ($l->"a") . ":" . ($l->"pa") . " - " . $bp)
+      :set ($dev->[:len $dev]) (($stx->($l->"st")) . ": " . ($l->"a") . ":" . ($l->"pa") . " - " . $bp)
     }
   }
   :foreach m in=[$cfmLinkExpect] do={ :set ($dev->[:len $dev]) $m }
@@ -154,7 +156,7 @@
   :local edges ""
   :local dot ""
   :local csv "geraet_a;port_a;geraet_b;port_b;status\n"
-  :local tab "| Gerät A | Port | Gerät B | Port | Status |\n|---|---|---|---|---|\n"
+  :local tab {%NET002%}
   :local term ""
   :foreach k,l in=$lk do={
     :local bk ($l->"b")
@@ -171,40 +173,40 @@
     }
     :local ar "---"
     :local ds ""
-    :if (($l->"st") = "neu") do={ :set ar "==="; :set ds ", style=bold" }
-    :if (($l->"st") = "fehlt") do={ :set ar "-.-"; :set ds ", style=dashed" }
+    :if (($l->"st") = "new") do={ :set ar "==="; :set ds ", style=bold" }
+    :if (($l->"st") = "missing") do={ :set ar "-.-"; :set ds ", style=dashed" }
     :local lab (($l->"pa") . " / " . ($l->"pb"))
     :set edges ($edges . "  " . ($ids->($l->"a")) . " " . $ar . "|\"" . $lab . "\"| " . ($ids->$bk) . "\n")
     :set dot ($dot . "  \"" . ($l->"a") . "\" -- \"" . ($l->"b") . "\" [label=\"" . $lab . "\"" . $ds . "];\n")
     :set csv ($csv . ($l->"a") . ";" . ($l->"pa") . ";" . ($l->"b") . ";" . ($l->"pb") . ";" . ($l->"st") . "\n")
-    :set tab ($tab . "| " . ($l->"a") . " | " . ($l->"pa") . " | " . ($l->"b") . " | " . ($l->"pb") . " | " . ($l->"st") . " |\n")
-    :set term ($term . [$cfmPad ($l->"a") 10] . [$cfmPad ($l->"pa") 14] . [$cfmPad ($l->"b") 18] . [$cfmPad ($l->"pb") 14] . ($l->"st") . "\n")
+    :set tab ($tab . "| " . ($l->"a") . " | " . ($l->"pa") . " | " . ($l->"b") . " | " . ($l->"pb") . " | " . ($stx->($l->"st")) . " |\n")
+    :set term ($term . [$cfmPad ($l->"a") 10] . [$cfmPad ($l->"pa") 14] . [$cfmPad ($l->"b") 18] . [$cfmPad ($l->"pb") 14] . ($stx->($l->"st")) . "\n")
   }
-  :local body ("```mermaid\ngraph LR\n" . $nodes . $edges . "```\n\n" . $tab)
+  :local body ({%NET003 nodes=$nodes edges=$edges tab=$tab%})
   :if ([:len $dev] > 0) do={
-    :set body ($body . "\n## Abweichungen\n\n")
+    :set body ($body . {%NET034%})
     :foreach x in=$dev do={ :set body ($body . "- " . $x . "\n") }
   }
   # nur schreiben, wenn sich der Inhalt geändert hat (die Git-Sicherung reagiert auf Änderungen)
   :local sig [:convert $body transform=md5 to=hex]
   :local mf ($b . "/state/netzplan.md")
   :if ($quiet != "yes" or !([$cfmRead $mf] ~ $sig)) do={
-    :local bld "keine (\$cfmLinks accept=yes)"
+    :local bld {%NET004%}
     :if ($hasBl) do={ :set bld [:pick [:tostr ($bj->"date")] 1 99] }
-    $cfmWrite $mf ("# Netzplan (cfm)\n\nStand: " . [/system/clock/get date] . " " . [/system/clock/get time] . ", " . [:len $lk] . " Links, Baseline: " . $bld . "\n<!-- sig=" . $sig . " -->\n\n" . $body)
+    $cfmWrite $mf ({%NET005%} . [/system/clock/get date] . " " . [/system/clock/get time] . ", " . [:len $lk] . {%NET006%} . $bld . "\n<!-- sig=" . $sig . " -->\n\n" . $body)
   }
   :if ($export = "yes") do={
-    $cfmWrite ($b . "/state/netzplan.dot") ("graph netzplan {\n  node [shape=box];\n" . $dot . "}\n")
+    $cfmWrite ($b . "/state/netzplan.dot") ({%NET007%} . $dot . "}\n")
     $cfmWrite ($b . "/state/netzplan.csv") $csv
   }
   :if ($quiet = "yes") do={ :return $dev }
   :global cfmHead
-  :put [$cfmHead ({({"Gerät";10});({"Port";14});({"Nachbar";18});({"Port";14});({"Status";0})}) color=$color]
+  :put [$cfmHead ({({{%NET028%};10});({"Port";14});({{%NET029%};18});({"Port";14});({"Status";0})}) color=$color]
   :global cfmPutLines; $cfmPutLines $term
-  :if (!$hasBl) do={ :put "Noch keine Baseline: \$cfmLinks accept=yes friert den aktuellen Stand ein." }
-  :foreach x in=$dev do={ :put ("Abweichung: " . $x) }
-  :put ("geschrieben: " . $mf)
-  :if ($export = "yes") do={ :put ("zusätzlich: " . $b . "/state/netzplan.dot und netzplan.csv") }
+  :if (!$hasBl) do={ :put {%NET008%} }
+  :foreach x in=$dev do={ :put ({%NET009 x=$x%}) }
+  :put ({%NET030 mf=$mf%})
+  :if ($export = "yes") do={ :put ({%NET010%} . $b . "/state/netzplan.dot und netzplan.csv") }
   :return $dev
 }
 
@@ -289,19 +291,19 @@
       :local p [:find $k "|"]
       :local lst ""
       :foreach x in=$l do={ :set lst ($lst . " " . $x) }
-      :set ($warn->[:len $warn]) ("Kanal " . [:pick $k ($p + 1) [:len $k]] . " mehrfach an " . [:pick $k 0 $p] . ":" . $lst)
+      :set ($warn->[:len $warn]) ({%NET011 k=[:pick $k ($p + 1) [:len $k]] p=[:pick $k 0 $p] lst=$lst%})
     }
   }
   :if ($quiet = "yes") do={ :return $warn }
   :if ($n = 0) do={
-    :put "keine Funkdaten: APs melden ihre Kanäle mit jedem Agent-Lauf (Status-Feld radios)"
+    :put {%NET012%}
     :return $warn
   }
   :global cfmHead
-  :put [$cfmHead ({({"AP";10});({"Radio";10});({"Kanal";22});({"dBm";10});({"Switch";0})}) color=$color]
+  :put [$cfmHead ({({"AP";10});({"Radio";10});({{%NET031%};22});({"dBm";10});({"Switch";0})}) color=$color]
   :global cfmPutLines; $cfmPutLines $rows
-  :if ([:len $live] > 0) do={ :put "* = live vom CAPsMAN (monitor), sonst Stand des letzten Agent-Laufs; dBm = am Anschluss + Antennengewinn = EIRP" }
-  :foreach x in=$warn do={ :put ("Warnung: " . $x) }
+  :if ([:len $live] > 0) do={ :put {%NET013%} }
+  :foreach x in=$warn do={ :put ({%LEA007 x=$x%}) }
   :return $warn
 }
 
@@ -319,8 +321,8 @@
   :local f ([$cfmMB] . "/meta/netcheck.dat")
   :local nj [$cfmJson $f]
   :if ($sig != [:tostr ($nj->"sig")]) do={
-    :foreach x in=$dev do={ :log warning ("cfm: Netz: " . $x) }
-    :if ([:len $dev] = 0) do={ :log info "cfm: Netz: keine Abweichungen" }
+    :foreach x in=$dev do={ :log warning ({%NET014 x=$x%}) }
+    :if ([:len $dev] = 0) do={ :log info {%NET015%} }
     :set ($nj->"sig") $sig
     $cfmWrite $f [:serialize to=json $nj]
   }
@@ -375,9 +377,9 @@
   :local fs [:tostr $ssid]; :local fv [:tostr $vlan]; :local fg [:tostr $signal]
   :local say ($quiet != "yes")
   :if ([:len ($q . $fh . $fp . $fa . $fs . $fv . $fg)] = 0) do={
-    :put "Aufruf: \$cfmFind <text> [host=<gerät>] [port=<port>] [ap=<ap>] [ssid=<ssid>] [vlan=<vid>] [signal=<dBm>]"
-    :put "  text: Teil einer MAC, IP, eines Namens, Geräts/Ports, APs oder einer SSID (groß/klein egal)"
-    :put "  signal=-75: nur WLAN-Clients mit -75 dBm oder schwächer"
+    :put {%NET016%}
+    :put {%NET017%}
+    :put {%NET018%}
     :return ({})
   }
   :local re [$cfmCiRe $q]
@@ -411,9 +413,9 @@
         :local j
         :onerror e in={ :set j [:deserialize from=json ($r->"output")] } do={}
         :if ([:typeof $j] = "array") do={ :set ($dat->$name) $j; :set ($ok->$name) 1 } else={
-          :put ("  " . $name . ": keine Daten (" . [:pick [:tostr ($r->"output")] 0 100] . ")")
+          :put ({%NET019 name=$name output=[:pick [:tostr ($r->"output")] 0 100]%})
         }
-      } else={ :put ("  " . $name . ": nicht erreichbar") }
+      } else={ :put ({%NET020 name=$name%}) }
     }
   }
   # Verknüpfen: "m<MAC>" -> Eintrag
@@ -515,7 +517,7 @@
   }
   # Filtern und ausgeben
   :local res ({})
-  :if ($say) do={ :global cfmHead; :put [$cfmHead ({({"MAC";18});({"IP";16});({"Name";21});({"Ort";27});({"VLAN";5});({"Info";0})}) color=$color] }
+  :if ($say) do={ :global cfmHead; :put [$cfmHead ({({"MAC";18});({"IP";16});({"Name";21});({{%NET036%};27});({"VLAN";5});({"Info";0})}) color=$color] }
   :foreach k,r in=$rec do={
     :local w ($r->"w"); :local hw ([:len $w] > 0)
     # bester Ort: Port mit den wenigsten MACs, sonst der Uplink mit den wenigsten
@@ -557,22 +559,22 @@
         :if ([:len $bl] > 0) do={
           :set ort (($bl->0) . " " . ($bl->1)); :set vl ($bl->2)
           :if ([:len ($r->"lldp")] > 0) do={
-            :set inf "cfm-Gerät, per LLDP"
-            :if ([:len ($r->"lldp")] > 1) do={ :set inf ("cfm-Gerät, " . [:len ($r->"lldp")] . " Links per LLDP") }
-          } else={ :if ($upl) do={ :set inf ("über Uplink zu " . ($bl->3)) } else={
-            :if ([:len ($bl->3)] > 0) do={ :set inf ("Nachbar " . ($bl->3)) }
-            :if (($bl->4) > 1) do={ :if ([:len $inf] > 0) do={ :set inf ($inf . ", ") }; :set inf ($inf . ($bl->4) . " MACs am Port") }
+            :set inf {%NET021%}
+            :if ([:len ($r->"lldp")] > 1) do={ :set inf ({%NET022 lldp=[:len ($r->"lldp")]%}) }
+          } else={ :if ($upl) do={ :set inf ({%NET023 bl=($bl->3)%}) } else={
+            :if ([:len ($bl->3)] > 0) do={ :set inf ({%NET024 bl=($bl->3)%}) }
+            :if (($bl->4) > 1) do={ :if ([:len $inf] > 0) do={ :set inf ($inf . ", ") }; :set inf ({%NET025 inf=$inf bl=($bl->4)%}) }
           } }
         }
         :if ($hw) do={
           :set ort (($w->"ap") . " " . ($w->"band")); :set vl ($w->"vid")
-          :set inf (($w->"ssid") . " " . ($w->"sig") . " dBm " . ([:tonum ($w->"rate")] / 1000000) . " Mbit/s seit " . ($w->"up"))
+          :set inf ({%NET035 ssid=($w->"ssid") sig=($w->"sig") rate=([:tonum ($w->"rate")] / 1000000) up=($w->"up")%})
         }
-        :if ([:len $ort] = 0) do={ :set ort "-"; :set inf ("nur ARP/Lease bei " . ($r->"src")) }
+        :if ([:len $ort] = 0) do={ :set ort "-"; :set inf ({%NET026 src=($r->"src")%}) }
         :put ([$cfmPad ($r->"mac") 18] . [$cfmPad $ip 16] . [$cfmPad $nm 21] . [$cfmPad [:pick $ort 0 26] 27] . [$cfmPad $vl 5] . $inf)
       }
     }
   }
-  :if ($say) do={ :put ([:len $res] . " Treffer, " . [:len $dat] . " Geräte abgefragt in " . ([:tonsec ([:timestamp] - $t0)] / 1000000000) . " s") }
+  :if ($say) do={ :put ({%NET027 res=[:len $res] dat=[:len $dat] t0=([:tonsec ([:timestamp] - $t0)] / 1000000000)%}) }
   :return $res
 }

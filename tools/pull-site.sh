@@ -7,27 +7,30 @@
 # Geänderte lokale Dateien bleiben als <datei>~ liegen (upload-seed.sh lädt sie nie hoch), Dateien
 # nur im Overlay werden genannt, nicht gelöscht. --dry-run zeigt nur die Unterschiede.
 set -euo pipefail
-dest=${1:?Ziel user@host fehlt}; shift
+root=$(cd "$(dirname "$0")/.." && pwd); . "$root/tools/i18n.sh"
+[ $# -ge 1 ] || { t TOL001 >&2; exit 1; }
+dest=$1; shift
 port=22; overlay=""; base=cfm; dry=""
 while [ $# -gt 0 ]; do case $1 in
   --port) port=$2; shift 2;; --overlay) overlay=$2; shift 2;; --base) base=$2; shift 2;;
   --dry-run) dry=1; shift;;
-  *) echo "unbekannt: $1"; exit 1;; esac; done
-[ -n "$overlay" ] || { echo "--overlay DIR fehlt (z.B. site)"; exit 1; }
-[ -d "$overlay" ] || { echo "Overlay $overlay fehlt"; exit 1; }
+  *) t TOL002 a="$1"; exit 1;; esac; done
+[ -n "$overlay" ] || { t TPS001; exit 1; }
+[ -d "$overlay" ] || { t TPS002 d="$overlay"; exit 1; }
+t_lang "" "$overlay"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 sf() { sftp -q -b - -P "$port" ${SFTP_OPTS:-} "$dest"; }
 # Liste: RouterOS nennt bei "ls -1" den Pfad samt Verzeichnis; hosts/, lib/, roles/, web/ sind Verzeichnisse
 if ! printf 'ls -1 %s/work\nls -1 %s/work/hosts\n' "$base" "$base" | sf > "$tmp/ls" 2>/dev/null; then
-  echo "FEHLER: keine SFTP-Anmeldung per SSH-Key an $dest (Port $port) - siehe upload-seed.sh" >&2
+  t TOL003 dest="$dest" port="$port" >&2
   exit 1
 fi
 tr -d '\r' < "$tmp/ls" | grep -v '^sftp>' | sed "s|^/*$base/work/||" \
   | grep -vE '^(hosts|lib|roles|web)$' | grep -vE '(^|/)\.' | sort > "$tmp/liste" || true
-[ -s "$tmp/liste" ] || { echo "FEHLER: keine Site-Dateien unter $dest:$base/work/ gefunden" >&2; exit 1; }
+[ -s "$tmp/liste" ] || { t TPS003 dest="$dest" b="$base" >&2; exit 1; }
 mkdir -p "$tmp/work/hosts" "$tmp/meta"
 { sed "s|.*|get $base/work/& $tmp/work/&|" "$tmp/liste"; echo "-get $base/meta/inventory.rsc $tmp/meta/inventory.rsc"; } \
-  | sf >/dev/null 2>&1 || { echo "FEHLER beim Holen der Dateien" >&2; exit 1; }
+  | sf >/dev/null 2>&1 || { t TPS004 >&2; exit 1; }
 neu=""; anders=""; gleich=0; klein=""
 while IFS= read -r f; do
   case $f in meta/*) src="$tmp/$f";; *) src="$tmp/work/$f";; esac
@@ -60,8 +63,8 @@ for d in "$overlay"/*.rsc "$overlay"/authorized_keys.* "$overlay"/hosts/*; do
   grep -qxF "$fl" "$tmp/liste" || nurlokal="$nurlokal $f"
 done
 pre=""; [ -n "$dry" ] && pre="(--dry-run) "
-echo "${pre}$gleich Dateien unverändert"
-if [ -n "$anders" ]; then echo "${pre}geändert auf dem Manager:$anders"; [ -n "$dry" ] || echo "  alte lokale Fassung jeweils als <datei>~"; fi
-if [ -n "$klein" ]; then echo "${pre}Hostfiles klein umbenannt (TODO 103):$klein"; fi
-if [ -n "$neu" ]; then echo "${pre}neu vom Manager:$neu"; fi
-if [ -n "$nurlokal" ]; then echo "nur im Overlay (nicht auf dem Manager):$nurlokal"; fi
+t TPS006 p="$pre" n="$gleich"
+if [ -n "$anders" ]; then t TPS007 p="$pre" l="$anders"; [ -n "$dry" ] || t TPS008; fi
+if [ -n "$klein" ]; then t TPS009 p="$pre" l="$klein"; fi
+if [ -n "$neu" ]; then t TPS010 p="$pre" l="$neu"; fi
+if [ -n "$nurlokal" ]; then t TPS011 l="$nurlokal"; fi

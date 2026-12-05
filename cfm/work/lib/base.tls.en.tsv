@@ -1,0 +1,9 @@
+# Texts of the feature module lib/base.tls.rsc (DG1.7.2, tools/i18n.py): ID<TAB>flags<TAB>text, IDs start with X
+XTL001	-	Certificate ready, but no key (tls.key) - new CSR
+XTL002	-	Certificate not loaded or hash wrong
+XTL003	-	Import: {e}
+XTL004	-	Certificate does not match the key or name - discarded
+XTL005	L	TLS certificate for {cn} taken over (valid until {after})
+XTL006	L	CSR or key empty
+XTL007	L	TLS - new key and CSR for {cn}
+XTL008	L	TLS {cn}: {err}

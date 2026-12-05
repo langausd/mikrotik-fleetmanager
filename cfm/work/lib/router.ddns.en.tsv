@@ -1,0 +1,7 @@
+# Texts of the feature module lib/router.ddns.rsc (DG1.7.2, tools/i18n.py): ID<TAB>flags<TAB>text, IDs start with X
+XDD001	L	DynDNS: no credentials (vault ddns.auth, $cfmSecretPush)
+XDD002	L	DynDNS: own address not determined ({ipUrl}): {e}
+XDD003	L	DynDNS: no IPv4 address from {ipUrl}
+XDD004	L	DynDNS: update {name} failed: {e}
+XDD005	L	DynDNS: provider answers "{ans}" for {name}
+XDD006	L	DynDNS: {name} -> {ip} ({ans})

@@ -74,7 +74,7 @@
   :local site [:tostr ($cfmG->"notify"->"site")]
   :if ([:len $site] = 0) do={ :set site [:tostr ($cfmG->"domain")] }
   :local body [$cfmBody "router.dnsreq"]
-  :local src "# cfm (Rolle router, DN3.2): DNS-Selbstbedienung - Anfragen aus dem Log freischalten, Ablauf aufraeumen. Jeder Apply schreibt es neu\n"
+  :local src {%XDN001%}
   :set src ($src . ":local dur " . ($sh * 3600) . "\n:local deny ({" . $dl . "})\n")
   :set src ($src . ":local nu \"" . [$san [:tostr ($cfmG->"notify"->"url")]] . "\"\n:local site \"" . [$san $site] . "\"\n")
   :set src ($src . $body . "\n\$dnsreq dur=\$dur deny=\$deny nu=\$nu site=\$site\n")
@@ -85,7 +85,7 @@
   $cfmEnsure m="/system/scheduler" k="sys:dnsreq" n=({"name"="cfm-dnsreq"}) p=({"name"="cfm-dnsreq";"interval"="1m";"start-time"="startup";"on-event"="/system/script/run cfm-dnsreq";"policy"="read,write,test"})
   :local pm ""
   :foreach i in=[/ip/dns/static/find where comment~"^dnsui:perm"] do={ :set pm ($pm . " " . [/ip/dns/static/get $i name]) }
-  :if ([:len $pm] > 0) do={ $cfmWarn ("dauerhafte Freischaltungen aus der DNS-Selbstbedienung (dnsui:perm) nach dns.rsc allow uebernehmen:" . $pm) }
+  :if ([:len $pm] > 0) do={ $cfmWarn ({%XDN002 pm=$pm%}) }
 } else={
   # ohne Selbstbedienung: User, Gruppe, Skript und Scheduler räumt die GC weg; befristete Freischaltungen
   # liefen sonst nie ab

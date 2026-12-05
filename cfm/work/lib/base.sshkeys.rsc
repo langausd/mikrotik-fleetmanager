@@ -62,7 +62,7 @@
       }
       :local na 0
       :foreach c,x in=$want do={ :if ([:typeof ($have->$c)] = "nothing") do={ :set na ($na + 1) } }
-      :if (($na + $nr) > 0) do={ $cfmLog ("Admin-SSH-Keys " . $u . ": " . $na . " neu, " . $nr . " entfernt (Abgleich im Probelauf ueber den Kommentar)") }
+      :if (($na + $nr) > 0) do={ $cfmLog ({%XSK001 u=$u na=$na nr=$nr%}) }
     } else={
       # vorhandene Keys nach Fingerprint; doppelte gleich entfernen
       :local have ({})
@@ -71,7 +71,7 @@
         :if ([:typeof ($have->$fp)] = "nothing") do={ :set ($have->$fp) $id } else={
           /user/ssh-keys/remove $id
           :set ($cfmStat->"rem") (($cfmStat->"rem") + 1)
-          $cfmLog ("entfernt: /user/ssh-keys " . $u . " (doppelt)")
+          $cfmLog ({%XSK004 u=$u%})
         }
       }
       :local keep ({})
@@ -86,23 +86,23 @@
             /user/ssh-keys/remove $nid
           } else={
             :set ($cfmStat->"add") (($cfmStat->"add") + 1)
-            $cfmLog ("neu: /user/ssh-keys " . $u . " " . [:tostr [/user/ssh-keys/get $nid info]])
+            $cfmLog ({%APL061 m="/user/ssh-keys" k=($u . " " . [:tostr [/user/ssh-keys/get $nid info]])%})
           }
           :set ($keep->$fp) 1
         } do={
           :set fail ($fail + 1)
-          $cfmWarn ("authorized_keys." . $u . ": Key " . $i . " nicht angelegt: " . $e)
+          $cfmWarn ({%XSK002 u=$u i=$i e=$e%})
         }
       }
       :if ($fail > 0) do={
-        $cfmWarn ("authorized_keys." . $u . ": " . $fail . " Key(s) fehlgeschlagen - vorhandene Keys bleiben stehen")
+        $cfmWarn ({%XSK003 u=$u fail=$fail%})
       } else={
         :foreach fp,id in=$have do={
           :if ([:typeof ($keep->$fp)] = "nothing") do={
             :local inf [:tostr [/user/ssh-keys/get $id info]]
             /user/ssh-keys/remove $id
             :set ($cfmStat->"rem") (($cfmStat->"rem") + 1)
-            $cfmLog ("entfernt: /user/ssh-keys " . $u . " " . $inf)
+            $cfmLog ({%APL064 m="/user/ssh-keys" k=($u . " " . $inf)%})
           }
         }
       }

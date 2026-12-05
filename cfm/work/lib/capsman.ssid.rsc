@@ -19,5 +19,5 @@
   :onerror e in={ /file/set $sf contents=$v } do={ /file/add name=$sf contents=$v }
   :local fs [:parse (":global cfmSsid" . $k . "; :set cfmSsid" . $k . " \"" . $st . "\"")]
   $fs
-  :log info ("cfm: SSID " . $ssid . " " . $st)
+  :log info ({%XSS001 ssid=$ssid st=$st%})
 }

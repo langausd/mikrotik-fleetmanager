@@ -65,9 +65,9 @@
   :global cfmLower
   :global cfmInvLoad; :global cfmInvSave; :global cfmVaultSet; :global cfmMB; :global cfmRings; :global cfmHostName
   :local nn [$cfmHostName $name]
-  :if ([:len $nn] > 0 and $nn != $name) do={ :put ("cfmRegister: " . $name . " -> " . $nn . " (Schreibweise im Inventar)") }
+  :if ([:len $nn] > 0 and $nn != $name) do={ :put ({%ONB042 name=$name nn=$nn%}) }
   :local name $nn
-  :if ([:len $name] = 0 or [:len $serial] = 0 or [:len $ip] = 0) do={ :error "Aufruf: \$cfmRegister name=<n> serial=<Seriennr.> ip=<MGMT-IP> [role=<r>] [ring=<0-2>] [pw=<Aufkleber-Passwort>]" }
+  :if ([:len $name] = 0 or [:len $serial] = 0 or [:len $ip] = 0) do={ :error {%ONB043%} }
   :local inv [$cfmInvLoad]
   :local d ($inv->$name)
   :if ([:typeof $d] != "array") do={ :set d ({"role"="switch";"ring"=2}) }
@@ -81,17 +81,17 @@
   :local v ([$cfmRings]->"latest")
   :global cfmFileEx
   :if (![$cfmFileEx ([$cfmMB] . "/archive/v" . $v . "/hosts/" . [$cfmLower $name] . ".rsc")]) do={
-    :put ("Hinweis: hosts/" . [$cfmLower $name] . ".rsc fehlt in v" . $v . " - anlegen und releasen, sonst fehlt das Port-Profil des Uplinks")
+    :put ({%ONB044 name=[$cfmLower $name] v=$v%})
   }
-  :put ("Registriert: " . $name . " (" . $serial . ", " . ($d->"role") . ", Ring " . ($d->"ring") . ", " . $ip . ")")
+  :put ({%ONB045 name=$name serial=$serial role=($d->"role") ring=($d->"ring") ip=$ip%})
 }
 
 :global cfmPending do={
   :global cfmJson; :global cfmMB
   :local p [$cfmJson ([$cfmMB] . "/meta/pending.dat")]
-  :if ([:len $p] = 0) do={ :put "keine unbekannten Geräte"; :return 0 }
+  :if ([:len $p] = 0) do={ :put {%ONB046%}; :return 0 }
   :foreach s,d in=$p do={ :put ($s . "  " . ($d->"model") . "  RouterOS " . ($d->"ver") . "  an " . ($d->"addr")) }
-  :put "Freigabe: \$cfmApprove serial=<Seriennr.> name=<n> ip=<MGMT-IP> role=<r> ring=<0-2>"
+  :put {%ONB047%}
   :return [:len $p]
 }
 
@@ -102,7 +102,7 @@
   :local p [$cfmJson $f]
   :set ($p->$serial)
   $cfmWrite $f [:serialize to=json $p]
-  :put "freigegeben - die laufende Onboarding-Sitzung macht beim nächsten Tick weiter"
+  :put {%ONB048%}
 }
 
 # Port auf dem Switch in den Onboarding-Modus schalten (on=yes: PVID = Onboarding-VLAN,
@@ -112,15 +112,15 @@
   :global cfmInvLoad; :global cfmExec; :global cfmG; :global cfmLoadData; :global cfmOnbVid
   $cfmLoadData
   :local d ([$cfmInvLoad]->$sw)
-  :if ([:typeof $d] != "array") do={ :error ("unbekannter Switch " . $sw) }
+  :if ([:typeof $d] != "array") do={ :error ({%ONB049 sw=$sw%}) }
   :local c "/system/scheduler/remove [find where name=\"cfm-onboard-revert\"]; :put ok"
   :if ($on = "yes") do={
     :local ov [$cfmOnbVid]
-    :if ([:len $ov] = 0) do={ :error "kein Onboarding-VLAN in vlans.rsc (onboard=yes)" }
+    :if ([:len $ov] = 0) do={ :error {%ONB050%} }
     :local fs ([:totime ($cfmG->"onboard"->"timeout")] + 10m)
     # Reihenfolge: erst Bridge-VLAN-Tabelle (Port aus "tagged" nehmen und in einem Schritt nach
     # "untagged" – ein Trunk ist dort bereits tagged), erst dann die PVID
-    :set c (":local p [/interface/bridge/port/find where interface=\"" . $port . "\"]; :if ([:len \$p] = 0) do={ :error \"Port " . $port . " ist nicht in der Bridge\" }; :local v [/interface/bridge/vlan/find where bridge=bridge and vlan-ids=" . $ov . "]; :if ([:len \$v] = 0) do={ /interface/bridge/vlan/add bridge=bridge vlan-ids=" . $ov . " untagged=" . $port . " comment=\"cfm-sys:onboard\" } else={ :local nt ({}); :foreach x in=[/interface/bridge/vlan/get \$v tagged] do={ :if ([:len \$x] > 0 and \$x != \"" . $port . "\") do={ :set (\$nt->[:len \$nt]) \$x } }; :local nu ({}); :foreach x in=[/interface/bridge/vlan/get \$v untagged] do={ :if ([:len \$x] > 0 and \$x != \"" . $port . "\") do={ :set (\$nu->[:len \$nu]) \$x } }; :set (\$nu->[:len \$nu]) \"" . $port . "\"; /interface/bridge/vlan/set \$v tagged=\$nt untagged=\$nu }; /interface/bridge/port/set \$p pvid=" . $ov . " frame-types=admit-all; /system/scheduler/remove [find where name=\"cfm-onboard-revert\"]; /system/scheduler/add name=cfm-onboard-revert interval=" . $fs . " comment=\"cfm-sys:onboard\" on-event=\":global cfmArg \\\"force\\\"; /system/scheduler/remove [find where name=cfm-onboard-revert]; /system script run cfm-agent\"; :put ok")
+    :set c (":local p [/interface/bridge/port/find where interface=\"" . $port . "\"]; :if ([:len \$p] = 0) do={ :error \"" . {%ONB093 port=$port%} . "\" }; :local v [/interface/bridge/vlan/find where bridge=bridge and vlan-ids=" . $ov . "]; :if ([:len \$v] = 0) do={ /interface/bridge/vlan/add bridge=bridge vlan-ids=" . $ov . " untagged=" . $port . " comment=\"cfm-sys:onboard\" } else={ :local nt ({}); :foreach x in=[/interface/bridge/vlan/get \$v tagged] do={ :if ([:len \$x] > 0 and \$x != \"" . $port . "\") do={ :set (\$nt->[:len \$nt]) \$x } }; :local nu ({}); :foreach x in=[/interface/bridge/vlan/get \$v untagged] do={ :if ([:len \$x] > 0 and \$x != \"" . $port . "\") do={ :set (\$nu->[:len \$nu]) \$x } }; :set (\$nu->[:len \$nu]) \"" . $port . "\"; /interface/bridge/vlan/set \$v tagged=\$nt untagged=\$nu }; /interface/bridge/port/set \$p pvid=" . $ov . " frame-types=admit-all; /system/scheduler/remove [find where name=\"cfm-onboard-revert\"]; /system/scheduler/add name=cfm-onboard-revert interval=" . $fs . " comment=\"cfm-sys:onboard\" on-event=\":global cfmArg \\\"force\\\"; /system/scheduler/remove [find where name=cfm-onboard-revert]; /system script run cfm-agent\"; :put ok")
   }
   :local r [$cfmExec ip=($d->"ip") cmd=$c]
   :return ($r->"output")
@@ -136,21 +136,21 @@
   # ihn selbst ins Onboarding-VLAN und zurück; kein Fail-safe, kein Push an den Switch. sw/port sind
   # dann nur eine Notiz für Status und Log.
   :local man ($manual = "yes")
-  :if (!$man and ([:len $sw] = 0 or [:len $port] = 0)) do={ :error "Aufruf: \$cfmOnboard sw=<Switch> port=<Port> [name=<registriertes Gerät>] | \$cfmOnboard manual=yes [name=..] [sw=.. port=..]" }
+  :if (!$man and ([:len $sw] = 0 or [:len $port] = 0)) do={ :error {%ONB053%} }
   :local f ([$cfmMB] . "/meta/onboard.dat")
   :local ses [$cfmJson $f]
-  :if ([:len [:tostr ($ses->"state")]] > 0) do={ :error ("es läuft bereits eine Sitzung (" . [$cfmOnbWhere $ses] . ", " . ($ses->"state") . "), ggf. \$cfmOnboardAbort") }
-  :if ([:len $name] > 0 and [:typeof ([$cfmInvLoad]->$name)] != "array") do={ :error ("Gerät " . $name . " ist nicht registriert (\$cfmRegister)") }
+  :if ([:len [:tostr ($ses->"state")]] > 0) do={ :error ({%ONB054 ses=[$cfmOnbWhere $ses] state=($ses->"state")%}) }
+  :if ([:len $name] > 0 and [:typeof ([$cfmInvLoad]->$name)] != "array") do={ :error ({%ONB055 name=$name%}) }
   :if ($man) do={
     $cfmLoadData
     :local ov [$cfmOnbVid]
-    :if ([:len $ov] = 0) do={ :error "kein Onboarding-VLAN in vlans.rsc (onboard=yes)" }
-    :local ns ({"sw"=[:tostr $sw];"port"=[:tostr $port];"man"=1;"name"=[:tostr $name];"t0"=[$cfmNow];"state"="wait";"upd"=0;"msg"="warte auf Gerät"})
+    :if ([:len $ov] = 0) do={ :error {%ONB050%} }
+    :local ns ({"sw"=[:tostr $sw];"port"=[:tostr $port];"man"=1;"name"=[:tostr $name];"t0"=[$cfmNow];"state"="wait";"upd"=0;"msg"={%ONB056%}})
     $cfmWrite $f [:serialize to=json $ns]
-    :local wo "Port"
-    :if ([:len $sw] > 0 or [:len $port] > 0) do={ :set wo ("Port " . [:tostr $sw] . "/" . [:tostr $port]) }
-    :log info ("cfm: Onboarding (manuell) gestartet, " . $wo . " schaltet der Admin")
-    :put ("Onboarding ohne verwalteten Switch: " . $wo . " jetzt von Hand ins Onboarding-VLAN " . $ov . " schalten (untagged, PVID " . $ov . "), dann Gerät einstecken bzw. einschalten. Stand: \$cfmOnboardStatus. Am Ende den Port von Hand zurückstellen.")
+    :local wo {%ONB057%}
+    :if ([:len $sw] > 0 or [:len $port] > 0) do={ :set wo ({%ONB058%} . [:tostr $sw] . "/" . [:tostr $port]) }
+    :log info ({%ONB059 wo=$wo%})
+    :put ({%ONB060 wo=$wo ov=$ov ov2=$ov%})
     :return ""
   }
   :local r [$cfmOnbPort sw=$sw port=$port on="yes"]
@@ -158,12 +158,12 @@
     # nichts halb umgeschaltet zurücklassen: Switch per erzwungenem Apply auf sein Profil
     :global cfmPush
     $cfmPush host=$sw force="yes"
-    :error ("Port konnte nicht umgeschaltet werden (Switch wird zurückgesetzt): " . $r)
+    :error ({%ONB061 r=$r%})
   }
-  :local ns ({"sw"=$sw;"port"=$port;"name"=[:tostr $name];"t0"=[$cfmNow];"state"="wait";"upd"=0;"msg"="warte auf Gerät"})
+  :local ns ({"sw"=$sw;"port"=$port;"name"=[:tostr $name];"t0"=[$cfmNow];"state"="wait";"upd"=0;"msg"={%ONB056%}})
   $cfmWrite $f [:serialize to=json $ns]
-  :log info ("cfm: Onboarding-Port " . $sw . "/" . $port . " aktiv")
-  :put ("Onboarding-Port " . $sw . "/" . $port . " ist aktiv. Gerät jetzt einstecken bzw. einschalten - Stand: \$cfmOnboardStatus")
+  :log info ({%ONB094 sw=$sw port=$port%})
+  :put ("Onboarding-Port " . $sw . "/" . $port . {%ONB063%})
 }
 
 # Ort der Sitzung für Status und Log: "sw/port", bei manual=yes "manuell" bzw. "manuell sw/port"
@@ -171,8 +171,8 @@
   :local w ""
   :if ([:len [:tostr ($1->"sw")]] > 0 or [:len [:tostr ($1->"port")]] > 0) do={ :set w ([:tostr ($1->"sw")] . "/" . [:tostr ($1->"port")]) }
   :if ([:tostr ($1->"man")] = "1") do={
-    :if ([:len $w] > 0) do={ :return ("manuell " . $w) }
-    :return "manuell"
+    :if ([:len $w] > 0) do={ :return ({%ONB095 w=$w%}) }
+    :return {%ONB096%}
   }
   :return $w
 }
@@ -180,8 +180,8 @@
 :global cfmOnboardStatus do={
   :global cfmJson; :global cfmMB; :global cfmOnbWhere
   :local s [$cfmJson ([$cfmMB] . "/meta/onboard.dat")]
-  :if ([:len [:tostr ($s->"state")]] = 0) do={ :put "keine Onboarding-Sitzung aktiv"; :return "" }
-  :put ("Sitzung " . [$cfmOnbWhere $s] . "  Status: " . ($s->"state") . "  Gerät: " . [:tostr ($s->"name")] . "  " . [:tostr ($s->"msg")])
+  :if ([:len [:tostr ($s->"state")]] = 0) do={ :put {%ONB064%}; :return "" }
+  :put ({%ONB065 s=[$cfmOnbWhere $s] state=($s->"state") name=[:tostr ($s->"name")] msg=[:tostr ($s->"msg")]%})
   :return ($s->"state")
 }
 
@@ -198,17 +198,17 @@
     $cfmPush host=($s->"sw") force="yes"
   }
   $cfmWrite $f "{}"
-  :log info ("cfm: Onboarding " . [$cfmOnbWhere $s] . " beendet: " . [:tostr $msg])
-  :if ($man) do={ :log warning "cfm: Onboarding (manuell): Port jetzt von Hand zurueck auf sein Profil stellen" }
+  :log info ({%ONB066 s=[$cfmOnbWhere $s] msg=[:tostr $msg]%})
+  :if ($man) do={ :log warning {%ONB067%} }
   :return true
 }
 
 :global cfmOnboardAbort do={
   :global cfmOnboardEnd; :global cfmJson; :global cfmMB
   :local man ([:tostr ([$cfmJson ([$cfmMB] . "/meta/onboard.dat")]->"man")] = "1")
-  $cfmOnboardEnd msg="abgebrochen"
-  :if ($man) do={ :put "Onboarding abgebrochen - den Port jetzt von Hand zurück auf sein Profil stellen" } else={
-    :put "Onboarding abgebrochen, der Port fällt auf sein Profil zurück"
+  $cfmOnboardEnd msg={%ONB097%}
+  :if ($man) do={ :put {%ONB068%} } else={
+    :put {%ONB069%}
   }
 }
 
@@ -259,8 +259,8 @@
   $cfmLoadData
   :local to ([:tonsec [:totime ($cfmG->"onboard"->"timeout")]] / 1000000000)
   :if (($now - [:tonum ($s->"t0")]) > $to) do={
-    :set cfmOnbBusy; $cfmOnboardEnd msg=("Timeout im Status " . $st)
-    :global cfmNotify; $cfmNotify ev="onboard" host=[:tostr ($s->"name")] st="once" msg=("Onboarding abgebrochen: Timeout im Status " . $st)
+    :set cfmOnbBusy; $cfmOnboardEnd msg=({%ONB070 st=$st%})
+    :global cfmNotify; $cfmNotify ev="onboard" host=[:tostr ($s->"name")] st="once" msg=({%ONB071 st=$st%})
     :return "timeout"
   }
   :local ov [$cfmOnbVid]
@@ -274,7 +274,7 @@
 
   # update: nach dem Update-Neustart erneut prüfen
   :if ($st = "update") do={
-    :if (($now - [:tonum ($s->"tu")]) > 150) do={ :set st "wait"; :set ($s->"msg") "Update sollte fertig sein, prüfe erneut" }
+    :if (($now - [:tonum ($s->"tu")]) > 150) do={ :set st "wait"; :set ($s->"msg") {%ONB072%} }
   }
 
   # devmode: nach 2 min erneut proben (TODO 101); über wait, das auch den Fail-safe des Ports erneuert
@@ -286,7 +286,7 @@
   :if ($st = "wait") do={
     :if ([:tostr ($s->"man")] != "1") do={ $cfmOnbPort sw=($s->"sw") port=($s->"port") on="yes" }
     :local probe [$cfmRead ($b . "/archive/v" . $rv . "/lib/onboard-probe.rsc")]
-    :if ([:len $probe] = 0) do={ :set fail ("lib/onboard-probe.rsc fehlt in v" . $rv) } else={
+    :if ([:len $probe] = 0) do={ :set fail ({%ONB073 rv=$rv%}) } else={
       :set probe [$cfmSub [$cfmSub $probe "@GW@" $gw] "@CH@" [:tostr ($cfmG->"rosChannel")]]
       $cfmWrite ($b . "/onb/probe.rsc") $probe
       :local cands ({})
@@ -315,7 +315,7 @@
               :set ($s->"addr") $a
               :set ($s->"pwk") $k
               :set st "probe"
-              :set ($s->"msg") ("Probe an " . $a . " übertragen")
+              :set ($s->"msg") ({%ONB074 a=$a%})
             }
           }
         }
@@ -336,7 +336,7 @@
         :if ([:typeof $e] != "nil") do={ :set ($s->("p-" . [:pick $ln 0 $e])) [:pick $ln ($e + 1) [:len $ln]] }
       }
       :set st "eval"
-    } else={ :set ($s->"msg") "warte auf Probe-Ergebnis" }
+    } else={ :set ($s->"msg") {%ONB075%} }
   }
 
   # eval: Seriennummer gegen die Registrierung, Update-Entscheidung
@@ -345,14 +345,14 @@
     :local nm ""
     :foreach n,d in=$inv do={ :if ([:tostr ($d->"serial")] = $ser) do={ :set nm $n } }
     :if ([:len [:tostr ($s->"name")]] > 0 and $nm != ($s->"name")) do={
-      :set fail ("Seriennummer " . $ser . " passt nicht zu " . ($s->"name"))
+      :set fail ({%ONB076 ser=$ser name=($s->"name")%})
     } else={
       :if ([:len $nm] = 0) do={
         :local pf ($b . "/meta/pending.dat")
         :local pd [$cfmJson $pf]
         :set ($pd->$ser) ({"model"=($s->"p-model");"ver"=($s->"p-ver");"addr"=($s->"addr");"t"=$now})
         $cfmWrite $pf [:serialize to=json $pd]
-        :set ($s->"msg") ("unbekannte Seriennummer " . $ser . ", Freigabe per \$cfmApprove")
+        :set ($s->"msg") ({%ONB077 ser=$ser%})
         :set st "pending"
       } else={
         :set ($s->"dev") $nm
@@ -362,26 +362,26 @@
         :if ([:len $dmx] > 0) do={
           :set st "devmode"
           :set ($s->"tdm") $now
-          :set ($s->"msg") ("device-mode " . ($s->"p-devmode") . " sperrt" . $dmx . " - am Gerät /system/device-mode/update mode=advanced, dann binnen 5 min Mode- oder Reset-Taster kurz drücken oder Strom aus und wieder an; cfm probt alle 2 min erneut")
+          :set ($s->"msg") ({%ONB078 devmode=($s->"p-devmode") dmx=$dmx%})
           :if ([:tostr ($s->"dmn")] != "1") do={
             :set ($s->"dmn") "1"
             :set ($s->"t0") $now
-            :log warning ("cfm: Onboarding " . $nm . ": " . ($s->"msg"))
-            :global cfmNotify; $cfmNotify ev="onboard" host=$nm st="once" msg=("Onboarding wartet: " . ($s->"msg"))
+            :log warning ({%ONB079 nm=$nm msg=($s->"msg")%})
+            :global cfmNotify; $cfmNotify ev="onboard" host=$nm st="once" msg=({%ONB080 msg=($s->"msg")%})
           }
         } else={
-          :if ([:tostr ($s->"dmn")] = "1") do={ :set ($s->"dmn") "2"; :log info ("cfm: Onboarding " . $nm . ": device-mode " . ($s->"p-devmode") . " erlaubt fetch und scheduler, weiter") }
+          :if ([:tostr ($s->"dmn")] = "1") do={ :set ($s->"dmn") "2"; :log info ({%ONB081 nm=$nm devmode=($s->"p-devmode")%}) }
           :local up [:tostr ($s->"p-update")]
           :if ($up ~ "^[0-9]") do={
             :set ($s->"upd") ([:tonum ($s->"upd")] + 1)
-            :if (($s->"upd") > 2) do={ :set fail "Update wiederholt erfolglos" } else={
+            :if (($s->"upd") > 2) do={ :set fail {%ONB082%} } else={
               :set st "update"
               :set ($s->"tu") $now
-              :set ($s->"msg") ("RouterOS-Update auf " . $up . " läuft")
+              :set ($s->"msg") ({%ONB083 up=$up%})
             }
           } else={
             :if (![$cfmVerGe ($s->"p-ver") ($cfmG->"rosMin")]) do={
-              :set fail ("RouterOS " . ($s->"p-ver") . " ist älter als " . ($cfmG->"rosMin") . " und ein Update war nicht möglich (" . $up . ")")
+              :set fail ({%ONB084 ver=($s->"p-ver") rosMin=($cfmG->"rosMin") up=$up%})
             } else={ :set st "push" }
           }
         }
@@ -408,21 +408,21 @@
       :if ($u1) do={ :set u2 [$cfmOnbSftp a=($s->"addr") p=$pw r="cfm-go.auto.rsc" l=($b . "/onb/go.rsc") up="yes"] }
       :if ($u2) do={
         :set ($s->"tp") $now
-        :set ($s->"msg") ("Bootstrap übertragen, " . $nm . " setzt sich zurück")
-      } else={ :set fail "Upload des Bootstraps fehlgeschlagen" }
+        :set ($s->"msg") ({%ONB085 nm=$nm%})
+      } else={ :set fail {%ONB086%} }
     } else={
       :local r [$cfmExec ip=$fip cmd=":put ok"]
       :if (($r->"output") ~ "ok") do={
         :onerror e in={ /file/remove [find where name=($b . "/state/" . [$cfmLower $nm] . "/status.dat")] } do={}
         :local ee ""
         :onerror e in={ $cfmEnroll name=$nm ip=$fip } do={ :set ee $e }
-        :if ([:len $ee] > 0) do={ :set fail ("Enroll: " . $ee) } else={
+        :if ([:len $ee] > 0) do={ :set fail ({%ONB087 ee=$ee%}) } else={
           :set st "enroll"
           :set ($s->"te") $now
-          :set ($s->"msg") "enrolled, warte auf den ersten Apply"
+          :set ($s->"msg") {%ONB088%}
         }
       } else={
-        :if (($now - [:tonum ($s->"tp")]) > 600) do={ :set fail ($nm . " ist nach dem Reset nicht unter " . $fip . " erreichbar") }
+        :if (($now - [:tonum ($s->"tp")]) > 600) do={ :set fail ({%ONB089 nm=$nm fip=$fip%}) }
       }
     }
   }
@@ -434,19 +434,19 @@
     :local want ([$cfmRings]->("r" . [:tostr ($inv->$nm->"ring")]))
     :if (($sd->"res") = "ok" and [:tostr ($sd->"v")] = [:tostr $want]) do={
       :set cfmOnbBusy
-      $cfmOnboardEnd msg=("erfolgreich: " . $nm)
+      $cfmOnboardEnd msg=({%ONB099 nm=$nm%})
       $cfmHook ev="onboard" host=$nm
       :return "done"
     }
-    :if ([:tostr ($sd->"res")] ~ "^failed") do={ :set fail ($nm . ": erster Apply fehlgeschlagen (" . ($sd->"res") . ")") }
-    :if (($now - [:tonum ($s->"te")]) > 900) do={ :set fail ($nm . ": erster Apply nicht bestätigt") }
+    :if ([:tostr ($sd->"res")] ~ "^failed") do={ :set fail ({%ONB090 nm=$nm res=($sd->"res")%}) }
+    :if (($now - [:tonum ($s->"te")]) > 900) do={ :set fail ({%ONB091 nm=$nm%}) }
   }
 
   :set cfmOnbBusy
   :if ([:len $fail] > 0) do={
-    :log warning ("cfm: Onboarding fehlgeschlagen: " . $fail)
-    $cfmOnboardEnd msg=("FEHLER: " . $fail)
-    :global cfmNotify; $cfmNotify ev="onboard" host=[:tostr ($s->"name")] st="once" msg=("Onboarding fehlgeschlagen: " . $fail)
+    :log warning ({%ONB092 fail=$fail%})
+    $cfmOnboardEnd msg=({%ONB098 fail=$fail%})
+    :global cfmNotify; $cfmNotify ev="onboard" host=[:tostr ($s->"name")] st="once" msg=({%ONB092 fail=$fail%})
     :return "fail"
   }
   :set ($s->"state") $st

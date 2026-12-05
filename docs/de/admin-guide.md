@@ -8,6 +8,9 @@ Warum etwas so gebaut ist, steht in [DECISIONS.md](DECISIONS.md), Eigenheiten vo
 [ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md), offene Punkte in [TODO.md](TODO.md), erledigte in
 [DONE.md](DONE.md).
 
+> **Sprache:** cfm gibt es deutsch und englisch, ein Release-Archiv je Sprache; jede Meldung trägt eine ID
+> `cfm-XXXnnn`, in beiden Sprachen gleich (Abschnitt 2.8, Katalog [messages.md](messages.md)).
+
 > **Teststand:** Im CHR-Labor laufen alle Tests mit RouterOS 7.25.1 und 7.25.2 fehlerfrei (Funkteile ausgenommen). Auf
 > Hardware läuft cfm an zwei Standorten mit 14 Geräten und RouterOS 7.25 bzw. 7.25.2, an einem davon routen vier Geräte per VRRP. Was
 > im Einzelnen geprüft ist und was auf Hardware noch offen ist (u.a. Backup-Manager, Onboarding gegen Werks-Configs
@@ -154,6 +157,30 @@ als Datei existieren sie nie. Geräteschlüssel entstehen beim Aufnehmen des Ger
               │                           ▼
         rtr1 · sw1 · ap1 …  (cfm-agent)          cm2 (Backup-Manager, spiegelt cm1)
 ```
+
+### 2.8 Sprache und Meldungen (DG1.7.2)
+
+cfm gibt es deutsch und englisch. An einem Standort gilt eine Sprache: Meldungen im Log, Ausgaben und Hilfe der
+Befehle und die Web-Oberflächen (cfm-Editor, cfm-Monitor, cfm-DNS) erscheinen in der Sprache, mit der der Code
+hochgeladen wurde.
+
+* **Sprache wählen:** das Release-Archiv der Sprache (`cfm-<version>-de.tar.gz`) nehmen oder aus dem Git-Klon
+  `tools/upload-seed.sh --lang de|en`; ohne `--lang` gilt `CFM_LANG`, dann die Datei `lang` im Overlay
+  (`tools/new-site.py --lang` legt sie an). Umstellen: Sprache ändern, `upload-seed.sh` (ohne `--site`),
+  `$cfmRelease`. Die Site-Daten bleiben gleich: Ihre Schlüssel sind englisch, Namen wie die der Zonen frei.
+* **Meldungs-IDs:** Jede Meldung beginnt mit einer ID `cfm-XXXnnn` (Bereich aus drei Buchstaben, Nummer), in beiden
+  Sprachen gleich, z.B. `cfm-APL033 Platz fehlt: 69608 KB frei, 879930 KB nötig`. Werte für Auswertungen folgen
+  direkt mit Doppelpunkt (`cfm-DNS010:allowed:…`). Filter in Graylog, Home Assistant oder Skripten bauen auf der ID
+  auf, nicht auf dem Text: Eine ID behält ihre Bedeutung, ändert die sich, gibt es eine neue. Feature-Module haben
+  IDs mit X (`cfm-XFB001`). Alle Meldungen mit Bedeutung: [messages.md](messages.md). Ohne ID sind Tabellen, Hilfe
+  und Web-Oberflächen.
+* **Code ändern:** Der Code enthält statt Texten Marker (`{%APL033 free=$f req=$r%}`), `upload-seed.sh` setzt die
+  Texte beim Hochladen ein. Eine Datei aus dem Git-Baum deshalb nicht direkt nach `cfm/work/` kopieren:
+  `$cfmRelease` lehnt sie ab („Texte nicht eingesetzt“). Neue Texte trägst du mit `tools/i18n.py` ein
+  ([tools/README.md](../../tools/README.md#i18npy)).
+* **Werkzeuge** auf deinem Rechner antworten in der Sprache aus `--lang`, sonst `CFM_LANG`, sonst `lang` im
+  Overlay, sonst der des Release-Archivs, sonst der Locale; einige sind noch nur deutsch (Liste in den
+  Release-Notes).
 
 ---
 
@@ -332,7 +359,7 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
   6 dB, hAP be³ 8 dB auf 5 GHz) unter dem Limit – `monitor` zeigt also die Leistung am Anschluss, nicht die EIRP
   (Hardware 2026-11-19: hAP ax³ 8 dBm auf 5745 = 14 EIRP, 24 dBm auf 5500 = 30 EIRP). Bei externen Antennen die
   EIRP-Grenze selbst einhalten: `txPower` ≤ Limit − Antennengewinn + Kabeldämpfung (Limit in DE: 20 dBm auf 2,4 GHz, 23 dBm auf 5150–5350, 30 dBm auf 5470–5725, 14 dBm auf
-  5745–5825). Entfernen nimmt `tx-power` aus der Konfiguration wieder heraus (Log „tx-power entfernt“). Ein neuer
+  5745–5825). Entfernen nimmt `tx-power` aus der Konfiguration wieder heraus (Log `cfm-WIF015 … tx-power entfernt`). Ein neuer
   Wert startet das Radio neu (Clients kurz weg).
 * `reselect`: Uhrzeit der nächtlichen Kanal-Neuwahl (in der Vorlage `03:00`; leer = nur beim Start).
 * `dfs` (DW3.10, nur 5 GHz): die **höchste erlaubte Wartezeit vor dem Senden** (CAC) auf DFS-Kanälen – unter
@@ -425,11 +452,11 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
   (CAC). Eine schaltbare SSID (`switch`) sendet im Fallback unabhängig vom Schalter (`$cfmCheck` warnt). Die frühere
   Lösung über `slaves-static` (DW1.8) trug nicht: RouterOS nimmt die virtuellen APs des CAPsMAN im Fallback außer
   Betrieb. cfm schaltet `slaves-static` deshalb ab (einmal, trennt jeden AP kurz) und räumt danach die statischen
-  virtuellen APs ab, die davon übrig sind (Log „statischer virtueller AP … entfernt“; eigene von Hand bleiben, wenn
+  virtuellen APs ab, die davon übrig sind (Log `cfm-WIF043 statischer virtueller AP … entfernt`; eigene von Hand bleiben, wenn
   ihr Kommentar mit `cfm` beginnt, z.B. `cfm-override`). Auf Hardware bestanden
   2026-11-18 (TEST-STATUS); Fallback-Test: Fehlersuche, Abschnitt 15. Isolierte VLANs (DP3.1): `cfm-fallback` trägt in jedem Takt die WLAN-Interfaces isolierter VLANs in
   `cfm-iso` nach – die `fb-…` im Fallback und die Slaves, die der CAP nach dem Wiederverbinden neu anlegt (am
-  DFS-Radio erst nach der CAC), Log „… in cfm-iso nachgetragen (cfm-fallback)“ (DW1.12.2).
+  DFS-Radio erst nach der CAC), Log `cfm-XFB003 … in cfm-iso nachgetragen (cfm-fallback)` (DW1.12.2).
 * `switch="off"|"on"` an einer weiteren SSID: schaltbar per Skript, der Wert ist der Grundzustand
   (DW4.1, siehe 6.8); dazu optional `autoOff` (z.B. `"50h"`): so lange nach dem Einschalten schaltet
   der CAPsMAN sie selbst wieder ab. Schlüssel der SSID nur aus Kleinbuchstaben und Ziffern.
@@ -776,9 +803,9 @@ Geräts – `--bootstrap <datei>` nimmt sie beim selben Aufruf mit, ohne Pfad di
    selbst aus. Die hochgeladenen Dateien, User, Passwörter und SSH-Schlüssel bleiben erhalten
    (`keep-users`), die SSH-Sitzung bricht ab. Nach dem Neustart ist der Manager über seine MGMT-IP
    am Uplink erreichbar; den Rest erledigt der Bootstrap als User cfm, sobald RouterOS
-   hochgefahren ist. Den Fortschritt zeigt `/log print where message~"cfm: "`, am Ende steht
-   `cfm: Primary-Manager bereit`. Scheitert der Bootstrap, steht der Grund dort
-   (`cfm: Bootstrap fehlgeschlagen: …`); nach der Korrektur mit `clean="no"` erneut importieren.
+   hochgefahren ist. Den Fortschritt zeigt `/log print where message~"^cfm-"`, am Ende steht
+   `cfm-BST025 Primary-Manager bereit`. Scheitert der Bootstrap, steht der Grund dort
+   (`cfm-BST023 Bootstrap fehlgeschlagen: …`); nach der Korrektur mit `clean="no"` erneut importieren.
    In `post` kannst du Befehle eintragen, die direkt nach dem Reset laufen, z.B. einen
    zusätzlichen Zugang; ein Fehler darin gibt nur eine Warnung im Log. Auf einem Gerät, das
    schon Manager ist, verweigert der Bootstrap den Reset; `clean="no"` baut auf der vorhandenen
@@ -931,7 +958,7 @@ Neu provisionierte feste Interfaces entstehen eingeschaltet, auch die einer ausg
 **Alle neu provisionieren (DW4.3.1):** Manches sieht die Prüfung nicht, vor allem das Umschalten von MLO
 (`multi-link-mode` der Regeln; `cfm-reprov` meldet dann „keine veralteten CAPs“). Dafür
 `/system/script/run cfm-reprov-alle`: alle CAPs, die gerade am CAPsMAN hängen, nacheinander wie oben, mit
-`capsmanRadios` zuletzt auch die eigenen Radios. Im Log `cfm: reprov-alle: <n> CAPs … neu provisioniert`.
+`capsmanRadios` zuletzt auch die eigenen Radios. Im Log `cfm-XRP005:<n> reprov-alle: … CAPs … neu provisioniert`.
 
 In HA: **Anleitung [home-assistant.md](home-assistant.md)**, ein `command_line`-Schalter mit dem
 Hilfsskript `tools/home-assistant/cfm_ssid.py` (nur Python-Standardbibliothek). Es startet die
@@ -1254,7 +1281,7 @@ Datendateien (`global`, `vlans`, `profiles`, `wifi`, `wireguard`, `leases`, `mla
 | SSH-Key einer Person hinzufügen/entziehen | Zeile in `authorized_keys.<user>` ergänzen bzw. löschen → Release; alle Keys entziehen: Datei leeren, nicht löschen (Kapitel 4) |
 | Firewall-Freigabe zwischen Zonen | `policy` in `global.rsc` → Release |
 | Internet für eine Zone | `policy`: `wan` (geroutet, Upstream kennt das Netz), `*wan` (masquerade) oder `wan@<Adresse>` (feste NAT-Adresse im WAN-Netz) → Release |
-| Zone nur zu bestimmten Internet-Zielen (z.B. IoT-Cloud) | Mitschnitt der Geräte am Router: `$cfmSniff host=<router> lease=<name> dauer=12h` (DU2.3), Datei aus `sniff/` per scp holen, Ziele mit `tools/pcap-ziele.py` ermitteln, Liste in `allow` anlegen, `policy` z.B. `"iot"="allow:tuya"` (mit NAT `*allow:tuya`) → Release. Feiner als je Zone geht es über kleinere Zonen (eigenes VLAN je Gerätegruppe) |
+| Zone nur zu bestimmten Internet-Zielen (z.B. IoT-Cloud) | Mitschnitt der Geräte am Router: `$cfmSniff host=<router> lease=<name> duration=12h` (DU2.3), Datei aus `sniff/` per scp holen, Ziele mit `tools/pcap-ziele.py` ermitteln, Liste in `allow` anlegen, `policy` z.B. `"iot"="allow:tuya"` (mit NAT `*allow:tuya`) → Release. Feiner als je Zone geht es über kleinere Zonen (eigenes VLAN je Gerätegruppe) |
 | Eigene Firewall-Regel | Chain `local-input`/`local-forward` per `hosts/<router>.post.rsc` |
 | Gerät sofort aktualisieren | `$cfmPush host=<name>`; Voll-Apply trotz gleicher Version: `force=yes` |
 | Ring eines Geräts ändern | Inventar editieren (wirkt sofort) |
@@ -1395,7 +1422,7 @@ $cfmLinks export=yes       # zusätzlich netzplan.dot (Graphviz) und netzplan.cs
 * `netzplan.md` enthält ein Mermaid-Diagramm (rendert in Gitea, GitHub, GitLab und vielen
   Editoren) und die Link-Tabelle; neue Links sind dick, fehlende gestrichelt gezeichnet. Die Datei
   wird nur bei Änderungen neu geschrieben und landet mit der Git-Sicherung im Repo.
-* Der Manager prüft alle 15 Minuten selbst und schreibt neue Abweichungen ins Log (`cfm: Netz:`).
+* Der Manager prüft alle 15 Minuten selbst und schreibt neue Abweichungen ins Log (`cfm-NET014 Netz: …`).
 * `$cfmChannels` zeigt die Kanäle der APs (und die des CAPsMAN, wenn er mitfunkt – `capsmanRadios`), live vom
   CAPsMAN abgefragt (`*`; sonst Stand des letzten Agent-Laufs, TODO 91), dazu in der Spalte `dBm` die Sendeleistung
   als `am Anschluss+Antennengewinn=EIRP` (TODO 96, z.B. `8+6=14` auf 5745, `24+6=30` auf 5500), und warnt, wenn zwei
@@ -1716,7 +1743,7 @@ wenn der Zustand wieder in Ordnung ist (`"off"`); offene Meldungen stehen in `me
 | `onboard` | Onboarding gescheitert oder abgelaufen, oder es wartet auf die Freigabe des device-mode am Gerät (`"state":"once"`, kein „wieder ok“; DO1.9) |
 | `primary` | nur vom **Backup-Manager**: Spiegel-Abruf per SFTP beim Primary scheitert seit `notify.stale` (`device` = Primary) |
 | `primary-tick` | nur vom Backup-Manager: Primary erreichbar, aber der neueste gespiegelte Gerätestatus ist älter als `notify.stale` – sein Manager-Tick steht |
-| `dnsreq` | nur von einem **Router** mit DNS-Selbstbedienung (DN3.2, 8.14), direkt und sofort, nicht über den Manager-Tick: ein Client hat eine Domain freigeschaltet (`result` `allowed`), verlängert (`extended`) oder wurde wegen `self.deny` abgewiesen (`denied`); `"state":"once"`, `level` `action`, dazu `domain`, `client`, `result`, `until` (Ablauf, Unixzeit), `key` `dnsreq:<Domain>`. Ohne Wiederholung: Kommt sie nicht an, steht nur im Log des Routers `cfm: DNS-Freischaltung: Meldung nicht zugestellt: …` |
+| `dnsreq` | nur von einem **Router** mit DNS-Selbstbedienung (DN3.2, 8.14), direkt und sofort, nicht über den Manager-Tick: ein Client hat eine Domain freigeschaltet (`result` `allowed`), verlängert (`extended`) oder wurde wegen `self.deny` abgewiesen (`denied`); `"state":"once"`, `level` `action`, dazu `domain`, `client`, `result`, `until` (Ablauf, Unixzeit), `key` `dnsreq:<Domain>`. Ohne Wiederholung: Kommt sie nicht an, steht nur im Log des Routers `cfm-XDQ002 DNS-Freischaltung: Meldung nicht zugestellt: …` |
 | `ros` | neue RouterOS-Version im Kanal `rosChannel` (einmal am Tag bei `upgrade.mikrotik.com` gefragt), wenn ein aufgenommenes Gerät älter ist (`"on"`, offen in `meta/notify.dat` `roso`). `"off"`, sobald kein Gerät mehr älter ist (in jedem Tick geprüft, also kurz nach dem letzten `$cfmUpgrade`), oder `"off"` mit „überholt durch …“, wenn eine neuere Version kommt, bevor alle aktualisiert sind – dann erst danach das `"on"` der neuen. Absichtlich ausgelassene Geräte halten die Meldung offen: beim Empfänger abhaken (TODO 64) |
 
 Zusätzlich trägt jede Meldung `level`, `device` und `message` für einfache Empfänger: `level` ist
@@ -1731,8 +1758,8 @@ einen Weg zu `upgrade.mikrotik.com` (HTTPS). Der Backup-Manager meldet nur `prim
 größer sein als das Agent-Intervall `interval`, sonst gelten Geräte zwischen zwei Läufen als stumm.
 
 Body (UTF-8):
-`{"site":"Haus","host":"ap1","ev":"apply","state":"on","msg":"Apply-Fehler: failed …","text":"Haus: ap1 - Apply-Fehler: failed …","time":"2026-10-08 12:00:00","level":"error","device":"ap1","message":"Haus: ap1 - Apply-Fehler: failed …","key":"apply:ap1"}`.
-`text` ist fertig zum Anzeigen. Kommt eine Meldung nicht an (Log `cfm: Meldung nicht zugestellt`),
+`{"site":"Haus","host":"ap1","ev":"apply","state":"on","msg":"cfm-NTF092 Apply-Fehler: failed …","text":"Haus: ap1 - cfm-NTF092 Apply-Fehler: failed …","time":"2026-10-08 12:00:00","level":"error","device":"ap1","message":"Haus: ap1 - cfm-NTF092 Apply-Fehler: failed …","key":"apply:ap1"}`.
+`text` ist fertig zum Anzeigen. Kommt eine Meldung nicht an (Log `cfm-NTF003 Meldung nicht zugestellt …`),
 bleibt sie offen und der nächste Tick versucht es erneut. Probe: `$cfmNotify test=yes`. Die Adresse des
 Empfängers muss der Manager erreichen (Route, Firewall des Gateways); das MGMT-VLAN braucht dafür kein
 Internet. Einrichtung in Home Assistant: [home-assistant.md](home-assistant.md#7-benachrichtigungen-von-cfm).
@@ -2114,7 +2141,7 @@ Routen zu `nets` über das Interface (Distanz 1) und bei VRRP über die MGMT-VIP
 Tunnel aus (on-master/on-backup wie `wg-admin`), dort greift die VIP-Route; `dst-nat` VIP:Port auf die eigene Adresse
 des Masters; FWD-Eintrag `domain` → `dns`; Endpoint-Namen löst der Router über den ersten Upstream auf (nicht über den
 eigenen DNS, der die Domain der Gegenseite in den Tunnel leitet). Skript `cfm-ddns` (Scheduler) meldet die eigene
-Adresse nur bei Änderung, Log `cfm-ddns: <name> -> <ip>`; Warnungen bei `badauth` o.ä.
+Adresse nur bei Änderung, Log `cfm-XDD006 DynDNS: <name> -> <ip>`; Warnungen bei `badauth` o.ä.
 
 **Prüfen:** `$cfmCheck` (Namen, Netze, Ports, Endpoint, `domain`/`dns`), `/interface/wireguard/peers/print` (Handshake,
 `current-endpoint-address`), `/ip/route/print where dst-address=<Netz>` (aktiv über Tunnel oder VIP), Ping aus dem LAN,
@@ -2125,10 +2152,10 @@ Adresse nur bei Änderung, Log `cfm-ddns: <name> -> <ip>`; Warnungen bei `badaut
 Ein IoT-Gerät soll ins isolierte VLAN, braucht aber seine Cloud. Statt die ganze Zone freizugeben, bekommt das Gerät
 eine eigene Liste an seiner Lease:
 
-1. **Mitschneiden:** `$cfmSniff host=<router> lease=<Name> dauer=2h` (DU2.3; das Gerät dabei einmal neu starten und
+1. **Mitschneiden:** `$cfmSniff host=<router> lease=<Name> duration=2h` (DU2.3; das Gerät dabei einmal neu starten und
    bedienen, App-Anmeldung eingeschlossen). Nach Ablauf liegt die Datei unter `sniff/` auf dem Manager (`scp`). Ohne
    cfm-Router geht auch der Mitschnitt der Fritz!Box (`http://fritz.box/html/capture.html`).
-2. **Auswerten:** `tools/pcap-ziele.py <datei> --mac <MAC> --leases site/leases.rsc --liste <name>` zeigt je Gerät
+2. **Auswerten:** `tools/pcap-ziele.py <datei> --mac <MAC> --leases site/leases.rsc --list <name>` zeigt je Gerät
    DNS-Anfragen, TLS-Servernamen (SNI), HTTP-Hosts und Verbindungen und schlägt eine `allow`-Liste vor. Viele Namen
    unter einer Domain (`a3-eu.lifeaiot.com`, `m3-eu.lifeaiot.com`, …) → als Domain zusammenfassen:
    `"*.lifeaiot.com:tcp/443,8883"`. Feste Adressen oder Netze wie bisher.
@@ -2758,7 +2785,7 @@ aus. Auf GitHub prüft die Action `rsc-check` jeden Push. Das Skript ersetzt wed
 
 `tools/chr-lab/` betreibt RouterOS-CHR-VMs in QEMU/KVM (Stern-Topologie: vm1 ist Manager und
 „Switch“, vm2/vm3 hängen an dessen `ether2`/`ether3`). Schritt für Schritt für den Einstieg
-(Voraussetzungen, Image, Ergebnis lesen, Fehlersuche): [tools/chr-lab/README.md](../../tools/chr-lab/README.md).
+(Voraussetzungen, Image, Ergebnis lesen, Fehlersuche): [tools/chr-lab/README_de.md](../../tools/chr-lab/README_de.md).
 Ergebnisse der Läufe je RouterOS-Version: [TEST-STATUS.md](TEST-STATUS.md#läufe-je-routeros-version).
 
 ```bash
@@ -2850,7 +2877,7 @@ Inventarname.
 | `$cfmNetbox [ver=<N>]` | Soll-Daten als JSON nach `state/netbox.json` und `state/<name>/netbox.json` für den NetBox-Abgleich (8.21); Standard letztes Release, `ver=0` = `work/` |
 | `$cfmFind [text] [host=<n>] [port=<p>] [ap=<ap>] [ssid=<s>] [vlan=<vid>] [signal=<dBm>]` | Gerät suchen: live über alle Geräte, Endpunkt-Port bzw. AP mit Band, SSID und Signal (8.11, DU1.4) |
 | `$cfmChannels` | Kanäle der APs (und des mitfunkenden CAPsMAN) live vom CAPsMAN, Sendeleistung am Anschluss + Antennengewinn = EIRP (Spalte `dBm`), Warnung bei gleichem Kanal an einem Switch |
-| `$cfmSniff host=<router> mac=<MAC,…>\|lease=<Name,…> [dauer=2h] [max=20] [iface=…] [mirror=<Port>]` | Mitschnitt nur dieser Geräte auf einem Gerät mit Rolle `router`/`manager` (DU2.3); nach `dauer` holt der Manager-Tick die Datei nach `sniff/` (abholen per scp, auswerten mit `tools/pcap-ziele.py`); `stop=yes` beendet vorzeitig, ohne Argumente Übersicht. Sieht nur Verkehr über die CPU (geroutet oder eigene Radios); vom Switch-Chip gebrückten Verkehr holt `mirror=<Port>` dazu (Port zur CPU spiegeln, DU2.3.1, auf Hardware ungetestet; Last auf der CPU, am Ende zurückgebaut) |
+| `$cfmSniff host=<router> mac=<MAC,…>\|lease=<Name,…> [duration=2h] [max=20] [iface=…] [mirror=<Port>]` | Mitschnitt nur dieser Geräte auf einem Gerät mit Rolle `router`/`manager` (DU2.3); nach `dauer` holt der Manager-Tick die Datei nach `sniff/` (abholen per scp, auswerten mit `tools/pcap-ziele.py`); `stop=yes` beendet vorzeitig, ohne Argumente Übersicht. Sieht nur Verkehr über die CPU (geroutet oder eigene Radios); vom Switch-Chip gebrückten Verkehr holt `mirror=<Port>` dazu (Port zur CPU spiegeln, DU2.3.1, auf Hardware ungetestet; Last auf der CPU, am Ende zurückgebaut) |
 | `$cfmWifiScan [host=<ap>] [band=2\|5\|6] [duration=10s] [data=yes] [all=yes]` | Kanal-Scan aller APs (und des mitfunkenden CAPsMAN) nacheinander über den CAPsMAN (Clients wechseln kurz), Pin-Vorschlag für 2,4 GHz (Kostenmodell 8.7, mit den anderen Funknetzen aus `others` und einem Kanalvorschlag für neue Zigbee-/Thread-Netze), für 5/6 GHz Kanal und Breite je AP als Plan „breit“ und „robust“ (DW3.9, DW3.9.2: Leistung als EIRP, Start beim laufenden Plan, Vorschlag auch bei freiem Spektrum, APs ohne Radio im Band übersprungen; `all=yes`: alle EU-Kanäle statt des Pools); `host=` ersetzt nur diesen AP in der letzten Messung; Leitfaden 8.19 |
 | `$cfmRegister name= serial= ip= [role=] [ring=] [pw=]` | Gerät für das Onboarding registrieren |
 | `$cfmOnboard sw= port= [name=]` · `$cfmOnboardStatus` · `$cfmOnboardAbort` | automatisches Onboarding |
@@ -2928,13 +2955,13 @@ mit `wireguard.rsc` `sites` das Skript `cfm-wgsite` samt Scheduler (DR4.3), mit 
 
 | Symptom | Ursache | Abhilfe |
 |---|---|---|
-| Gerät meldet „kein Manager erreichbar“ | Route/Gateway im MGMT-Netz, Firewall, Manager-Dienste nur aus MGMT | Ping zum Manager vom Gerät, `managers` prüfen. Der Agent hat da schon 2 min lang wiederholt (8/16/32/64 s, Log „Manifest nicht abrufbar – neuer Versuch“, DM3.2); kurze Aussetzer, etwa während ein Backup-Manager spiegelt, fängt das ab |
+| Gerät meldet „kein Manager erreichbar“ | Route/Gateway im MGMT-Netz, Firewall, Manager-Dienste nur aus MGMT | Ping zum Manager vom Gerät, `managers` prüfen. Der Agent hat da schon 2 min lang wiederholt (8/16/32/64 s, Log `cfm-APL023 Manifest nicht abrufbar - neuer Versuch …`, DM3.2); kurze Aussetzer, etwa während ein Backup-Manager spiegelt, fängt das ab |
 | „Manifest-MAC ungueltig“ | Geräteschlüssel passt nicht mehr (Reset, Restore); direkt nach `$cfmRekey` kurzzeitig normal | `$cfmEnroll name=<n> ip=<ip> rekey=yes` |
 | „Release abgebrochen (Prüfung)“ | inhaltlicher Fehler in `work/` | Meldung lesen und beheben; bewusst: `force=yes` |
 | `cfm-mgr: aus work/lib/ (weicht vom installierten Stand ab): …` | nach einem Framework-Upload: neuer Manager-Code in `work/`, noch nicht releast (DM1.4) | normal; mit dem nächsten Release sind beide gleich. Bleibt die Zeile nach dem Apply auf dem Manager, wurde `work/lib/` danach geändert |
 | `cfm-mgr: Rollback von vN auf diesem Manager - es gilt der installierte Code` bzw. Warnung beim Release | der letzte Apply auf dem Manager selbst scheiterte oder der Watchdog rollte zurück (DM1.4) | Ursache im Log des Managers suchen (`cfm: Apply vN fehlgeschlagen` bzw. `Watchdog`), beheben, releasen – das Flag geht weg, sobald eine neuere Version durchläuft (oder `$cfmPush host=<manager> force=yes`) |
 | cfm-Editor „WLAN-Schild“: „Vault: cfm:psk.<key> fehlt“, Druck gesperrt | Passphrase nicht im Vault dieses Managers | `$cfmSecret key=psk.<key> value=…` (bzw. `ppsk.<key>.<name>`), Schild neu öffnen |
-| Log `cfm: authorized_keys.<user>: Key N nicht angelegt …`, danach „vorhandene Keys bleiben stehen“ | Zeile ist kein Key, den RouterOS annimmt (nur rsa, ed25519, ed25519-sk) | Zeile korrigieren, releasen; bis dahin entfernt cfm für diesen User keine Keys |
+| Log `cfm-XSK002 authorized_keys.<user>: Key N nicht angelegt …`, danach „vorhandene Keys bleiben stehen“ | Zeile ist kein Key, den RouterOS annimmt (nur rsa, ed25519, ed25519-sk) | Zeile korrigieren, releasen; bis dahin entfernt cfm für diesen User keine Keys |
 | Warnung „Paket wifi-qcom-ac“ (Log des AP bzw. `$cfmCheck`) | AP mit altem Treiber übernimmt das VLAN einer SSID nicht vom CAPsMAN (TODO 23) | Gerät nicht als `ap` unter cfm betreiben |
 | Secret-Push: „Identitätsprüfung fehlgeschlagen“ (Log: „Identitaetspruefung …“) | Geräteschlüssel passt nicht, oder ein anderes Gerät antwortet unter der IP | Gerät prüfen; nach einem Reset `$cfmEnroll … rekey=yes` |
 | Graylog: Input „Not running“, auf UDP 514 lauscht nichts (`ss -ulnp`) | Graylog 7 legt Inputs im Einrichtungsmodus an | Inputs → „Setup Input“ durchklicken, „Start Input“ (8.15) |
@@ -2951,7 +2978,7 @@ mit `wireguard.rsc` `sites` das Skript `cfm-wgsite` samt Scheduler (DR4.3), mit 
 | Agent meldet „kein Manager erreichbar - der Agent laeuft als …“ (bzw. nur „kein Manager erreichbar“ und SFTP „authentication failure“) nach Start von Hand | `/system script run cfm-agent` aus einer Admin-Sitzung: der Download nimmt den Schlüssel des aufrufenden Users, nur `cfm` hat ihn | `$cfmPush host=<n>` am Manager (läuft als `cfm`) |
 | Zwei Default-Routen (ECMP), eine ohne cfm-Tag | Bootstrap-Route eines vor dem Fix (TODO 34) aufgenommenen Geräts neben einer Route mit `gw=` aus dem Hostfile | die Route ohne Tag löschen |
 | `$cfmLinks`: Link `einseitig` | die Gegenstelle meldet (noch) keine Nachbarn | nächsten Agent-Lauf abwarten oder `$cfmPush host=<n>` |
-| Log `cfm: Netz: fehlt …` | Kabel gezogen, umgesteckt oder Gerät aus | Verkabelung prüfen; gewollte Änderung: `$cfmLinks accept=yes` |
+| Log `cfm-NET014 Netz: fehlt …` | Kabel gezogen, umgesteckt oder Gerät aus | Verkabelung prüfen; gewollte Änderung: `$cfmLinks accept=yes` |
 | `$cfmFind <text>` meldet `… IN: :return [<text>/find where !dynamic]` | auf dem Manager ist noch der gleichnamige alte Helfer geladen (Gerätebibliothek vor DU1.4, z.B. nach einem Apply der alten Version auf dem Manager) | `/system script run cfm-mgr`, dann erneut; dauerhaft, sobald der Manager selbst die neue Version hat |
 | `$cfmFind`: Gerät „nicht erreichbar“ bzw. „keine Daten“ | Gerät aus, kein Ping im MGMT-Netz oder ssh-exec als `cfm` scheitert | `$cfmStatus`; die übrigen Geräte werden trotzdem ausgewertet, MACs hinter dem stummen Gerät stehen dann „über Uplink“ |
 | `$cfmFind`: Gerät steht unter „nur ARP/Lease“ | keine Bridge hat die MAC gerade gelernt (Gerät still, Eintrag nach einigen Minuten verfallen) | Gerät ansprechen (Ping), erneut suchen |
@@ -2967,11 +2994,11 @@ mit `wireguard.rsc` `sites` das Skript `cfm-wgsite` samt Scheduler (DR4.3), mit 
 | Kein Winbox/SSH mehr vom Admin-PC | Dienste nur aus `mgmtAccess`/`mgmtExtra` | Admin-PC in `mgmtExtra`, releasen |
 | Anmeldung als `admin` geht nicht mehr | gewollt: `adminUser="disable"`, ein eigener Benutzer ist aktiv | mit dem eigenen Benutzer anmelden; Ausnahme per `adminUser="keep"` im Hostfile |
 | Apply: „can not change dynamic“ | eine eigene Suche per `find` ohne `!dynamic` trifft einen dynamischen Eintrag (z.B. vom Switch-Chip angelegte Bridge-VLANs) | `$cfmEnsure`/`$cfmIds` verwenden oder `!dynamic` in die Suche aufnehmen |
-| Log `cfm: WLAN im lokalen Fallback`, in `$cfmStatus` `WLAN lokal` | AP erreicht den CAPsMAN nicht (CAPsMAN aus, MGMT-Verbindung, Zertifikat) – nur die `master`-SSID und SSIDs mit `fallback` laufen weiter | am CAPsMAN `/interface/wifi/capsman/print`, am AP `/interface/wifi/cap/print` (`current-caps-man-identity`) und das Log (`caps`) |
-| SSID mit `fallback` fehlt im Fallback | Skript `cfm-fallback` läuft nicht oder die lokalen virtuellen APs fehlen (DW1.12) | am AP `/system/scheduler/print where name=cfm-fallback`, `/interface/wifi/print where comment~"cfm:wfb"` (im Fallback ohne `X`), Log `kein CAPsMAN seit`. **Fallback-Test:** am AP einen Bridge-Filter auf die MAC des CAPsMAN setzen (DW1.6) oder am CAPsMAN `/interface/wifi/capsman/set enabled=no` (trifft alle APs), nach ~30 s Client an der SSID anmelden, danach zurücknehmen. Diagnose nur mit Einzelfeldern ins Log, nie `[:tostr [/interface/wifi/get …]]` (enthält die Passphrase) |
-| Log `statischer virtueller AP … entfernt - Rest aus slaves-static` | einmaliges Aufräumen nach dem Abschalten von `slaves-static` (DW1.12, TODO 85) | normal; ein von Hand angelegter virtueller AP bleibt nur mit einem Kommentar, der mit `cfm` beginnt |
-| Log `cfm: RouterBOARD-Firmware … geflasht … Neustart zum Aktivieren` | gewollt: neue Firmware wird nach einem RouterOS-Update erst mit einem weiteren Neustart aktiv | nichts zu tun, der Agent startet einmal neu |
-| Log `cfm: RouterBOARD-Firmware … nach dem Neustart nicht aktiv`, in `$cfmStatus` `fw X!` | Flashen hat nicht gewirkt; der Agent startet dafür nur einmal neu | auf dem Gerät `/system/routerboard/print` prüfen, `/system/routerboard/upgrade`, dann `/system/reboot` |
+| Log `cfm-APL001 WLAN im lokalen Fallback`, in `$cfmStatus` `WLAN lokal` | AP erreicht den CAPsMAN nicht (CAPsMAN aus, MGMT-Verbindung, Zertifikat) – nur die `master`-SSID und SSIDs mit `fallback` laufen weiter | am CAPsMAN `/interface/wifi/capsman/print`, am AP `/interface/wifi/cap/print` (`current-caps-man-identity`) und das Log (`caps`) |
+| SSID mit `fallback` fehlt im Fallback | Skript `cfm-fallback` läuft nicht oder die lokalen virtuellen APs fehlen (DW1.12) | am AP `/system/scheduler/print where name=cfm-fallback`, `/interface/wifi/print where comment~"cfm:wfb"` (im Fallback ohne `X`), Log `cfm-XFB002 kein CAPsMAN seit`. **Fallback-Test:** am AP einen Bridge-Filter auf die MAC des CAPsMAN setzen (DW1.6) oder am CAPsMAN `/interface/wifi/capsman/set enabled=no` (trifft alle APs), nach ~30 s Client an der SSID anmelden, danach zurücknehmen. Diagnose nur mit Einzelfeldern ins Log, nie `[:tostr [/interface/wifi/get …]]` (enthält die Passphrase) |
+| Log `cfm-WIF043 statischer virtueller AP … entfernt - Rest aus slaves-static` | einmaliges Aufräumen nach dem Abschalten von `slaves-static` (DW1.12, TODO 85) | normal; ein von Hand angelegter virtueller AP bleibt nur mit einem Kommentar, der mit `cfm` beginnt |
+| Log `cfm-APL044 RouterBOARD-Firmware … geflasht … Neustart zum Aktivieren` | gewollt: neue Firmware wird nach einem RouterOS-Update erst mit einem weiteren Neustart aktiv | nichts zu tun, der Agent startet einmal neu |
+| Log `cfm-APL042 RouterBOARD-Firmware … nach dem Neustart nicht aktiv`, in `$cfmStatus` `fw X!` | Flashen hat nicht gewirkt; der Agent startet dafür nur einmal neu | auf dem Gerät `/system/routerboard/print` prüfen, `/system/routerboard/upgrade`, dann `/system/reboot` |
 | `upload-seed.sh`: „ABBRUCH: … enthält echte Seriennummern“ | `--seed-inventory` auf einen Manager mit aufgenommenen Geräten | ohne `--seed-inventory` hochladen; nur mit `--force`, wenn das Inventar wirklich ersetzt werden soll |
 | `$cfmStatus` `BPDU!` und „Warnung: <gerät>: <port> von BPDU-Guard gesperrt“, Meldung `bpdu`; Bridge-Port inaktiv, Log „BPDU guard changed port role to disabled“ | Edge-Port (`access`) bekommt BPDUs, z.B. von der Bridge eines Virtualisierungshosts oder einem Switch | Profil `vport:<vid>` (bzw. `trunk` für einen Switch) verwenden, Port einmal `disabled=yes` und wieder `no` setzen. Der Agent meldet die Sperre bei jedem Lauf (`bpdu` im Status, TODO 100), bis der Port wieder frei ist |
 | `$cfmPush`: „kein Push (nicht aufgenommen): …“, `$cfmStatus`: `nicht aufgenommen` | Inventar-Eintrag ohne Geräteschlüssel (Platzhalter oder per `$cfmRegister` vorgemerkt) | gewollt; Gerät aufnehmen (Kapitel 7) oder Eintrag aus `meta/inventory.rsc` löschen |
@@ -2988,11 +3015,11 @@ mit `wireguard.rsc` `sites` das Skript `cfm-wgsite` samt Scheduler (DR4.3), mit 
 | Onboarding: „Seriennummer passt nicht“ | anderes Gerät am Port | Registrierung oder Gerät prüfen |
 | Onboarding in `devmode`, oder `$cfmEnroll`: „Agent-Installation fehlgeschlagen: not allowed by device-mode“ | Gerät im device-mode `home` (Standard vieler neuer Geräte), `fetch` und Scheduler gesperrt | am Gerät `/system/device-mode/update mode=advanced`, binnen 5 min Mode-/Reset-Taster kurz drücken oder Strom aus und an; das Onboarding macht dann selbst weiter, sonst `$cfmEnroll` wiederholen (7.1) |
 | Onboarding: „RouterOS … älter als …“ | kein Update möglich (Internet über den Router?) | Router-Rolle/`policy` `onboard`, notfalls von Hand updaten |
-| Log `cfm: Apply wartete N s auf einen Manager-Befehl` (Manager) | gewollt: ein Manager-Befehl (`$cfmCheck`, `$cfmShow` …) importierte gerade Daten, der Apply wartet darauf (`cfmMgrData`, höchstens 120 s) | nichts zu tun; bei „120 s gewartet“ den Befehl prüfen, der so lange lief |
+| Log `cfm-APL009 Apply wartete N s auf einen Manager-Befehl` (Manager) | gewollt: ein Manager-Befehl (`$cfmCheck`, `$cfmShow` …) importierte gerade Daten, der Apply wartet darauf (`cfmMgrData`, höchstens 120 s) | nichts zu tun; bei „120 s gewartet“ den Befehl prüfen, der so lange lief |
 | Apply: „MLAG (mlag.rsc) braucht RouterOS 7.22 oder neuer“ | Knoten eines MLAG-Paars mit älterem RouterOS | Knoten aktualisieren, bis dahin das Paar aus `mlag.rsc` nehmen |
-| Log `Port … ist Slave von …: Profil … gilt nicht` | Port steht unter `ports`, gehört aber zu einem Bond | Eintrag aus `ports` nehmen, das Profil gilt am Bond |
+| Log `cfm-SYS007 Port … ist Slave von …: Profil … gilt nicht` | Port steht unter `ports`, gehört aber zu einem Bond | Eintrag aus `ports` nehmen, das Profil gilt am Bond |
 | Isolierte Clients erreichen das Gateway nicht | Manifest ohne Router-MAC (Log am Gerät „keine Router-MACs im Manifest“, am Manager „keine MAC von Router … im Status“), etwa nach einem Router-Tausch | `$cfmCollect`, dann Release (die MAC kommt aus dem Status des Routers) |
-| Log `isolateAllow <name> (VLAN …): keine MAC in leases.rsc` | Ausnahme ohne Lease mit MAC | Lease in `leases.rsc` anlegen oder die MAC direkt angeben |
+| Log `cfm-XIS001 isolateAllow <name> (VLAN …): keine MAC in leases.rsc` | Ausnahme ohne Lease mit MAC | Lease in `leases.rsc` anlegen oder die MAC direkt angeben |
 | IoT-Gerät nach dem Umzug in ein neues WLAN alle ~5 min „connection lost“, Sekunden später wieder da | beobachtet bei ESP-Firmware (ESPurna, Tasmota) mit dem alten WLAN als zweitem Netz: das Gerät sucht regelmäßig das bessere bzw. fällt ins alte zurück | altes WLAN im Gerät löschen, sobald es unter der neuen Adresse antwortet |
 | Gerät hat neue WLAN-Daten gespeichert, bleibt aber im alten Netz | manche Funkmodule (z.B. HF-LPB100 in milight-Bridges) übernehmen sie erst nach einem Neustart | Gerät neu starten (Strom oder `AT+Z` über UDP 48899) |
 

@@ -11,6 +11,7 @@ cfm-lease) und prüft: Hinweis nach höchstens 30 s, „Unterschiede“ zeigt di
 import http.server
 import json
 import pathlib
+import sys
 import shutil
 import socket
 import subprocess
@@ -19,6 +20,9 @@ import threading
 import time
 import unittest
 import urllib.parse
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import i18n  # noqa: E402
 
 HIER = pathlib.Path(__file__).resolve().parent
 JSDATEI = HIER.parent.parent / "cfm" / "work" / "web" / "cfm-editor.js"
@@ -62,7 +66,7 @@ class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         u = urllib.parse.urlparse(self.path); qs = urllib.parse.parse_qs(u.query)
         if u.path == "/": return self.send(PAGE, "text/html; charset=utf-8")
-        if u.path == "/e.js": return self.send(JSDATEI.read_text(encoding="utf-8"), "application/javascript; charset=utf-8")
+        if u.path == "/e.js": return self.send(i18n.expand_lang(JSDATEI.read_text(encoding="utf-8"), "de"), "application/javascript; charset=utf-8")
         if u.path == "/rest/system/identity": return self.send({"name": "mock"})
         if u.path == "/rest/system/script/job": return self.send([])
         if u.path == "/rest/file":

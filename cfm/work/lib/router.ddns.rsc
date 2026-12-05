@@ -22,14 +22,14 @@
   :local cred ""
   :if ($go) do={
     :onerror e in={ :set cred [/ppp/secret/get [find where name="cfm:ddns"] password] } do={}
-    :if ([:len $cred] = 0) do={ :log warning "cfm-ddns: kein Zugang (Vault ddns.auth, \$cfmSecretPush)"; :set go false }
+    :if ([:len $cred] = 0) do={ :log warning {%XDD001%}; :set go false }
   }
   :local ip ""
   :if ($go) do={
     :local raw ""
-    :onerror e in={ :set raw [:tostr ([/tool/fetch url=$ipUrl output=user as-value]->"data")] } do={ :log warning ("cfm-ddns: eigene Adresse nicht ermittelt (" . $ipUrl . "): " . $e) }
+    :onerror e in={ :set raw [:tostr ([/tool/fetch url=$ipUrl output=user as-value]->"data")] } do={ :log warning ({%XDD002 ipUrl=$ipUrl e=$e%}) }
     :if ([:len $raw] > 0) do={ :for i from=0 to=([:len $raw] - 1) do={ :local ch [:pick $raw $i]; :if ($ch ~ "[0-9.]") do={ :set ip ($ip . $ch) } } }
-    :if ([:typeof [:toip $ip]] != "ip") do={ :if ([:len $raw] > 0) do={ :log warning ("cfm-ddns: keine IPv4-Adresse von " . $ipUrl) }; :set go false }
+    :if ([:typeof [:toip $ip]] != "ip") do={ :if ([:len $raw] > 0) do={ :log warning ({%XDD003 ipUrl=$ipUrl%}) }; :set go false }
   }
   :local ok false
   :if ($go) do={
@@ -46,12 +46,12 @@
       :if ([:typeof [:find $url "?"]] != "nil") do={ :set sep "&" }
       :local full ($url . $sep . "hostname=" . $name . "&myip=" . $ip)
       :local ans ""
-      :onerror e in={ :set ans [:tostr ([/tool/fetch url=$full user=$u password=$p output=user as-value http-header-field="User-Agent: cfm-ddns/1"]->"data")] } do={ :log warning ("cfm-ddns: Update " . $name . " fehlgeschlagen: " . $e); :set ans "" }
+      :onerror e in={ :set ans [:tostr ([/tool/fetch url=$full user=$u password=$p output=user as-value http-header-field="User-Agent: cfm-ddns/1"]->"data")] } do={ :log warning ({%XDD004 name=$name e=$e%}); :set ans "" }
       :set ans [:pick $ans 0 40]
       :if ($ans ~ "^(good|nochg)") do={
         :set cfmDdnsT $now; :set cfmDdnsIp $ip; :set ok true
-        :if ($cur != $ip) do={ :log info ("cfm-ddns: " . $name . " -> " . $ip . " (" . $ans . ")") }
-      } else={ :if ([:len $ans] > 0) do={ :log warning ("cfm-ddns: Anbieter antwortet \"" . $ans . "\" fuer " . $name) } }
+        :if ($cur != $ip) do={ :log info ({%XDD006 name=$name ip=$ip ans=$ans%}) }
+      } else={ :if ([:len $ans] > 0) do={ :log warning ({%XDD005 ans=$ans name=$name%}) } }
     }
   }
   :return $ok

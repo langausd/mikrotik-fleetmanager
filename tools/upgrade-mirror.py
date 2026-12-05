@@ -33,6 +33,11 @@ import threading
 import time
 import urllib.request
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i18n  # noqa: E402
+LANG = i18n.tool_lang()
+T = i18n.translator(LANG)
+
 UPSTREAM = "https://upgrade.mikrotik.com/routeros/"
 NPK_MAGIC = b"\x1e\xf1\xd0\xba"
 VER_RE = r"\d+\.\d+(?:\.\d+)?(?:(?:alpha|beta|rc)\d+)?"
@@ -92,11 +97,11 @@ class Mirror:
         if rel.endswith(".npk"):
             with open(tmp, "rb") as f:
                 if f.read(4) != NPK_MAGIC:
-                    print(f"  {rel}: keine NPK-Kennung, verworfen", file=sys.stderr)
+                    print(T("TUM002", r=rel), file=sys.stderr)
                     os.remove(tmp)
                     return None
         os.replace(tmp, path)
-        print(f"  geladen: {rel} ({os.path.getsize(path)} Bytes)", file=sys.stderr)
+        print(T("TUM003", r=rel, n=os.path.getsize(path)), file=sys.stderr)
         return path
 
 
@@ -149,27 +154,28 @@ def make_handler(m):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("version", help="Zielversion, z.B. 7.24.5 oder 7.25beta5")
+    ap = argparse.ArgumentParser(description=__doc__ if LANG == "de" else T("TUM001"),
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("version", help=T("TUM004"))
     ap.add_argument("--port", type=int, default=80)
     ap.add_argument("--bind", default="0.0.0.0")
     ap.add_argument("--dir", default=os.path.expanduser("~/.cache/cfm-upgrade-mirror"),
-                    help="Zwischenspeicher (Standard ~/.cache/cfm-upgrade-mirror)")
-    ap.add_argument("--offline", action="store_true", help="nichts von MikroTik laden, nur den Zwischenspeicher")
+                    help=T("TUM005"))
+    ap.add_argument("--offline", action="store_true", help=T("TUM006"))
     ap.add_argument("--prefetch", nargs="*", default=[], metavar="ARCH:PAKET,…",
-                    help="vorab laden, z.B. arm64:routeros,wifi-qcom x86:routeros")
+                    help=T("TUM007"))
     ap.add_argument("--export", metavar="DOCROOT",
-                    help="statt zu lauschen: Spiegel nach DOCROOT/routeros/ schreiben (vorhandener Webserver auf Port 80)")
+                    help=T("TUM008"))
     a = ap.parse_args(argv)
     if not re.fullmatch(VER_RE, a.version):
-        ap.error(f"Version {a.version!r} nicht erkannt")
+        ap.error(T("TUM009", v=repr(a.version)))
     m = Mirror(a.version, a.dir, a.offline)
     m.fetch(f"{a.version}/CHANGELOG")
     for spec in a.prefetch:
         arch, _, pkgs = spec.partition(":")
         for p in filter(None, pkgs.split(",")):
             if not m.fetch(f"{a.version}/{pkg_name(p, a.version, arch)}"):
-                print(f"Vorab laden fehlgeschlagen: {p} ({arch})", file=sys.stderr)
+                print(T("TUM010", p=p, a=arch), file=sys.stderr)
                 return 1
     if a.export:
         dst = os.path.join(a.export, "routeros")
@@ -187,12 +193,10 @@ def main(argv=None):
                 os.chmod(os.path.join(root, x), 0o755)
             for x in files:
                 os.chmod(os.path.join(root, x), 0o644)
-        print(f"Spiegel für RouterOS {a.version} nach {dst} geschrieben ({n} Dateien + "
-              f"NEWESTa7.{channel(a.version)}) - nach dem Update wieder löschen", file=sys.stderr)
+        print(T("TUM011", v=a.version, d=dst, n=n, c=channel(a.version)), file=sys.stderr)
         return 0
     srv = http.server.ThreadingHTTPServer((a.bind, a.port), make_handler(m))
-    print(f"Spiegel für RouterOS {a.version} (Kanal {channel(a.version)}) auf {a.bind}:{a.port}, "
-          f"Zwischenspeicher {a.dir} - Ende mit Strg+C", file=sys.stderr)
+    print(T("TUM012", v=a.version, c=channel(a.version), b=a.bind, p=a.port, d=a.dir), file=sys.stderr)
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

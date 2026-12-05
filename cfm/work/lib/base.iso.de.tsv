@@ -1,0 +1,3 @@
+# Texte des Feature-Moduls lib/base.iso.rsc (DG1.7.2, tools/i18n.py): ID<TAB>Flags<TAB>Text, IDs mit X
+XIS001	L	isolateAllow {a} (VLAN {vid}): keine MAC in leases.rsc
+XIS002	L	isolierte VLANs: keine Router-MACs im Manifest - Clients erreichen das Gateway nur, wenn der Filter IP-Adressen sieht

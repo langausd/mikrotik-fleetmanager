@@ -35,7 +35,7 @@ $cfmEnsure m="/interface/wireguard" k="wg:admin" n=({"name"=$wgIf}) p=({"name"=$
   :onerror e in={ :set cur [:tostr [/interface/wireguard/get [find where name=$wgIf] public-key]] } do={}
   :if ($cur != $wpub) do={
     :if ($cfmDry != true) do={ :onerror e in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={} }
-    $cfmLog "WireGuard: Schluessel weicht vom gemeinsamen der Router ab - Secret-Push angefordert (DR4.2)"
+    $cfmLog {%XWG001%}
   }
 }
 # Backups: Antworten ins WG-Netz über die MGMT-VIP zum Master, der den Tunnel hält

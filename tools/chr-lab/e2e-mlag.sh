@@ -16,6 +16,12 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 ROOT=$(cd ../.. && pwd)
+# Sprache der Ausgaben (DG1.7.2): CFM_LANG, sonst lang im Overlay. tx = Text einer ID, txr/txe = grep-Muster
+# (BRE/ERE) aus ID und Werten, fehlende Werte als ".*"
+LANGX=${CFM_LANG:-$(cat seed-mlag/lang)}
+tx() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" "$@"; }
+txr() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" --re "$@"; }
+txe() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" --ere "$@"; }
 export LAB=${LAB:-${XDG_CACHE_HOME:-$HOME/.cache}/cfm-chr-lab}
 export LABPORT=${LABPORT:-2200} LABSOCK=${LABSOCK:-12000}
 export LABNIC=e1000 LABLINKS="1-2 2-3 2-3 2-4 3-4 2-5 2-5 3-5"
@@ -57,12 +63,12 @@ SFTP_OPTS="-i $LAB/lab_key ${O[*]}" SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUI
   "$ROOT/tools/upload-seed.sh" admin@127.0.0.1 --port $((LABPORT+10)) --overlay "$PWD/seed-mlag" --seed-inventory --all-features >/dev/null && ok "Seed hochgeladen" || bad "Seed hochladen fehlgeschlagen"
 sed -e 's/^:local uplink "ether1"/:local uplink "ether2"/' \
     -e 's|^:local post ""|:local post ":if ([:len [/ip/dhcp-client/find where interface=ether1]] = 0) do={ /ip/dhcp-client/add interface=ether1 disabled=no add-default-route=no }"|' \
-    "$ROOT/bootstrap/bootstrap-manager.rsc" > "$LAB/bm-mlag.rsc"
+    <(python3 "$ROOT/tools/i18n.py" expand --lang "$LANGX" "$ROOT/bootstrap/bootstrap-manager.rsc") > "$LAB/bm-mlag.rsc"
 echo "put $LAB/bm-mlag.rsc bootstrap-manager.rsc" | put 1
 timeout 90 ./lab.sh ssh 1 '/import bootstrap-manager.rsc verbose=no' >/dev/null 2>&1
 sleep 15; waitssh 1
-for _ in $(seq 1 60); do r 1 ':put [:len [/log/find where message="cfm: Primary-Manager bereit"]]' | tail -1 | grep -qx 1 && break; sleep 5; done
-r 1 ':put [:len [/log/find where message="cfm: Primary-Manager bereit"]]' | tail -1 | grep -qx 1 && ok "Manager-Bootstrap" || bad "Manager-Bootstrap"
+for _ in $(seq 1 60); do r 1 ':put [:len [/log/find where message~"^cfm-BST025 "]]' | tail -1 | grep -qx 1 && break; sleep 5; done
+r 1 ':put [:len [/log/find where message~"^cfm-BST025 "]]' | tail -1 | grep -qx 1 && ok "Manager-Bootstrap" || bad "Manager-Bootstrap"
 agentwait 1 1 cm1 && ok "cm1 hat v1 angewendet" || bad "cm1 Apply v1"
 
 step "3. sw1, sw2, srv1: Bootstrap + Enroll (Ring 0, noch ohne Bonds)"
@@ -73,7 +79,7 @@ for i in 2 3 4; do
   ip=192.168.10.$((19+i))
   sed -e 's|^:local ip ".*"|:local ip "'"$ip"'/24"|' -e 's/^:local uplink "ether1"/:local uplink "ether2"/' "$LAB/bs-mlag.rsc" > "$LAB/bs-$n.rsc"
   echo "put $LAB/bs-$n.rsc cfm-bootstrap.rsc" | put $i
-  r $i '/import cfm-bootstrap.rsc verbose=no' | grep -q "Bootstrap fertig" && ok "Bootstrap $n" || bad "Bootstrap $n"
+  r $i '/import cfm-bootstrap.rsc verbose=no' | grep -q "$(txr ONB001)" && ok "Bootstrap $n" || bad "Bootstrap $n"
   mgr "\$cfmEnroll name=$n ip=$ip role=switch ring=0" | grep -q "Enrolled" && ok "Enroll $n" || bad "Enroll $n"
   agentwait $i 1 $n && ok "$n hat v1 angewendet" || bad "$n Apply v1"
 done
@@ -88,15 +94,15 @@ mgr ':local f [/file/find name="cfm/work/hosts/sw2.rsc"]; :local c [/file/get $f
 mgr ':local f [/file/find name="cfm/work/hosts/srv1.rsc"]; :local c [/file/get $f contents]; :local p [:find $c "\"slaves\""]; /file/set $f contents=([:pick $c 0 $p] . "\"mode\"=\"balance-rr\";" . [:pick $c $p [:len $c]])' >/dev/null
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"sw2"->"ring") 1; $cfmInvSave $i' >/dev/null
 out=$(ck)
-echo "$out" | grep -q 'ERR mlag.rsc: core: sw2: Port ether4 (srv1) steht auch im Hostfile' && ok "Prüfung: Port in mlag.rsc und Hostfile" || bad "Port doppelt nicht erkannt: $(echo "$out" | grep ERR | head -3)"
-echo "$out" | grep -q 'ERR hosts/srv1.rsc: bonds bond1: mode balance-rr' && ok "Prüfung: unbekannter Bond-Modus" || bad "Bond-Modus nicht erkannt"
-echo "$out" | grep -q 'ERR mlag.rsc: core: .*denselben Ring' && ok "Prüfung: MLAG-Knoten in verschiedenen Ringen" || bad "Ring-Unterschied nicht erkannt"
+echo "$out" | grep -q 'ERR cfm-CHK179.*mlag.rsc: core: sw2:.*ether4.*srv1' && ok "Prüfung: Port in mlag.rsc und Hostfile" || bad "Port doppelt nicht erkannt: $(echo "$out" | grep ERR | head -3)"
+echo "$out" | grep -q "ERR $(txr CHK171 bw='hosts/srv1.rsc: bonds bond1: ' md=balance-rr)" && ok "Prüfung: unbekannter Bond-Modus" || bad "Bond-Modus nicht erkannt"
+echo "$out" | grep -q "ERR $(txr CHK186 mw='mlag.rsc: core: ')" && ok "Prüfung: MLAG-Knoten in verschiedenen Ringen" || bad "Ring-Unterschied nicht erkannt"
 for f in hosts/sw2.rsc hosts/srv1.rsc; do echo "put $PWD/seed-mlag-phase/$f cfm/work/$f" | put 1; done
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"sw2"->"ring") 0; $cfmInvSave $i' >/dev/null
 out=$(ck); echo "$out" | grep -q '^ERR' && bad "nach dem Zurücksetzen noch Fehler: $(echo "$out" | grep '^ERR' | head -2)" || ok "zurückgesetzt: keine Fehler"
-a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -q 'peer-core *MLAG-Peer zu sw2 (primary), Slaves ether3,ether4' && echo "$a" | grep -q 'srv1 *MLAG-Bond, mlag-id 10' && ok "\$cfmShow sw1: Peer-Bond und MLAG-Bond" || bad "\$cfmShow sw1: $(echo "$a" | grep -A3 Bonds | tr '\n' '|')"
+a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -q "$(txr SHW005 peer='.*peer-core *' partner='sw2' pri='primary' peerSlaves='ether3,ether4.*')" && echo "$a" | grep -q 'srv1 *MLAG-Bond, mlag-id 10' && ok "\$cfmShow sw1: Peer-Bond und MLAG-Bond" || bad "\$cfmShow sw1: $(echo "$a" | grep -A3 Bonds | tr '\n' '|')"
 # mlag.rsc ist eine gemeinsame Datendatei: alle Geräte betroffen, Zeilen sichtbar (nicht nur die Hostfiles)
-a=$(mgr '$cfmDiff'); echo "$a" | grep -qE '(geändert|neu): mlag.rsc' && echo "$a" | grep -q 'betroffen: alle Geräte' && echo "$a" | grep -q '^mlag.rsc:' && ok "\$cfmDiff: mlag.rsc betrifft alle Geräte, Zeilen sichtbar" || bad "\$cfmDiff mlag.rsc: $(echo "$a" | head -8 | tr '\n' '|')"
+a=$(mgr '$cfmDiff'); echo "$a" | grep -qE "$(txe 'SHW036|SHW069'): mlag.rsc" && echo "$a" | grep -q "$(txr SHW038)" && echo "$a" | grep -q '^mlag.rsc:' && ok "\$cfmDiff: mlag.rsc betrifft alle Geräte, Zeilen sichtbar" || bad "\$cfmDiff mlag.rsc: $(echo "$a" | head -8 | tr '\n' '|')"
 
 step "5. Umbau auf MLAG: Release an alle (sw1, sw2, srv1 gleichzeitig)"
 rv=$(mgr '$cfmRelease msg=" MLAG" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
@@ -179,7 +185,7 @@ r 5 '/ip/arp/remove [find]' >/dev/null
 [ "$(cping c 192.168.30.72)" -ge 3 ] && ok "Ausnahme: c -> b" || bad "Ausnahme c -> b geht nicht"
 pushwait sw1 2
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "sw1: zweiter Apply mit Isolation ohne Änderungen" || bad "sw1 idempotent mit Isolation: $(stat sw1 stats)"
-a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -qE '^ *30 .*isoliert' && ok "\$cfmShow: VLAN 30 isoliert" || bad "\$cfmShow ohne Hinweis auf Isolation"
+a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -qE "^ *30 $(txe SHW010)" && ok "\$cfmShow: VLAN 30 isoliert" || bad "\$cfmShow ohne Hinweis auf Isolation"
 
 step "11. Isolation wieder aus"
 echo "put $PWD/seed-mlag/vlans.rsc cfm/work/vlans.rsc" | put 1

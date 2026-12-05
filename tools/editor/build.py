@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Baut aus cfm-editor.js, cfm-monitor.js und cfm-dns.js die Fassungen für die Geräte und die Seite install.html.
 
-Aufruf: tools/editor/build.py   -> cfm/work/web/*.js und tools/editor/install.html
+Aufruf: tools/editor/build.py   -> cfm/work/web/*.js (mit Text-Markern, DG1.7.2) und tools/editor/install.html (deutsch)
+        tools/editor/build.py --lang en --html <datei>   install.html in einer anderen Sprache (Release-Skript)
         tools/editor/build.py --check   nichts schreiben, Exit-Code 1, wenn eine gebaute Datei nicht zur Quelle passt
         (von Hand geänderte cfm/work/web/*.js; auch im Pre-Commit-Hook)
 Das Lade-Lesezeichen „cfm“ (cfm-loader.js, DT3.2) wird einmal in die Lesezeichen-Leiste gezogen und startet
@@ -18,46 +19,17 @@ import re
 import sys
 import urllib.parse
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import i18n  # noqa: E402
+
 HIER = pathlib.Path(__file__).resolve().parent
 WEB = HIER.parent.parent / "cfm" / "work" / "web"
 
-# (Datei, Titel, Anleitung, vollständiges Lesezeichen als Rückfall)
+# (Datei, Titel, Anleitung als ID in cfm/i18n/<lang>.tsv, vollständiges Lesezeichen als Rückfall)
 TEILE = [
-    ("cfm-editor.js", "cfm-Editor", """
-<p>Site-Daten des Managers im Browser bearbeiten, prüfen, Probelauf, Release (DT3.1).</p>
-<ol>
-<li>WebFig des Managers öffnen und anmelden (z.B. <code>http://192.168.10.2/webfig/</code>).</li>
-<li>Lesezeichen „cfm“ anklicken, „cfm-Editor“ wählen, mit einem RouterOS-User der Gruppe full anmelden (REST-API).
-Der Browser merkt sich die Anmeldung bis zum Schließen, auch für cfm-Monitor.</li>
-<li>Site-Datei links wählen, ändern, Strg+S. Dann „Prüfen“, „Diff zum Release“, „Probelauf“,
-„Release (Ring 0)“, „Promote“ (nächster Ring bzw. Ring 1/2) und „Status“; „WLAN-Schild“ druckt ein A4-Schild.
-„Kanäle“ zeigt Kanal und Sendeleistung je AP, „WLAN-Scan“ misst je Band und übernimmt einen Vorschlag in wifi.rsc
-(nur in den Editor – speichern, prüfen und releasen wie sonst).</li>
-</ol>""", False),
-    ("cfm-monitor.js", "cfm-Monitor", """
-<p>Zwei Reiter (DU2.2, DU1.4; früher „cfm-WLAN“): <b>WLAN</b> zeigt die Clients aller APs live und als
-Zeitleiste je Client – Roaming nachvollziehen. <b>Suche</b> findet Geräte nach MAC, IP, Name, Port, AP,
-SSID oder Signal (<code>$cfmFind</code>).</p>
-<ol>
-<li>WLAN: WebFig des <b>CAPsMAN</b> öffnen (Gerät mit Rolle <code>capsman</code>, ohne sie der Manager),
-Lesezeichen anklicken und anmelden; ein User mit Leserecht genügt, die Ansicht ändert nichts am Gerät.</li>
-<li>Suche: WebFig des <b>Managers</b> öffnen, Lesezeichen anklicken, mit einem User der Gruppe full
-anmelden. Klick auf Gerät, Port, AP, SSID oder VLAN in der Tabelle sucht danach.</li>
-<li>Ist der Manager zugleich CAPsMAN, gehen beide Reiter an derselben Stelle. Der WLAN-Verlauf bleibt
-24 h im Browser; Namen per Klick.</li>
-</ol>""", True),
-    ("cfm-dns.js", "cfm-DNS", """
-<p>DNS-Selbstbedienung (DN3.2): gesperrte Namen der letzten Minuten, häufigste Abfragen, Freischaltungen; eine
-gesperrte Domain für einige Stunden freischalten lassen. Nur auf Routern mit <code>self</code> in
-<code>dns.rsc</code>.</p>
-<ol>
-<li>WebFig des eigenen Gateways öffnen (z.B. <code>http://192.168.20.1/</code>), Lesezeichen anklicken.</li>
-<li>Mit dem User der DNS-Selbstbedienung anmelden (<code>self.user</code>, Standard <code>dns</code>): Die Seite
-zeigt nur die Abfragen des eigenen Geräts. Ein Admin (Gruppe full) sieht alle Clients und macht eine
-Freischaltung dauerhaft oder nimmt sie zurück.</li>
-<li>„Freischalten anfragen“ gilt samt Subdomains für alle Geräte, die diesen Router fragen, und meldet sich
-beim Admin (<code>notify.url</code>).</li>
-</ol>""", True),
+    ("cfm-editor.js", "cfm-Editor", "INS001", False),
+    ("cfm-monitor.js", "cfm-Monitor", "INS002", True),
+    ("cfm-dns.js", "cfm-DNS", "INS003", True),
 ]
 
 
@@ -101,11 +73,21 @@ def schreiben(pfad, inhalt, pruefen, abw):
 
 
 def main():
-    pruefen = "--check" in sys.argv[1:]
+    args = sys.argv[1:]
+    pruefen = "--check" in args
+    # Sprache der Seite install.html und der Lesezeichen darin (DG1.7.2); die Fassung fürs Gerät
+    # (cfm/work/web/) behält die Marker, upload-seed.sh und das Release-Skript setzen die Texte ein
+    lang = args[args.index("--lang") + 1] if "--lang" in args else "de"
+    seite_pfad = pathlib.Path(args[args.index("--html") + 1]) if "--html" in args else HIER / "install.html"
+
+    def T(mid, **kw):
+        return i18n.text(mid, lang, **kw)
+
     abw = []
     teile, nur_lader, staende = [], [], []
     WEB.mkdir(exist_ok=True)
-    for datei, titel, text, voll in TEILE:
+    for datei, titel, tid, voll in TEILE:
+        text = T(tid)
         src = (HIER / datei).read_text(encoding="utf-8")
         # QR-Encoder fürs WLAN-Schild (DT3.4.1): eigene Datei, damit cfm-qr-test.py sie allein prüfen kann
         src = src.replace("/*@@cfm-qr.js@@*/", (HIER / "cfm-qr.js").read_text(encoding="utf-8"))
@@ -116,47 +98,37 @@ def main():
         stand = hashlib.sha256(src.encode()).hexdigest()[:12]
         # Stand ins Lesezeichen: eine neue Fassung ersetzt die alte in der WebFig-Seite
         src = src.replace("'@@STAND@@'", "'" + stand + "'")
-        url = bookmarklet(src)
-        if voll and len(url) > GRENZE:
-            raise SystemExit(f"{titel}: Lesezeichen mit {len(url)} Zeichen zu lang (Grenze {GRENZE}, Firefox 65 536)")
+        # Grenzen in jeder Sprache prüfen (übersetzte Texte sind verschieden lang)
+        for lg in i18n.langs():
+            n = len(bookmarklet(i18n.expand_lang(src, lg, "js")))
+            if voll and n > GRENZE:
+                raise SystemExit(f"{titel} [{lg}]: Lesezeichen mit {n} Zeichen zu lang (Grenze {GRENZE}, Firefox 65 536)")
+        url = bookmarklet(i18n.expand_lang(src, lang, "js"))
         # Fassung fürs Gerät (DT3.2): RouterOS liest per /file get nur ca. 60 KB ($cfmParseWork)
         geraet = f"// {datei} {stand} - erzeugt von tools/editor/build.py, nicht von Hand ändern\n" + schrumpfen(src) + "\n"
-        if len(geraet.encode()) > GRENZE:
-            raise SystemExit(f"{titel}: web/{datei} mit {len(geraet.encode())} Bytes zu groß (Grenze {GRENZE})")
+        for lg in i18n.langs():
+            n = len(i18n.expand_lang(geraet, lg, "js").encode())
+            if n > GRENZE:
+                raise SystemExit(f"{titel} [{lg}]: web/{datei} mit {n} Bytes zu groß (Grenze {GRENZE})")
         schreiben(WEB / datei, geraet, pruefen, abw)
         if not voll:
-            staende.append(f"{titel} {stand}, nur über „cfm“")
+            staende.append(T("INS006", titel=titel, stand=stand))
             nur_lader.append(f"<h3>{titel}</h3>{text}")
             continue
-        staende.append(f"{titel} {stand}, {len(url)} Zeichen")
+        staende.append(T("INS007", titel=titel, stand=stand, n=len(url)))
         teile.append(f"""<h3>{titel}</h3>{text}
 <p><a class="bm2" href="{html.escape(url, quote=True)}">{titel}</a></p>""")
-    lader = bookmarklet((HIER / "cfm-loader.js").read_text(encoding="utf-8"))
+    lader = bookmarklet(i18n.expand_lang((HIER / "cfm-loader.js").read_text(encoding="utf-8"), lang, "js"))
     seite = f"""<!doctype html>
-<html lang="de"><meta charset="utf-8"><title>cfm-Lesezeichen installieren</title>
+<html lang="{lang}"><meta charset="utf-8"><title>{T("INS005")}</title>
 <style>body{{font:15px/1.5 system-ui,sans-serif;max-width:720px;margin:40px auto;padding:0 16px;color:#1d2321}}
 a.bm,a.bm2{{display:inline-block;padding:8px 16px;background:#13534b;color:#fff;border-radius:6px;text-decoration:none;font-weight:600}}
 a.bm2{{background:#5f6b6d}}
 code{{background:#eef1ef;padding:1px 4px;border-radius:3px}}</style>
-<h1>cfm-Lesezeichen für WebFig</h1>
-<p>Den Knopf in die Lesezeichen-Leiste ziehen (oder per Rechtsklick als Lesezeichen speichern).</p>
-<h2>cfm</h2>
-<p>Ein Lesezeichen für beide, einmal anlegen (DT3.2): WebFig des Geräts öffnen, „cfm“ anklicken, anmelden.
-Es startet cfm-Editor oder cfm-Monitor in der Fassung, die auf dem Gerät liegt – neue Fassungen kommen mit
-dem Framework-Update (<code>upload-seed.sh</code>, Release), das Lesezeichen bleibt.</p>
-<p><a class="bm" href="{html.escape(lader, quote=True)}">cfm</a></p>
-{"".join(nur_lader)}
-<h2>Vollständige Lesezeichen (Rückfall)</h2>
-<p>Für ein Gerät mit einem Framework-Stand vor DT3.2 (ohne <code>web/</code>). Der ganze Code steckt im
-Lesezeichen; nach einer neuen Fassung hier neu ziehen und das alte ersetzen. Den cfm-Editor gibt es nur noch über
-„cfm“ (TODO 107).</p>
-{"".join(teile)}
-<p>Voraussetzung: Dienst <code>www</code> (später <code>www-ssl</code>) auf dem Gerät, siehe
-<code>services</code> in <code>global.rsc</code>. Die Lesezeichen laden nichts aus dem Netz.
-Stand: {"; ".join(staende)}.</p>
+{T("INS004", lader=html.escape(lader, quote=True), nur="".join(nur_lader), teile="".join(teile), stand="; ".join(staende))}
 </html>
 """
-    schreiben(HIER / "install.html", seite, pruefen, abw)
+    schreiben(seite_pfad, seite, pruefen, abw)
     if pruefen:
         if abw:
             print("passt nicht zur Quelle in tools/editor/ (neu bauen: tools/editor/build.py): " + ", ".join(abw))

@@ -9,7 +9,7 @@ dem Namen aus den DNS-Antworten – und schlägt am Ende eine allow-Liste für g
 
   tools/pcap-ziele.py mitschnitt.eth                       # Übersicht aller Geräte
   tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --leases site/leases.rsc
-  tools/pcap-ziele.py a.eth b.pcapng --mac … --mac … --liste cloud
+  tools/pcap-ziele.py a.eth b.pcapng --mac … --mac … --list cloud
 
 Ohne Fremdpakete (nur Python 3). QUIC (udp/443) ist verschlüsselt: dort hilft nur der DNS-Name.
 """
@@ -18,8 +18,13 @@ import ipaddress
 import re
 import struct
 import sys
+import os
 import time
 from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i18n  # noqa: E402
+T = i18n.translator(i18n.tool_lang())
 
 PRIVATE = [ipaddress.ip_network(n) for n in (
     "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10",
@@ -103,7 +108,7 @@ def frames(path):
         return read_pcapng(f, f.read(12))
     if hdr[:4] in (b"\xd4\xc3\xb2\xa1", b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\xc3\xd4", b"\xa1\xb2\x3c\x4d") + MAGIC_MOD:
         return read_pcap(f, hdr)
-    sys.exit(f"{path}: weder pcap noch pcapng")
+    sys.exit(T("TPZ006", p=path))
 
 
 # ---------- Schichten ----------
@@ -264,11 +269,11 @@ def load_leases(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("files", nargs="+", help="Mitschnitt(e), pcap oder pcapng")
-    ap.add_argument("--mac", action="append", default=[], help="nur dieses Gerät (mehrfach möglich)")
-    ap.add_argument("--leases", help="leases.rsc für Gerätenamen")
-    ap.add_argument("--liste", default="cloud", help="Name der vorgeschlagenen allow-Liste (Standard: cloud)")
+    ap = argparse.ArgumentParser(description=T("TPZ001"))
+    ap.add_argument("files", nargs="+", help=T("TPZ002"))
+    ap.add_argument("--mac", action="append", default=[], help=T("TPZ003"))
+    ap.add_argument("--leases", help=T("TPZ004"))
+    ap.add_argument("--list", "--liste", dest="liste", default="cloud", help=T("TPZ005"))
     a = ap.parse_args()
     want = {m.upper() for m in a.mac}
     names = load_leases(a.leases) if a.leases else {}
@@ -325,14 +330,14 @@ def main():
                     c[1].add(n)
 
     if not devs:
-        sys.exit("keine passenden Pakete (MAC richtig? Mitschnitt von der richtigen Schnittstelle?)")
+        sys.exit(T("TPZ007"))
 
     def fmt_t(t):
         return time.strftime("%d.%m. %H:%M:%S", time.localtime(t)) if t else "?"
 
     order = sorted(devs, key=lambda k: -sum(c[0] for c in devs[k].conns.values()))
     if not want:
-        print("Geräte im Mitschnitt (Pakete ins Internet / gesamt) – Einzelheiten mit --mac:")
+        print(T("TPZ008"))
         for k in order:
             dv = devs[k]
             print(f"  {k:17}  {names.get(k, ''):24} {sum(c[0] for c in dv.conns.values()):6} / {dv.pkts:<6}"
@@ -342,14 +347,14 @@ def main():
     for k in order:
         dv = devs[k]
         print(f"\n== {k} {names.get(k, '')}  {', '.join(sorted(dv.ips))}")
-        print(f"   {dv.pkts} Pakete, {fmt_t(dv.t0)} – {fmt_t(dv.t1)}")
+        print(T("TPZ009", n=dv.pkts, a=fmt_t(dv.t0), b=fmt_t(dv.t1)))
         if dv.queries:
-            print("DNS-Anfragen:")
+            print(T("TPZ010"))
             for (n, t), c in sorted(dv.queries.items()):
                 print(f"  {n:50} {t:5} ×{c}")
         allow = defaultdict(set)   # Name oder IP -> {proto/port}
         if dv.conns:
-            print("Ins Internet (Protokoll/Port, Ziel, Pakete, Namen):")
+            print(T("TPZ011"))
             for (pr, ip, port), (c, sni) in sorted(dv.conns.items(), key=lambda x: (x[0][0], x[0][2], x[0][1])):
                 nm = sorted(sni) or sorted(ip2names.get(ip, ()))
                 pp = f"{pr}/{port}" if port else pr
@@ -360,11 +365,11 @@ def main():
                     for t in tgt[:1]:
                         allow[t].add((pr, port))
         if dv.lan:
-            print("Im LAN (Protokoll/Port, Ziel, Pakete):")
+            print(T("TPZ012"))
             for (pr, ip, port), c in sorted(dv.lan.items()):
                 print(f"  {pr + '/' + str(port) if port else pr:9} {ip:39} ×{c}")
         if allow:
-            print('Vorschlag für global.rsc (allow, DR2.4/DP3.1) – prüfen, nicht blind übernehmen:')
+            print(T("TPZ013"))
             ent = []
             for t in sorted(allow):
                 byp = defaultdict(list)
@@ -374,10 +379,9 @@ def main():
                     ent.append(f'"{t}:{pr}/{",".join(ports)}"')
             print(f'  "{a.liste}"={{{";".join(ent)}}}')
             if any(re.match(r"^[0-9a-f:.]+$", t) for t in allow):
-                print("  Hinweis: Einträge mit IP statt Namen – die Adresse kann wechseln, Namen bevorzugen.")
+                print(T("TPZ014"))
             if any(pr == "udp" and port == 123 for v in allow.values() for pr, port in v):
-                print("  Hinweis: udp/123 = NTP. Die Router sind NTP-Server für alle Zonen; nur freigeben, wenn das Gerät")
-                print("           einen festen Zeitserver nutzt und ohne Zeit nicht arbeitet.")
+                print(T("TPZ015"))
 
 
 if __name__ == "__main__":

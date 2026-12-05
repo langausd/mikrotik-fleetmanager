@@ -1,0 +1,4 @@
+# Texts of the feature module lib/ap.fbwatch.rsc (DG1.7.2, tools/i18n.py): ID<TAB>flags<TAB>text, IDs start with X
+XFB001	L	CAPsMAN connected again - local fallback SSIDs off:{s}
+XFB002	L	no CAPsMAN for ~{fbN} s - local fallback SSIDs on:{s}
+XFB003	L	{nm} (VLAN {pv}) added to cfm-iso (cfm-fallback)

@@ -25,7 +25,7 @@
 
 :local rid [:tostr ($cfmHost->"routerId")]
 :if ([:len $rid] > 0 and [:tonum $rid] != 1) do={
-  $cfmLog ("IPv6: nur der Router mit routerId 1 (dieser hat " . $rid . ")")
+  $cfmLog ({%XIP001 rid=$rid%})
 } else={
   :local zones ($cfmCtx->"zones")
   :local pfx [:tostr ($cfmG->"ipv6"->"prefix")]

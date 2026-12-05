@@ -30,7 +30,7 @@
   :if ([:len $h] > 0 and $h != [:tostr ($s->"tlsh")]) do={
     :set ($s->"tlsh") $h
     :if (![$fex ($d . "/tls.key")]) do={
-      :set err "Zertifikat bereit, aber kein Schluessel (tls.key) - neuer CSR"
+      :set err {%XTL001%}
       :set renew true
     } else={
       :local cf ($d . "/tls.crt")
@@ -40,7 +40,7 @@
         :onerror e in={ :set got [/file/get $cf contents] } do={}
       }
       :if ([:convert $got transform=sha512 to=hex] != $h) do={
-        :set err "Zertifikat nicht geladen oder Hash falsch"
+        :set err {%XTL002%}
         :set ($s->"tlsh")
         :onerror e in={ /file/remove $cf } do={}
       } else={
@@ -49,7 +49,7 @@
         :onerror e in={
           /certificate/import file-name=$cf passphrase=""
           /certificate/import file-name=($d . "/tls.key") passphrase=$pw
-        } do={ :set err ("Import: " . $e) }
+        } do={ :set err ({%XTL003 e=$e%}) }
         :local leaf ""
         :local news ({})
         :foreach i in=[/certificate/find] do={
@@ -60,7 +60,7 @@
           }
         }
         :if ([:len [:tostr $leaf]] = 0) do={
-          :if ([:len $err] = 0) do={ :set err "Zertifikat passt nicht zum Schluessel oder Namen - verworfen" }
+          :if ([:len $err] = 0) do={ :set err {%XTL004%} }
           :set renew true
           :foreach i in=$news do={ :onerror e in={ /certificate/remove $i } do={} }
         } else={
@@ -88,7 +88,7 @@
             }
           }
           :foreach i in=[/certificate/find where name~"^cfm-tls-ca-"] do={ :if ([:typeof ($keep->[:tostr $i])] = "nothing") do={ /certificate/remove $i } }
-          :log info ("cfm: TLS-Zertifikat fuer " . $cn . " uebernommen (gueltig bis " . [:tostr [/certificate/get $leaf invalid-after]] . ")")
+          :log info ({%XTL005 cn=$cn after=[:tostr [/certificate/get $leaf invalid-after]]%})
           :onerror e in={ /file/remove ($d . "/out/tls.csr") } do={}
           :set ($s->"csr")
         }
@@ -124,12 +124,12 @@
         :delay 500ms
         :local csr [/file/get "certificate-request.pem" contents]
         :local kc [/file/get "certificate-request_key.pem" contents]
-        :if ([:len $csr] < 100 or [:len $kc] < 100) do={ :error "CSR oder Schluessel leer" }
+        :if ([:len $csr] < 100 or [:len $kc] < 100) do={ :error {%XTL006%} }
         $cfmWrite ($d . "/tls.key") $kc
         $cfmWrite ($d . "/out/tls.csr") $csr
         :set ($s->"csr") [:convert $csr transform=md5 to=hex]
         :set ($s->"tlscn") $cn
-        :log info ("cfm: TLS - neuer Schluessel und CSR fuer " . $cn)
+        :log info ({%XTL007 cn=$cn%})
       } do={ :set err ("CSR: " . $e) }
       /certificate/remove [find where name="cfm-tls-req"]
       :foreach f in={"certificate-request.pem";"certificate-request_key.pem"} do={ :onerror e2 in={ /file/remove $f } do={} }
@@ -142,7 +142,7 @@
   }
   :local stt "ok"
   :if ($left < $rn) do={ :set stt "csr" }
-  :if ([:len $err] > 0) do={ :set stt "err"; :log warning ("cfm: TLS " . $cn . ": " . $err) }
+  :if ([:len $err] > 0) do={ :set stt "err"; :log warning ({%XTL008 cn=$cn err=$err%}) }
   :set ($s->"tls") ({"cn"=$cn;"d"=$left;"st"=$stt;"e"=$err})
   :return $s
 }

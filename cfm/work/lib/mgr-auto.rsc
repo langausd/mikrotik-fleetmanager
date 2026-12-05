@@ -65,7 +65,7 @@
   :foreach n,t in=$1 do={ :set ($q->$n) $t }
   $cfmWrite $f [:serialize to=json $q]
   :if ([:len [/system/scheduler/find where name="cfm-mgr-follow"]] = 0) do={
-    /system/scheduler/add name="cfm-mgr-follow" interval=30s comment="cfm-sys:follow" on-event=":if ([:len [/system/script/job/find where script=\"cfm-mgr-follow\"]] < 2) do={ :global cfmTickBusy; :if (\$cfmTickBusy != true) do={ :onerror e in={ /system script run cfm-mgr; :global cfmFollow; \$cfmFollow } do={ :log warning (\"cfm: follow: \" . \$e) } } }"
+    /system/scheduler/add name="cfm-mgr-follow" interval=30s comment="cfm-sys:follow" on-event=(":if ([:len [/system/script/job/find where script=\"cfm-mgr-follow\"]] < 2) do={ :global cfmTickBusy; :if (\$cfmTickBusy != true) do={ :onerror e in={ /system script run cfm-mgr; :global cfmFollow; \$cfmFollow } do={ :log warning (\"" . {%MGR057%} . "\" . \$e) } } }")
   }
 }
 
@@ -91,7 +91,7 @@
         :local p [:find $sv "sv="]
         :if ([:typeof $p] != "nil") do={ :set sv [:pick $sv ($p + 3) [:len $sv]] }
         :if (($s->"res") = "ok" and $vv > 0 and [:tonum $sv] != $vv) do={
-          :log info ("cfm: " . $name . " meldet nach dem Push Secrets v" . $sv . " (Vault v" . $vv . ") - Secret-Push sofort")
+          :log info ({%AUT001 name=$name sv=$sv vv=$vv%})
           :if ([:typeof $cfmSpTry] != "array") do={ :set cfmSpTry ({}) }
           :set ($cfmSpTry->$name) $now
           $cfmSecretPush host=$name
@@ -164,7 +164,7 @@
         :local fx ([$cfmJson ($b . "/mirror-index.dat")]->"files")
         :local okAll ([:len $fx] > 0)
         :foreach rel,h in=$fx do={ :if (![$get s=$src u=$u r=($ip . $rel) l=($b . "/" . $ip . $rel)]) do={ :set okAll false } }
-        :if ($okAll) do={ $get s=$src u=$u r=($ip . "index.dat") l=($b . "/" . $ip . "index.dat") } else={ :log warning ("cfm: Spiegel v" . $v . " unvollstaendig, neuer Versuch beim naechsten Lauf") }
+        :if ($okAll) do={ $get s=$src u=$u r=($ip . "index.dat") l=($b . "/" . $ip . "index.dat") } else={ :log warning ({%AUT002 v=$v%}) }
       }
     }
   }
@@ -206,9 +206,9 @@
           :onerror e in={ :set have [/file/get [find where name=($lp . "/" . $fn)] size] } do={}
           :if ($have != $sz) do={
             :if (([/system/resource/get free-hdd-space] - $sz) < 10485760) do={
-              :log warning ("cfm: Spiegel: kein Platz fuer " . $fn . " (" . ($sz / 1048576) . " MB) - Geraete laden es nach einer Befoerderung nicht")
+              :log warning ({%AUT003 fn=$fn sz=($sz / 1048576)%})
             } else={
-              :if (![$get s=("sftp://" . [:pick ($cfmConf->"mgrs") 0] . "/") u=$u r=($rp . "/" . $fn) l=($lp . "/" . $fn)]) do={ :log warning ("cfm: Spiegel: Paket " . $fn . " nicht abgerufen") }
+              :if (![$get s=("sftp://" . [:pick ($cfmConf->"mgrs") 0] . "/") u=$u r=($rp . "/" . $fn) l=($lp . "/" . $fn)]) do={ :log warning ({%AUT004 fn=$fn%}) }
             }
           }
         }
@@ -221,12 +221,12 @@
     # Paketversionen ohne offenen Auftrag löschen (der Primary räumt seine eigene Ablage selbst auf)
     :foreach f in=[/file/find where name~("^" . $pd . "/[^/]+\$") and type="directory"] do={
       :local fv [:pick [/file/get $f name] ([:len $pd] + 1) 99]
-      :if ([:typeof ($need->$fv)] = "nothing") do={ /file/remove $f; :log info ("cfm: Spiegel: Pakete " . $fv . " entfernt (kein offener Auftrag)") }
+      :if ([:typeof ($need->$fv)] = "nothing") do={ /file/remove $f; :log info ({%AUT005 fv=$fv%}) }
     }
   }
   # der Spiegel wächst sonst unbegrenzt (gleiche Regel wie auf dem Primary)
   :global cfmArchivePrune; $cfmArchivePrune
-  } do={ :set ok false; :log warning ("cfm: Spiegel abgebrochen: " . $me) }
+  } do={ :set ok false; :log warning ({%AUT006 me=$me%}) }
   :set cfmMirBusy
   :return $ok
 }
@@ -244,8 +244,8 @@
   # Geräte-User freischalten, den eigenen anlegen (DS2.5): ab hier ziehen die Geräte - und der eigene
   # Agent - bei diesem Manager
   :global cfmDevUsersOn
-  :put ("SFTP-User freigeschaltet: " . [$cfmDevUsersOn])
-  :put ("Befördert: dieser Manager ist jetzt Primary (work/ = v" . $v . "). Reihenfolge in global.rsc managers anpassen und releasen!")
+  :put ({%AUT007 devUsersOn=[$cfmDevUsersOn]%})
+  :put ({%AUT008 v=$v%})
 }
 
 :global cfmTick do={
@@ -254,31 +254,31 @@
   :onerror e in={
     :if ([$cfmIsPrimary]) do={
       # Schrittmarken im Log: bleibt ein Lauf hängen, zeigt die letzte Zeile, wo
-      :log info "cfm: tick collect"
+      :log info {%AUT009%}
       :global cfmCollect; $cfmCollect
-      :log info "cfm: tick promote"
+      :log info {%AUT010%}
       $cfmAutoPromote
-      :log info "cfm: tick secrets"
+      :log info {%AUT011%}
       $cfmSecretSync
-      :log info "cfm: tick upgrade"
+      :log info {%AUT012%}
       :global cfmUpgTick; $cfmUpgTick
-      :log info "cfm: tick net"
+      :log info {%AUT013%}
       :global cfmNetTick; $cfmNetTick
-      :log info "cfm: tick hook"
+      :log info {%AUT014%}
       $cfmHookState
-      :log info "cfm: tick notify"
+      :log info {%AUT015%}
       :global cfmNotifyTick; $cfmNotifyTick
       # beendete Mitschnitte abholen ($cfmSniff, lib/mgr-sniff.rsc)
       :global cfmSniffTick; $cfmSniffTick
       :local vj [$cfmJson ([$cfmMB] . "/meta/vault.dat")]
       # als String vergleichen: [:tonum nothing] ist nil, und "3 != nil" ist weder wahr noch falsch
       :if ([:tostr ($vj->"ver")] != [:tostr ($vj->"bver")] and [:len [$cfmVaultGet "vaultpw"]] > 0) do={ $cfmVaultBackup }
-      :log info "cfm: tick ende"
+      :log info {%AUT016%}
     } else={
       $cfmMirror
       :global cfmNotifyBackupTick; $cfmNotifyBackupTick
     }
-  } do={ :log warning ("cfm: tick: " . $e) }
+  } do={ :log warning ({%AUT017 e=$e%}) }
 }
 
 # Eigener, schneller Tick nur fürs Onboarding (Scheduler cfm-mgr-onb-tick, fest 1m): der
@@ -287,5 +287,5 @@
 # würde sonst proportional langsamer voranschreiten.
 :global cfmOnbTickRun do={
   :global cfmIsPrimary; :global cfmOnbTick
-  :onerror e in={ :if ([$cfmIsPrimary]) do={ $cfmOnbTick } } do={ :log warning ("cfm: onb-tick: " . $e) }
+  :onerror e in={ :if ([$cfmIsPrimary]) do={ $cfmOnbTick } } do={ :log warning ({%AUT018 e=$e%}) }
 }

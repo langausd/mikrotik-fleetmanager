@@ -84,9 +84,9 @@
   :global cfmLoadData; :global cfmWifi; :global cfmScanW; :global cfmScanBlk; :global cfmScanGrid; :global cfmScanOv5
   :global cfmPad; :global cfmChLive
   :local own ($sc->"own")
-  :onerror e in={ $cfmLoadData ver=0 } do={ :put ("wifi.rsc nicht ladbar - kein Vorschlag: " . $e); :return false }
+  :onerror e in={ $cfmLoadData ver=0 } do={ :put ({%SCN001 e=$e%}); :return false }
   :local chs ($cfmWifi->"channels"->$bd)
-  :if ([:typeof $chs] != "array") do={ :put ("kein Vorschlag: channels \"" . $bd . "\" fehlt in wifi.rsc"); :return true }
+  :if ([:typeof $chs] != "array") do={ :put ({%SCN002 bd=$bd%}); :return true }
   :local wdt [:tostr ($chs->"width")]
   :local mw 20
   :foreach x in={40;80;160} do={ :if ($wdt ~ [:tostr $x]) do={ :set mw $x } }
@@ -113,7 +113,7 @@
   :local cand ({})
   :foreach ap in=$aps do={
     :local rv [:tostr ($cfmWifi->"radios"->$ap->$bd)]
-    :if ($rv = "off") do={ :put ("  " . $ap . ": radios \"" . $bd . "\"=off - nicht im Vorschlag") } else={
+    :if ($rv = "off") do={ :put ({%SCN003 ap=$ap bd=$bd%}) } else={
       :local rf $rv
       :local amw $mw
       # höchste erlaubte CAC (DW3.10): je AP, sonst unter channels
@@ -153,14 +153,14 @@
       :local pl0 ""
       :if ([:typeof $mt] = "num" and [:typeof $mf] = "num") do={
         :set pl0 ($mf . ": " . $mt)
-        :if ([:typeof [:tonum ($sc->"pw"->$ap->"g")]] = "num") do={ :set pl0 ($pl0 . "+" . $mg . "=" . ($mt + $mg) . " dBm") } else={ :set pl0 ($pl0 . " dBm ohne Antennengewinn") }
-        :set pl0 ($pl0 . " (Grenze " . [$tab $mf] . ")")
+        :if ([:typeof [:tonum ($sc->"pw"->$ap->"g")]] = "num") do={ :set pl0 ($pl0 . "+" . $mg . "=" . ($mt + $mg) . " dBm") } else={ :set pl0 ({%SCN004 pl0=$pl0%}) }
+        :set pl0 ($pl0 . {%SCN051 x=[$tab $mf]%})
       }
       :if ([:len $tp] > 0) do={ :set pl0 ($pl0 . ", txPower " . $tp) }
-      :if ($cap < 999) do={ :set pl0 ($pl0 . " -> Radio höchstens " . $cap) }
+      :if ($cap < 999) do={ :set pl0 ({%SCN005 pl0=$pl0 cap=$cap%}) }
       # an der Grenze gemessen: ob das Radio auf 5470-5725 (30 dBm) mehr kann, verrät RouterOS nicht (keine
       # Höchstleistung des Geräts) - angenommen ja; ein schwächeres Radio (hAP ax²: 18 dBm überall) per txPower begrenzen
-      :if ($cap = 999 and $bd = "5" and [:typeof $mf] = "num") do={ :if ([$tab $mf] < 30) do={ :set pl0 ($pl0 . " - Reserve bis 30 angenommen, zählt 1 je dB (sonst txPower)") } }
+      :if ($cap = 999 and $bd = "5" and [:typeof $mf] = "num") do={ :if ([$tab $mf] < 30) do={ :set pl0 ({%SCN006 pl0=$pl0%}) } }
       # gemessene (bewiesene) Leistung: Verlust darunter 3 je dB, nur angenommene Reserve darüber 1 je dB - sonst
       # schöbe jede Messung an der 23-dBm-Grenze alle APs auf DFS (7 dB x 3 = 21 > DFS 20, Labor 2026-11-20).
       # Ohne Messung zählt alles voll (wie bisher)
@@ -195,7 +195,7 @@
           }
         }
       }
-      :if ([:len $cl] = 0) do={ :put ("  " . $ap . ": keine zulässigen Kanäle (Pool/radios, dfs, EU-Grenzen) - nicht im Vorschlag") } else={
+      :if ([:len $cl] = 0) do={ :put ({%SCN007 ap=$ap%}) } else={
         :local nets ($sc->"aps"->$ap)
         :local c2 ({})
         :foreach c in=$cl do={
@@ -229,7 +229,7 @@
     }
   }
   :local na [:len $apl]
-  :if ($na = 0) do={ :put "kein AP mit zulässigen Kanälen - kein Vorschlag"; :return true }
+  :if ($na = 0) do={ :put {%SCN008%}; :return true }
   # eigene APs, die sich hören: {i;j;doppeltes Gewicht}
   :local prs ({})
   :for i from=0 to=($na - 1) do={
@@ -382,12 +382,12 @@
   :local dfo ""
   :if ($bd = "5") do={
     :set dfo $sk
-    :if ([:len $dfo] = 0) do={ :set dfo "10min-cac (ohne Angabe)" }
+    :if ([:len $dfo] = 0) do={ :set dfo {%SCN009%} }
     :foreach ap in=$aps do={ :local x [:tostr ($cfmWifi->"dfs"->$ap)]; :if ([:len $x] > 0 and $x != $sk) do={ :set dfo ($dfo . ", " . $ap . " " . $x) } }
     :set dfo (", dfs " . $dfo)
   }
-  :put ("Kandidaten (Kanal/Breite) je AP:" . $ns . " - bis " . $mw . " MHz, Pool " . [:tostr ($chs->"freq")] . $dfo)
-  :if ([:len $pwl] > 0) do={ :put ("Leistung vor dem Scan (am Anschluss + Antennengewinn = EIRP, dBm):" . $pwl) }
+  :put ({%SCN010 ns=$ns mw=$mw freq=[:tostr ($chs->"freq")] dfo=$dfo%})
+  :if ([:len $pwl] > 0) do={ :put ({%SCN011 pwl=$pwl%}) }
   # aktueller Stand: vom CAPsMAN vor dem Scan (pre=, TODO 95) bzw. live (data=yes), sonst monitor-Werte der Messung
   :local live $pre
   :if ([:typeof $live] != "array" or [:len $live] = 0) do={ :set live [$cfmChLive inv=$inv] }
@@ -405,13 +405,13 @@
       :set cs ($cs . " " . $ap . "=" . $f . "/" . $w)
       :local hit -1
       :foreach k,x in=($cand->$i) do={ :if (($x->0) = $f and ($x->1) = $w) do={ :set hit $k } }
-      :if ($hit < 0) do={ :set cok false; :set cs ($cs . " (kein Kandidat)") } else={ :set ($cur->$i) $hit }
+      :if ($hit < 0) do={ :set cok false; :set cs ({%SCN012 cs=$cs%}) } else={ :set ($cur->$i) $hit }
     }
   }
   :if ($cok) do={
     :local r [$pcost cand=$cand pl=$cur prs=$prs mi=9]
-    :put ("Aktuell:          Kosten " . (($r->0) / 100) . $cs)
-  } else={ :put ("Aktuell:" . $cs) }
+    :put ({%SCN013 r=(($r->0) / 100) cs=$cs%})
+  } else={ :put ({%SCN014 cs=$cs%}) }
   :foreach md in={{"breit";9;0};{"robust";10;1}} do={
     :local rb (($md->2) = 1)
     :local st ({})
@@ -439,10 +439,10 @@
       :set ($m->$bd) $pin
       :set ($rad->($apl->$i)) $m
     }
-    :local ln ("Vorschlag " . [$cfmPad ($md->0) 7] . "Kosten " . (($r->1) / 100) . " " . $s)
-    :if ($rb and ($r->2)) do={ :set ln ($ln . "  (ohne Überlappung eigener APs nicht möglich)") }
+    :local ln ({%SCN015 md=[$cfmPad ($md->0) 7] r=(($r->1) / 100) s=$s%})
+    :if ($rb and ($r->2)) do={ :set ln ({%SCN016 ln=$ln%}) }
     :put $ln
-    :put ("  Anteile: fremde Netze " . ($fo / 100) . ", eigene APs " . ((($r->1) - $ind) / 100) . ", DFS " . ($dm / 100) . ", Leistung " . ($pw / 100) . ", Breite " . (($ind - $fo - $dm - $pw) / 100))
+    :put ({%SCN017 fo=($fo / 100) ind=((($r->1) - $ind) / 100) dm=($dm / 100) pw=($pw / 100) pw2=(($ind - $fo - $dm - $pw) / 100)%})
     :local wr ""
     :foreach a,m in=$rad do={
       :local e ""
@@ -451,7 +451,7 @@
     }
     :put ("  wifi.rsc: \"radios\"={" . [:pick $wr 1 [:len $wr]] . "}")
   }
-  :put "Pins mit Breite (DW3.8); Pins anderer Bänder und APs stammen aus wifi.rsc (Arbeitsstand)."
+  :put {%SCN018%}
   :return true
 }
 # ---------- DFS beim Scan (TODO 104, DW3.9.3) ----------
@@ -514,7 +514,7 @@
     :if (!$any and $t = [:tonum $first]) do={ :return 0 }
     :delay 5s
     :set t ($t + 5)
-    :if ($t >= $nx and $t <= $mx) do={ :put ("    " . $ap . ": noch stumm nach " . $t . " s ..."); :set nx ($nx + 60) }
+    :if ($t >= $nx and $t <= $mx) do={ :put ({%SCN019 ap=$ap t=$t%}); :set nx ($nx + 60) }
   }
   :return -1
 }
@@ -542,8 +542,8 @@
       :foreach k,nk in=($sc->"aps") do={
         :if ($k != $ap) do={ :foreach n in=$nk do={ :if ([:tostr ($own->[:tostr ($n->0)])] = $ap) do={ :set ($nbs->$k) 1 } } }
       }
-      :local wie "Nachbarn"
-      :if ([:len $nbs] = 0) do={ :set wie "übrigen APs"; :foreach k,nk in=($sc->"aps") do={ :if ($k != $ap) do={ :set ($nbs->$k) 1 } } }
+      :local wie {%SCN020%}
+      :if ([:len $nbs] = 0) do={ :set wie {%SCN021%}; :foreach k,nk in=($sc->"aps") do={ :if ($k != $ap) do={ :set ($nbs->$k) 1 } } }
       :local by ({})
       :local nm ""
       :foreach k,x in=$nbs do={
@@ -557,7 +557,7 @@
       :foreach bk,n in=$by do={ :set ($l->[:len $l]) $n }
       :if ([:len $l] > 0) do={
         :set ($na->$ap) $l
-        :put ("Hinweis: " . $ap . " hat beim Scan 0 Netze gemeldet (Radio in der CAC oder auf DFS?) - im Vorschlag mit " . [:len $l] . " fremden Netzen der " . $wie . " gerechnet (" . [:pick $nm 2 [:len $nm]] . ")")
+        :put ({%SCN022 ap=$ap l=[:len $l] wie=$wie nm=[:pick $nm 2 [:len $nm]]%})
       }
     }
   }

@@ -1,66 +1,67 @@
-# CHR-Testlabor (`tools/chr-lab/`)
+# CHR test lab (`tools/chr-lab/`)
 
-Das Labor startet RouterOS als **CHR** (Cloud Hosted Router) in virtuellen Maschinen (QEMU/KVM) auf
-deinem Linux-Rechner und spielt damit ganze Abläufe von cfm durch: Aufnahme, Release, Probelauf,
-Rollback, Backup-Manager, Onboarding, VRRP, MLAG und mehr. Ein Lauf meldet jede Prüfung mit ✔ oder ✘.
-Funkteile gibt es auf CHR nicht. WLAN prüft das Labor nur auf Darstellung und Konfiguration.
-Hintergrund: DT1.1 in [DECISIONS](../../docs/de/DECISIONS.md), Admin-Guide Abschnitt 12.
+*Deutsch: [README_de.md](README_de.md)*
 
-## 1. Voraussetzungen
+The lab starts RouterOS as **CHR** (Cloud Hosted Router) in virtual machines (QEMU/KVM) on your Linux machine and
+plays through whole procedures of cfm with it: adoption, release, dry run, rollback, backup manager, onboarding,
+VRRP, MLAG and more. A run reports every check with ✔ or ✘. CHR has no radios. The lab checks Wi-Fi only for data
+and configuration.
+Background: DT1.1 in [DECISIONS](../../docs/de/DECISIONS.md) (German), admin guide section 12.
 
-* Linux mit KVM: `/dev/kvm` muss existieren, und dein User muss es benutzen dürfen (meist Gruppe
-  `kvm`: `sudo usermod -aG kvm $USER`, danach neu anmelden).
-* Pakete (Debian/Ubuntu): `qemu-system-x86 qemu-utils openssh-client python3 netcat-openbsd`.
-* Arbeitsspeicher: 256 MB je VM (`MEM`), je nach Test 3 bis 5 VMs. Platz: unter 1 GB in `~/.cache`.
-* Internet: Der Gesamttest lädt in einem Schritt ein RouterOS-Paket (rund 20 MB) von MikroTik.
+## 1. Requirements
 
-## 2. CHR-Image holen
+* Linux with KVM: `/dev/kvm` must exist, and your user must be allowed to use it (usually group `kvm`:
+  `sudo usermod -aG kvm $USER`, then log in again).
+* Packages (Debian/Ubuntu): `qemu-system-x86 qemu-utils openssh-client python3 netcat-openbsd`.
+* Memory: 256 MB per VM (`MEM`), 3 to 5 VMs depending on the test. Space: under 1 GB in `~/.cache`.
+* Internet: in one step the full test downloads a RouterOS package (about 20 MB) from MikroTik.
 
-Das Labor nimmt das neueste `chr-*.img` im Labor-Verzeichnis (Standard `~/.cache/cfm-chr-lab`):
+## 2. Get the CHR image
+
+The lab takes the newest `chr-*.img` in the lab directory (default `~/.cache/cfm-chr-lab`):
 
 ```bash
 mkdir -p ~/.cache/cfm-chr-lab && cd ~/.cache/cfm-chr-lab
-wget https://download.mikrotik.com/routeros/7.24.5/chr-7.24.5.img.zip   # "Raw disk image" der Download-Seite
+wget https://download.mikrotik.com/routeros/7.24.5/chr-7.24.5.img.zip   # "Raw disk image" of the download page
 unzip chr-7.24.5.img.zip
 ```
 
-Die VMs schreiben nur in eigene Overlay-Disks (`vm<n>.qcow2`), das Image selbst bleibt unverändert.
-Weitere Versionen (rc, beta) legst du besser außerhalb ab, z.B. in `~/.cache/cfm-chr-img/`, und wählst sie
-mit `CHR_IMG`: Im Labor-Verzeichnis würde sonst die höchste Version zum Standard.
-Absichtlich liegt alles in `~/.cache`, nicht im (vielleicht synchronisierten) Projektverzeichnis.
+The VMs write only into their own overlay disks (`vm<n>.qcow2`), the image itself stays unchanged. Better keep
+further versions (rc, beta) elsewhere, e.g. in `~/.cache/cfm-chr-img/`, and pick them with `CHR_IMG`: in the lab
+directory the highest version would otherwise become the default.
+Everything is in `~/.cache` on purpose, not in the (possibly synchronized) project directory.
 
-## 3. Erste Schritte
+## 3. First steps
 
 ```bash
 cd tools/chr-lab
-./lab.sh start 3      # drei VMs starten (vm1 zuerst, sie ist der zentrale "Switch")
+./lab.sh start 3      # start three VMs (vm1 first, it is the central "switch")
 ./lab.sh status       # vm1 up (port 2210) …
-./lab.sh ssh 1        # RouterOS-Terminal von vm1, beenden mit "quit"
-./lab.sh ssh 2 '/system/identity/print'   # einzelner Befehl
-./lab.sh stop         # alle VMs stoppen
+./lab.sh ssh 1        # RouterOS terminal of vm1, leave with "quit"
+./lab.sh ssh 2 '/system/identity/print'   # single command
+./lab.sh stop         # stop all VMs
 ```
 
-Netz: Jede VM hat `ether1` am QEMU-Netz des Rechners (SSH-Weiterleitung auf Port 2200 + 10·n, RouterOS-API auf 2200 + 10·n + 8). vm1
-ist mit `ether2`, `ether3` … sternförmig mit den anderen VMs verbunden. Die Testskripte starten und
-stoppen die VMs selbst, `lab.sh` brauchst du nur zum Nachsehen.
+Network: every VM has `ether1` on the QEMU network of the host (SSH forwarding on port 2200 + 10·n, RouterOS API
+on 2200 + 10·n + 8). vm1 is connected in a star to the other VMs with `ether2`, `ether3` … The test scripts start
+and stop the VMs themselves; you need `lab.sh` only for looking around.
 
-## 4. Die Testläufe
+## 4. The test runs
 
-| Aufruf | VMs | Dauer | Was geprüft wird |
+| Call | VMs | Duration | What is checked |
 |---|---|---|---|
-| `./e2e.sh fresh` | 3 | ~2 h | Gesamttest: Aufnahme, Firewall, Probelauf, Prüfung, Rollback, Backup-Manager, Router, Leases, Bandbreitenlimit, Archiv, Schlüsselwechsel, RouterOS-Update (auch vom Spiegel), Netzplan, Gerätesuche, PPSK, WLAN-Daten, Bestandsgeräte, CAPsMAN-Umzug, Watchdog, Admin-Keys, Benachrichtigungen, SNMPv3, Zertifikate (Test-CA), NetBox-Abgleich, Leases von außen, Dateinamen klein, Manager-Module aus `work/` … |
-| `./e2e-onboard.sh fresh` | 3 | ~10 min | automatisches Onboarding eines „Werksgeräts“ (192.168.88.1) |
-| `./e2e-onboard.sh fresh dhcp` | 3 | ~10 min | dasselbe im CAPs-Modus (DHCP-Client, wie ein hAP an PoE) |
-| `./e2e-onboard.sh fresh manual` | 3 | ~10 min | Switch, den cfm nicht verwaltet (`$cfmOnboard manual=yes`) |
-| `./e2e-onboard.sh fresh devmode` | 3 | > 10 min | Werksgerät im device-mode `home`: Onboarding wartet auf die Freigabe am Gerät (DO1.9) |
-| `./e2e-vrrp.sh` | 5 | ~15 min | drei VRRP-Router hinter einem Internet-Router, dazu ein Switch mit eigenem Ausgang: Failover, kurzer Master-Ausflug, Zonen, NAT, DHCP/DNS im LAN = WAN, WireGuard |
-| `./e2e-mlag.sh` | 5 | ~15 min | LACP-Bonds, MLAG-Paar, Ausfall eines Links, isolierte VLANs |
+| `./e2e.sh fresh` | 3 | ~2 h | full test: adoption, firewall, dry run, check, rollback, backup manager, router, leases, bandwidth limit, archive, key change, RouterOS update (also from the mirror), network plan, device search, PPSK, Wi-Fi data, existing devices, CAPsMAN move, watchdog, admin keys, notifications, SNMPv3, certificates (test CA), NetBox reconciliation, leases from outside, lower-case file names, manager modules from `work/` … |
+| `./e2e-onboard.sh fresh` | 3 | ~10 min | automatic onboarding of a "factory device" (192.168.88.1) |
+| `./e2e-onboard.sh fresh dhcp` | 3 | ~10 min | the same in CAPs mode (DHCP client, like a hAP on PoE) |
+| `./e2e-onboard.sh fresh manual` | 3 | ~10 min | switch that cfm does not manage (`$cfmOnboard manual=yes`) |
+| `./e2e-onboard.sh fresh devmode` | 3 | > 10 min | factory device in device-mode `home`: onboarding waits for the confirmation on the device (DO1.9) |
+| `./e2e-vrrp.sh` | 5 | ~15 min | three VRRP routers behind an internet router, plus a switch with its own exit: failover, short master excursion, zones, NAT, DHCP/DNS in LAN = WAN, WireGuard |
+| `./e2e-mlag.sh` | 5 | ~15 min | LACP bonds, MLAG pair, failure of a link, isolated VLANs |
 
-`fresh` setzt die VM-Disks neu aus dem Image auf. Ohne `fresh` laufen die VMs mit dem Stand des
-letzten Laufs weiter, das ist nur zum Nachstellen gedacht. `e2e-vrrp.sh` und `e2e-mlag.sh` setzen
-immer neu auf.
+`fresh` sets up the VM disks again from the image. Without `fresh` the VMs continue with the state of the last run,
+which is only meant for reproducing something. `e2e-vrrp.sh` and `e2e-mlag.sh` always set up anew.
 
-## 5. Ergebnis lesen
+## 5. Read the result
 
 ```
 == 9. Rolle router auf sw1 (über den echten Agent-Pfad)
@@ -71,55 +72,63 @@ immer neu auf.
 Ergebnis: 297 ok, 1 fehlgeschlagen
 ```
 
-* `==` leitet einen Schritt ein, jede Zeile darunter ist eine Prüfung. Die letzte Zeile zählt alles
-  zusammen. Der Rückgabewert ist 0 nur ohne Fehlschlag.
-* Ausgabe sichern und Fehlschläge suchen: `./e2e.sh fresh 2>&1 | tee ~/e2e.log`, danach `grep ✘ ~/e2e.log`.
-* Ein einzelnes ✘ kann am Timing liegen, z.B. wenn der Rechner gleichzeitig ein zweites Labor
-  rechnet. Erst wiederholen, dann nachforschen.
-* Nach dem Lauf laufen die VMs weiter, damit du nachsehen kannst (`./lab.sh ssh 2 '/log/print'`).
-  Danach `./lab.sh stop`.
+The output of the test scripts themselves is German.
 
-## 6. Andere RouterOS-Version, zwei Labore
+* `==` starts a step, every line below it is a check. The last line adds everything up ("Ergebnis: … ok, …
+  fehlgeschlagen" = result: … ok, … failed). The exit code is 0 only without a failure.
+* Save the output and look for failures: `./e2e.sh fresh 2>&1 | tee ~/e2e.log`, then `grep ✘ ~/e2e.log`.
+* A single ✘ can be a matter of timing, e.g. if the machine computes a second lab at the same time. Repeat first,
+  then investigate.
+* After the run the VMs keep running so that you can look around (`./lab.sh ssh 2 '/log/print'`). Then
+  `./lab.sh stop`.
+
+## 6. Other RouterOS version, two labs
 
 ```bash
-CHR_IMG=~/.cache/cfm-chr-img/chr-7.25rc2.img ./e2e.sh fresh        # bestimmtes Image
+CHR_IMG=~/.cache/cfm-chr-img/chr-7.25rc2.img ./e2e.sh fresh        # specific image
 LAB=~/.cache/cfm-chr-lab-b LABPORT=2300 LABSOCK=13000 CHR_IMG=~/.cache/cfm-chr-lab/chr-7.24.5.img ./e2e.sh fresh
 ```
 
-Ein zweites Labor gleichzeitig braucht ein eigenes Verzeichnis (`LAB`) und eigene Port-Basen
-(`LABPORT` für SSH, Standard 2200; `LABSOCK` für die Verbindungen der VMs, Standard 12000). Das
-Image darf es mit dem ersten teilen. `./lab.sh stop` und `status` brauchen dieselben Variablen.
+A second lab at the same time needs its own directory (`LAB`) and its own port bases (`LABPORT` for SSH, default
+2200; `LABSOCK` for the connections of the VMs, default 12000). It may share the image with the first one.
+`./lab.sh stop` and `status` need the same variables.
 
-## 7. Wichtig
+Language of the devices (DG1.7.2): the file `lang` of the lab overlay (`seed/lang`, German), otherwise with
+`CFM_LANG=en ./e2e.sh fresh`. The checks look for IDs and values and take the texts from the tables; the output of
+the test scripts themselves is German.
 
-* **Ein laufendes `e2e*.sh` nie bearbeiten:** bash liest das Skript stückweise, eine Änderung
-  mitten im Lauf führt zu sinnlosen Fehlern. Für lange Läufe aus einer Kopie starten, z.B. mit dem
-  letzten Commit: `mkdir -p /tmp/cfm-lauf && git archive HEAD | tar -x -C /tmp/cfm-lauf`, dann
-  `cd /tmp/cfm-lauf/tools/chr-lab && ./e2e.sh fresh` (mit nicht committeten Änderungen: `cp -a` des Repos).
-* Getestet wird der Stand des Verzeichnisses, aus dem du startest, samt nicht committeter Änderungen.
-* Auch nach einem Abbruch (Strg+C) laufen die VMs weiter: `./lab.sh stop`.
-* Die Labor-Daten liegen in `seed/` (Gesamttest und Onboarding), `seed-vrrp/` und `seed-mlag*/`.
-  Sie werden wie ein Site-Overlay über `cfm/work/` gelegt. Die Hostfiles setzen `adminUser="keep"`,
-  weil sich `lab.sh` als `admin` anmeldet (Schlüssel `$LAB/lab_key`).
+## 7. Important
 
-## 8. Weitere Stellschrauben
+* **Never edit a running `e2e*.sh`:** bash reads the script piece by piece, a change in the middle of a run leads
+  to meaningless errors. Start long runs from a copy, e.g. with the last commit:
+  `mkdir -p /tmp/cfm-lauf && git archive HEAD | tar -x -C /tmp/cfm-lauf`, then
+  `cd /tmp/cfm-lauf/tools/chr-lab && ./e2e.sh fresh` (with uncommitted changes: `cp -a` of the repo).
+  The copy needs `.git` (`git archive` leaves it out): without the Git state, the full test fails the check
+  "Version in $cfmStatus".
+* What is tested is the state of the directory you start from, including uncommitted changes.
+* Even after an abort (Ctrl+C) the VMs keep running: `./lab.sh stop`.
+* The lab data is in `seed/` (full test and onboarding), `seed-vrrp/` and `seed-mlag*/`. It is laid over
+  `cfm/work/` like a site overlay. The hostfiles set `adminUser="keep"`, because `lab.sh` logs in as `admin` (key
+  `$LAB/lab_key`).
 
-| Variable | Wirkung |
+## 8. More settings
+
+| Variable | Effect |
 |---|---|
-| `MEM` | Arbeitsspeicher je VM in MB (Standard 256) |
-| `LABNIC` | Netzwerkkarte der VM-Verbindungen (Standard `virtio-net-pci`; `e2e-mlag.sh` setzt `e1000`, weil LACP mit virtio nur einen Port bündelt) |
-| `LABLINKS` | eigene Verkabelung statt Stern, z.B. `"1-2 2-3 2-3"` (ein Paar VM-Nummern je Kabel, kleinere zuerst) |
+| `MEM` | memory per VM in MB (default 256) |
+| `LABNIC` | network card of the VM connections (default `virtio-net-pci`; `e2e-mlag.sh` sets `e1000`, because LACP with virtio bundles only one port) |
+| `LABLINKS` | own cabling instead of a star, e.g. `"1-2 2-3 2-3"` (one pair of VM numbers per cable, smaller first) |
 
-`notify-sink.py` ist ein kleiner Empfänger für Benachrichtigungen (DU4.1), auch zum Ausprobieren:
-`./notify-sink.py 8099 /tmp/meldungen.jsonl` schreibt jede Meldung als JSON-Zeile in die Datei. Die
-VMs erreichen deinen Rechner als `10.0.2.2`, also `notify.url` = `http://10.0.2.2:8099/`.
+`notify-sink.py` is a small receiver for notifications (DU4.1), also for trying things out:
+`./notify-sink.py 8099 /tmp/messages.jsonl` writes every message as a JSON line into the file. The VMs reach your
+machine as `10.0.2.2`, so `notify.url` = `http://10.0.2.2:8099/`.
 
-## 9. Fehlersuche
+## 9. Troubleshooting
 
-| Meldung | Ursache und Abhilfe |
+| Message | Cause and remedy |
 |---|---|
-| `CHR-Image fehlt` | kein `chr-*.img` in `$LAB` und kein `CHR_IMG` gesetzt (Abschnitt 2) |
-| `Could not access KVM kernel module` / `Permission denied` auf `/dev/kvm` | KVM fehlt oder der User ist nicht in der Gruppe `kvm` |
-| VM startet nicht, Port belegt | ein anderes Labor läuft noch: `./lab.sh status`, `./lab.sh stop`, oder eigene `LABPORT`/`LABSOCK` |
-| Update-Schritt scheitert | kein Internet auf dem Rechner (die VMs laden über ihn); einzelner Abbruch „Bad message“ in `/tool/fetch` mit Folgefehlern: Netzstörung, Lauf wiederholen (2026-11-16) |
-| Schritt mit dem Spiegel scheitert | `nc` fehlt (die VMs erreichen den Spiegel über eine Weiterleitung mit `nc`) |
+| `CHR-Image fehlt` (image missing) | no `chr-*.img` in `$LAB` and no `CHR_IMG` set (section 2) |
+| `Could not access KVM kernel module` / `Permission denied` on `/dev/kvm` | KVM missing or the user is not in the group `kvm` |
+| VM does not start, port in use | another lab is still running: `./lab.sh status`, `./lab.sh stop`, or own `LABPORT`/`LABSOCK` |
+| update step fails | no internet on the machine (the VMs download through it); a single abort "Bad message" in `/tool/fetch` with follow-up errors: network glitch, repeat the run (2026-11-16) |
+| step with the mirror fails | `nc` missing (the VMs reach the mirror through a forwarding with `nc`) |

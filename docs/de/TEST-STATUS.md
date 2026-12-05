@@ -230,6 +230,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   [rolle]` wartet jetzt auf einen Report mit der Rolle; Neulauf deutsch **638/638**, 14c grün. `e2e-onboard.sh` 14/14,
   `dhcp` 15/15, `manual` 18/18, `e2e-vrrp.sh` **184/184**, `e2e-mlag.sh` 71/72 (Prüfung „Bond-Modus“ suchte noch den
   Text ohne ID, auf `txr CHK171` umgestellt), Neulauf **72/72**.
+  2026-12-05 abends, Stand `5307d00` (DG1.7.2 Schritt 2: Maschinenwerte englisch, Umlaute nur im Log umgeschrieben,
+  Lease-Protokoll `RESULT`): `e2e.sh fresh` deutsch **639/639** und englisch **639/639** (neu: Übergang offener
+  Meldungen `stumm:` → `silent:` ohne neue Meldung, `topology.*`, Plan `wide`, Lease-Fehler mit ID),
+  `e2e-onboard.sh` **14/14**, `dhcp` **15/15**, `manual` **18/18**, `e2e-vrrp.sh` **184/184** (zweimal),
+  `e2e-mlag.sh` **72/72**.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

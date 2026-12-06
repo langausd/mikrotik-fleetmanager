@@ -177,7 +177,7 @@ hochgeladen wurde.
 * **Code ändern:** Der Code enthält statt Texten Marker (`{%APL033 free=$f req=$r%}`), `upload-seed.sh` setzt die
   Texte beim Hochladen ein. Eine Datei aus dem Git-Baum deshalb nicht direkt nach `cfm/work/` kopieren:
   `$cfmRelease` lehnt sie ab („Texte nicht eingesetzt“). Neue Texte trägst du mit `tools/i18n.py` ein
-  ([tools/README.md](../../tools/README.md#i18npy)).
+  ([tools/README_de.md](../../tools/README_de.md#i18npy)).
 * **Werkzeuge** auf deinem Rechner antworten in der Sprache aus `--lang`, sonst `CFM_LANG`, sonst `lang` im
   Overlay, sonst der des Release-Archivs, sonst der Locale. Seit 0.9.1 sind alle übersetzt außer `tools/i18n.py`
   selbst. Werkzeuge, die als einzelne Datei auf einem anderen Host laufen (NetBox-Skript, `cfm-lease-pve.py`,
@@ -747,7 +747,7 @@ den Geräten) brauchst du:
 
 Python-Pakete außerhalb der Standardbibliothek braucht kein Werkzeug. Eigene Voraussetzungen haben nur
 optionale Werkzeuge: `wg-client-setup.sh` braucht NetworkManager (`nmcli`, 8.8), das Testlabor QEMU (12). Auf
-den Geräten und dem Manager läuft nur RouterOS. Einzelheiten zu jedem Werkzeug: [tools/README.md](../../tools/README.md).
+den Geräten und dem Manager läuft nur RouterOS. Einzelheiten zu jedem Werkzeug: [tools/README_de.md](../../tools/README_de.md).
 
 ### 6.1 Vorlage anpassen
 

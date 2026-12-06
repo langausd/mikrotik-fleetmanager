@@ -1,5 +1,7 @@
 # RouterOS-Eigenheiten
 
+*English: [../en/ROUTEROS-QUIRKS.md](../en/ROUTEROS-QUIRKS.md)*
+
 Im CHR-Labor und auf Hardware gefundene Eigenheiten von RouterOS. Die Nummern in der Spalte Konsequenz verweisen
 auf [DECISIONS.md](DECISIONS.md).
 
@@ -69,7 +71,6 @@ Diese Punkte haben die Umsetzung geprägt und gelten für eigene Templates:
 | Firefox (153 ESR) legt ein Lesezeichen über 65 536 Zeichen nicht an (Places: „Invalid value for property 'url'“); cfm-Monitor hatte nach DU1.4 so 73 700 Zeichen und ließ sich nicht installieren, cfm-WLAN mit 52 000 noch | `tools/editor/build.py` lässt Kommentarzeilen, Einrückung und Leerzeilen weg und kodiert in URLs erlaubte Zeichen nicht mehr (cfm-Monitor 47 200, cfm-Editor 21 400 Zeichen); über 60 000 bricht der Bau ab. Geprüft: Anlegen per Places-API im Firefox, alt abgelehnt, neu unverändert gespeichert |
 | RouterOS 7.25rc1: Ein über die API gestartetes Skript setzt `:global`-Variablen in der gemeinsamen Umgebung (7.24.5: nicht), lesen kann `/system/script/environment` weiterhin nur ein User mit `write` und `policy` | Gast-Schalter (DW4.1) bleibt beim Zustand aus den Regeln; `cfmSsid<key>` stimmt ab 7.25 auch nach dem Schalten aus HA |
 | Dateien über die API (7.25.2, CHR 2026-11-26): `/file/print` liefert `contents` nur bis 4 KB (4000 Byte ja, 5000 Byte: Feld leer, `size` stimmt); `/file/read` braucht mehr als die Gruppe `read` („not enough permissions“). Der Quelltext eines Skripts kommt über `/system/script/print =.proplist=source` mit `read` vollständig (20 KB getestet), auch bei `policy=""` | Daten für einen Lese-User über die API, die 4 KB überschreiten können, als Quelltext eines nie ausgeführten Skripts ablegen (wie `cfm-conf`): Flottenzustand `cfm-fleet` (DU4.5, TODO 99) |
-
 | Ein WireGuard-Peer, dessen Gegenstelle ihn über die VRRP-VIP anspricht, antwortet von der realen Adresse; die Gegenstelle übernimmt sie als `current-endpoint-address` (Roaming) und hängt nach einem Wechsel des Masters am alten Router (7.25.1, auch zwischen zwei RouterOS-Geräten) | je Tunnel eine `dst-nat`-Regel VIP:Port auf die eigene Adresse – `wg-admin` (DR4.2) und jeder Standort-Tunnel (DR4.3) |
 | Ein statischer DNS-Eintrag Typ `FWD` mit `match-subdomain=yes` und `address-list=<Liste>` schreibt die aufgelösten Adressen jeder Antwort unterhalb der Domain als dynamische Einträge in die Adressliste (7.25.1, `www.example.com` → `cfm-allow-…`) | Freigaben nach Domain ohne Proxy (DR2.8); `address-list-extra-time` kommt als Zeitwert zurück (`00:30:00`, `:typeof` time) |
 | Eine statische Route in einer VRF-Tabelle mit einem Interface als Gateway braucht die Schreibweise `gateway=<if>@<vrf>` (`wgs@site2`); mit `gateway=wgs` bleibt sie inaktiv, obwohl das Interface der VRF gehört (7.25.1) | nur Labor-Gegenstelle (`e2e-vrrp.sh` 5d) |

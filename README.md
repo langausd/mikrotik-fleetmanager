@@ -113,7 +113,7 @@ tick, `mgrTick`, default 10 min).
 | `tools/upgrade-mirror.py` | temporary mirror for the built-in RouterOS update (devices without internet, `$cfmUpgrade … via=mirror`) |
 | `tools/git-host/cfm-git-sync` | external Git backup (forced command on a Linux host) |
 | `tools/chr-lab/` | test lab with RouterOS CHR in QEMU: `lab.sh`, full test `e2e.sh`, onboarding test `e2e-onboard.sh`, router test with three VRRP routers and site-to-site link `e2e-vrrp.sh`, LACP/MLAG and isolated VLANs `e2e-mlag.sh`, lab overlays `seed/`, `seed-vrrp/`, `seed-mlag*/`, notification receiver `notify-sink.py`, dyndns2 dummy `fake-ddns.py` |
-| `tools/branding/` | prototype of a branding package (DO1.8, DT3.3): cfm stub as default config (reset-proof into onboarding), CAPs mode script, cfm start on the WebFig login page; plan for the Netinstall station in [docs/de/NETINSTALL.md](docs/de/NETINSTALL.md) (German) |
+| `tools/branding/` | prototype of a branding package (DO1.8, DT3.3): cfm stub as default config (reset-proof into onboarding), CAPs mode script, cfm start on the WebFig login page; plan for the Netinstall station in [docs/en/NETINSTALL.md](docs/en/NETINSTALL.md) |
 
 Guide to each tool: [tools/README.md](tools/README.md) (German for now), to the test lab:
 [tools/chr-lab/README.md](tools/chr-lab/README.md).
@@ -225,7 +225,7 @@ port falls back to its normal profile. State: `$cfmOnboardStatus`, abort: `$cfmO
   PoE cable until the LED lights steadily after ~10 s). Then ether1 is reachable by DHCP without a firewall, and
   onboarding runs over the PoE port.
 * Run on hardware with APs in CAPs mode (hAP ax³, hAP be³); factory configs of routers and CRS switches are still
-  open, see [docs/de/TEST-STATUS.md](docs/de/TEST-STATUS.md#offen-auf-hardware) (German).
+  open, see [docs/en/TEST-STATUS.md](docs/en/TEST-STATUS.md#open-on-hardware).
 
 ## Security model (summary)
 
@@ -266,7 +266,7 @@ port falls back to its normal profile. State: `$cfmOnboardStatus`, abort: `$cfmO
 * **Existing devices:** run `$cfmAudit` before the first apply. Old bridge VLAN entries with several VIDs otherwise
   collide with the managed entries (remove with `op=purge`).
 * RouterOS ≥ 7.22 (`rosMin`); tested in the CHR lab with 7.24.2, 7.24.5, 7.25rc1, 7.25rc2, 7.25, 7.25.1, 7.25.2 and
-  7.26beta1 (details: [docs/de/TEST-STATUS.md](docs/de/TEST-STATUS.md), German). In use on hardware at two sites
+  7.26beta1 (details: [docs/en/TEST-STATUS.md](docs/en/TEST-STATUS.md)). In use on hardware at two sites
   (since 7.23.1, now all devices on 7.25 or 7.25.2): CRS418 as router and manager, manager as CHR in a VM, CRS328 as
   core switch, CRS310, hAP be³ as CAPsMAN and AP, hAP ax²/ax³, cAP ax, hEX, L009; at one site four of them (hAP be³,
   CHR, CRS310, CRS328) route with VRRP. From 7.24 on, scripts started from Winbox that use `ssh-exec` may need

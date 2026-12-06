@@ -4,7 +4,7 @@
   "admin-guide": {
    "files": {"de": "docs/de/admin-guide.md", "en": "docs/en/admin-guide.md"},
    "sections": {
-    "/1": {"de": "69497cdf646448ba", "en": "5039ea988a2d6013"},
+    "/1": {"de": "69497cdf646448ba", "en": "eba7a1d9a01294cf"},
     "1": {"de": "ee9a5a531908aa12", "en": "14914c8a38a07164"},
     "2": {"de": "dc8f6f5eea590519", "en": "0d0a8c6df3ace225"},
     "2.1": {"de": "1390fbee554440f4", "en": "84b0f166628f8983"},
@@ -14,7 +14,7 @@
     "2.5": {"de": "1afd8eb4e04a2492", "en": "78406a593f21661c"},
     "2.6": {"de": "7575c222b6ba802d", "en": "efd2d590a046d2b0"},
     "2.7": {"de": "726b698664604887", "en": "350d11415e20280a"},
-    "3": {"de": "d0b22ab224c55ac0", "en": "bb92363c370a5ad6"},
+    "3": {"de": "d0b22ab224c55ac0", "en": "a8c2051a9938a30a"},
     "4": {"de": "4870ebd745d88abd", "en": "1e5e6b72eb207a88"},
     "4.1": {"de": "069277272e8c3f86", "en": "c36db24a77352407"},
     "4.2": {"de": "0347027fec46e27c", "en": "f069c29413cc939b"},
@@ -28,7 +28,7 @@
     "4.10": {"de": "22ddddbf0fe58bac", "en": "3e01e2be3c6b799a"},
     "4.11": {"de": "3c5c21e06f0ad2ef", "en": "1608844d95a9ef58"},
     "5": {"de": "379308acada8e5e9", "en": "ad09238bd3506f89"},
-    "6": {"de": "7c91ce22fd5e5477", "en": "9b4a9c8125f75c5d"},
+    "6": {"de": "0acab397cbcd51a7", "en": "9b4a9c8125f75c5d"},
     "6.1": {"de": "2cd72982ea577bbe", "en": "e8876f0328b9ed82"},
     "6.2": {"de": "f508bfb0c7ec2d3c", "en": "1c2f6d287c203fe7"},
     "6.3": {"de": "1505606ddb128486", "en": "8e6276a8e2a9fded"},
@@ -82,12 +82,12 @@
     "10": {"de": "554f3a86eba76220", "en": "2101d7993d2c87f5"},
     "11": {"de": "99e9ce60fd0ae665", "en": "4664bbe3b518885c"},
     "11.1": {"de": "c0a11e452de73d91", "en": "f003911a29841ecc"},
-    "11.2": {"de": "6a02e4894402e801", "en": "e8fef4a87633d73e"},
+    "11.2": {"de": "6a02e4894402e801", "en": "bbf12a42b65dc4e5"},
     "12": {"de": "6fd42ea20dd6abc0", "en": "226986817c56b8d0"},
     "13": {"de": "bc6be604dbd1c8ae", "en": "5aa97e37f3bc8199"},
     "14": {"de": "1f620f450a05444d", "en": "9dcce109c0740d49"},
     "15": {"de": "e0f72948b5698cb7", "en": "ebb11402905f5037"},
-    "2.8": {"de": "c5e136edfab41a27", "en": "1bf7d2a09b4af7ff"}
+    "2.8": {"de": "8635c5a55bd9126f", "en": "1bf7d2a09b4af7ff"}
    }
   },
   "contributing": {
@@ -101,13 +101,13 @@
    "sections": {
     "/1": {"en": "1d82251c09369096", "de": "2cb75a723e5255f1"},
     "/1/1": {"en": "cf96b9c490268963", "de": "842184dc687bf86c"},
-    "/1/2": {"en": "1ef0c8236bf2ea45", "de": "aa0278851b0bbe63"},
+    "/1/2": {"en": "7f1f868ede34adad", "de": "00c0c2456846fe82"},
     "/1/3": {"en": "58a474ffa76e58e4", "de": "16d2b0d90192ecc5"},
-    "/1/4": {"en": "528c607710b2c0d6", "de": "262e6386b2a67dba"},
+    "/1/4": {"en": "528c607710b2c0d6", "de": "00d839263b4ac407"},
     "/1/5": {"en": "804059d85d2b73df", "de": "b0980a84fb756161"},
-    "/1/6": {"en": "983191f96f79b2e4", "de": "ec85131f0dc1f111"},
+    "/1/6": {"en": "af751e9cf5d407a5", "de": "ec85131f0dc1f111"},
     "/1/7": {"en": "f41f64eb44fd69cf", "de": "71f6983c35ebc122"},
-    "/1/8": {"en": "04653e9d58fde333", "de": "f4bb5d01dd1d3d50"},
+    "/1/8": {"en": "05c3b8c89ead47c6", "de": "f4bb5d01dd1d3d50"},
     "/1/9": {"en": "88e1d5027db7d25a", "de": "ff4fef2b1d39baab"}
    }
   },
@@ -150,6 +150,94 @@
     "7": {"en": "3ab21a96f5536ccd", "de": "3a1540fe3a13e720"},
     "8": {"en": "5af4b8a50b8d6d09", "de": "1b29f86496844735"},
     "9": {"en": "656c23f02daa5715", "de": "05ec9997444ebcbe"}
+   }
+  },
+  "routeros-quirks": {
+   "files": {"de": "docs/de/ROUTEROS-QUIRKS.md", "en": "docs/en/ROUTEROS-QUIRKS.md"},
+   "sections": {
+    "/1": {"de": "3e599b7afa3d4e40", "en": "7fcc1d1ac78096a4"},
+    "/1/1": {"de": "ff110eedf3143153", "en": "6e6ad337b433cd6b"},
+    "/1/2": {"de": "73248939a184229a", "en": "8a1f04e326ff3f36"}
+   }
+  },
+  "radius": {
+   "files": {"de": "docs/de/RADIUS.md", "en": "docs/en/RADIUS.md"},
+   "sections": {
+    "/1": {"de": "85297d85fca924ca", "en": "5861d4fa2b4d74b7"},
+    "1": {"de": "6bff5ea9ecda3329", "en": "3b415136303caed0"},
+    "2": {"de": "9b7c4a151f70df84", "en": "9eb912dead15d456"},
+    "3": {"de": "6299115e0b077090", "en": "16b74f559ac857cc"},
+    "4": {"de": "4fb40ce368407ec5", "en": "074c24ee5fd814d8"},
+    "4.1": {"de": "fc7dd390804afba0", "en": "4352ae8881f290ab"},
+    "4.2": {"de": "753f3e4aaed6c09c", "en": "212103f8eff77caf"},
+    "4.3": {"de": "97984849bcd088a7", "en": "7644e3f2b7653487"},
+    "4.4": {"de": "dae9fdfcb17da90c", "en": "a688f4bf5fb4c779"},
+    "4.5": {"de": "060079d1dbd94a16", "en": "86a94a373fb9dd2e"},
+    "5": {"de": "50036ae22ea1e112", "en": "af9cc39658ac1bbb"},
+    "6": {"de": "357320e8b174951b", "en": "ad08f1988980457f"},
+    "7": {"de": "e28ea17714130f84", "en": "d4596910b5550056"}
+   }
+  },
+  "netinstall": {
+   "files": {"de": "docs/de/NETINSTALL.md", "en": "docs/en/NETINSTALL.md"},
+   "sections": {
+    "/1": {"de": "5b1e403f80bdd29d", "en": "801d46fec2034f02"},
+    "1": {"de": "9a4a5e1d762ed74d", "en": "51d205a1e5649117"},
+    "2": {"de": "ceedab63186d3f42", "en": "8d09a1432e430de6"},
+    "2.1": {"de": "2ce4b0365a67883e", "en": "a662158f677204c5"},
+    "2.2": {"de": "47eb2e76d828f712", "en": "bf1b9b836c39dae2"},
+    "2.3": {"de": "a6153eb05362c158", "en": "7050075cc9e9a714"},
+    "2.4": {"de": "1e889009a923055f", "en": "f70c075550b2e6cb"},
+    "2.5": {"de": "36f3c7af2af562ff", "en": "26edcfc3b82d1740"},
+    "3": {"de": "6dffa0e6d1478e6e", "en": "05abf893a00b95f5"},
+    "4": {"de": "852089949ac72f65", "en": "e1bc821f93b3b9fa"}
+   }
+  },
+  "test-status": {
+   "files": {"de": "docs/de/TEST-STATUS.md", "en": "docs/en/TEST-STATUS.md"},
+   "sections": {
+    "/1": {"de": "6f07e454ec0e1f92", "en": "46d76027685afa0e"},
+    "/1/1": {"de": "951b28b0f570a6cb", "en": "e571baa482862abb"},
+    "/1/2": {"de": "8cea3eb2b60a5608", "en": "0ece45de9a7096b3"},
+    "/1/2/1": {"de": "93e1c6736fbda3f1", "en": "d258b17108d90219"},
+    "/1/2/2": {"de": "28bdc4a0c0649402", "en": "e4f02c5422982410"},
+    "/1/3": {"de": "7975300f01bc46f8", "en": "7975300f01bc46f8"},
+    "/1/3/1": {"de": "e2c3745c99511ffd", "en": "0be7f8ae2085d210"},
+    "/1/3/2": {"de": "d0d993bc33938a3c", "en": "35dee3f81d0ce4bc"},
+    "/1/3/3": {"de": "222646741b70d4dd", "en": "eadce80cf8a46580"},
+    "/1/4": {"de": "7a46d26f15ce8b5e", "en": "58802eb35acd1161"}
+   }
+  },
+  "tools-readme": {
+   "files": {"en": "tools/README.md", "de": "tools/README_de.md"},
+   "sections": {
+    "/1": {"en": "35e37343e372ddc5", "de": "e4bae5b253a75e42"},
+    "/1/1": {"en": "9472e363f5f4aebc", "de": "cf493e5455a149e2"},
+    "/1/2": {"en": "84cb42858bac17f5", "de": "ea90193a74acb973"},
+    "/1/3": {"en": "d945ccd26859965d", "de": "7a646bdb7ad5f379"},
+    "/1/4": {"en": "dbb68c39689f85ba", "de": "0b62b3aaff304e0e"},
+    "/1/5": {"en": "6295c1c63358320f", "de": "f7856220b0c4a763"},
+    "/1/6": {"en": "23cbd0d43c20b42c", "de": "65d87663eb08da99"},
+    "/1/7": {"en": "45bbd874b59175a0", "de": "3a915e663abf5e2c"},
+    "/1/8": {"en": "1d7348620d51cc6d", "de": "3e216d64cd20f2c1"},
+    "/1/9": {"en": "3d2217fdf8a648a4", "de": "96f6330cb9a58ece"},
+    "/1/10": {"en": "e02f5e08f5510884", "de": "c95a61ef8997a88f"},
+    "/1/11": {"en": "c32d609ef812d846", "de": "b66beb48d3317bbf"},
+    "/1/12": {"en": "8301699b85d0e6f6", "de": "7ec8fad1c6d4d2d9"},
+    "/1/13": {"en": "502b08cffac6bb5f", "de": "911d7e176ddc7821"},
+    "/1/14": {"en": "6c4c514c086cf0f1", "de": "69ef53660bfd79e1"},
+    "/1/15": {"en": "181837b5001e7eb7", "de": "c05820025d30b3bd"},
+    "/1/16": {"en": "e26c127bae71a861", "de": "6e74d8edfdc8f8a3"},
+    "/1/17": {"en": "225f99f7a34a6643", "de": "0a9bbd166ca3c02d"},
+    "/1/18": {"en": "0982329a70c8d131", "de": "617af8258a8b9949"},
+    "/1/19": {"en": "68c54ad21ed31a42", "de": "838a72c2523bb3d0"},
+    "/1/20": {"en": "0b33023c6f64d318", "de": "76952263da07061d"},
+    "/1/21": {"en": "07b01dc2da971512", "de": "14823dca667c60b0"},
+    "/1/22": {"en": "44828cf959d0f478", "de": "94540e3c1dfe5a2c"},
+    "/1/23": {"en": "a42b53b26132851f", "de": "6cc35fec89aebf33"},
+    "/1/24": {"en": "66bfdf75b2b03e97", "de": "b4be2b9fd625ffa2"},
+    "/1/25": {"en": "383bf11cf2ef6158", "de": "e46f419f62a957a2"},
+    "/1/26": {"en": "6884bf6511fe6a14", "de": "191207abab76aaf4"}
    }
   }
  }

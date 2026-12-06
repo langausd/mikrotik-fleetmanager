@@ -1,5 +1,7 @@
 # Teststand
 
+*English (Überblick, Geräte, Offen auf Hardware): [../en/TEST-STATUS.md](../en/TEST-STATUS.md)*
+
 Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-02).
 Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
 [tools/chr-lab/README_de.md](../../tools/chr-lab/README_de.md). Nummern wie DW1.5 verweisen auf
@@ -38,7 +40,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Leases, DNS-Namen, NTP-Umleitung und Bandbreitenlimit, DNS der Router samt Selbstbedienung, Netzplan, PPSK
   (mit normaler Passphrase und `ppskOnly`), WLAN-Scan, CAPsMAN-Rolle und -Umzug, AP-Rolle mit Fallback-Skript
   `cfm-fallback` (Abschalten von `slaves-static`, Abgleich von `cfm-iso` nach dem Verbinden und im Agent, DW1.12),
-  Pool/`txPower`/Band aus je AP (DW3.7), Mitschnitt per `$cfmSniff`, Bestandsgeräte, Admin-Keys je User, Benachrichtigungen, Gerätesuche, NetBox-Abgleich (`$cfmNetbox`, Ethernet-Ports im Status, `tools/netbox-abgleich.py` gegen einen kleinen Plan, DT2.3),
+  Pool/`txPower`/Band aus je AP (DW3.7), Mitschnitt per `$cfmSniff`, Bestandsgeräte, Admin-Keys je User, Benachrichtigungen, Gerätesuche, NetBox-Abgleich (`$cfmNetbox`, Ethernet-Ports im Status, `tools/netbox-compare.py` gegen einen kleinen Plan, DT2.3),
   SNMPv3, Syslog-Inhalt, Feature-Module, ein RouterOS-Downgrade auf 7.24.1 und das eingebaute Update von einem
   Spiegel; seit 2026-11-11 Freigaben nach Domain und je Client (Schritt 14m, DR2.8/DR2.9); seit 2026-11-16 die Ausgabe
   von `$cfmCheck` (Schritt 7), `$cfmIsPrimary` ohne Daten auf dem Backup (Schritt 10) und Manager-Module aus `work/`
@@ -500,9 +502,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   REST über https (`tools/cfm-lease.sh -r`) mit `lease.rest="yes"`, Passwort aus dem Vault (`user.cfm-lease`, DN1.3.1);
   Gast löschen → der Sweep entfernt seine Lease (`del` mit MAC).
 * **NetBox – Rest** (DT2.4, DT2.5, DT2.8, DT2.9; Start-Import und Abgleich gegen NetBox 4.6 an beiden Standorten
-  bestanden, siehe oben): Übernahme NetBox → Site-Daten (`tools/netbox-uebernahme.py`, seit DT2.9 mit Bonds, MLAG und
-  Tunneln) und das Custom Script *cfm-Ist* als geplanter Job gegen die echte NetBox; `netbox-import.py --ist
-  --plan-uebernehmen --ueberschreiben` erst als Probelauf (ohne `--plan-uebernehmen`) ansehen.
+  bestanden, siehe oben): Übernahme NetBox → Site-Daten (`tools/netbox-adopt.py`, seit DT2.9 mit Bonds, MLAG und
+  Tunneln) und das Custom Script *cfm-Ist* als geplanter Job gegen die echte NetBox, dabei die Umbenennung der
+  Custom Fields `cfm_ist_*` → `cfm_live_*` (0.9.1); `netbox-import.py --live --adopt-plan --overwrite` erst als
+  Probelauf (ohne `--adopt-plan`) ansehen.
 * **TLS-Meldung** (DS3.6.1, Labor `e2e.sh` 14f): mit `notify.url` am Standort mit Zertifikaten; erwartet keine Meldung,
   solange alle `ok` und über 14 Tage. Zum Testen `notify.tlsWarn` kurz auf mehr als die Resttage setzen (z.B. `100d`),
   Release, nach dem nächsten Tick `ev tls` „on“, zurücksetzen, „off“.

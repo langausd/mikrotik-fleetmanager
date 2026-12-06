@@ -120,7 +120,7 @@ Manifest holen (Fallback cm1 → cm2) → MAC prüfen → neue/geänderte Dateie
 | `tools/chr-lab/` | Testlabor mit RouterOS-CHR in QEMU: `lab.sh`, Gesamttest `e2e.sh`, Onboarding-Test `e2e-onboard.sh`, Router-Probe mit drei VRRP-Routern und Standortkopplung `e2e-vrrp.sh`, LACP/MLAG und isolierte VLANs `e2e-mlag.sh`, Lab-Overlays `seed/`, `seed-vrrp/`, `seed-mlag*/`, Empfänger für Meldungen `notify-sink.py`, dyndns2-Attrappe `fake-ddns.py` |
 | `tools/branding/` | Prototyp für ein Branding-Paket (DO1.8, DT3.3): cfm-Stub als Default-Config (Reset-fest ins Onboarding), CAPs-Mode-Skript, cfm-Start auf der WebFig-Login-Seite; Plan für die Netinstall-Station in [docs/de/NETINSTALL.md](docs/de/NETINSTALL.md) |
 
-Anleitung zu jedem Werkzeug: [tools/README.md](tools/README.md), zum Testlabor: [tools/chr-lab/README_de.md](tools/chr-lab/README_de.md).
+Anleitung zu jedem Werkzeug: [tools/README_de.md](tools/README_de.md), zum Testlabor: [tools/chr-lab/README_de.md](tools/chr-lab/README_de.md).
 
 Auf dem Manager (`cfm/` bzw. `flash/cfm/`): `work/`, `meta/`, `archive/v<N>/`, `live/m/`, `state/<name>/`, `vault/`.
 
@@ -158,7 +158,7 @@ Rollen sind kombinierbar (`"switch,manager"`, `"router,manager"`, `"switch,capsm
    (Winbox → Files), IP/Uplink oben anpassen, `/import cfm-bootstrap.rsc`. Dann am Manager:
    `$cfmEnroll name=sw1 ip=192.168.10.21 role=switch ring=1`.
 5. **Backup-Manager:** wie ein Gerät, mit `role=switch,manager-backup` enrollen.
-6. **Git-Sicherung (optional):** siehe Kopf von `tools/git-host/cfm-git-sync` ([tools/README.md](tools/README.md#git-hostcfm-git-sync)), dann `hook` in `global.rsc` setzen.
+6. **Git-Sicherung (optional):** siehe Kopf von `tools/git-host/cfm-git-sync` ([tools/README_de.md](tools/README_de.md#git-hostcfm-git-sync)), dann `hook` in `global.rsc` setzen.
 
 ## Tägliche Arbeit (im Terminal des Managers, nach `/system script run cfm-mgr`)
 

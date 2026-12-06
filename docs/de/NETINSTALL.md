@@ -1,5 +1,7 @@
 # Netinstall-Station und Branding-Paket – Plan (DO1.8, DT3.3, TODO 79)
 
+*English: [../en/NETINSTALL.md](../en/NETINSTALL.md)*
+
 Stand 2026-11-11, entschieden vom Nutzer in der Fragerunde zur Nacht auf den 11.11. Noch nicht umgesetzt; Prototypen
 liegen in [`tools/branding/`](../../tools/branding/README.md). Hintergrund: [TODO.md](TODO.md) „Onboarding: weitere Wege“,
 [DECISIONS.md](DECISIONS.md) DO1.1 (Push in die Werks-Config), DO1.8, DT3.3.

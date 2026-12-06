@@ -1,594 +1,596 @@
-# Werkzeuge (`tools/`)
+# Tools (`tools/`)
 
-Die Werkzeuge laufen auf deinem Admin-Rechner, nicht auf den MikroTik-Geräten. Ausnahmen:
-`cfm-git-sync` läuft auf einem Linux-Server, die Lesezeichen in `editor/` im Browser. Rufe alles aus
-dem Wurzelverzeichnis des Repos auf (`tools/…`). Hilfe zu den Optionen steht jeweils im Kopf der Datei.
+*Deutsch: [README_de.md](README_de.md)*
 
-**Du brauchst:** bash, OpenSSH (`ssh`, `sftp`), Python 3 (nur Standardbibliothek) und Git. Für Upload
-und Pull einen **SSH-Key** am Manager: Beide nutzen Batch-SFTP, und das kann kein Passwort abfragen.
-Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vor dem Aufruf an.
+The tools run on your admin computer, not on the MikroTik devices. Exceptions: `cfm-git-sync` runs on a Linux
+server, the bookmarks in `editor/` in the browser. Call everything from the root directory of the repo (`tools/…`).
+Help on the options is in the head of each file.
 
-**Sprache der Ausgaben** (DG1.7.2): `--lang`, sonst `CFM_LANG`, sonst die Datei `lang` des Overlays, sonst die
-Sprache des Release-Archivs, sonst die Locale (`de_*` → deutsch, sonst englisch). Seit 0.9.1 sind alle Werkzeuge
-übersetzt außer `i18n.py` selbst. Einzeldatei-Werkzeuge für andere Hosts (NetBox-Skript, PVE, Home Assistant,
-Zertifikate, `cfm-git-sync`, `cfm-lease.sh`) tragen ihre Texte in einem erzeugten Block mit (`i18n.py embed`, siehe
-unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst die Locale.
+**You need:** bash, OpenSSH (`ssh`, `sftp`), Python 3 (standard library only) and Git. For upload and pull an
+**SSH key** on the manager: both use batch SFTP, which cannot ask for a password. Give a key other than the default
+with `SFTP_OPTS="-i ~/.ssh/<key>"` before the call.
 
-| Werkzeug | Wofür |
+**Language of the output** (DG1.7.2): `--lang`, otherwise `CFM_LANG`, otherwise the file `lang` of the overlay,
+otherwise the language of the release archive, otherwise the locale (`de_*` → German, otherwise English). Since 0.9.1
+all tools are translated except `i18n.py` itself. Single-file tools for other hosts (NetBox script, PVE, Home
+Assistant, certificates, `cfm-git-sync`, `cfm-lease.sh`) carry their texts in a generated block (`i18n.py embed`, see
+below); there `--lang` or `CFM_LANG` applies, also in their configuration, otherwise the locale.
+
+| Tool | Purpose |
 |---|---|
-| [`upload-seed.sh`](#upload-seedsh) | Framework-Code (und beim ersten Mal die Site-Daten) auf den Manager laden |
-| [`pull-site.sh`](#pull-sitesh) | Site-Daten vom Manager als Sicherung ins lokale Overlay holen |
-| [`lower-names.sh`](#lower-namessh) | einmal: Dateinamen der Geräte auf dem Manager klein schreiben (TODO 103) |
-| [`new-site.py`](#new-sitepy) | eine neue Site (Overlay) aus den Beispieldaten anlegen |
-| [`rsc-check.py`](#rsc-checkpy) | RouterOS-Fallen in `.rsc`-Dateien finden, ohne Gerät |
-| [`feature-module.py`](#feature-modulepy) | welche Feature-Module eine Site braucht (nutzt `upload-seed.sh`) |
-| [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` vor jedem Commit, Warnung bei offenen Übersetzungen |
-| [`release-check.py`](#release-checkpy) | vor Push oder Release: keine Standortdaten im öffentlichen Teil des Repos |
-| [`i18n.py`](#i18npy) | Meldungstexte je Sprache: Marker im Code durch Texte ersetzen, Tabellen prüfen, Meldungskatalog |
-| [`release-build.py`](#release-buildpy) | Release-Archive bauen, eines je Sprache (`cfm-<version>-<sprache>.tar.gz`) |
-| [`doc-sync.py`](#doc-syncpy) | Übersetzungen der Doku abschnittsweise verfolgen: was ist in einer Sprache nachzuziehen? |
-| [`editor/`](#editor) | cfm-Editor, cfm-Monitor und cfm-DNS als Lesezeichen für WebFig |
-| [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS-Update für Geräte ohne Internet |
-| [`pcap-ziele.py`](#pcap-zielepy) | Internet-Ziele eines Geräts aus einem Mitschnitt, Vorschlag für `allow` |
-| [`wlan-btm.py`](#wlan-btmpy) | WLAN-Mitschnitt: kann ein Client Wechselvorschläge (802.11v), bekommt er welche? |
-| [`wifi-sign.py`](#wifi-signpy) | WLAN-Schild als A4-PDF: QR-Code, SSID, Passphrase (de/en) |
-| [`netbox-compare.py`](#netbox-comparepy) | Planung in NetBox mit cfm (Soll) und den Geräten (Ist) abgleichen |
-| [`netbox-import.py`](#netbox-importpy) | Einmaliger Start-Import cfm → NetBox |
-| [`netbox-adopt.py`](#netbox-adoptpy) | Plan aus NetBox als Vorschlag (Diff) für die Site-Daten |
-| [`netbox/`](netbox/README.md) | NetBox Custom Scripts „cfm-Abgleich“ und „cfm-Ist“ (Ist-Felder als Job): aus NetBox heraus (eigene Anleitung) |
-| [`cfm-lease.sh`](#cfm-leasesh) | feste Lease von außen eintragen (SSH oder REST, DN1.3) |
-| [`pve/`](pve/README.md) | Proxmox-Gäste mit Tag `cfm` automatisch als Lease (Timer, Hook der Community Scripts) |
-| [`wg-client-setup.sh`](#wg-client-setupsh) | WireGuard-Zugang am Linux-Laptop einrichten |
-| [`git-host/cfm-git-sync`](#git-hostcfm-git-sync) | Sicherung des Managers in ein Git-Repo |
-| [`home-assistant/cfm_ssid.py`](#home-assistantcfm_ssidpy) | Gast-SSID aus Home Assistant schalten |
-| [`home-assistant/cfm_port.py`](#home-assistantcfm_portpy) | Umschaltbaren Port (Dockingstation) aus Home Assistant schalten |
-| [`home-assistant/cfm_fleet.py`](#home-assistantcfm_fleetpy) | Zustand aller Geräte (Skript `cfm-fleet` des Managers) für Home Assistant |
-| [`cert-signer/`](cert-signer/README.md) | Signer für Gerätezertifikate (Let's Encrypt per acme-dns, DS3.6): CSRs vom Manager lesen, signieren, Manager anstoßen |
-| [`chr-lab/`](chr-lab/README_de.md) | Testlabor mit RouterOS-CHR in QEMU (eigene Anleitung); `fake-ddns.py` = dyndns2-Attrappe für den DynDNS-Test |
-| [`branding/`](branding/README.md) | Prototyp für das cfm-Branding-Paket: Stub, CAPs-Mode-Skript, cfm auf der WebFig-Login-Seite (Plan: docs/de/NETINSTALL.md, noch nicht gebaut) |
+| [`upload-seed.sh`](#upload-seedsh) | load framework code (and the first time the site data) onto the manager |
+| [`pull-site.sh`](#pull-sitesh) | fetch site data from the manager into the local overlay as a backup |
+| [`lower-names.sh`](#lower-namessh) | once: write the device file names on the manager in lowercase (TODO 103) |
+| [`new-site.py`](#new-sitepy) | create a new site (overlay) from the example data |
+| [`rsc-check.py`](#rsc-checkpy) | find RouterOS pitfalls in `.rsc` files, without a device |
+| [`feature-module.py`](#feature-modulepy) | which feature modules a site needs (used by `upload-seed.sh`) |
+| [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` before every commit, warning on open translations |
+| [`release-check.py`](#release-checkpy) | before a push or release: no site data in the public part of the repo |
+| [`i18n.py`](#i18npy) | message texts per language: replace markers in the code with texts, check tables, message catalog |
+| [`release-build.py`](#release-buildpy) | build release archives, one per language (`cfm-<version>-<language>.tar.gz`) |
+| [`doc-sync.py`](#doc-syncpy) | track translations of the docs per section: what needs updating in a language? |
+| [`editor/`](#editor) | cfm-Editor, cfm-Monitor and cfm-DNS as bookmarks for WebFig |
+| [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS update for devices without internet |
+| [`pcap-ziele.py`](#pcap-zielepy) | internet targets of a device from a capture, proposal for `allow` |
+| [`wlan-btm.py`](#wlan-btmpy) | Wi-Fi capture: can a client do transition suggestions (802.11v), does it get any? |
+| [`wifi-sign.py`](#wifi-signpy) | Wi-Fi sign as an A4 PDF: QR code, SSID, passphrase (de/en) |
+| [`netbox-compare.py`](#netbox-comparepy) | compare the planning in NetBox with cfm (intended) and the devices (live) |
+| [`netbox-import.py`](#netbox-importpy) | one-time initial import cfm → NetBox |
+| [`netbox-adopt.py`](#netbox-adoptpy) | plan from NetBox as a proposal (diff) for the site data |
+| [`netbox/`](netbox/README.md) | NetBox custom scripts "cfm-Abgleich" and "cfm-Ist" (live fields as a job): from within NetBox (own guide) |
+| [`cfm-lease.sh`](#cfm-leasesh) | register a fixed lease from outside (SSH or REST, DN1.3) |
+| [`pve/`](pve/README.md) | Proxmox guests with tag `cfm` automatically as a lease (timer, hook of the community scripts) |
+| [`wg-client-setup.sh`](#wg-client-setupsh) | set up WireGuard access on the Linux laptop |
+| [`git-host/cfm-git-sync`](#git-hostcfm-git-sync) | backup of the manager into a Git repo |
+| [`home-assistant/cfm_ssid.py`](#home-assistantcfm_ssidpy) | switch the guest SSID from Home Assistant |
+| [`home-assistant/cfm_port.py`](#home-assistantcfm_portpy) | switch a switchable port (docking station) from Home Assistant |
+| [`home-assistant/cfm_fleet.py`](#home-assistantcfm_fleetpy) | state of all devices (script `cfm-fleet` of the manager) for Home Assistant |
+| [`cert-signer/`](cert-signer/README.md) | signer for device certificates (Let's Encrypt via acme-dns, DS3.6): read CSRs from the manager, sign, trigger the manager |
+| [`chr-lab/`](chr-lab/README.md) | test lab with RouterOS CHR in QEMU (own guide); `fake-ddns.py` = dyndns2 dummy for the DynDNS test |
+| [`branding/`](branding/README.md) | prototype for the cfm branding package: stub, CAPs mode script, cfm on the WebFig login page (plan: [docs/en/NETINSTALL.md](../docs/en/NETINSTALL.md), not built yet) |
 
-**Typischer Ablauf:** `new-site.py` → Daten anpassen, `rsc-check.py site/` → `upload-seed.sh … --seed-inventory
---bootstrap` (erstes Aufsetzen, Admin-Guide 6.2). Später bei einem neuen Framework-Stand: `git pull`,
-`upload-seed.sh … --overlay site`, auf dem Manager `$cfmDiff` und `$cfmRelease`. Zwischendurch
-`pull-site.sh`, damit deine lokale Kopie der Site-Daten aktuell bleibt.
+**Typical workflow:** `new-site.py` → adapt the data, `rsc-check.py site/` → `upload-seed.sh … --seed-inventory
+--bootstrap` (first setup, admin guide 6.2). Later with a new framework version: `git pull`,
+`upload-seed.sh … --overlay site`, on the manager `$cfmDiff` and `$cfmRelease`. In between `pull-site.sh`, so that
+your local copy of the site data stays current.
 
 ---
 
 ## `upload-seed.sh`
 
-Lädt die Vorlage aus `cfm/` (plus dein Overlay) per SFTP auf den Primary-Manager. Seit DT2.2 führt
-der Manager die Site-Daten selbst. Ein normaler Upload bringt deshalb nur neuen Framework-Code
-(`lib/`, `roles/`) und lässt deine Daten auf dem Manager unangetastet.
+Loads the template from `cfm/` (plus your overlay) via SFTP onto the primary manager. Since DT2.2 the manager keeps
+the site data itself. A normal upload therefore only brings new framework code (`lib/`, `roles/`) and leaves your data
+on the manager untouched.
 
 ```bash
-tools/upload-seed.sh admin@192.168.10.2 --overlay site            # Framework-Update (der Normalfall)
-tools/upload-seed.sh admin@192.168.10.2 --overlay site --site     # zusätzlich die Site-Daten ersetzen
-tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootstrap   # erstes Aufsetzen
+tools/upload-seed.sh admin@192.168.10.2 --overlay site            # framework update (the normal case)
+tools/upload-seed.sh admin@192.168.10.2 --overlay site --site     # additionally replace the site data
+tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootstrap   # first setup
 ```
 
-* `--site` nennt vorher, welche Dateien auf dem Manager anders sind. Hast du dort etwas geändert
-  (z.B. im cfm-Editor), hol es vorher mit `pull-site.sh`, sonst ist es weg. Hostfiles kommen dabei nur aus
-  dem Overlay; fehlt dem Overlay eine Datei direkt in `work/` (z.B. `mlag.rsc`), nimmt das Skript die
-  Vorlage und nennt sie. Ebenso nennt es Port-Profile der Vorlage, die in der `profiles.rsc` des Overlays fehlen
-  (nur ein Hinweis, TODO 100).
-* `--seed-inventory` lädt auch `meta/inventory.rsc`. Das ist nur beim allerersten Mal sinnvoll und
-  bricht ab, sobald auf dem Manager echte Seriennummern stehen (`--force` überschreibt trotzdem).
-* `--bootstrap [datei]` legt die Bootstrap-Datei ins Wurzelverzeichnis des Geräts (ohne Angabe:
-  `bootstrap-manager.rsc` aus dem Overlay). Weitere Optionen: `--port`, `--base flash/cfm`.
-* Feature-Module (`lib/<rolle>.<feature>.rsc`, DG4.6) gehen nur hinüber, wenn die Site das Feature nutzt
-  (SNMP, isolierte VLANs, Admin-SSH-Keys, Bonds/MLAG, DNS aus `dns.rsc`, DNS-Selbstbedienung,
-  Bandbreitenlimit, WireGuard, schaltbare SSIDs, IPv6); nicht gebrauchte entfernt das Skript auf dem Manager und
-  nennt sie.
-  Maßgeblich sind die Site-Daten auf dem Manager, mit `--site` die hochgeladenen. Schaltest du ein
-  Feature später ein (z.B. im cfm-Editor), stoppt `$cfmCheck` das Release mit „lib/… fehlt“ – dann
-  das Skript erneut aufrufen. `--all-features` lädt alle hoch (Testlabor).
-* Vor dem Upload prüft `rsc-check.py` alles, was hinübergeht (auch die Bootstrap-Datei). Bei einem Fehler,
-  z.B. einem Kommentar in einem Array-Literal, bricht das Skript ab, ohne etwas hochzuladen;
-  `--no-check` überspringt die Prüfung.
-* Sprache (DG1.7.2): Der Code enthält statt Texten nur Marker (`i18n.py`); das Skript setzt beim Hochladen die
-  Texte einer Sprache ein. Welche: `--lang de|en`, sonst `CFM_LANG`, sonst die Datei `lang` im Overlay (legt
-  `new-site.py` an), sonst Abbruch. Aus einem Release-Archiv gilt dessen Sprache (`release-lang`), eine andere
-  lehnt das Skript ab.
-* Version (DG1.5): Das Skript hängt den Git-Stand an `$cfmVersion` in `lib/mgr-version.rsc` und nennt ihn
-  („Framework 0.9.0-dev (a1b2c3d)“, mit „geändert“ bei nicht committeten Änderungen an `lib/`, `roles/`,
-  `web/`). `$cfmStatus` zeigt ihn auf dem Manager in der ersten Zeile.
-* Notizen (`STAND.md`, `BEFUNDE.md`, CSV-Listen) bleiben lokal. Jede Datei geht einzeln mit bis zu
-  drei Versuchen hinüber. Am Ende steht `Seed hochgeladen nach … (N Dateien)`.
-* Danach auf dem Manager: `/system script run cfm-mgr`, dann `$cfmDiff` (was ist neu?) und
-  `$cfmRelease msg="…"`. Läuft auf dem Manager noch Code von vor DG2.5 (vor 2026-10-11), gilt bis
-  zu seinem eigenen Update der Handgriff aus [TODO 47](../docs/de/DONE.md#erledigte-punkte).
+* `--site` names beforehand which files on the manager differ. If you changed something there (e.g. in the
+  cfm-Editor), fetch it first with `pull-site.sh`, otherwise it is gone. Hostfiles come only from the overlay; if the
+  overlay lacks a file directly in `work/` (e.g. `mlag.rsc`), the script takes the template and names it. It likewise
+  names port profiles of the template that are missing in the `profiles.rsc` of the overlay (only a note, TODO 100).
+* `--seed-inventory` also loads `meta/inventory.rsc`. That only makes sense the very first time and aborts as soon as
+  real serial numbers are on the manager (`--force` overwrites anyway).
+* `--bootstrap [file]` puts the bootstrap file into the root directory of the device (without a value:
+  `bootstrap-manager.rsc` from the overlay). Further options: `--port`, `--base flash/cfm`.
+* Feature modules (`lib/<role>.<feature>.rsc`, DG4.6) go over only if the site uses the feature (SNMP, isolated
+  VLANs, admin SSH keys, bonds/MLAG, DNS from `dns.rsc`, DNS self-service, bandwidth limit, WireGuard, switchable
+  SSIDs, IPv6); the script removes unneeded ones on the manager and names them.
+  What counts are the site data on the manager, with `--site` the uploaded ones. If you switch a feature on later
+  (e.g. in the cfm-Editor), `$cfmCheck` stops the release with "lib/… missing" – then call the script again.
+  `--all-features` uploads all (test lab).
+* Before the upload `rsc-check.py` checks everything that goes over (including the bootstrap file). On an error, e.g.
+  a comment in an array literal, the script aborts without uploading anything; `--no-check` skips the check.
+* Language (DG1.7.2): instead of texts the code contains only markers (`i18n.py`); the script inserts the texts of
+  one language when uploading. Which one: `--lang de|en`, otherwise `CFM_LANG`, otherwise the file `lang` in the
+  overlay (created by `new-site.py`), otherwise abort. From a release archive its language applies (`release-lang`),
+  the script rejects another one.
+* Version (DG1.5): the script appends the Git revision to `$cfmVersion` in `lib/mgr-version.rsc` and names it
+  ("Framework 0.9.0-dev (a1b2c3d)", with "modified" for uncommitted changes to `lib/`, `roles/`, `web/`).
+  `$cfmStatus` shows it on the manager in the first line.
+* Notes (`STAND.md`, `BEFUNDE.md`, CSV lists) stay local. Every file goes over individually with up to three attempts.
+  At the end it says `seed uploaded to … (N files)`.
+* Then on the manager: `/system script run cfm-mgr`, then `$cfmDiff` (what is new?) and `$cfmRelease msg="…"`. If
+  the manager still runs code from before DG2.5 (before 2026-10-11), the manual step from
+  [TODO 47](../docs/de/DONE.md#erledigte-punkte) (German) applies until its own update.
 
 ## `feature-module.py`
 
-Sagt, welche Feature-Module (`cfm/work/lib/<rolle>.<feature>.rsc`, DG4.6) eine Site braucht, aus ihren
-Site-Daten (`global.rsc`, `vlans.rsc`, `wifi.rsc`, `wireguard.rsc`, `dns.rsc`, `mlag.rsc`, `hosts/`,
-`authorized_keys.<user>`). `upload-seed.sh` ruft es auf; von Hand zum Nachsehen:
+Says which feature modules (`cfm/work/lib/<role>.<feature>.rsc`, DG4.6) a site needs, from its site data
+(`global.rsc`, `vlans.rsc`, `wifi.rsc`, `wireguard.rsc`, `dns.rsc`, `mlag.rsc`, `hosts/`, `authorized_keys.<user>`).
+`upload-seed.sh` calls it; by hand to look it up:
 
 ```bash
-tools/feature-module.py site cfm/work/lib --all     # je Modul ja/nein und der Grund
+tools/feature-module.py site cfm/work/lib --all     # per module yes/no and the reason
 ```
 
-Die Daten werden nicht ausgeführt, nur nach den Schlüsseln durchsucht. Im Zweifel (Wert per `:set`
-gesetzt, unbekanntes Modul) gilt ein Modul als gebraucht. Tests: `tools/feature-module-test.py`,
-`tools/upload-seed-test.py` (gegen einen nachgebauten SFTP-Server, beide in der GitHub Action).
+The data is not executed, only searched for the keys. In case of doubt (value set via `:set`, unknown module) a
+module counts as needed. Tests: `tools/feature-module-test.py`, `tools/upload-seed-test.py` (against a simulated SFTP
+server, both in the GitHub Action).
 
 ## `pull-site.sh`
 
-Holt die Site-Daten (`global.rsc`, `vlans.rsc`, …, `hosts/`, `authorized_keys.<user>`) und
-`meta/inventory.rsc` vom Manager in dein Overlay. `lib/` und `roles/` bleiben unberührt.
+Fetches the site data (`global.rsc`, `vlans.rsc`, …, `hosts/`, `authorized_keys.<user>`) and `meta/inventory.rsc`
+from the manager into your overlay. `lib/` and `roles/` stay untouched.
 
 ```bash
-tools/pull-site.sh admin@192.168.10.2 --overlay site --dry-run    # nur zeigen, was anders ist
-tools/pull-site.sh admin@192.168.10.2 --overlay site              # holen
+tools/pull-site.sh admin@192.168.10.2 --overlay site --dry-run    # only show what differs
+tools/pull-site.sh admin@192.168.10.2 --overlay site              # fetch
 ```
 
-* Eine lokale Datei, die anders war, bleibt als `datei~` liegen. `upload-seed.sh` lädt solche
-  Dateien nie hoch, du kannst sie vergleichen und dann löschen.
-* Dateien, die es nur im Overlay gibt, nennt das Skript, löscht sie aber nicht.
-* Hostfiles mit Großbuchstaben im Overlay (`hosts/hAP-Flur.rsc`) benennt es klein um, wenn der Manager sie klein
-  führt (TODO 103); `upload-seed.sh` lädt sie ohnehin klein hoch.
-* `--port` (SSH) und `--base flash/cfm` wie bei `upload-seed.sh`.
-* Wann: nach Änderungen am Manager, vor einem Upload mit `--site` und regelmäßig als Sicherung.
-  `site/` und `site-*/` sind von Git ausgenommen. Sichere sie selbst, z.B. in einem privaten Repo.
+* A local file that was different stays as `file~`. `upload-seed.sh` never uploads such files, you can compare them
+  and then delete them.
+* Files that exist only in the overlay are named by the script but not deleted.
+* Hostfiles with uppercase letters in the overlay (`hosts/hAP-Flur.rsc`) are renamed to lowercase if the manager keeps
+  them in lowercase (TODO 103); `upload-seed.sh` uploads them in lowercase anyway.
+* `--port` (SSH) and `--base flash/cfm` as with `upload-seed.sh`.
+* When: after changes on the manager, before an upload with `--site` and regularly as a backup. `site/` and `site-*/`
+  are excluded from Git. Back them up yourself, e.g. in a private repo.
 
 ## `lower-names.sh`
 
-Einmal beim Update eines Standorts auf das Framework vom 2026-11-30 (TODO 103, Admin-Guide 8.23): Der Manager sucht
-`state/<name>/`, `meta/keys/<name>.pem` und `work/hosts/<name>.rsc` nur noch klein. Das Skript benennt vorhandene
-Ordner und Dateien per SFTP um.
+Once when updating a site to the framework from 2026-11-30 (TODO 103, admin guide 8.23): the manager looks for
+`state/<name>/`, `meta/keys/<name>.pem` and `work/hosts/<name>.rsc` only in lowercase. The script renames existing
+folders and files via SFTP.
 
 ```bash
-tools/lower-names.sh admin@192.168.10.2 --dry-run    # zeigen, was umbenannt würde
-tools/lower-names.sh admin@192.168.10.2              # Manager-Module neu laden, umbenennen, Rest prüfen
+tools/lower-names.sh admin@192.168.10.2 --dry-run    # show what would be renamed
+tools/lower-names.sh admin@192.168.10.2              # reload manager modules, rename, check the rest
 ```
 
-* Reihenfolge: `upload-seed.sh`, dieses Skript am Primary, `$cfmRelease`; danach am Backup-Manager, sobald er das
-  Release hat. Bis dahin meldet `$cfmCheck` einen Fehler und das Release bricht ab.
-* Ordner in beiden Schreibweisen führt es zusammen (der kleine gewinnt); zwei Dateien mit verschiedenem Inhalt
-  bleiben stehen und gelten als Konflikt (Exit-Code 1). `archive/` fasst es nicht an.
-* `--port`, `--base` wie bei `upload-seed.sh`, `--no-reload` ohne Neuladen der Module. SSH-Optionen in
-  `SSH_OPTS`, SFTP-Optionen in `SFTP_OPTS`.
+* Order: `upload-seed.sh`, this script on the primary, `$cfmRelease`; then on the backup manager as soon as it has the
+  release. Until then `$cfmCheck` reports an error and the release aborts.
+* It merges folders in both spellings (the lowercase one wins); two files with different content stay and count as a
+  conflict (exit code 1). It does not touch `archive/`.
+* `--port`, `--base` as with `upload-seed.sh`, `--no-reload` without reloading the modules. SSH options in `SSH_OPTS`,
+  SFTP options in `SFTP_OPTS`.
 
 ## `new-site.py`
 
-Legt ein neues Overlay aus den Beispieldaten an (ein fiktives Netz, MGMT-VLAN 10 mit 192.168.10.0/24) und
-setzt Manager-Name, Uplink, Admin-User und deinen Management-Zugang ein.
+Creates a new overlay from the example data (a fictitious network, MGMT VLAN 10 with 192.168.10.0/24) and fills in
+the manager name, uplink, admin user and your management access.
 
 ```bash
 tools/new-site.py site --name cm1 --uplink ether1 --user <your-user> --mgmt-extra <admin-pc>/32
 ```
 
-* Ergebnis: das Verzeichnis `site/` mit allen Datendateien, eine `STAND.md` mit den nächsten
-  Schritten (was du vor dem Einsatz anpassen musst) und ein `bootstrap-manager.rsc` mit ausgefülltem Kopf.
-* `--mgmt-extra` darf mehrfach vorkommen. `--force` schreibt auch in ein nicht leeres Verzeichnis.
-* `--lang de|en` wählt die Sprache der Meldungen (ohne: `CFM_LANG`, sonst deutsch bei deutscher Locale, sonst
-  englisch); sie steht in `site/lang` und gilt für `upload-seed.sh`.
-* Weiter geht es mit der `STAND.md` und dem Admin-Guide, Abschnitt 6.1.
+* Result: the directory `site/` with all data files, a `STAND.md` with the next steps (what you have to adapt before
+  use) and a `bootstrap-manager.rsc` with a filled-in head.
+* `--mgmt-extra` may occur several times. `--force` also writes into a non-empty directory.
+* `--lang de|en` chooses the language of the messages (without: `CFM_LANG`, otherwise German with a German locale,
+  otherwise English); it is stored in `site/lang` and applies to `upload-seed.sh`.
+* Continue with the `STAND.md` and the admin guide, section 6.1.
 
 ## `rsc-check.py`
 
-Findet bekannte RouterOS-Fallen in Skripten, ohne Gerät: `[` am Zeilenanfang, Escapes in
-Funktionsargumenten, `:return` in `:onerror`, leere Arrays nach `:global`, Werte, die
-`:deserialize` umdeutet, Dateien über 60 KB, Log-Meldungen mit Umlauten (kommen im Syslog als `?` an)
-und mehr.
+Finds known RouterOS pitfalls in scripts, without a device: `[` at the beginning of a line, escapes in function
+arguments, `:return` in `:onerror`, empty arrays after `:global`, values that `:deserialize` reinterprets, files over
+60 KB, log messages with umlauts (arrive in the syslog as `?`) and more.
 
 ```bash
-tools/rsc-check.py              # alle .rsc-Dateien im Repo
-tools/rsc-check.py site/        # dein Overlay
-tools/rsc-check.py --rules      # alle Regeln mit Erklärung
-python3 tools/rsc-check-test.py # Tests des Prüfskripts
+tools/rsc-check.py              # all .rsc files in the repo
+tools/rsc-check.py site/        # your overlay
+tools/rsc-check.py --rules      # all rules with an explanation
+python3 tools/rsc-check-test.py # tests of the check script
 ```
 
-* Ausgabe je Fund: `datei:zeile: FEHLER [regel] Erklärung`, am Anfang eine Zusammenfassung. Bei
-  Fehlern ist der Rückgabewert 1.
-* Ist ein Fund gewollt, schreib `# rsc-check: erlaubt <regel>` in die Zeile darüber.
-* In einem Overlay gilt die 60-KB-Grenze nur für Dateien, die `upload-seed.sh` hochlädt (oberste Ebene,
-  `hosts/`, `roles/`, `lib/`, `meta/`); Exporte als Notiz, z.B. unter `ist/`, prüft es nur auf die übrigen Regeln.
-* Das Skript ersetzt weder `:parse` noch das Labor: Ob ein Befehl auf dem Gerät existiert, sieht es nicht.
+* Output per finding: `file:line: ERROR [rule] explanation` (or `NOTE`; German `FEHLER`/`HINWEIS`), at the end a
+  summary. With errors the return value is 1.
+* If a finding is intended, write `# rsc-check: erlaubt <rule>` in the line above.
+* In an overlay the 60 KB limit applies only to files that `upload-seed.sh` uploads (top level, `hosts/`, `roles/`,
+  `lib/`, `meta/`); exports as a note, e.g. under `ist/`, are checked only against the other rules.
+* The script replaces neither `:parse` nor the lab: it does not see whether a command exists on the device.
 
 ## `release-check.py`
 
-Prüft vor einem Push oder Release, ob Standortdaten im öffentlichen Teil des Repos stehen (DG1.5). Die Muster liest
-es aus den lokalen Overlays `site-*`: MAC-Adressen, Seriennummern, Gerätenamen (Inventar, Hostfiles), Domains,
-Webhook-IDs, WireGuard-Schlüssel, private Netze und die Standortnamen selbst.
+Checks before a push or release whether site data is in the public part of the repo (DG1.5). It reads the patterns
+from the local overlays `site-*`: MAC addresses, serial numbers, device names (inventory, hostfiles), domains, webhook
+IDs, WireGuard keys, private networks and the site names themselves.
 
 ```bash
-tools/release-check.py                    # getrackte Dateien + Commits seit dem letzten Tag (ohne Tag: seit origin/main)
-tools/release-check.py --since v0.9.0     # Commits ab einem anderen Stand
-tools/release-check.py --tree-only        # nur die getrackten Dateien
-python3 tools/release-check-test.py       # Tests mit einem erfundenen Overlay
+tools/release-check.py                    # tracked files + commits since the last tag (without a tag: since origin/main)
+tools/release-check.py --since v0.9.0     # commits from another revision
+tools/release-check.py --tree-only        # only the tracked files
+python3 tools/release-check-test.py       # tests with an invented overlay
 ```
 
-* Ausgabe je Treffer: Datei und Zeile (bzw. Commit und Datei) und die Art, z.B. `docs/x.md:12: Netz (Overlay 2)`.
-  Den gefundenen Wert und den Namen des Overlays nennt sie nie: Die Ausgabe darf in ein Ticket. Bei Treffern ist
-  der Rückgabewert 1.
-* Allgemeine Werte zählen nicht: was in der Vorlage `cfm/work/*.rsc` oder im Labor steht, Werks-Netze
-  (192.168.88.0/24 u.ä.), Beispiele, Domains der Hersteller und Dienste. Weitere allgemeine Werte kommen in
-  `tools/release-check.allow` (öffentlich, also nie echte Standortdaten).
-* Ältere Historie prüft es bewusst nicht (zwei alte Fundstellen sind als unkritisch eingestuft).
-* `--release` prüft zusätzlich die Übersetzungen (`doc-sync.py check --release`) und gibt die Liste für „Known
-  issues“ aus.
+* Output per match: file and line (or commit and file) and the kind, e.g. `docs/x.md:12: network (Overlay 2)`. It
+  never names the value found or the name of the overlay: the output may go into a ticket. With matches the return
+  value is 1.
+* General values do not count: what is in the template `cfm/work/*.rsc` or in the lab, factory networks
+  (192.168.88.0/24 etc.), examples, domains of vendors and services. Further general values go into
+  `tools/release-check.allow` (public, so never real site data).
+* It deliberately does not check older history (two old finds are classified as uncritical).
+* `--release` additionally checks the translations (`doc-sync.py check --release`) and prints the list for "Known
+  issues".
 
 ## `i18n.py`
 
-Der Code unter `cfm/work/` und `bootstrap/` enthält keine Meldungstexte, sondern Marker wie `{%APL012 host=$h%}`
-(DG1.7.2). Die Texte stehen je Sprache in `cfm/i18n/<sprache>.tsv` (`ID`, Flag `L` = Log-Meldung mit
-`cfm-<ID> ` davor, Text mit `{platzhaltern}`); Feature-Module bringen eigene Tabellen mit
-(`lib/<rolle>.<feature>.<sprache>.tsv`, IDs mit X).
+The code under `cfm/work/` and `bootstrap/` contains no message texts but markers like `{%APL012 host=$h%}`
+(DG1.7.2). The texts are per language in `cfm/i18n/<language>.tsv` (`ID`, flag `L` = log message with `cfm-<ID> `
+in front, text with `{placeholders}`); feature modules bring their own tables (`lib/<role>.<feature>.<language>.tsv`,
+IDs with X).
 
 ```bash
-tools/i18n.py check                        # Tabellen und alle Marker prüfen (auch CI und Pre-Commit)
-tools/i18n.py text --lang en APL033 free=1 req=2   # Text einer ID; --re/--ere als grep-Muster (Labor)
-tools/i18n.py expand --lang de cfm/work/lib/agent.rsc   # eine Datei mit eingesetzten Texten
-tools/i18n.py catalog                      # docs/<sprache>/messages.md neu schreiben (--check: aktuell?)
-tools/i18n.py embed                        # Textblöcke der Einzeldatei-Werkzeuge erneuern (0.9.1)
-python3 tools/i18n-test.py                 # Tests des Generators (auch in der GitHub Action)
+tools/i18n.py check                        # check tables and all markers (also CI and pre-commit)
+tools/i18n.py text --lang en APL033 free=1 req=2   # text of an ID; --re/--ere as a grep pattern (lab)
+tools/i18n.py expand --lang de cfm/work/lib/agent.rsc   # one file with the texts inserted
+tools/i18n.py catalog                      # rewrite docs/<language>/messages.md (--check: current?)
+tools/i18n.py embed                        # renew the text blocks of the single-file tools (0.9.1)
+python3 tools/i18n-test.py                 # tests of the generator (also in the GitHub Action)
 ```
 
-* Neue Meldung: ID in beiden Tabellen eintragen (nächste freie Nummer des Bereichs, nie eine alte wieder
-  vergeben), im Code den Marker setzen, `check` und `catalog` aufrufen.
-* Eine Datei aus dem Quellbaum direkt auf den Manager kopieren geht nicht mehr: `$cfmRelease` lehnt Dateien mit
-  Markern ab. Hochladen mit `upload-seed.sh`, einzeln mit `expand`.
-* Werkzeuge nutzen dieselben Tabellen (Bereiche `T..`, gemeinsame Texte `TOL`): Shell-Skripte mit
-  `. tools/i18n.sh` und `t <ID> name=wert`, Python mit `i18n.translator(i18n.tool_lang(...))`. Längere Vorlagen
-  liegen je Sprache in `tools/templates/` (z.B. `STAND.<sprache>.md` für `new-site.py`).
-* Werkzeuge, die als einzelne Datei auf einem anderen Host laufen (NetBox-Skript, PVE, Home Assistant,
-  Zertifikate, `cfm-git-sync`, `cfm-lease.sh`), finden die Tabellen dort nicht. Sie tragen zwischen
-  `# --- cfm-i18n:` und `# --- cfm-i18n Ende ---` einen erzeugten Block mit den Texten ihrer IDs in allen Sprachen
-  und `T(ID, name=wert)` (Shell: `$(T ID name=wert)`). Nach einer Änderung an den Tabellen oder neuen IDs
-  `tools/i18n.py embed` aufrufen; `check` meldet einen veralteten Block.
+* New message: enter the ID in both tables (next free number of the area, never reuse an old one), set the marker in
+  the code, call `check` and `catalog`.
+* Copying a file from the source tree directly onto the manager no longer works: `$cfmRelease` rejects files with
+  markers. Upload with `upload-seed.sh`, single files with `expand`.
+* Tools use the same tables (areas `T..`, shared texts `TOL`): shell scripts with `. tools/i18n.sh` and
+  `t <ID> name=value`, Python with `i18n.translator(i18n.tool_lang(...))`. Longer templates are per language in
+  `tools/templates/` (e.g. `STAND.<language>.md` for `new-site.py`).
+* Tools that run as a single file on another host (NetBox script, PVE, Home Assistant, certificates, `cfm-git-sync`,
+  `cfm-lease.sh`) do not find the tables there. Between `# --- cfm-i18n:` and `# --- cfm-i18n Ende ---` they carry a
+  generated block with the texts of their IDs in all languages and `T(ID, name=value)` (shell: `$(T ID name=value)`).
+  After a change to the tables or new IDs call `tools/i18n.py embed`; `check` reports an outdated block.
 
 ## `release-build.py`
 
-Baut die Release-Archive (DG1.7.2), je Sprache eines: `dist/cfm-<version>-<sprache>.tar.gz` plus `SHA256SUMS`.
-Im Archiv stehen Code und Bootstrap mit eingesetzten Texten, `install.html` der Lesezeichen in der Sprache, die
-Werkzeuge mit allen Tabellen und die Doku in allen Sprachen; nie ein `site-*`.
+Builds the release archives (DG1.7.2), one per language: `dist/cfm-<version>-<language>.tar.gz` plus `SHA256SUMS`.
+The archive contains code and bootstrap with the texts inserted, `install.html` of the bookmarks in the language, the
+tools with all tables and the docs in all languages; never a `site-*`.
 
 ```bash
-tools/release-build.py --ref v0.9.0        # aus dem Tag (git archive), Version aus lib/mgr-version.rsc
-tools/release-build.py --worktree --version 0.9.0-test   # Probe aus dem Arbeitsbaum, vor dem Commit
+tools/release-build.py --ref v0.9.0        # from the tag (git archive), version from lib/mgr-version.rsc
+tools/release-build.py --worktree --version 0.9.0-test   # trial from the working tree, before the commit
 ```
 
-* Prüft je Archiv: kein Marker übrig, keine Datei unter `work/` über 60 KB, kein `site-*`. Bei einem Fehler
-  Exit 1, es entsteht kein Archiv. Es lädt nichts hoch und setzt keinen Tag.
-* Ablauf eines Releases: [RELEASE.md](../docs/de/RELEASE.md).
+* Checks per archive: no marker left, no file under `work/` over 60 KB, no `site-*`. On an error exit 1, no archive is
+  created. It uploads nothing and sets no tag.
+* Release procedure: [RELEASE.md](../docs/de/RELEASE.md) (German).
 
 ## `doc-sync.py`
 
-Verfolgt zweisprachige Dokumente abschnittsweise (DG1.7.1): Ändert sich ein Abschnitt in einer Sprache, meldet es,
-dass die andere Fassung nachzuziehen ist. Welche Dokumente dazugehören und den Stand der letzten Bestätigung je
-Abschnitt hält `docs/i18n-sync.json`. Beide Fassungen brauchen dieselben Überschriften (Ebene, Nummer, Reihenfolge).
+Tracks bilingual documents per section (DG1.7.1): if a section changes in one language, it reports that the other
+version needs updating. Which documents belong to it and the state of the last confirmation per section are kept in
+`docs/i18n-sync.json`. Both versions need the same headings (level, number, order).
 
 ```bash
-tools/doc-sync.py check                    # was ist offen? (auch: Gerüst ungleich, kaputte Links, Codeblöcke)
-tools/doc-sync.py status                   # je Dokument: gleich / offen / markiert
-tools/doc-sync.py ok admin-guide 8.23      # Abschnitt nachgezogen oder nur korrigiert: bestätigen
-tools/doc-sync.py ok admin-guide 8.23 --only de  # nur die deutsche Korrektur bestätigen, Übersetzung steht aus
-tools/doc-sync.py mark admin-guide 8.23 en # englisch „Possibly outdated“ mit Link auf die deutsche Fassung
-tools/doc-sync.py stub admin-guide en docs/en/admin-guide.md   # neue Sprache als Gerüst anlegen
-python3 tools/doc-sync-test.py             # Tests
+tools/doc-sync.py check                    # what is open? (also: skeleton differs, broken links, code blocks)
+tools/doc-sync.py status                   # per document: equal / open / marked
+tools/doc-sync.py ok admin-guide 8.23      # section updated or only corrected: confirm
+tools/doc-sync.py ok admin-guide 8.23 --only de  # confirm only the German correction, translation pending
+tools/doc-sync.py mark admin-guide 8.23 en # English "Possibly outdated" with a link to the German version
+tools/doc-sync.py stub admin-guide en docs/en/admin-guide.md   # create a new language as a skeleton
+python3 tools/doc-sync-test.py             # tests
 ```
 
-* Abschnittsnummer = Nummer der Überschrift; ohne Nummer Elternnummer und Position (`8.6/2`).
-* Leerzeichen, Zeilenumbrüche und reines Umnummerieren gelten nicht als Änderung.
-* Codeblöcke müssen in allen Sprachen bis auf Kommentare gleich sein (Warnung); Diagramme und Beispielausgaben
-  als ` ```text ` auszeichnen, die werden übersetzt.
-* Ein offener Abschnitt mit Hinweis (`mark`, `stub`) ist für ein Release erlaubt und steht unter „Known issues“;
-  `ok` entfernt den Hinweis wieder.
+* Section number = number of the heading; without a number the parent number and position (`8.6/2`).
+* Whitespace, line breaks and pure renumbering do not count as a change.
+* Code blocks must be the same in all languages except for comments (warning); mark diagrams and example output as
+  ` ```text `, those are translated.
+* An open section with a notice (`mark`, `stub`) is allowed for a release and is listed under "Known issues"; `ok`
+  removes the notice again.
+* `test-status`: the English version contains only the overview, the devices and the open items; the other
+  sections only link to the German version. If they change in German, confirm with `ok test-status <nr>`.
 
 ## `git-hooks/pre-commit`
 
-Prüft vor jedem Commit die gestagten `.rsc`-Dateien mit `rsc-check.py --staged` und blockiert den
-Commit bei Fehlern. Bei geänderten `.md`-Dateien meldet es offene Übersetzungen (`doc-sync.py check --hook`), lässt
-den Commit aber durch.
+Checks the staged `.rsc` files with `rsc-check.py --staged` before every commit and blocks the commit on errors. For
+changed `.md` files it reports open translations (`doc-sync.py check --hook`) but lets the commit through.
 
 ```bash
-git config core.hooksPath tools/git-hooks    # einmal je Klon
-git commit --no-verify                       # im Ausnahmefall ohne Prüfung
+git config core.hooksPath tools/git-hooks    # once per clone
+git commit --no-verify                       # in exceptional cases without the check
 ```
 
-Auf GitHub prüft zusätzlich die Action `rsc-check` (`.github/workflows/rsc-check.yml`) jeden Push – neben
-`rsc-check.py` auch die Tests der übrigen Werkzeuge (`wifi-sign.py`, QR-Encoder, `upload-seed.sh`, `wlan-btm.py`, `new-site.py`).
-Ein Fehler bricht die Schritte danach ab; im Log der Action den ersten roten Schritt ansehen.
+On GitHub the action `rsc-check` (`.github/workflows/rsc-check.yml`) additionally checks every push – besides
+`rsc-check.py` also the tests of the other tools (`wifi-sign.py`, QR encoder, `upload-seed.sh`, `wlan-btm.py`,
+`new-site.py`). An error aborts the following steps; look at the first red step in the log of the action.
 
 ## `editor/`
 
-Drei Werkzeuge für WebFig, die über die REST-API derselben Adresse arbeiten. Gestartet werden sie über ein
-festes Lesezeichen „cfm“ (DT3.2), das ihren Code vom Gerät lädt. Aus dem Netz wird nichts geladen.
+Three tools for WebFig that work via the REST API of the same address. They are started via a fixed bookmark "cfm"
+(DT3.2) that loads their code from the device. Nothing is loaded from the internet.
 
-* **cfm-Editor** (DT3.1): Site-Daten auf dem Manager bearbeiten, prüfen, Diff zum Release, Probelauf,
-  Release an Ring 0 (ohne Notiz nur nach Rückfrage), Promote, Status, WLAN-Schild drucken (DT3.4.1, Passphrase aus dem Vault),
-  Kanäle und Sendeleistung der APs, WLAN-Scan mit „Vorschlag übernehmen“ in `wifi.rsc` (DT3.5). Anmelden mit einem User der Gruppe `full`.
-* **cfm-Monitor** (DU2.2, DU1.4; früher cfm-WLAN): Reiter WLAN mit den Clients je AP live und Roaming als
-  Zeitleiste (in WebFig des CAPsMAN, Leserecht genügt); Reiter Suche findet Geräte nach MAC, IP, Name,
-  Port, AP oder SSID (`$cfmFind`, in WebFig des Managers, Gruppe `full`).
-* **cfm-DNS** (DN3.2): DNS-Selbstbedienung in WebFig eines Routers mit `self` in `dns.rsc` – gesperrte Namen
-  der letzten Minuten, häufigste Abfragen, „Freischalten anfragen“. Der User `dns` sieht nur das eigene
-  Gerät, ein Admin alle und macht Freischaltungen dauerhaft. Für die Clients: `install.html` weitergeben,
-  „cfm“ ziehen, WebFig des eigenen Gateways öffnen.
+* **cfm-Editor** (DT3.1): edit site data on the manager, check, diff to the release, dry run, release to ring 0
+  (without a note only after confirmation), promote, status, print the Wi-Fi sign (DT3.4.1, passphrase from the
+  vault), channels and transmit power of the APs, Wi-Fi scan with "apply proposal" in `wifi.rsc` (DT3.5). Log in with
+  a user of the group `full`.
+* **cfm-Monitor** (DU2.2, DU1.4; formerly cfm-WLAN): tab Wi-Fi with the clients per AP live and roaming as a timeline
+  (in WebFig of the CAPsMAN, read permission is enough); tab search finds devices by MAC, IP, name, port, AP or SSID
+  (`$cfmFind`, in WebFig of the manager, group `full`).
+* **cfm-DNS** (DN3.2): DNS self-service in WebFig of a router with `self` in `dns.rsc` – blocked names of the last
+  minutes, most frequent queries, "request unblocking". The user `dns` sees only its own device, an admin all and
+  makes unblockings permanent. For the clients: pass on `install.html`, drag "cfm", open WebFig of their own gateway.
 
-So richtest du sie ein:
+How to set them up:
 
-1. `tools/editor/install.html` im Browser öffnen (als lokale Datei) und den Knopf „cfm“ einmal in die
-   Lesezeichen-Leiste ziehen.
-2. WebFig öffnen (`http://<IP>/webfig/` des Managers bzw. des CAPsMAN), „cfm“ anklicken und anmelden
-   (der Passwort-Manager trägt die WebFig-Daten ein). Auf dem Manager wählst du Editor oder Monitor, auf
-   dem CAPsMAN startet gleich der Monitor, auf einem Router cfm-DNS. Der Browser merkt sich die Anmeldung bis zum Schließen.
-   Voraussetzung: Dienst `www` (oder `www-ssl`) in `services`.
+1. Open `tools/editor/install.html` in the browser (as a local file) and drag the button "cfm" into the bookmarks bar
+   once.
+2. Open WebFig (`http://<IP>/webfig/` of the manager or the CAPsMAN), click "cfm" and log in (the password manager
+   fills in the WebFig credentials). On the manager you choose editor or monitor, on the CAPsMAN the monitor starts
+   right away, on a router cfm-DNS. The browser remembers the login until it is closed. Requirement: service `www`
+   (or `www-ssl`) in `services`.
 
-Den Code legt `tools/editor/build.py` nach `cfm/work/web/` (und baut `install.html`). Nach einer Änderung an
-`cfm-editor.js`, `cfm-qr.js` (QR-Encoder des WLAN-Schilds, Test: `tools/editor/cfm-qr-test.py` mit gjs und libzbar),
-`cfm-radios.js` (Kanalvorschlag in `wifi.rsc` übernehmen, Test: `tools/editor/cfm-radios-test.py` mit node),
-`cfm-diff.js` (Zeilen-Diff für den Hinweis „auf dem Manager geändert“, Test: `tools/editor/cfm-diff-test.py` mit gjs
-oder node; Browser-Test des Hinweises: `tools/editor/cfm-editor-browser-test.py` mit Firefox headless),
-`cfm-monitor.js` oder `cfm-dns.js`: `build.py`, mit `upload-seed.sh` hochladen, releasen – das
-Lesezeichen bleibt. Die Dateien in `cfm/work/web/` nie von Hand ändern: `build.py --check` meldet, wenn sie nicht
-zur Quelle passen (läuft auch im Pre-Commit-Hook). Für Geräte mit einem Framework-Stand ohne `web/` stehen in `install.html` weiter die
-vollständigen Lesezeichen von cfm-Monitor und cfm-DNS (Code im Lesezeichen, nach jeder Fassung neu ziehen); den
-cfm-Editor gibt es nur noch über „cfm“ (DT3.1.4). Alte Lesezeichen
-„cfm-Editor“, „cfm-Monitor“ und „cfm-WLAN“ kannst du danach löschen. Mehr im Admin-Guide, 8.1, 8.10, 8.11.
+`tools/editor/build.py` puts the code into `cfm/work/web/` (and builds `install.html`). After a change to
+`cfm-editor.js`, `cfm-qr.js` (QR encoder of the Wi-Fi sign, test: `tools/editor/cfm-qr-test.py` with gjs and libzbar),
+`cfm-radios.js` (apply a channel proposal in `wifi.rsc`, test: `tools/editor/cfm-radios-test.py` with node),
+`cfm-diff.js` (line diff for the notice "changed on the manager", test: `tools/editor/cfm-diff-test.py` with gjs or
+node; browser test of the notice: `tools/editor/cfm-editor-browser-test.py` with Firefox headless), `cfm-monitor.js`
+or `cfm-dns.js`: `build.py`, upload with `upload-seed.sh`, release – the bookmark stays. Never change the files in
+`cfm/work/web/` by hand: `build.py --check` reports if they do not match the source (also runs in the pre-commit
+hook). For devices with a framework version without `web/`, `install.html` still contains the complete bookmarks of
+cfm-Monitor and cfm-DNS (code in the bookmark, drag again after every version); the cfm-Editor is only available via
+"cfm" (DT3.1.4). You can delete old bookmarks "cfm-Editor", "cfm-Monitor" and "cfm-WLAN" afterwards. More in the
+admin guide, 8.1, 8.10, 8.11.
 
 ## `upgrade-mirror.py`
 
-Ein Spiegel für das eingebaute RouterOS-Update (DV1.5). Damit aktualisieren sich Geräte, die selbst
-kein Internet haben (z.B. im MGMT-VLAN), von deinem Rechner aus.
+A mirror for the built-in RouterOS update (DV1.5). With it devices that have no internet themselves (e.g. in the MGMT
+VLAN) update from your computer.
 
 ```bash
-sudo tools/upgrade-mirror.py 7.24.5     # lauscht auf Port 80, holt Dateien bei Bedarf von MikroTik
+sudo tools/upgrade-mirror.py 7.24.5     # listens on port 80, fetches files from MikroTik when needed
 ```
 
-Auf dem Manager dann `$cfmUpgrade ver=7.24.5 host=<gerät> via=mirror mirror=<IP deines Rechners>`.
-Ist das Update durch, beendest du den Spiegel mit Strg+C.
+Then on the manager `$cfmUpgrade ver=7.24.5 host=<device> via=mirror mirror=<IP of your computer>`. Once the update
+is through, stop the mirror with Ctrl+C.
 
-* `--prefetch arm64:routeros,wifi-qcom mmips:routeros` lädt vorab (z.B. solange du noch Internet
-  hast), `--offline` nimmt dann nur den Zwischenspeicher (`--dir`, Standard `~/.cache/cfm-upgrade-mirror`).
-* Port 80 schon belegt (z.B. Apache)? `--export /var/www/html` schreibt die Dateien statisch hinein.
-  Danach `routeros/` dort wieder löschen.
-* Ohne root: `--port 8080` und eine Weiterleitung von Port 80 dorthin; `--bind <IP>` lauscht nur auf einer Adresse.
-* Die Geräte müssen deinen Rechner auf Port 80 erreichen (Firewall des Rechners). Die Pakete sind
-  von MikroTik signiert, RouterOS prüft das beim Installieren.
+* `--prefetch arm64:routeros,wifi-qcom mmips:routeros` loads in advance (e.g. while you still have internet),
+  `--offline` then takes only the cache (`--dir`, default `~/.cache/cfm-upgrade-mirror`).
+* Port 80 already in use (e.g. Apache)? `--export /var/www/html` writes the files statically into it. Delete
+  `routeros/` there again afterwards.
+* Without root: `--port 8080` and a forward from port 80 to it; `--bind <IP>` listens only on one address.
+* The devices must reach your computer on port 80 (firewall of the computer). The packages are signed by MikroTik,
+  RouterOS checks that when installing.
 
 ## `pcap-ziele.py`
 
-Ein Gerät soll in eine Zone ohne Internet (z.B. IoT), braucht aber seine Cloud. Freigeben kannst du
-sie mit einer `allow`-Liste in `global.rsc` (Admin-Guide, `policy`/`allow`) – vorher musst du wissen,
-welche Namen und Ports das Gerät anspricht. Das Skript liest dazu einen Mitschnitt.
+A device is to go into a zone without internet (e.g. IoT), but needs its cloud. You can permit it with an `allow` list
+in `global.rsc` (admin guide, `policy`/`allow`) – before that you have to know which names and ports the device
+talks to. The script reads a capture for that.
 
-1. Mitschnitt aufnehmen, während das Gerät arbeitet (App bedienen, Programm starten), am besten
-   einige Stunden: an einer Fritz!Box unter `http://fritz.box/html/capture.html` die Schnittstelle,
-   an der das Gerät hängt (WLAN oder LAN) – der Mitschnitt ist ein Download im Browser und reißt ab, sobald der
-   Rechner das Netz wechselt. Besser am cfm-Router: `$cfmSniff host=<router> lease=<name> duration=12h` auf dem
-   Manager (Admin-Guide, DU2.3) schneidet nur dieses Gerät mit, der Manager legt die Datei unter `sniff/` ab
-   (`scp <user>@<manager>:cfm/sniff/<datei>.pcap .`).
-2. Auswerten:
+1. Record a capture while the device works (operate the app, start a program), preferably for a few hours: on a
+   Fritz!Box under `http://fritz.box/html/capture.html` the interface the device is attached to (Wi-Fi or LAN) – the
+   capture is a download in the browser and breaks off as soon as the computer changes networks. Better on the cfm
+   router: `$cfmSniff host=<router> lease=<name> duration=12h` on the manager (admin guide, DU2.3) captures only this
+   device, the manager stores the file under `sniff/` (`scp <user>@<manager>:cfm/sniff/<file>.pcap .`).
+2. Evaluate:
 
 ```bash
-tools/pcap-ziele.py mitschnitt.eth --leases site/leases.rsc        # welche Geräte sind drin?
+tools/pcap-ziele.py mitschnitt.eth --leases site/leases.rsc        # which devices are in it?
 tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --list waschmaschine
 ```
 
-Je Gerät siehst du die DNS-Anfragen, die Verbindungen ins Internet (Port, Adresse, Name aus DNS,
-TLS oder HTTP) und im LAN, am Ende einen Vorschlag wie `"waschmaschine"={"api.example.com:tcp/443"}`.
-Prüfe ihn: Einträge mit einer IP statt eines Namens können sich ändern. Liest pcap (auch das „modifizierte“ der Fritz!Box) und pcapng, auch abgebrochene `.part`-Dateien, ohne
-Fremdpakete. Verschlüsseltes QUIC (`udp/443`) zeigt nur die Adresse, den Namen dann aus den DNS-Anfragen.
+Per device you see the DNS queries, the connections to the internet (port, address, name from DNS, TLS or HTTP) and
+in the LAN, at the end a proposal like `"waschmaschine"={"api.example.com:tcp/443"}`. Check it: entries with an IP
+instead of a name can change. Reads pcap (also the "modified" one of the Fritz!Box) and pcapng, also aborted `.part`
+files, without third-party packages. Encrypted QUIC (`udp/443`) shows only the address, the name then from the DNS
+queries.
 
 ## `wlan-btm.py`
 
-Ein Client bleibt an einem schwachen AP hängen, obwohl `steer` (DW2.4) ihn wechseln lassen soll. Vorschläge zum
-Wechsel (BSS Transition, 802.11v) schickt der AP nur Clients, die das in ihrer Anmeldung melden. Das Skript liest einen
-Mitschnitt vom Funk und zeigt es je Client – dazu 802.11k, FT, die AKMs und den Ablauf (Anmeldung, Trennung mit Grund,
-Wechselvorschläge mit Antwort).
+A client sticks to a weak AP although `steer` (DW2.4) should make it change. The AP sends suggestions to change (BSS
+Transition, 802.11v) only to clients that report this in their association. The script reads a capture from the air
+and shows it per client – plus 802.11k, FT, the AKMs and the sequence (association, disconnect with reason,
+transition suggestions with answer).
 
-1. Mitschnitt auf einem freien Radio im Kanal des APs (es sendet währenddessen nicht als AP):
+1. Capture on a free radio in the channel of the AP (it does not transmit as an AP meanwhile):
    `/interface/wifi/sniffer wifi1 pcap-file=btm pcap-size-limit=20000000 duration=4m filter="type == 0 && subtype != 8"`
-   (nur Management-Frames ohne Beacons), Datei per `scp` holen. Oder als Strom: `stream-address=<Rechner>` und am
-   Rechner `tcpdump -i <if> -w btm.pcap udp port 37008`. An einem Radio, das der CAPsMAN verwaltet, lehnt RouterOS den
-   Sniffer ab (`failure: not allowed`, 7.25.1); vorher `/interface/wifi/cap/set enabled=no` – das Radio hört dann im
-   Monitor-Modus auch fremde Frames auf seinem Kanal, aber nur in Funkreichweite: Gerät nahe an den Client stellen.
-2. Während der Aufnahme am Client WLAN aus und wieder an – erst der Association Request zeigt die Fähigkeiten.
-3. Auswerten:
+   (only management frames without beacons), fetch the file via `scp`. Or as a stream: `stream-address=<computer>` and
+   on the computer `tcpdump -i <if> -w btm.pcap udp port 37008`. On a radio managed by the CAPsMAN, RouterOS rejects
+   the sniffer (`failure: not allowed`, 7.25.1); first `/interface/wifi/cap/set enabled=no` – the radio then also hears
+   foreign frames on its channel in monitor mode, but only within radio range: put the device close to the client.
+2. During the recording switch Wi-Fi off and on again on the client – only the association request shows the
+   capabilities.
+3. Evaluate:
 
 ```bash
-tools/wlan-btm.py btm.pcap --mac 02:00:00:00:00:AA     # ein Client
-tools/wlan-btm.py btm.pcap                              # alle, die sich im Mitschnitt anmelden
+tools/wlan-btm.py btm.pcap --mac 02:00:00:00:00:AA     # one client
+tools/wlan-btm.py btm.pcap                              # all that associate in the capture
 ```
 
-Die Zusammenfassung zeigt jede Fassung der Fähigkeiten getrennt – je Quelle (Association Request, gezielter Probe
-Request, Wildcard-Probe) und SSID, mit Anzahl und Zeit. Handys schicken je nach Probe verschiedene Extended
-Capabilities (ein Android-Handy: gezielte Probes ohne BTM-Bit, Wildcard-Probes mit); das Urteil („→ …“) stützt sich
-deshalb nur auf den (Re)Association Request je SSID. FT und AKM nennt das Skript nur dort – Probe Requests tragen keine
-Mobility Domain. Fehlt der Association Request, sagt die letzte Zeile das. Steht dort „meldet KEIN BSS Transition“,
-hilft bei diesem Client nur eine Trennschwelle (`drop`/`join`/`hold`).
-`--all` zeigt jeden Management-Frame der Clients (sonst Probe Requests nur zusammengefasst), `--probe` die Fähigkeiten
-aus Probe Requests auch ohne `--mac` (zufällige MACs der Handys erscheinen dann einzeln).
-Mit PMF (WPA3) sind die Wechselvorschläge selbst verschlüsselt – das Skript zeigt dann nur Zeit, Richtung und Länge.
-Liest pcap/pcapng mit 802.11, Radiotap (mit Signal) oder TZSP; nur Standardbibliothek.
+The summary shows every version of the capabilities separately – per source (association request, directed probe
+request, wildcard probe) and SSID, with count and time. Phones send different extended capabilities depending on the
+probe (an Android phone: directed probes without the BTM bit, wildcard probes with it); the verdict ("→ …") is
+therefore based only on the (re)association request per SSID. The script names FT and AKM only there – probe requests
+carry no mobility domain. If the association request is missing, the last line says so. If it says "reports NO
+BSS Transition", only a disconnect threshold (`drop`/`join`/`hold`) helps for this client.
+`--all` shows every management frame of the clients (otherwise probe requests only summarized), `--probe` the
+capabilities from probe requests also without `--mac` (random MACs of the phones then appear individually).
+With PMF (WPA3) the transition suggestions themselves are encrypted – the script then shows only time, direction and
+length. Reads pcap/pcapng with 802.11, radiotap (with signal) or TZSP; standard library only.
 
 ## `wifi-sign.py`
 
-Ein Schild zum Aushängen, z.B. fürs Gäste-WLAN: A4-PDF mit Überschrift (Deutsch und Englisch), QR-Code (rund
-12 cm, das übliche Format `WIFI:T:…;S:…;P:…;;` – iOS und Android verbinden sich direkt aus der Kamera), darunter SSID
-und Passphrase zum Abtippen (Monospace, `0/O` und `l/1` unterscheidbar). Die SSID kommt aus `wifi.rsc` des Overlays,
-die Passphrase aus dem Vault des Managers (`cfm:psk.<Schlüssel>`, per SSH) oder verdeckt von der Tastatur:
+A sign to put up, e.g. for the guest Wi-Fi: A4 PDF with a heading (German and English), QR code (about 12 cm, the usual
+format `WIFI:T:…;S:…;P:…;;` – iOS and Android connect directly from the camera), below it SSID and passphrase for
+typing (monospace, `0/O` and `l/1` distinguishable). The SSID comes from `wifi.rsc` of the overlay, the passphrase from
+the vault of the manager (`cfm:psk.<key>`, via SSH) or hidden from the keyboard:
 
 ```bash
 tools/wifi-sign.py --overlay site --ssid guest --manager <user>@<manager> -o ~/gast-wlan.pdf
-tools/wifi-sign.py --overlay site --ssid guest                    # Passphrase abfragen
-tools/wifi-sign.py --name Cafe --sec none                         # offenes Netz, ohne Passphrase
+tools/wifi-sign.py --overlay site --ssid guest                    # ask for the passphrase
+tools/wifi-sign.py --name Cafe --sec none                         # open network, without a passphrase
 ```
 
-Optionen: `--title "Gäste-WLAN|Guest Wi-Fi"` (zwei Zeilen), `--hint "…"` (Zeile am unteren Rand), `--hidden` (SSID
-nicht ausgestrahlt), `--passphrase-stdin` (Passphrase aus einer Pipe), `--port` (SSH-Port des Managers). Typ im QR-Code: `WPA` für WPA2 und gemischt WPA2/WPA3, `SAE` nur bei reinem WPA3. Das PDF enthält
-die Passphrase und entsteht mit Rechten `0600` – nicht ins Repo legen, nach einem Passwortwechsel neu erzeugen. Braucht
-`python3-segno` und `python3-cairo` (Debian/Ubuntu). Tests: `tools/wifi-sign-test.py`.
-Dasselbe Schild ohne Python: Knopf „WLAN-Schild“ im cfm-Editor (DT3.4.1).
+Options: `--title "Gäste-WLAN|Guest Wi-Fi"` (two lines), `--hint "…"` (line at the bottom), `--hidden` (SSID not
+broadcast), `--passphrase-stdin` (passphrase from a pipe), `--port` (SSH port of the manager). Type in the QR code:
+`WPA` for WPA2 and mixed WPA2/WPA3, `SAE` only for pure WPA3. The PDF contains the passphrase and is created with
+permissions `0600` – do not put it into the repo, create it anew after a password change. Needs `python3-segno` and
+`python3-cairo` (Debian/Ubuntu). Tests: `tools/wifi-sign-test.py`. The same sign without Python: button "Wi-Fi sign"
+in the cfm-Editor (DT3.4.1).
 
 ## `netbox-compare.py`
 
-Vergleicht die Planung in NetBox mit cfm und den Geräten (TODO 55, DT2.3, Admin-Guide 8.21). NetBox ist der
-Planungsstand, cfm bleibt führend: Das Tool ändert nichts, weder in NetBox noch in den Site-Daten, es berichtet nur.
-Bis 0.9.0 hieß es `netbox-abgleich.py`; der alte Name leitet bis 1.0.0 mit Warnung weiter.
+Compares the planning in NetBox with cfm and the devices (TODO 55, DT2.3, admin guide 8.21). NetBox is the planning
+state, cfm stays in charge: the tool changes nothing, neither in NetBox nor in the site data, it only reports. Up to
+0.9.0 it was named `netbox-abgleich.py`; the old name forwards with a warning until 1.0.0.
 
 ```bash
 NETBOX_TOKEN=… tools/netbox-compare.py --netbox https://netbox.example --site <slug> --manager admin@192.168.10.2
-tools/netbox-compare.py --netbox … --site … --token-file ~/.netbox-token --state <verz>   # state/ liegt lokal
-tools/netbox-compare.py --plan plan.json --state <verz>                                  # ohne NetBox
+tools/netbox-compare.py --netbox … --site … --token-file ~/.netbox-token --state <verz>   # state/ is local
+tools/netbox-compare.py --plan plan.json --state <verz>                                  # without NetBox
 ```
 
-* Mit `--manager` startet das Tool am Manager `$cfmNetbox` (wertet die Site-Daten aus, Standard: letztes Release,
-  `--ver 0` = `work/`) und holt per SFTP `state/netbox.json` und je Gerät `state/<name>/netbox.json`, `status.dat`
-  und `export.rsc`. Dafür brauchst du wie bei `pull-site.sh` einen SSH-Key am Manager.
-* Verglichen werden Geräte (Seriennummer, Modell, `cfm_role`, MGMT-IP), Ports (vorhanden, Profil `cfm_port` bzw.
-  `cfm_port_default`, 802.1Q-Modus, Bond), Kabel (NetBox ↔ `links` im Hostfile ↔ LLDP/MNDP), VLANs, Prefixe,
-  IP-Adressen (MGMT, Gateways/VIPs, feste Leases, WireGuard und alle Adressen auf den Geräten) und Tunnel der
-  Standortkopplung.
-* Ausgabe je Bereich: `✘` Abweichung, `!` Hinweis, mit `--all` auch `·` Info (z.B. Adressen, die nur in NetBox
-  stehen). `--json` gibt die Befunde als JSON aus (je Befund `area` = `devices`/`ports`/`cables`/`vlans`/`prefixes`/`ips`/`tunnels`, `kind` = `deviation`/`note`/`info`, `object`, `text`; bis 0.9.0 deutsche Schlüssel), `--save-plan <datei>` legt den gelesenen Plan ab. Exit-Code
-  0 ohne Abweichung, 1 mit, 2 bei einem Fehler.
-* `--port` (SSH) und `--base flash/cfm` wie bei `upload-seed.sh`.
-* `--save-plan <datei>` ohne `--state`/`--manager`: nur NetBox lesen und den Plan speichern (Test von Token und
-  Zugriff, auch bevor `$cfmNetbox` auf dem Manager ist).
-* `--read-only [--key <datei>] [--known-hosts <datei>]`: Soll und Ist als User `cfm-netbox` holen (nur Lesen, `global.rsc` `netbox`; das Skript
-  `cfm-netbox-run` gibt die Dateien aus, kein SFTP; immer das letzte Release, die Ablage kennt der Manager). So ruft es das Custom Script in `tools/netbox/` auf.
-* Token anlegen (nur lesend) und ablegen: Admin-Guide 8.21. `--ca <pem>` für eine NetBox mit eigenem Zertifikat,
-  `--insecure` prüft das Zertifikat nicht.
-* `--vlan-group <slug>`: VLANs aus einer VLAN-Gruppe statt der Site. Token mit `nbt_` (NetBox 4.5) geht als Bearer,
-  ältere als `Token`. Nur Standardbibliothek; Tests: `tools/netbox-compare-test.py`.
+* With `--manager` the tool starts `$cfmNetbox` on the manager (evaluates the site data, default: last release,
+  `--ver 0` = `work/`) and fetches via SFTP `state/netbox.json` and per device `state/<name>/netbox.json`,
+  `status.dat` and `export.rsc`. For that you need an SSH key on the manager as with `pull-site.sh`.
+* Compared are devices (serial number, model, `cfm_role`, MGMT IP), ports (present, profile `cfm_port` or
+  `cfm_port_default`, 802.1Q mode, bond), cables (NetBox ↔ `links` in the hostfile ↔ LLDP/MNDP), VLANs, prefixes,
+  IP addresses (MGMT, gateways/VIPs, fixed leases, WireGuard and all addresses on the devices) and tunnels of the site
+  coupling.
+* Output per area: `✘` deviation, `!` note, with `--all` also `·` info (e.g. addresses that exist only in NetBox).
+  `--json` prints the findings as JSON (per finding `area` = `devices`/`ports`/`cables`/`vlans`/`prefixes`/`ips`/
+  `tunnels`, `kind` = `deviation`/`note`/`info`, `object`, `text`; up to 0.9.0 German keys), `--save-plan <file>`
+  stores the plan read. Exit code 0 without a deviation, 1 with, 2 on an error.
+* `--port` (SSH) and `--base flash/cfm` as with `upload-seed.sh`.
+* `--save-plan <file>` without `--state`/`--manager`: only read NetBox and save the plan (test of token and access,
+  also before `$cfmNetbox` is on the manager).
+* `--read-only [--key <file>] [--known-hosts <file>]`: fetch intended and live state as user `cfm-netbox` (read only,
+  `global.rsc` `netbox`; the script `cfm-netbox-run` outputs the files, no SFTP; always the last release, the manager
+  knows the location). This is how the custom script in `tools/netbox/` calls it.
+* Create the token (read-only) and store it: admin guide 8.21. `--ca <pem>` for a NetBox with its own certificate,
+  `--insecure` does not check the certificate.
+* `--vlan-group <slug>`: VLANs from a VLAN group instead of the site. Tokens with `nbt_` (NetBox 4.5) go as Bearer,
+  older ones as `Token`. Standard library only; tests: `tools/netbox-compare-test.py`.
 
 ## `netbox-import.py`
 
-Einmaliger Start-Import cfm → NetBox (TODO 55 Baustein 2, DT2.3, Admin-Guide 8.21): legt in NetBox an, was dort fehlt,
-damit danach dort geplant und mit `netbox-compare.py` verglichen werden kann.
+One-time initial import cfm → NetBox (TODO 55 building block 2, DT2.3, admin guide 8.21): creates in NetBox what is
+missing there, so that planning can then happen there and be compared with `netbox-compare.py`.
 
 ```bash
-tools/netbox-import.py --site <slug> --manager admin@192.168.10.2 --save-plan plan.json   # nur der Plan
-tools/netbox-import.py --site <slug> --state <verz> --netbox https://netbox.example --token-file <rw-token>   # Probelauf
-tools/netbox-import.py … --write                                                          # anlegen
+tools/netbox-import.py --site <slug> --manager admin@192.168.10.2 --save-plan plan.json   # only the plan
+tools/netbox-import.py --site <slug> --state <verz> --netbox https://netbox.example --token-file <rw-token>   # dry run
+tools/netbox-import.py … --write                                                          # create
 ```
 
-* Quellen wie beim Abgleich (`--manager` startet `$cfmNetbox`, oder `--state`; `--ver`, `--port`, `--base`).
-* Ohne `--netbox`: nur der Plan aus cfm (Zusammenfassung, Hinweise auf Übersprungenes, mit `--save-plan` als
-  Datei im Format des Abgleichs). Mit `--netbox` ohne `--write`: Probelauf, NetBox wird nur gelesen, `+` =
-  würde angelegt, `~` = würde ergänzt. `--write` braucht ein Token mit Schreibrecht.
-* Vorhandenes bleibt, nur leere Felder werden gefüllt; ein zweiter Lauf legt nichts an. Die Site wird angelegt, wenn
-  sie fehlt. NetBox 3.7 bis 4.6 (`device_role`/`role`, `content_types`/`object_types`, Prefix-`site`/`scope` ab 4.2,
-  Tunnel mit Kapselung WireGuard ab 4.0, davor `ip-ip`).
-* `--vlan-group`, `--ca`, `--insecure` wie beim Abgleich. Tests: `tools/netbox-import-test.py` (NetBox im Speicher,
-  Rundlauf Import → Abgleich ohne Abweichung).
-* Netze, die mehrere Standorte nutzen: `--vrf <name> --vrf-net <cidr>` (mehrfach) legt sie samt Adressen in eine VRF
-  (DT2.6); ohne die Option bleibt ein Prefix einer anderen Site unberührt.
-* Regelmäßig (DT2.4): `--live` pflegt nur Ist-Felder (`cfm_live_ros`, `cfm_live_seen`, `cfm_live_neighbor`; bis 0.9.0 `cfm_ist_*`, der erste Lauf benennt sie um, die Werte bleiben; leere
-  Seriennummer), zeigt neue Objekte und die Abweichungen des Plans; `--live --adopt-plan` legt Neues an und füllt
-  leere Plan-Felder; `--overwrite` (mit `--write` bzw. `--live --adopt-plan`) ersetzt auch abweichende
-  Plan-Werte durch die aus cfm (DT2.9, Zeilen `≠`). `--read-only --key … --known-hosts …` wie beim Abgleich (User
-  `cfm-netbox`). Exit-Code 1 bei Abweichungen.
+* Sources as with the comparison (`--manager` starts `$cfmNetbox`, or `--state`; `--ver`, `--port`, `--base`).
+* Without `--netbox`: only the plan from cfm (summary, notes on what was skipped, with `--save-plan` as a file in the
+  format of the comparison). With `--netbox` without `--write`: dry run, NetBox is only read, `+` = would be created,
+  `~` = would be completed. `--write` needs a token with write permission.
+* Existing data stays, only empty fields are filled; a second run creates nothing. The site is created if it is
+  missing. NetBox 3.7 to 4.6 (`device_role`/`role`, `content_types`/`object_types`, prefix `site`/`scope` from 4.2,
+  tunnels with encapsulation WireGuard from 4.0, before that `ip-ip`).
+* `--vlan-group`, `--ca`, `--insecure` as with the comparison. Tests: `tools/netbox-import-test.py` (NetBox in memory,
+  round trip import → comparison without deviation).
+* Networks used by several sites: `--vrf <name> --vrf-net <cidr>` (several times) puts them including addresses into a
+  VRF (DT2.6); without the option a prefix of another site stays untouched.
+* Regularly (DT2.4): `--live` maintains only live fields (`cfm_live_ros`, `cfm_live_seen`, `cfm_live_neighbor`; up to
+  0.9.0 `cfm_ist_*`, the first run renames them, the values stay; empty serial number), shows new objects and the
+  deviations of the plan; `--live --adopt-plan` creates new objects and fills empty plan fields; `--overwrite` (with
+  `--write` or `--live --adopt-plan`) also replaces differing plan values with those from cfm (DT2.9, lines `≠`).
+  `--read-only --key … --known-hosts …` as with the comparison (user `cfm-netbox`). Exit code 1 on deviations.
 
-* Fehlt in NetBox ein Gerätetyp, legt der Import ihn mit Interface-Vorlagen aus den Ports des ersten Geräts an.
-  `--type-yaml <verzeichnis>` schreibt je neuem Typ einen Entwurf für die Device-Type-Library (auch im Probelauf).
+* If a device type is missing in NetBox, the import creates it with interface templates from the ports of the first
+  device. `--type-yaml <directory>` writes a draft for the device type library per new type (also in the dry run).
 
 ## `wg-client-setup.sh`
 
-Legt die WireGuard-Verbindung zum Admin-Netz als NetworkManager-Verbindung an (Linux, braucht
-`nmcli`; den Schlüssel erzeugt `genkey` mit `wg` aus `wireguard-tools`, ohne das Paket mit OpenSSL). Das
-geht in zwei Schritten, weil jede Seite den Public Key der anderen braucht:
+Creates the WireGuard connection to the admin network as a NetworkManager connection (Linux, needs `nmcli`; `genkey`
+creates the key with `wg` from `wireguard-tools`, without the package with OpenSSL). This takes two steps, because
+each side needs the public key of the other:
 
 ```bash
-tools/wg-client-setup.sh genkey      # 1. Schlüssel erzeugen, Public Key nach wireguard.rsc (peers)
-                                     #    dann $cfmRelease; den Key des Routers zeigt /interface/wireguard/print
+tools/wg-client-setup.sh genkey      # 1. create the key, public key into wireguard.rsc (peers)
+                                     #    then $cfmRelease; /interface/wireguard/print shows the router's key
 tools/wg-client-setup.sh connect --name cfm-mgmt --endpoint <öffentliche-IP>:13231 \
   --server-pubkey <KEY-DES-ROUTERS> --address 192.168.250.2/32 \
-  --allowed-ips 192.168.250.0/24,192.168.10.0/24     # 2. Verbindung anlegen
-nmcli connection up cfm-mgmt                         # verbinden
+  --allowed-ips 192.168.250.0/24,192.168.10.0/24     # 2. create the connection
+nmcli connection up cfm-mgmt                         # connect
 ```
 
-Den Schlüssel legt `genkey` unter `~/.config/wireguard/<name>.key` ab (`--keyfile` ändert das, bei `connect`
-ebenso); `--keepalive 25` hält die Verbindung hinter NAT offen. Die Adresse passt zu `peers.<name>.addr` in `wireguard.rsc`. Mit VRRP ist der Endpoint die VIP des
-WAN-VLANs, der Key ist auf allen Routern derselbe. Mehr dazu im Admin-Guide, Abschnitt 8.8.
+`genkey` stores the key under `~/.config/wireguard/<name>.key` (`--keyfile` changes that, likewise with `connect`);
+`--keepalive 25` keeps the connection open behind NAT. The address matches `peers.<name>.addr` in `wireguard.rsc`.
+With VRRP the endpoint is the VIP of the WAN VLAN, the key is the same on all routers. More in the admin guide,
+section 8.8.
 
 ## `git-host/cfm-git-sync`
 
-Externe Sicherung (DS2.4): Nach Release, Rollback, Promote, Audit, Onboarding, Vault-Backup und neuen
-Geräte-Exporten ruft der Manager per SSH dieses Skript auf einem Linux-Server auf. Es holt den
-Stand per SFTP und committet ihn in ein Git-Repo, auf Wunsch mit `git push`.
+External backup (DS2.4): after release, rollback, promote, audit, onboarding, vault backup and new device exports the
+manager calls this script on a Linux server via SSH. It fetches the state via SFTP and commits it into a Git repo,
+optionally with `git push`.
 
-* Einrichtung einmalig, Schritt für Schritt im Kopf des Skripts: User `cfm` auf dem Server, Key des
-  Managers als Forced Command in `~cfm/.ssh/authorized_keys`, ein SFTP-User `cfm-git` auf den
-  Managern, `/etc/cfm-git-sync.conf`, in `global.rsc` `"hook"={"host"=…;"user"="cfm"}`.
-* Von Hand auf dem Server: `cfm-git-sync manual`. Admin-Guide, Abschnitt 6.5.
+* Setup once, step by step in the head of the script: user `cfm` on the server, key of the manager as a forced command
+  in `~cfm/.ssh/authorized_keys`, an SFTP user `cfm-git` on the managers, `/etc/cfm-git-sync.conf`, in `global.rsc`
+  `"hook"={"host"=…;"user"="cfm"}`.
+* By hand on the server: `cfm-git-sync manual`. Admin guide, section 6.5.
 
 ## `home-assistant/cfm_ssid.py`
 
-Schaltet eine schaltbare SSID (DW4.1, DW4.2, z.B. das Gast-WLAN) aus Home Assistant und fragt ihren
-Zustand (an den WLAN-Interfaces) und die eingebuchten Clients ab. Es spricht direkt die RouterOS-API
-des CAPsMAN an.
+Switches a switchable SSID (DW4.1, DW4.2, e.g. the guest Wi-Fi) from Home Assistant and queries its state (on the
+Wi-Fi interfaces) and the connected clients. It talks directly to the RouterOS API of the CAPsMAN.
 
 ```bash
 cfm_ssid.py guest on | off | state | until | clients
 ```
 
-Die Zugangsdaten stehen in `cfm_ssid.json` neben dem Skript. Einbau in Home Assistant, Test und
-Fehlersuche: [docs/de/home-assistant.md](../docs/de/home-assistant.md).
+The credentials are in `cfm_ssid.json` next to the script. Integration into Home Assistant, test and troubleshooting:
+[docs/en/home-assistant.md](../docs/en/home-assistant.md).
 
 ## `home-assistant/cfm_port.py`
 
-Schaltet einen umschaltbaren Port (`portSwitch` im Hostfile, DP1.4.1, z.B. die Dockingstation) aus Home Assistant
-zwischen `normal` und `alt` und fragt den Zustand ab. Es spricht die RouterOS-API des Geräts mit dem Port an, mit
-demselben User wie `cfm_ssid.py`.
+Switches a switchable port (`portSwitch` in the hostfile, DP1.4.1, e.g. the docking station) from Home Assistant
+between `normal` and `alt` and queries the state. It talks to the RouterOS API of the device with the port, with the
+same user as `cfm_ssid.py`.
 
 ```bash
 cfm_port.py 192.168.10.30 dock normal | alt | state
 ```
 
-Liegt neben `cfm_ssid.py` (nutzt dessen API-Client und `cfm_ssid.json`). Einbau in Home Assistant:
-[docs/de/home-assistant.md](../docs/de/home-assistant.md), Abschnitt 8.
+Sits next to `cfm_ssid.py` (uses its API client and `cfm_ssid.json`). Integration into Home Assistant:
+[docs/en/home-assistant.md](../docs/en/home-assistant.md), section 8.
 
 ## `home-assistant/cfm_fleet.py`
 
-Liest den Flottenzustand aus dem Skript `cfm-fleet` (TODO 99, DU4.5) per RouterOS-API von den Managern und gibt ihn als eine
-Zeile JSON für einen `command_line`-Sensor aus: je Gerät stumm, Release, Apply, RouterOS-Version, Update, Lizenz,
-dazu die offenen Meldungen. Fragt alle genannten Manager und nimmt den neuesten Stand.
+Reads the fleet state from the script `cfm-fleet` (TODO 99, DU4.5) via the RouterOS API from the managers and prints
+it as one line of JSON for a `command_line` sensor: per device silent, release, apply, RouterOS version, update,
+license, plus the open messages. Queries all managers given and takes the newest state.
 
 ```bash
-cfm_fleet.py 192.168.10.2,192.168.10.3        # oder "managers" in cfm_ssid.json
+cfm_fleet.py 192.168.10.2,192.168.10.3        # or "managers" in cfm_ssid.json
 ```
 
-Liegt neben `cfm_ssid.py` (nutzt dessen API-Client und `cfm_ssid.json`). Tests: `cfm_fleet-test.py`. Einbau in Home
-Assistant: [docs/de/home-assistant.md](../docs/de/home-assistant.md), Abschnitt 9.
+Sits next to `cfm_ssid.py` (uses its API client and `cfm_ssid.json`). Tests: `cfm_fleet-test.py`. Integration into
+Home Assistant: [docs/en/home-assistant.md](../docs/en/home-assistant.md), section 9.
 
 ## `chr-lab/`
 
-Das Testlabor startet RouterOS als virtuelle Maschinen und spielt ganze Abläufe durch (Aufnahme,
-Release, Rollback, Onboarding, VRRP, MLAG …). Anleitung: [chr-lab/README_de.md](chr-lab/README_de.md).
+The test lab starts RouterOS as virtual machines and plays through whole sequences (enrollment, release, rollback,
+onboarding, VRRP, MLAG …). Guide: [chr-lab/README.md](chr-lab/README.md).
 
 ## `cfm-lease.sh`
 
-Feste Lease von außen eintragen (TODO 102, DN1.3, Admin-Guide 8.22): ruft am Primary-Manager das Skript `cfm-lease`
-auf, per SSH als User `cfm-lease` (Key, `global.rsc lease.from`) oder mit `-r` per REST (`/rest/execute`, Passwort in
-`CFM_LEASE_PW`, `lease.rest="yes"`).
+Register a fixed lease from outside (TODO 102, DN1.3, admin guide 8.22): calls the script `cfm-lease` on the primary
+manager, via SSH as user `cfm-lease` (key, `global.rsc lease.from`) or with `-r` via REST (`/rest/execute`, password
+in `CFM_LEASE_PW`, `lease.rest="yes"`).
 
 ```bash
-tools/cfm-lease.sh -k ~/.ssh/cfm-lease cfm-lease@192.168.10.2 add name=web1 vlan=30        # MAC und IP wählt der Manager
+tools/cfm-lease.sh -k ~/.ssh/cfm-lease cfm-lease@192.168.10.2 add name=web1 vlan=30        # the manager chooses MAC and IP
 tools/cfm-lease.sh -k ~/.ssh/cfm-lease cfm-lease@192.168.10.2 add name=cam2 vlan=40 mac=02:00:00:00:00:41 ip=60 acme=yes
 tools/cfm-lease.sh -k ~/.ssh/cfm-lease cfm-lease@192.168.10.2 del name=web1
 CFM_LEASE_PW=… tools/cfm-lease.sh -r -c ca.pem cfm-lease@manager.example.net list vlan=30
 ```
 
-Ausgabe: `LEASE ok vlan=… name=… mac=… ip=…`, `RELEASE v<N>` bzw. `RELEASE no (<Grund>)`, ggf. `CNAME …`, am Ende
-`RESULT ok` (Exit-Code 0) oder `RESULT error: …` (1); ein Manager vor cfm 0.9.0 schreibt `ERGEBNIS`, geht auch. Für Proxmox: `tools/pve/`.
+Output: `LEASE ok vlan=… name=… mac=… ip=…`, `RELEASE v<N>` or `RELEASE no (<reason>)`, possibly `CNAME …`, at the end
+`RESULT ok` (exit code 0) or `RESULT error: …` (1); a manager before cfm 0.9.0 writes `ERGEBNIS`, which works too. For
+Proxmox: `tools/pve/`.
 
 ## `netbox-adopt.py`
 
-Bis 0.9.0 `netbox-uebernahme.py` (leitet bis 1.0.0 mit Warnung weiter). Gegenrichtung zu `netbox-import.py` (TODO 55,
-DT2.5, Admin-Guide 8.21): Plan aus NetBox als unified diff gegen ein
-Site-Overlay – `ports`/`portDefault`/`links` der Hostfiles, Leases mit DNS-Namen und MAC, neue VLANs als Kommentar,
-LAGs als `bonds` im Hostfile bzw. als MLAG-Bond in `mlag.rsc`, Tunnel `wg-site-*` als Kommentar in `wireguard.rsc` (DT2.9).
+Up to 0.9.0 `netbox-uebernahme.py` (forwards with a warning until 1.0.0). Opposite direction to `netbox-import.py`
+(TODO 55, DT2.5, admin guide 8.21): plan from NetBox as a unified diff against a site overlay –
+`ports`/`portDefault`/`links` of the hostfiles, leases with DNS names and MAC, new VLANs as a comment, LAGs as `bonds`
+in the hostfile or as an MLAG bond in `mlag.rsc`, tunnels `wg-site-*` as a comment in `wireguard.rsc` (DT2.9).
 
 ```bash
 tools/netbox-adopt.py --overlay site-a --netbox https://netbox.example --token-file <ro-token> --site <slug>
-tools/netbox-adopt.py --overlay site-a --plan plan.json        # Plan aus netbox-compare.py --save-plan (ohne Leases)
+tools/netbox-adopt.py --overlay site-a --plan plan.json        # plan from netbox-compare.py --save-plan (without leases)
 tools/netbox-adopt.py … --diff-file vorschlag.diff | --write
 ```
 
-Nichts wird gelöscht, Kommentare und Reihenfolge bleiben; Exit-Code 0 = nichts zu tun, 1 = Vorschlag, 2 = Fehler.
+Nothing is deleted, comments and order stay; exit code 0 = nothing to do, 1 = proposal, 2 = error.
 Tests: `tools/netbox-adopt-test.py`.
-

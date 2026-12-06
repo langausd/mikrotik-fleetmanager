@@ -1726,7 +1726,7 @@ TRL021	-	Allgemeine Werte (kein Standortbezug) in tools/release-check.allow eint
 TRL022	-	keine Treffer
 TRL023	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TUM000	-	Werkzeug upgrade-mirror.py
-TUM001	-	Befristeter Spiegel für das eingebaute RouterOS-Update (TODO 38, DV1.5); Einzelheiten im Kopf von tools/upgrade-mirror.py und in tools/README.md.
+TUM001	-	Befristeter Spiegel für das eingebaute RouterOS-Update (TODO 38, DV1.5); Einzelheiten im Kopf von tools/upgrade-mirror.py und in tools/README_de.md.
 TUM002	-	  {r}: keine NPK-Kennung, verworfen
 TUM003	-	  geladen: {r} ({n} Bytes)
 TUM004	-	Zielversion, z.B. 7.24.5 oder 7.25beta5

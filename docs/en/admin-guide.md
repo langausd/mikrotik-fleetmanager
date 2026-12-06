@@ -4,8 +4,8 @@
 
 For network admins who want to run a MikroTik fleet (about 5–20 devices, RouterOS 7) with cfm: concept, planning,
 getting started, day-to-day operations, emergencies and custom templates. Why something is built the way it is is explained in
-[DECISIONS.md](../de/DECISIONS.md), RouterOS quirks in [ROUTEROS-QUIRKS.md](../de/ROUTEROS-QUIRKS.md), open items in
-[TODO.md](../de/TODO.md), completed ones in [DONE.md](../de/DONE.md) (these documents are in German for now).
+[DECISIONS.md](../de/DECISIONS.md), RouterOS quirks in [ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md), open items in
+[TODO.md](../de/TODO.md), completed ones in [DONE.md](../de/DONE.md) (DECISIONS, TODO and DONE are in German for now).
 
 > **Language:** cfm comes in English and German, one release archive per language; every message carries an ID
 > `cfm-XXXnnn` that is the same in both (section 2.8, catalog [messages.md](messages.md)). This guide quotes the
@@ -14,7 +14,7 @@ getting started, day-to-day operations, emergencies and custom templates. Why so
 > **Test status:** In the CHR lab all tests pass on RouterOS 7.25.1 and 7.25.2 (except the wireless parts). On
 > hardware cfm runs at two sites with 14 devices on RouterOS 7.25 and 7.25.2; at one of them four devices route with
 > VRRP. What exactly has been tested and what is still open on hardware (among others: backup manager, onboarding
-> against factory configurations of routers, MLAG, isolated VLANs) is listed in [TEST-STATUS.md](../de/TEST-STATUS.md). Plan a
+> against factory configurations of routers, MLAG, isolated VLANs) is listed in [TEST-STATUS.md](TEST-STATUS.md). Plan a
 > pilot with a test device for every additional device type.
 
 **Contents:** [1 What cfm does](#1-what-cfm-does) · [2 Concepts](#2-concepts) ·
@@ -221,7 +221,7 @@ Before you deploy anything, settle these points:
 
 **Hardware and software:**
 * RouterOS ≥ `rosMin` (7.22); tested in the CHR lab with 7.24.2, 7.24.5, 7.25rc1, 7.25rc2, 7.25 and 7.26beta1, on
-  hardware since 7.23.1, now 7.25 (see [TEST-STATUS.md](../de/TEST-STATUS.md)).
+  hardware since 7.23.1, now 7.25 (see [TEST-STATUS.md](TEST-STATUS.md)).
 * Manager: any MikroTik with enough flash (the archive holds `archiveKeep` versions; RouterOS packages need about
   20 MB per architecture and version, on USB/NVMe via `pkgPath` if necessary) and with internet access for the
   package downloads (without internet: place the packages by hand, 8.6).
@@ -2692,9 +2692,9 @@ These traps only show up when actually loading via `/import`, not in the syntax 
   error that cannot be caught.
 
 The complete list is in the header of `cfm/work/lib/lib.rsc` and in
-[ROUTEROS-QUIRKS.md](../de/ROUTEROS-QUIRKS.md#im-chr-labor-verifizierte-routeros-eigenheiten-ab-7242) (in German for
-now), the quirks found on hardware (e.g. `find` also returns dynamic entries)
-[right below](../de/ROUTEROS-QUIRKS.md#auf-hardware-verifizierte-routeros-eigenheiten).
+[ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md#routeros-quirks-verified-in-the-chr-lab-from-7242), the quirks found on
+hardware (e.g. `find` also returns dynamic entries)
+[right below](ROUTEROS-QUIRKS.md#routeros-quirks-verified-on-hardware).
 
 **Check script:** `tools/rsc-check.py` finds these traps without a device, plus unbalanced brackets, files that are too
 large and dotfiles under `work/`:

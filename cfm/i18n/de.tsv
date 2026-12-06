@@ -1258,6 +1258,57 @@ TCS013	-	{d} ({c}): signiere ({m})
 TCS014	-	Zertifikat passt nicht zum CSR
 TCS015	-	{d} ({c}): Zertifikat bereit
 TCS016	-	FEHLER {d}: {e}
+TDS000	-	Werkzeug doc-sync.py
+TDS001	-	Unbekanntes Dokument {d} (bekannt: {k}).
+TDS002	-	{d}: Datei {f} ({s}) fehlt.
+TDS003	-	Ende
+TDS004	-	{d}: Gerüst {s} weicht von {r} ab bei Überschrift {i} ({f}:{z}): {r} {x}, {s} {y}
+TDS005	-	{d}: Schlüssel doppelt in {f}: {k}
+TDS006	-	{r}:{n}: Link auf #{a} in {z} kommt nicht an
+TDS007	-	{d} {a} → {n}: nur umnummeriert (das nächste „ok“ übernimmt das)
+TDS008	-	{o}: gleich, Hinweis in {m} überflüssig (ok entfernt ihn)
+TDS009	-	{o}: in {g} geändert – prüfen, dann ok
+TDS010	-	{o}: neu – nach dem Übersetzen bestätigen mit ok
+TDS011	-	{o}: in {g} geändert, {s} nachziehen (oder mark)
+TDS012	-	{o}: {s} ohne Hinweis und unbestätigt – übersetzt? dann ok
+TDS013	-	{o}: geändert – bestätigen mit ok
+TDS014	-	Warnung {d} {k}: Codeblöcke {a}/{s} unterscheiden sich nicht nur in Kommentaren ({f}:{z})
+TDS015	-	markiert (für ein Release erlaubt, Known issues): {n} Abschnitte
+TDS016	-	doc-sync: offene Übersetzungen oder Fehler (Commit geht trotzdem durch)
+TDS017	-	doc-sync: alle Fassungen gleich
+TDS018	-	{d}: Gerüst ungleich (Details: check)
+TDS019	-	{d} ({f}): {n} Abschnitte, {g} gleich, {o} offen, {m} markiert
+TDS020	-	Erst das Gerüst angleichen, dann bestätigen.
+TDS021	-	Unbekannte Abschnitte: {k}
+TDS022	-	{d} hat keine Fassung {s}
+TDS023	-	{d}: {n} Abschnitte bestätigt
+TDS024	-	Abschnitt {n} nicht gefunden
+TDS025	-	{d} {n} ({s}) hat schon einen Hinweis
+TDS026	-	Fassung {x}: Form <sprache>=<datei>, Datei muss existieren
+TDS027	-	{d} hat schon eine Fassung {s}
+TDS028	-	{f} existiert schon
+TDS029	-	{f}: Gerüst mit {n} Abschnitten angelegt; Überschriften übersetzen, Abschnitte füllen und je Abschnitt bestätigen: tools/doc-sync.py ok {d} <nr>
+TDS030	-	* `{f}` {k} „{t}“: Fassung {s} ausstehend bzw. veraltet
+TDS031	-	markierte Abschnitte erlauben (Known issues)
+TDS032	-	nur warnen, Exit-Code immer 0
+TDS033	-	nur diese Fassung bestätigen (Hinweise der anderen bleiben)
+TDS034	-	ok braucht Abschnittsnummern oder --all
+TDS035	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TFM000	-	Werkzeug feature-module.py
+TFM001	-	leer
+TFM002	-	fehlt
+TFM003	-	nirgends an
+TFM004	-	nirgends
+TFM005	-	an keiner SSID
+TFM007	-	keine authorized_keys.<user>
+TFM008	-	keine bonds, mlag.rsc leer
+TFM009	-	kein portSwitch
+TFM010	-	CAPsMAN immer (cfm-reprov)
+TFM011	-	kein fallback, kein isoliertes VLAN
+TFM012	-	keine Regel - immer hochladen
+TFM013	-	ja
+TFM014	-	nein
+TFM015	-	feature-module.py <site-verzeichnis> <lib-verzeichnis> [--all] – nicht gebrauchte Feature-Module (--all: alle mit Bedarf und Grund)
 TGS000	-	Werkzeug cfm-git-sync
 TGS001	-	{v} fehlt (Konfiguration {c})
 TGS002	-	kein Manager erreichbar: {e}
@@ -1282,6 +1333,9 @@ THA019	-	Flottenzustand von cfm (Skript cfm-fleet) per RouterOS-API
 THA020	-	MGMT-Adressen der Manager (Adresse[:Port]), durch Komma getrennt, Primary zuerst
 THA022	-	keine Manager: als Argument oder "managers" in {c}
 THA023	-	{h}: kein Skript cfm-fleet
+TLC000	-	Werkzeug cfm-lease.sh
+TLC001	-	unzulässige Zeichen in den Argumenten
+TLC002	-	CFM_LEASE_PW fehlt (Passwort des Users)
 TLN000	-	Werkzeug lower-names.sh
 TLN001	-	Manager-Module neu geladen (cfm-mgr)
 TLN002	-	WARNUNG: cfm-mgr nicht gestartet
@@ -1572,6 +1626,11 @@ TNS014	-	# Kopf ausgefüllt von tools/new-site.py für {s} am {d}
 TNS015	-	leer – ohne Eintrag erreichst du die Geräte nur aus dem MGMT-VLAN
 TNS016	-	new-site: ACHTUNG, {r} wird von Git nicht ignoriert – Namen site/ oder site-*/ verwenden
 TNS017	-	new-site: {r} angelegt ({n} Geräte im Inventar). Weiter mit {r2}/STAND.md
+TNS018	-	Manager im Inventar
+TNS019	-	Rolle des Managers
+TNS020	-	VLAN {v} in vlans.rsc
+TNS021	-	ports im Manager-Hostfile
+TNS022	-	{k} im Bootstrap-Kopf
 TNX000	-	NetBox Custom Script cfm_abgleich.py
 TNX001	-	Planung der Site mit cfm (Soll) und den Geräten (Ist) vergleichen – ändert nichts
 TNX002	-	Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)
@@ -1616,6 +1675,56 @@ TPZ012	-	Im LAN (Protokoll/Port, Ziel, Pakete):
 TPZ013	-	Vorschlag für global.rsc (allow, DR2.4/DP3.1) – prüfen, nicht blind übernehmen:
 TPZ014	-	  Hinweis: Einträge mit IP statt Namen – die Adresse kann wechseln, Namen bevorzugen.
 TPZ015	-	  Hinweis: udp/123 = NTP. Die Router sind NTP-Server für alle Zonen; nur freigeben, wenn das Gerät\n           einen festen Zeitserver nutzt und ohne Zeit nicht arbeitet.
+TRC000	-	Werkzeug rsc-check.py
+TRC001	-	Anweisung beginnt am Zeilenanfang mit '[': RouterOS liest die Zeile u.U. als Fortsetzung der vorigen. Funktion ohne Klammern aufrufen ($f …).
+TRC002	-	Escape (\\n, \\", \\$) in einem String, der direkt Argument einer eigenen Funktion ist: Syntaxfehler (Konsole und /import). In runde Klammern setzen oder vorher in eine Local legen.
+TRC003	-	:return in :onerror … in={{}} verlässt die Funktion nicht. Ergebnis über ein Flag setzen und nach dem Block zurückgeben.
+TRC004	-	geräteabhängiges Menü in Slash-Schreibweise: Fehlt es (z.B. auf CHR/x86), ist das ein Syntaxfehler, den :onerror nicht fängt. Leerzeichen-Schreibweise (/system routerboard …) oder :parse verwenden.
+TRC005	-	Array-Literal als Funktionsargument ohne runde Klammern: p=({{…}}) schreiben.
+TRC006	-	Leeres Array-Literal direkt nach :global/:local (auch {{\\n}}): RouterOS liest es als Codeblock, Syntaxfehler beim /import. ({{}}) schreiben.
+TRC007	-	Kommentarzeile innerhalb eines Array-Literals: /import scheitert mit "syntax error". Kommentar über das Array setzen.
+TRC008	-	/import … verbose=yes führt Zeilen einzeln aus, Locals gehen verloren: verbose=no verwenden.
+TRC009	-	Klammern oder Anführungszeichen nicht ausgeglichen.
+TRC010	-	RouterOS liest per /file get nur ca. 60 KB; $cfmRelease weist größere Dateien unter work/ ab.
+TRC011	-	Dateien mit führendem Punkt erscheinen nicht in /file und fehlen damit im Release.
+TRC012	-	Version, Datum oder Uhrzeit ungeschützt in ein Array, das als JSON gespeichert wird: :deserialize deutet den Text beim Lesen um ("7.25.1" -> IP 7.25.0.1, "7.25" -> 7.0.0.25, "2026-10-11" -> Zeitwert). Präfix davor ("v" . $x) oder Text mit Leerzeichen dahinter.
+TRC013	-	Log-Meldung mit Umlaut oder anderem Nicht-ASCII-Zeichen: RouterOS schickt jedes solche Byte als '?' an den Syslog (TODO 70). ae/oe/ue/ss und '-' schreiben. Fehler unter cfm/work/, sonst Hinweis.
+TRC014	-	$cfmFeat/$cfmBody "<Rolle>.<Feature>" (DG4.6): Der Name passt nicht zu lib/<Rolle>.<Feature>.rsc (a-z, 0-9, '-'), die Rolle ist weder base noch die eigene (das Manifest liefert das Modul dann nicht jedem Gerät, das es lädt) oder die Datei fehlt unter cfm/work/lib/.
+TRC015	-	FEHLER
+TRC016	-	HINWEIS
+TRC017	-	RouterOS-Skripte (.rsc) statisch auf bekannte Fallen prüfen.
+TRC018	-	Ausnahme: # rsc-check: erlaubt <regel> in der Zeile darüber.
+TRC019	-	Dateien oder Verzeichnisse (Standard: alle Git-Dateien)
+TRC020	-	gestagte Dateien prüfen (Pre-Commit-Hook)
+TRC021	-	Regeln auflisten
+TRC022	-	rsc-check: git nicht verwendbar ({e}); Pfade angeben
+TRC023	-	rsc-check: {n} Dateien geprüft, {f} Fehler, {h} Hinweise
+TRC024	-	rsc-check: Commit abgebrochen (Ausnahme: # rsc-check: erlaubt <regel>; übergehen: git commit --no-verify)
+TRC025	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TRL000	-	Werkzeug release-check.py
+TRL001	-	Standortname
+TRL002	-	MAC
+TRL003	-	Netz
+TRL004	-	Domain
+TRL005	-	Seriennummer
+TRL006	-	Gerätename
+TRL007	-	Webhook-ID
+TRL008	-	Schlüssel
+TRL009	-	Commits seit diesem Stand prüfen (Standard: letzter Tag v*, sonst Upstream)
+TRL010	-	nur die getrackten Dateien, keine Commits
+TRL011	-	Overlay-Verzeichnis (Standard: site-*)
+TRL012	-	zusätzlich Übersetzungen prüfen (doc-sync.py, DG1.7.1)
+TRL013	-	Known issues für die Release-Notes (Übersetzung ausstehend bzw. veraltet):
+TRL014	-	Übersetzungen: offene Abschnitte ohne Hinweis (tools/doc-sync.py check) – kein Release.
+TRL015	-	Kein Overlay (site-*) gefunden – ohne Standortdaten keine Muster.
+TRL016	-	, Commits seit {s}
+TRL017	-	Standortdaten-Prüfung: {m} Muster aus {o} Overlays; getrackte Dateien{b}
+TRL018	-	Commit {c} Nachricht:{n}: {a} ({o})
+TRL019	-	Commit {c} {d}: {a} ({o})
+TRL020	-	Treffer: {t}
+TRL021	-	Allgemeine Werte (kein Standortbezug) in tools/release-check.allow eintragen.
+TRL022	-	keine Treffer
+TRL023	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TUM000	-	Werkzeug upgrade-mirror.py
 TUM001	-	Befristeter Spiegel für das eingebaute RouterOS-Update (TODO 38, DV1.5); Einzelheiten im Kopf von tools/upgrade-mirror.py und in tools/README.md.
 TUM002	-	  {r}: keine NPK-Kennung, verworfen

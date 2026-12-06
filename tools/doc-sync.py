@@ -39,6 +39,10 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import i18n  # noqa: E402
+T = i18n.translator(i18n.tool_lang(i18n.argv_opt("--lang")))
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STORE = ROOT / "docs" / "i18n-sync.json"
 
@@ -158,12 +162,12 @@ def speichern(st):
 
 def fassungen(st, doc):
     if doc not in st["docs"]:
-        sys.exit(f"Unbekanntes Dokument {doc!r} (bekannt: {', '.join(st['docs']) or 'keins'}).")
+        sys.exit(T("TDS001", d=repr(doc), k=", ".join(st["docs"]) or "-"))
     out = {}
     for sp, datei in st["docs"][doc]["files"].items():
         p = ROOT / datei
         if not p.exists():
-            sys.exit(f"{doc}: Datei {datei} ({sp}) fehlt.")
+            sys.exit(T("TDS002", d=doc, f=datei, s=sp))
         out[sp] = (datei, zerlege(p.read_text(encoding="utf-8")))
     return out
 
@@ -178,14 +182,13 @@ def geruest_fehler(doc, fs):
         if ist != ref:
             for i, (x, y) in enumerate(zip(ref + [None] * len(ist), ist + [None] * len(ref))):
                 if x != y:
-                    za = fs[s][1][i].zeile if i < len(ist) else "Ende"
-                    zeig = lambda e: "Ende" if e is None else "#" * e[0] + " " + e[1]
-                    fehler.append(f"{doc}: Gerüst {s} weicht von {sp[0]} ab bei Überschrift {i + 1} "
-                                  f"({fs[s][0]}:{za}): {sp[0]} {zeig(x)}, {s} {zeig(y)}")
+                    za = fs[s][1][i].zeile if i < len(ist) else T("TDS003")
+                    zeig = lambda e: T("TDS003") if e is None else "#" * e[0] + " " + e[1]
+                    fehler.append(T("TDS004", d=doc, s=s, r=sp[0], i=i + 1, f=fs[s][0], z=za, x=zeig(x), y=zeig(y)))
                     break
         dups = {k for k in (a.schluessel for a in fs[s][1]) if [b.schluessel for b in fs[s][1]].count(k) > 1}
         if dups:
-            fehler.append(f"{doc}: Schlüssel doppelt in {fs[s][0]}: {', '.join(sorted(dups))}")
+            fehler.append(T("TDS005", d=doc, f=fs[s][0], k=", ".join(sorted(dups))))
     return fehler
 
 
@@ -220,7 +223,7 @@ def link_fehler(st):
                     continue
                 vorhanden = anker_von(zrel)
                 if vorhanden is not None and a not in vorhanden:
-                    fehler.append(f"{rel}:{nr}: Link auf #{a} in {zrel} kommt nicht an")
+                    fehler.append(T("TDS006", r=rel, n=nr, a=a, z=zrel))
     return fehler
 
 
@@ -279,32 +282,32 @@ def bewerte(st, doc, fs):
     zeilen, offen, markiert_liste = [], False, []
     paare = umnummeriert(st, doc, fs)
     for k_neu, k_alt in paare.items():
-        zeilen.append(f"{doc} {k_alt} → {k_neu}: nur umnummeriert (das nächste „ok“ übernimmt das)")
+        zeilen.append(T("TDS007", d=doc, a=k_alt, n=k_neu))
     erste = list(fs)[0]
     for k, (stat, ge, nz, ub, ma) in zustand(st, doc, fs, paare).items():
         zeile = next(b for b in fs[erste][1] if b.schluessel == k).zeile
         ort = f"{doc} {k} ({fs[erste][0]}:{zeile})"
         if stat == "gleich":
             if ma:
-                zeilen.append(f"{ort}: gleich, Hinweis in {', '.join(ma)} überflüssig (ok entfernt ihn)")
+                zeilen.append(T("TDS008", o=ort, m=", ".join(ma)))
             continue
         if stat == "beide":
-            zeilen.append(f"{ort}: in {', '.join(ge)} geändert – prüfen, dann ok")
+            zeilen.append(T("TDS009", o=ort, g=", ".join(ge)))
             offen = True
         elif stat == "neu" and len(ub) == len(fs) and not ma:
-            zeilen.append(f"{ort}: neu – nach dem Übersetzen bestätigen mit ok")
+            zeilen.append(T("TDS010", o=ort))
             offen = True
         for s in nz + ub:
             if s in ma:
                 markiert_liste.append((doc, k, s))
             elif stat == "offen" and s in nz:
-                zeilen.append(f"{ort}: in {', '.join(ge)} geändert, {s} nachziehen (oder mark)")
+                zeilen.append(T("TDS011", o=ort, g=", ".join(ge), s=s))
                 offen = True
             elif stat != "beide" and not (stat == "neu" and len(ub) == len(fs)):
-                zeilen.append(f"{ort}: {s} ohne Hinweis und unbestätigt – übersetzt? dann ok")
+                zeilen.append(T("TDS012", o=ort, s=s))
                 offen = True
         if stat == "offen" and ge and not nz and not ub:
-            zeilen.append(f"{ort}: geändert – bestätigen mit ok")
+            zeilen.append(T("TDS013", o=ort))
             offen = True
     # Codeblöcke dürfen sich nur in Kommentaren unterscheiden (Warnung, kein Fehler)
     sp = list(fs)
@@ -312,8 +315,7 @@ def bewerte(st, doc, fs):
         for s in sp[1:]:
             b = fs[s][1][i]
             if not (a0.hinweis or b.hinweis) and a0.code() != b.code():
-                zeilen.append(f"Warnung {doc} {a0.schluessel}: Codeblöcke {erste}/{s} unterscheiden sich nicht nur "
-                              f"in Kommentaren ({fs[s][0]}:{b.zeile})")
+                zeilen.append(T("TDS014", d=doc, k=a0.schluessel, a=erste, s=s, f=fs[s][0], z=b.zeile))
     return zeilen, offen, markiert_liste
 
 
@@ -336,14 +338,14 @@ def cmd_check(st, a):
     for b in befunde:
         print(b)
     if markiert_liste:
-        print(f"markiert (für ein Release erlaubt, Known issues): {len(markiert_liste)} Abschnitte")
+        print(T("TDS015", n=len(markiert_liste)))
     blockiert = fehler or offen or (markiert_liste and not a.release)
     if a.hook:
         if fehler or offen:
-            print("doc-sync: offene Übersetzungen oder Fehler (Commit geht trotzdem durch)")
+            print(T("TDS016"))
         return 0
     if not befunde and not markiert_liste:
-        print("doc-sync: alle Fassungen gleich")
+        print(T("TDS017"))
     return 1 if blockiert else 0
 
 
@@ -351,13 +353,12 @@ def cmd_status(st, a):
     for doc in st["docs"]:
         fs = fassungen(st, doc)
         if geruest_fehler(doc, fs):
-            print(f"{doc}: Gerüst ungleich (Details: check)")
+            print(T("TDS018", d=doc))
             continue
         z = zustand(st, doc, fs, umnummeriert(st, doc, fs))
         gleich = sum(1 for v in z.values() if v[0] == "gleich")
         mark = sum(1 for v in z.values() if v[0] != "gleich" and (v[2] + v[3]) and all(s in v[4] for s in v[2] + v[3]))
-        print(f"{doc} ({', '.join(f'{s}={d}' for s, (d, _) in fs.items())}): {len(z)} Abschnitte, {gleich} gleich, "
-              f"{len(z) - gleich - mark} offen, {mark} markiert")
+        print(T("TDS019", d=doc, f=", ".join(f"{s}={d}" for s, (d, _) in fs.items()), n=len(z), g=gleich, o=len(z) - gleich - mark, m=mark))
     return 0
 
 
@@ -388,7 +389,7 @@ def cmd_ok(st, a):
     g = geruest_fehler(a.doc, fs)
     if g:
         print("\n".join(g))
-        sys.exit("Erst das Gerüst angleichen, dann bestätigen.")
+        sys.exit(T("TDS020"))
     gesp = st["docs"][a.doc].setdefault("sections", {})
     for k_neu, k_alt in umnummeriert(st, a.doc, fs).items():
         gesp[k_neu] = gesp.pop(k_alt)
@@ -396,11 +397,11 @@ def cmd_ok(st, a):
     ziel = alle if a.all else a.nr
     unbekannt = [k for k in ziel if k not in alle]
     if unbekannt:
-        sys.exit(f"Unbekannte Abschnitte: {', '.join(unbekannt)}")
+        sys.exit(T("TDS021", k=", ".join(unbekannt)))
     sprachen = a.nur or list(fs)
     for s in sprachen:
         if s not in fs:
-            sys.exit(f"{a.doc} hat keine Fassung {s!r}")
+            sys.exit(T("TDS022", d=a.doc, s=repr(s)))
         hinweise_entfernen(fs[s][0], set(ziel))
     fs = fassungen(st, a.doc)
     for k in ziel:
@@ -411,7 +412,7 @@ def cmd_ok(st, a):
         for k in [k for k in gesp if k not in alle]:
             del gesp[k]
     speichern(st)
-    print(f"{a.doc}: {len(ziel)} Abschnitte bestätigt")
+    print(T("TDS023", d=a.doc, n=len(ziel)))
     return 0
 
 
@@ -430,13 +431,13 @@ def hinweis_zeile(st, doc, sprache, art, k, fs):
 def cmd_mark(st, a):
     fs = fassungen(st, a.doc)
     if a.sprache not in fs:
-        sys.exit(f"{a.doc} hat keine Fassung {a.sprache!r}")
+        sys.exit(T("TDS022", d=a.doc, s=repr(a.sprache)))
     datei, teile = fs[a.sprache]
     ab = next((b for b in teile if b.schluessel == a.nr), None)
     if not ab or not ab.ebene:
-        sys.exit(f"Abschnitt {a.nr} nicht gefunden")
+        sys.exit(T("TDS024", n=a.nr))
     if ab.hinweis:
-        print(f"{a.doc} {a.nr} ({a.sprache}) hat schon einen Hinweis")
+        print(T("TDS025", d=a.doc, n=a.nr, s=a.sprache))
         return 0
     zeilen = (ROOT / datei).read_text(encoding="utf-8").split("\n")
     zeile = hinweis_zeile(st, a.doc, a.sprache, "ausstehend" if a.ausstehend else "veraltet", a.nr, fs)
@@ -451,7 +452,7 @@ def cmd_init(st, a):
     for x in a.fassung:
         sp, _, datei = x.partition("=")
         if not datei or not (ROOT / datei).exists():
-            sys.exit(f"Fassung {x!r}: Form <sprache>=<datei>, Datei muss existieren")
+            sys.exit(T("TDS026", x=repr(x)))
         files[sp] = datei
     st["docs"][a.doc] = {"files": files, "sections": {}}
     a.all, a.nr, a.nur = True, [], None
@@ -461,10 +462,10 @@ def cmd_init(st, a):
 def cmd_stub(st, a):
     fs = fassungen(st, a.doc)
     if a.sprache in fs:
-        sys.exit(f"{a.doc} hat schon eine Fassung {a.sprache}")
+        sys.exit(T("TDS027", d=a.doc, s=a.sprache))
     p = ROOT / a.datei
     if p.exists():
-        sys.exit(f"{a.datei} existiert schon")
+        sys.exit(T("TDS028", f=a.datei))
     quelle = list(fs)[0]
     fs_neu = dict(fs)
     fs_neu[a.sprache] = (a.datei, [])
@@ -478,8 +479,7 @@ def cmd_stub(st, a):
     p.write_text("\n".join(out), encoding="utf-8")
     st["docs"][a.doc]["files"][a.sprache] = a.datei
     speichern(st)
-    print(f"{a.datei}: Gerüst mit {len(fs[quelle][1])} Abschnitten angelegt; Überschriften übersetzen, "
-          f"Abschnitte füllen und je Abschnitt bestätigen: tools/doc-sync.py ok {a.doc} <nr>")
+    print(T("TDS029", f=a.datei, n=len(fs[quelle][1]), d=a.doc))
     return 0
 
 
@@ -490,23 +490,24 @@ def cmd_known(st, a):
             continue
         for d, k, s in bewerte(st, doc, fs)[2]:
             titel = next(b for b in fs[s][1] if b.schluessel == k).titel
-            print(f"* `{fs[s][0]}` {k} „{NUMMER_RX.sub('', titel)}“: Fassung {s} ausstehend bzw. veraltet")
+            print(T("TDS030", f=fs[s][0], k=k, t=NUMMER_RX.sub("", titel), s=s))
     return 0
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--lang", help=T("TDS035"))
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check")
-    c.add_argument("--release", action="store_true", help="markierte Abschnitte erlauben (Known issues)")
-    c.add_argument("--hook", action="store_true", help="nur warnen, Exit-Code immer 0")
+    c.add_argument("--release", action="store_true", help=T("TDS031"))
+    c.add_argument("--hook", action="store_true", help=T("TDS032"))
     sub.add_parser("status")
     o = sub.add_parser("ok")
     o.add_argument("doc")
     o.add_argument("nr", nargs="*")
     o.add_argument("--all", action="store_true")
-    o.add_argument("--only", "--nur", dest="nur", action="append", metavar="SPRACHE",
-                   help="nur diese Fassung bestätigen (Hinweise der anderen bleiben)")
+    o.add_argument("--only", "--nur", dest="nur", action="append", metavar="LANG",
+                   help=T("TDS033"))
     m = sub.add_parser("mark")
     m.add_argument("doc")
     m.add_argument("nr")
@@ -522,7 +523,7 @@ def main(argv=None):
     sub.add_parser("known-issues")
     a = ap.parse_args(argv)
     if a.cmd == "ok" and not a.all and not a.nr:
-        ap.error("ok braucht Abschnittsnummern oder --all")
+        ap.error(T("TDS034"))
     st = laden()
     return {"check": cmd_check, "status": cmd_status, "ok": cmd_ok, "mark": cmd_mark, "init": cmd_init,
             "stub": cmd_stub, "known-issues": cmd_known}[a.cmd](st, a)

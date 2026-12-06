@@ -21,6 +21,10 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i18n  # noqa: E402
+T = i18n.translator(i18n.tool_lang(i18n.argv_opt("--lang")))
+
 MODUL = re.compile(r"^([a-z-]+)\.([a-z0-9-]+)\.rsc$")
 
 
@@ -117,48 +121,48 @@ def bedarf(site):
     r = {}
     g = tokens(lesen(site, "global.rsc") or "")
     snmp = genutzt_wenn_nicht_leer(g, "snmp")
-    r["base.snmp"] = (snmp, "global.rsc snmp" + ("" if snmp else " leer"))
+    r["base.snmp"] = (snmp, "global.rsc snmp" + ("" if snmp else " " + T("TFM001")))
     tls = genutzt_wenn_nicht_leer(g, "tls")
-    r["base.tls"] = (tls, "global.rsc tls" + ("" if tls else " leer"))
+    r["base.tls"] = (tls, "global.rsc tls" + ("" if tls else " " + T("TFM001")))
 
     v = tokens(lesen(site, "vlans.rsc") or "")
     iso = False
     for p in nennungen(v, "isolate"):
         if p is None or wert(v, p) not in ("no", ""):
             iso = True
-    r["base.iso"] = (iso, "vlans.rsc isolate" + ("" if iso else " nirgends an"))
+    r["base.iso"] = (iso, "vlans.rsc isolate" + ("" if iso else " " + T("TFM003")))
 
     keys = sorted(f for f in os.listdir(site) if f.startswith("authorized_keys.") and not f.endswith("~")) \
         if os.path.isdir(site) else []
-    r["base.sshkeys"] = (bool(keys), ", ".join(keys) if keys else "keine authorized_keys.<user>")
+    r["base.sshkeys"] = (bool(keys), ", ".join(keys) if keys else T("TFM007"))
 
     w = tokens(lesen(site, "wireguard.rsc") or "")
     wg = genutzt_wenn_nicht_leer(w, "peers")
-    r["router.wg"] = (wg, "wireguard.rsc peers" + ("" if wg else " leer"))
+    r["router.wg"] = (wg, "wireguard.rsc peers" + ("" if wg else " " + T("TFM001")))
     # Standortkopplung (DR4.3) und DynDNS (DR4.4): sites bzw. self.ddns.type in wireguard.rsc
     st = genutzt_wenn_nicht_leer(w, "sites")
-    r["router.site"] = (st, "wireguard.rsc sites" + ("" if st else " leer"))
+    r["router.site"] = (st, "wireguard.rsc sites" + ("" if st else " " + T("TFM001")))
     dd = any(p is None or wert(w, p) != "" for p in nennungen(w, "type"))
-    r["router.ddns"] = (dd, "wireguard.rsc self.ddns.type" + ("" if dd else " fehlt"))
+    r["router.ddns"] = (dd, "wireguard.rsc self.ddns.type" + ("" if dd else " " + T("TFM002")))
 
     lim = False
     for k in ("limit", "limitClient"):
         for p in nennungen(v, k):
             if p is None or wert(v, p) != "":
                 lim = True
-    r["router.limit"] = (lim, "vlans.rsc limit/limitClient" + ("" if lim else " nirgends"))
+    r["router.limit"] = (lim, "vlans.rsc limit/limitClient" + ("" if lim else " " + T("TFM004")))
 
     # IPv6 (DR5.1): ein VLAN mit ipv6 (nicht "no")
     v6 = any(p is None or wert(v, p) not in ("no", "") for p in nennungen(v, "ipv6"))
-    r["router.ipv6"] = (v6, "vlans.rsc ipv6" + ("" if v6 else " nirgends"))
+    r["router.ipv6"] = (v6, "vlans.rsc ipv6" + ("" if v6 else " " + T("TFM004")))
 
     # dns.rsc: ungenutzt nur als ":global cfmDns ({})" (bzw. leer oder fehlt); die Rolle lädt das Modul
     # bei jedem nicht leeren cfmDns
     d = tokens(lesen(site, "dns.rsc") or "")
     dleer = nur_leer(d, "cfmDns")
-    r["router.dns"] = (not dleer, "dns.rsc" + (" leer" if dleer else ""))
+    r["router.dns"] = (not dleer, "dns.rsc" + (" " + T("TFM001") if dleer else ""))
     selbst = not dleer and genutzt_wenn_nicht_leer(d, "self")
-    r["router.dnsreq"] = (selbst, "dns.rsc self" + ("" if selbst else " fehlt"))
+    r["router.dnsreq"] = (selbst, "dns.rsc self" + ("" if selbst else " " + T("TFM002")))
 
     # Bonds: mlag.rsc mit einem Paar oder bonds in einem Hostfile
     grund = []
@@ -168,24 +172,24 @@ def bedarf(site):
     for f in sorted(os.listdir(hd)) if os.path.isdir(hd) else []:
         if f.endswith(".rsc") and genutzt_wenn_nicht_leer(tokens(lesen(hd, f) or ""), "bonds"):
             grund.append("hosts/" + f + " bonds")
-    r["base.bond"] = (bool(grund), ", ".join(grund) if grund else "keine bonds, mlag.rsc leer")
+    r["base.bond"] = (bool(grund), ", ".join(grund) if grund else T("TFM008"))
 
     # umschaltbare Ports (DP1.4): Rumpf der Skripte cfm-port-<name>-* auf dem Gerät mit portSwitch
     ps = [f for f in (sorted(os.listdir(hd)) if os.path.isdir(hd) else [])
           if f.endswith(".rsc") and genutzt_wenn_nicht_leer(tokens(lesen(hd, f) or ""), "portSwitch")]
-    r["base.portsw"] = (bool(ps), ", ".join("hosts/" + f + " portSwitch" for f in ps) if ps else "kein portSwitch")
+    r["base.portsw"] = (bool(ps), ", ".join("hosts/" + f + " portSwitch" for f in ps) if ps else T("TFM009"))
 
     # schaltbare SSIDs (DW4.1): Rümpfe von cfm-ssid-<key>-on/-off und cfm-ssid-check; cfm-reprov immer (CAPsMAN)
     wi = tokens(lesen(site, "wifi.rsc") or "")
     sw = any(p is None or wert(wi, p) != "" for p in nennungen(wi, "switch"))
     for m in ("capsman.ssid", "capsman.ssidcheck"):
-        r[m] = (sw, "wifi.rsc switch" + ("" if sw else " an keiner SSID"))
-    r["capsman.reprov"] = (True, "CAPsMAN immer (cfm-reprov)")
+        r[m] = (sw, "wifi.rsc switch" + ("" if sw else " " + T("TFM005")))
+    r["capsman.reprov"] = (True, T("TFM010"))
 
     # lokaler Fallback weiterer SSIDs und cfm-iso nach dem Verbinden (DW1.12): Rumpf von cfm-fallback auf den APs
     fbk = any(p is None or wert(wi, p) not in ("no", "") for p in nennungen(wi, "fallback"))
     grund = [x for x, ja in (("wifi.rsc fallback", fbk), ("vlans.rsc isolate", iso)) if ja]
-    r["ap.fbwatch"] = (bool(grund), ", ".join(grund) if grund else "kein fallback, kein isoliertes VLAN")
+    r["ap.fbwatch"] = (bool(grund), ", ".join(grund) if grund else T("TFM011"))
     return r
 
 
@@ -194,16 +198,17 @@ def module(lib):
 
 
 def main(argv):
+    argv = [a for i, a in enumerate(argv) if a != "--lang" and (i == 0 or argv[i - 1] != "--lang")]
     args = [a for a in argv if not a.startswith("--")]
     if len(args) != 2:
-        print(__doc__.strip().split("\n\n")[1], file=sys.stderr)
+        print(T("TFM015"), file=sys.stderr)
         return 2
     site, lib = args
     b = bedarf(site)
     for m in module(lib):
-        gebraucht, grund = b.get(m, (True, "keine Regel - immer hochladen"))
+        gebraucht, grund = b.get(m, (True, T("TFM012")))
         if "--all" in argv or "--alle" in argv:  # --alle: Schreibweise vor 0.9.0
-            print(f"{'ja  ' if gebraucht else 'nein'} lib/{m}.rsc ({grund})")
+            print(f"{T('TFM013') if gebraucht else T('TFM014'):4} lib/{m}.rsc ({grund})")
         elif not gebraucht:
             print(f"lib/{m}.rsc")
     return 0

@@ -1258,6 +1258,57 @@ TCS013	-	{d} ({c}): signing ({m})
 TCS014	-	certificate does not match the CSR
 TCS015	-	{d} ({c}): certificate ready
 TCS016	-	ERROR {d}: {e}
+TDS000	-	tool doc-sync.py
+TDS001	-	unknown document {d} (known: {k}).
+TDS002	-	{d}: file {f} ({s}) missing.
+TDS003	-	end
+TDS004	-	{d}: skeleton {s} differs from {r} at heading {i} ({f}:{z}): {r} {x}, {s} {y}
+TDS005	-	{d}: duplicate key in {f}: {k}
+TDS006	-	{r}:{n}: link to #{a} in {z} does not arrive
+TDS007	-	{d} {a} → {n}: only renumbered (the next "ok" takes it over)
+TDS008	-	{o}: equal, notice in {m} superfluous (ok removes it)
+TDS009	-	{o}: changed in {g} – check, then ok
+TDS010	-	{o}: new – confirm with ok after translating
+TDS011	-	{o}: changed in {g}, update {s} (or mark)
+TDS012	-	{o}: {s} without notice and unconfirmed – translated? then ok
+TDS013	-	{o}: changed – confirm with ok
+TDS014	-	warning {d} {k}: code blocks {a}/{s} differ not only in comments ({f}:{z})
+TDS015	-	marked (allowed for a release, known issues): {n} sections
+TDS016	-	doc-sync: open translations or errors (the commit goes through anyway)
+TDS017	-	doc-sync: all versions equal
+TDS018	-	{d}: skeleton differs (details: check)
+TDS019	-	{d} ({f}): {n} sections, {g} equal, {o} open, {m} marked
+TDS020	-	align the skeleton first, then confirm.
+TDS021	-	unknown sections: {k}
+TDS022	-	{d} has no version {s}
+TDS023	-	{d}: {n} sections confirmed
+TDS024	-	section {n} not found
+TDS025	-	{d} {n} ({s}) already has a notice
+TDS026	-	version {x}: form <language>=<file>, the file must exist
+TDS027	-	{d} already has a version {s}
+TDS028	-	{f} already exists
+TDS029	-	{f}: skeleton with {n} sections created; translate the headings, fill the sections and confirm each section: tools/doc-sync.py ok {d} <nr>
+TDS030	-	* `{f}` {k} "{t}": version {s} pending or outdated
+TDS031	-	allow marked sections (known issues)
+TDS032	-	only warn, exit code always 0
+TDS033	-	confirm only this version (notices of the others stay)
+TDS034	-	ok needs section numbers or --all
+TDS035	-	output language (de, en; otherwise CFM_LANG or locale)
+TFM000	-	tool feature-module.py
+TFM001	-	empty
+TFM002	-	missing
+TFM003	-	enabled nowhere
+TFM004	-	nowhere
+TFM005	-	on no SSID
+TFM007	-	no authorized_keys.<user>
+TFM008	-	no bonds, mlag.rsc empty
+TFM009	-	no portSwitch
+TFM010	-	CAPsMAN always (cfm-reprov)
+TFM011	-	no fallback, no isolated VLAN
+TFM012	-	no rule - always upload
+TFM013	-	yes
+TFM014	-	no
+TFM015	-	feature-module.py <site-dir> <lib-dir> [--all] – feature modules not needed (--all: all with need and reason)
 TGS000	-	tool cfm-git-sync
 TGS001	-	{v} missing (configuration {c})
 TGS002	-	no manager reachable: {e}
@@ -1282,6 +1333,9 @@ THA019	-	fleet state of cfm (script cfm-fleet) via the RouterOS API
 THA020	-	MGMT addresses of the managers (address[:port]), comma-separated, primary first
 THA022	-	no managers: as argument or "managers" in {c}
 THA023	-	{h}: no script cfm-fleet
+TLC000	-	tool cfm-lease.sh
+TLC001	-	invalid characters in the arguments
+TLC002	-	CFM_LEASE_PW missing (password of the user)
 TLN000	-	tool lower-names.sh
 TLN001	-	manager modules reloaded (cfm-mgr)
 TLN002	-	WARNING: cfm-mgr not started
@@ -1572,6 +1626,11 @@ TNS014	-	# head filled in by tools/new-site.py for {s} on {d}
 TNS015	-	empty – without an entry you reach the devices only from the MGMT VLAN
 TNS016	-	new-site: CAUTION, {r} is not ignored by Git – use the names site/ or site-*/
 TNS017	-	new-site: {r} created ({n} devices in the inventory). Continue with {r2}/STAND.md
+TNS018	-	manager in the inventory
+TNS019	-	role of the manager
+TNS020	-	VLAN {v} in vlans.rsc
+TNS021	-	ports in the manager hostfile
+TNS022	-	{k} in the bootstrap head
 TNX000	-	NetBox custom script cfm_abgleich.py
 TNX001	-	compare the planning of the site with cfm (intended) and the devices (live) – changes nothing
 TNX002	-	site = cfm site (entry in /etc/cfm-netbox.json)
@@ -1616,6 +1675,56 @@ TPZ012	-	in the LAN (protocol/port, destination, packets):
 TPZ013	-	proposal for global.rsc (allow, DR2.4/DP3.1) – check it, do not take it over blindly:
 TPZ014	-	  note: entries with an IP instead of a name – the address can change, prefer names.
 TPZ015	-	  note: udp/123 = NTP. The routers are NTP servers for all zones; only allow it if the device\n        uses a fixed time server and does not work without time.
+TRC000	-	tool rsc-check.py
+TRC001	-	statement starts with '[' at the beginning of the line: RouterOS may read the line as a continuation of the previous one. Call the function without brackets ($f …).
+TRC002	-	escape (\\n, \\", \\$) in a string that is a direct argument of an own function: syntax error (console and /import). Put it in parentheses or into a local first.
+TRC003	-	:return in :onerror … in={{}} does not leave the function. Set a flag and return after the block.
+TRC004	-	device-dependent menu in slash notation: if it is missing (e.g. on CHR/x86), this is a syntax error that :onerror does not catch. Use space notation (/system routerboard …) or :parse.
+TRC005	-	array literal as a function argument without parentheses: write p=({{…}}).
+TRC006	-	empty array literal right after :global/:local (also {{\\n}}): RouterOS reads it as a code block, syntax error on /import. Write ({{}}).
+TRC007	-	comment line inside an array literal: /import fails with "syntax error". Put the comment above the array.
+TRC008	-	/import … verbose=yes runs lines one by one, locals get lost: use verbose=no.
+TRC009	-	brackets or quotes not balanced.
+TRC010	-	RouterOS reads only about 60 KB with /file get; $cfmRelease rejects larger files under work/.
+TRC011	-	files with a leading dot do not appear in /file and are therefore missing in the release.
+TRC012	-	version, date or time unprotected in an array that is stored as JSON: :deserialize reinterprets the text when reading ("7.25.1" -> IP 7.25.0.1, "7.25" -> 7.0.0.25, "2026-10-11" -> time value). Put a prefix in front ("v" . $x) or text with a space after it.
+TRC013	-	log message with an umlaut or another non-ASCII character: RouterOS sends every such byte as '?' to the syslog (TODO 70). Write ae/oe/ue/ss and '-'. Error under cfm/work/, otherwise note.
+TRC014	-	$cfmFeat/$cfmBody "<role>.<feature>" (DG4.6): the name does not match lib/<role>.<feature>.rsc (a-z, 0-9, '-'), the role is neither base nor its own (the manifest then does not give the module to every device that loads it) or the file is missing under cfm/work/lib/.
+TRC015	-	ERROR
+TRC016	-	NOTE
+TRC017	-	check RouterOS scripts (.rsc) statically for known pitfalls.
+TRC018	-	exception: # rsc-check: erlaubt <rule> in the line above.
+TRC019	-	files or directories (default: all Git files)
+TRC020	-	check staged files (pre-commit hook)
+TRC021	-	list the rules
+TRC022	-	rsc-check: git not usable ({e}); give paths
+TRC023	-	rsc-check: {n} files checked, {f} errors, {h} notes
+TRC024	-	rsc-check: commit aborted (exception: # rsc-check: erlaubt <rule>; skip: git commit --no-verify)
+TRC025	-	output language (de, en; otherwise CFM_LANG or locale)
+TRL000	-	tool release-check.py
+TRL001	-	site name
+TRL002	-	MAC
+TRL003	-	network
+TRL004	-	domain
+TRL005	-	serial number
+TRL006	-	device name
+TRL007	-	webhook ID
+TRL008	-	key
+TRL009	-	check commits since this revision (default: last tag v*, otherwise upstream)
+TRL010	-	only the tracked files, no commits
+TRL011	-	overlay directory (default: site-*)
+TRL012	-	also check translations (doc-sync.py, DG1.7.1)
+TRL013	-	known issues for the release notes (translation pending or outdated):
+TRL014	-	translations: open sections without a notice (tools/doc-sync.py check) – no release.
+TRL015	-	no overlay (site-*) found – no patterns without site data.
+TRL016	-	, commits since {s}
+TRL017	-	site data check: {m} patterns from {o} overlays; tracked files{b}
+TRL018	-	commit {c} message:{n}: {a} ({o})
+TRL019	-	commit {c} {d}: {a} ({o})
+TRL020	-	matches: {t}
+TRL021	-	enter general values (not site-specific) in tools/release-check.allow.
+TRL022	-	no matches
+TRL023	-	output language (de, en; otherwise CFM_LANG or locale)
 TUM000	-	tool upgrade-mirror.py
 TUM001	-	temporary mirror for the built-in RouterOS update (TODO 38, DV1.5); details in the head of tools/upgrade-mirror.py and in tools/README.md.
 TUM002	-	  {r}: no NPK signature, discarded

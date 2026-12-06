@@ -9,8 +9,10 @@ und Pull einen **SSH-Key** am Manager: Beide nutzen Batch-SFTP, und das kann kei
 Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vor dem Aufruf an.
 
 **Sprache der Ausgaben** (DG1.7.2): `--lang`, sonst `CFM_LANG`, sonst die Datei `lang` des Overlays, sonst die
-Sprache des Release-Archivs, sonst die Locale (`de_*` → deutsch, sonst englisch). Übersetzt sind `upload-seed.sh`, `pull-site.sh`, `lower-names.sh`,
-`new-site.py`, `wifi-sign.py`, `pcap-ziele.py`, `wg-client-setup.sh` und `upgrade-mirror.py`; die übrigen antworten noch deutsch.
+Sprache des Release-Archivs, sonst die Locale (`de_*` → deutsch, sonst englisch). Seit 0.9.1 sind alle Werkzeuge
+übersetzt außer `i18n.py` selbst. Einzeldatei-Werkzeuge für andere Hosts (NetBox-Skript, PVE, Home Assistant,
+Zertifikate, `cfm-git-sync`, `cfm-lease.sh`) tragen ihre Texte in einem erzeugten Block mit (`i18n.py embed`, siehe
+unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst die Locale.
 
 | Werkzeug | Wofür |
 |---|---|
@@ -219,6 +221,7 @@ tools/i18n.py check                        # Tabellen und alle Marker prüfen (a
 tools/i18n.py text --lang en APL033 free=1 req=2   # Text einer ID; --re/--ere als grep-Muster (Labor)
 tools/i18n.py expand --lang de cfm/work/lib/agent.rsc   # eine Datei mit eingesetzten Texten
 tools/i18n.py catalog                      # docs/<sprache>/messages.md neu schreiben (--check: aktuell?)
+tools/i18n.py embed                        # Textblöcke der Einzeldatei-Werkzeuge erneuern (0.9.1)
 python3 tools/i18n-test.py                 # Tests des Generators (auch in der GitHub Action)
 ```
 
@@ -229,6 +232,11 @@ python3 tools/i18n-test.py                 # Tests des Generators (auch in der G
 * Werkzeuge nutzen dieselben Tabellen (Bereiche `T..`, gemeinsame Texte `TOL`): Shell-Skripte mit
   `. tools/i18n.sh` und `t <ID> name=wert`, Python mit `i18n.translator(i18n.tool_lang(...))`. Längere Vorlagen
   liegen je Sprache in `tools/templates/` (z.B. `STAND.<sprache>.md` für `new-site.py`).
+* Werkzeuge, die als einzelne Datei auf einem anderen Host laufen (NetBox-Skript, PVE, Home Assistant,
+  Zertifikate, `cfm-git-sync`, `cfm-lease.sh`), finden die Tabellen dort nicht. Sie tragen zwischen
+  `# --- cfm-i18n:` und `# --- cfm-i18n Ende ---` einen erzeugten Block mit den Texten ihrer IDs in allen Sprachen
+  und `T(ID, name=wert)` (Shell: `$(T ID name=wert)`). Nach einer Änderung an den Tabellen oder neuen IDs
+  `tools/i18n.py embed` aufrufen; `check` meldet einen veralteten Block.
 
 ## `release-build.py`
 

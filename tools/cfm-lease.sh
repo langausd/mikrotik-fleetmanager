@@ -5,6 +5,37 @@
 #   -r   per REST (https://<manager>[:port]/rest/execute, Passwort aus CFM_LEASE_PW) statt SSH; -k = SSH-Schlüssel
 #   -c <ca.pem>  CA für das Zertifikat des Managers (REST), -i = Zertifikat nicht prüfen
 # Ausgabe: die Zeilen des Managers (LEASE …, RELEASE …, CNAME …, RESULT …; vor cfm 0.9.0 ERGEBNIS). Exit-Code 0 bei "RESULT ok", sonst 1.
+# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
+_CFM_LANGS='de en'
+_cfm_text() {
+  case "$1" in
+    de:TLC001) printf '%s' 'unzulässige Zeichen in den Argumenten';;
+    de:TLC002) printf '%s' 'CFM_LEASE_PW fehlt (Passwort des Users)';;
+    en:TLC001) printf '%s' 'invalid characters in the arguments';;
+    en:TLC002) printf '%s' 'CFM_LEASE_PW missing (password of the user)';;
+    *) printf '%s' "${1#*:}";;
+  esac
+}
+# Sprache: CFM_LANG (Umgebung oder Konfiguration), release-lang neben tools/, Locale (de_* -> de, sonst en)
+_cfm_lang() {
+  local c rl
+  rl="$(dirname "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")")/release-lang"
+  for c in "${1:-}" "${CFM_LANG:-}" "$(cat "$rl" 2>/dev/null || true)" \
+           "$(case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*) echo de;; *) echo en;; esac)"; do
+    case " $_CFM_LANGS " in *" $c "*) echo "$c"; return;; esac
+  done
+  echo en
+}
+CFM_L=$(_cfm_lang)
+# T ID [name=wert ...] - Text der ID in $CFM_L, Platzhalter {name} ersetzt
+T() {
+  local id=$1 t kv k
+  shift
+  t=$(_cfm_text "$CFM_L:$id")
+  for kv in "$@"; do k=${kv%%=*}; t=${t//"{$k}"/${kv#*=}}; done
+  t=${t//"{{"/"{"}; printf '%s' "${t//"}}"/"}"}"
+}
+# --- cfm-i18n Ende ---
 set -uo pipefail
 rest=0; key=""; port=""; ca=""; ins=0
 while getopts "rk:p:c:i" o; do case $o in r) rest=1;; k) key=$OPTARG;; p) port=$OPTARG;; c) ca=$OPTARG;; i) ins=1;; *) exit 2;; esac; done
@@ -13,10 +44,10 @@ shift $((OPTIND - 1))
 dest=$1; shift
 args="$*"
 # nur Zeichen, die auch der Manager annimmt (er prüft selbst noch einmal)
-[[ "$args" =~ ^[A-Za-z0-9:._@*,=\ -]+$ ]] || { echo "RESULT error: unzulässige Zeichen in den Argumenten"; exit 2; }
+[[ "$args" =~ ^[A-Za-z0-9:._@*,=\ -]+$ ]] || { echo "RESULT error: $(T TLC001)"; exit 2; }
 cmd=":global cfmLeaseArg \"$args\"; /system script run cfm-lease"
 if [ $rest = 1 ]; then
-  [ -n "${CFM_LEASE_PW:-}" ] || { echo "RESULT error: CFM_LEASE_PW fehlt (Passwort des Users)"; exit 2; }
+  [ -n "${CFM_LEASE_PW:-}" ] || { echo "RESULT error: $(T TLC002)"; exit 2; }
   user=${dest%@*}; host=${dest#*@}; [ -n "$port" ] && host="$host:$port"
   opt=(-sS --max-time 120 -u "$user:$CFM_LEASE_PW" -H "content-type: application/json")
   [ -n "$ca" ] && opt+=(--cacert "$ca"); [ $ins = 1 ] && opt+=(-k)

@@ -179,8 +179,11 @@ hochgeladen wurde.
   `$cfmRelease` lehnt sie ab („Texte nicht eingesetzt“). Neue Texte trägst du mit `tools/i18n.py` ein
   ([tools/README.md](../../tools/README.md#i18npy)).
 * **Werkzeuge** auf deinem Rechner antworten in der Sprache aus `--lang`, sonst `CFM_LANG`, sonst `lang` im
-  Overlay, sonst der des Release-Archivs, sonst der Locale; einige sind noch nur deutsch (Liste in den
-  Release-Notes).
+  Overlay, sonst der des Release-Archivs, sonst der Locale. Seit 0.9.1 sind alle übersetzt außer `tools/i18n.py`
+  selbst. Werkzeuge, die als einzelne Datei auf einem anderen Host laufen (NetBox-Skript, `cfm-lease-pve.py`,
+  `cfm-git-sync`, `cfm-lease.sh`, Zertifikats- und Home-Assistant-Skripte), tragen ihre Texte in einem erzeugten
+  Block (`tools/i18n.py embed`) mit; dort gilt `--lang` bzw. `CFM_LANG` (auch in ihrer Konfigurationsdatei, NetBox:
+  `"lang"` in `/etc/cfm-netbox.json`), sonst die Locale.
 
 ---
 

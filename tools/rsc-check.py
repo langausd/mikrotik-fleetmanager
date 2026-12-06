@@ -24,40 +24,12 @@ from collections import namedtuple
 
 Finding = namedtuple("Finding", "path line level rule text")
 FEHLER, HINWEIS = "FEHLER", "HINWEIS"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i18n  # noqa: E402
+T = i18n.translator(i18n.tool_lang(i18n.argv_opt("--lang")))
+LEVEL = {FEHLER: "TRC015", HINWEIS: "TRC016"}  # Stufe in der Ausgabe (Sprache), FEHLER/HINWEIS bleiben die Codes
 
-REGELN = {
-    "klammer-anfang": "Anweisung beginnt am Zeilenanfang mit '[': RouterOS liest die Zeile u.U. als "
-                      "Fortsetzung der vorigen. Funktion ohne Klammern aufrufen ($f …).",
-    "escape-argument": "Escape (\\n, \\\", \\$) in einem String, der direkt Argument einer eigenen "
-                       "Funktion ist: Syntaxfehler (Konsole und /import). In runde Klammern setzen "
-                       "oder vorher in eine Local legen.",
-    "return-onerror": ":return in :onerror … in={} verlässt die Funktion nicht. Ergebnis über ein "
-                      "Flag setzen und nach dem Block zurückgeben.",
-    "geraetemenue": "geräteabhängiges Menü in Slash-Schreibweise: Fehlt es (z.B. auf CHR/x86), ist das "
-                    "ein Syntaxfehler, den :onerror nicht fängt. Leerzeichen-Schreibweise "
-                    "(/system routerboard …) oder :parse verwenden.",
-    "array-klammern": "Array-Literal als Funktionsargument ohne runde Klammern: p=({…}) schreiben.",
-    "leeres-array": "Leeres Array-Literal direkt nach :global/:local (auch {\\n}): RouterOS liest es als "
-                    "Codeblock, Syntaxfehler beim /import. ({}) schreiben.",
-    "kommentar-im-array": "Kommentarzeile innerhalb eines Array-Literals: /import scheitert mit "
-                          "\"syntax error\". Kommentar über das Array setzen.",
-    "import-verbose": "/import … verbose=yes führt Zeilen einzeln aus, Locals gehen verloren: "
-                      "verbose=no verwenden.",
-    "syntax": "Klammern oder Anführungszeichen nicht ausgeglichen.",
-    "dateigroesse": "RouterOS liest per /file get nur ca. 60 KB; $cfmRelease weist größere Dateien "
-                    "unter work/ ab.",
-    "dotfile": "Dateien mit führendem Punkt erscheinen nicht in /file und fehlen damit im Release.",
-    "json-typ": "Version, Datum oder Uhrzeit ungeschützt in ein Array, das als JSON gespeichert wird: "
-                ":deserialize deutet den Text beim Lesen um (\"7.25.1\" -> IP 7.25.0.1, \"7.25\" -> "
-                "7.0.0.25, \"2026-10-11\" -> Zeitwert). Präfix davor (\"v\" . $x) oder Text mit "
-                "Leerzeichen dahinter.",
-    "log-ascii": "Log-Meldung mit Umlaut oder anderem Nicht-ASCII-Zeichen: RouterOS schickt jedes solche "
-                 "Byte als '?' an den Syslog (TODO 70). ae/oe/ue/ss und '-' schreiben. Fehler unter "
-                 "cfm/work/, sonst Hinweis.",
-    "feature-modul": "$cfmFeat/$cfmBody \"<Rolle>.<Feature>\" (DG4.6): Der Name passt nicht zu lib/<Rolle>.<Feature>.rsc "
-                     "(a-z, 0-9, '-'), die Rolle ist weder base noch die eigene (das Manifest liefert das Modul "
-                     "dann nicht jedem Gerät, das es lädt) oder die Datei fehlt unter cfm/work/lib/.",
-}
+REGELN = {'klammer-anfang': T('TRC001'), 'escape-argument': T('TRC002'), 'return-onerror': T('TRC003'), 'geraetemenue': T('TRC004'), 'array-klammern': T('TRC005'), 'leeres-array': T('TRC006'), 'kommentar-im-array': T('TRC007'), 'import-verbose': T('TRC008'), 'syntax': T('TRC009'), 'dateigroesse': T('TRC010'), 'dotfile': T('TRC011'), 'json-typ': T('TRC012'), 'log-ascii': T('TRC013'), 'feature-modul': T('TRC014')}
 
 # Menüs, die es nur auf bestimmten Geräten oder mit Zusatzpaketen gibt
 GERAETEMENUES = re.compile(r"^/(system/routerboard|system/gps|interface/ethernet/switch|"
@@ -400,11 +372,12 @@ def files_from_paths(paths):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="RouterOS-Skripte (.rsc) statisch auf bekannte Fallen prüfen.",
-                                 epilog="Ausnahme: # rsc-check: erlaubt <regel> in der Zeile darüber.")
-    ap.add_argument("pfade", nargs="*", help="Dateien oder Verzeichnisse (Standard: alle Git-Dateien)")
-    ap.add_argument("--staged", action="store_true", help="gestagte Dateien prüfen (Pre-Commit-Hook)")
-    ap.add_argument("--rules", "--regeln", dest="regeln", action="store_true", help="Regeln auflisten")
+    ap = argparse.ArgumentParser(description=T("TRC017"),
+                                 epilog=T("TRC018"))
+    ap.add_argument("pfade", nargs="*", help=T("TRC019"))
+    ap.add_argument("--staged", action="store_true", help=T("TRC020"))
+    ap.add_argument("--rules", "--regeln", dest="regeln", action="store_true", help=T("TRC021"))
+    ap.add_argument("--lang", help=T("TRC025"))
     a = ap.parse_args(argv)
     if a.regeln:
         for rule, text in REGELN.items():
@@ -417,18 +390,17 @@ def main(argv=None):
         try:
             files = list(files_from_git(root, a.staged))
         except (OSError, subprocess.CalledProcessError) as e:
-            print(f"rsc-check: git nicht verwendbar ({e}); Pfade angeben", file=sys.stderr)
+            print(T("TRC022", e=e), file=sys.stderr)
             return 2
     findings = [f for p, data, up in files for f in check_file(p, data, up)]
     for f in sorted(findings, key=lambda f: (f.path, f.line, f.rule)):
-        print(f"{f.path}:{f.line}: {f.level} [{f.rule}] {f.text}")
+        print(f"{f.path}:{f.line}: {T(LEVEL[f.level])} [{f.rule}] {f.text}")
     nf = sum(f.level == FEHLER for f in findings)
     nh = len(findings) - nf
     if files or not a.staged:
-        print(f"rsc-check: {len(files)} Dateien geprüft, {nf} Fehler, {nh} Hinweise", file=sys.stderr)
+        print(T("TRC023", n=len(files), f=nf, h=nh), file=sys.stderr)
     if nf and a.staged:
-        print("rsc-check: Commit abgebrochen (Ausnahme: # rsc-check: erlaubt <regel>; "
-              "übergehen: git commit --no-verify)", file=sys.stderr)
+        print(T("TRC024"), file=sys.stderr)
     return 1 if nf else 0
 
 

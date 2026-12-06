@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Tests für tools/doc-sync.py (Übersetzungen abschnittsweise verfolgen, DG1.7.1) in einem Wegwerf-Verzeichnis."""
+import os as _os
+_os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte
 import contextlib
 import importlib.util
 import io

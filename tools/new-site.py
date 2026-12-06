@@ -86,11 +86,11 @@ def main(argv=None):
     inv = read(os.path.join(ROOT, "cfm", "meta", "inventory.rsc"))
     mv = find(r'"mgmtVlan"=(\d+);', g, "mgmtVlan")
     ip = find(r'"managers"=\{"([\d.]+)"', g, "managers")
-    old = find(r'^\s*"([^"]+)"=\{[^}]*"ip"="' + re.escape(ip) + '"', inv, "Manager im Inventar")
-    role = find(r'^\s*"' + re.escape(old) + r'"=\{[^}]*"role"="([^"]+)"', inv, "Rolle des Managers")
+    old = find(r'^\s*"([^"]+)"=\{[^}]*"ip"="' + re.escape(ip) + '"', inv, t("TNS018"))
+    role = find(r'^\s*"' + re.escape(old) + r'"=\{[^}]*"role"="([^"]+)"', inv, t("TNS019"))
     user = find(r'"users"=\{"([^"]+)"=', g, "users")
     vl = read(os.path.join(WORK, "vlans.rsc"))
-    ventry = find(r'^\s*"' + mv + r'"=\{([^}]*)\}', vl, f"VLAN {mv} in vlans.rsc")
+    ventry = find(r'^\s*"' + mv + r'"=\{([^}]*)\}', vl, t("TNS020", v=mv))
     gwhost = re.search(r'"gw"=(\d+)', ventry)
     gw = ".".join(ip.split(".")[:3] + [gwhost.group(1) if gwhost else "1"])
     name = a.name or old
@@ -118,7 +118,7 @@ def main(argv=None):
                     write(p, word.sub(name, read(p)))
     # Manager-Hostfile: nur der Uplink als Trunk (Ports, die es nicht gibt, ließen den Apply scheitern)
     hp = os.path.join(ziel, "hosts", name.lower() + ".rsc")
-    write(hp, sub1(read(hp), r'"ports"=\{[^}]*\}', f'"ports"={{"{a.uplink}"="trunk"}}', "ports im Manager-Hostfile"))
+    write(hp, sub1(read(hp), r'"ports"=\{[^}]*\}', f'"ports"={{"{a.uplink}"="trunk"}}', t("TNS021")))
     # global.rsc: Admin-User, mgmtExtra
     gp = os.path.join(ziel, "global.rsc")
     s = read(gp)
@@ -136,7 +136,7 @@ def main(argv=None):
     b = i18n.expand_lang(read(os.path.join(ROOT, "bootstrap", "bootstrap-manager.rsc")), lang, "rsc")
     for key, val in (("myname", f'"{name}"'), ("ip", f'"{ip}/24"'), ("uplink", f'"{a.uplink}"'), ("mv", mv),
                      ("gw", f'"{gw}"'), ("role", f'"{role}"')):
-        b = sub1(b, r'^(:local ' + key + r' )(?:"[^"]*"|\d+)', r"\g<1>" + val.replace("\\", "\\\\"), f"{key} im Bootstrap-Kopf")
+        b = sub1(b, r'^(:local ' + key + r' )(?:"[^"]*"|\d+)', r"\g<1>" + val.replace("\\", "\\\\"), t("TNS022", k=key))
     heute = datetime.date.today().isoformat()
     write(os.path.join(ziel, "bootstrap-manager.rsc"),
           t("TNS014", s=os.path.basename(ziel), d=heute) + "\n" + b)

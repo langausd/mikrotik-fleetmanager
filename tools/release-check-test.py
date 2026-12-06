@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Tests für tools/release-check.py (Standortdaten-Prüfung, TODO 106) mit einem erfundenen Overlay."""
+import os as _os
+_os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte
 import importlib.util
 import pathlib
 import shutil

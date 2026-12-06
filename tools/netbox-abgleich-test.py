@@ -124,8 +124,9 @@ def ist_basis():
 
 
 def finde(items, bereich=None, obj=None, art=None, text=""):
-    return [x for x in items if (bereich is None or x["bereich"] == bereich) and (obj is None or x["objekt"] == obj)
-            and (art is None or x["art"] == art) and text in x["text"]]
+    # Bereich und Art wie im Bericht (deutsch), die Befunde tragen die Codes (DG1.7.2)
+    return [x for x in items if (bereich is None or x["area"] == nb.AREA[bereich]) and (obj is None or x["object"] == obj)
+            and (art is None or x["kind"] == nb.KIND[art]) and text in x["text"]]
 
 
 class ExportTest(unittest.TestCase):
@@ -348,7 +349,7 @@ class AbgleichTest(unittest.TestCase):
 
     def test_alles_gleich(self):
         items = self.run_()
-        self.assertEqual([x for x in items if x["art"] == "abweichung"], [], items)
+        self.assertEqual([x for x in items if x["kind"] == "deviation"], [], items)
 
     def test_geraete(self):
         p = plan_basis()
@@ -382,7 +383,7 @@ class AbgleichTest(unittest.TestCase):
         p["interfaces"]["sw1"]["usb"] = iface("lte")
         p["interfaces"]["sw1"]["usb2"] = iface("other")
         items = self.run_(p)
-        self.assertFalse([x for x in items if x["objekt"].startswith("sw1 usb")])
+        self.assertFalse([x for x in items if x["object"].startswith("sw1 usb")])
         p["interfaces"]["sw1"]["ether9"] = iface("2.5gbase-t")
         self.assertTrue(finde(self.run_(p), "Ports", "sw1 ether9", "abweichung", "keinen solchen Port"))
 
@@ -616,8 +617,8 @@ class MainTest(unittest.TestCase):
                 self.assertEqual(nb.main(["--plan", pf, "--state", os.path.join(d, "fehlt")]), 2)
 
     def test_bericht(self):
-        t = nb.bericht([{"bereich": "Ports", "art": "abweichung", "objekt": "sw1 ether2", "text": "x"},
-                        {"bereich": "Geräte", "art": "hinweis", "objekt": "sw1", "text": "y"}], "Kopf")
+        t = nb.bericht([{"area": "ports", "kind": "deviation", "object": "sw1 ether2", "text": "x"},
+                        {"area": "devices", "kind": "note", "object": "sw1", "text": "y"}], "Kopf")
         self.assertLess(t.index("Geräte"), t.index("Ports"))
         self.assertIn("1 Abweichungen, 1 Hinweise", t)
         self.assertIn("Keine Abweichungen.", nb.bericht([], "Kopf"))

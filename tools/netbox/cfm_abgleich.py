@@ -167,9 +167,10 @@ class CfmAbgleich(Script):
             shutil.rmtree(tmp, ignore_errors=True)
         items = ab.abgleich(plan, soll, ist, data.get("alle", False))
         for x in items:
-            msg = "%s – %s: %s" % (x["bereich"], x["objekt"], x["text"])
-            {"abweichung": self.log_failure, "hinweis": self.log_warning}.get(x["art"], self.log_info)(msg)
-        na = sum(1 for x in items if x["art"] == "abweichung")
+            area = {c: b for b, c in ab.AREA.items()}.get(x["area"], x["area"])
+            msg = "%s – %s: %s" % (area, x["object"], x["text"])
+            {"deviation": self.log_failure, "note": self.log_warning}.get(x["kind"], self.log_info)(msg)
+        na = sum(1 for x in items if x["kind"] == "deviation")
         if not na:
             self.log_success("Keine Abweichung (%d Geräte, cfm v%s)" % (n, ab._s(soll.get("v"))))
         return ab.bericht(items, "NetBox-Abgleich: Site %s <-> cfm v%s" % (site.slug, ab._s(soll.get("v"))))

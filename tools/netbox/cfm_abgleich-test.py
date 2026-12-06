@@ -91,7 +91,7 @@ class OrmTest(unittest.TestCase):
         self.assertEqual(sorted(map(sorted, orm["cables"])), sorted(map(sorted, rest["cables"])))
         key = lambda x: x["addr"]  # noqa: E731
         self.assertEqual(sorted(orm["ips"], key=key), sorted(rest["ips"], key=key))
-        self.assertEqual([x for x in ab.abgleich(orm, self.soll, self.ist) if x["art"] == "abweichung"], [])
+        self.assertEqual([x for x in ab.abgleich(orm, self.soll, self.ist) if x["kind"] == "deviation"], [])
 
     def test_ist_job_wie_rest(self):
         """cfm-Ist (DT2.8): dieselben Änderungen wie netbox-import.py --live über REST, danach nichts mehr"""

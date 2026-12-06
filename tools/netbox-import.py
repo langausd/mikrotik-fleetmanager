@@ -799,7 +799,7 @@ def main(argv=None):
             items = ab.abgleich(ab.plan_from_netbox(nbc, a.site, a.vlan_group), soll, ist)
             src = "v%s" % soll.get("v") if soll.get("v") else "work/"
             sys.stdout.write("\n" + ab.bericht(items, "Plan in NetBox <-> cfm %s (Abweichungen bleiben im Plan stehen)" % src))
-            return 1 if any(x["art"] == "abweichung" for x in items) else 0
+            return 1 if any(x["kind"] == "deviation" for x in items) else 0
         imp = Importer(nbc, a.site, a.schreiben, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz, ueber=a.ueberschreiben)
         print("NetBox %d.%d, Site %s - %s" % (imp.ver[0], imp.ver[1], a.site,
                                                "schreibe" if a.schreiben else "Probelauf (nichts wird angelegt)"))

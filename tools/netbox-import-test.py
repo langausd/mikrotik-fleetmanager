@@ -164,7 +164,7 @@ def stille(fn, *a, **k):
 
 
 def abweichungen(plan, soll, ist):
-    return [x for x in ab.abgleich(plan, soll, ist) if x["art"] == "abweichung"]
+    return [x for x in ab.abgleich(plan, soll, ist) if x["kind"] == "deviation"]
 
 
 class PlanTest(unittest.TestCase):

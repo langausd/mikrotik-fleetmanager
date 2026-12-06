@@ -468,12 +468,19 @@ def plan_from_netbox(nb, site, vlan_group=None):
 
 # ---------------------------------------------------------------- Abgleich
 
+# Bereich (Überschrift im Bericht, Reihenfolge) -> Code in --json; Art -> Code
+AREA = {"Geräte": "devices", "Ports": "ports", "Kabel": "cables", "VLANs": "vlans", "Prefixe": "prefixes",
+        "IP-Adressen": "ips", "Tunnel": "tunnels"}
+KIND = {"abweichung": "deviation", "hinweis": "note", "info": "info"}
+
+
 class Befunde:
     def __init__(self):
         self.items = []
 
     def add(self, bereich, art, obj, text):
-        self.items.append({"bereich": bereich, "art": art, "objekt": obj, "text": text})
+        # JSON (--json) englisch seit 0.9.1 (DG1.7.2): area/kind/object/text, Werte als feste Codes
+        self.items.append({"area": AREA[bereich], "kind": KIND[art], "object": obj, "text": text})
 
     def abw(self, bereich, obj, text):
         self.add(bereich, "abweichung", obj, text)
@@ -834,28 +841,27 @@ def abgleich(plan, soll, ist, alle=False):
             if key not in sites:
                 B.info("Tunnel", t, "nur in NetBox (an %s)" % ", ".join(tun[t]))
     if not alle:
-        B.items = [x for x in B.items if x["art"] != "info"]
+        B.items = [x for x in B.items if x["kind"] != "info"]
     return B.items
 
 
 # ---------------------------------------------------------------- Ausgabe
 
-ART = {"abweichung": "✘", "hinweis": "!", "info": "·"}
-BEREICHE = ["Geräte", "Ports", "Kabel", "VLANs", "Prefixe", "IP-Adressen", "Tunnel"]
+ART = {"deviation": "✘", "note": "!", "info": "·"}
 
 
 def bericht(items, kopf):
     out = [kopf]
-    for b in BEREICHE:
-        xs = [x for x in items if x["bereich"] == b]
+    for b, code in AREA.items():
+        xs = [x for x in items if x["area"] == code]
         if not xs:
             continue
         out.append("")
         out.append(b)
         for x in xs:
-            out.append("  %s %-22s %s" % (ART[x["art"]], x["objekt"], x["text"]))
-    na = sum(1 for x in items if x["art"] == "abweichung")
-    nh = sum(1 for x in items if x["art"] == "hinweis")
+            out.append("  %s %-22s %s" % (ART[x["kind"]], x["object"], x["text"]))
+    na = sum(1 for x in items if x["kind"] == "deviation")
+    nh = sum(1 for x in items if x["kind"] == "note")
     out.append("")
     out.append("%d Abweichungen, %d Hinweise" % (na, nh) if items else "Keine Abweichungen.")
     return "\n".join(out) + "\n"
@@ -952,7 +958,7 @@ def main(argv=None):
     else:
         src = "v%s" % soll.get("v") if soll.get("v") else "work/"
         sys.stdout.write(bericht(items, "NetBox-Abgleich: Site %s <-> cfm %s" % (plan.get("site", "?"), src)))
-    return 1 if any(x["art"] == "abweichung" for x in items) else 0
+    return 1 if any(x["kind"] == "deviation" for x in items) else 0
 
 
 if __name__ == "__main__":

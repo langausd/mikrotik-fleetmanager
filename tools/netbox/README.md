@@ -7,7 +7,7 @@ und als Bericht in der Ausgabe. Es ändert nichts, weder in NetBox noch in cfm.
 So arbeitet es:
 
 * Den **Plan** liest das Skript direkt aus der Datenbank (ORM), es braucht kein API-Token.
-* **Soll und Ist** holt `netbox-abgleich.py` per SSH vom Primary-Manager, als User `cfm-netbox`. Der darf nur lesen
+* **Soll und Ist** holt `netbox-compare.py` per SSH vom Primary-Manager, als User `cfm-netbox`. Der darf nur lesen
   (Gruppe `ssh,read`) und genau ein Skript starten: `cfm-netbox-run`. Das wertet die Site-Daten aus (`$cfmNetbox`,
   letztes Release) und gibt die Dateien als Text aus. Der User selbst darf weder SFTP (Policy `ftp` = Schreibrecht)
   noch `/file/read`; das Skript läuft mit den Rechten seines Eigentümers.
@@ -19,7 +19,7 @@ So arbeitet es:
 
 ```bash
 mkdir -p /opt/cfm
-cp netbox-abgleich.py netbox-import.py /opt/cfm/   # aus tools/ dieses Repos, bei jedem Framework-Update erneuern
+cp netbox-compare.py netbox-import.py /opt/cfm/   # aus tools/ dieses Repos, bei jedem Framework-Update erneuern
 ssh-keygen -t ed25519 -N "" -C cfm-netbox@netbox -f /opt/cfm/cfm-netbox.key
 touch /opt/cfm/known_hosts
 chown -R netbox:netbox /opt/cfm && chmod 600 /opt/cfm/cfm-netbox.key
@@ -29,7 +29,7 @@ cat /opt/cfm/cfm-netbox.key.pub              # -> authorized_keys.cfm-netbox (Sc
 `/etc/cfm-netbox.json`, ein Eintrag je Site (Slug in NetBox) mit ihrem Primary-Manager:
 
 ```json
-{"tool": "/opt/cfm/netbox-abgleich.py", "import_tool": "/opt/cfm/netbox-import.py",
+{"tool": "/opt/cfm/netbox-compare.py", "import_tool": "/opt/cfm/netbox-import.py",
  "key": "/opt/cfm/cfm-netbox.key", "known_hosts": "/opt/cfm/known_hosts",
  "sites": {"<slug>": {"manager": "cfm-netbox@192.168.10.2", "port": 22, "vlan_group": null}}}
 ```
@@ -52,7 +52,7 @@ anderen Standort, ist das z.B. die Adresse auf der Kopplung. Die Ablage (`cfm` o
 sudo -u netbox ssh -i /opt/cfm/cfm-netbox.key -o UserKnownHostsFile=/opt/cfm/known_hosts \
   -o StrictHostKeyChecking=accept-new cfm-netbox@<manager> '/system script run cfm-netbox-run'
 # -> CFMNB=<Anzahl Geräte>, danach die Dateien (##CFMF …)
-sudo -u netbox python3 /opt/cfm/netbox-abgleich.py --netbox … --site <slug> --token-file … \
+sudo -u netbox python3 /opt/cfm/netbox-compare.py --netbox … --site <slug> --token-file … \
   --manager cfm-netbox@<manager> --read-only --key /opt/cfm/cfm-netbox.key    # optional, mit API-Token
 ```
 
@@ -66,7 +66,7 @@ Ein anderer Ort für die Einstellungen geht über die Umgebungsvariable `CFM_NET
 ## Ist-Felder als Job: „cfm-Ist“ (DT2.8)
 
 Dieselbe Datei bringt ein zweites Skript mit: *cfm-Ist* hält die Ist-Felder aktuell wie `netbox-import.py --live`
-(`cfm_ist_ros`, `cfm_ist_seen` am Gerät, `cfm_ist_nachbar` am Interface, eine leere Seriennummer), aber über das ORM –
+(`cfm_live_ros`, `cfm_live_seen` am Gerät, `cfm_live_neighbor` am Interface – bis 0.9.0 `cfm_ist_*`, beim ersten Lauf umbenannt –, eine leere Seriennummer), aber über das ORM –
 ohne API-Token. Soll und Ist holt es wie der Abgleich als `cfm-netbox`. Den Plan (Ports, Kabel, Adressen …) ändert
 es nie; eine abweichende Seriennummer steht nur im Log. Fehlen die Custom Fields, legt es sie an.
 

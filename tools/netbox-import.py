@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """netbox-import – einmaliger Start-Import cfm -> NetBox (TODO 55 Baustein 2, DT2.3).
 
-Liest dieselben Daten wie tools/netbox-abgleich.py (Soll von $cfmNetbox, Ist aus status.dat und export.rsc) und legt
+Liest dieselben Daten wie tools/netbox-compare.py (Soll von $cfmNetbox, Ist aus status.dat und export.rsc) und legt
 in NetBox an, was dort fehlt: Custom Fields, Site, Hersteller, Gerätetypen und -rollen, VLANs, Prefixe, Geräte,
 Interfaces (mit cfm_port, 802.1Q-Modus, LAG), Kabel, IP-Adressen (samt primary IPv4) und Tunnel. Danach wird in NetBox
-gepflegt und mit netbox-abgleich.py verglichen.
+gepflegt und mit netbox-compare.py verglichen.
 
 Vorhandenes wird nie geändert oder gelöscht, nur leere Felder werden gefüllt (Seriennummer, cfm_role,
 cfm_port_default, cfm_port, 802.1Q-Modus, LAG, DNS-Name, Zuordnung einer Adresse, primary IPv4). Ein zweiter Lauf
@@ -14,18 +14,18 @@ Aufruf (aus dem Wurzelverzeichnis des Repos):
   tools/netbox-import.py --site <slug> --manager admin@192.168.10.2 --netbox https://netbox.example --token-file <f>
   tools/netbox-import.py … --write                 # wirklich anlegen (Token mit Schreibrecht)
   tools/netbox-import.py --site <slug> --state <verz> --save-plan plan.json   # ohne NetBox: nur der Plan
-Optionen wie netbox-abgleich.py: --state, --manager, --port, --base, --ver, --vlan-group, --ca, --insecure.
+Optionen wie netbox-compare.py: --state, --manager, --port, --base, --ver, --vlan-group, --ca, --insecure.
 Regelmäßiges Update (TODO 55, DT2.4):
   tools/netbox-import.py --site <slug> --manager … --netbox … --token-file <f> --live
-      pflegt nur Ist-Felder (Custom Fields cfm_ist_ros, cfm_ist_seen am Gerät, cfm_ist_nachbar am Interface; leere
-      Seriennummer), zeigt neue Objekte (wie der Probelauf) und die Abweichungen des Plans (wie netbox-abgleich.py);
+      pflegt nur Ist-Felder (Custom Fields cfm_live_ros, cfm_live_seen am Gerät, cfm_live_neighbor am Interface; bis 0.9.0 cfm_ist_*, --live benennt sie um; leere
+      Seriennummer), zeigt neue Objekte (wie der Probelauf) und die Abweichungen des Plans (wie netbox-compare.py);
       Plan-Felder bleiben, wie sie sind. Für einen Timer oder ein geplantes Custom Script.
   … --live --adopt-plan    legt die neuen Objekte zusätzlich an und füllt leere Plan-Felder (wie --write);
       abweichende Plan-Werte bleiben stehen und erscheinen im Bericht.
   … --overwrite            (mit --write oder --live --adopt-plan, sonst nur gezeigt) ersetzt auch
       abweichende Plan-Werte durch die aus cfm: cfm_role, cfm_port_default, cfm_port, 802.1Q-Modus samt VLANs, LAG,
       DNS-Name, Rolle und Interface einer Adresse, primary IPv4 (Zeilen mit "≠ … alt -> neu"). Seriennummer nie.
-  --read-only/--key/--known-hosts wie netbox-abgleich.py (User cfm-netbox).
+  --read-only/--key/--known-hosts wie netbox-compare.py (User cfm-netbox).
 Exit-Code: 0 = gelaufen, 1 = (--live) Abweichungen im Plan, 2 = Fehler.
 """
 import datetime
@@ -41,7 +41,11 @@ import tempfile
 import urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location("nbabgleich", os.path.join(HERE, "netbox-abgleich.py"))
+# netbox-compare.py (bis 0.9.0 netbox-abgleich.py: Kopie mit altem Stand daneben geht auch)
+_ab = os.path.join(HERE, "netbox-compare.py")
+if not os.path.exists(_ab):
+    _ab = os.path.join(HERE, "netbox-abgleich.py")
+_spec = importlib.util.spec_from_file_location("nbabgleich", _ab)
 ab = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ab)
 
@@ -49,9 +53,11 @@ _s = ab._s
 
 CF = [("cfm_role", "cfm-Rollen", "dcim.device"), ("cfm_port_default", "cfm-Portprofil (Standard)", "dcim.device"),
       ("cfm_port", "cfm-Portprofil", "dcim.interface")]
-# Ist-Felder (--live): nur von cfm geschrieben, nie Plan
-IST_CF = [("cfm_ist_ros", "cfm Ist: RouterOS", "dcim.device"), ("cfm_ist_seen", "cfm Ist: zuletzt gemeldet", "dcim.device"),
-          ("cfm_ist_nachbar", "cfm Ist: Nachbar (LLDP/MNDP)", "dcim.interface")]
+# Ist-Felder (--live): nur von cfm geschrieben, nie Plan; seit 0.9.1 englisch (DG1.7.2)
+IST_CF = [("cfm_live_ros", "cfm live: RouterOS", "dcim.device"), ("cfm_live_seen", "cfm live: last seen", "dcim.device"),
+          ("cfm_live_neighbor", "cfm live: neighbor (LLDP/MNDP)", "dcim.interface")]
+# Namen bis 0.9.0 -> neue: umbenennen, NetBox zieht die Werte an den Objekten mit
+IST_CF_ALT = {"cfm_ist_ros": "cfm_live_ros", "cfm_ist_seen": "cfm_live_seen", "cfm_ist_nachbar": "cfm_live_neighbor"}
 ROLLEN = [("router", "Router"), ("switch", "Switch"), ("capsman", "Access Point"), ("ap", "Access Point"),
           ("cap", "Access Point"), ("manager", "Manager")]
 
@@ -82,7 +88,7 @@ def nb_rolle(roles):
 # ---------------------------------------------------------------- Plan aus cfm (Format wie plan_from_netbox)
 
 def plan_from_cfm(soll, ist, site):
-    """-> Plan im Format von netbox-abgleich.plan_from_netbox, dazu "notes" (Übersprungenes) und je Adresse "desc".
+    """-> Plan im Format von netbox-compare.plan_from_netbox, dazu "notes" (Übersprungenes) und je Adresse "desc".
     Ein Abgleich dieses Plans gegen dasselbe Soll/Ist ergibt keine Abweichung."""
     inv = soll.get("inv") or {}
     hosts = soll.get("hosts") or {}
@@ -650,7 +656,7 @@ def _seen(x):
 
 
 def ist_soll(ist):
-    """Ist-Werte je Gerät: {n: {"cf": {cfm_ist_ros, cfm_ist_seen}, "serial": .., "nachbar": {port: text}}}"""
+    """Ist-Werte je Gerät: {n: {"cf": {cfm_live_ros, cfm_live_seen}, "serial": .., "neighbor": {port: text}}}"""
     r = {}
     for n, x in sorted(ist.items()):
         st = x.get("status") or {}
@@ -661,15 +667,34 @@ def ist_soll(ist):
                 if not _s(e[1]) and len(e) > 3:
                     t = _s(e[3]).lstrip("m")
                 nbr.setdefault(_s(e[0]), []).append(t)
-        r[n] = {"cf": {"cfm_ist_ros": _s(st.get("ros")) or None, "cfm_ist_seen": _seen(st.get("seen"))},
-                "serial": _s(st.get("serial")), "nachbar": {p: ", ".join(sorted(set(v))) for p, v in nbr.items()}}
+        r[n] = {"cf": {"cfm_live_ros": _s(st.get("ros")) or None, "cfm_live_seen": _seen(st.get("seen"))},
+                "serial": _s(st.get("serial")), "neighbor": {p: ", ".join(sorted(set(v))) for p, v in nbr.items()}}
     return r
+
+
+def ist_cf_migrieren(imp):
+    """Custom Fields cfm_ist_* (bis 0.9.0) in cfm_live_* umbenennen (0.9.1). NetBox benennt dabei die Werte an den
+    Objekten mit um. Gibt es beide Namen schon, bleibt das alte Feld stehen (Hinweis). -> Anzahl umbenannter Felder"""
+    label = {n: lb for n, lb, _ in IST_CF}
+    n = 0
+    for alt, neu in sorted(IST_CF_ALT.items()):
+        o = imp.one("extras/custom-fields", name=alt)
+        if not o:
+            continue
+        if imp.one("extras/custom-fields", name=neu):
+            imp.log("!", "Custom Field %s gibt es neben %s - das alte bitte von Hand löschen" % (alt, neu))
+            continue
+        n += 1
+        imp.log("~", "Custom Field %s -> %s" % (alt, neu))
+        if imp.schreiben:
+            imp.nb.patch("extras/custom-fields", o["id"], {"name": neu, "label": label[neu]})
+    return n
 
 
 def ist_update(imp, ist):
     """Ist-Felder in NetBox nachziehen (schreibt nur bei Änderung). -> Anzahl geänderter Objekte"""
     v4 = imp.ver >= (4, 0)
-    n_ch = 0
+    n_ch = ist_cf_migrieren(imp)
     for name, label, ot in IST_CF:
         imp.get_or_create("extras/custom-fields", {"name": name},
                           {"name": name, "label": label, "type": "text",
@@ -697,13 +722,13 @@ def ist_update(imp, ist):
             if imp.schreiben:
                 imp.nb.patch("dcim/devices", o["id"], ch)
         for i in imp.nb.get("dcim/interfaces", device_id=o["id"]):
-            want = w["nachbar"].get(i["name"]) or None
-            have = (i.get("custom_fields") or {}).get("cfm_ist_nachbar") or None
+            want = w["neighbor"].get(i["name"]) or None
+            have = (i.get("custom_fields") or {}).get("cfm_live_neighbor") or None
             if want != have:
                 n_ch += 1
                 imp.log("~", "Ist %s %s: Nachbar %s" % (n, i["name"], want or "(keiner)"))
                 if imp.schreiben:
-                    imp.nb.patch("dcim/interfaces", i["id"], {"custom_fields": {"cfm_ist_nachbar": want}})
+                    imp.nb.patch("dcim/interfaces", i["id"], {"custom_fields": {"cfm_live_neighbor": want}})
     return n_ch
 
 
@@ -814,7 +839,7 @@ def main(argv=None):
         print("%d %s, %d %s%s" % (imp.neu, "angelegt" if a.schreiben else "anzulegen", imp.ergaenzt,
                                   "ergänzt" if a.schreiben else "zu ergänzen", ueb(imp, a.schreiben)))
         if not a.schreiben and (imp.neu or imp.ergaenzt):
-            print("Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-abgleich.py.")
+            print("Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-compare.py.")
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:600]
         print("FEHLER: NetBox %s %s: %s" % (e.code, e.reason, body), file=sys.stderr)

@@ -2229,7 +2229,7 @@ itself.
 ### 8.21 NetBox: planning and comparing (DT2.3)
 
 You plan devices, cabling, ports, VLANs, prefixes and addresses in NetBox (from 3.7, also 4.x up to 4.6).
-`tools/netbox-abgleich.py` compares this plan with the desired state in cfm and the actual state on the devices and
+`tools/netbox-compare.py` compares this plan with the desired state in cfm and the actual state on the devices and
 names the differences. You apply them yourself: in the cfm editor or in the site data, like any other change. NetBox
 writes nothing into cfm (DT2.2).
 
@@ -2241,15 +2241,18 @@ to the primary manager (SSH); none of them changes anything on the devices thems
 | Tool | Direction | Writes | Token |
 |---|---|---|---|
 | `netbox-import.py` | cfm → NetBox, once at the start | NetBox (only new objects and empty fields) | with write permission |
-| `netbox-import.py --live` | actual state → NetBox, regularly | only the actual-state fields `cfm_ist_*` | with write permission |
-| `netbox-abgleich.py` | compares plan, desired and actual state | nothing | read-only |
-| `netbox-uebernahme.py` | NetBox → site data | only with `--write`, into the local overlay | read-only |
+| `netbox-import.py --live` | actual state → NetBox, regularly | only the actual-state fields `cfm_live_*` | with write permission |
+| `netbox-compare.py` | compares plan, desired and actual state | nothing | read-only |
+| `netbox-adopt.py` | NetBox → site data | only with `--write`, into the local overlay | read-only |
 | custom script `cfm_abgleich.py` | like the comparison, from NetBox | nothing | none (database), SSH as `cfm-netbox` |
 
 The options are English since cfm 0.9.0 (DG1.7.2): `--write`, `--live`, `--adopt-plan`, `--overwrite`,
 `--read-only`, `--insecure`, `--save-plan`, `--all`, `--type-yaml`, `--vrf-net`, `--diff-file`. The old German ones
 (`--schreiben`, `--ist`, `--plan-uebernehmen` …) keep working until 1.0.0, with a warning – switch timers and scripts
-that use them.
+that use them. Since 0.9.1 the names are English too: `netbox-compare.py` (up to 0.9.0 `netbox-abgleich.py`) and
+`netbox-adopt.py` (`netbox-uebernahme.py`); the old files forward until 1.0.0 with a warning, also for the custom
+script with the old path in `/etc/cfm-netbox.json`. The actual-state fields are named `cfm_live_*` (up to 0.9.0
+`cfm_ist_*`), `--json` returns English keys (`area`, `kind`, `object`, `text`).
 
 **Introduction at a site**, step by step (run this way at the second site against NetBox 4.6, TEST-STATUS):
 
@@ -2261,9 +2264,9 @@ that use them.
    with `--write`. If another site already uses the same networks (onboarding, WireGuard admin), the dry run says
    so: then use `--vrf`/`--vrf-net` (see *Initial import*). A second run shows nothing new.
 3. Block or delete the write token, unless `--live` is meant to run regularly (then a separate token for it).
-4. `netbox-abgleich.py` with the read-only token: right after the import 0 deviations. Read the notes (`!`): missing
+4. `netbox-compare.py` with the read-only token: right after the import 0 deviations. Read the notes (`!`): missing
    `links` (ready-made line for the host file), disabled ports, devices outside cfm, devices without an actual state.
-5. From now on you plan in NetBox. Changes always go through the site data: `netbox-uebernahme.py` shows the proposal,
+5. From now on you plan in NetBox. Changes always go through the site data: `netbox-adopt.py` shows the proposal,
    `--write` writes it into the overlay, then `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`.
    Then compare again. The other way round: what you change directly in cfm shows up in the comparison as a deviation
    until it is added in NetBox (or `--live --adopt-plan` creates it).
@@ -2302,7 +2305,7 @@ install -m 600 /dev/null ~/.netbox-token && nano ~/.netbox-token      # only the
 **Comparing.**
 
 ```bash
-tools/netbox-abgleich.py --netbox https://netbox.example --token-file ~/.netbox-token --site <slug> --manager admin@<manager>
+tools/netbox-compare.py --netbox https://netbox.example --token-file ~/.netbox-token --site <slug> --manager admin@<manager>
 ```
 
 Instead of `--token-file`, `NETBOX_TOKEN=…` also works. If NetBox has its own or a self-signed certificate (the Docker
@@ -2352,7 +2355,7 @@ already exists globally at another site, the import skips it together with its a
 `--vrf <site> --vrf-net 192.168.88.0/24 --vrf-net 192.168.250.0/24` it creates these networks and their addresses in
 a separate VRF; everything else stays global. The comparison finds the VRF itself via the site's prefixes.
 
-Then `tools/netbox-abgleich.py`: right after the import it should report no deviation.
+Then `tools/netbox-compare.py`: right after the import it should report no deviation.
 
 **Regular update (`--live`, DT2.4).** After the initial import, `netbox-import.py --live` keeps the actual-state fields in
 NetBox current, e.g. via a timer in the NetBox container (token with write permission):
@@ -2363,8 +2366,8 @@ tools/netbox-import.py --site <slug> --manager cfm-netbox@<manager> --read-only 
 tools/netbox-import.py … --live --adopt-plan                                      # also create new objects
 ```
 
-* Actual-state fields (separate custom fields, only cfm writes them): `cfm_ist_ros` (RouterOS) and `cfm_ist_seen` (last
-  status report, UTC) on the device, `cfm_ist_nachbar` (LLDP/MNDP: `<device>:<port>`) on the interface; an empty serial
+* Actual-state fields (separate custom fields, only cfm writes them): `cfm_live_ros` (RouterOS) and `cfm_live_seen` (last
+  status report, UTC) on the device, `cfm_live_neighbor` (LLDP/MNDP: `<device>:<port>`) on the interface (up to 0.9.0 `cfm_ist_*`: the first run of `--live` or *cfm-Ist* renames them, the values stay); an empty serial
   number is filled in, a different one only reported. Only what has changed is written.
 * The run shows new objects (device, port, cable, address …) like the dry run with `+`; `--adopt-plan` creates
   them and fills empty plan fields. Different plan values (e.g. another `cfm_port`) stay in NetBox and then appear in
@@ -2378,13 +2381,13 @@ tools/netbox-import.py … --live --adopt-plan                                  
   DT2.8) as a recurring job (*Recurs every*), set up like the comparison in `tools/netbox/README.md`.
 
 **Applying the plan (NetBox → cfm, DT2.5).** What is planned in NetBox arrives in the site data as a proposal:
-`tools/netbox-uebernahme.py` shows a unified diff against the site overlay, `--write` writes it there. NetBox itself
+`tools/netbox-adopt.py` shows a unified diff against the site overlay, `--write` writes it there. NetBox itself
 never writes into cfm – the change is applied only with `upload-seed.sh --site` and a release.
 
 ```bash
-tools/netbox-uebernahme.py --overlay site-a --netbox https://netbox.example --token-file ~/.netbox-token --site <slug>
-tools/netbox-uebernahme.py … --diff-file vorschlag.diff     # as a file (patch -p1 -d site-a < vorschlag.diff)
-tools/netbox-uebernahme.py … --write                     # change the overlay, then git diff, upload-seed.sh --site
+tools/netbox-adopt.py --overlay site-a --netbox https://netbox.example --token-file ~/.netbox-token --site <slug>
+tools/netbox-adopt.py … --diff-file vorschlag.diff     # as a file (patch -p1 -d site-a < vorschlag.diff)
+tools/netbox-adopt.py … --write                     # change the overlay, then git diff, upload-seed.sh --site
 ```
 
 * `hosts/<device>.rsc`: `ports` from `cfm_port` of the interfaces, `portDefault` from `cfm_port_default`, `links` from
@@ -2410,11 +2413,11 @@ desired and actual state as user `cfm-netbox` from the primary manager. That use
 `cfm-netbox-run`; the script outputs desired and actual state as text (no SFTP). For this, put
 `"netbox"={"from"={"<IP of the container>/32"}}` into `global.rsc` and the container's key as
 `authorized_keys.cfm-netbox`; setup in the container: `tools/netbox/README.md`. The same from the command line:
-`netbox-abgleich.py … --manager cfm-netbox@<manager> --read-only --key <file>`.
+`netbox-compare.py … --manager cfm-netbox@<manager> --read-only --key <file>`.
 
 **Limits.** Cables to devices without LLDP/MNDP are seen only by NetBox and the host file. Addresses from DHCP (e.g. a
 WAN with `dhcp`) are missing in the export. The path via `cfm-netbox` always evaluates the last release (no `--ver`).
-Proposals for the site data come from `netbox-uebernahme.py` (see above).
+Proposals for the site data come from `netbox-adopt.py` (see above).
 
 ### 8.22 Adding leases from outside (DN1.3)
 

@@ -37,7 +37,7 @@ containers, no external dependency.
 * **Certificates:** every device gets a certificate of a public CA (e.g. Let's Encrypt) for WebFig and the API; it
   creates the key itself, signing happens outside RouterOS (`tools/cert-signer/`, DS3.6).
 * **NetBox:** plan devices, cables, ports, VLANs and addresses in NetBox and reconcile them with cfm and the devices
-  (`tools/netbox-abgleich.py`, DT2.3), one-time initial import, actual-state fields as a job, plan as a proposal for
+  (`tools/netbox-compare.py`, DT2.3), one-time initial import, actual-state fields as a job, plan as a proposal for
   the site data (DT2.4–DT2.8); NetBox writes nothing directly into cfm.
 * **Leases from outside:** new containers, VMs or devices get their fixed lease including DNS name over SSH or REST,
   e.g. automatically from Proxmox (`tools/cfm-lease.sh`, `tools/pve/`, DN1.3).
@@ -101,9 +101,9 @@ tick, `mgrTick`, default 10 min).
 | `tools/pcap-ziele.py` | internet destinations of a device from a capture (pcap/pcapng), proposal for an `allow` list |
 | `tools/wifi-sign.py` | Wi-Fi sign as A4 PDF with QR code, SSID and passphrase |
 | `tools/wlan-btm.py` | evaluate a Wi-Fi capture: does a client report 802.11v/k/r, does it get transition requests (DW2.5) |
-| `tools/netbox-abgleich.py` | reconcile the plan in NetBox with cfm (target) and the devices (actual) (DT2.3) |
+| `tools/netbox-compare.py` | reconcile the plan in NetBox with cfm (target) and the devices (actual) (DT2.3) |
 | `tools/netbox-import.py` | one-time initial import cfm → NetBox (DT2.3), update actual-state fields (`--live`, DT2.4) |
-| `tools/netbox-uebernahme.py` | plan from NetBox as a proposal (diff) for the site data (DT2.5) |
+| `tools/netbox-adopt.py` | plan from NetBox as a proposal (diff) for the site data (DT2.5) |
 | `tools/netbox/` | NetBox custom scripts "cfm-Abgleich" and "cfm-Ist" (from within NetBox, DT2.3, DT2.8) |
 | `tools/cfm-lease.sh` | add a fixed lease from outside (SSH or REST, DN1.3) |
 | `tools/pve/` | Proxmox guests tagged `cfm` automatically as a lease (timer, hook of the community scripts) |
@@ -196,7 +196,7 @@ Roles can be combined (`"switch,manager"`, `"router,manager"`, `"switch,capsman"
 | Guest Wi-Fi only when needed | `"switch"="off"` on the SSID → release; on the CAPsMAN `cfm-ssid-guest-on`/`-off` (e.g. from Home Assistant over the API, [guide](docs/en/home-assistant.md)), auto-off with `autoOff` |
 | Capture a device (e.g. for an `allow` list) | `$cfmSniff host=<router> lease=<name> duration=12h` → file in `cfm/sniff/`, evaluate with `tools/pcap-ziele.py` (DU2.3) |
 | Device certificates | `tls` in `global.rsc` and signer (admin guide 8.20); state per device: `$cfmTlsStatus` |
-| Reconcile the plan in NetBox | `tools/netbox-abgleich.py --netbox … --site … --manager …` or custom script "cfm-Abgleich" in NetBox (admin guide 8.21) |
+| Reconcile the plan in NetBox | `tools/netbox-compare.py --netbox … --site … --manager …` or custom script "cfm-Abgleich" in NetBox (admin guide 8.21) |
 | Fixed lease from outside (container, VM) | `$cfmLease add name=<n> vlan=<vid>` on the manager, from outside `tools/cfm-lease.sh` or from Proxmox `tools/pve/` (admin guide 8.22) |
 | Reprovision all APs (e.g. after MLO on/off) | on the CAPsMAN `/system/script/run cfm-reprov-alle` (~3 s interruption per AP, one after the other; DW4.3.1) |
 | Channel plan by scan | `$cfmWifiScan` (the CAPsMAN scans over each AP and its own radios in turn, pin proposal for 2.4 GHz by a cost model, admin guide 8.7, for 5/6 GHz channel and width per AP as plans "wide" and "robust", DW3.9; Zigbee, Thread, Milight and Bluetooth from `wifi.rsc` → `others` count too, DW3.5); `host=<ap>` measures only one AP again |

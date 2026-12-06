@@ -24,7 +24,7 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   cfm-Profil als Custom Field, VLANs, Prefixe, alle IPs), Abgleich gegen Soll und Ist nur auf Wunsch, aus NetBox
   per Custom Script auslösbar, das im NetBox-Container läuft; Tunnel als NetBox-Objekte; einmaliger Start-Import;
   NetBox schreibt nicht in die Site-Daten (DT2.2). *Baustein 1 umgesetzt (DT2.3, Labor 562/563):* `$cfmNetbox` (Soll als JSON),
-  Ethernet-Ports im Agent-Status, `tools/netbox-abgleich.py` (Admin-Guide 8.21). *Baustein 2 vorbereitet (25.11.):*
+  Ethernet-Ports im Agent-Status, `tools/netbox-compare.py` (Admin-Guide 8.21). *Baustein 2 vorbereitet (25.11.):*
   `tools/netbox-import.py`. *2026-11-28:* Start-Import und Abgleich am zweiten Standort gegen die echte NetBox (DT2.6,
   DT2.7, siehe 55).
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
@@ -372,7 +372,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
         native 802.1Q-Modus (access/tagged, untagged/tagged VLANs) in NetBox zum Profil passt. Dann bleibt auch die
         normale NetBox-Ansicht aussagekräftig. Bonds gehören als LAG-Interfaces dazu.
       * **Nur auf Wunsch, aus NetBox auslösbar:** als NetBox Custom Script („cfm-Abgleich“ je Site, Ergebnis im
-        Job-Log, Vorschlag als Datei). Die Logik steckt in einem eigenständigen `tools/netbox-abgleich.py`
+        Job-Log, Vorschlag als Datei). Die Logik steckt in einem eigenständigen `tools/netbox-compare.py`
         (CLI, im Labor testbar), das Custom Script ruft nur auf. Kein Lauf im Manager-Tick.
       * **Entschieden 2026-11-24:** (1) Der Abgleich läuft im NetBox-Container. Das Custom Script holt die Daten
         selbst per SSH vom Manager (eigener Nutzer nur zum Lesen, wie `cfm-cert`; `pull-site.sh`). (2) Standortkopplung
@@ -392,8 +392,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       * **Bausteine:** (1) *umgesetzt 2026-11-24:* Abgleich-Tool samt Tests. Der Manager wertet die Site-Daten selbst
         aus (`$cfmNetbox`, `lib/mgr-netbox.rsc` → `state/netbox.json`, `state/<name>/netbox.json`), weil sie
         RouterOS-Skripte sind; das Ist kommt aus `status.dat` (neu: Ethernet-Ports `eth`) und `export.rsc`.
-        `tools/netbox-abgleich.py` (REST oder gespeicherter Plan, `--manager` per SSH/SFTP als Admin) berichtet
-        Geräte, Ports, Kabel, VLANs, Prefixe, IP-Adressen und Tunnel. Tests `tools/netbox-abgleich-test.py` (29), Labor
+        `tools/netbox-compare.py` (REST oder gespeicherter Plan, `--manager` per SSH/SFTP als Admin) berichtet
+        Geräte, Ports, Kabel, VLANs, Prefixe, IP-Adressen und Tunnel. Tests `tools/netbox-compare-test.py` (29), Labor
         `e2e.sh` Schritt 14 (2026-11-24: 562/563, der eine rote Punkt ein bekannter Zeitfehler, nachgestellt grün). Gegen
         eine echte NetBox noch nicht gelaufen. (2) *vorbereitet 2026-11-25:* `tools/netbox-import.py` legt an, was in
         NetBox fehlt (Custom Fields, Site, Typen, Rollen, VLANs, Prefixe, Geräte, Interfaces mit `cfm_port`, Kabel aus
@@ -405,11 +405,11 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
         (nur `ssh,read`, Key aus `authorized_keys.cfm-netbox`, nur von `from`, SSH-Freigabe in base) und das Skript
         `cfm-netbox-run` (`dont-require-permissions`, startet `$cfmNetbox` und gibt die Dateien per `/file/read` in
         Stücken aus, `$cfmNetboxOut`: der User selbst darf weder SFTP noch `/file/read`); `$cfmCheck` prüft `from` und
-        Key. `netbox-abgleich.py --lesend` braucht dafür einen SSH-Aufruf. Custom Script `tools/netbox/cfm_abgleich.py` (Plan per ORM, 3.7–4.6) mit Anleitung
+        Key. `netbox-compare.py --lesend` braucht dafür einen SSH-Aufruf. Custom Script `tools/netbox/cfm_abgleich.py` (Plan per ORM, 3.7–4.6) mit Anleitung
         `tools/netbox/README.md`, Tests (ORM-Abbildung gleich REST), `e2e.sh` Schritt 14o. (4) *umgesetzt 2026-11-26
         (DT2.4):* `netbox-import.py --ist` pflegt Ist-Felder regelmäßig, zeigt Neues und Abweichungen,
         `--plan-uebernehmen` legt Neues an. (5) *umgesetzt 2026-11-26 (DT2.5):* Gegenrichtung
-        NetBox → Site-Daten, `tools/netbox-uebernahme.py` (Diff für `hosts/*.rsc`, `leases.rsc`, `vlans.rsc`,
+        NetBox → Site-Daten, `tools/netbox-adopt.py` (Diff für `hosts/*.rsc`, `leases.rsc`, `vlans.rsc`,
         `--schreiben` ändert das Overlay lokal; Tests 9). *Echte NetBox 2026-11-28 (zweiter Standort, NetBox 4.6):*
         Start-Import 236 angelegt, 88 ergänzt, zweiter Lauf 0, Abgleich 0 Abweichungen – dafür DT2.6 (gemeinsam
         genutzte Netze in einer VRF, `--vrf`/`--vrf-netz`) und DT2.7 (Geräte ohne `cfm_role` und Ports ohne

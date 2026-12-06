@@ -30,9 +30,9 @@ Sprache des Release-Archivs, sonst die Locale (`de_*` → deutsch, sonst englisc
 | [`pcap-ziele.py`](#pcap-zielepy) | Internet-Ziele eines Geräts aus einem Mitschnitt, Vorschlag für `allow` |
 | [`wlan-btm.py`](#wlan-btmpy) | WLAN-Mitschnitt: kann ein Client Wechselvorschläge (802.11v), bekommt er welche? |
 | [`wifi-sign.py`](#wifi-signpy) | WLAN-Schild als A4-PDF: QR-Code, SSID, Passphrase (de/en) |
-| [`netbox-abgleich.py`](#netbox-abgleichpy) | Planung in NetBox mit cfm (Soll) und den Geräten (Ist) abgleichen |
+| [`netbox-compare.py`](#netbox-comparepy) | Planung in NetBox mit cfm (Soll) und den Geräten (Ist) abgleichen |
 | [`netbox-import.py`](#netbox-importpy) | Einmaliger Start-Import cfm → NetBox |
-| [`netbox-uebernahme.py`](#netbox-uebernahmepy) | Plan aus NetBox als Vorschlag (Diff) für die Site-Daten |
+| [`netbox-adopt.py`](#netbox-adoptpy) | Plan aus NetBox als Vorschlag (Diff) für die Site-Daten |
 | [`netbox/`](netbox/README.md) | NetBox Custom Scripts „cfm-Abgleich“ und „cfm-Ist“ (Ist-Felder als Job): aus NetBox heraus (eigene Anleitung) |
 | [`cfm-lease.sh`](#cfm-leasesh) | feste Lease von außen eintragen (SSH oder REST, DN1.3) |
 | [`pve/`](pve/README.md) | Proxmox-Gäste mit Tag `cfm` automatisch als Lease (Timer, Hook der Community Scripts) |
@@ -415,15 +415,16 @@ die Passphrase und entsteht mit Rechten `0600` – nicht ins Repo legen, nach ei
 `python3-segno` und `python3-cairo` (Debian/Ubuntu). Tests: `tools/wifi-sign-test.py`.
 Dasselbe Schild ohne Python: Knopf „WLAN-Schild“ im cfm-Editor (DT3.4.1).
 
-## `netbox-abgleich.py`
+## `netbox-compare.py`
 
 Vergleicht die Planung in NetBox mit cfm und den Geräten (TODO 55, DT2.3, Admin-Guide 8.21). NetBox ist der
 Planungsstand, cfm bleibt führend: Das Tool ändert nichts, weder in NetBox noch in den Site-Daten, es berichtet nur.
+Bis 0.9.0 hieß es `netbox-abgleich.py`; der alte Name leitet bis 1.0.0 mit Warnung weiter.
 
 ```bash
-NETBOX_TOKEN=… tools/netbox-abgleich.py --netbox https://netbox.example --site <slug> --manager admin@192.168.10.2
-tools/netbox-abgleich.py --netbox … --site … --token-file ~/.netbox-token --state <verz>   # state/ liegt lokal
-tools/netbox-abgleich.py --plan plan.json --state <verz>                                  # ohne NetBox
+NETBOX_TOKEN=… tools/netbox-compare.py --netbox https://netbox.example --site <slug> --manager admin@192.168.10.2
+tools/netbox-compare.py --netbox … --site … --token-file ~/.netbox-token --state <verz>   # state/ liegt lokal
+tools/netbox-compare.py --plan plan.json --state <verz>                                  # ohne NetBox
 ```
 
 * Mit `--manager` startet das Tool am Manager `$cfmNetbox` (wertet die Site-Daten aus, Standard: letztes Release,
@@ -434,7 +435,7 @@ tools/netbox-abgleich.py --plan plan.json --state <verz>                        
   IP-Adressen (MGMT, Gateways/VIPs, feste Leases, WireGuard und alle Adressen auf den Geräten) und Tunnel der
   Standortkopplung.
 * Ausgabe je Bereich: `✘` Abweichung, `!` Hinweis, mit `--all` auch `·` Info (z.B. Adressen, die nur in NetBox
-  stehen). `--json` gibt die Befunde als JSON aus, `--save-plan <datei>` legt den gelesenen Plan ab. Exit-Code
+  stehen). `--json` gibt die Befunde als JSON aus (je Befund `area` = `devices`/`ports`/`cables`/`vlans`/`prefixes`/`ips`/`tunnels`, `kind` = `deviation`/`note`/`info`, `object`, `text`; bis 0.9.0 deutsche Schlüssel), `--save-plan <datei>` legt den gelesenen Plan ab. Exit-Code
   0 ohne Abweichung, 1 mit, 2 bei einem Fehler.
 * `--port` (SSH) und `--base flash/cfm` wie bei `upload-seed.sh`.
 * `--save-plan <datei>` ohne `--state`/`--manager`: nur NetBox lesen und den Plan speichern (Test von Token und
@@ -444,12 +445,12 @@ tools/netbox-abgleich.py --plan plan.json --state <verz>                        
 * Token anlegen (nur lesend) und ablegen: Admin-Guide 8.21. `--ca <pem>` für eine NetBox mit eigenem Zertifikat,
   `--insecure` prüft das Zertifikat nicht.
 * `--vlan-group <slug>`: VLANs aus einer VLAN-Gruppe statt der Site. Token mit `nbt_` (NetBox 4.5) geht als Bearer,
-  ältere als `Token`. Nur Standardbibliothek; Tests: `tools/netbox-abgleich-test.py`.
+  ältere als `Token`. Nur Standardbibliothek; Tests: `tools/netbox-compare-test.py`.
 
 ## `netbox-import.py`
 
 Einmaliger Start-Import cfm → NetBox (TODO 55 Baustein 2, DT2.3, Admin-Guide 8.21): legt in NetBox an, was dort fehlt,
-damit danach dort geplant und mit `netbox-abgleich.py` verglichen werden kann.
+damit danach dort geplant und mit `netbox-compare.py` verglichen werden kann.
 
 ```bash
 tools/netbox-import.py --site <slug> --manager admin@192.168.10.2 --save-plan plan.json   # nur der Plan
@@ -468,7 +469,7 @@ tools/netbox-import.py … --write                                              
   Rundlauf Import → Abgleich ohne Abweichung).
 * Netze, die mehrere Standorte nutzen: `--vrf <name> --vrf-net <cidr>` (mehrfach) legt sie samt Adressen in eine VRF
   (DT2.6); ohne die Option bleibt ein Prefix einer anderen Site unberührt.
-* Regelmäßig (DT2.4): `--live` pflegt nur Ist-Felder (`cfm_ist_ros`, `cfm_ist_seen`, `cfm_ist_nachbar`, leere
+* Regelmäßig (DT2.4): `--live` pflegt nur Ist-Felder (`cfm_live_ros`, `cfm_live_seen`, `cfm_live_neighbor`; bis 0.9.0 `cfm_ist_*`, der erste Lauf benennt sie um, die Werte bleiben; leere
   Seriennummer), zeigt neue Objekte und die Abweichungen des Plans; `--live --adopt-plan` legt Neues an und füllt
   leere Plan-Felder; `--overwrite` (mit `--write` bzw. `--live --adopt-plan`) ersetzt auch abweichende
   Plan-Werte durch die aus cfm (DT2.9, Zeilen `≠`). `--read-only --key … --known-hosts …` wie beim Abgleich (User
@@ -567,18 +568,19 @@ CFM_LEASE_PW=… tools/cfm-lease.sh -r -c ca.pem cfm-lease@manager.example.net l
 Ausgabe: `LEASE ok vlan=… name=… mac=… ip=…`, `RELEASE v<N>` bzw. `RELEASE no (<Grund>)`, ggf. `CNAME …`, am Ende
 `RESULT ok` (Exit-Code 0) oder `RESULT error: …` (1); ein Manager vor cfm 0.9.0 schreibt `ERGEBNIS`, geht auch. Für Proxmox: `tools/pve/`.
 
-## `netbox-uebernahme.py`
+## `netbox-adopt.py`
 
-Gegenrichtung zu `netbox-import.py` (TODO 55, DT2.5, Admin-Guide 8.21): Plan aus NetBox als unified diff gegen ein
+Bis 0.9.0 `netbox-uebernahme.py` (leitet bis 1.0.0 mit Warnung weiter). Gegenrichtung zu `netbox-import.py` (TODO 55,
+DT2.5, Admin-Guide 8.21): Plan aus NetBox als unified diff gegen ein
 Site-Overlay – `ports`/`portDefault`/`links` der Hostfiles, Leases mit DNS-Namen und MAC, neue VLANs als Kommentar,
 LAGs als `bonds` im Hostfile bzw. als MLAG-Bond in `mlag.rsc`, Tunnel `wg-site-*` als Kommentar in `wireguard.rsc` (DT2.9).
 
 ```bash
-tools/netbox-uebernahme.py --overlay site-a --netbox https://netbox.example --token-file <ro-token> --site <slug>
-tools/netbox-uebernahme.py --overlay site-a --plan plan.json        # Plan aus netbox-abgleich.py --save-plan (ohne Leases)
-tools/netbox-uebernahme.py … --diff-file vorschlag.diff | --write
+tools/netbox-adopt.py --overlay site-a --netbox https://netbox.example --token-file <ro-token> --site <slug>
+tools/netbox-adopt.py --overlay site-a --plan plan.json        # Plan aus netbox-compare.py --save-plan (ohne Leases)
+tools/netbox-adopt.py … --diff-file vorschlag.diff | --write
 ```
 
 Nichts wird gelöscht, Kommentare und Reihenfolge bleiben; Exit-Code 0 = nichts zu tun, 1 = Vorschlag, 2 = Fehler.
-Tests: `tools/netbox-uebernahme-test.py`.
+Tests: `tools/netbox-adopt-test.py`.
 

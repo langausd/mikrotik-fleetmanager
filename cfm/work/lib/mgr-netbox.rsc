@@ -6,7 +6,7 @@
 #                               Adresse, WireGuard (Netz, Router, Peers, Standorte), Inventar
 #     state/<name>/netbox.json  je Gerät das Hostfile (ohne ports), die Ports mit aufgelöstem Profil
 #                               (untagged, tagged, bridge, disabled; "*" = portDefault), Bond-Slaves, MLAG
-#     Rückgabe: Anzahl Geräte. tools/netbox-abgleich.py liest diese Dateien zusammen mit state/<name>/status.dat
+#     Rückgabe: Anzahl Geräte. tools/netbox-compare.py liest diese Dateien zusammen mit state/<name>/status.dat
 #     und state/<name>/export.rsc (Ist) und vergleicht sie mit NetBox. Die Site-Daten selbst ändert nichts.
 #     Die Daten werden je Gerät neu geladen: Ein Hostfile darf zentrale Daten überschreiben (Admin-Guide 4).
 #   $cfmNetboxOut   für das Skript cfm-netbox-run (global.rsc netbox): $cfmNetbox, dann "CFMNB=<n>" und die Dateien

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Tests für tools/netbox/cfm_abgleich.py (Custom Script): Die Abbildung der NetBox-Objekte (ORM) ergibt denselben Plan
-wie der REST-Weg von netbox-abgleich.py. Dafür wird eine NetBox im Speicher (aus netbox-import-test.py) per Start-Import
+wie der REST-Weg von netbox-compare.py. Dafür wird eine NetBox im Speicher (aus netbox-import-test.py) per Start-Import
 gefüllt und einmal über REST, einmal als Objekte mit den ORM-Attributen gelesen."""
 import importlib.util
 import ipaddress
@@ -104,14 +104,14 @@ class OrmTest(unittest.TestCase):
         def devs():
             r = {}
             for d in nb._all("dcim/devices").values():
-                ifs = {i["name"]: (i.get("custom_fields") or {}).get("cfm_ist_nachbar")
+                ifs = {i["name"]: (i.get("custom_fields") or {}).get("cfm_live_neighbor")
                        for i in nb._all("dcim/interfaces").values() if i.get("device") == d["id"]}
                 r[d["name"]] = {"cf": dict(d.get("custom_fields") or {}), "serial": d.get("serial") or "", "ifs": ifs}
             return r
         ch, hin = cs.ist_aenderungen(devs(), it.imp.ist_soll(self.ist))
         self.assertIn("Gerät sw1: Seriennummer in NetBox HANDPLAN, am Gerät BBB222 (Plan bleibt)", hin)
         dev = {c[1]: c for c in ch if c[0] == "dev"}
-        self.assertEqual(dev["sw1"][2], {"cfm_ist_ros": "7.25.2", "cfm_ist_seen": "2026-11-18 11:06 UTC"})
+        self.assertEqual(dev["sw1"][2], {"cfm_live_ros": "7.25.2", "cfm_live_seen": "2026-11-18 11:06 UTC"})
         self.assertIsNone(dev["sw1"][3])  # abweichende Seriennummer nur gemeldet
         self.assertIn(("if", "sw1", "uplink", "rtr1:ether1"), ch)
         # REST-Weg schreibt dasselbe -> danach meldet auch der Job nichts mehr

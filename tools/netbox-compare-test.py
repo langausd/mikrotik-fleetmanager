@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/netbox-abgleich.py: Export-Parser, Soll/Ist aus state/, NetBox-REST-Abbildung, Abgleich."""
+"""Tests für tools/netbox-compare.py: Export-Parser, Soll/Ist aus state/, NetBox-REST-Abbildung, Abgleich."""
 import contextlib
 import importlib.util
 import io
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("nbabgleich", os.path.join(HERE, "netbox-abgleich.py"))
+spec = importlib.util.spec_from_file_location("nbabgleich", os.path.join(HERE, "netbox-compare.py"))
 nb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(nb)
 
@@ -622,6 +622,25 @@ class MainTest(unittest.TestCase):
         self.assertLess(t.index("Geräte"), t.index("Ports"))
         self.assertIn("1 Abweichungen, 1 Hinweise", t)
         self.assertIn("Keine Abweichungen.", nb.bericht([], "Kopf"))
+
+
+class AlteNamen(unittest.TestCase):
+    def test_weiterleitung(self):
+        """0.9.1: netbox-abgleich.py/-uebernahme.py leiten bis 1.0.0 weiter (Aufruf mit Warnung, Laden ohne)"""
+        import subprocess
+        import sys
+        for alt, neu in (("netbox-abgleich.py", "netbox-compare.py"), ("netbox-uebernahme.py", "netbox-adopt.py")):
+            r = subprocess.run([sys.executable, os.path.join(HERE, alt), "--help"], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("heißt jetzt " + neu, r.stderr)
+            self.assertIn("usage:", r.stdout)
+        spec = importlib.util.spec_from_file_location("nbalt", os.path.join(HERE, "netbox-abgleich.py"))
+        m = importlib.util.module_from_spec(spec)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            spec.loader.exec_module(m)
+        self.assertEqual(err.getvalue(), "")
+        self.assertTrue(callable(m.plan_from_netbox) and callable(m.abgleich))
 
 
 if __name__ == "__main__":

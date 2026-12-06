@@ -39,8 +39,8 @@ jobs:
         run: python3 tools/upload-seed-test.py -v
       - name: wlan-btm.py (802.11v aus einem WLAN-Mitschnitt)
         run: python3 tools/wlan-btm-test.py -v
-      - name: netbox-abgleich.py (NetBox-Planung mit cfm abgleichen, TODO 55)
-        run: python3 tools/netbox-abgleich-test.py -v
+      - name: netbox-compare.py (NetBox-Planung mit cfm abgleichen, TODO 55)
+        run: python3 tools/netbox-compare-test.py -v
       - name: netbox-import (Start-Import, Rundlauf über den Abgleich)
         run: python3 tools/netbox-import-test.py -v
       - name: NetBox Custom Script cfm-Abgleich (ORM-Abbildung gleich REST)

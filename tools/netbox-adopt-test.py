@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/netbox-uebernahme.py: Hostfile (ports, portDefault, links), leases.rsc, vlans.rsc, Ablauf."""
+"""Tests für tools/netbox-adopt.py: Hostfile (ports, portDefault, links), leases.rsc, vlans.rsc, Ablauf."""
 import contextlib
 import importlib.util
 import io
@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("nbu", os.path.join(HERE, "netbox-uebernahme.py"))
+spec = importlib.util.spec_from_file_location("nbu", os.path.join(HERE, "netbox-adopt.py"))
 U = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(U)
 

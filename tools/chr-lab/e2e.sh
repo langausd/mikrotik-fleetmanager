@@ -557,7 +557,7 @@ cat > "$LAB/nb-plan.json" <<'NBEOF'
  "interfaces": {"cm1": {}, "sw1": {}, "cm2": {}}, "cables": [["cm1", "ether2", "sw1", "ether2"]],
  "vlans": {}, "prefixes": {}, "ips": [], "tunnels": {}}
 NBEOF
-out=$(python3 "$ROOT/tools/netbox-abgleich.py" --plan "$LAB/nb-plan.json" --state "$LAB/nb-state" 2>&1)
+out=$(python3 "$ROOT/tools/netbox-compare.py" --plan "$LAB/nb-plan.json" --state "$LAB/nb-state" 2>&1)
 echo "$out" | grep -qE "✘ cm1 ether3 +LLDP/MNDP sieht cm2:ether2, in NetBox kein Kabel" && ! echo "$out" | grep -qE "✘ (cm1|sw1) ether2 +(NetBox|LLDP)" \
   && ok "NetBox-Abgleich: geplantes Kabel passt zu LLDP, ungeplantes gemeldet" || { bad "NetBox-Abgleich Kabel"; echo "$out" | grep -A6 "^Kabel"; }
 echo "$out" | grep -qE "✘ cm1 ether1 +am Gerät, fehlt in NetBox" && echo "$out" | grep -qE "✘ 192\.168\.10\.21 +in cfm \(MGMT\) \(auf sw1 vlan10\), fehlt in NetBox" \
@@ -565,7 +565,7 @@ echo "$out" | grep -qE "✘ cm1 ether1 +am Gerät, fehlt in NetBox" && echo "$ou
   && ok "NetBox-Abgleich: Ports (status eth), Adressen (Soll + Export) und VLANs" || { bad "NetBox-Abgleich Ports/Adressen/VLANs"; echo "$out" | tail -12; }
 # Start-Import (Baustein 2): der Plan, den netbox-import.py aus cfm baut, passt ohne Abweichung zum Abgleich
 python3 "$ROOT/tools/netbox-import.py" --site labor --state "$LAB/nb-state" --plan-speichern "$LAB/nb-import.json" >/dev/null 2>&1
-out=$(python3 "$ROOT/tools/netbox-abgleich.py" --plan "$LAB/nb-import.json" --state "$LAB/nb-state" 2>&1)
+out=$(python3 "$ROOT/tools/netbox-compare.py" --plan "$LAB/nb-import.json" --state "$LAB/nb-state" 2>&1)
 echo "$out" | grep -qE "^(0 Abweichungen|Keine Abweichungen)" && ok "NetBox-Import: Plan aus cfm ohne Abweichung" || { bad "NetBox-Import: Plan weicht ab"; echo "$out" | tail -8; }
 # Gerätesuche (TODO 53): live über die drei VMs; im Labor gibt es nur die Geräte selbst – ihren Ort liefert LLDP
 mgr '$cfmFind' | grep -q "$(txr NET016)" && ok "\$cfmFind ohne Angaben: Aufruf" || bad "\$cfmFind ohne Angaben"
@@ -1632,7 +1632,7 @@ for try in 1 2 3; do
   rm -rf "$N/ro" "$N/sftp"; mkdir -p "$N/ro" "$N/sftp"
   o=$(cd "$ROOT/tools" && python3 -c "
 import importlib.util,sys
-s=importlib.util.spec_from_file_location('a','netbox-abgleich.py'); a=importlib.util.module_from_spec(s); s.loader.exec_module(a)
+s=importlib.util.spec_from_file_location('a','netbox-compare.py'); a=importlib.util.module_from_spec(s); s.loader.exec_module(a)
 print('NB=%d' % a.fetch_state_lesend('cfm-netbox@127.0.0.1', $((LABPORT + 10)), '$N/ro', '$N/key', '/dev/null'))" 2>&1)
   { for h in cm1 sw1 cm2; do mkdir -p "$N/sftp/$h"; for f in netbox.json export.rsc; do echo "-get cfm/state/$h/$f $N/sftp/$h/$f"; done; done; } | put 1
   same=1; for h in cm1 sw1 cm2; do for f in netbox.json export.rsc; do cmp -s <(tr -d '\r' < "$N/ro/$h/$f" 2>/dev/null) <(tr -d '\r' < "$N/sftp/$h/$f") || same=0; done; done
@@ -1643,8 +1643,8 @@ sz=$(command stat -c %s "$N/sftp/cm1/export.rsc" 2>/dev/null)
 [ $same = 1 ] && ok "cfm-netbox-run (/file/read in Stücken): netbox.json und export.rsc aller Geräte gleich wie per SFTP (cm1 $sz Bytes, Versuch $try)" \
   || bad "Ausgabe von cfm-netbox-run weicht von SFTP ab (3 Versuche)"
 python3 "$ROOT/tools/netbox-import.py" --site labor --state "$N/ro" --plan-speichern "$N/plan.json" >/dev/null 2>&1
-out=$(python3 "$ROOT/tools/netbox-abgleich.py" --plan "$N/plan.json" --manager cfm-netbox@127.0.0.1 --port $((LABPORT + 10)) --lesend --key "$N/key" --known-hosts /dev/null 2>&1)
-echo "$out" | grep -qE "^(0 Abweichungen|Keine Abweichungen)" && ok "netbox-abgleich --lesend: Plan aus dem Import ohne Abweichung" || { bad "netbox-abgleich --lesend"; echo "$out" | tail -8; }
+out=$(python3 "$ROOT/tools/netbox-compare.py" --plan "$N/plan.json" --manager cfm-netbox@127.0.0.1 --port $((LABPORT + 10)) --lesend --key "$N/key" --known-hosts /dev/null 2>&1)
+echo "$out" | grep -qE "^(0 Abweichungen|Keine Abweichungen)" && ok "netbox-compare --lesend: Plan aus dem Import ohne Abweichung" || { bad "netbox-compare --lesend"; echo "$out" | tail -8; }
 # aufräumen: netbox aus -> GC entfernt User, Skript und Freigabe
 mgr ':global e2eG14o; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14o; /file/remove [find name="cfm/work/authorized_keys.cfm-netbox"]' >/dev/null
 rv=$(mgr '$cfmRelease msg=" ohne NetBox" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)

@@ -20,7 +20,7 @@ def _load(name, fn):
 
 imp = _load("nbimport", "netbox-import.py")
 ab = imp.ab
-T = _load("nbabtest", "netbox-abgleich-test.py")
+T = _load("nbabtest", "netbox-compare-test.py")
 
 
 class MemNB:
@@ -55,6 +55,13 @@ class MemNB:
 
     def patch(self, path, oid, data):
         o = self._all(path)[oid]
+        if path == "extras/custom-fields" and data.get("name", o["name"]) != o["name"]:
+            # NetBox (Signal handle_cf_renamed) benennt die Werte an allen Objekten mit um
+            for objs in self.db.values():
+                for x in objs.values():
+                    cf = x.get("custom_fields")
+                    if isinstance(cf, dict) and o["name"] in cf:
+                        cf[data["name"]] = cf.pop(o["name"])
         for k, v in data.items():
             if k == "custom_fields":
                 o.setdefault("custom_fields", {}).update(v)
@@ -267,13 +274,13 @@ class ImportTest(unittest.TestCase):
         i = imp.Importer(nb, "s1", True, out=out)
         n = imp.ist_update(i, self.ist)
         o = out.getvalue()
-        self.assertIn("~ Ist sw1: cfm_ist_ros, cfm_ist_seen", o)
+        self.assertIn("~ Ist sw1: cfm_live_ros, cfm_live_seen", o)
         self.assertIn("~ Ist sw1 uplink: Nachbar rtr1:ether1", o)
         self.assertIn("! Gerät sw1: Seriennummer in NetBox HANDPLAN, am Gerät BBB222 (Plan bleibt)", o)
         d = nb.obj("dcim/devices", sw1["id"])
         self.assertEqual(d["serial"], "HANDPLAN")
-        self.assertEqual(d["custom_fields"]["cfm_ist_ros"], "7.25.2")
-        self.assertEqual(d["custom_fields"]["cfm_ist_seen"], "2026-11-18 11:06 UTC")
+        self.assertEqual(d["custom_fields"]["cfm_live_ros"], "7.25.2")
+        self.assertEqual(d["custom_fields"]["cfm_live_seen"], "2026-11-18 11:06 UTC")
         self.assertGreaterEqual(n, 3)
         # zweiter Lauf ohne Änderung schreibt nichts
         out = io.StringIO()
@@ -283,6 +290,32 @@ class ImportTest(unittest.TestCase):
         out = io.StringIO()
         imp.ist_update(imp.Importer(nb, "s1", True, out=out), self.ist)
         self.assertIn("~ Ist sw1 uplink: Nachbar (keiner)", out.getvalue())
+
+    def test_ist_felder_migration(self):
+        """0.9.1 (DG1.7.2): cfm_ist_* aus 0.9.0 werden umbenannt, die Werte bleiben, der Probelauf ändert nichts"""
+        nb = MemNB()
+        self.importiere(nb)
+        sw1 = next(d for d in nb._all("dcim/devices").values() if d["name"] == "sw1")
+        for alt, ot in (("cfm_ist_ros", "dcim.device"), ("cfm_ist_seen", "dcim.device"), ("cfm_ist_nachbar", "dcim.interface")):
+            nb.post("extras/custom-fields", {"name": alt, "label": "alt", "type": "text", "object_types": [ot]})
+        nb.patch("dcim/devices", sw1["id"], {"custom_fields": {"cfm_ist_ros": "7.25.2"}})
+        self.ist["sw1"]["status"]["ros"] = "7.25.2"
+        out = io.StringIO()
+        imp.ist_update(imp.Importer(nb, "s1", False, out=out), self.ist)
+        self.assertIn("~ Custom Field cfm_ist_ros -> cfm_live_ros", out.getvalue())
+        self.assertTrue(imp.Importer(nb, "s1", False, out=out).one("extras/custom-fields", name="cfm_ist_ros"))
+        out = io.StringIO()
+        imp.ist_update(imp.Importer(nb, "s1", True, out=out), self.ist)
+        names = sorted(c["name"] for c in nb._all("extras/custom-fields").values() if "live" in c["name"] or "ist" in c["name"])
+        self.assertEqual(names, ["cfm_live_neighbor", "cfm_live_ros", "cfm_live_seen"])
+        self.assertEqual(nb.obj("dcim/devices", sw1["id"])["custom_fields"].get("cfm_live_ros"), "7.25.2")
+        self.assertNotIn("cfm_ist_ros", nb.obj("dcim/devices", sw1["id"])["custom_fields"])
+        self.assertNotIn("~ Ist sw1: cfm_live_ros", out.getvalue())  # Wert kam mit dem Umbenennen
+        # beide Namen da (z.B. neues Feld von Hand angelegt): altes bleibt, Hinweis
+        nb.post("extras/custom-fields", {"name": "cfm_ist_seen", "label": "alt", "type": "text"})
+        out = io.StringIO()
+        imp.ist_update(imp.Importer(nb, "s1", True, out=out), self.ist)
+        self.assertIn("! Custom Field cfm_ist_seen gibt es neben cfm_live_seen", out.getvalue())
 
     def test_probelauf_schreibt_nicht(self):
         nb = MemNB()

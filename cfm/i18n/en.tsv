@@ -1543,6 +1543,15 @@ TNC095	-	ERROR: {e}
 TNC096	-	output language (de, en; otherwise CFM_LANG or locale)
 TNC097	-	none
 TNC098	-	none
+TNE000	-	Tool netbox-export.py
+TNE001	-	Site {s}: no device with cfm_role in NetBox – nothing to export
+TNE002	-	no device with MGMT address (primary IPv4) – enter the MGMT network in the wizard
+TNE003	-	{d}: no cable to the existing network or the manager – enter uplink and peer in the wizard
+TNE004	-	{d} {i}: LAG – the wizard does not take over bonds, add them to the host file with netbox-adopt.py afterwards
+TNE010	-	Output the planning of a site from NetBox as wizard.json for the configuration wizard.
+TNE011	-	plan from netbox-compare.py --save-plan instead of asking NetBox
+TNE012	-	file instead of stdout
+TNE013	-	{n} devices, {v} VLANs -> {f}. Read it in the wizard under "NetBox or saved session".
 TNI000	-	tool netbox-import.py
 TNI001	-	{n} {p}: in the hostfile, the device has no such port - not created
 TNI002	-	cable {a}:{ai} - {b}:{bi} ({q}): port already in use ({u}) - not created
@@ -1653,6 +1662,8 @@ TNX009	-	live {d} {p}: neighbor {n}
 TNX011	-	{n} live changes{p} (cfm v{v})
 TNX012	-	 – dry run, nothing saved
 TNX013	-	device {d}: serial number in NetBox {nb}, on the device {g} (plan stays)
+TNX014	-	Output the planning of the site as wizard.json for the configuration wizard (copy or download the output) – changes nothing
+TNX015	-	Note: {t}
 TOL000	-	tools, common texts
 TOL001	-	target user@host missing
 TOL002	-	unknown: {a}

@@ -1,4 +1,4 @@
-# NetBox Custom Scripts „cfm-Abgleich“ und „cfm-Ist“
+# NetBox Custom Scripts „cfm-Abgleich“, „cfm-Ist“ und „cfm-Export“
 
 Startet den Abgleich (TODO 55, DT2.3, Admin-Guide 8.21) aus NetBox heraus: *Anpassen → Skripte → cfm-Abgleich*,
 Site wählen, ausführen. Das Ergebnis steht im Job-Log (je Befund eine Zeile: Fehler = Abweichung, Warnung = Hinweis)
@@ -19,7 +19,7 @@ So arbeitet es:
 
 ```bash
 mkdir -p /opt/cfm
-cp netbox-compare.py netbox-import.py /opt/cfm/   # aus tools/ dieses Repos, bei jedem Framework-Update erneuern
+cp netbox-compare.py netbox-import.py netbox-export.py /opt/cfm/   # aus tools/ dieses Repos, bei jedem Update erneuern
 ssh-keygen -t ed25519 -N "" -C cfm-netbox@netbox -f /opt/cfm/cfm-netbox.key
 touch /opt/cfm/known_hosts
 chown -R netbox:netbox /opt/cfm && chmod 600 /opt/cfm/cfm-netbox.key
@@ -78,6 +78,16 @@ es nie; eine abweichende Seriennummer steht nur im Log. Fehlen die Custom Fields
 * Regelmäßig: beim Ausführen *Schedule at* und *Recurs every* (Minuten, z.B. 60) setzen – NetBox legt dann einen
   wiederkehrenden Job an (*Jobs*, ab NetBox 3.5). Je Site ein Job.
 * Neue Geräte, Ports oder Adressen legt es nicht an – dafür `netbox-import.py --live --adopt-plan` (Admin-Guide 8.21).
+
+## Planung für den Konfigurations-Wizard: „cfm-Export“ (DT2.11)
+
+Für einen neuen Standort, der schon in NetBox geplant ist: *Anpassen → Skripte → cfm-Export*, Site wählen, ausführen.
+Die Ausgabe ist eine `wizard.json` (Geräte mit `cfm_role`, Port-Profile, Verkabelung als Uplink und Gegenstelle, VLANs,
+MGMT-Netz); als Datei speichern und im Konfigurations-Wizard (`tools/wizard/site-wizard.html`) unter „NetBox oder
+gespeicherte Sitzung“ einlesen. Hinweise (z.B. LAGs, Geräte ohne Kabel zum Manager) stehen im Log des Skripts. Es
+braucht weder einen Manager noch einen Eintrag unter `sites`; `netbox-export.py` muss in `/opt/cfm` liegen (anderer Ort:
+`"export_tool"` in `/etc/cfm-netbox.json`). Ohne Zugang zum NetBox-Container dasselbe mit lesendem Token:
+`tools/netbox-export.py --netbox … --token-file … --site <slug> -o wizard.json`.
 
 ## Fehler
 

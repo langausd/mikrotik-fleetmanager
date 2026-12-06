@@ -52,6 +52,8 @@ _I18N = {
         'TNX011': '{n} Ist-Änderungen{p} (cfm v{v})',
         'TNX012': ' – Probelauf, nichts gespeichert',
         'TNX013': 'Gerät {d}: Seriennummer in NetBox {nb}, am Gerät {g} (Plan bleibt)',
+        'TNX014': 'Planung der Site als wizard.json für den Konfigurations-Wizard ausgeben (Ausgabe kopieren bzw. herunterladen) – ändert nichts',
+        'TNX015': 'Hinweis: {t}',
     },
     'en': {
         'TNC075': 'NetBox comparison: site {s} <-> cfm {v}',
@@ -68,6 +70,8 @@ _I18N = {
         'TNX011': '{n} live changes{p} (cfm v{v})',
         'TNX012': ' – dry run, nothing saved',
         'TNX013': 'device {d}: serial number in NetBox {nb}, on the device {g} (plan stays)',
+        'TNX014': 'Output the planning of the site as wizard.json for the configuration wizard (copy or download the output) – changes nothing',
+        'TNX015': 'Note: {t}',
     },
 }
 import os as _i18n_os  # noqa: E402
@@ -268,6 +272,40 @@ class CfmAbgleich(Script):
         if not na:
             self.log_success(T("TNX006", n=n, v=ab._s(soll.get("v"))))
         return ab.bericht(items, ab.T("TNC075", s=site.slug, v="v%s" % ab._s(soll.get("v"))))
+
+
+class CfmExport(Script):
+    """Planung der Site als wizard.json für den Konfigurations-Wizard (TODO 113, DT2.11): Plan über das ORM wie
+    cfm-Abgleich, Umsetzung mit wizard_from_plan() aus tools/netbox-export.py ("export_tool" in der Einstellung,
+    sonst /opt/cfm/netbox-export.py). Braucht keinen Manager und keinen Eintrag unter "sites"."""
+    class Meta:
+        name = "cfm-Export"
+        description = T("TNX014")
+        commit_default = False
+
+    site = ObjectVar(model=Site, description=T("TNX002"))
+
+    def run(self, data, commit):  # pragma: no cover - braucht NetBox
+        try:
+            with open(CONFIG, encoding="utf-8") as f:
+                cfg = json.load(f)
+        except (OSError, ValueError):
+            cfg = {}
+        site = data["site"]
+        sc = (cfg.get("sites") or {}).get(site.slug) or {}
+        ex = lade_tool(cfg.get("export_tool", "/opt/cfm/netbox-export.py"), "cfm_netbox_export")
+        set_lang(cfg.get("lang"))
+        _tools_lang(ex, getattr(ex, "ab", None))
+        return export_text(ex, plan_from_orm(site, sc.get("vlan_group")), self.log_warning)
+
+
+def export_text(ex, plan, warn):
+    """wizard.json-Text aus einem Plan (für cfm-Export und die Tests); Hinweise gehen an warn."""
+    notes = []
+    w = ex.wizard_from_plan(plan, notes)
+    for n in notes:
+        warn(T("TNX015", t=n))
+    return json.dumps(w, indent=2, ensure_ascii=False) + "\n"
 
 
 def ist_aenderungen(devs, soll):

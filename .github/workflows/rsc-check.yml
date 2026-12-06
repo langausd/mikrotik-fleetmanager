@@ -45,6 +45,8 @@ jobs:
         run: python3 tools/netbox-compare-test.py -v
       - name: netbox-import (Start-Import, Rundlauf über den Abgleich)
         run: python3 tools/netbox-import-test.py -v
+      - name: netbox-export (Planung als wizard.json, TODO 113)
+        run: python3 tools/netbox-export-test.py -v
       - name: NetBox Custom Script cfm-Abgleich (ORM-Abbildung gleich REST)
         run: python3 tools/netbox/cfm_abgleich-test.py -v
       - name: doc-sync.py (Übersetzungen abschnittsweise, DG1.7.1)

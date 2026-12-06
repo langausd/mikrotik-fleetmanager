@@ -45,7 +45,12 @@ für jedes weitere Release.
      kommen als „Known issues“ in die Notes.
    * Release-Notes: Entwurf für das erste Release in [release-notes/0.9.0_de.md](../release-notes/0.9.0_de.md).
    * TEST-STATUS: Was auf Hardware offen ist, steht in den Notes als „ungeprüft auf Hardware“.
-   * Mindestens ein Standort läuft mit genau diesem Commit (Upload, `$cfmRelease`, ein Tag ohne Befund).
+   * Mindestens ein Standort läuft mit genau diesem Commit ca. einen Tag ohne Befund (Upload, `$cfmRelease`, alle
+     Geräte `ok`, Log des Managers ohne neue Fehler). Das „ca.“ legt DT1.3 aus: kürzer, wenn die relevanten Funktionen
+     des Releases in echt geprüft und die Auswirkungen gut einzuschätzen sind (im Extremfall sehr kurz, z.B.
+     isolierter Security-Patch), länger, bis jede relevante Funktion einmal gelaufen ist. Unter „Getestet“ Zeitraum
+     und je Funktion Datum und Befund; was keine Site nutzt oder an einem seltenen Ereignis hängt, steht unter
+     „Ungeprüft auf Hardware“. `0.9.0`: möglichst alle Funktionen, die der Standort nutzt.
 5. **Inhalt:** *umgesetzt 2026-12-05 (DG1.7.2):* je Sprache ein fertig gebautes Archiv aus dem Tag,
    `tools/release-build.py --ref v0.9.0` → `dist/cfm-0.9.0-de.tar.gz`, `dist/cfm-0.9.0-en.tar.gz` und `SHA256SUMS`
    (Code mit eingesetzten Texten, `install.html` in der Sprache, Werkzeuge mit allen Tabellen, Doku in allen

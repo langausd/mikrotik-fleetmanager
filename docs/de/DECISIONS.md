@@ -2833,6 +2833,38 @@ Neuschreiben ohne Änderung), `cfm_fleet-test.py`.
 
 **Umsetzung:** `tools/rsc-check.py` zerlegt Skripte mit einem kleinen Tokenizer (Strings, Kommentare, Zeilenfortsetzung, Klammerebenen) und prüft die statisch erkennbaren [Eigenheiten](ROUTEROS-QUIRKS.md): `[` am Zeilenanfang, `\"` in direkten Funktionsargumenten, `:return` in `:onerror … in={}` (außer in Funktionsrümpfen), geräteabhängige Menüs in Slash-Schreibweise (außerhalb von Strings), Array-Literal ohne runde Klammern, `/import … verbose=yes`, unausgeglichene Klammern, Dateien über 60 KB (Hinweis ab 50 KB) und Dotfiles unter `cfm/work/`. Ausnahme per `# rsc-check: erlaubt <regel>`. Der Hook `tools/git-hooks/pre-commit` prüft den Index-Stand der gestagten Dateien; die GitHub Action prüft jeden Push samt Tests des Skripts. `:parse` und `e2e.sh` bleiben im lokalen Labor (CHR-Download, Laufzeit).
 
+#### <a id="dt1.3"></a>DT1.3 · Release-Kriterium: ca. ein Tag ohne Befund, ausgelegt nach Abdeckung
+
+*2026-12-06 · Vorschlag im Gespräch, vom Nutzer präzisiert*
+
+**Frage:** Wann ein Release des Frameworks (Tag, Archive) rausgeht: nach einer festen Betriebszeit an einem Standort
+oder wenn das Geänderte geprüft ist.
+
+**Entscheidung:** Grundsatz ist **ca. ein Tag ohne Befund** an mindestens einem Standort mit genau diesem Stand
+(Upload, `$cfmRelease`, alle Geräte `ok`, Log des Managers ohne neue Fehler), vor allem, wenn sich die Auswirkungen
+einer Änderung nicht gut einschätzen lassen. Wie das „ca.“ auszulegen ist, richtet sich danach, ob die relevanten
+Funktionen des Releases in der Zeit einmal in echt geprüft sind:
+
+* **Relevant** ist, was das Release neu bringt oder ändert und auf dem Gerät oder gegen ein echtes Gegenüber wirkt:
+  Rollen und Bibliotheken unter `cfm/`, Manager-Funktionen, Migrationen, Werkzeuge mit echtem System (NetBox, PVE,
+  Home Assistant, Signer). Reine Doku und Labor- oder Entwicklerwerkzeuge brauchen keinen Test vor Ort.
+* **Kürzer**, wenn die Änderung klein und gut einzuschätzen ist und die relevanten Funktionen geprüft sind. Im
+  Extremfall sehr kurz: ein isolierter Security-Patch geht nach der Prüfung des Fixes raus, zu langes Warten wäre
+  grob fahrlässig.
+* **Länger**, wenn eine relevante Funktion im Tag nicht gelaufen ist oder ein Umbau viele, selten laufende Stellen
+  berührt (z.B. Meldungen DG1.7.2): dann bis sie geprüft ist.
+* **Nicht prüfbar** – keine Site nutzt die Funktion, oder sie hängt an einem seltenen Ereignis (Zertifikat erneuern,
+  Radar, Ausfall des Managers): steht unter „Ungeprüft auf Hardware“ in den Release-Notes und hält das Release nicht
+  auf.
+* **`0.9.0`:** Das erste Release nach dem Umbau der Meldungen, der jede Ausgabe berührt. Möglichst alle Funktionen,
+  die der Standort nutzt, sollen einmal mit dem Stand geprüft sein, nicht nur die Änderungen.
+
+**Verworfen:** starre Betriebszeit ohne Auslegung – sagt nicht, ob die geänderte Funktion in der Zeit lief, und hält
+dringende Fixes auf · nur Abdeckung ohne Grundzeit – unterschätzt Nebenwirkungen, die man nicht vorhersieht.
+
+**Umsetzung:** [RELEASE.md](RELEASE.md) Checkliste; unter „Getestet“ in den Release-Notes der Zeitraum am Standort und
+je relevanter Funktion Datum und Befund.
+
 ### <a id="dt2"></a>DT2 · Site-Daten
 
 #### <a id="dt2.1"></a>DT2.1 · Lokale Site anlegen und hochladen
@@ -3705,3 +3737,8 @@ Feature-Modul, ein Release-Archiv je Sprache, Katalog statt GLOSSARY-Abschnitt (
 5./6.12.: Code, Web-Oberflächen und Labor-Skripte auf IDs, `tools/i18n.py`, `tools/release-build.py`, Admin-Guide 2.8,
 Release-Notes in beiden Sprachen; offen: Werkzeuge unter `tools/`, übrige Doku englisch, deutsche Namen zur
 Entscheidung (TODO 108).
+### Release-Kriterium (2026-12-06)
+
+Nutzer im Gespräch nach der Nachtschicht 0.9.1: Grundsatz ca. ein Tag ohne Befund am Standort; das „ca.“ legt die
+Abdeckung der relevanten Funktionen aus, bis hin zu sehr kurz bei einem isolierten Security-Patch; `0.9.0` möglichst
+mit voller Abdeckung am Standort (DT1.3).

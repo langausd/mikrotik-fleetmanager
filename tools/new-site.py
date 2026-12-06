@@ -10,13 +10,21 @@ Manager-Name, Uplink, Admin-User und mgmtExtra ein und legt dazu an:
                          sonst die Locale (de_* → de, sonst en)
 Beide lädt tools/upload-seed.sh nicht mit hoch (ebenso eine BEFUNDE.md für ausführliche Analysen).
 
+Mit --from wizard.json (TODO 113, DT2.10) entsteht die Site aus den Antworten des Konfigurations-Wizards
+(tools/wizard/site-wizard.html) statt aus den Beispieldaten: dieselben Dateien wie der Download der Seite, dazu
+ONBOARDING.md (Onboarding-Plan, DO2.3) und die wizard.json selbst. Sprache und Datum kommen aus der Datei; ohne DIR
+heißt das Verzeichnis wie die Site (site-…) im aktuellen Verzeichnis. Den Generator teilt sich new-site.py mit der
+Seite über tools/sitewizard.py; tools/wizard/wizard-parity-test.py prüft, dass beide dasselbe erzeugen.
+
 Aufruf:
   tools/new-site.py site-lab
   tools/new-site.py site-lab --lang en --name cm-lab --uplink ether2 --user netadmin --mgmt-extra 192.168.10.100/32
+  tools/new-site.py --from ~/Downloads/site-lab/wizard.json [site-lab]
 Verzeichnisse site/ und site-*/ im Repo ignoriert Git.
 """
 import argparse
 import datetime
+import json
 import os
 import re
 import shutil
@@ -27,6 +35,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(ROOT, "cfm", "work")
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import i18n  # noqa: E402
+import sitewizard  # noqa: E402
 # output language until the site language is known (DG1.7.2): --lang, CFM_LANG, locale
 t = i18n.translator(i18n.tool_lang(i18n.argv_opt("--lang")))
 DATA = ["global.rsc", "vlans.rsc", "profiles.rsc", "wifi.rsc", "wireguard.rsc", "leases.rsc", "mlag.rsc", "dns.rsc"]
@@ -60,7 +69,8 @@ def find(pattern, s, what):
 def main(argv=None):
     global t
     ap = argparse.ArgumentParser(description=t("TNS002"))
-    ap.add_argument("ziel", metavar="DIR", help=t("TNS003"))
+    ap.add_argument("ziel", metavar="DIR", nargs="?", help=t("TNS003"))
+    ap.add_argument("--from", dest="src", metavar="wizard.json", help=t("TNS024"))
     ap.add_argument("--name", help=t("TNS004"))
     ap.add_argument("--uplink", default="ether1", help=t("TNS005"))
     ap.add_argument("--user", help=t("TNS006"))
@@ -71,6 +81,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.lang and a.lang not in i18n.langs():
         sys.exit(t("TNS010", l=a.lang, ls=", ".join(i18n.langs())))
+    if a.src:
+        return from_wizard(a)
+    if not a.ziel:
+        ap.error(t("TNS025"))
     lang = i18n.tool_lang(a.lang)
     t = i18n.translator(lang)
 
@@ -150,7 +164,7 @@ def main(argv=None):
     write(os.path.join(ziel, "STAND.md"), stand.format(
         site=os.path.basename(ziel), today=heute, mv=mv, net=".".join(ip.split(".")[:3]), gw=gw, name=name, ip=ip,
         uplink=a.uplink, role=role, user=user, extra=extra, devices=", ".join(geraete), rel=rel,
-        name_lower=name.lower(), bst025=i18n.text("BST025", lang)))
+        name_lower=name.lower(), bst025=i18n.text("BST025", lang), origin=t("TNS023")))
 
 
     # Prüfen und Hinweise
@@ -160,6 +174,41 @@ def main(argv=None):
         if not ign:
             print(t("TNS016", r=rel), file=sys.stderr)
     print(t("TNS017", r=rel, n=len(geraete), r2=rel))
+    return rc.returncode
+
+
+def from_wizard(a):
+    """Site aus einer wizard.json (Konfigurations-Wizard) erzeugen - dieselben Dateien wie die HTML-Seite."""
+    global t
+    try:
+        with open(a.src, encoding="utf-8") as fh:
+            w = sitewizard.normalize(json.load(fh))
+    except (OSError, ValueError) as ex:
+        sys.exit(t("TNS026", f=a.src, e=ex))
+    if w["lang"] in i18n.langs():
+        t = i18n.translator(w["lang"])
+    if not w["date"]:
+        w["date"] = datetime.date.today().isoformat()
+    errs = sitewizard.validate(w)
+    if errs:
+        tw = i18n.translator(w["lang"] if w["lang"] in i18n.langs() else i18n.tool_lang(a.lang))
+        for mid, kw in errs:
+            print("new-site: " + tw(mid, **kw), file=sys.stderr)
+        return 2
+    ziel = os.path.abspath(a.ziel or w["site"])
+    if os.path.exists(ziel) and os.listdir(ziel) and not a.force:
+        sys.exit(t("TNS011", d=a.ziel or w["site"]))
+    files = sitewizard.generate(w, sitewizard.templates(ROOT))
+    for rel, text in files.items():
+        write(os.path.join(ziel, rel), text)
+    for mid, kw in sitewizard.warnings(w):
+        print("new-site: " + t(mid, **kw).lstrip("- []").replace("**", ""), file=sys.stderr)
+    rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "rsc-check.py"), ziel])
+    rel = os.path.relpath(ziel, ROOT) if ziel.startswith(ROOT + os.sep) else ziel
+    if ziel.startswith(ROOT + os.sep):
+        if subprocess.run(["git", "-C", ROOT, "check-ignore", "-q", ziel]).returncode != 0:
+            print(t("TNS016", r=rel), file=sys.stderr)
+    print(t("TNS027", r=rel, n=len(sitewizard.cfm_devices(w)), r2=rel))
     return rc.returncode
 
 

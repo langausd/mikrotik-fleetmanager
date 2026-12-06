@@ -1635,6 +1635,11 @@ TNS019	-	Rolle des Managers
 TNS020	-	VLAN {v} in vlans.rsc
 TNS021	-	ports im Manager-Hostfile
 TNS022	-	{k} im Bootstrap-Kopf
+TNS023	-	Mit `tools/new-site.py` aus den neutralen Beispieldaten angelegt
+TNS024	-	Site aus den Antworten des Konfigurations-Wizards (wizard.json) erzeugen, mit Onboarding-Plan
+TNS025	-	DIR fehlt (oder --from wizard.json)
+TNS026	-	new-site: {f} nicht lesbar: {e}
+TNS027	-	new-site: {r} angelegt ({n} Geräte im Inventar). Weiter mit {r2}/ONBOARDING.md
 TNX000	-	NetBox Custom Script cfm_abgleich.py
 TNX001	-	Planung der Site mit cfm (Soll) und den Geräten (Ist) vergleichen – ändert nichts
 TNX002	-	Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)
@@ -1895,3 +1900,104 @@ WIF045	-	# cfm (Rolle capsman): CAPs mit veralteten Interfaces nacheinander neu 
 WIF046	-	# cfm (Rolle capsman): ALLE CAPs nacheinander neu provisionieren (~3 s ohne WLAN je AP), mit capsmanRadios\n# zuletzt die eigenen Radios; danach den Schaltzustand der SSIDs durchsetzen. Z.B. nach dem Umschalten von MLO.\n
 WIF047	-	# cfm (Rolle capsman, DW4.1/DW4.2): Zustand der schaltbaren SSIDs für Home Assistant, Auto-Aus, Interfaces\n
 WIF048	-	# cfm (Rolle ap, DW1.12): lokale Fallback-SSIDs nach der CAPsMAN-Verbindung schalten, cfm-iso nachtragen. Jeder Apply schreibt es neu\n
+WIZ000	-	Konfigurations-Wizard (tools/wizard/site-wizard.html, new-site.py --from)
+WIZ001	-	Site-Name {s}: site oder site-<name> (Buchstaben, Ziffern, - und _), damit Git das Verzeichnis ignoriert
+WIZ002	-	Sprache {l} unbekannt ({ls})
+WIZ003	-	MGMT-VLAN {v}: 1-4094, nicht 88 (Onboarding)
+WIZ004	-	MGMT-Netz {p}: die ersten drei Zahlen eines /24, z.B. 192.168.10
+WIZ005	-	MGMT-Netz {p} ist für das Onboarding-VLAN 88 reserviert
+WIZ006	-	Gateway-Host {g}: 1-254
+WIZ007	-	Admin-Benutzer {u}: Buchstaben, Ziffern, - und _; nicht admin oder cfm
+WIZ008	-	Management-Zugang {n}: erwartet a.b.c.d oder a.b.c.d/nn
+WIZ010	-	VLAN {v}: 2-4094, nicht MGMT, nicht 88, nur einmal
+WIZ011	-	VLAN {v}: Name {n} – Buchstaben, Ziffern, - und _
+WIZ012	-	VLAN {v}: Zone {z} unbekannt ({zs})
+WIZ013	-	VLAN {v}: DHCP-Bereich {d} – erwartet a-b mit 1 <= a < b <= 254
+WIZ014	-	VLAN {v}: über 255 braucht ein eigenes Netz (net)
+WIZ015	-	VLAN {v}: Netz {n} – erwartet a.b.c.d/nn
+WIZ020	-	Gerät {n}: Name fehlt, ungültig (Buchstaben, Ziffern, - und _) oder doppelt
+WIZ021	-	Gerät {n}: Zustand {s} unbekannt
+WIZ022	-	Gerät {n}: Rolle {r} – erlaubt: {rs}, mehrere mit Komma
+WIZ023	-	Gerät {n}: Ring {r} – 0, 1 oder 2
+WIZ024	-	Gerät {n}: MGMT-IP {i} liegt nicht im MGMT-Netz {p}.0/24
+WIZ025	-	Gerät {n}: MGMT-IP {i} doppelt
+WIZ026	-	Gerät {n}: Router-IP {i} – erwartet {h} (Einzelrouter = Gateway, mit VRRP .250 + routerId)
+WIZ027	-	Gerät {n}: Uplink-Port fehlt
+WIZ028	-	Gerät {n}: Gegenstelle {p} unbekannt
+WIZ029	-	Gerät {n}: Port an der Gegenstelle {p} fehlt
+WIZ030	-	{p}:{pp} ist doppelt belegt ({a} und {b})
+WIZ031	-	Gerät {n}: Ring in der Topologie – die Kette der Gegenstellen führt zu ihm zurück
+WIZ032	-	Router {n}: WAN-Interface fehlt (z.B. ether1 oder vlan20)
+WIZ033	-	Router {n}: WAN ohne DHCP braucht ein Gateway
+WIZ034	-	Gerät {n}: Port {p} doppelt (Uplink, Kabel, WAN und eigene Ports)
+WIZ035	-	Gerät {n}: {p} mit Profil {f} – erlaubt trunk, trunk-ap, access:<vid>, vport:<vid>, hybrid:<vid>, wan, off mit einem geplanten VLAN
+WIZ036	-	Genau ein Gerät braucht die Rolle manager (Primary-Manager), geplant: {c}
+WIZ037	-	Höchstens ein Gerät mit der Rolle capsman
+WIZ038	-	Höchstens vier Router (routerId 1-4)
+WIZ040	-	WLAN: Land fehlt (RouterOS-Name, z.B. Germany)
+WIZ041	-	WLAN: mindestens eine SSID (die erste ist die master-SSID)
+WIZ042	-	SSID-Schlüssel {k}: Kleinbuchstaben und Ziffern, beginnt mit einem Buchstaben, nur einmal
+WIZ043	-	SSID {k}: Name {s} – 1-32 Byte, ohne " \ und $
+WIZ044	-	SSID {k}: VLAN {v} ist nicht geplant (oder 88)
+WIZ045	-	SSID {k}: Bänder {b} – 2, 5 oder 2,5
+WIZ046	-	Syslog-Server {i}: erwartet a.b.c.d
+WIZ047	-	Benachrichtigung {u}: erwartet eine http(s)-URL
+WIZ048	-	SNMP: Server als a.b.c.d oder a.b.c.d/nn und ein Benutzername
+WIZ049	-	Zeichen " \ oder $ in {t} – in den Site-Dateien nicht erlaubt
+WIZ050	-	# Kopf ausgefüllt vom cfm-Wizard für {s} am {d}
+WIZ051	-	leer – ohne Eintrag erreichst du die Geräte nur aus dem MGMT-VLAN
+WIZ052	-	Mit dem cfm-Wizard angelegt (`wizard.json`, Onboarding-Plan in `ONBOARDING.md`)
+WIZ100	-	# Onboarding-Plan – Site {site}
+WIZ101	-	> Erzeugt vom cfm-Wizard am {date} aus `wizard.json`. Reihenfolge nach Admin-Guide 6.4: Router zuerst, dann vom\n> Manager nach außen; ein Gerät steht nie vor seiner Gegenstelle. Immer nur **ein** Onboarding gleichzeitig und\n> währenddessen nicht releasen (7.1). Erledigtes abhaken, Erfahrungen ins Logbuch der `STAND.md`.
+WIZ102	-	## {n}. Vorbereitung
+WIZ103	-	- [ ] Site prüfen: `tools/rsc-check.py {site}` (ohne Python: `$cfmCheck` nach dem Upload).
+WIZ104	-	- [ ] Weg zum Manager ({path}): Das MGMT-VLAN {mv} kommt getaggt am Port `{uplink}` des Managers an.
+WIZ105	-	- [ ] Gateway {gw} im MGMT-VLAN vorhanden (Default-Route, DNS, NTP), bis der cfm-Router es übernimmt.
+WIZ106	-	- [ ] Gateway {gw} im MGMT-VLAN vorhanden (Default-Route, DNS, NTP); einen cfm-Router plant die Site nicht.
+WIZ107	-	- [ ] Bestandsgeräte sichern (`/export terse`, `/system/backup/save`): {list}.
+WIZ108	-	- [ ] **Achtung:** {n} ist als neu geplant, liegt aber auf dem Weg vom Manager ins Bestandsnetz. Es muss das\n  MGMT-VLAN schon vor dem Bootstrap des Managers durchreichen – als Bestand übernehmen oder den Manager anders anschließen.
+WIZ109	-	Bestandsnetz
+WIZ110	-	## {n}. Primary-Manager {name}
+WIZ111	-	1. Site und Bootstrap hochladen (Admin-Guide 6.2), beim ersten Mal mit dem Inventar; braucht einen SSH-Key am Gerät:
+WIZ112	-	   `<ip>` ist die heutige Adresse des Geräts (Werks-Config 192.168.88.1, im CAPs-Modus per DHCP).
+WIZ113	-	2. Im Terminal des Geräts `/import bootstrap-manager.rsc`: Reset auf eine leere Config, danach richtet sich der\n   Manager selbst ein. Am Ende steht im Log `{bst025}`.
+WIZ114	-	3. `/system script run cfm-mgr`, dann zeigt `$cfmStatus` {name} mit v1.
+WIZ115	-	## {n}. Secrets
+WIZ116	-	Im Terminal des Managers nach `/system script run cfm-mgr` (Admin-Guide 6.3):
+WIZ117	-	`vaultpw` getrennt aufbewahren (Passwortmanager) – ohne es ist das Vault-Backup im Notfall wertlos.
+WIZ120	-	## {n}. Geräte
+WIZ121	-	### {n}.{i} {name} – {role}, Ring {ring}, {ip}
+WIZ122	-	Neu im Werkszustand: Onboarding per Push (Admin-Guide 7.1).
+WIZ123	-	1. Registrieren, Seriennummer und Passwort vom Aufkleber (Datamatrix-Code scannen statt abtippen):
+WIZ124	-	2. Port freischalten – das Gerät kommt an {where}:
+WIZ125	-	2. {where} verwaltet cfm (noch) nicht: dort den Port von Hand ins Onboarding-VLAN 88 legen (untagged, PVID 88,\n   admit-all); VLAN 88 muss bis zum Manager reichen (DO1.7).
+WIZ126	-	3. Gerät im Werkszustand anschließen und einschalten, Fortschritt mit `$cfmOnboardStatus` (5–15 min). Router über\n   einen LAN-Port; Geräte mit PoE-Eingang nur an ether1 im CAPs-Modus starten (7.1).
+WIZ127	-	4. Danach den Port an {where} von Hand zurück auf sein Profil stellen.
+WIZ129	-	Seriennummer
+WIZ130	-	Bestandsgerät, Übernahme mit Reset (Admin-Guide 7.3).
+WIZ131	-	1. Sichern: `/export terse file={lower}-vorher`, `/system/backup/save name={lower}-vorher`. Was bleiben soll, vorher in\n   `hosts/{lower}.post.rsc` übernehmen; die Ports im Hostfile mit dem Export vergleichen.
+WIZ132	-	2. Am Manager `$cfmBootstrap name={name}`, die Datei `cfm/onb/{lower}-bootstrap.rsc` aufs Gerät laden und dort:
+WIZ134	-	3. Am Manager aufnehmen:
+WIZ135	-	Bestandsgerät, Übernahme ohne Reset (Admin-Guide 7.3): eigene Skripte und Dienste bleiben.
+WIZ136	-	2. Auf dem Gerät von Hand: User `cfm` mit dem Manager-Schlüssel, Bridge `bridge`, Interface `vlan{mv}` mit {ip}/24\n   (7.3, Schritt 1).
+WIZ137	-	3. Am Manager aufnehmen, ersten Apply prüfen, anwenden, Reste ansehen:
+WIZ138	-	Der Uplink muss das Profil behalten, das die Gegenseite heute liefert – vor `$cfmPush` in `$cfmPlan host={name}` prüfen.
+WIZ140	-	Router: stellt danach Gateway {gw}, DNS und NTP im MGMT-VLAN; vorher die WAN-Seite anschließen ({wan}).
+WIZ141	-	CAPsMAN: nach dem ersten Apply gleich `$cfmSecretPush host={name}`, damit die SSIDs ihre Passphrasen bekommen (6.6).
+WIZ142	-	Backup-Manager: danach `managers` in `global.rsc` prüfen und releasen (6.4).
+WIZ145	-	- [ ] Außerhalb von cfm (nur Gegenstelle, wird nicht angefasst): {list}.
+WIZ150	-	## {n}. Danach
+WIZ151	-	- [ ] `$cfmStatus`: alle Geräte „ok“; `$cfmLinks` vergleicht die Verkabelung mit `links` aus den Hostfiles.
+WIZ152	-	- [ ] Weitere Funktionen nach Bedarf, jeweils mit Kapitel im Admin-Guide:
+WIZ160	-	WireGuard-Fernzugang für Admins (8.8)
+WIZ161	-	Standorte koppeln, DynDNS (8.17)
+WIZ162	-	Benachrichtigungen, z.B. an Home Assistant (8.9)
+WIZ163	-	LibreNMS mit SNMPv3 und Syslog (8.12), Graylog (8.15)
+WIZ164	-	Git-Sicherung (6.5)
+WIZ165	-	Zertifikate für WebFig und API, z.B. Let's Encrypt (8.20)
+WIZ166	-	NetBox: planen und abgleichen (8.21)
+WIZ167	-	Feste Leases von außen eintragen, z.B. Proxmox (8.22)
+WIZ168	-	IPv6 (8.24)
+WIZ169	-	Home Assistant: Clients je AP, SSID und Ports schalten, Gerätezustand (6.7–6.10)
+WIZ170	-	WLAN-Kanäle planen (8.19), Steering (8.16)
+WIZ171	-	Freigaben für Cloud-Geräte (8.18), DNS-Sperren (8.14)

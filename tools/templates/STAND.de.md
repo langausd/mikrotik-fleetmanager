@@ -35,7 +35,7 @@ Noch nicht in Betrieb: Beispieldaten angelegt, siehe Nächste Schritte.
 ## 2. Logbuch (neueste Einträge oben)
 
 ### {today} – Site angelegt
-Mit `tools/new-site.py` aus den neutralen Beispieldaten angelegt: Manager `{name}`, Uplink
+{origin}: Manager `{name}`, Uplink
 `{uplink}`, Admin-Benutzer `{user}`; `bootstrap-manager.rsc` mit ausgefülltem Kopf.
 
 ---

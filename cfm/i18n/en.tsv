@@ -2001,3 +2001,118 @@ WIZ168	-	IPv6 (8.24)
 WIZ169	-	Home Assistant: clients per AP, switching SSIDs and ports, device state (6.7–6.10)
 WIZ170	-	Planning Wi-Fi channels (8.19), steering (8.16)
 WIZ171	-	Releases for cloud devices (8.18), DNS blocks (8.14)
+WIZ200	-	cfm – configuration wizard
+WIZ201	-	Start
+WIZ202	-	Network
+WIZ203	-	Devices
+WIZ204	-	Wi-Fi
+WIZ205	-	Extras
+WIZ206	-	Check and download
+WIZ210	-	The wizard writes the local site for a new location (site data, inventory, host files, bootstrap of the manager) and plans the onboarding of the devices. Everything stays in this browser; at the end you download a ZIP.
+WIZ211	-	Site name
+WIZ212	-	Directory name, site or site-<name> – so Git ignores it in the repo.
+WIZ213	-	Site language
+WIZ214	-	Messages of the devices, web interfaces, STAND.md and onboarding plan. Switch the language of this page at the top right.
+WIZ215	-	Where do the devices come from?
+WIZ216	-	Build from scratch
+WIZ217	-	All devices are new or you know their data: enter network, devices and cabling in the dialog.
+WIZ218	-	Let's go
+WIZ219	-	Running device fleet
+WIZ220	-	On each device <code>/export terse file=&lt;name&gt;</code>, download the files via Winbox or WebFig (Files) and select them here (several at once). Taken over are name, model, serial number, MGMT IP, port profiles and VLANs; you choose uplink and peer afterwards.
+WIZ221	-	NetBox or saved session
+WIZ222	-	A <code>wizard.json</code> from earlier, or the NetBox export: custom script <i>cfm-Export</i> in NetBox or <code>tools/netbox-export.py</code> (admin guide 6.1). Devices, cables, port profiles and VLANs then come from NetBox.
+WIZ223	-	The state is saved in this browser and is back the next time you open the page. "Save wizard.json" in the last step keeps it as a file.
+WIZ224	-	Start over
+WIZ225	-	lan (clients)
+WIZ226	-	iot (devices with cloud releases)
+WIZ227	-	guest (internet only)
+WIZ228	-	mgmt (like MGMT)
+WIZ229	-	Discard all input and start over with the defaults?
+WIZ230	-	The MGMT VLAN connects manager and devices. Each VLAN is a /24 (192.168.<VID>.0/24 unless stated otherwise) with the gateway on .1; the zone decides what the network may do (policy in global.rsc).
+WIZ231	-	MGMT VLAN
+WIZ232	-	MGMT network
+WIZ233	-	First three numbers of the /24, e.g. 192.168.10.
+WIZ234	-	Gateway (host part)
+WIZ235	-	A cfm router takes over this address, otherwise it has to exist already (DNS, NTP, default route).
+WIZ236	-	(default)
+WIZ237	-	Your admin user
+WIZ238	-	Created on all devices; you set the password later on the manager. Afterwards cfm disables the factory user admin.
+WIZ239	-	Management access
+WIZ240	-	new (factory state)
+WIZ241	-	existing, with reset
+WIZ242	-	existing, without reset
+WIZ243	-	outside of cfm
+WIZ244	-	Address(es) of your admin PC if it is not in the MGMT VLAN, e.g. 192.168.20.50/32. Otherwise you reach the devices after the first apply only from the MGMT VLAN.
+WIZ245	-	Domain
+WIZ246	-	For names like cm1.internal.
+WIZ247	-	VLANs
+WIZ248	-	The wizard adds MGMT (VLAN {mv}) and the onboarding VLAN 88 itself.
+WIZ249	-	VID
+WIZ250	-	Name
+WIZ251	-	Zone
+WIZ252	-	DHCP range
+WIZ253	-	Isolate clients
+WIZ254	-	Network
+WIZ255	-	Add VLAN
+WIZ256	-	Not managed and left untouched – only a peer for cables (e.g. internet router, existing switch).
+WIZ257	-	existing network
+WIZ258	-	Roles
+WIZ259	-	Ring
+WIZ260	-	canary
+WIZ261	-	MGMT IP
+WIZ262	-	Suggest
+WIZ263	-	Model, serial number
+WIZ264	-	serial number
+WIZ265	-	Uplink port
+WIZ266	-	Port of this device towards the manager or the existing network.
+WIZ267	-	connected to
+WIZ268	-	Port there
+WIZ269	-	Uplink profile
+WIZ270	-	{f}: not JSON ({e})
+WIZ271	-	{f}: NetBox export read – {n} devices, {v} VLANs. Please check uplinks and peers.
+WIZ272	-	{f}: session read – {n} devices, {v} VLANs.
+WIZ273	-	{f}: {n} – {p} ports with profile, {v} new VLANs, MGMT IP {i}
+WIZ274	-	automatic: {p}
+WIZ275	-	Existing devices only: the profile the other side delivers today (e.g. hybrid:20). Applies to both ends of the cable.
+WIZ276	-	WAN interface
+WIZ277	-	WAN via DHCP
+WIZ278	-	address from the provider router
+WIZ279	-	WAN gateway
+WIZ280	-	WAN address (optional)
+WIZ281	-	More ports
+WIZ282	-	One line per port: port=profile. Profiles: access:<vid> (end device), vport:<vid> (unmanaged switch behind it), hybrid:<vid> (untagged plus all VLANs tagged), trunk, trunk-ap, off.
+WIZ283	-	Profile of the other ports
+WIZ284	-	Empty = ports without an entry stay unchanged.
+WIZ285	-	Role, address and cabling per device. From "connected to" come the trunk profiles on both sides, the links for $cfmLinks and the order in the onboarding plan. Exactly one device is the primary manager (role manager).
+WIZ286	-	Add device
+WIZ287	-	Add a peer outside of cfm
+WIZ288	-	Topology
+WIZ290	-	{n} points open – please correct them (the link leads to the step).
+WIZ291	-	All checked. The site can be downloaded.
+WIZ292	-	The SSIDs apply to all APs. The first one is the master SSID (the physical radio), the others become virtual APs. Passphrases do not belong in the site data – you set them later on the manager.
+WIZ293	-	Country
+WIZ294	-	RouterOS name of the country, e.g. Germany, Austria, Switzerland.
+WIZ295	-	Key
+WIZ296	-	SSID
+WIZ297	-	Bands
+WIZ298	-	Isolate clients
+WIZ299	-	old devices (WPA2, without FT)
+WIZ300	-	Add SSID
+WIZ301	-	Channels, transmit power, steering and further Wi-Fi settings come from the template; adjust them in wifi.rsc (admin guide 4.4, 8.19).
+WIZ302	-	Optional. What stays empty here is off and can be added to global.rsc at any time.
+WIZ303	-	Syslog server
+WIZ304	-	A real syslog server, e.g. LibreNMS or Graylog – not the manager.
+WIZ305	-	Notifications (URL)
+WIZ306	-	HTTP POST with JSON on errors, e.g. a webhook of Home Assistant.
+WIZ307	-	Time zone
+WIZ308	-	SNMPv3 (read-only, e.g. for LibreNMS)
+WIZ309	-	Server
+WIZ310	-	User
+WIZ311	-	Location (sysLocation)
+WIZ312	-	You set the SNMP passwords on the manager ($cfmSecret key=snmp.auth and snmp.priv), the onboarding plan lists the commands.
+WIZ313	-	More functions
+WIZ314	-	You set these up after the onboarding, each with its own chapter in the admin guide:
+WIZ315	-	Download site as ZIP
+WIZ316	-	Save wizard.json
+WIZ317	-	<p><b>Next steps:</b> Unpack the ZIP in the root directory of the cfm repo (or the unpacked release), so that <code>{site}/</code> sits next to <code>tools/</code>. Then work through <code>{site}/ONBOARDING.md</code> step by step. With Python the site can be regenerated at any time: <code>tools/new-site.py --from {site}/wizard.json --force</code>.</p>
+WIZ318	-	Preview:

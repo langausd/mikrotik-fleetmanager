@@ -114,6 +114,7 @@ def normalize(w):
             "uplink": _s(d.get("uplink")),
             "peer": _s(d.get("peer")),
             "peerPort": _s(d.get("peerPort")),
+            "uplinkProfile": _s(d.get("uplinkProfile")),
             "portDefault": _s(d.get("portDefault")),
             "ports": [{"port": _s(p.get("port")), "profile": _s(p.get("profile"))}
                       for p in (d.get("ports") or []) if _s(p.get("port"))],
@@ -188,7 +189,10 @@ def ip_hint(w, d):
 
 
 def link_profile(child):
-    """Profil beider Enden eines Kabels: trunk-ap zu einem reinen AP, sonst trunk."""
+    """Profil beider Enden eines Kabels: wie angegeben (Bestand, Admin-Guide 7.3), sonst trunk-ap zu einem reinen AP,
+    sonst trunk."""
+    if child["uplinkProfile"]:
+        return child["uplinkProfile"]
     rs = roles(child)
     return "trunk-ap" if "ap" in rs and not any(r in rs for r in ("router", "switch", "manager", "capsman",
                                                                    "manager-backup")) else "trunk"
@@ -330,6 +334,8 @@ def validate(w):
             own.append(pp["port"])
             if not _profile_ok(pp["profile"], vids):
                 e.append(("WIZ035", {"n": nm, "p": pp["port"], "f": pp["profile"]}))
+        if d["uplinkProfile"] and not _profile_ok(d["uplinkProfile"], vids):
+            e.append(("WIZ035", {"n": nm, "p": d["uplink"], "f": d["uplinkProfile"]}))
         if d["portDefault"] and not _profile_ok(d["portDefault"], vids):
             e.append(("WIZ035", {"n": nm, "p": "portDefault", "f": d["portDefault"]}))
     mgr = [d for d in cfm_devices(w) if has(d, "manager")]

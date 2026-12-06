@@ -18,8 +18,10 @@ jobs:
           python3 tools/i18n-test.py -v
           python3 tools/i18n.py check
           python3 tools/i18n.py catalog --check
-      - name: Web-Oberflächen gebaut (tools/editor/build.py)
-        run: python3 tools/editor/build.py --check
+      - name: Web-Oberflächen gebaut (tools/editor/build.py, tools/wizard/build.py)
+        run: |
+          python3 tools/editor/build.py --check
+          python3 tools/wizard/build.py --check
       - name: RouterOS-Fallen in allen .rsc-Dateien
         run: python3 tools/rsc-check.py
       - name: Feature-Module je Site (DG4.6)
@@ -54,4 +56,6 @@ jobs:
       - name: new-site.py erzeugt eine prüfbare Site
         run: python3 tools/new-site.py "$RUNNER_TEMP/site-ci" --name cm-ci --uplink ether2 --user ci --mgmt-extra 10.0.0.0/8
       - name: Konfigurations-Wizard, Python-Generator und new-site.py --from (TODO 113)
-        run: python3 tools/sitewizard-test.py -v
+        run: |
+          python3 tools/sitewizard-test.py -v
+          python3 tools/wizard/wizard-test.py -v

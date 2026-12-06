@@ -706,8 +706,10 @@ def check(root=ROOT, table_dir=TABLE_DIR):
         for f in files:
             # .py, .sh und Skripte ohne Endung mit Shell-Shebang (z.B. tools/git-host/cfm-git-sync)
             noext = "." not in f and embed_kind(os.path.join(base, f)) == "sh"
-            if (f.endswith(".py") and f != "i18n.py") or f.endswith(".sh") or noext:
-                pat = r"[\"']([A-Z]{3}[0-9]{3})[\"']" if f.endswith(".py") else r"\b([A-Z]{3}[0-9]{3})\b"
+            # .js des Konfigurations-Wizards (tools/wizard/, Texte zur Laufzeit aus der eingebetteten Tabelle)
+            wiz = f.endswith(".js") and os.path.basename(base) == "wizard"
+            if (f.endswith(".py") and f != "i18n.py") or f.endswith(".sh") or noext or wiz:
+                pat = r"[\"']([A-Z]{3}[0-9]{3})[\"']" if f.endswith((".py", ".js")) else r"\b([A-Z]{3}[0-9]{3})\b"
                 with open(os.path.join(base, f), encoding="utf-8", errors="replace") as fh:
                     src = fh.read()
                 head, tail = _strip_embed(src)

@@ -129,6 +129,14 @@ class Generate(unittest.TestCase):
         self.assertIn('"wan"={"if"="ether1";"dhcp"="yes"}', f["hosts/rtr1.rsc"])
         self.assertNotIn("hosts/isp-gw.rsc", f)
 
+    def test_uplink_profile(self):
+        w = w_()
+        w["devices"][1]["uplinkProfile"] = "hybrid:20"
+        f = sw.generate(w, self.tpl)
+        self.assertIn('"ether24"="hybrid:20"', f["hosts/sw1.rsc"])
+        w["devices"][2]["uplinkProfile"] = "hybrid:20"
+        self.assertIn('"ether1"="hybrid:20"', sw.generate(w, self.tpl)["hosts/sw1.rsc"])
+
     def test_net_other_prefix(self):
         w = w_()
         w["net"]["prefix"] = "10.1.10"

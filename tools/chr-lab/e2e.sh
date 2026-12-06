@@ -849,6 +849,25 @@ stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "Apply nach dem Umscha
 r 2 '/system script run cfm-port-dock-normal' >/dev/null
 expect 2 '[/interface/bridge/port/get [find interface=dock] pvid] = 20 and [:tostr [/interface/bridge/vlan/get [find comment="cfm:bv:30"] tagged]] ~ "dock" and !([:tostr [/interface/bridge/vlan/get [find comment="cfm:bv:40"] untagged]] ~ "dock") and [/file/get cfm/port-dock.txt contents] = "normal"' "sw1: normal stellt hybrid:20 wieder her"
 applied sw1 && stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "Apply nach dem Zurückschalten ohne Änderungen" || bad "portSwitch normal nicht idempotent: $(stat sw1 stats)"
+# TODO 109 (DP1.5): ether2 an cm1 und sw1 per Release trunk -> hybrid:40 und zurück (beide Seiten gleich, der Weg
+# bleibt). Beide Ports sind geschützt: hinter cm1/ether2 liegt das Gateway (sw1 ist seit Schritt 9 Router, VRRP .1),
+# sw1/ether2 ist der Weg zum Manager. Erwartet: Probelauf und Apply nur Warnung (SYS019), kein Aus/Ein (SYS018/020);
+# ein Apply ohne Änderung warnt nicht. Das Aus/Ein selbst prüft e2e-mlag.sh (Client-Port an sw2).
+lc() { r "$1" ':put [:len [/log/find where message~"^cfm-'"$2"' .*ether2"]]' | tail -1 | tr -dc 0-9; }
+mgr ':global e2eC109 [/file/get [/file/find name="cfm/work/hosts/cm1.rsc"] contents]; :global e2eS109 [/file/get [/file/find name="cfm/work/hosts/sw1.rsc"] contents]; /file/set [/file/find name="cfm/work/hosts/cm1.rsc"] contents=($e2eC109 . ":set (\$cfmHost->\"ports\"->\"ether2\") \"hybrid:40\"\n"); /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=($e2eS109 . ":set (\$cfmHost->\"ports\"->\"ether2\") \"hybrid:40\"\n")' >/dev/null
+for h in cm1 sw1; do
+  out=$(mgr "\$cfmPlan host=$h")
+  echo "$out" | grep -q "$(txr SYS019 p=ether2 w='.*')" && ! echo "$out" | grep -q "cfm-SYS020" && ok "Probelauf $h: ether2 (Gateway/Manager) nur Warnung (SYS019, TODO 109)" || { bad "Probelauf $h ohne SYS019 (TODO 109)"; echo "$out" | grep -i 'ether2\|SYS0' | head -4; }
+done
+c18=$(lc 1 SYS018); c19=$(lc 1 SYS019); s18=$(lc 2 SYS018); s19=$(lc 2 SYS019)
+rv=$(mgr '$cfmRelease msg=" TODO 109" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && ok "cm1 und sw1 haben v$rv (ether2 hybrid:40) angewendet" || bad "Apply v$rv (TODO 109)"
+[ "$(lc 1 SYS019)" = "$((c19+1))" ] && [ "$(lc 1 SYS018)" = "$c18" ] && [ "$(lc 2 SYS019)" = "$((s19+1))" ] && [ "$(lc 2 SYS018)" = "$s18" ] && expect 1 '[/interface/bridge/port/get [find interface=ether2] pvid] = 40' "cm1 und sw1: ether2 umgestellt, nur Warnung, nicht geschaltet (SYS019, TODO 109)" || { bad "TODO 109: cm1 SYS018/019 $(lc 1 SYS018)/$(lc 1 SYS019), sw1 $(lc 2 SYS018)/$(lc 2 SYS019)"; r 1 '/log/print where message~"^cfm-SYS0"' | tail -3; }
+mgr ':global e2eC109; :global e2eS109; /file/set [/file/find name="cfm/work/hosts/cm1.rsc"] contents=$e2eC109; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=$e2eS109' >/dev/null
+rv=$(mgr '$cfmRelease msg=" TODO 109 zurück" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && [ "$(lc 1 SYS019)" = "$((c19+2))" ] && [ "$(lc 2 SYS019)" = "$((s19+2))" ] && ok "zurück auf trunk: wieder nur Warnung (TODO 109)" || bad "zurück auf trunk (TODO 109): cm1 SYS019 $(lc 1 SYS019), sw1 SYS019 $(lc 2 SYS019)"
+applied cm1; applied sw1
+[ "$(lc 1 SYS019)" = "$((c19+2))" ] && [ "$(lc 2 SYS019)" = "$((s19+2))" ] && [ "$(lc 1 SYS018)" = "$c18" ] && [ "$(lc 2 SYS018)" = "$s18" ] && ok "Apply ohne Profilwechsel: kein Aus/Ein, keine Warnung (TODO 109)" || bad "Apply ohne Änderung schaltet/warnt (TODO 109): cm1 $(lc 1 SYS018)/$(lc 1 SYS019), sw1 $(lc 2 SYS018)/$(lc 2 SYS019)"
 out=$(mgr ':global cfmCheck; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=($e2eP . ":set (\$cfmHost->\"portSwitch\") {\"Dock\"={\"port\"=\"ether9\";\"alt\"=\"nix:1\";\"button\"=\"ja\"}}\n"); :foreach e in=([$cfmCheck]->"err") do={ :put $e }')
 echo "$out" | grep -q "$(txr CHK159 pw='.*portSwitch Dock: ')" && echo "$out" | grep -q "$(txr CHK161 pp=ether9)" && echo "$out" | grep -q "$(txr CHK163)" && echo "$out" | grep -q "portSwitch Dock: $(txr CHK068 sp=nix:1)" && ok "Prüfung: portSwitch (Name, Port, Profil, button)" || { bad "Prüfung portSwitch"; echo "$out" | tail -5; }
 mgr ':global e2eP; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=$e2eP' >/dev/null
@@ -1585,13 +1604,13 @@ SK=(ssh -p $((LABPORT + 10)) "${O[@]}" -o BatchMode=yes -i "$T/signer_key" cfm-c
 o=$("${SK[@]}" '/file/add name=e2e-cert.txt contents=x; /system/identity/set name=boese; :put ende' 2>&1 | tr -d '\r')
 expect 1 '[:len [/file/find where name="e2e-cert.txt"]] = 0 and [/system/identity/get name] != "boese"' "cfm-cert: kein Schreibzugriff (Datei, Identität)"
 o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
-echo "$o" | grep -q "sw1 (sw1.internal): Zertifikat bereit" && echo "$o" | grep -q "cfm-cert-pull -> .*$(txr TLS031)[1-9]" && ok "Signer: CSR von sw1 signiert, cfm-cert-pull geholt" || { bad "Signer"; echo "$o" | tail -8; }
+echo "$o" | grep -q "$(txr TCS015 d=sw1 c=sw1.internal)" && echo "$o" | grep -q "cfm-cert-pull -> .*$(txr TLS031)[1-9]" && ok "Signer: CSR von sw1 signiert, cfm-cert-pull geholt" || { bad "Signer"; echo "$o" | tail -8; }
 for _ in $(seq 1 45); do r 2 ':put [:len [/certificate/find where name="cfm-tls"]]' | tail -1 | grep -qx 1 && break; sleep 4; done
 expect 2 '[:len [/certificate/find where name="cfm-tls" and common-name="sw1.internal" and private-key and !trusted]] = 1 and [:len [/certificate/find where name~"^cfm-tls-ca-"]] = 1 and [:tostr [/ip/service/get [find name="www-ssl" and !dynamic] certificate]] = "cfm-tls" and [:tostr [/ip/service/get [find name="api-ssl" and !dynamic] certificate]] = "cfm-tls"' "sw1: Zertifikat mit Schlüssel und Kette, an www-ssl und api-ssl"
 expect 2 '[:len [/file/find where name="cfm/out/tls.csr"]] = 0 and [:len [/file/find where name="cfm/tls.key"]] = 0' "sw1: CSR und Schlüsseldatei nach dem Import weg"
 # zweiter Lauf: nichts Neues, kein Anstoßen
 o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
-echo "$o" | grep -q "signiere" && bad "Signer signiert ohne neuen CSR: $o" || ok "Signer: ohne neuen CSR nichts zu tun"
+echo "$o" | grep -q "$(txr TCS013)" && bad "Signer signiert ohne neuen CSR: $o" || ok "Signer: ohne neuen CSR nichts zu tun"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "tls idempotent" || bad "tls idempotent: $(stat sw1 stats)"

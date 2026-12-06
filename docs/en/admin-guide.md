@@ -686,7 +686,7 @@ themselves, but you can also edit it directly (takes effect immediately).
 
 | Key | Meaning |
 |---|---|
-| `ports` | port → profile |
+| `ports` | port → profile. If a release changes `pvid` or `frame-types` of a bridge port with `hw=yes`, the apply briefly disables and enables it afterwards so that the switch chip takes over the new state (DP1.5); on the port to the manager or gateway only a warning (`cfm-SYS019`) – then disable/enable it by hand |
 | `portDefault` | profile for all Ethernet ports not listed |
 | `bonds` | link bundles (DP2.1): `{"bond1"={"slaves"="sfp-sfpplus1,sfp-sfpplus2"}}`, optionally `"mode"` (`802.3ad` = LACP, default, or `active-backup` with `"primary"=<slave>`) and `"hash"` (default `layer-2-and-3`); LACP with `lacp-rate=1sec`. The bond's profile is under `ports` (`"bond1"="trunk"`); entries for the slaves under `ports`/`portDefault` do not apply. MLAG across two switches: `mlag.rsc` |
 | `stpPrio` | RSTP priority of the bridge (e.g. `"0x4000"` for the core) |

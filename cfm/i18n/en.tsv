@@ -1,5 +1,5 @@
-# cfm messages – English (DG1.7.2). Columns: ID<TAB>flags (L = log/notification with visible ID, - = without)<TAB>text
 # Placeholders {name}; {{ }} = brace; \n line break. Never reuse IDs.
+# cfm messages – English (DG1.7.2). Columns: ID<TAB>flags (L = log/notification with visible ID, - = without)<TAB>text
 APL000	-	Apply and agent on the device
 APL001	L	Wi-Fi in local fallback - no CAPsMAN connected
 APL002	L	Export failed: {e}
@@ -1239,6 +1239,10 @@ SYS014	L	{bk} button: cfm assignment removed
 SYS015	L	{bk} button not assigned ({e}) - start {btn} by hand
 SYS016	L	API user {au} new - secret push requested
 SYS017	L	set: /system/logging: topics={lm}
+SYS018	L	bridge port {p} reloaded into the switch chip (disable/enable, {w}; TODO 109)
+SYS019	L	bridge port {p}: {w} changed, port of the management connection (or path unknown) - not restarted; check tagged traffic, disable/enable the port by hand if needed (TODO 109)
+SYS020	L	bridge port {p}: will be disabled/enabled after the apply ({w}; TODO 109)
+SYS021	L	bridge port {p}: disable/enable failed: {e}
 TCA000	-	tool acme-dns-auth.py
 TCA001	-	acme-dns-auth: no account for {n} - first --register {n}
 TCS000	-	tool cfm-cert-signer.py

@@ -694,7 +694,7 @@ pflegen die Datei selbst, du kannst sie aber auch direkt editieren (wirkt sofort
 
 | Schlüssel | Bedeutung |
 |---|---|
-| `ports` | Port → Profil |
+| `ports` | Port → Profil. Ändert ein Release `pvid` oder `frame-types` eines Bridge-Ports mit `hw=yes`, schaltet der Apply ihn danach einmal kurz aus und ein, damit der Switch-Chip den neuen Stand übernimmt (DP1.5); am Port zum Manager bzw. Gateway nur eine Warnung (`cfm-SYS019`) – dann von Hand aus/ein |
 | `portDefault` | Profil für alle nicht genannten Ethernet-Ports |
 | `bonds` | Link-Bündel (DP2.1): `{"bond1"={"slaves"="sfp-sfpplus1,sfp-sfpplus2"}}`, optional `"mode"` (`802.3ad` = LACP, Standard, oder `active-backup` mit `"primary"=<slave>`) und `"hash"` (Standard `layer-2-and-3`); LACP mit `lacp-rate=1sec`. Das Profil des Bonds steht unter `ports` (`"bond1"="trunk"`), Einträge der Slaves unter `ports`/`portDefault` gelten nicht. MLAG über zwei Switches: `mlag.rsc` |
 | `stpPrio` | RSTP-Priorität der Bridge (z.B. `"0x4000"` für den Core) |

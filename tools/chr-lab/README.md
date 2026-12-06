@@ -56,7 +56,7 @@ and stop the VMs themselves; you need `lab.sh` only for looking around.
 | `./e2e-onboard.sh fresh manual` | 3 | ~10 min | switch that cfm does not manage (`$cfmOnboard manual=yes`) |
 | `./e2e-onboard.sh fresh devmode` | 3 | > 10 min | factory device in device-mode `home`: onboarding waits for the confirmation on the device (DO1.9) |
 | `./e2e-vrrp.sh` | 5 | ~15 min | three VRRP routers behind an internet router, plus a switch with its own exit: failover, short master excursion, zones, NAT, DHCP/DNS in LAN = WAN, WireGuard |
-| `./e2e-mlag.sh` | 5 | ~15 min | LACP bonds, MLAG pair, failure of a link, isolated VLANs |
+| `./e2e-mlag.sh` | 5 | ~15 min | LACP bonds, MLAG pair, failure of a link, isolated VLANs, port reload after a profile change (TODO 109) |
 
 `fresh` sets up the VM disks again from the image. Without `fresh` the VMs continue with the state of the last run,
 which is only meant for reproducing something. `e2e-vrrp.sh` and `e2e-mlag.sh` always set up anew.

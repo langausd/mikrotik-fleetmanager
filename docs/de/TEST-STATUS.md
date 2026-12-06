@@ -60,7 +60,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   seit 2026-11-11 Standortkopplung (Schritt 5d: Gegenstelle in einer VRF auf inet, Schlüssel, Tunnel am Master, Routen
   über die VIP, Policy, DNS-Weiterleitung; 6/7: Tunnel folgt dem Master; 12: Abbau) und DynDNS gegen `fake-ddns.py`
   (DR4.3, DR4.4).
-* `e2e-mlag.sh`: LACP-Bonds, MLAG-Paar und isolierte VLANs (5 VMs, e1000-Karten).
+* `e2e-mlag.sh`: LACP-Bonds, MLAG-Paar, isolierte VLANs und Aus/Ein eines Client-Ports nach dem Profilwechsel
+  (TODO 109; 5 VMs, e1000-Karten).
 
 ### Läufe je RouterOS-Version
 
@@ -237,6 +238,13 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Meldungen `stumm:` → `silent:` ohne neue Meldung, `topology.*`, Plan `wide`, Lease-Fehler mit ID),
   `e2e-onboard.sh` **14/14**, `dhcp` **15/15**, `manual` **18/18**, `e2e-vrrp.sh` **184/184** (zweimal),
   `e2e-mlag.sh` **72/72**.
+  2026-12-06 morgens, Branch `dev-0.9.1` (Nachtschicht 0.9.1: NetBox und Werkzeuge englisch, TODO 109), aus Kopien mit
+  zwei Laboren parallel: `e2e.sh fresh` deutsch **645/645** und englisch **645/645** (neu: 109 an Gateway- und
+  Manager-Weg nur Warnung `SYS019`; Signer-Prüfung über Text-IDs), `e2e-onboard.sh` **14/14**, `dhcp` **15/15**,
+  `manual` **18/18**, `e2e-mlag.sh` englisch **78/78** (neu Schritt 12: Client-Port `sw2/ether5` wird nach dem
+  Profilwechsel einmal aus/ein geschaltet, `SYS018`; `$cfmShow`-Prüfung über `SHW006`), `e2e-vrrp.sh` englisch
+  **184/184** und deutsch **184/184** (zweimal). Dazwischen je ein einmaliger VRRP-Fehlschlag: englisch „r2
+  idempotent: add=8;rem=3“, deutsch DHCP und WireGuard nach einem Master-Ausflug auf dem Backup an (TODO 110).
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware
@@ -484,6 +492,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
+* **Bridge-Port nach Profilwechsel neu laden** (DP1.5, TODO 109, 2026-12-06, Labor `e2e.sh` 14): am hAP be³ Media einen
+  freien Kabel-Port per Release von `access` auf `hybrid`; erwartet `cfm-SYS018` im Log und getaggten Verkehr ohne
+  Handgriff (`/interface/bridge/host` je VID). Am Uplink nur die Warnung `cfm-SYS019`. Danach an einem CRS.
 * **IPv6-Grundgerüst** (DR5.1, 2026-12-03, Labor `e2e.sh` 14r): am Router eines Standorts mit DHCPv6-PD von der
   Fritz!Box (Präfix kommt an, je VLAN ein /64, Default-Route über den DHCPv6-Client), ULA und ein VLAN mit `"ipv6"="yes"`:
   Clients (Windows, Android, iOS, Linux) bekommen per SLAAC eine Adresse und die ULA des Routers als DNS-Server,

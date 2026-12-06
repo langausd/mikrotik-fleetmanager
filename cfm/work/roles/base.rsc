@@ -128,6 +128,7 @@ $cfmIndex "/interface/list/member"
 :onerror e in={ :set hasHw ([:typeof ([/interface/bridge/port/get [:pick [/interface/bridge/port/find where !dynamic] 0]]->"hw")] != "nothing") } do={}
 :local nIso 0
 :local tagged ({}); :local untagged ({})
+:local flap ({})
 # Nachbarsuche (LLDP/MNDP/CDP) auf allen Bridge-Ports + MGMT-VLAN: Grundlage für $cfmLinks (DU1.1)
 $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"})
 :foreach p,spec in=$ports do={
@@ -148,6 +149,21 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
       $cfmEnsure m="/interface/list/member" k=("ilm:ISO:" . $p) n=({"list"="cfm-iso";"interface"=$p}) p=({"list"="cfm-iso";"interface"=$p})
       :if ($hasHw) do={ :set ($bpp->"hw") "no" }
     } else={ :if ($hasHw and [:typeof ($wasIso->$p)] != "nothing") do={ :set ($bpp->"hw") "yes" } }
+    # TODO 109: changes pvid or frame-types on a port with hw=yes, the switch chip may keep the old state (tagged
+    # frames dropped, hAP be3 Media 7.25.2) - remember the port, it is restarted after the VLAN table
+    :if ([:tostr ($bpp->"hw")] != "no") do={
+      :onerror e in={
+        :local ob [/interface/bridge/port/find where interface=$p and !dynamic]
+        :if ([:len $ob] > 0) do={
+          :local og [/interface/bridge/port/get ($ob->0)]
+          :local w ""
+          :if ([:tonum ($og->"pvid")] != $pv) do={ :set w ("pvid " . ($og->"pvid") . "->" . $pv) }
+          :if ([:tostr ($og->"frame-types")] != [:tostr ($pr->"frame")]) do={ :set w ($w . " frame-types " . ($og->"frame-types") . "->" . ($pr->"frame")) }
+          # only ports cfm already manages (comment cfm…): the first apply after the takeover changes almost every port
+          :if ([:len $w] > 0 and [:tostr ($og->"hw")] ~ "^(true|yes)\$" and !($og->"disabled") and [:tostr ($og->"comment")] ~ "^cfm") do={ :set ($flap->$p) $w }
+        }
+      } do={}
+    }
     $cfmEnsure m="/interface/bridge/port" k=("bp:" . $p) n=({"interface"=$p}) p=$bpp
     :foreach vid,m in=($pr->"tag") do={
       :if ($m = 1) do={
@@ -196,6 +212,43 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
   :if ([:typeof ($untagged->$vid)] = "array") do={ :set ut ($untagged->$vid) }
   :if (([:len $tg] + [:len $ut]) > 0) do={
     $cfmEnsure m="/interface/bridge/vlan" k=("bv:" . $vid) n=({"bridge"=$br;"vlan-ids"=[:tonum $vid]}) p=({"bridge"=$br;"vlan-ids"=[:tonum $vid];"tagged"=[$cfmKeys $tg];"untagged"=[$cfmKeys $ut]})
+  }
+}
+
+# --- TODO 109: reload bridge ports with a changed pvid/frame-types into the switch chip (disable/enable) ---
+#     Not the port of the management connection: the path to the manager and the gateway (MAC from the ARP
+#     table, port from the bridge host table) only gets a warning. Unknown path (no entry found, not a manager):
+#     warn only, restart nothing.
+:if ([:len $flap] > 0) do={
+  :local mp ({}); :local known $isMgr
+  :local adr ({})
+  :foreach a in=($cfmG->"managers") do={ :set ($adr->[:len $adr]) [:tostr $a] }
+  :onerror e in={ :foreach r in=[/ip/route/find where dst-address="0.0.0.0/0" and active] do={ :set ($adr->[:len $adr]) [:tostr [/ip/route/get $r immediate-gw]] } } do={}
+  :foreach a in=$adr do={
+    :local ip $a
+    :if ($ip ~ "%") do={ :set ip [:pick $ip 0 [:find $ip "%"]] }
+    :onerror e in={
+      :foreach i in=[/ip/arp/find where address=$ip and complete] do={
+        :local mac [:tostr [/ip/arp/get $i mac-address]]
+        :foreach h in=[/interface/bridge/host/find where mac-address=$mac and !local] do={
+          :set ($mp->[:tostr [/interface/bridge/host/get $h on-interface]]) 1; :set known true
+        }
+      }
+    } do={}
+  }
+  :foreach p,w in=$flap do={
+    :if (!$known or [:typeof ($mp->$p)] != "nothing") do={
+      $cfmWarn ({%SYS019 p=$p w=$w%})
+    } else={
+      :if ($cfmDry = true) do={ $cfmLog ({%SYS020 p=$p w=$w%}) } else={
+        :onerror e in={
+          /interface/bridge/port/disable [find where interface=$p and !dynamic]
+          :delay 1s
+          /interface/bridge/port/enable [find where interface=$p and !dynamic]
+          $cfmLog ({%SYS018 p=$p w=$w%})
+        } do={ /interface/bridge/port/enable [find where interface=$p and !dynamic]; $cfmWarn ({%SYS021 p=$p e=$e%}) }
+      }
+    }
   }
 }
 

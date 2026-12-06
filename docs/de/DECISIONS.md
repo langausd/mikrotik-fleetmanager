@@ -271,7 +271,8 @@ Zustände der Links in `$cfmLinks` und `netzplan.csv` sind feste englische Codes
 Werkzeuge nehmen ihre Texte aus denselben Tabellen (Bereiche `T..`; Shell `tools/i18n.sh`, Python
 `i18n.tool_lang`/`translator`, längere Vorlagen in `tools/templates/<name>.<sprache>.*`); Sprache: `--lang`,
 `CFM_LANG`, `lang` des Overlays, `release-lang` des Archivs, Locale. Übersetzt sind bisher die Werkzeuge des
-Einstiegs (upload-seed, pull-site, lower-names, new-site, wifi-sign, pcap-ziele, wg-client-setup, upgrade-mirror).
+Einstiegs (upload-seed, pull-site, lower-names, new-site, wifi-sign, pcap-ziele, wg-client-setup, upgrade-mirror);
+*seit `0.9.1` alle außer `tools/i18n.py` ([DG1.7.3](#dg1.7.3)).*
 Offen zur Entscheidung (deutsche Namen, die Code, Home Assistant oder Werkzeuge lesen): TODO 108.
 *Entschieden 2026-12-05 (Nutzer):* Maschinenwerte und Optionen der Werkzeuge werden grundsätzlich englisch, auch die
 der NetBox-Werkzeuge. Soll/Ist heißen `intended`/`live` (NetBox-Abgleich: Plan in NetBox, `intended` in den
@@ -298,6 +299,34 @@ direkt an der ID machen Auswertungen sprachunabhängig.
 **Verworfen:** `0.9.0` deutsch und die Umstellung erst danach (Vorschlag) · Code bleibt deutsch lauffähig, Englisch per
 Ersetzung (Text doppelt, Ersetzen fehleranfällig) · `[APL012]` (Vorschlag; schlechter zu filtern) · Ziffern-IDs wie
 `E1201` (nicht sprechend) · nummerierte Platzhalter `{1}`.
+
+##### <a id="dg1.7.3"></a>DG1.7.3 · `0.9.1`: englische Namen mit Weiterleitung, Einzeldatei-Werkzeuge mit eingebettetem Textblock
+
+*2026-12-06 · Version und NetBox-Namen: Nutzer (Befragung vor der Nachtschicht); Textblock: technisch, nicht abgefragt –
+zur Bestätigung*
+
+**Frage:** Welche Version tragen die Umbenennungen des NetBox-Rests (TODO 108), und wie kommen Werkzeuge an ihre Texte,
+die als einzelne Datei auf einem anderen Host laufen (NetBox-Skript unter `/opt/cfm`, `cfm-lease-pve.py` auf dem
+PVE-Host, Home-Assistant-Skripte, Zertifikats-Signer, `cfm-git-sync`, `cfm-lease.sh`)?
+
+**Entscheidung:** Version **`0.9.1`**, kein Minor-Sprung: Die alten Dateinamen `netbox-abgleich.py`/`netbox-uebernahme.py`
+leiten bis `1.0.0` mit Warnung weiter, die Custom Fields `cfm_ist_*` benennt der erste `--live`-Lauf in
+`cfm_live_*` um (NetBox zieht die Werte mit), Skript- und Jobnamen *cfm-Abgleich*/*cfm-Ist* bleiben – nichts bricht
+ohne Vorwarnung (DG1.8). Nur Auswertungen von `--json` sehen neue Schlüssel; das steht unter „Umstellung nötig“.
+Einzeldatei-Werkzeuge tragen zwischen `# --- cfm-i18n:` und `# --- cfm-i18n Ende ---` einen von `tools/i18n.py embed`
+erzeugten Block mit den Texten ihrer IDs in allen Sprachen und `T()` (Python) bzw. `T` (Shell); `i18n.py check`
+meldet einen veralteten Block (auch in der CI). Die Sprache kommt aus `--lang`, `CFM_LANG` (auch in der
+Konfigurationsdatei des Werkzeugs, NetBox: `"lang"` in `/etc/cfm-netbox.json`) oder der Locale. `tools/i18n.py`
+selbst bleibt deutsch (es meldet Fehler der Tabellen, aus denen es sonst lesen müsste).
+
+**Verworfen:** Tabellen mitkopieren (zweite Datei je Host, Pfad je Installation verschieden) · Werkzeuge auf diesen
+Hosts nur englisch (deutsche Admins lesen dort Fehler) · `0.10.0` wegen der Umbenennungen (Nutzer: alte Namen gehen
+weiter).
+
+**Umsetzung:** `tools/i18n.py embed` (Python und Shell), Bereiche TNC/TNI/TNA/TNX (NetBox), TWB, TCS/TCA, THA, TLP,
+TGS, TLC, TRC, TRL, TFM, TDS. Doku: `tools/README.md` englisch, deutsch `tools/README_de.md` (wie `chr-lab/`);
+`docs/en/` um ROUTEROS-QUIRKS, RADIUS, NETINSTALL und TEST-STATUS ergänzt – TEST-STATUS englisch nur mit Überblick,
+Geräten und „Offen auf Hardware“ (Nutzer), die Verlaufsabschnitte verweisen auf die deutsche Fassung.
 
 #### <a id="dg1.8"></a>DG1.8 · Gepflegt für Dritte; Name `cfm` im Code, `mikrotik-fleetmanager` als Repo
 
@@ -1248,6 +1277,33 @@ mehr – vermutlich, weil cm1 die Ports von cm2 übernahm) – das Passwort des 
 wo es den User gibt. Die Freigabe am Router zielt jetzt auf die
 MGMT-Zone statt auf die IP des CAPsMAN (Nachtrag DU2.1). Labor: `e2e.sh` Schritt 14 (EoIP-Port an sw1, Webhook-
 Empfänger); auf Hardware offen.
+
+#### <a id="dp1.5"></a>DP1.5 · Bridge-Port nach Profilwechsel neu in den Switch-Chip laden
+
+*2026-12-06 · TODO 109; Umfang: Nutzer (Befragung vor der Nachtschicht); Beschränkung auf cfm-geführte Ports:
+technisch, nicht abgefragt – zur Bestätigung*
+
+**Frage:** Nach `access:177` → `hybrid:177` verwarf der Switch-Chip eines hAP be³ Media (QCA-8386, 7.25.2) getaggte
+Frames weiter, obwohl Bridge-Port und VLAN-Tabelle stimmten; erst Aus/Ein des Bridge-Ports half
+([ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md#auf-hardware-verifizierte-routeros-eigenheiten)). Wann und wo schaltet der
+Apply den Port selbst?
+
+**Entscheidung:** Ändert der Apply (Rolle `base`) an einem Bridge-Port mit `hw=yes` `pvid` oder `frame-types`,
+schaltet er ihn nach der VLAN-Tabelle einmal aus und ein (1 s, Log `SYS018`) – nur bei echter Änderung, an allen
+Chips; neue VLANs auf bestehenden Trunks lösen nichts aus. Den Port der Management-Verbindung schaltet er nicht,
+er warnt nur (`SYS019`): gesucht über die MAC von Manager und Default-Gateway (ARP) in der Bridge-Host-Tabelle; ist der
+Weg unbekannt (kein Eintrag, Gerät ist kein Manager), warnt er für jeden Port statt zu schalten. Der Probelauf nennt
+das Aus/Ein (`SYS020`). Nur Bridge-Ports, die cfm schon führt (Kommentar `cfm…`): Der erste Apply nach der Übernahme
+ändert fast jeden Port und schaltete sonst alle. Die Dock-Umschaltung (DP1.4) bleibt beim Link-Aus/Ein.
+
+**Verworfen:** bei jedem Apply (Unterbrechung ohne Anlass) · nur QCA-8386 (andere Chips ungeprüft) · Uplink als
+Hintergrund-Job zuletzt schalten (unterbricht den Weg zum Manager, RSTP) · auch bei neuen VLANs auf Trunks.
+
+**Umsetzung:** `roles/base.rsc` (Liste `flap`). Labor: `e2e-mlag.sh` Schritt 12 stellt den Client-Port `sw2/ether5`
+von `access:30` auf `hybrid:30` (Probelauf `SYS020`, einmal Aus/Ein `SYS018`, Client erreicht danach das Gateway,
+nächster Apply ohne); `e2e.sh` Schritt 14 stellt `ether2` an cm1 (Weg zum Gateway, sw1 ist Router) und sw1 (Weg zum
+Manager) um – beide nur `SYS019`, kein Aus/Ein. Der EoIP-Port `dock` hat kein `hw`, die CHR-Ethernet-Ports melden
+`hw=yes`. Auf Hardware offen (TEST-STATUS).
 
 ### <a id="dp2"></a>DP2 · Bonds und MLAG
 
@@ -3705,3 +3761,11 @@ Feature-Modul, ein Release-Archiv je Sprache, Katalog statt GLOSSARY-Abschnitt (
 5./6.12.: Code, Web-Oberflächen und Labor-Skripte auf IDs, `tools/i18n.py`, `tools/release-build.py`, Admin-Guide 2.8,
 Release-Notes in beiden Sprachen; offen: Werkzeuge unter `tools/`, übrige Doku englisch, deutsche Namen zur
 Entscheidung (TODO 108).
+
+### Version 0.9.1: NetBox englisch, Werkzeuge und Doku zweisprachig, Port neu laden (2026-12-06)
+
+Nutzer (Befragung vor der Nachtschicht): NetBox-Rest englisch mit Weiterleitung der alten Namen und Umbenennung der
+Custom Fields, Version bleibt `0.9.1` (DG1.7.3); übrige Werkzeuge übersetzen, Doku englisch (TEST-STATUS nur
+teilweise); TODO 109 nur bei Änderung von `pvid`/`frame-types`, alle Ports mit `hw=yes`, am Management-Port nur warnen
+(DP1.5). Technisch dazu und zur Bestätigung: eingebetteter Textblock der Einzeldatei-Werkzeuge, Beschränkung von DP1.5
+auf cfm-geführte Ports.

@@ -1,5 +1,5 @@
-# cfm Meldungen – deutsch (DG1.7.2). Spalten: ID<TAB>Flags (L = Log/Meldung mit sichtbarer ID, - = ohne)<TAB>Text
 # Platzhalter {name}; {{ }} = Klammer; \n Zeilenumbruch. IDs nie neu vergeben.
+# cfm Meldungen – deutsch (DG1.7.2). Spalten: ID<TAB>Flags (L = Log/Meldung mit sichtbarer ID, - = ohne)<TAB>Text
 APL000	-	Apply und Agent auf dem Gerät
 APL001	L	WLAN im lokalen Fallback - kein CAPsMAN verbunden
 APL002	L	Export fehlgeschlagen: {e}
@@ -1239,6 +1239,10 @@ SYS014	L	{bk}-Taster: cfm-Belegung entfernt
 SYS015	L	{bk}-Taster nicht belegt ({e}) - {btn} von Hand starten
 SYS016	L	API-User {au} neu - Secret-Push angefordert
 SYS017	L	gesetzt: /system/logging: topics={lm}
+SYS018	L	Bridge-Port {p} neu in den Switch-Chip geladen (aus/ein, {w}; TODO 109)
+SYS019	L	Bridge-Port {p}: {w} geändert, Port der Management-Verbindung (oder Weg unbekannt) - nicht neu gestartet; getaggten Verkehr prüfen, ggf. Port von Hand aus/ein (TODO 109)
+SYS020	L	Bridge-Port {p}: wird nach dem Apply aus/ein geschaltet ({w}; TODO 109)
+SYS021	L	Bridge-Port {p}: aus/ein fehlgeschlagen: {e}
 TCA000	-	Werkzeug acme-dns-auth.py
 TCA001	-	acme-dns-auth: kein Konto für {n} - erst --register {n}
 TCS000	-	Werkzeug cfm-cert-signer.py

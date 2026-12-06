@@ -30,6 +30,9 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-06 (Labor, Nachtschicht 0.9.1): 110 – nach einem kurzen Master-Ausflug (DR1.5) bleiben DHCP und
+  WireGuard auf dem Backup an** (einmal in vier VRRP-Läufen, Router-Code wie 0.9.0).
+* *Umgesetzt 2026-12-06 (Nachtschicht, Branch `dev-0.9.1`):* 109 (DP1.5), Hardware offen.
 * **Neu 2026-12-05 (Hardware): 109 – Switch-Chip übernimmt einen Profilwechsel erst nach Aus/Ein des Bridge-Ports**
   (hAP be³ Media, 7.25.2).
 * **Neu 2026-12-03 (Nutzer): 108 – Doku und Framework zweisprachig bis `1.0.0` (DG1.7).**
@@ -641,6 +644,24 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     * *Entschieden 6.12. (Nutzer):* nur bei Änderung von `pvid`/`frame-types` (nicht bei neuen VLANs auf Trunks),
       an allen Bridge-Ports mit `hw=yes` (unabhängig vom Chip), am Port der Management-Verbindung nicht schalten,
       nur warnen. Dock-Umschaltung bleibt.
+    * *Umgesetzt 6.12. (Nachtschicht, Branch dev-0.9.1, DP1.5):* `roles/base.rsc` schaltet nach der VLAN-Tabelle,
+      Meldungen `SYS018`–`SYS021`, nur cfm-geführte Ports (zur Bestätigung); Labor `e2e-mlag.sh` 12 (Client-Port
+      schaltet), `e2e.sh` 14 (Gateway- und Manager-Weg nur Warnung). Offen:
+      Hardware.
     * Nachstellen an einem be³ Media mit freiem Kabel-Port: access → hybrid per Release,
       getaggt testen (Bridge-Host-Tabelle je VID), dann Link-Flap gegen Bridge-Port-Aus/Ein; 7.25.1 gegen 7.25.2;
       ggf. an MikroTik melden. Im CHR-Labor (kein Switch-Chip) nur der Code-Pfad prüfbar.
+110. **Kurzer Master-Ausflug lässt DHCP und WireGuard auf dem Backup an** (Labor 2026-12-06, `e2e-vrrp.sh` deutsch
+    in Lauf d der Nachtschicht 0.9.1, CHR 7.25.2, zwei Labore parallel; Belege `~/messung/2026-12-06/lab-d/`):
+    Schritt 6 schaltet den Uplink von r1 ab. cm1 (Priorität 180) wird um 08:12:03 in allen VLANs Master und in derselben
+    Sekunde wieder Backup (r2, 190) – der Ausflug, den DR1.5 abfängt (`on-master` wartet 5 s und prüft `running`). In
+    VLAN 10, 30, 40 wirkte das, in VLAN 20 (WAN-VLAN, dazu `wg-admin` und `wg-site-*`) nicht: um 08:12:08 gingen
+    `wg-admin` und `wg-site-site2` hoch, `dhcp20` ist an, obwohl cm1 Backup ist (`running=false`) – also war `running`
+    um 08:12:08 noch bzw. wieder wahr, ein zweiter Wechsel steht nicht im Log. Um 08:12:06 meldet cm1 „bridge RX looped
+    packet“ mit der VRRP-MAC von VLAN 20 (00:00:5e:00:01:14) an ether3. Folge: zwei DHCP-Server im LAN, zwei Tunnel
+    (Prüfungen „DHCP nur auf r2/r1“, „Tunnel nach dem Umschalten“, „Standort-Zustand“ rot), bis zum nächsten Wechsel.
+    Nicht in den VRRP-Läufen von 0.9.0 (2×) und in VRRP englisch dieser Nacht (2×; im ersten ein anderer, einmaliger
+    Fehlschlag in Schritt 10: „r2 idempotent: add=8;rem=3“, VMs danach neu aufgesetzt, nicht untersucht). Auch der
+    LAN-Client bekam seine Lease von cm1 (DHCP-Server .253). Vorschlag zur Entscheidung: `on-master` prüft
+    nach der Wartezeit zusätzlich, ob kein anderer Master zu hören ist, oder `on-backup` läuft nach 5 s noch einmal
+    (Abschalten ist ungefährlich); dazu prüfen, wann RouterOS `running` am VRRP-Interface zurücksetzt.

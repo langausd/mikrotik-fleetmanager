@@ -68,6 +68,10 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 
 ## Open on hardware
 
+* **Reload a bridge port after a profile change** (DP1.5, TODO 109, 2026-12-06, lab `e2e.sh` 14): on the hAP be³ Media
+  switch a free wired port from `access` to `hybrid` via a release; expected `cfm-SYS018` in the log
+  and tagged traffic without manual intervention (`/interface/bridge/host` per VID). On the uplink only the warning
+  `cfm-SYS019`. Then on a CRS.
 * **IPv6 basics** (DR5.1, 2026-12-03, lab `e2e.sh` 14r): on the router of a site with DHCPv6-PD from the Fritz!Box
   (prefix arrives, one /64 per VLAN, default route via the DHCPv6 client), ULA and a VLAN with `"ipv6"="yes"`: clients
   (Windows, Android, iOS, Linux) get an address via SLAAC and the ULA of the router as DNS server, reach the internet

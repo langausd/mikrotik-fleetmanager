@@ -648,6 +648,10 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-SYS015` | `{bk}-Taster nicht belegt ({e}) - {btn} von Hand starten` |
 | `cfm-SYS016` | `API-User {au} neu - Secret-Push angefordert` |
 | `cfm-SYS017` | `gesetzt: /system/logging: topics={lm}` |
+| `cfm-SYS018` | `Bridge-Port {p} neu in den Switch-Chip geladen (aus/ein, {w}; TODO 109)` |
+| `cfm-SYS019` | `Bridge-Port {p}: {w} geändert, Port der Management-Verbindung (oder Weg unbekannt) - nicht neu gestartet; getaggten Verkehr prüfen, ggf. Port von Hand aus/ein (TODO 109)` |
+| `cfm-SYS020` | `Bridge-Port {p}: wird nach dem Apply aus/ein geschaltet ({w}; TODO 109)` |
+| `cfm-SYS021` | `Bridge-Port {p}: aus/ein fehlgeschlagen: {e}` |
 
 <a id="tls"></a>
 ## TLS – TLS-Zertifikate

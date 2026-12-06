@@ -47,6 +47,154 @@ _spec = importlib.util.spec_from_file_location("nbabgleich", _ab)
 ab = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ab)
 
+# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
+_I18N = {
+    'de': {
+        'TNA001': "{w}: kein ':global cfmHost {{' über mehrere Zeilen - {k} von Hand",
+        'TNA002': '{w}: {k} nicht lesbar - von Hand',
+        'TNA003': '{w}: Ende von {k} nicht gefunden - von Hand',
+        'TNA004': '{w}: Zeile in {k} nicht lesbar ({l}) - von Hand',
+        'TNA005': "{w}: kein ':global cfmHost {{' - {k} von Hand",
+        'TNA006': "{w}: kein ':global cfmHost {{' über mehrere Zeilen - bonds von Hand",
+        'TNA007': '{w}: bonds nicht sicher lesbar (Kommentar im Block?) - von Hand: {b}',
+        'TNA008': '{w}: bonds nicht lesbar - von Hand',
+        'TNA009': 'leases.rsc: {n} (VLAN {v}) steht als :set-Zeile - von Hand ändern auf {m} .{i}',
+        'TNA010': "leases.rsc: keine Zeile ':global cfmLeases' - {n} von Hand",
+        'TNA011': 'leases.rsc: Ende des Blocks {v} nicht gefunden - {n} von Hand',
+        'TNA012': 'leases.rsc: Ende von cfmLeases nicht gefunden - {n} von Hand',
+        'TNA013': 'Site {s} gibt es in NetBox nicht',
+        'TNA014': 'NetBox {a}: DNS-Name {d} ist kein gültiger Lease-Name',
+        'TNA015': 'NetBox {a} ({d}): keine MAC am Interface - keine Lease',
+        'TNA016': 'mlag.rsc nicht lesbar - MLAG-Bonds von Hand',
+        'TNA017': 'NetBox-Gerät {d}: kein Hostfile im Overlay (neues Gerät: $cfmEnroll, Hostfile anlegen)',
+        'TNA018': '{d} {i}: Slave einer LAG in NetBox, im Hostfile unter ports ({c}) - gilt nicht, von Hand entfernen',
+        'TNA019': '{d} {l}: LAG ohne Mitglieder in NetBox - nicht übernommen',
+        'TNA020': '{d} {l}: LAG ohne cfm_port in NetBox - Profil unter ports von Hand',
+        'TNA021': '{d}: Bond {l} nur in cfm (in NetBox keine LAG) - bleibt',
+        'TNA022': '{d} {i}: in NetBox ohne cfm_port, im Hostfile {c} (bleibt)',
+        'TNA023': 'leases.rsc fehlt im Overlay',
+        'TNA024': 'Lease {n}: in cfm VLAN {a}, in NetBox VLAN {b} - von Hand umziehen',
+        'TNA025': 'Lease {n} (VLAN {v}) nur in cfm - bleibt',
+        'TNA026': 'mlag.rsc {p}: Knoten {n} nicht beide in NetBox - nicht abgeglichen',
+        'TNA027': 'mlag.rsc {p}: peer {c}, in NetBox LAG peer-{p} an {d}: {m} - von Hand',
+        'TNA028': 'mlag.rsc {p}: LAG {l} ohne Mitglieder an einem Knoten - nicht übernommen',
+        'TNA029': 'mlag.rsc {p}: LAG {l} mit verschiedenem cfm_port ({na} {sa}, {nb} {sb}) - {sa} genommen',
+        'TNA030': 'mlag.rsc {p}: LAG {l} ohne cfm_port in NetBox - Profil von Hand',
+        'TNA031': '# {l}: id {i} neu vergeben - prüfen (je Paar eindeutig)',
+        'TNA032': 'mlag.rsc {p}: Bond {l} nur in cfm (in NetBox keine LAG an beiden Knoten) - bleibt',
+        'TNA033': '# Vorschlag aus NetBox (netbox-adopt.py), MLAG-Bonds (DP2.2):',
+        'TNA034': 'wireguard.rsc nicht lesbar - Tunnel von Hand',
+        'TNA035': 'NetBox-Tunnel {t}: kein Name für eine Standortkopplung (wg-site-<standort>, klein) - nicht übernommen',
+        'TNA036': 'Standortkopplung {s} nur in cfm (kein Tunnel wg-site-{s} in NetBox) - bleibt',
+        'TNA037': '# Vorschlag aus NetBox (netbox-adopt.py) - Standortkopplung (DR4.3): pubkey (wgsitepub der Gegenstelle) und nets ergänzen, dann einkommentieren:',
+        'TNA038': 'wireguard.rsc: Vorschlag aus NetBox steht schon drin',
+        'TNA039': '# Vorschlag aus NetBox (netbox-adopt.py) - zone, dhcp usw. ergänzen und in cfmVlans aufnehmen:',
+        'TNA040': 'vlans.rsc: Vorschlag aus NetBox steht schon drin ({v})',
+        'TNA041': 'Plan aus NetBox als Vorschlag für die Site-Daten (TODO 55, DT2.5)',
+        'TNA042': 'Site-Overlay (Verzeichnis mit hosts/, leases.rsc, vlans.rsc)',
+        'TNA043': 'NetBox-Plan aus Datei (netbox-compare.py --save-plan; ohne Leases)',
+        'TNA044': 'DATEI',
+        'TNA045': 'Dateien im Overlay ändern',
+        'TNA046': 'Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)',
+        'TNA047': 'Overlay {o} gibt es nicht',
+        'TNA048': '--netbox und --site (oder --plan) angeben',
+        'TNA049': 'API-Token fehlt (--token-file oder NETBOX_TOKEN)',
+        'TNA050': 'FEHLER: NetBox {c} {r}',
+        'TNA051': 'FEHLER: {e}',
+        'TNA052': 'Hinweis: {h}',
+        'TNA053': '{n} Dateien im Overlay geändert - prüfen (git diff), dann upload-seed.sh --site und Release',
+        'TNA054': '{n} Dateien mit Vorschlag{d} - mit --write ins Overlay übernehmen',
+        'TNA055': ' (auch in {f})',
+        'TNA056': 'Keine Änderung: Das Overlay entspricht dem Plan in NetBox.',
+    },
+    'en': {
+        'TNA001': "{w}: no multi-line ':global cfmHost {{' - {k} by hand",
+        'TNA002': '{w}: {k} not readable - by hand',
+        'TNA003': '{w}: end of {k} not found - by hand',
+        'TNA004': '{w}: line in {k} not readable ({l}) - by hand',
+        'TNA005': "{w}: no ':global cfmHost {{' - {k} by hand",
+        'TNA006': "{w}: no multi-line ':global cfmHost {{' - bonds by hand",
+        'TNA007': '{w}: bonds not safely readable (comment in the block?) - by hand: {b}',
+        'TNA008': '{w}: bonds not readable - by hand',
+        'TNA009': 'leases.rsc: {n} (VLAN {v}) is a :set line - change by hand to {m} .{i}',
+        'TNA010': "leases.rsc: no line ':global cfmLeases' - {n} by hand",
+        'TNA011': 'leases.rsc: end of block {v} not found - {n} by hand',
+        'TNA012': 'leases.rsc: end of cfmLeases not found - {n} by hand',
+        'TNA013': 'site {s} does not exist in NetBox',
+        'TNA014': 'NetBox {a}: DNS name {d} is not a valid lease name',
+        'TNA015': 'NetBox {a} ({d}): no MAC on the interface - no lease',
+        'TNA016': 'mlag.rsc not readable - MLAG bonds by hand',
+        'TNA017': 'NetBox device {d}: no hostfile in the overlay (new device: $cfmEnroll, create a hostfile)',
+        'TNA018': '{d} {i}: slave of a LAG in NetBox, in the hostfile under ports ({c}) - does not apply, remove by hand',
+        'TNA019': '{d} {l}: LAG without members in NetBox - not adopted',
+        'TNA020': '{d} {l}: LAG without cfm_port in NetBox - profile under ports by hand',
+        'TNA021': '{d}: bond {l} only in cfm (no LAG in NetBox) - stays',
+        'TNA022': '{d} {i}: in NetBox without cfm_port, in the hostfile {c} (stays)',
+        'TNA023': 'leases.rsc missing in the overlay',
+        'TNA024': 'lease {n}: in cfm VLAN {a}, in NetBox VLAN {b} - move by hand',
+        'TNA025': 'lease {n} (VLAN {v}) only in cfm - stays',
+        'TNA026': 'mlag.rsc {p}: nodes {n} not both in NetBox - not compared',
+        'TNA027': 'mlag.rsc {p}: peer {c}, in NetBox LAG peer-{p} on {d}: {m} - by hand',
+        'TNA028': 'mlag.rsc {p}: LAG {l} without members on one node - not adopted',
+        'TNA029': 'mlag.rsc {p}: LAG {l} with different cfm_port ({na} {sa}, {nb} {sb}) - took {sa}',
+        'TNA030': 'mlag.rsc {p}: LAG {l} without cfm_port in NetBox - profile by hand',
+        'TNA031': '# {l}: id {i} newly assigned - check (unique per pair)',
+        'TNA032': 'mlag.rsc {p}: bond {l} only in cfm (no LAG on both nodes in NetBox) - stays',
+        'TNA033': '# Proposal from NetBox (netbox-adopt.py), MLAG bonds (DP2.2):',
+        'TNA034': 'wireguard.rsc not readable - tunnels by hand',
+        'TNA035': 'NetBox tunnel {t}: not a name for a site coupling (wg-site-<site>, lowercase) - not adopted',
+        'TNA036': 'site coupling {s} only in cfm (no tunnel wg-site-{s} in NetBox) - stays',
+        'TNA037': '# Proposal from NetBox (netbox-adopt.py) - site coupling (DR4.3): add pubkey (wgsitepub of the peer) and nets, then uncomment:',
+        'TNA038': 'wireguard.rsc: the proposal from NetBox is already in it',
+        'TNA039': '# Proposal from NetBox (netbox-adopt.py) - add zone, dhcp etc. and include in cfmVlans:',
+        'TNA040': 'vlans.rsc: the proposal from NetBox is already in it ({v})',
+        'TNA041': 'plan from NetBox as a proposal for the site data (TODO 55, DT2.5)',
+        'TNA042': 'site overlay (directory with hosts/, leases.rsc, vlans.rsc)',
+        'TNA043': 'NetBox plan from a file (netbox-compare.py --save-plan; without leases)',
+        'TNA044': 'FILE',
+        'TNA045': 'change the files in the overlay',
+        'TNA046': 'output language (de, en; otherwise CFM_LANG or locale)',
+        'TNA047': 'overlay {o} does not exist',
+        'TNA048': 'give --netbox and --site (or --plan)',
+        'TNA049': 'API token missing (--token-file or NETBOX_TOKEN)',
+        'TNA050': 'ERROR: NetBox {c} {r}',
+        'TNA051': 'ERROR: {e}',
+        'TNA052': 'Note: {h}',
+        'TNA053': '{n} files changed in the overlay - check (git diff), then upload-seed.sh --site and release',
+        'TNA054': '{n} files with a proposal{d} - take them into the overlay with --write',
+        'TNA055': ' (also in {f})',
+        'TNA056': 'No change: the overlay matches the plan in NetBox.',
+    },
+}
+import os as _i18n_os  # noqa: E402
+
+def _i18n_lang(cli=None):
+    """--lang, CFM_LANG, release-lang neben tools/, Locale (de_* -> de, sonst en)"""
+    loc = _i18n_os.environ.get("LC_ALL") or _i18n_os.environ.get("LC_MESSAGES") or _i18n_os.environ.get("LANG") or ""
+    cands = [cli, _i18n_os.environ.get("CFM_LANG")]
+    try:
+        with open(_i18n_os.path.join(_i18n_os.path.dirname(_i18n_os.path.dirname(_i18n_os.path.abspath(__file__))), "release-lang"),
+                  encoding="utf-8") as fh:
+            cands.append(fh.read().strip())
+    except OSError:
+        pass
+    cands.append("de" if loc.startswith("de") else "en")
+    return next((c for c in cands if c in _I18N), "en")
+
+
+LANG = _i18n_lang()
+
+
+def set_lang(lang):
+    """Sprache umstellen (z.B. --lang oder Einstellung des Aufrufers); unbekannte bleiben ohne Wirkung."""
+    global LANG
+    LANG = _i18n_lang(lang)
+
+
+def T(mid, **kw):
+    return _I18N[LANG][mid].format(**kw)
+# --- cfm-i18n Ende ---
+
 ENTRY = re.compile(r'^(\s*)"([^"]+)"="([^"]*)"(;?)\s*$')
 NAME_OK = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$")
 
@@ -73,7 +221,7 @@ def set_map(text, key, want, hinweise, wer):
     lines = text.split("\n")
     hb = _host_block(lines)
     if not hb:
-        hinweise.append("%s: kein ':global cfmHost {' über mehrere Zeilen - %s von Hand" % (wer, key))
+        hinweise.append(T("TNA001", w=wer, k=key))
         return text
     st, en = hb
     kre = re.compile(r'^(\s*)"%s"=\{(.*)$' % re.escape(key))
@@ -92,7 +240,7 @@ def set_map(text, key, want, hinweise, wer):
         # einzeilig: "ports"={"a"="b";"c"="d"};
         mm = re.match(r'^(.*?)\}(;?)\s*$', rest)
         if not mm:
-            hinweise.append("%s: %s nicht lesbar - von Hand" % (wer, key))
+            hinweise.append(T("TNA002", w=wer, k=key))
             return text
         items = re.findall(r'"([^"]+)"="([^"]*)"', mm.group(1))
         cur = dict(items)
@@ -103,7 +251,7 @@ def set_map(text, key, want, hinweise, wer):
     # mehrzeilig
     ei = next((i for i in range(bi + 1, en + 1) if re.match(r"^\s*\}(;?)\s*$", lines[i])), None)
     if ei is None:
-        hinweise.append("%s: Ende von %s nicht gefunden - von Hand" % (wer, key))
+        hinweise.append(T("TNA003", w=wer, k=key))
         return text
     rows = []
     for i in range(bi + 1, ei):
@@ -111,7 +259,7 @@ def set_map(text, key, want, hinweise, wer):
             continue
         e = ENTRY.match(lines[i])
         if not e:
-            hinweise.append("%s: Zeile in %s nicht lesbar (%s) - von Hand" % (wer, key, lines[i].strip()))
+            hinweise.append(T("TNA004", w=wer, k=key, l=lines[i].strip()))
             return text
         rows.append([e.group(1), e.group(2), e.group(3)])
     ind = rows[0][0] if rows else "    "
@@ -131,7 +279,7 @@ def set_scalar(text, key, val, hinweise, wer):
     lines = text.split("\n")
     hb = _host_block(lines)
     if not hb:
-        hinweise.append("%s: kein ':global cfmHost {' - %s von Hand" % (wer, key))
+        hinweise.append(T("TNA005", w=wer, k=key))
         return text
     st, en = hb
     kre = re.compile(r'^(\s*)"%s"="([^"]*)"(;?)\s*$' % re.escape(key))
@@ -244,7 +392,7 @@ def set_bonds(text, want, hinweise, wer):
     lines = text.split("\n")
     hb = _host_block(lines)
     if not hb:
-        hinweise.append("%s: kein ':global cfmHost {' über mehrere Zeilen - bonds von Hand" % wer)
+        hinweise.append(T("TNA006", w=wer))
         return text
     st, en = hb
     bi = next((i for i in range(st + 1, en) if re.match(r'^\s*"bonds"=\{', lines[i])), None)
@@ -263,13 +411,12 @@ def set_bonds(text, want, hinweise, wer):
             break
     blk = "\n".join(lines[bi:ei + 1]) if ei is not None else ""
     if ei is None or "#" in blk:
-        hinweise.append("%s: bonds nicht sicher lesbar (Kommentar im Block?) - von Hand: %s" % (
-            wer, ", ".join('"%s"={"slaves"="%s"}' % kv for kv in sorted(want.items()))))
+        hinweise.append(T("TNA007", w=wer, b=", ".join('"%s"={"slaves"="%s"}' % kv for kv in sorted(want.items()))))
         return text
     try:
         cur = ros_global(":global X {%s}" % blk.strip().rstrip(";"), "X").get("bonds") or {}
     except (ValueError, IndexError):
-        hinweise.append("%s: bonds nicht lesbar - von Hand" % wer)
+        hinweise.append(T("TNA008", w=wer))
         return text
     for k, v in want.items():
         e = cur.get(k) if isinstance(cur.get(k), dict) else {}
@@ -363,7 +510,7 @@ def leases_apply(text, changes, hinweise):
     for vid, name, mac, ip, alt in changes:
         if alt:
             if alt["line"] is None:
-                hinweise.append("leases.rsc: %s (VLAN %s) steht als :set-Zeile - von Hand ändern auf %s .%d" % (name, vid, mac, ip))
+                hinweise.append(T("TNA009", n=name, v=vid, m=mac, i=ip))
                 continue
             e = LENTRY.match(lines[alt["line"]])
             f = e.group(3)
@@ -374,7 +521,7 @@ def leases_apply(text, changes, hinweise):
         ent = '"%s"=%s' % (name, lease_text(mac, ip))
         g = next((i for i, l in enumerate(lines) if l.startswith(":global cfmLeases")), None)
         if g is None:
-            hinweise.append("leases.rsc: keine Zeile ':global cfmLeases' - %s von Hand" % name)
+            hinweise.append(T("TNA010", n=name))
             continue
         if lines[g].strip() == ":global cfmLeases ({})":
             lines[g:g + 1] = [":global cfmLeases {", '  "%s"={' % vid, "    " + ent, "  }", "}"]
@@ -383,7 +530,7 @@ def leases_apply(text, changes, hinweise):
         if bs is not None:
             be = next((i for i in range(bs + 1, len(lines)) if re.match(r"^  \}", lines[i])), None)
             if be is None:
-                hinweise.append("leases.rsc: Ende des Blocks %s nicht gefunden - %s von Hand" % (vid, name))
+                hinweise.append(T("TNA011", v=vid, n=name))
                 continue
             if be > bs + 1 and not lines[be - 1].rstrip().endswith(";"):
                 lines[be - 1] = lines[be - 1].rstrip() + ";"
@@ -392,7 +539,7 @@ def leases_apply(text, changes, hinweise):
         # neuer Block vor der schließenden Klammer von cfmLeases
         ce = next((i for i in range(g + 1, len(lines)) if re.match(r"^\}\s*$", lines[i])), None)
         if ce is None:
-            hinweise.append("leases.rsc: Ende von cfmLeases nicht gefunden - %s von Hand" % name)
+            hinweise.append(T("TNA012", n=name))
             continue
         if ce > g + 1 and not lines[ce - 1].rstrip().endswith(";"):
             lines[ce - 1] = lines[ce - 1].rstrip() + ";"
@@ -405,7 +552,7 @@ def netbox_leases(nb, site, cfm_devs):
     [{"vid", "name", "mac", "addr", "net"}], Hinweise"""
     sites = nb.get("dcim/sites", slug=site)
     if not sites:
-        raise RuntimeError("Site %s gibt es in NetBox nicht" % site)
+        raise RuntimeError(T("TNA013", s=site))
     out, hin = [], []
     low = {d.lower() for d in cfm_devs}
     for p in nb.get("ipam/prefixes", site_id=sites[0]["id"]):
@@ -427,7 +574,7 @@ def netbox_leases(nb, site, cfm_devs):
                 continue
             name = dns.split(".")[0]
             if not NAME_OK.match(name):
-                hin.append("NetBox %s: DNS-Name %s ist kein gültiger Lease-Name" % (a["address"], dns))
+                hin.append(T("TNA014", a=a["address"], d=dns))
                 continue
             mac = ""
             if typ in ("dcim.interface", "virtualization.vminterface") and ao.get("id"):
@@ -440,7 +587,7 @@ def netbox_leases(nb, site, cfm_devs):
                 m = re.search(r"cfm-Lease ((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})", a.get("description") or "")
                 mac = m.group(1) if m else ""
             if not mac:
-                hin.append("NetBox %s (%s): keine MAC am Interface - keine Lease" % (a["address"], dns))
+                hin.append(T("TNA015", a=a["address"], d=dns))
                 continue
             out.append({"vid": str(vid), "name": name, "mac": mac.upper(),
                         "addr": a["address"].split("/")[0], "net": str(net)})
@@ -477,7 +624,7 @@ def vorschlag(plan, overlay, nb_leases=None):
         mlag = ros_global(mtext, "cfmMlag") if mtext else {}
     except (ValueError, IndexError):
         mlag = {}
-        hin.append("mlag.rsc nicht lesbar - MLAG-Bonds von Hand")
+        hin.append(T("TNA016"))
     node_of = {}
     for pn, pr in mlag.items():
         if isinstance(pr, dict):
@@ -503,7 +650,7 @@ def vorschlag(plan, overlay, nb_leases=None):
     for dn in sorted(plan.get("devices") or {}):
         hn = hosts.get(dn.lower())
         if not hn:
-            hin.append("NetBox-Gerät %s: kein Hostfile im Overlay (neues Gerät: $cfmEnroll, Hostfile anlegen)" % dn)
+            hin.append(T("TNA017", d=dn))
             continue
         rel = "hosts/%s.rsc" % hn
         alt = rd(rel)
@@ -522,7 +669,7 @@ def vorschlag(plan, overlay, nb_leases=None):
             if cur.get(ifn) != spec:
                 want[ifn] = spec
         for ifn in sorted(set(cur) & slaves, key=natkey):
-            hin.append("%s %s: Slave einer LAG in NetBox, im Hostfile unter ports (%s) - gilt nicht, von Hand entfernen" % (dn, ifn, cur[ifn]))
+            hin.append(T("TNA018", d=dn, i=ifn, c=cur[ifn]))
         # Bonds (DP2.1): LAGs mit Mitgliedern, die nicht zu einem MLAG-Paar gehören
         hbo = host_bonds(alt)
         bw = {}
@@ -530,18 +677,18 @@ def vorschlag(plan, overlay, nb_leases=None):
             if (dn, ln) in mlag_lags:
                 continue
             if not ms:
-                hin.append("%s %s: LAG ohne Mitglieder in NetBox - nicht übernommen" % (dn, ln))
+                hin.append(T("TNA019", d=dn, l=ln))
                 continue
             have = hbo.get(ln) if isinstance(hbo.get(ln), dict) else None
             if not have or sorted(str(have.get("slaves") or "").split(","), key=natkey) != ms:
                 bw[ln] = ",".join(ms)
             if not spec and ln not in cur:
-                hin.append("%s %s: LAG ohne cfm_port in NetBox - Profil unter ports von Hand" % (dn, ln))
+                hin.append(T("TNA020", d=dn, l=ln))
         for ln in sorted(set(hbo) - set(lags.get(dn, {})), key=natkey):
-            hin.append("%s: Bond %s nur in cfm (in NetBox keine LAG) - bleibt" % (dn, ln))
+            hin.append(T("TNA021", d=dn, l=ln))
         for ifn in cur:
             if ifn in ifs and not (ifs[ifn].get("spec") or "").strip():
-                hin.append("%s %s: in NetBox ohne cfm_port, im Hostfile %s (bleibt)" % (dn, ifn, cur[ifn]))
+                hin.append(T("TNA022", d=dn, i=ifn, c=cur[ifn]))
         neu = set_bonds(neu, bw, hin, rel)
         neu = set_map(neu, "ports", want, hin, rel)
         pd = (d.get("port_default") or "").strip()
@@ -562,7 +709,7 @@ def vorschlag(plan, overlay, nb_leases=None):
         rel = "leases.rsc"
         alt = rd(rel)
         if alt is None:
-            hin.append("leases.rsc fehlt im Overlay")
+            hin.append(T("TNA023"))
         else:
             have = parse_leases(alt)
             byname = {n: (v, e) for v, ls in have.items() for n, e in ls.items()}
@@ -573,14 +720,14 @@ def vorschlag(plan, overlay, nb_leases=None):
                 seen.add(l["name"])
                 old = byname.get(l["name"])
                 if old and old[0] != l["vid"]:
-                    hin.append("Lease %s: in cfm VLAN %s, in NetBox VLAN %s - von Hand umziehen" % (l["name"], old[0], l["vid"]))
+                    hin.append(T("TNA024", n=l["name"], a=old[0], b=l["vid"]))
                     continue
                 if old and old[1]["mac"] == l["mac"] and old[1]["ip"] == h:
                     continue
                 ch.append((l["vid"], l["name"], l["mac"], h, old[1] if old else None))
             for n in sorted(byname):
                 if n not in seen:
-                    hin.append("Lease %s (VLAN %s) nur in cfm - bleibt" % (n, byname[n][0]))
+                    hin.append(T("TNA025", n=n, v=byname[n][0]))
             if ch:
                 files[rel] = (alt, leases_apply(alt, ch, hin))
     # MLAG-Bonds (DP2.2)
@@ -593,24 +740,24 @@ def vorschlag(plan, overlay, nb_leases=None):
             nodes = [x.strip() for x in str(pr.get("nodes") or "").split(",") if x.strip()]
             nds = [nbn.get(x.lower()) for x in nodes]
             if len(nodes) != 2 or None in nds:
-                hin.append("mlag.rsc %s: Knoten %s nicht beide in NetBox - nicht abgeglichen" % (pn, ",".join(nodes)))
+                hin.append(T("TNA026", p=pn, n=",".join(nodes)))
                 continue
             la, lb = lags[nds[0]], lags[nds[1]]
             peer = sorted(str(pr.get("peer") or "").split(","), key=natkey)
             for dn, l in ((nds[0], la), (nds[1], lb)):
                 pe = l.get("peer-" + pn)
                 if pe and pe[1] and pe[1] != peer:
-                    hin.append("mlag.rsc %s: peer %s, in NetBox LAG peer-%s an %s: %s - von Hand" % (pn, ",".join(peer), pn, dn, ",".join(pe[1])))
+                    hin.append(T("TNA027", p=pn, c=",".join(peer), d=dn, m=",".join(pe[1])))
             bonds = pr.get("bonds") if isinstance(pr.get("bonds"), dict) else {}
             ids = [b.get("id") for b in bonds.values() if isinstance(b, dict) and isinstance(b.get("id"), int)]
             nid = max(ids + [10]) + 1
             for ln in sorted(set(la) & set(lb) - {"peer-" + pn}, key=natkey):
                 (sa, ma), (sb, mb) = la[ln], lb[ln]
                 if not ma or not mb:
-                    hin.append("mlag.rsc %s: LAG %s ohne Mitglieder an einem Knoten - nicht übernommen" % (pn, ln))
+                    hin.append(T("TNA028", p=pn, l=ln))
                     continue
                 if sa and sb and sa != sb:
-                    hin.append("mlag.rsc %s: LAG %s mit verschiedenem cfm_port (%s %s, %s %s) - %s genommen" % (pn, ln, nds[0], sa, nds[1], sb, sa))
+                    hin.append(T("TNA029", p=pn, l=ln, na=nds[0], sa=sa, nb=nds[1], sb=sb))
                 ports = ",".join(ma) if ma == mb else {nodes[0]: ",".join(ma), nodes[1]: ",".join(mb)}
                 prof = sa or sb
                 e = bonds.get(ln) if isinstance(bonds.get(ln), dict) else None
@@ -623,15 +770,15 @@ def vorschlag(plan, overlay, nb_leases=None):
                     add.append(':set ($cfmMlag->"%s"->"bonds"->"%s") %s' % (pn, ln, ros_lit(w)))
                 else:
                     if not prof:
-                        hin.append("mlag.rsc %s: LAG %s ohne cfm_port in NetBox - Profil von Hand" % (pn, ln))
+                        hin.append(T("TNA030", p=pn, l=ln))
                     w = {"id": nid, "ports": ports, "profile": prof or "?"}
                     nid += 1
-                    add.append("# %s: id %d neu vergeben - prüfen (je Paar eindeutig)" % (ln, w["id"]))
+                    add.append(T("TNA031", l=ln, i=w["id"]))
                     add.append(':set ($cfmMlag->"%s"->"bonds"->"%s") %s' % (pn, ln, ros_lit(w)))
             for ln in sorted(set(bonds) - (set(la) & set(lb)), key=natkey):
-                hin.append("mlag.rsc %s: Bond %s nur in cfm (in NetBox keine LAG an beiden Knoten) - bleibt" % (pn, ln))
+                hin.append(T("TNA032", p=pn, l=ln))
         if add:
-            files["mlag.rsc"] = (mtext, mtext.rstrip("\n") + "\n\n# Vorschlag aus NetBox (netbox-adopt.py), MLAG-Bonds (DP2.2):\n" +
+            files["mlag.rsc"] = (mtext, mtext.rstrip("\n") + "\n\n" + T("TNA033") + "\n" +
                                  "\n".join(add) + "\n")
     # WireGuard: Standortkopplung (DR4.3) als Kommentar-Vorschlag
     tun = plan.get("tunnels")
@@ -641,7 +788,7 @@ def vorschlag(plan, overlay, nb_leases=None):
             sites = (ros_global(wtext, "cfmWg").get("sites") or {})
         except (ValueError, IndexError):
             sites = None
-            hin.append("wireguard.rsc nicht lesbar - Tunnel von Hand")
+            hin.append(T("TNA034"))
         if sites is not None:
             sites = sites if isinstance(sites, dict) else {}
             outs = plan.get("tunnel_out") or {}
@@ -651,20 +798,19 @@ def vorschlag(plan, overlay, nb_leases=None):
                 if key in sites:
                     continue
                 if not re.match(r"^[a-z0-9-]+$", key):
-                    hin.append("NetBox-Tunnel %s: kein Name für eine Standortkopplung (wg-site-<standort>, klein) - nicht übernommen" % t)
+                    hin.append(T("TNA035", t=t))
                     continue
                 ep = outs.get(t)
                 add.append('#  :set ($cfmWg->"sites"->"%s") {"pubkey"="?";%s"nets"={"?"}}' % (
                     key, '"endpoint"="%s:13232";' % ep if ep else ""))
             for sn in sorted(sites):
                 if sn not in {(t[len("wg-site-"):] if t.startswith("wg-site-") else t) for t in tun}:
-                    hin.append("Standortkopplung %s nur in cfm (kein Tunnel wg-site-%s in NetBox) - bleibt" % (sn, sn))
-            if add and "# Vorschlag aus NetBox (netbox-adopt.py) - Standortkopplung" not in wtext:
-                files["wireguard.rsc"] = (wtext, wtext.rstrip("\n") + "\n\n# Vorschlag aus NetBox (netbox-adopt.py) - Standortkopplung "
-                                          "(DR4.3): pubkey (wgsitepub der Gegenstelle) und nets ergänzen, dann einkommentieren:\n" +
+                    hin.append(T("TNA036", s=sn))
+            if add and not hat_vorschlag(wtext):
+                files["wireguard.rsc"] = (wtext, wtext.rstrip("\n") + "\n\n" + T("TNA037") + "\n" +
                                           "\n".join(add) + "\n")
             elif add:
-                hin.append("wireguard.rsc: Vorschlag aus NetBox steht schon drin")
+                hin.append(T("TNA038"))
     # VLANs
     rel = "vlans.rsc"
     alt = rd(rel)
@@ -676,17 +822,22 @@ def vorschlag(plan, overlay, nb_leases=None):
                 nets.setdefault(str(vid), p)
         neu_v = [(v, n) for v, n in sorted((plan.get("vlans") or {}).items(), key=lambda x: int(x[0])) if v not in have]
         if neu_v:
-            add = ["", "# Vorschlag aus NetBox (netbox-adopt.py) - zone, dhcp usw. ergänzen und in cfmVlans aufnehmen:"]
+            add = ["", T("TNA039")]
             for v, n in neu_v:
                 net = nets.get(v)
                 extra = ';"net"="%s"' % net if net and net != "192.168.%s.0/24" % v else ""
                 add.append('#  "%s"={"name"="%s";"zone"="?"%s};' % (v, n, extra))
             neu = alt.rstrip("\n") + "\n" + "\n".join(add) + "\n"
-            if neu != alt and "# Vorschlag aus NetBox" not in alt:
+            if neu != alt and not hat_vorschlag(alt):
                 files[rel] = (alt, neu)
-            elif "# Vorschlag aus NetBox" in alt:
-                hin.append("vlans.rsc: Vorschlag aus NetBox steht schon drin (%s)" % ", ".join(v for v, _ in neu_v))
+            elif hat_vorschlag(alt):
+                hin.append(T("TNA040", v=", ".join(v for v, _ in neu_v)))
     return files, hin
+
+
+def hat_vorschlag(text):
+    """Steht schon ein Vorschlag aus NetBox in der Datei (Kommentar in einer der Sprachen)?"""
+    return any(m in text for m in ("# Vorschlag aus NetBox", "# Proposal from NetBox"))
 
 
 def unified(files):
@@ -699,48 +850,51 @@ def unified(files):
 
 def main(argv=None):
     argv = ab.old_options(argv)
-    ap = argparse.ArgumentParser(description="Plan aus NetBox als Vorschlag für die Site-Daten (TODO 55, DT2.5)")
-    ap.add_argument("--overlay", required=True, help="Site-Overlay (Verzeichnis mit hosts/, leases.rsc, vlans.rsc)")
-    ap.add_argument("--plan", help="NetBox-Plan aus Datei (netbox-compare.py --save-plan; ohne Leases)")
+    set_lang(next((argv[i + 1] for i, x in enumerate(argv[:-1]) if x == "--lang"), None))
+    ab.set_lang(LANG)
+    ap = argparse.ArgumentParser(description=T("TNA041"))
+    ap.add_argument("--overlay", required=True, help=T("TNA042"))
+    ap.add_argument("--plan", help=T("TNA043"))
     ap.add_argument("--netbox")
     ap.add_argument("--site")
     ap.add_argument("--token-file")
     ap.add_argument("--ca")
     ap.add_argument("--insecure", dest="unsicher", action="store_true")
     ap.add_argument("--vlan-group")
-    ap.add_argument("--diff-file", dest="diff_datei", metavar="DATEI")
-    ap.add_argument("--write", dest="schreiben", action="store_true", help="Dateien im Overlay ändern")
+    ap.add_argument("--diff-file", dest="diff_datei", metavar=T("TNA044"))
+    ap.add_argument("--write", dest="schreiben", action="store_true", help=T("TNA045"))
+    ap.add_argument("--lang", help=T("TNA046"))
     a = ap.parse_args(argv)
     try:
         if not os.path.isdir(a.overlay):
-            raise RuntimeError("Overlay %s gibt es nicht" % a.overlay)
+            raise RuntimeError(T("TNA047", o=a.overlay))
         nbl, nbh = None, []
         if a.plan:
             with open(a.plan, encoding="utf-8") as f:
                 plan = json.load(f)
         else:
             if not a.netbox or not a.site:
-                ap.error("--netbox und --site (oder --plan) angeben")
+                ap.error(T("TNA048"))
             tok = os.environ.get("NETBOX_TOKEN", "")
             if a.token_file:
                 with open(a.token_file, encoding="utf-8") as f:
                     tok = f.read().strip()
             if not tok:
-                ap.error("API-Token fehlt (--token-file oder NETBOX_TOKEN)")
+                ap.error(T("TNA049"))
             nb = ab.NetBox(a.netbox, tok, a.ca, a.unsicher)
             plan = ab.plan_from_netbox(nb, a.site, a.vlan_group)
             nbl, nbh = netbox_leases(nb, a.site, list(plan.get("devices") or {}))
         files, hin = vorschlag(plan, a.overlay, nbl)
     except urllib.error.HTTPError as e:
-        print("FEHLER: NetBox %s %s" % (e.code, e.reason), file=sys.stderr)
+        print(T("TNA050", c=e.code, r=e.reason), file=sys.stderr)
         return 2
     except (RuntimeError, OSError, ValueError) as e:
-        print("FEHLER: %s" % e, file=sys.stderr)
+        print(T("TNA051", e=e), file=sys.stderr)
         return 2
     d = unified(files)
     sys.stdout.write(d)
     for h in nbh + hin:
-        print("Hinweis: " + h)
+        print(T("TNA052", h=h))
     if a.diff_datei:
         with open(a.diff_datei, "w", encoding="utf-8") as f:
             f.write(d)
@@ -748,12 +902,11 @@ def main(argv=None):
         for rel, (_, neu) in files.items():
             with open(os.path.join(a.overlay, rel), "w", encoding="utf-8") as f:
                 f.write(neu)
-        print("%d Dateien im Overlay geändert - prüfen (git diff), dann upload-seed.sh --site und Release" % len(files))
+        print(T("TNA053", n=len(files)))
     elif files:
-        print("%d Dateien mit Vorschlag%s - mit --write ins Overlay übernehmen" % (
-            len(files), " (auch in %s)" % a.diff_datei if a.diff_datei else ""))
+        print(T("TNA054", n=len(files), d=T("TNA055", f=a.diff_datei) if a.diff_datei else ""))
     else:
-        print("Keine Änderung: Das Overlay entspricht dem Plan in NetBox.")
+        print(T("TNA056"))
     return 1 if files else 0
 
 

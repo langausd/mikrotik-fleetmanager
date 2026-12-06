@@ -106,6 +106,59 @@ class Tabellen(unittest.TestCase):
                 self.assertEqual(fh.read(), ':log info ("cfm-XYY001 module " . $n)\n')
 
 
+class Einbetten(unittest.TestCase):
+    """embed (0.9.1): Werkzeuge als einzelne Datei tragen ihre Texte in einem erzeugten Block"""
+
+    SRC = ('import sys\n\n' + i18n.EMBED_START + "\nalt\n" + i18n.EMBED_END + "\n\n"
+           'def f(n):\n    return T("TQQ001", n=n) + "|" + T("TQQ002")\n')
+
+    def tabellen(self, d, de2="Klammer {{x}} bleibt"):
+        for lg, t1, t2 in (("de", "Gerät {n} fehlt", de2), ("en", "device {n} missing", "brace {{x}} stays")):
+            with open(os.path.join(d, lg + ".tsv"), "w", encoding="utf-8") as fh:
+                fh.write(f"TQQ000\t-\tTest\nTQQ001\tL\t{t1}\nTQQ002\t-\t{t2}\nTQQ003\t-\tungenutzt\n")
+
+    def lauf(self, src, lang):
+        g = {"__file__": "/nirgends/tools/x.py"}
+        old = os.environ.get("CFM_LANG")
+        os.environ["CFM_LANG"] = lang
+        try:
+            exec(compile(src, "x.py", "exec"), g)
+        finally:
+            if old is None:
+                os.environ.pop("CFM_LANG")
+            else:
+                os.environ["CFM_LANG"] = old
+        return g
+
+    def test_block_und_sprachen(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.tabellen(d)
+            out = i18n.embed(self.SRC, table_dir=d)
+            self.assertNotIn("TQQ003", out)
+            self.assertEqual(i18n.embed(out, table_dir=d), out)  # zweimal gleich
+            self.assertEqual(self.lauf(out, "de")["f"](3), "cfm-TQQ001 Gerät 3 fehlt|Klammer {x} bleibt")
+            g = self.lauf(out, "en")
+            self.assertEqual(g["f"](3), "cfm-TQQ001 device 3 missing|brace {x} stays")
+            g["set_lang"]("de")
+            self.assertEqual(g["LANG"], "de")
+            g["set_lang"]("xx")  # unbekannt: weiter mit CFM_LANG/Locale
+            self.assertIn(g["LANG"], ("de", "en"))
+
+    def test_veraltet_und_fehlend(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.tabellen(d)
+            out = i18n.embed(self.SRC, table_dir=d)
+        with tempfile.TemporaryDirectory() as d:
+            self.tabellen(d, de2="anders")
+            self.assertNotEqual(i18n.embed(out, table_dir=d), out)
+        with tempfile.TemporaryDirectory() as d:
+            self.tabellen(d)
+            with self.assertRaises(i18n.I18nError):
+                i18n.embed(self.SRC.replace("TQQ002", "TQQ009"), table_dir=d)
+            with self.assertRaises(i18n.I18nError):
+                i18n.embed("kein Block", table_dir=d)
+
+
 class Muster(unittest.TestCase):
     def test_text_re_trifft_den_text(self):
         t = i18n.text("APL033", "en", free=5, req=9)

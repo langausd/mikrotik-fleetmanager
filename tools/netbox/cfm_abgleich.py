@@ -10,7 +10,8 @@ Felder, nie den Plan. Läuft unter NetBox 3.7 bis 4.6.
 Einstellungen in /etc/cfm-netbox.json (anderer Ort: Umgebungsvariable CFM_NETBOX_CONFIG):
   {"tool": "/opt/cfm/netbox-compare.py", "import_tool": "/opt/cfm/netbox-import.py", "key": "/opt/cfm/cfm-netbox.key",
    "known_hosts": "/opt/cfm/known_hosts",
-   "sites": {"<slug>": {"manager": "cfm-netbox@192.168.10.2", "port": 22, "vlan_group": null}}}
+   "sites": {"<slug>": {"manager": "cfm-netbox@192.168.10.2", "port": 22, "vlan_group": null}},
+   "lang": "de"}   # optional: Sprache der Meldungen (de, en; sonst CFM_LANG bzw. Locale, 0.9.1)
 """
 import importlib.util
 import json
@@ -32,6 +33,89 @@ except ImportError:  # pragma: no cover
         return None
 
 CONFIG = os.environ.get("CFM_NETBOX_CONFIG", "/etc/cfm-netbox.json")
+
+
+# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
+_I18N = {
+    'de': {
+        'TNC075': 'NetBox-Abgleich: Site {s} <-> cfm {v}',
+        'TNX001': 'Planung der Site mit cfm (Soll) und den Geräten (Ist) vergleichen – ändert nichts',
+        'TNX002': 'Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)',
+        'TNX003': 'auch Infos zeigen (z.B. Adressen, die nur in NetBox stehen)',
+        'TNX004': 'Site {s} fehlt in {f} (sites)',
+        'TNX005': 'Soll/Ist vom Manager {m}: {e}',
+        'TNX006': 'Keine Abweichung ({n} Geräte, cfm v{v})',
+        'TNX007': 'Ist-Felder (RouterOS, zuletzt gemeldet, Nachbarn, leere Seriennummer) aus cfm nachziehen – als Job planbar',
+        'TNX008': 'Ist {d}: {f}',
+        'TNX009': 'Ist {d} {p}: Nachbar {n}',
+        'TNX010': '(keiner)',
+        'TNX011': '{n} Ist-Änderungen{p} (cfm v{v})',
+        'TNX012': ' – Probelauf, nichts gespeichert',
+        'TNX013': 'Gerät {d}: Seriennummer in NetBox {nb}, am Gerät {g} (Plan bleibt)',
+    },
+    'en': {
+        'TNC075': 'NetBox comparison: site {s} <-> cfm {v}',
+        'TNX001': 'compare the planning of the site with cfm (intended) and the devices (live) – changes nothing',
+        'TNX002': 'site = cfm site (entry in /etc/cfm-netbox.json)',
+        'TNX003': 'show infos too (e.g. addresses that are only in NetBox)',
+        'TNX004': 'site {s} missing in {f} (sites)',
+        'TNX005': 'intended/live state from the manager {m}: {e}',
+        'TNX006': 'no deviation ({n} devices, cfm v{v})',
+        'TNX007': 'update the live fields (RouterOS, last seen, neighbors, empty serial number) from cfm – can be scheduled as a job',
+        'TNX008': 'live {d}: {f}',
+        'TNX009': 'live {d} {p}: neighbor {n}',
+        'TNX010': '(none)',
+        'TNX011': '{n} live changes{p} (cfm v{v})',
+        'TNX012': ' – dry run, nothing saved',
+        'TNX013': 'device {d}: serial number in NetBox {nb}, on the device {g} (plan stays)',
+    },
+}
+import os as _i18n_os  # noqa: E402
+
+def _i18n_lang(cli=None):
+    """--lang, CFM_LANG, release-lang neben tools/, Locale (de_* -> de, sonst en)"""
+    loc = _i18n_os.environ.get("LC_ALL") or _i18n_os.environ.get("LC_MESSAGES") or _i18n_os.environ.get("LANG") or ""
+    cands = [cli, _i18n_os.environ.get("CFM_LANG")]
+    try:
+        with open(_i18n_os.path.join(_i18n_os.path.dirname(_i18n_os.path.dirname(_i18n_os.path.abspath(__file__))), "release-lang"),
+                  encoding="utf-8") as fh:
+            cands.append(fh.read().strip())
+    except OSError:
+        pass
+    cands.append("de" if loc.startswith("de") else "en")
+    return next((c for c in cands if c in _I18N), "en")
+
+
+LANG = _i18n_lang()
+
+
+def set_lang(lang):
+    """Sprache umstellen (z.B. --lang oder Einstellung des Aufrufers); unbekannte bleiben ohne Wirkung."""
+    global LANG
+    LANG = _i18n_lang(lang)
+
+
+def T(mid, **kw):
+    return _I18N[LANG][mid].format(**kw)
+# --- cfm-i18n Ende ---
+
+
+def _cfg_lang():
+    """Sprache aus /etc/cfm-netbox.json ("lang": "de"/"en"), sonst CFM_LANG bzw. Locale des NetBox-Dienstes."""
+    try:
+        with open(CONFIG, encoding="utf-8") as f:
+            return json.load(f).get("lang")
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+set_lang(_cfg_lang())
+
+
+def _tools_lang(*mods):
+    for m in mods:
+        if hasattr(m, "set_lang"):
+            m.set_lang(LANG)
 
 
 def tool_pfad(cfg):
@@ -149,11 +233,11 @@ def plan_from_orm(site, vlan_group=None):  # pragma: no cover - braucht NetBox
 class CfmAbgleich(Script):
     class Meta:
         name = "cfm-Abgleich"
-        description = "Planung der Site mit cfm (Soll) und den Geräten (Ist) vergleichen – ändert nichts"
+        description = T("TNX001")
         commit_default = False
 
-    site = ObjectVar(model=Site, description="Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)")
-    alle = BooleanVar(default=False, description="auch Infos zeigen (z.B. Adressen, die nur in NetBox stehen)")
+    site = ObjectVar(model=Site, description=T("TNX002"))
+    alle = BooleanVar(default=False, description=T("TNX003"))
 
     def run(self, data, commit):
         with open(CONFIG, encoding="utf-8") as f:
@@ -161,28 +245,29 @@ class CfmAbgleich(Script):
         site = data["site"]
         sc = (cfg.get("sites") or {}).get(site.slug)
         if not sc:
-            self.log_failure("Site %s fehlt in %s (sites)" % (site.slug, CONFIG))
+            self.log_failure(T("TNX004", s=site.slug, f=CONFIG))
             return
         ab = lade_tool(tool_pfad(cfg))
+        set_lang(cfg.get("lang"))
+        _tools_lang(ab)
         plan = plan_from_orm(site, sc.get("vlan_group"))
         tmp = tempfile.mkdtemp(prefix="cfm-nb-")
         try:
             n = ab.fetch_state_lesend(sc["manager"], int(sc.get("port", 22)), tmp, cfg.get("key"), cfg.get("known_hosts"))
             soll, ist = ab.load_state(tmp)
         except Exception as e:
-            self.log_failure("Soll/Ist vom Manager %s: %s" % (sc["manager"], e))
+            self.log_failure(T("TNX005", m=sc["manager"], e=e))
             return
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         items = ab.abgleich(plan, soll, ist, data.get("alle", False))
         for x in items:
-            area = {c: b for b, c in ab.AREA.items()}.get(x["area"], x["area"])
-            msg = "%s – %s: %s" % (area, x["object"], x["text"])
+            msg = "%s – %s: %s" % (ab.area_name(x["area"]), x["object"], x["text"])
             {"deviation": self.log_failure, "note": self.log_warning}.get(x["kind"], self.log_info)(msg)
         na = sum(1 for x in items if x["kind"] == "deviation")
         if not na:
-            self.log_success("Keine Abweichung (%d Geräte, cfm v%s)" % (n, ab._s(soll.get("v"))))
-        return ab.bericht(items, "NetBox-Abgleich: Site %s <-> cfm v%s" % (site.slug, ab._s(soll.get("v"))))
+            self.log_success(T("TNX006", n=n, v=ab._s(soll.get("v"))))
+        return ab.bericht(items, ab.T("TNC075", s=site.slug, v="v%s" % ab._s(soll.get("v"))))
 
 
 def ist_aenderungen(devs, soll):
@@ -199,7 +284,7 @@ def ist_aenderungen(devs, soll):
         if w["serial"] and not d.get("serial"):
             ser = w["serial"]
         elif w["serial"] and d.get("serial") != w["serial"]:
-            hin.append("Gerät %s: Seriennummer in NetBox %s, am Gerät %s (Plan bleibt)" % (n, d.get("serial"), w["serial"]))
+            hin.append(T("TNX013", d=n, nb=d.get("serial"), g=w["serial"]))
         if cf or ser:
             ch.append(("dev", n, cf, ser))
         for p, have in sorted((d.get("ifs") or {}).items()):
@@ -234,10 +319,10 @@ def _ist_cf_anlegen(imp_mod):  # pragma: no cover - braucht NetBox
 class CfmIst(Script):
     class Meta:
         name = "cfm-Ist"
-        description = "Ist-Felder (RouterOS, zuletzt gemeldet, Nachbarn, leere Seriennummer) aus cfm nachziehen – als Job planbar"
+        description = T("TNX007")
         commit_default = True
 
-    site = ObjectVar(model=Site, description="Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)")
+    site = ObjectVar(model=Site, description=T("TNX002"))
 
     def run(self, data, commit):  # pragma: no cover - braucht NetBox
         from dcim.models import Device, Interface
@@ -246,16 +331,18 @@ class CfmIst(Script):
         site = data["site"]
         sc = (cfg.get("sites") or {}).get(site.slug)
         if not sc:
-            self.log_failure("Site %s fehlt in %s (sites)" % (site.slug, CONFIG))
+            self.log_failure(T("TNX004", s=site.slug, f=CONFIG))
             return
         ab = lade_tool(tool_pfad(cfg))
         im = lade_tool(cfg.get("import_tool", "/opt/cfm/netbox-import.py"), "cfm_netbox_import")
+        set_lang(cfg.get("lang"))
+        _tools_lang(ab, im, getattr(im, "ab", None))
         tmp = tempfile.mkdtemp(prefix="cfm-nb-")
         try:
             ab.fetch_state_lesend(sc["manager"], int(sc.get("port", 22)), tmp, cfg.get("key"), cfg.get("known_hosts"))
             soll_cfm, ist = ab.load_state(tmp)
         except Exception as e:
-            self.log_failure("Soll/Ist vom Manager %s: %s" % (sc["manager"], e))
+            self.log_failure(T("TNX005", m=sc["manager"], e=e))
             return
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -276,12 +363,11 @@ class CfmIst(Script):
                 if c[3]:
                     d.serial = c[3]
                 d.save()
-                self.log_info("Ist %s: %s" % (c[1], ", ".join(sorted(list(c[2]) + (["serial"] if c[3] else [])))))
+                self.log_info(T("TNX008", d=c[1], f=", ".join(sorted(list(c[2]) + (["serial"] if c[3] else [])))))
             else:
                 i = Interface.objects.get(device=d, name=c[2])
                 i.snapshot()
                 i.custom_field_data["cfm_live_neighbor"] = c[3]
                 i.save()
-                self.log_info("Ist %s %s: Nachbar %s" % (c[1], c[2], c[3] or "(keiner)"))
-        self.log_success("%d Ist-Änderungen%s (cfm v%s)" % (len(ch), "" if commit else " – Probelauf, nichts gespeichert",
-                                                           ab._s(soll_cfm.get("v"))))
+                self.log_info(T("TNX009", d=c[1], p=c[2], n=c[3] or T("TNX010")))
+        self.log_success(T("TNX011", n=len(ch), p="" if commit else T("TNX012"), v=ab._s(soll_cfm.get("v"))))

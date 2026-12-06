@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte (englisch: eigener Test)
 spec = importlib.util.spec_from_file_location("nbabgleich", os.path.join(HERE, "netbox-compare.py"))
 nb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(nb)
@@ -622,6 +623,20 @@ class MainTest(unittest.TestCase):
         self.assertLess(t.index("Geräte"), t.index("Ports"))
         self.assertIn("1 Abweichungen, 1 Hinweise", t)
         self.assertIn("Keine Abweichungen.", nb.bericht([], "Kopf"))
+
+
+class Englisch(unittest.TestCase):
+    def test_bericht_englisch(self):
+        nb.set_lang("en")
+        try:
+            t = nb.bericht([{"area": "ports", "kind": "deviation", "object": "sw1 ether2", "text": "x"}], "Head")
+            self.assertIn("\nPorts\n", t)
+            self.assertIn("1 deviations, 0 notes", t)
+            self.assertEqual(nb.area_name("ips"), "IP addresses")
+            items = AbgleichTest.run_(None, ist={})
+            self.assertTrue(any("no actual state from the device" in x["text"] for x in items))
+        finally:
+            nb.set_lang("de")
 
 
 class AlteNamen(unittest.TestCase):

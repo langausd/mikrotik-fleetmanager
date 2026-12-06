@@ -51,6 +51,192 @@ _spec.loader.exec_module(ab)
 
 _s = ab._s
 
+# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
+_I18N = {
+    'de': {
+        'TNI001': '{n} {p}: steht im Hostfile, das Gerät hat keinen solchen Port - nicht angelegt',
+        'TNI002': 'Kabel {a}:{ai} - {b}:{bi} ({q}): Port schon belegt ({u}) - nicht angelegt',
+        'TNI003': '{n} {p}: links "{l}" ohne Gegenport (kein LLDP) - Kabel nicht angelegt',
+        'TNI004': '# Entwurf aus cfm (tools/netbox-import.py --type-yaml), Ports von {d}. Vor einem Pull-Request prüfen:',
+        'TNI005': '# Geschwindigkeit je Port (hier aus dem Namen geschätzt), PoE (poe_mode/poe_type), wifi-Interfaces,',
+        'TNI006': '# power-ports aus dem Datenblatt; USB/microSD hat NetBox nicht als Komponente -> nur in comments.',
+        'TNI007': '#     maximum_draw: <W aus dem Datenblatt>',
+        'TNI008': 'Gerätetyp für {m}: mehrere passen ({c}), nehme {t}',
+        'TNI009': 'Gerätetyp {m}{r} (nicht in NetBox{p})',
+        'TNI010': ', {n} Interface-Vorlagen aus {d}',
+        'TNI011': ', ohne Interface-Vorlagen',
+        'TNI012': 'Hersteller MikroTik',
+        'TNI013': 'Geräterolle {r}',
+        'TNI014': 'VLAN-Gruppe {g} gibt es in NetBox nicht',
+        'TNI015': 'cfm: Netze, die auch andere Standorte nutzen',
+        'TNI016': 'Prefix {p} gehört zu einer anderen Site - Prefix und Adressen übersprungen; nutzen mehrere Standorte das Netz: --vrf <name> --vrf-net {p} (DT2.6)',
+        'TNI017': 'Gerät {n}',
+        'TNI018': 'Gerät {n} primary IPv4 {ip}',
+        'TNI019': 'Kabel {a}:{ai} - {b}:{bi}: ein Ende hat schon ein Kabel',
+        'TNI020': 'Kabel {a}:{ai} - {b}:{bi}',
+        'TNI021': 'DNS-Name',
+        'TNI022': 'Rolle',
+        'TNI023': 'NetBox vor 3.7 ohne VPN-Modul: Tunnel nicht angelegt',
+        'TNI024': 'cfm-Standortkopplung (WireGuard)',
+        'TNI025': 'Tunnel {t} an {n} {i}',
+        'TNI026': 'Custom Field {o} gibt es neben {n} - das alte bitte von Hand löschen',
+        'TNI027': 'Site {s} fehlt in NetBox - erst den Start-Import',
+        'TNI028': 'Gerät {n}: Seriennummer in NetBox {nb}, am Gerät {d} (Plan bleibt)',
+        'TNI029': 'Ist {n}: {f}',
+        'TNI030': 'Ist {n} {p}: Nachbar {x}',
+        'TNI031': '(keiner)',
+        'TNI032': ' (davon {n} Werte {w})',
+        'TNI033': 'überschrieben',
+        'TNI034': 'zu überschreiben',
+        'TNI035': 'Start-Import cfm -> NetBox (TODO 55 Baustein 2), mit --live regelmäßig',
+        'TNI036': 'Slug der NetBox-Site (wird angelegt, wenn sie fehlt)',
+        'TNI037': 'URL der NetBox (ohne: nur den Plan bauen)',
+        'TNI038': 'VRF für Netze, die auch andere Standorte nutzen (DT2.6), mit --vrf-net',
+        'TNI039': 'Netz in die VRF legen (mehrfach), z.B. 192.168.88.0/24',
+        'TNI040': 'wirklich anlegen (sonst Probelauf)',
+        'TNI041': 'VERZ',
+        'TNI042': 'für neu angelegte Gerätetypen je einen Entwurf im Format der Device-Type-Library schreiben (auch im Probelauf)',
+        'TNI043': 'DATEI',
+        'TNI044': 'regelmäßig: nur Ist-Felder pflegen, Neues und Abweichungen zeigen',
+        'TNI045': 'mit --live: neue Objekte anlegen, leere Plan-Felder füllen',
+        'TNI046': 'auch abweichende Plan-Werte durch die aus cfm ersetzen (mit --write bzw. --live --adopt-plan)',
+        'TNI047': 'als User cfm-netbox (nur Lesen, global.rsc netbox)',
+        'TNI048': 'SSH-Schlüssel (z.B. für cfm-netbox)',
+        'TNI049': 'known_hosts-Datei für --read-only',
+        'TNI050': 'Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)',
+        'TNI051': '--vrf und --vrf-net nur zusammen',
+        'TNI052': '--state oder --manager angeben',
+        'TNI053': 'Plan aus cfm {v}: {d} Geräte, {i} Interfaces, {c} Kabel, {vl} VLANs, {p} Prefixe, {a} Adressen, {t} Tunnel',
+        'TNI054': '  ! {n}: kein Ist vom Gerät - Modell, Ports und Kabel fehlen, nur MGMT-Adresse',
+        'TNI055': 'API-Token fehlt (--token-file oder NETBOX_TOKEN)',
+        'TNI056': '--adopt-plan nur mit --live (sonst --write)',
+        'TNI057': 'NetBox {a}.{b}, Site {s} - neue Objekte und leere Plan-Felder {x}',
+        'TNI058': '(lege an)',
+        'TNI059': '(nur gezeigt, --adopt-plan legt an)',
+        'TNI060': '{n} angelegt',
+        'TNI061': '{n} neu',
+        'TNI062': '{n} anzulegen',
+        'TNI063': '{n} ergänzt',
+        'TNI064': '{n} zu ergänzen',
+        'TNI065': 'Site {s} fehlt in NetBox - erst der Start-Import (--write) oder --adopt-plan',
+        'TNI066': 'Ist-Felder',
+        'TNI067': '{n} Objekte mit neuem Ist',
+        'TNI068': 'Plan in NetBox <-> cfm {v} (Abweichungen bleiben im Plan stehen)',
+        'TNI069': 'NetBox {a}.{b}, Site {s} - {x}',
+        'TNI070': 'schreibe',
+        'TNI071': 'Probelauf (nichts wird angelegt)',
+        'TNI072': '  Entwurf für die Device-Type-Library: {f}',
+        'TNI073': 'Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-compare.py.',
+        'TNI074': 'FEHLER: NetBox {c} {r}: {b}',
+        'TNI075': 'FEHLER: {e}',
+    },
+    'en': {
+        'TNI001': '{n} {p}: in the hostfile, the device has no such port - not created',
+        'TNI002': 'cable {a}:{ai} - {b}:{bi} ({q}): port already in use ({u}) - not created',
+        'TNI003': '{n} {p}: links "{l}" without a peer port (no LLDP) - cable not created',
+        'TNI004': '# draft from cfm (tools/netbox-import.py --type-yaml), ports of {d}. Check before a pull request:',
+        'TNI005': '# speed per port (estimated from the name here), PoE (poe_mode/poe_type), wifi interfaces,',
+        'TNI006': '# power-ports from the datasheet; NetBox has no component for USB/microSD -> only in comments.',
+        'TNI007': '#     maximum_draw: <W from the datasheet>',
+        'TNI008': 'device type for {m}: several match ({c}), taking {t}',
+        'TNI009': 'device type {m}{r} (not in NetBox{p})',
+        'TNI010': ', {n} interface templates from {d}',
+        'TNI011': ', without interface templates',
+        'TNI012': 'manufacturer MikroTik',
+        'TNI013': 'device role {r}',
+        'TNI014': 'VLAN group {g} does not exist in NetBox',
+        'TNI015': 'cfm: networks that other sites use too',
+        'TNI016': 'prefix {p} belongs to another site - prefix and addresses skipped; if several sites use the network: --vrf <name> --vrf-net {p} (DT2.6)',
+        'TNI017': 'device {n}',
+        'TNI018': 'device {n} primary IPv4 {ip}',
+        'TNI019': 'cable {a}:{ai} - {b}:{bi}: one end already has a cable',
+        'TNI020': 'cable {a}:{ai} - {b}:{bi}',
+        'TNI021': 'DNS name',
+        'TNI022': 'role',
+        'TNI023': 'NetBox before 3.7 without VPN module: tunnels not created',
+        'TNI024': 'cfm site coupling (WireGuard)',
+        'TNI025': 'tunnel {t} on {n} {i}',
+        'TNI026': 'custom field {o} exists next to {n} - please delete the old one by hand',
+        'TNI027': 'site {s} missing in NetBox - run the initial import first',
+        'TNI028': 'device {n}: serial number in NetBox {nb}, on the device {d} (plan stays)',
+        'TNI029': 'live {n}: {f}',
+        'TNI030': 'live {n} {p}: neighbor {x}',
+        'TNI031': '(none)',
+        'TNI032': ' (of these {n} values {w})',
+        'TNI033': 'overwritten',
+        'TNI034': 'to overwrite',
+        'TNI035': 'initial import cfm -> NetBox (TODO 55 part 2), with --live regularly',
+        'TNI036': 'slug of the NetBox site (created if missing)',
+        'TNI037': 'URL of the NetBox (without: only build the plan)',
+        'TNI038': 'VRF for networks that other sites use too (DT2.6), with --vrf-net',
+        'TNI039': 'put a network into the VRF (repeatable), e.g. 192.168.88.0/24',
+        'TNI040': 'really create (otherwise dry run)',
+        'TNI041': 'DIR',
+        'TNI042': 'write a draft in the format of the device type library for each new device type (also in a dry run)',
+        'TNI043': 'FILE',
+        'TNI044': 'regularly: only maintain the live fields, show new objects and deviations',
+        'TNI045': 'with --live: create new objects, fill empty plan fields',
+        'TNI046': 'also replace differing plan values with those from cfm (with --write or --live --adopt-plan)',
+        'TNI047': 'as user cfm-netbox (read only, global.rsc netbox)',
+        'TNI048': 'SSH key (e.g. for cfm-netbox)',
+        'TNI049': 'known_hosts file for --read-only',
+        'TNI050': 'output language (de, en; otherwise CFM_LANG or locale)',
+        'TNI051': '--vrf and --vrf-net only together',
+        'TNI052': 'give --state or --manager',
+        'TNI053': 'plan from cfm {v}: {d} devices, {i} interfaces, {c} cables, {vl} VLANs, {p} prefixes, {a} addresses, {t} tunnels',
+        'TNI054': '  ! {n}: no live state from the device - model, ports and cables missing, only the MGMT address',
+        'TNI055': 'API token missing (--token-file or NETBOX_TOKEN)',
+        'TNI056': '--adopt-plan only with --live (otherwise --write)',
+        'TNI057': 'NetBox {a}.{b}, site {s} - new objects and empty plan fields {x}',
+        'TNI058': '(creating)',
+        'TNI059': '(only shown, --adopt-plan creates them)',
+        'TNI060': '{n} created',
+        'TNI061': '{n} new',
+        'TNI062': '{n} to create',
+        'TNI063': '{n} completed',
+        'TNI064': '{n} to complete',
+        'TNI065': 'site {s} missing in NetBox - first the initial import (--write) or --adopt-plan',
+        'TNI066': 'live fields',
+        'TNI067': '{n} objects with a new live state',
+        'TNI068': 'plan in NetBox <-> cfm {v} (deviations stay in the plan)',
+        'TNI069': 'NetBox {a}.{b}, site {s} - {x}',
+        'TNI070': 'writing',
+        'TNI071': 'dry run (nothing is created)',
+        'TNI072': '  draft for the device type library: {f}',
+        'TNI073': 'create with --write (token with write permission), then tools/netbox-compare.py.',
+        'TNI074': 'ERROR: NetBox {c} {r}: {b}',
+        'TNI075': 'ERROR: {e}',
+    },
+}
+import os as _i18n_os  # noqa: E402
+
+def _i18n_lang(cli=None):
+    """--lang, CFM_LANG, release-lang neben tools/, Locale (de_* -> de, sonst en)"""
+    loc = _i18n_os.environ.get("LC_ALL") or _i18n_os.environ.get("LC_MESSAGES") or _i18n_os.environ.get("LANG") or ""
+    cands = [cli, _i18n_os.environ.get("CFM_LANG")]
+    try:
+        with open(_i18n_os.path.join(_i18n_os.path.dirname(_i18n_os.path.dirname(_i18n_os.path.abspath(__file__))), "release-lang"),
+                  encoding="utf-8") as fh:
+            cands.append(fh.read().strip())
+    except OSError:
+        pass
+    cands.append("de" if loc.startswith("de") else "en")
+    return next((c for c in cands if c in _I18N), "en")
+
+
+LANG = _i18n_lang()
+
+
+def set_lang(lang):
+    """Sprache umstellen (z.B. --lang oder Einstellung des Aufrufers); unbekannte bleiben ohne Wirkung."""
+    global LANG
+    LANG = _i18n_lang(lang)
+
+
+def T(mid, **kw):
+    return _I18N[LANG][mid].format(**kw)
+# --- cfm-i18n Ende ---
+
 CF = [("cfm_role", "cfm-Rollen", "dcim.device"), ("cfm_port_default", "cfm-Portprofil (Standard)", "dcim.device"),
       ("cfm_port", "cfm-Portprofil", "dcim.interface")]
 # Ist-Felder (--live): nur von cfm geschrieben, nie Plan; seit 0.9.1 englisch (DG1.7.2)
@@ -169,7 +355,7 @@ def plan_from_cfm(soll, ist, site):
             iface(p, if_typ(ren.get(p, p)), sp.get(p), spec)
         for p in sorted(set(ports) - set(ifs) - {"*"}):
             if p not in eth and eth:
-                plan["notes"].append("%s %s: steht im Hostfile, das Gerät hat keinen solchen Port - nicht angelegt" % (n, p))
+                plan["notes"].append(T("TNI001", n=n, p=p))
             elif not eth:
                 pe = ports[p]
                 iface(p, if_typ(p), pe, _s(pe.get("spec")) or None)
@@ -196,8 +382,7 @@ def plan_from_cfm(soll, ist, site):
         if key in seen:
             return
         if (a, ai) in used or (b, bi) in used:
-            plan["notes"].append("Kabel %s:%s - %s:%s (%s): Port schon belegt (%s) - nicht angelegt" % (
-                a, ai, b, bi, quelle, used.get((a, ai)) or used.get((b, bi))))
+            plan["notes"].append(T("TNI002", a=a, ai=ai, b=b, bi=bi, q=quelle, u=used.get((a, ai)) or used.get((b, bi))))
             return
         seen.add(key)
         used[(a, ai)] = "%s:%s" % (b, bi)
@@ -221,7 +406,7 @@ def plan_from_cfm(soll, ist, site):
                 if cand:
                     kabel(n, p, l, cand[0][1], "links+LLDP")
                 else:
-                    plan["notes"].append("%s %s: links \"%s\" ohne Gegenport (kein LLDP) - Kabel nicht angelegt" % (n, p, l))
+                    plan["notes"].append(T("TNI003", n=n, p=p, l=l))
     for n in sorted(nbs):
         links = (hosts.get(n) or {}).get("links") or {}
         for p, xs in sorted(nbs[n].items()):
@@ -303,16 +488,16 @@ def _natkey(s):
 def typ_yaml(t):
     """Entwurf einer Datei für die Device-Type-Library (netbox-community/devicetype-library) - von Hand prüfen und
     ergänzen: Port-Geschwindigkeiten (aus dem Namen geschätzt), PoE, wifi, Netzteil, Gewicht, Datenblatt-Link."""
-    L = ["---", "# Entwurf aus cfm (tools/netbox-import.py --type-yaml), Ports von %s. Vor einem Pull-Request prüfen:" % t["dev"],
-         "# Geschwindigkeit je Port (hier aus dem Namen geschätzt), PoE (poe_mode/poe_type), wifi-Interfaces,",
-         "# power-ports aus dem Datenblatt; USB/microSD hat NetBox nicht als Komponente -> nur in comments.",
+    L = ["---", T("TNI004", d=t["dev"]),
+         T("TNI005"),
+         T("TNI006"),
          "manufacturer: MikroTik", "model: %s" % _yq(t["model"]), "slug: %s" % t["slug"]]
     if t["part_number"]:
         L.append("part_number: %s" % _yq(t["part_number"]))
     L += ["u_height: 0", "is_full_depth: false", "airflow: passive", "interfaces:"]
     for name, typ in t["interfaces"]:
         L += ["  - name: %s" % _yq(name), "    type: %s" % typ]
-    L += ["# power-ports:", "#   - name: DC", "#     type: dc-terminal", "#     maximum_draw: <W aus dem Datenblatt>",
+    L += ["# power-ports:", "#   - name: DC", "#     type: dc-terminal", T("TNI007"),
           "comments: '[%s Datasheet](https://mikrotik.com/product/<seite>)'" % (t["part_number"] or t["model"]).replace("'", "")]
     return "\n".join(L) + "\n"
 
@@ -417,16 +602,14 @@ class Importer:
         if cand:
             cand.sort(key=lambda t: (len(t.get("model") or ""), t.get("model") or ""))
             if len(cand) > 1:
-                self.log("!", "Gerätetyp für %s: mehrere passen (%s), nehme %s" % (
-                    model, ", ".join(t["model"] for t in cand), cand[0]["model"]))
+                self.log("!", T("TNI008", m=model, c=", ".join(t["model"] for t in cand), t=cand[0]["model"]))
             return cand[0]
         data = {"manufacturer": mf["id"], "model": model, "slug": slug("mikrotik-" + model)}
         if rb and rb != model:
             data["part_number"] = rb
         ports = list(ports or [])
-        t = self.create("dcim/device-types", data, "Gerätetyp %s%s (nicht in NetBox%s)" % (
-            model, " / " + rb if rb and rb != model else "",
-            ", %d Interface-Vorlagen aus %s" % (len(ports), dev) if ports else ", ohne Interface-Vorlagen"))
+        t = self.create("dcim/device-types", data, T("TNI009", m=model, r=" / " + rb if rb and rb != model else "",
+                                                       p=T("TNI010", n=len(ports), d=dev) if ports else T("TNI011")))
         # Vorlagen aus den Ports des ersten Geräts: Geräte dieses Typs bekommen ihre Interfaces dann von NetBox
         if self.schreiben and t["id"] >= 0:
             for name, typ in ports:
@@ -447,7 +630,7 @@ class Importer:
                                   {"name": self.site, "slug": self.site, "status": "active"}, "Site %s" % self.site)
         sid = site["id"]
         mf = self.get_or_create("dcim/manufacturers", {"slug": "mikrotik"}, {"name": "MikroTik", "slug": "mikrotik"},
-                                "Hersteller MikroTik")
+                                T("TNI012"))
         roles, types = {}, {}
         # rb je Modell von irgendeinem Gerät: Ein Gerät ohne rb (offline, alter Agent) bekommt denselben Typ
         rbm = {}
@@ -458,7 +641,7 @@ class Importer:
             r = d["nbrole"]
             if r not in roles:
                 roles[r] = self.get_or_create("dcim/device-roles", {"slug": slug(r)},
-                                              {"name": r, "slug": slug(r), "color": "607d8b"}, "Geräterolle %s" % r)["id"]
+                                              {"name": r, "slug": slug(r), "color": "607d8b"}, T("TNI013", r=r))["id"]
             m = d["model"] or "RouterOS"
             if m not in types:
                 # physische Ports (ohne LAG, Bridge, VLAN, WireGuard) des Geräts als Vorlage für einen neuen Typ
@@ -471,7 +654,7 @@ class Importer:
         if self.vlan_group:
             g = self.one("ipam/vlan-groups", slug=self.vlan_group)
             if not g:
-                raise RuntimeError("VLAN-Gruppe %s gibt es in NetBox nicht" % self.vlan_group)
+                raise RuntimeError(T("TNI014", g=self.vlan_group))
             gid = g["id"]
         for vid, name in sorted(plan["vlans"].items(), key=lambda x: int(x[0])):
             f = {"vid": int(vid), "group_id": gid} if gid else {"vid": int(vid), "site_id": sid}
@@ -482,7 +665,7 @@ class Importer:
         if self.vrf_netze:
             self.vrf_id = self.get_or_create("ipam/vrfs", {"name": self.vrf},
                                              {"name": self.vrf, "enforce_unique": True,
-                                              "description": "cfm: Netze, die auch andere Standorte nutzen"},
+                                              "description": T("TNI015")},
                                              "VRF %s" % self.vrf)["id"]
         # Prefixe; ein globaler Prefix einer anderen Site = Netz eines anderen Standorts: weder ihn noch seine
         # Adressen anfassen (sonst landeten die Adressen auf dessen Objekten), Hinweis auf --vrf-net
@@ -492,8 +675,7 @@ class Importer:
             os_ = _prefix_site(o) if o else None
             if o and os_ is not None and os_ != sid:
                 self.fremd.append(ipaddress.ip_network(p, strict=False))
-                self.log("!", "Prefix %s gehört zu einer anderen Site - Prefix und Adressen übersprungen; nutzen "
-                         "mehrere Standorte das Netz: --vrf <name> --vrf-net %s (DT2.6)" % (p, p))
+                self.log("!", T("TNI016", p=p))
                 continue
             if o:
                 if vid is not None and vid in vl and not o.get("vlan"):
@@ -520,16 +702,16 @@ class Importer:
             if not o:
                 o = self.create("dcim/devices", {"name": n, "site": sid, rk: roles[d["nbrole"]], "status": "active",
                                                  "device_type": types[d["model"] or "RouterOS"], "serial": d["serial"],
-                                                 "custom_fields": {k: v for k, v in cf.items() if v}}, "Gerät %s" % n)
+                                                 "custom_fields": {k: v for k, v in cf.items() if v}}, T("TNI017", n=n))
             else:
                 ch = {}
                 if d["serial"] and not o.get("serial"):
                     ch["serial"] = d["serial"]
                 ocf = o.get("custom_fields") or {}
-                ncf = {k: v for k, v in cf.items() if v and self.nimm("Gerät %s" % n, k, ocf.get(k), v)}
+                ncf = {k: v for k, v in cf.items() if v and self.nimm(T("TNI017", n=n), k, ocf.get(k), v)}
                 if ncf:
                     ch["custom_fields"] = ncf
-                o = self.fill("dcim/devices", o, ch, "Gerät %s" % n)
+                o = self.fill("dcim/devices", o, ch, T("TNI017", n=n))
             dev[n] = o
         # Interfaces (LAGs zuerst, die Slaves zeigen darauf)
         ifid = {}
@@ -577,11 +759,11 @@ class Importer:
             if ia is None or ib is None:
                 continue
             if ifid.get((a, ai, "cable")) or ifid.get((b, bi, "cable")):
-                self.log("=", "Kabel %s:%s - %s:%s: ein Ende hat schon ein Kabel" % (a, ai, b, bi))
+                self.log("=", T("TNI019", a=a, ai=ai, b=b, bi=bi))
                 continue
             self.create("dcim/cables", {"a_terminations": [{"object_type": "dcim.interface", "object_id": ia}],
                                         "b_terminations": [{"object_type": "dcim.interface", "object_id": ib}],
-                                        "status": "connected"}, "Kabel %s:%s - %s:%s" % (a, ai, b, bi))
+                                        "status": "connected"}, T("TNI020", a=a, ai=ai, b=b, bi=bi))
         # IP-Adressen
         ipid = {}
         for e in plan["ips"]:
@@ -607,9 +789,9 @@ class Importer:
             else:
                 ch = {}
                 wa = "IP %s" % e["addr"]
-                if e["dns"] and self.nimm(wa, "DNS-Name", o.get("dns_name"), e["dns"]):
+                if e["dns"] and self.nimm(wa, T("TNI021"), o.get("dns_name"), e["dns"]):
                     ch["dns_name"] = e["dns"]
-                if e["role"] and self.nimm(wa, "Rolle", ab._v(o.get("role")), e["role"]):
+                if e["role"] and self.nimm(wa, T("TNI022"), ab._v(o.get("role")), e["role"]):
                     ch["role"] = e["role"]
                 if iid is not None:
                     ao = o.get("assigned_object") or {}
@@ -620,17 +802,17 @@ class Importer:
             ipid[h] = (o["id"], e["dev"] if iid is not None else None)
         for n, d in sorted(plan["devices"].items()):
             x = ipid.get(d["ip"] or "")
-            if x and x[1] == n and self.nimm("Gerät %s" % n, "primary IPv4",
+            if x and x[1] == n and self.nimm(T("TNI017", n=n), "primary IPv4",
                                              ab._host((dev[n].get("primary_ip4") or {}).get("address") or "") or None, d["ip"]):
-                self.fill("dcim/devices", dev[n], {"primary_ip4": x[0]}, "Gerät %s primary IPv4 %s" % (n, d["ip"]))
+                self.fill("dcim/devices", dev[n], {"primary_ip4": x[0]}, T("TNI018", n=n, ip=d["ip"]))
         # Tunnel (ab 3.7; WireGuard als Kapselung ab 4.0)
         if plan["tunnels"] and self.ver < (3, 7):
-            self.log("=", "NetBox vor 3.7 ohne VPN-Modul: Tunnel nicht angelegt")
+            self.log("=", T("TNI023"))
             return
         for tn, devs in sorted(plan["tunnels"].items()):
             t = self.get_or_create("vpn/tunnels", {"name": tn}, {
                 "name": tn, "status": (plan.get("tunnel_status") or {}).get(tn, "active"),
-                "encapsulation": "wireguard" if v4 else "ip-ip", "description": "cfm-Standortkopplung (WireGuard)"},
+                "encapsulation": "wireguard" if v4 else "ip-ip", "description": T("TNI024")},
                 "Tunnel %s" % tn)
             have = set()
             if t["id"] > 0:
@@ -642,7 +824,7 @@ class Importer:
                     continue
                 self.create("vpn/tunnel-terminations", {"tunnel": t["id"], "role": "peer",
                                                         "termination_type": "dcim.interface", "termination_id": iid},
-                            "Tunnel %s an %s %s" % (tn, n, tn))
+                            T("TNI025", t=tn, n=n, i=tn))
 
 
 def _seen(x):
@@ -682,7 +864,7 @@ def ist_cf_migrieren(imp):
         if not o:
             continue
         if imp.one("extras/custom-fields", name=neu):
-            imp.log("!", "Custom Field %s gibt es neben %s - das alte bitte von Hand löschen" % (alt, neu))
+            imp.log("!", T("TNI026", o=alt, n=neu))
             continue
         n += 1
         imp.log("~", "Custom Field %s -> %s" % (alt, neu))
@@ -701,7 +883,7 @@ def ist_update(imp, ist):
                            ("object_types" if v4 else "content_types"): [ot]}, "Custom Field %s" % name)
     site = imp.one("dcim/sites", slug=imp.site)
     if not site:
-        imp.log("!", "Site %s fehlt in NetBox - erst den Start-Import" % imp.site)
+        imp.log("!", T("TNI027", s=imp.site))
         return 0
     for n, w in ist_soll(ist).items():
         o = imp.one("dcim/devices", name=n, site_id=site["id"])
@@ -715,10 +897,10 @@ def ist_update(imp, ist):
         if w["serial"] and not o.get("serial"):
             ch["serial"] = w["serial"]
         elif w["serial"] and o.get("serial") != w["serial"]:
-            imp.log("!", "Gerät %s: Seriennummer in NetBox %s, am Gerät %s (Plan bleibt)" % (n, o.get("serial"), w["serial"]))
+            imp.log("!", T("TNI028", n=n, nb=o.get("serial"), d=w["serial"]))
         if ch:
             n_ch += 1
-            imp.log("~", "Ist %s: %s" % (n, ", ".join(sorted(list(cf) + (["serial"] if "serial" in ch else [])))))
+            imp.log("~", T("TNI029", n=n, f=", ".join(sorted(list(cf) + (["serial"] if "serial" in ch else [])))))
             if imp.schreiben:
                 imp.nb.patch("dcim/devices", o["id"], ch)
         for i in imp.nb.get("dcim/interfaces", device_id=o["id"]):
@@ -726,7 +908,7 @@ def ist_update(imp, ist):
             have = (i.get("custom_fields") or {}).get("cfm_live_neighbor") or None
             if want != have:
                 n_ch += 1
-                imp.log("~", "Ist %s %s: Nachbar %s" % (n, i["name"], want or "(keiner)"))
+                imp.log("~", T("TNI030", n=n, p=i["name"], x=want or T("TNI031")))
                 if imp.schreiben:
                     imp.nb.patch("dcim/interfaces", i["id"], {"custom_fields": {"cfm_live_neighbor": want}})
     return n_ch
@@ -735,40 +917,42 @@ def ist_update(imp, ist):
 def ueb(imp, schreibt):
     if not imp.ueber:
         return ""
-    return " (davon %d Werte %s)" % (imp.ueberschrieben, "überschrieben" if schreibt else "zu überschreiben")
+    return T("TNI032", n=imp.ueberschrieben, w=T("TNI033") if schreibt else T("TNI034"))
 
 
 def main(argv=None):
     argv = ab.old_options(argv)
-    ap = argparse.ArgumentParser(description="Start-Import cfm -> NetBox (TODO 55 Baustein 2), mit --live regelmäßig")
-    ap.add_argument("--site", required=True, help="Slug der NetBox-Site (wird angelegt, wenn sie fehlt)")
-    ap.add_argument("--netbox", help="URL der NetBox (ohne: nur den Plan bauen)")
+    set_lang(next((argv[i + 1] for i, x in enumerate(argv[:-1]) if x == "--lang"), None))
+    ab.set_lang(LANG)
+    ap = argparse.ArgumentParser(description=T("TNI035"))
+    ap.add_argument("--site", required=True, help=T("TNI036"))
+    ap.add_argument("--netbox", help=T("TNI037"))
     ap.add_argument("--token-file")
     ap.add_argument("--ca")
     ap.add_argument("--insecure", dest="unsicher", action="store_true")
     ap.add_argument("--vlan-group")
-    ap.add_argument("--vrf", help="VRF für Netze, die auch andere Standorte nutzen (DT2.6), mit --vrf-net")
+    ap.add_argument("--vrf", help=T("TNI038"))
     ap.add_argument("--vrf-net", dest="vrf_netz", action="append", default=[], metavar="CIDR",
-                    help="Netz in die VRF legen (mehrfach), z.B. 192.168.88.0/24")
-    ap.add_argument("--write", dest="schreiben", action="store_true", help="wirklich anlegen (sonst Probelauf)")
-    ap.add_argument("--type-yaml", dest="typ_yaml", metavar="VERZ", help="für neu angelegte Gerätetypen je einen Entwurf im Format der "
-                    "Device-Type-Library schreiben (auch im Probelauf)")
-    ap.add_argument("--save-plan", dest="plan_speichern", metavar="DATEI")
+                    help=T("TNI039"))
+    ap.add_argument("--write", dest="schreiben", action="store_true", help=T("TNI040"))
+    ap.add_argument("--type-yaml", dest="typ_yaml", metavar=T("TNI041"), help=T("TNI042"))
+    ap.add_argument("--save-plan", dest="plan_speichern", metavar=T("TNI043"))
     ap.add_argument("--state")
     ap.add_argument("--manager")
     ap.add_argument("--port", type=int, default=22)
     ap.add_argument("--base", default="cfm")
     ap.add_argument("--ver", type=int)
-    ap.add_argument("--live", dest="ist", action="store_true", help="regelmäßig: nur Ist-Felder pflegen, Neues und Abweichungen zeigen")
-    ap.add_argument("--adopt-plan", dest="plan_uebernehmen", action="store_true", help="mit --live: neue Objekte anlegen, leere Plan-Felder füllen")
+    ap.add_argument("--live", dest="ist", action="store_true", help=T("TNI044"))
+    ap.add_argument("--adopt-plan", dest="plan_uebernehmen", action="store_true", help=T("TNI045"))
     ap.add_argument("--overwrite", dest="ueberschreiben", action="store_true",
-                    help="auch abweichende Plan-Werte durch die aus cfm ersetzen (mit --write bzw. --live --adopt-plan)")
-    ap.add_argument("--read-only", dest="lesend", action="store_true", help="als User cfm-netbox (nur Lesen, global.rsc netbox)")
-    ap.add_argument("--key", help="SSH-Schlüssel (z.B. für cfm-netbox)")
-    ap.add_argument("--known-hosts", help="known_hosts-Datei für --read-only")
+                    help=T("TNI046"))
+    ap.add_argument("--read-only", dest="lesend", action="store_true", help=T("TNI047"))
+    ap.add_argument("--key", help=T("TNI048"))
+    ap.add_argument("--known-hosts", help=T("TNI049"))
+    ap.add_argument("--lang", help=T("TNI050"))
     a = ap.parse_args(argv)
     if bool(a.vrf) != bool(a.vrf_netz):
-        ap.error("--vrf und --vrf-net nur zusammen")
+        ap.error(T("TNI051"))
     tmp = None
     try:
         if a.state:
@@ -781,21 +965,20 @@ def main(argv=None):
                 ab.fetch_state(a.manager, a.port, a.base, a.ver, tmp, a.key)
             d = tmp
         else:
-            ap.error("--state oder --manager angeben")
+            ap.error(T("TNI052"))
         soll, ist = ab.load_state(d)
         plan = plan_from_cfm(soll, ist, a.site)
         if a.plan_speichern:
             with open(a.plan_speichern, "w", encoding="utf-8") as f:
                 json.dump(plan, f, indent=1, ensure_ascii=False, sort_keys=True)
-        print("Plan aus cfm %s: %d Geräte, %d Interfaces, %d Kabel, %d VLANs, %d Prefixe, %d Adressen, %d Tunnel" % (
-            "v%s" % _s(soll.get("v")) if soll.get("v") else "work/", len(plan["devices"]),
-            sum(len(x) for x in plan["interfaces"].values()), len(plan["cables"]), len(plan["vlans"]),
-            len(plan["prefixes"]), len(plan["ips"]), len(plan["tunnels"])))
+        print(T("TNI053", v="v%s" % _s(soll.get("v")) if soll.get("v") else "work/", d=len(plan["devices"]),
+                i=sum(len(x) for x in plan["interfaces"].values()), c=len(plan["cables"]), vl=len(plan["vlans"]),
+                p=len(plan["prefixes"]), a=len(plan["ips"]), t=len(plan["tunnels"])))
         for x in plan["notes"]:
             print("  ! " + x)
         for n in sorted(soll.get("inv") or {}):
             if n not in ist:
-                print("  ! %s: kein Ist vom Gerät - Modell, Ports und Kabel fehlen, nur MGMT-Adresse" % n)
+                print(T("TNI054", n=n))
         if not a.netbox:
             return 0
         tok = os.environ.get("NETBOX_TOKEN", "")
@@ -803,31 +986,31 @@ def main(argv=None):
             with open(a.token_file, encoding="utf-8") as f:
                 tok = f.read().strip()
         if not tok:
-            ap.error("API-Token fehlt (--token-file oder NETBOX_TOKEN)")
+            ap.error(T("TNI055"))
         if a.plan_uebernehmen and not a.ist:
-            ap.error("--adopt-plan nur mit --live (sonst --write)")
+            ap.error(T("TNI056"))
         nbc = ab.NetBox(a.netbox, tok, a.ca, a.unsicher)
         if a.ist:
             # 1. neue Objekte (gezeigt bzw. angelegt), 2. Ist-Felder (schreibt immer), 3. Abweichungen des Plans
             imp = Importer(nbc, a.site, a.plan_uebernehmen, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz, ueber=a.ueberschreiben)
-            print("NetBox %d.%d, Site %s - neue Objekte und leere Plan-Felder %s" % (
-                imp.ver[0], imp.ver[1], a.site, "(lege an)" if a.plan_uebernehmen else "(nur gezeigt, --adopt-plan legt an)"))
+            print(T("TNI057", a=imp.ver[0], b=imp.ver[1], s=a.site,
+                    x=T("TNI058") if a.plan_uebernehmen else T("TNI059")))
             imp.run(plan)
-            print("%d %s, %d %s%s" % (imp.neu, "angelegt" if a.plan_uebernehmen else "neu", imp.ergaenzt,
-                                      "ergänzt" if a.plan_uebernehmen else "zu ergänzen", ueb(imp, a.plan_uebernehmen)))
+            print("%s, %s%s" % (T("TNI060" if a.plan_uebernehmen else "TNI061", n=imp.neu),
+                                  T("TNI063" if a.plan_uebernehmen else "TNI064", n=imp.ergaenzt), ueb(imp, a.plan_uebernehmen)))
             if not imp.one("dcim/sites", slug=a.site):
-                print("Site %s fehlt in NetBox - erst der Start-Import (--write) oder --adopt-plan" % a.site)
+                print(T("TNI065", s=a.site))
                 return 0
             ii = Importer(nbc, a.site, True, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz)
-            print("Ist-Felder")
-            print("%d Objekte mit neuem Ist" % ist_update(ii, ist))
+            print(T("TNI066"))
+            print(T("TNI067", n=ist_update(ii, ist)))
             items = ab.abgleich(ab.plan_from_netbox(nbc, a.site, a.vlan_group), soll, ist)
             src = "v%s" % soll.get("v") if soll.get("v") else "work/"
-            sys.stdout.write("\n" + ab.bericht(items, "Plan in NetBox <-> cfm %s (Abweichungen bleiben im Plan stehen)" % src))
+            sys.stdout.write("\n" + ab.bericht(items, T("TNI068", v=src)))
             return 1 if any(x["kind"] == "deviation" for x in items) else 0
         imp = Importer(nbc, a.site, a.schreiben, a.vlan_group, vrf=a.vrf, vrf_netze=a.vrf_netz, ueber=a.ueberschreiben)
-        print("NetBox %d.%d, Site %s - %s" % (imp.ver[0], imp.ver[1], a.site,
-                                               "schreibe" if a.schreiben else "Probelauf (nichts wird angelegt)"))
+        print(T("TNI069", a=imp.ver[0], b=imp.ver[1], s=a.site,
+                    x=T("TNI070") if a.schreiben else T("TNI071")))
         imp.run(plan)
         if a.typ_yaml and imp.neue_typen:
             os.makedirs(a.typ_yaml, exist_ok=True)
@@ -835,17 +1018,17 @@ def main(argv=None):
                 fn = os.path.join(a.typ_yaml, t["slug"] + ".yaml")
                 with open(fn, "w", encoding="utf-8") as f:
                     f.write(typ_yaml(t))
-                print("  Entwurf für die Device-Type-Library: %s" % fn)
-        print("%d %s, %d %s%s" % (imp.neu, "angelegt" if a.schreiben else "anzulegen", imp.ergaenzt,
-                                  "ergänzt" if a.schreiben else "zu ergänzen", ueb(imp, a.schreiben)))
+                print(T("TNI072", f=fn))
+        print("%s, %s%s" % (T("TNI060" if a.schreiben else "TNI062", n=imp.neu),
+                              T("TNI063" if a.schreiben else "TNI064", n=imp.ergaenzt), ueb(imp, a.schreiben)))
         if not a.schreiben and (imp.neu or imp.ergaenzt):
-            print("Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-compare.py.")
+            print(T("TNI073"))
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")[:600]
-        print("FEHLER: NetBox %s %s: %s" % (e.code, e.reason, body), file=sys.stderr)
+        print(T("TNI074", c=e.code, r=e.reason, b=body), file=sys.stderr)
         return 2
     except (RuntimeError, OSError, ValueError) as e:
-        print("FEHLER: %s" % e, file=sys.stderr)
+        print(T("TNI075", e=e), file=sys.stderr)
         return 2
     finally:
         if tmp:

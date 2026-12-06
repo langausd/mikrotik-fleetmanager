@@ -15,5 +15,5 @@ _spec.loader.exec_module(_mod)
 globals().update({k: v for k, v in vars(_mod).items() if not k.startswith("__")})
 
 if __name__ == "__main__":
-    print("Warnung: netbox-uebernahme.py heißt jetzt netbox-adopt.py (der alte Name geht bis cfm 1.0.0)", file=sys.stderr)
+    (_mod.renamed if hasattr(_mod, "renamed") else _mod.ab.renamed)("netbox-uebernahme.py", "netbox-adopt.py")
     sys.exit(_mod.main())

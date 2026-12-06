@@ -9,6 +9,7 @@ import os
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte (englisch: eigener Test)
 
 
 def _load(name, fn):

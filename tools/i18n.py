@@ -23,10 +23,16 @@ Aufruf:
     i18n.py expand --lang de DATEI   eine Datei ersetzt auf stdout
     i18n.py text --lang de ID k=v    Klartext einer ID (Tests, Skripte); mit --re/--ere als grep-Muster
     i18n.py check                    Tabellen und alle Marker im Repo prüfen (Exit 1 bei Fehlern)
+    i18n.py embed [DATEI ...]        Textblock in Werkzeugen erneuern, die als einzelne Datei laufen (ohne DATEI: alle)
     i18n.py catalog [--check]        Meldungskatalog docs/<sprache>/messages.md je Sprache schreiben (prüfen)
     i18n.py langs                    vorhandene Sprachen
 
 Die ID <Bereich>000 (z.B. APL000) ist der Name des Bereichs im Katalog.
+
+Werkzeuge, die als einzelne Datei installiert werden (NetBox, PVE, Home Assistant, Zertifikatsserver), können die
+Tabellen nicht lesen. Sie tragen zwischen EMBED_START und EMBED_END einen erzeugten Block: die Texte ihrer IDs in allen
+Sprachen, die Sprachwahl (CFM_LANG, release-lang, Locale) und T(ID, name=wert). `embed` schreibt ihn, `check` meldet
+einen veralteten Block.
 """
 import os
 import re
@@ -478,6 +484,86 @@ def write_catalogs(check_only=False, root=ROOT):
 
 
 # ---------------------------------------------------------------- Prüfung
+EMBED_START = "# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---"
+EMBED_END = "# --- cfm-i18n Ende ---"
+EMBED_ID_RE = re.compile(r"[\"']([A-Z]{3}[0-9]{3})[\"']")
+
+EMBED_CODE = '''
+import os as _i18n_os  # noqa: E402
+
+def _i18n_lang(cli=None):
+    """--lang, CFM_LANG, release-lang neben tools/, Locale (de_* -> de, sonst en)"""
+    loc = _i18n_os.environ.get("LC_ALL") or _i18n_os.environ.get("LC_MESSAGES") or _i18n_os.environ.get("LANG") or ""
+    cands = [cli, _i18n_os.environ.get("CFM_LANG")]
+    try:
+        with open(_i18n_os.path.join(_i18n_os.path.dirname(_i18n_os.path.dirname(_i18n_os.path.abspath(__file__))), "release-lang"),
+                  encoding="utf-8") as fh:
+            cands.append(fh.read().strip())
+    except OSError:
+        pass
+    cands.append("de" if loc.startswith("de") else "en")
+    return next((c for c in cands if c in _I18N), "en")
+
+
+LANG = _i18n_lang()
+
+
+def set_lang(lang):
+    """Sprache umstellen (z.B. --lang oder Einstellung des Aufrufers); unbekannte bleiben ohne Wirkung."""
+    global LANG
+    LANG = _i18n_lang(lang)
+
+
+def T(mid, **kw):
+    return _I18N[LANG][mid].format(**kw)
+'''
+
+
+def _fmt_text(mid, ent):
+    """Tabellentext -> str.format-Vorlage (Klammern verdoppelt, Platzhalter {name}, Log-ID davor)."""
+    t = ent["text"]
+    if ent["log"]:
+        t = ("cfm-" + mid + t) if t.startswith(":") else ("cfm-" + mid + " " + t)
+    return "".join(v.replace("{", "{{").replace("}", "}}") if k == "lit" else "{" + v + "}" for k, v in parse_text(t))
+
+
+def _strip_embed(src):
+    a = src.find(EMBED_START)
+    b = src.find(EMBED_END, a + 1) if a >= 0 else -1
+    if a < 0 or b < 0:
+        return None, None
+    return src[:a], src[b + len(EMBED_END):]
+
+
+def embed(src, table_dir=TABLE_DIR):
+    """Quelltext mit EMBED_START/EMBED_END -> Quelltext mit aktuellem Block (IDs: alle "ABC123" außerhalb des Blocks)."""
+    head, tail = _strip_embed(src)
+    if head is None:
+        raise I18nError(f"kein Block {EMBED_START!r} … {EMBED_END!r}")
+    ids = sorted(set(EMBED_ID_RE.findall(head + tail)))
+    out = [EMBED_START, "_I18N = {"]
+    for lg in langs(table_dir):
+        tab = table(lg, table_dir)
+        miss = [m for m in ids if m not in tab]
+        if miss:
+            raise I18nError(f"ID {' '.join(miss)} fehlt in {lg}.tsv")
+        out.append(f"    {lg!r}: {{")
+        out.extend(f"        {m!r}: {_fmt_text(m, tab[m])!r}," for m in ids)
+        out.append("    },")
+    out.append("}")
+    return head + "\n".join(out) + EMBED_CODE + EMBED_END + tail
+
+
+def embed_files(root=ROOT):
+    for base, _, files in os.walk(os.path.join(root, "tools")):
+        for f in sorted(files):
+            if f.endswith(".py") and f != "i18n.py":
+                p = os.path.join(base, f)
+                with open(p, encoding="utf-8") as fh:
+                    if EMBED_START in fh.read():
+                        yield p
+
+
 def iter_sources(root=ROOT):
     for d in SRC_DIRS:
         for base, _, files in os.walk(os.path.join(root, d)):
@@ -567,6 +653,16 @@ def check(root=ROOT, table_dir=TABLE_DIR):
                 pat = r"[\"']([A-Z]{3}[0-9]{3})[\"']" if f.endswith(".py") else r"\b([A-Z]{3}[0-9]{3})\b"
                 with open(os.path.join(base, f), encoding="utf-8") as fh:
                     src = fh.read()
+                head, tail = _strip_embed(src)
+                if head is not None:
+                    rel = os.path.relpath(os.path.join(base, f), root)
+                    try:
+                        if embed(src, table_dir) != src:
+                            errs.append(f"{rel}: Textblock veraltet (tools/i18n.py embed {rel})")
+                    except I18nError as ex:
+                        errs.append(f"{rel}: {ex}")
+                    # Block nicht als Nutzung zählen, Zeilennummern danach bleiben
+                    src = head + "\n" * src[len(head):len(src) - len(tail)].count("\n") + tail
                 for m in re.finditer(pat, src):
                     used.setdefault(m.group(1), []).append(f)
                     if m.group(1) not in ref and m.group(1)[:3] in areas:
@@ -638,6 +734,17 @@ def main(argv):
                 print("Katalog aktuell")
             else:
                 print("geschrieben: " + (", ".join(stale) or "nichts geändert"))
+            return 0
+        if cmd == "embed":
+            files = argv[2:] or list(embed_files())
+            for p in files:
+                with open(p, encoding="utf-8") as fh:
+                    src = fh.read()
+                new = embed(src)
+                if new != src:
+                    with open(p, "w", encoding="utf-8") as fh:
+                        fh.write(new)
+                    print(f"erneuert: {os.path.relpath(p)}")
             return 0
         if cmd == "check":
             errs, warns = check()

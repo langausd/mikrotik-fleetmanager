@@ -1274,6 +1274,238 @@ TLS028	-	Zustand
 TLS029	-	CSR am Manager / Fehler
 TLS030	-	TLS {name}: unverändert
 TLS031	-	geändert: 
+TNA000	-	Werkzeug netbox-adopt.py
+TNA001	-	{w}: kein ':global cfmHost {{' über mehrere Zeilen - {k} von Hand
+TNA002	-	{w}: {k} nicht lesbar - von Hand
+TNA003	-	{w}: Ende von {k} nicht gefunden - von Hand
+TNA004	-	{w}: Zeile in {k} nicht lesbar ({l}) - von Hand
+TNA005	-	{w}: kein ':global cfmHost {{' - {k} von Hand
+TNA006	-	{w}: kein ':global cfmHost {{' über mehrere Zeilen - bonds von Hand
+TNA007	-	{w}: bonds nicht sicher lesbar (Kommentar im Block?) - von Hand: {b}
+TNA008	-	{w}: bonds nicht lesbar - von Hand
+TNA009	-	leases.rsc: {n} (VLAN {v}) steht als :set-Zeile - von Hand ändern auf {m} .{i}
+TNA010	-	leases.rsc: keine Zeile ':global cfmLeases' - {n} von Hand
+TNA011	-	leases.rsc: Ende des Blocks {v} nicht gefunden - {n} von Hand
+TNA012	-	leases.rsc: Ende von cfmLeases nicht gefunden - {n} von Hand
+TNA013	-	Site {s} gibt es in NetBox nicht
+TNA014	-	NetBox {a}: DNS-Name {d} ist kein gültiger Lease-Name
+TNA015	-	NetBox {a} ({d}): keine MAC am Interface - keine Lease
+TNA016	-	mlag.rsc nicht lesbar - MLAG-Bonds von Hand
+TNA017	-	NetBox-Gerät {d}: kein Hostfile im Overlay (neues Gerät: $cfmEnroll, Hostfile anlegen)
+TNA018	-	{d} {i}: Slave einer LAG in NetBox, im Hostfile unter ports ({c}) - gilt nicht, von Hand entfernen
+TNA019	-	{d} {l}: LAG ohne Mitglieder in NetBox - nicht übernommen
+TNA020	-	{d} {l}: LAG ohne cfm_port in NetBox - Profil unter ports von Hand
+TNA021	-	{d}: Bond {l} nur in cfm (in NetBox keine LAG) - bleibt
+TNA022	-	{d} {i}: in NetBox ohne cfm_port, im Hostfile {c} (bleibt)
+TNA023	-	leases.rsc fehlt im Overlay
+TNA024	-	Lease {n}: in cfm VLAN {a}, in NetBox VLAN {b} - von Hand umziehen
+TNA025	-	Lease {n} (VLAN {v}) nur in cfm - bleibt
+TNA026	-	mlag.rsc {p}: Knoten {n} nicht beide in NetBox - nicht abgeglichen
+TNA027	-	mlag.rsc {p}: peer {c}, in NetBox LAG peer-{p} an {d}: {m} - von Hand
+TNA028	-	mlag.rsc {p}: LAG {l} ohne Mitglieder an einem Knoten - nicht übernommen
+TNA029	-	mlag.rsc {p}: LAG {l} mit verschiedenem cfm_port ({na} {sa}, {nb} {sb}) - {sa} genommen
+TNA030	-	mlag.rsc {p}: LAG {l} ohne cfm_port in NetBox - Profil von Hand
+TNA031	-	# {l}: id {i} neu vergeben - prüfen (je Paar eindeutig)
+TNA032	-	mlag.rsc {p}: Bond {l} nur in cfm (in NetBox keine LAG an beiden Knoten) - bleibt
+TNA033	-	# Vorschlag aus NetBox (netbox-adopt.py), MLAG-Bonds (DP2.2):
+TNA034	-	wireguard.rsc nicht lesbar - Tunnel von Hand
+TNA035	-	NetBox-Tunnel {t}: kein Name für eine Standortkopplung (wg-site-<standort>, klein) - nicht übernommen
+TNA036	-	Standortkopplung {s} nur in cfm (kein Tunnel wg-site-{s} in NetBox) - bleibt
+TNA037	-	# Vorschlag aus NetBox (netbox-adopt.py) - Standortkopplung (DR4.3): pubkey (wgsitepub der Gegenstelle) und nets ergänzen, dann einkommentieren:
+TNA038	-	wireguard.rsc: Vorschlag aus NetBox steht schon drin
+TNA039	-	# Vorschlag aus NetBox (netbox-adopt.py) - zone, dhcp usw. ergänzen und in cfmVlans aufnehmen:
+TNA040	-	vlans.rsc: Vorschlag aus NetBox steht schon drin ({v})
+TNA041	-	Plan aus NetBox als Vorschlag für die Site-Daten (TODO 55, DT2.5)
+TNA042	-	Site-Overlay (Verzeichnis mit hosts/, leases.rsc, vlans.rsc)
+TNA043	-	NetBox-Plan aus Datei (netbox-compare.py --save-plan; ohne Leases)
+TNA044	-	DATEI
+TNA045	-	Dateien im Overlay ändern
+TNA046	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TNA047	-	Overlay {o} gibt es nicht
+TNA048	-	--netbox und --site (oder --plan) angeben
+TNA049	-	API-Token fehlt (--token-file oder NETBOX_TOKEN)
+TNA050	-	FEHLER: NetBox {c} {r}
+TNA051	-	FEHLER: {e}
+TNA052	-	Hinweis: {h}
+TNA053	-	{n} Dateien im Overlay geändert - prüfen (git diff), dann upload-seed.sh --site und Release
+TNA054	-	{n} Dateien mit Vorschlag{d} - mit --write ins Overlay übernehmen
+TNA055	-	 (auch in {f})
+TNA056	-	Keine Änderung: Das Overlay entspricht dem Plan in NetBox.
+TNC000	-	Werkzeug netbox-compare.py
+TNC001	-	Geräte
+TNC002	-	Ports
+TNC003	-	Kabel
+TNC004	-	VLANs
+TNC005	-	Prefixe
+TNC006	-	IP-Adressen
+TNC007	-	Tunnel
+TNC008	-	{d}/netbox.json fehlt oder ist kein JSON - $cfmNetbox auf dem Manager gelaufen?
+TNC009	-	$cfmNetbox auf {dest}: {e}
+TNC010	-	keine Ausgabe (global.rsc netbox gesetzt, Release angewendet?)
+TNC011	-	cfm-netbox-run: state/netbox.json fehlt in der Ausgabe
+TNC012	-	SSH zu {dest}: {e}
+TNC013	-	Site {s} gibt es in NetBox nicht
+TNC014	-	keine VLANs
+TNC015	-	in NetBox ohne cfm_role, nicht im cfm-Inventar (Gerät außerhalb von cfm)
+TNC016	-	in NetBox, nicht im cfm-Inventar
+TNC017	-	im cfm-Inventar, nicht in NetBox (Site {s})
+TNC018	-	Seriennummer NetBox {nb}, Gerät {d}
+TNC019	-	Seriennummer fehlt in NetBox (Gerät: {d})
+TNC020	-	Modell NetBox {nb}, Gerät meldet {d}
+TNC021	-	Rolle NetBox (cfm_role) {nb}, Inventar {i}
+TNC022	-	cfm_role fehlt in NetBox (Inventar: {i})
+TNC023	-	MGMT-IP NetBox {nb} (primary IPv4), Inventar {i}
+TNC024	-	kein Ist vom Gerät (state/{d} fehlt - nicht aufgenommen oder nicht erreichbar)
+TNC025	-	in NetBox, das Gerät hat keinen solchen Port
+TNC026	-	am Gerät, fehlt in NetBox
+TNC027	-	Bond in cfm, fehlt in NetBox (Interface Typ LAG)
+TNC028	-	Slave von {b} in cfm, in NetBox LAG {l}
+TNC029	-	steht im Hostfile ({s}), fehlt in NetBox und am Gerät
+TNC030	-	Profil NetBox {nb}, cfm {c}
+TNC031	-	Profil NetBox {nb}, cfm ohne Profil (nicht in ports/portDefault)
+TNC032	-	cfm {c}, in NetBox kein cfm_port (und kein cfm_port_default)
+TNC033	-	Profil {c} in cfm nicht auflösbar: {e}
+TNC034	-	802.1Q-Modus {m} in NetBox, Profil {c} ist nicht in der Bridge
+TNC035	-	802.1Q in NetBox {nb}, Profil {c} ergibt {r}
+TNC036	-	aktiv
+TNC037	-	abgeschaltet
+TNC038	-	schaltet ab
+TNC039	-	ist aktiv
+TNC040	-	NetBox {nb}, Profil {c} {r}
+TNC041	-	am Gerät von BPDU-Guard gesperrt (inaktiv) - Switch oder VM-Bridge dahinter? Profil vport:<vid> oder trunk statt {c}, dann Port aus und an
+TNC042	-	Soll {c} ({r}), am Gerät nicht in der Bridge - Release noch nicht angewendet?
+TNC043	-	Soll {c} ({r}), Gerät {d} - Release noch nicht angewendet?
+TNC044	-	802.1Q-Modus in NetBox nicht gepflegt: {p}
+TNC045	-	nichts
+TNC046	-	NetBox {nb}, Hostfile links: hier hängt nichts
+TNC047	-	NetBox {nb}, Hostfile links {l}
+TNC048	-	NetBox {nb}, im Hostfile fehlt links (Vorschlag: "{p}"="{nb}")
+TNC049	-	LLDP/MNDP sieht {s}, in NetBox kein Kabel
+TNC050	-	{t} (Gerät außerhalb von cfm)
+TNC051	-	NetBox {nb}, LLDP/MNDP sieht {s}
+TNC052	-	NetBox {nb}, kein Nachbar gemeldet (Link aus oder keine Nachbarsuche)
+TNC053	-	in cfm ({c}), fehlt in NetBox
+TNC054	-	in NetBox ({nb}), nicht in vlans.rsc
+TNC055	-	Name NetBox {nb}, cfm {c}
+TNC056	-	nur in NetBox
+TNC057	-	VLAN NetBox {nb}, cfm {c}
+TNC058	-	 (auf {a})
+TNC059	-	in cfm ({c}){a}, fehlt in NetBox
+TNC060	-	auf {a}, fehlt in NetBox
+TNC061	-	in NetBox auf {d} {i}, nicht auf dem Gerät
+TNC062	-	nur in NetBox{x}
+TNC063	-	NetBox auf {nb}, Gerät: {d}
+TNC064	-	NetBox Interface {d} {i}, Gerät {r}
+TNC065	-	nicht zugewiesen
+TNC066	-	MGMT von {d}, in NetBox {nb}
+TNC067	-	leer
+TNC068	-	{w}: DNS-Name in NetBox {nb}, cfm {c}
+TNC069	-	auf mehreren Geräten ({d}) - in NetBox Rolle VIP/VRRP setzen
+TNC070	-	NetBox ohne VPN-Modul (vor 3.7): Standortkopplung nicht abgeglichen
+TNC071	-	Standortkopplung wg-site-{s} in cfm, kein Tunnel in NetBox
+TNC072	-	nur in NetBox (an {d})
+TNC073	-	{a} Abweichungen, {h} Hinweise
+TNC074	-	Keine Abweichungen.
+TNC075	-	NetBox-Abgleich: Site {s} <-> cfm {v}
+TNC076	-	Warnung: {o} heißt jetzt {n} (die alte Schreibweise geht bis cfm 1.0.0)
+TNC077	-	Warnung: {o} heißt jetzt {n} (der alte Name geht bis cfm 1.0.0)
+TNC078	-	NetBox-Planung mit cfm abgleichen (TODO 55)
+TNC079	-	URL der NetBox
+TNC080	-	Slug der NetBox-Site
+TNC081	-	CA-Zertifikat (PEM) für eine NetBox mit eigenem Zertifikat
+TNC082	-	Zertifikat der NetBox nicht prüfen
+TNC083	-	NetBox-Plan aus Datei statt per API
+TNC084	-	DATEI
+TNC085	-	lokale Kopie von state/ (statt --manager)
+TNC086	-	user@host des Primary-Managers
+TNC087	-	als User cfm-netbox (nur Lesen, global.rsc netbox)
+TNC088	-	SSH-Schlüssel (z.B. für cfm-netbox)
+TNC089	-	known_hosts-Datei für --read-only (neue Hosts werden aufgenommen)
+TNC090	-	--netbox und --site (oder --plan) angeben
+TNC091	-	API-Token fehlt (--token-file oder NETBOX_TOKEN)
+TNC092	-	Plan gespeichert: {f} ({n})
+TNC093	-	--ver geht nicht mit --read-only (cfm-netbox-run wertet das letzte Release aus)
+TNC094	-	--state oder --manager angeben
+TNC095	-	FEHLER: {e}
+TNC096	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TNC097	-	keiner
+TNC098	-	keins
+TNI000	-	Werkzeug netbox-import.py
+TNI001	-	{n} {p}: steht im Hostfile, das Gerät hat keinen solchen Port - nicht angelegt
+TNI002	-	Kabel {a}:{ai} - {b}:{bi} ({q}): Port schon belegt ({u}) - nicht angelegt
+TNI003	-	{n} {p}: links "{l}" ohne Gegenport (kein LLDP) - Kabel nicht angelegt
+TNI004	-	# Entwurf aus cfm (tools/netbox-import.py --type-yaml), Ports von {d}. Vor einem Pull-Request prüfen:
+TNI005	-	# Geschwindigkeit je Port (hier aus dem Namen geschätzt), PoE (poe_mode/poe_type), wifi-Interfaces,
+TNI006	-	# power-ports aus dem Datenblatt; USB/microSD hat NetBox nicht als Komponente -> nur in comments.
+TNI007	-	#     maximum_draw: <W aus dem Datenblatt>
+TNI008	-	Gerätetyp für {m}: mehrere passen ({c}), nehme {t}
+TNI009	-	Gerätetyp {m}{r} (nicht in NetBox{p})
+TNI010	-	, {n} Interface-Vorlagen aus {d}
+TNI011	-	, ohne Interface-Vorlagen
+TNI012	-	Hersteller MikroTik
+TNI013	-	Geräterolle {r}
+TNI014	-	VLAN-Gruppe {g} gibt es in NetBox nicht
+TNI015	-	cfm: Netze, die auch andere Standorte nutzen
+TNI016	-	Prefix {p} gehört zu einer anderen Site - Prefix und Adressen übersprungen; nutzen mehrere Standorte das Netz: --vrf <name> --vrf-net {p} (DT2.6)
+TNI017	-	Gerät {n}
+TNI018	-	Gerät {n} primary IPv4 {ip}
+TNI019	-	Kabel {a}:{ai} - {b}:{bi}: ein Ende hat schon ein Kabel
+TNI020	-	Kabel {a}:{ai} - {b}:{bi}
+TNI021	-	DNS-Name
+TNI022	-	Rolle
+TNI023	-	NetBox vor 3.7 ohne VPN-Modul: Tunnel nicht angelegt
+TNI024	-	cfm-Standortkopplung (WireGuard)
+TNI025	-	Tunnel {t} an {n} {i}
+TNI026	-	Custom Field {o} gibt es neben {n} - das alte bitte von Hand löschen
+TNI027	-	Site {s} fehlt in NetBox - erst den Start-Import
+TNI028	-	Gerät {n}: Seriennummer in NetBox {nb}, am Gerät {d} (Plan bleibt)
+TNI029	-	Ist {n}: {f}
+TNI030	-	Ist {n} {p}: Nachbar {x}
+TNI031	-	(keiner)
+TNI032	-	 (davon {n} Werte {w})
+TNI033	-	überschrieben
+TNI034	-	zu überschreiben
+TNI035	-	Start-Import cfm -> NetBox (TODO 55 Baustein 2), mit --live regelmäßig
+TNI036	-	Slug der NetBox-Site (wird angelegt, wenn sie fehlt)
+TNI037	-	URL der NetBox (ohne: nur den Plan bauen)
+TNI038	-	VRF für Netze, die auch andere Standorte nutzen (DT2.6), mit --vrf-net
+TNI039	-	Netz in die VRF legen (mehrfach), z.B. 192.168.88.0/24
+TNI040	-	wirklich anlegen (sonst Probelauf)
+TNI041	-	VERZ
+TNI042	-	für neu angelegte Gerätetypen je einen Entwurf im Format der Device-Type-Library schreiben (auch im Probelauf)
+TNI043	-	DATEI
+TNI044	-	regelmäßig: nur Ist-Felder pflegen, Neues und Abweichungen zeigen
+TNI045	-	mit --live: neue Objekte anlegen, leere Plan-Felder füllen
+TNI046	-	auch abweichende Plan-Werte durch die aus cfm ersetzen (mit --write bzw. --live --adopt-plan)
+TNI047	-	als User cfm-netbox (nur Lesen, global.rsc netbox)
+TNI048	-	SSH-Schlüssel (z.B. für cfm-netbox)
+TNI049	-	known_hosts-Datei für --read-only
+TNI050	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TNI051	-	--vrf und --vrf-net nur zusammen
+TNI052	-	--state oder --manager angeben
+TNI053	-	Plan aus cfm {v}: {d} Geräte, {i} Interfaces, {c} Kabel, {vl} VLANs, {p} Prefixe, {a} Adressen, {t} Tunnel
+TNI054	-	  ! {n}: kein Ist vom Gerät - Modell, Ports und Kabel fehlen, nur MGMT-Adresse
+TNI055	-	API-Token fehlt (--token-file oder NETBOX_TOKEN)
+TNI056	-	--adopt-plan nur mit --live (sonst --write)
+TNI057	-	NetBox {a}.{b}, Site {s} - neue Objekte und leere Plan-Felder {x}
+TNI058	-	(lege an)
+TNI059	-	(nur gezeigt, --adopt-plan legt an)
+TNI060	-	{n} angelegt
+TNI061	-	{n} neu
+TNI062	-	{n} anzulegen
+TNI063	-	{n} ergänzt
+TNI064	-	{n} zu ergänzen
+TNI065	-	Site {s} fehlt in NetBox - erst der Start-Import (--write) oder --adopt-plan
+TNI066	-	Ist-Felder
+TNI067	-	{n} Objekte mit neuem Ist
+TNI068	-	Plan in NetBox <-> cfm {v} (Abweichungen bleiben im Plan stehen)
+TNI069	-	NetBox {a}.{b}, Site {s} - {x}
+TNI070	-	schreibe
+TNI071	-	Probelauf (nichts wird angelegt)
+TNI072	-	  Entwurf für die Device-Type-Library: {f}
+TNI073	-	Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-compare.py.
+TNI074	-	FEHLER: NetBox {c} {r}: {b}
+TNI075	-	FEHLER: {e}
 TNS000	-	Werkzeug new-site.py
 TNS001	-	new-site: {w} nicht gefunden (Beispieldaten geändert?)
 TNS002	-	Lokale Site aus den Beispieldaten anlegen (Overlay für upload-seed.sh).
@@ -1292,6 +1524,20 @@ TNS014	-	# Kopf ausgefüllt von tools/new-site.py für {s} am {d}
 TNS015	-	leer – ohne Eintrag erreichst du die Geräte nur aus dem MGMT-VLAN
 TNS016	-	new-site: ACHTUNG, {r} wird von Git nicht ignoriert – Namen site/ oder site-*/ verwenden
 TNS017	-	new-site: {r} angelegt ({n} Geräte im Inventar). Weiter mit {r2}/STAND.md
+TNX000	-	NetBox Custom Script cfm_abgleich.py
+TNX001	-	Planung der Site mit cfm (Soll) und den Geräten (Ist) vergleichen – ändert nichts
+TNX002	-	Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)
+TNX003	-	auch Infos zeigen (z.B. Adressen, die nur in NetBox stehen)
+TNX004	-	Site {s} fehlt in {f} (sites)
+TNX005	-	Soll/Ist vom Manager {m}: {e}
+TNX006	-	Keine Abweichung ({n} Geräte, cfm v{v})
+TNX007	-	Ist-Felder (RouterOS, zuletzt gemeldet, Nachbarn, leere Seriennummer) aus cfm nachziehen – als Job planbar
+TNX008	-	Ist {d}: {f}
+TNX009	-	Ist {d} {p}: Nachbar {n}
+TNX010	-	(keiner)
+TNX011	-	{n} Ist-Änderungen{p} (cfm v{v})
+TNX012	-	 – Probelauf, nichts gespeichert
+TNX013	-	Gerät {d}: Seriennummer in NetBox {nb}, am Gerät {g} (Plan bleibt)
 TOL000	-	Werkzeuge, gemeinsame Texte
 TOL001	-	Ziel user@host fehlt
 TOL002	-	unbekannt: {a}

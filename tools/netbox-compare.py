@@ -40,6 +40,238 @@ import tempfile
 import urllib.parse
 import urllib.request
 
+# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
+_I18N = {
+    'de': {
+        'TNC001': 'Geräte',
+        'TNC002': 'Ports',
+        'TNC003': 'Kabel',
+        'TNC004': 'VLANs',
+        'TNC005': 'Prefixe',
+        'TNC006': 'IP-Adressen',
+        'TNC007': 'Tunnel',
+        'TNC008': '{d}/netbox.json fehlt oder ist kein JSON - $cfmNetbox auf dem Manager gelaufen?',
+        'TNC009': '$cfmNetbox auf {dest}: {e}',
+        'TNC010': 'keine Ausgabe (global.rsc netbox gesetzt, Release angewendet?)',
+        'TNC011': 'cfm-netbox-run: state/netbox.json fehlt in der Ausgabe',
+        'TNC012': 'SSH zu {dest}: {e}',
+        'TNC013': 'Site {s} gibt es in NetBox nicht',
+        'TNC014': 'keine VLANs',
+        'TNC015': 'in NetBox ohne cfm_role, nicht im cfm-Inventar (Gerät außerhalb von cfm)',
+        'TNC016': 'in NetBox, nicht im cfm-Inventar',
+        'TNC017': 'im cfm-Inventar, nicht in NetBox (Site {s})',
+        'TNC018': 'Seriennummer NetBox {nb}, Gerät {d}',
+        'TNC019': 'Seriennummer fehlt in NetBox (Gerät: {d})',
+        'TNC020': 'Modell NetBox {nb}, Gerät meldet {d}',
+        'TNC021': 'Rolle NetBox (cfm_role) {nb}, Inventar {i}',
+        'TNC022': 'cfm_role fehlt in NetBox (Inventar: {i})',
+        'TNC023': 'MGMT-IP NetBox {nb} (primary IPv4), Inventar {i}',
+        'TNC024': 'kein Ist vom Gerät (state/{d} fehlt - nicht aufgenommen oder nicht erreichbar)',
+        'TNC025': 'in NetBox, das Gerät hat keinen solchen Port',
+        'TNC026': 'am Gerät, fehlt in NetBox',
+        'TNC027': 'Bond in cfm, fehlt in NetBox (Interface Typ LAG)',
+        'TNC028': 'Slave von {b} in cfm, in NetBox LAG {l}',
+        'TNC029': 'steht im Hostfile ({s}), fehlt in NetBox und am Gerät',
+        'TNC030': 'Profil NetBox {nb}, cfm {c}',
+        'TNC031': 'Profil NetBox {nb}, cfm ohne Profil (nicht in ports/portDefault)',
+        'TNC032': 'cfm {c}, in NetBox kein cfm_port (und kein cfm_port_default)',
+        'TNC033': 'Profil {c} in cfm nicht auflösbar: {e}',
+        'TNC034': '802.1Q-Modus {m} in NetBox, Profil {c} ist nicht in der Bridge',
+        'TNC035': '802.1Q in NetBox {nb}, Profil {c} ergibt {r}',
+        'TNC036': 'aktiv',
+        'TNC037': 'abgeschaltet',
+        'TNC038': 'schaltet ab',
+        'TNC039': 'ist aktiv',
+        'TNC040': 'NetBox {nb}, Profil {c} {r}',
+        'TNC041': 'am Gerät von BPDU-Guard gesperrt (inaktiv) - Switch oder VM-Bridge dahinter? Profil vport:<vid> oder trunk statt {c}, dann Port aus und an',
+        'TNC042': 'Soll {c} ({r}), am Gerät nicht in der Bridge - Release noch nicht angewendet?',
+        'TNC043': 'Soll {c} ({r}), Gerät {d} - Release noch nicht angewendet?',
+        'TNC044': '802.1Q-Modus in NetBox nicht gepflegt: {p}',
+        'TNC045': 'nichts',
+        'TNC046': 'NetBox {nb}, Hostfile links: hier hängt nichts',
+        'TNC047': 'NetBox {nb}, Hostfile links {l}',
+        'TNC048': 'NetBox {nb}, im Hostfile fehlt links (Vorschlag: "{p}"="{nb}")',
+        'TNC049': 'LLDP/MNDP sieht {s}, in NetBox kein Kabel',
+        'TNC050': '{t} (Gerät außerhalb von cfm)',
+        'TNC051': 'NetBox {nb}, LLDP/MNDP sieht {s}',
+        'TNC052': 'NetBox {nb}, kein Nachbar gemeldet (Link aus oder keine Nachbarsuche)',
+        'TNC053': 'in cfm ({c}), fehlt in NetBox',
+        'TNC054': 'in NetBox ({nb}), nicht in vlans.rsc',
+        'TNC055': 'Name NetBox {nb}, cfm {c}',
+        'TNC056': 'nur in NetBox',
+        'TNC057': 'VLAN NetBox {nb}, cfm {c}',
+        'TNC058': ' (auf {a})',
+        'TNC059': 'in cfm ({c}){a}, fehlt in NetBox',
+        'TNC060': 'auf {a}, fehlt in NetBox',
+        'TNC061': 'in NetBox auf {d} {i}, nicht auf dem Gerät',
+        'TNC062': 'nur in NetBox{x}',
+        'TNC063': 'NetBox auf {nb}, Gerät: {d}',
+        'TNC064': 'NetBox Interface {d} {i}, Gerät {r}',
+        'TNC065': 'nicht zugewiesen',
+        'TNC066': 'MGMT von {d}, in NetBox {nb}',
+        'TNC067': 'leer',
+        'TNC068': '{w}: DNS-Name in NetBox {nb}, cfm {c}',
+        'TNC069': 'auf mehreren Geräten ({d}) - in NetBox Rolle VIP/VRRP setzen',
+        'TNC070': 'NetBox ohne VPN-Modul (vor 3.7): Standortkopplung nicht abgeglichen',
+        'TNC071': 'Standortkopplung wg-site-{s} in cfm, kein Tunnel in NetBox',
+        'TNC072': 'nur in NetBox (an {d})',
+        'TNC073': '{a} Abweichungen, {h} Hinweise',
+        'TNC074': 'Keine Abweichungen.',
+        'TNC075': 'NetBox-Abgleich: Site {s} <-> cfm {v}',
+        'TNC076': 'Warnung: {o} heißt jetzt {n} (die alte Schreibweise geht bis cfm 1.0.0)',
+        'TNC077': 'Warnung: {o} heißt jetzt {n} (der alte Name geht bis cfm 1.0.0)',
+        'TNC078': 'NetBox-Planung mit cfm abgleichen (TODO 55)',
+        'TNC079': 'URL der NetBox',
+        'TNC080': 'Slug der NetBox-Site',
+        'TNC081': 'CA-Zertifikat (PEM) für eine NetBox mit eigenem Zertifikat',
+        'TNC082': 'Zertifikat der NetBox nicht prüfen',
+        'TNC083': 'NetBox-Plan aus Datei statt per API',
+        'TNC084': 'DATEI',
+        'TNC085': 'lokale Kopie von state/ (statt --manager)',
+        'TNC086': 'user@host des Primary-Managers',
+        'TNC087': 'als User cfm-netbox (nur Lesen, global.rsc netbox)',
+        'TNC088': 'SSH-Schlüssel (z.B. für cfm-netbox)',
+        'TNC089': 'known_hosts-Datei für --read-only (neue Hosts werden aufgenommen)',
+        'TNC090': '--netbox und --site (oder --plan) angeben',
+        'TNC091': 'API-Token fehlt (--token-file oder NETBOX_TOKEN)',
+        'TNC092': 'Plan gespeichert: {f} ({n})',
+        'TNC093': '--ver geht nicht mit --read-only (cfm-netbox-run wertet das letzte Release aus)',
+        'TNC094': '--state oder --manager angeben',
+        'TNC095': 'FEHLER: {e}',
+        'TNC096': 'Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)',
+        'TNC097': 'keiner',
+        'TNC098': 'keins',
+    },
+    'en': {
+        'TNC001': 'Devices',
+        'TNC002': 'Ports',
+        'TNC003': 'Cables',
+        'TNC004': 'VLANs',
+        'TNC005': 'Prefixes',
+        'TNC006': 'IP addresses',
+        'TNC007': 'Tunnels',
+        'TNC008': '{d}/netbox.json missing or not JSON - did $cfmNetbox run on the manager?',
+        'TNC009': '$cfmNetbox on {dest}: {e}',
+        'TNC010': 'no output (global.rsc netbox set, release applied?)',
+        'TNC011': 'cfm-netbox-run: state/netbox.json missing in the output',
+        'TNC012': 'SSH to {dest}: {e}',
+        'TNC013': 'site {s} does not exist in NetBox',
+        'TNC014': 'no VLANs',
+        'TNC015': 'in NetBox without cfm_role, not in the cfm inventory (device outside cfm)',
+        'TNC016': 'in NetBox, not in the cfm inventory',
+        'TNC017': 'in the cfm inventory, not in NetBox (site {s})',
+        'TNC018': 'serial number NetBox {nb}, device {d}',
+        'TNC019': 'serial number missing in NetBox (device: {d})',
+        'TNC020': 'model NetBox {nb}, device reports {d}',
+        'TNC021': 'role NetBox (cfm_role) {nb}, inventory {i}',
+        'TNC022': 'cfm_role missing in NetBox (inventory: {i})',
+        'TNC023': 'MGMT IP NetBox {nb} (primary IPv4), inventory {i}',
+        'TNC024': 'no actual state from the device (state/{d} missing - not adopted or not reachable)',
+        'TNC025': 'in NetBox, the device has no such port',
+        'TNC026': 'on the device, missing in NetBox',
+        'TNC027': 'bond in cfm, missing in NetBox (interface type LAG)',
+        'TNC028': 'slave of {b} in cfm, in NetBox LAG {l}',
+        'TNC029': 'in the hostfile ({s}), missing in NetBox and on the device',
+        'TNC030': 'profile NetBox {nb}, cfm {c}',
+        'TNC031': 'profile NetBox {nb}, cfm without profile (not in ports/portDefault)',
+        'TNC032': 'cfm {c}, in NetBox no cfm_port (and no cfm_port_default)',
+        'TNC033': 'profile {c} cannot be resolved in cfm: {e}',
+        'TNC034': '802.1Q mode {m} in NetBox, profile {c} is not in the bridge',
+        'TNC035': '802.1Q in NetBox {nb}, profile {c} gives {r}',
+        'TNC036': 'enabled',
+        'TNC037': 'disabled',
+        'TNC038': 'disables it',
+        'TNC039': 'is enabled',
+        'TNC040': 'NetBox {nb}, profile {c} {r}',
+        'TNC041': 'blocked by BPDU guard on the device (inactive) - switch or VM bridge behind it? Profile vport:<vid> or trunk instead of {c}, then port off and on',
+        'TNC042': 'intended {c} ({r}), on the device not in the bridge - release not applied yet?',
+        'TNC043': 'intended {c} ({r}), device {d} - release not applied yet?',
+        'TNC044': '802.1Q mode not maintained in NetBox: {p}',
+        'TNC045': 'nothing',
+        'TNC046': 'NetBox {nb}, hostfile links: nothing connected here',
+        'TNC047': 'NetBox {nb}, hostfile links {l}',
+        'TNC048': 'NetBox {nb}, links missing in the hostfile (proposal: "{p}"="{nb}")',
+        'TNC049': 'LLDP/MNDP sees {s}, no cable in NetBox',
+        'TNC050': '{t} (device outside cfm)',
+        'TNC051': 'NetBox {nb}, LLDP/MNDP sees {s}',
+        'TNC052': 'NetBox {nb}, no neighbor reported (link down or no neighbor discovery)',
+        'TNC053': 'in cfm ({c}), missing in NetBox',
+        'TNC054': 'in NetBox ({nb}), not in vlans.rsc',
+        'TNC055': 'name NetBox {nb}, cfm {c}',
+        'TNC056': 'only in NetBox',
+        'TNC057': 'VLAN NetBox {nb}, cfm {c}',
+        'TNC058': ' (on {a})',
+        'TNC059': 'in cfm ({c}){a}, missing in NetBox',
+        'TNC060': 'on {a}, missing in NetBox',
+        'TNC061': 'in NetBox on {d} {i}, not on the device',
+        'TNC062': 'only in NetBox{x}',
+        'TNC063': 'NetBox on {nb}, device: {d}',
+        'TNC064': 'NetBox interface {d} {i}, device {r}',
+        'TNC065': 'not assigned',
+        'TNC066': 'MGMT of {d}, in NetBox {nb}',
+        'TNC067': 'empty',
+        'TNC068': '{w}: DNS name in NetBox {nb}, cfm {c}',
+        'TNC069': 'on several devices ({d}) - set role VIP/VRRP in NetBox',
+        'TNC070': 'NetBox without VPN module (before 3.7): site coupling not compared',
+        'TNC071': 'site coupling wg-site-{s} in cfm, no tunnel in NetBox',
+        'TNC072': 'only in NetBox (on {d})',
+        'TNC073': '{a} deviations, {h} notes',
+        'TNC074': 'No deviations.',
+        'TNC075': 'NetBox comparison: site {s} <-> cfm {v}',
+        'TNC076': 'Warning: {o} is now {n} (the old spelling works until cfm 1.0.0)',
+        'TNC077': 'Warning: {o} is now {n} (the old name works until cfm 1.0.0)',
+        'TNC078': 'compare the planning in NetBox with cfm (TODO 55)',
+        'TNC079': 'URL of the NetBox',
+        'TNC080': 'slug of the NetBox site',
+        'TNC081': 'CA certificate (PEM) for a NetBox with its own certificate',
+        'TNC082': 'do not verify the NetBox certificate',
+        'TNC083': 'NetBox plan from a file instead of the API',
+        'TNC084': 'FILE',
+        'TNC085': 'local copy of state/ (instead of --manager)',
+        'TNC086': 'user@host of the primary manager',
+        'TNC087': 'as user cfm-netbox (read only, global.rsc netbox)',
+        'TNC088': 'SSH key (e.g. for cfm-netbox)',
+        'TNC089': 'known_hosts file for --read-only (new hosts are added)',
+        'TNC090': 'give --netbox and --site (or --plan)',
+        'TNC091': 'API token missing (--token-file or NETBOX_TOKEN)',
+        'TNC092': 'plan saved: {f} ({n})',
+        'TNC093': '--ver does not work with --read-only (cfm-netbox-run evaluates the latest release)',
+        'TNC094': 'give --state or --manager',
+        'TNC095': 'ERROR: {e}',
+        'TNC096': 'output language (de, en; otherwise CFM_LANG or locale)',
+        'TNC097': 'none',
+        'TNC098': 'none',
+    },
+}
+import os as _i18n_os  # noqa: E402
+
+def _i18n_lang(cli=None):
+    """--lang, CFM_LANG, release-lang neben tools/, Locale (de_* -> de, sonst en)"""
+    loc = _i18n_os.environ.get("LC_ALL") or _i18n_os.environ.get("LC_MESSAGES") or _i18n_os.environ.get("LANG") or ""
+    cands = [cli, _i18n_os.environ.get("CFM_LANG")]
+    try:
+        with open(_i18n_os.path.join(_i18n_os.path.dirname(_i18n_os.path.dirname(_i18n_os.path.abspath(__file__))), "release-lang"),
+                  encoding="utf-8") as fh:
+            cands.append(fh.read().strip())
+    except OSError:
+        pass
+    cands.append("de" if loc.startswith("de") else "en")
+    return next((c for c in cands if c in _I18N), "en")
+
+
+LANG = _i18n_lang()
+
+
+def set_lang(lang):
+    """Sprache umstellen (z.B. --lang oder Einstellung des Aufrufers); unbekannte bleiben ohne Wirkung."""
+    global LANG
+    LANG = _i18n_lang(lang)
+
+
+def T(mid, **kw):
+    return _I18N[LANG][mid].format(**kw)
+# --- cfm-i18n Ende ---
+
 PHYS_SKIP = ("virtual", "bridge", "lag")
 
 
@@ -209,7 +441,7 @@ def load_state(d):
     """-> (soll, ist). soll = state/netbox.json mit "hosts" aus state/<n>/netbox.json; ist = {n: {status, export}}"""
     soll = _readjson(os.path.join(d, "netbox.json"))
     if not soll:
-        raise RuntimeError("%s/netbox.json fehlt oder ist kein JSON - $cfmNetbox auf dem Manager gelaufen?" % d)
+        raise RuntimeError(T("TNC008", d=d))
     soll["hosts"] = {}
     ist = {}
     for n in soll.get("inv", {}):
@@ -242,7 +474,7 @@ def fetch_state(dest, port, base, ver, out, key=None):
     r = subprocess.run(["ssh"] + _sshopts(port) + kopt + [dest, cmd], capture_output=True, text=True, timeout=600)
     m = re.search(r"CFMNB=(\d+)", r.stdout)
     if not m:
-        raise RuntimeError("$cfmNetbox auf %s: %s" % (dest, (r.stdout + r.stderr).strip()[-400:]))
+        raise RuntimeError(T("TNC009", dest=dest, e=(r.stdout + r.stderr).strip()[-400:]))
     sopt = _sshopts(port) + kopt
     sopt[sopt.index("-p")] = "-P"
 
@@ -289,7 +521,7 @@ def _ro_save(raw, out):
     txt = raw.decode("utf-8", "replace")
     m = re.search(r"CFMNB=(\d+)", txt)
     if not m:
-        raise RuntimeError("cfm-netbox-run: %s" % (txt.strip()[-400:] or "keine Ausgabe (global.rsc netbox gesetzt, Release angewendet?)"))
+        raise RuntimeError("cfm-netbox-run: %s" % (txt.strip()[-400:] or T("TNC010")))
     files = _ro_parse(raw)
     got = False
     for p, data in files.items():
@@ -304,7 +536,7 @@ def _ro_save(raw, out):
             f.write(data)
         got = got or rel == "netbox.json"
     if not got:
-        raise RuntimeError("cfm-netbox-run: state/netbox.json fehlt in der Ausgabe")
+        raise RuntimeError(T("TNC011"))
     return int(m.group(1))
 
 
@@ -319,7 +551,7 @@ def fetch_state_lesend(dest, port, out, key=None, known_hosts=None):
         opt += ["-o", "UserKnownHostsFile=" + known_hosts, "-o", "StrictHostKeyChecking=accept-new"]
     r = subprocess.run(["ssh"] + opt + [dest, "/system script run cfm-netbox-run"], capture_output=True, timeout=900)
     if r.returncode != 0 and not r.stdout:
-        raise RuntimeError("SSH zu %s: %s" % (dest, r.stderr.decode("utf-8", "replace").strip()[-400:]))
+        raise RuntimeError(T("TNC012", dest=dest, e=r.stderr.decode("utf-8", "replace").strip()[-400:]))
     return _ro_save(r.stdout, out)
 
 
@@ -392,7 +624,7 @@ def _term(t):
 def plan_from_netbox(nb, site, vlan_group=None):
     sites = nb.get("dcim/sites", slug=site)
     if not sites:
-        raise RuntimeError("Site %s gibt es in NetBox nicht" % site)
+        raise RuntimeError(T("TNC013", s=site))
     sid = sites[0]["id"]
     plan = {"site": site, "devices": {}, "interfaces": {}, "cables": [], "vlans": {}, "prefixes": {}, "ips": [],
             "tunnels": {}}
@@ -472,6 +704,12 @@ def plan_from_netbox(nb, site, vlan_group=None):
 AREA = {"Geräte": "devices", "Ports": "ports", "Kabel": "cables", "VLANs": "vlans", "Prefixe": "prefixes",
         "IP-Adressen": "ips", "Tunnel": "tunnels"}
 KIND = {"abweichung": "deviation", "hinweis": "note", "info": "info"}
+AREA_TEXT = dict(zip(AREA.values(), ['TNC001', 'TNC002', 'TNC003', 'TNC004', 'TNC005', 'TNC006', 'TNC007']))
+
+
+def area_name(code):
+    """Überschrift eines Bereichs im Bericht (Sprache LANG)."""
+    return T(AREA_TEXT[code])
 
 
 class Befunde:
@@ -561,7 +799,7 @@ def _fmt(r):
         t.append("untagged %s" % r["untag"])
     if r["tag"]:
         t.append("tagged " + ",".join(str(x) for x in sorted(r["tag"])))
-    return " ".join(t) or "keine VLANs"
+    return " ".join(t) or T("TNC014")
 
 
 def abgleich(plan, soll, ist, alle=False):
@@ -576,31 +814,31 @@ def abgleich(plan, soll, ist, alle=False):
         if p and not s:
             # ohne cfm_role ein Gerät außerhalb von cfm (Server, NAS, ...) - nur Hinweis (DT2.7)
             if p.get("role") is None:
-                B.hinweis("Geräte", n, "in NetBox ohne cfm_role, nicht im cfm-Inventar (Gerät außerhalb von cfm)")
+                B.hinweis("Geräte", n, T("TNC015"))
             else:
-                B.abw("Geräte", n, "in NetBox, nicht im cfm-Inventar")
+                B.abw("Geräte", n, T("TNC016"))
             continue
         if s and not p:
-            B.abw("Geräte", n, "im cfm-Inventar, nicht in NetBox (Site %s)" % plan.get("site"))
+            B.abw("Geräte", n, T("TNC017", s=plan.get("site")))
             continue
         serial = _s(i.get("serial") or s.get("serial"))
         if p["serial"] and serial and not str(serial).startswith("SERIAL-") and p["serial"] != serial:
-            B.abw("Geräte", n, "Seriennummer NetBox %s, Gerät %s" % (p["serial"], serial))
+            B.abw("Geräte", n, T("TNC018", nb=p["serial"], d=serial))
         elif not p["serial"] and serial and not str(serial).startswith("SERIAL-"):
-            B.hinweis("Geräte", n, "Seriennummer fehlt in NetBox (Gerät: %s)" % serial)
+            B.hinweis("Geräte", n, T("TNC019", d=serial))
         board = i.get("model")
         if board and (p["model"] or p["part"]):
             if not modell_passt(p["model"], p["part"], board, i.get("rb")):
-                B.hinweis("Geräte", n, "Modell NetBox %s, Gerät meldet %s" % (
-                    p["model"] or p["part"], board + (" (%s)" % i["rb"] if i.get("rb") else "")))
+                B.hinweis("Geräte", n, T("TNC020", nb=p["model"] or p["part"],
+                                     d=board + (" (%s)" % i["rb"] if i.get("rb") else "")))
         if p["role"] is not None and _roles(p["role"]) != _roles(s.get("role")):
-            B.abw("Geräte", n, "Rolle NetBox (cfm_role) %s, Inventar %s" % (p["role"], s.get("role")))
+            B.abw("Geräte", n, T("TNC021", nb=p["role"], i=s.get("role")))
         elif p["role"] is None:
-            B.hinweis("Geräte", n, "cfm_role fehlt in NetBox (Inventar: %s)" % s.get("role"))
+            B.hinweis("Geräte", n, T("TNC022", i=s.get("role")))
         if p["ip"] and s.get("ip") and p["ip"] != s.get("ip"):
-            B.abw("Geräte", n, "MGMT-IP NetBox %s (primary IPv4), Inventar %s" % (p["ip"], s.get("ip")))
+            B.abw("Geräte", n, T("TNC023", nb=p["ip"], i=s.get("ip")))
         if n in inv and n not in ist:
-            B.hinweis("Geräte", n, "kein Ist vom Gerät (state/%s fehlt - nicht aufgenommen oder nicht erreichbar)" % n.lower())
+            B.hinweis("Geräte", n, T("TNC024", d=n.lower()))
 
     # --- Ports ---
     for n in sorted(set(pdev) & set(inv)):
@@ -624,11 +862,11 @@ def abgleich(plan, soll, ist, alle=False):
         if eth:
             for p in sorted(set(phys) - set(eth) - bonds):
                 if phys[p]["type"] != "lag":
-                    B.abw("Ports", "%s %s" % (n, p), "in NetBox, das Gerät hat keinen solchen Port")
+                    B.abw("Ports", "%s %s" % (n, p), T("TNC025"))
             for p in sorted(set(eth) - set(pif)):
-                B.abw("Ports", "%s %s" % (n, p), "am Gerät, fehlt in NetBox")
+                B.abw("Ports", "%s %s" % (n, p), T("TNC026"))
         for b in sorted(bonds - set(pif)):
-            B.abw("Ports", "%s %s" % (n, b), "Bond in cfm, fehlt in NetBox (Interface Typ LAG)")
+            B.abw("Ports", "%s %s" % (n, b), T("TNC027"))
         ip_ports = ist_ports(ex) if ex else {}
         nomode = []
         pdef = pdev[n]["port_default"]
@@ -640,49 +878,47 @@ def abgleich(plan, soll, ist, alle=False):
             obj = "%s %s" % (n, p)
             if se and "bond" in se:
                 if pi and pi.get("lag") != se["bond"]:
-                    B.abw("Ports", obj, "Slave von %s in cfm, in NetBox LAG %s" % (se["bond"], pi.get("lag") or "keiner"))
+                    B.abw("Ports", obj, T("TNC028", b=se["bond"], l=pi.get("lag") or T("TNC097")))
                 continue
             if not pi:
                 if se and p not in eth and p not in bonds:
-                    B.hinweis("Ports", obj, "steht im Hostfile (%s), fehlt in NetBox und am Gerät" % _s(se.get("spec")))
+                    B.hinweis("Ports", obj, T("TNC029", s=_s(se.get("spec"))))
                 continue
             pspec = pi["spec"] or (pdef if pi["type"] not in ("lag",) and not pi.get("lag") else None)
             sspec = _s(se.get("spec")) or None if se else None
             if pspec != sspec:
                 if pspec and sspec:
-                    B.abw("Ports", obj, "Profil NetBox %s, cfm %s" % (pspec, sspec))
+                    B.abw("Ports", obj, T("TNC030", nb=pspec, c=sspec))
                 elif pspec:
-                    B.abw("Ports", obj, "Profil NetBox %s, cfm ohne Profil (nicht in ports/portDefault)" % pspec)
+                    B.abw("Ports", obj, T("TNC031", nb=pspec))
                 else:
-                    B.abw("Ports", obj, "cfm %s, in NetBox kein cfm_port (und kein cfm_port_default)" % sspec)
+                    B.abw("Ports", obj, T("TNC032", c=sspec))
             rs = _resolved(se)
             if se and se.get("err"):
-                B.abw("Ports", obj, "Profil %s in cfm nicht auflösbar: %s" % (sspec, se["err"]))
+                B.abw("Ports", obj, T("TNC033", c=sspec, e=se["err"]))
             if rs and pspec == sspec:
                 pn = _plan_native(pi, all_vids)
                 if pn is None:
                     if rs["bridge"]:
                         nomode.append(p)
                 elif not rs["bridge"]:
-                    B.hinweis("Ports", obj, "802.1Q-Modus %s in NetBox, Profil %s ist nicht in der Bridge" % (pi["mode"], sspec))
+                    B.hinweis("Ports", obj, T("TNC034", m=pi["mode"], c=sspec))
                 elif pn["untag"] != rs["untag"] or pn["tag"] != rs["tag"]:
-                    B.abw("Ports", obj, "802.1Q in NetBox %s, Profil %s ergibt %s" % (_fmt(pn), sspec, _fmt(rs)))
+                    B.abw("Ports", obj, T("TNC035", nb=_fmt(pn), c=sspec, r=_fmt(rs)))
                 if rs["disabled"] == pi.get("enabled", True):
-                    B.hinweis("Ports", obj, "NetBox %s, Profil %s %s" % (
-                        "aktiv" if pi.get("enabled", True) else "abgeschaltet", sspec,
-                        "schaltet ab" if rs["disabled"] else "ist aktiv"))
+                    B.hinweis("Ports", obj, T("TNC040", nb=T("TNC036") if pi.get("enabled", True) else T("TNC037"), c=sspec,
+                                                   r=T("TNC038") if rs["disabled"] else T("TNC039")))
             if p in bpdu:
                 # TODO 100: der Port steht in der Bridge, RouterOS hat ihn wegen empfangener BPDUs abgeschaltet
-                B.abw("Ports", obj, "am Gerät von BPDU-Guard gesperrt (inaktiv) - Switch oder VM-Bridge dahinter? "
-                      "Profil vport:<vid> oder trunk statt %s, dann Port aus und an" % (sspec or "access"))
+                B.abw("Ports", obj, T("TNC041", c=sspec or "access"))
             elif rs and ex is not None and rs["bridge"]:
                 ii = ip_ports.get(p)
                 if ii is None:
-                    B.hinweis("Ports", obj, "Soll %s (%s), am Gerät nicht in der Bridge - Release noch nicht angewendet?" % (sspec, _fmt(rs)))
+                    B.hinweis("Ports", obj, T("TNC042", c=sspec, r=_fmt(rs)))
                 elif ii["untag"] != rs["untag"] or ii["tag"] != rs["tag"]:
-                    B.hinweis("Ports", obj, "Soll %s (%s), Gerät %s - Release noch nicht angewendet?" % (sspec, _fmt(rs), _fmt(ii)))
+                    B.hinweis("Ports", obj, T("TNC043", c=sspec, r=_fmt(rs), d=_fmt(ii)))
         if nomode:
-            B.hinweis("Ports", n, "802.1Q-Modus in NetBox nicht gepflegt: " + ", ".join(nomode))
+            B.hinweis("Ports", n, T("TNC044", p=", ".join(nomode)))
 
     # --- Kabel ---
     peer_plan = {}
@@ -701,43 +937,43 @@ def abgleich(plan, soll, ist, alle=False):
         for p in sorted(ports):
             obj = "%s %s" % (n, p)
             pp = peer_plan.get((n, p))
-            ptxt = "%s:%s" % pp if pp else "nichts"
+            ptxt = "%s:%s" % pp if pp else T("TNC045")
             sl = links.get(p)
             if sl is not None:
                 sl = _s(sl)
                 if sl == "-":
                     if pp:
-                        B.abw("Kabel", obj, "NetBox %s, Hostfile links: hier hängt nichts" % ptxt)
+                        B.abw("Kabel", obj, T("TNC046", nb=ptxt))
                 elif ":" in sl:
                     if not pp or "%s:%s" % pp != sl:
-                        B.abw("Kabel", obj, "NetBox %s, Hostfile links %s" % (ptxt, sl))
+                        B.abw("Kabel", obj, T("TNC047", nb=ptxt, l=sl))
                 elif not pp or pp[0] != sl:
-                    B.abw("Kabel", obj, "NetBox %s, Hostfile links %s" % (ptxt, sl))
+                    B.abw("Kabel", obj, T("TNC047", nb=ptxt, l=sl))
             elif pp and pp[0] in inv:
-                B.hinweis("Kabel", obj, "NetBox %s, im Hostfile fehlt links (Vorschlag: \"%s\"=\"%s\")" % (ptxt, p, ptxt))
+                B.hinweis("Kabel", obj, T("TNC048", nb=ptxt, p=p))
             seen = nbs.get(p) or []
             if seen:
                 if not pp:
-                    txt = "LLDP/MNDP sieht %s, in NetBox kein Kabel" % ", ".join("%s:%s" % x if x[1] else x[0] for x in seen)
+                    txt = T("TNC049", s=", ".join("%s:%s" % x if x[1] else x[0] for x in seen))
                     if any(x[0] in inv for x in seen):
                         B.abw("Kabel", obj, txt)
                     else:  # Gerät außerhalb von cfm (Fritzbox, PC): in NetBox optional
-                        B.hinweis("Kabel", obj, txt + " (Gerät außerhalb von cfm)")
+                        B.hinweis("Kabel", obj, T("TNC050", t=txt))
                 elif not any(x[0] == pp[0] and (not x[1] or x[1] == pp[1]) for x in seen):
-                    B.abw("Kabel", obj, "NetBox %s, LLDP/MNDP sieht %s" % (ptxt, ", ".join("%s:%s" % x for x in seen)))
+                    B.abw("Kabel", obj, T("TNC051", nb=ptxt, s=", ".join("%s:%s" % x for x in seen)))
             elif pp and pp[0] in inv and n in ist and ist[n].get("status"):
-                B.hinweis("Kabel", obj, "NetBox %s, kein Nachbar gemeldet (Link aus oder keine Nachbarsuche)" % ptxt)
+                B.hinweis("Kabel", obj, T("TNC052", nb=ptxt))
 
     # --- VLANs ---
     sv = {str(k): _s(v.get("name")) for k, v in (soll.get("vlans") or {}).items()}
     pv = plan.get("vlans") or {}
     for vid in sorted(set(sv) | set(pv), key=lambda x: int(x) if x.isdigit() else 0):
         if vid not in pv:
-            B.abw("VLANs", vid, "in cfm (%s), fehlt in NetBox" % sv[vid])
+            B.abw("VLANs", vid, T("TNC053", c=sv[vid]))
         elif vid not in sv:
-            B.abw("VLANs", vid, "in NetBox (%s), nicht in vlans.rsc" % pv[vid])
+            B.abw("VLANs", vid, T("TNC054", nb=pv[vid]))
         elif _norm(pv[vid]) != _norm(sv[vid]):
-            B.hinweis("VLANs", vid, "Name NetBox %s, cfm %s" % (pv[vid], sv[vid]))
+            B.hinweis("VLANs", vid, T("TNC055", nb=pv[vid], c=sv[vid]))
 
     # --- Prefixe ---
     snets = {}
@@ -757,11 +993,11 @@ def abgleich(plan, soll, ist, alle=False):
             pass
     for net in sorted(set(snets) | set(pp_)):
         if net not in pp_:
-            B.abw("Prefixe", net, "in cfm (%s), fehlt in NetBox" % ("VLAN %s" % snets[net] if snets[net] else "WireGuard"))
+            B.abw("Prefixe", net, T("TNC053", c="VLAN %s" % snets[net] if snets[net] else "WireGuard"))
         elif net not in snets:
-            B.info("Prefixe", net, "nur in NetBox")
+            B.info("Prefixe", net, T("TNC056"))
         elif snets[net] and pp_[net] != snets[net]:
-            B.abw("Prefixe", net, "VLAN NetBox %s, cfm %s" % (pp_[net] or "keins", snets[net]))
+            B.abw("Prefixe", net, T("TNC057", nb=pp_[net] or T("TNC098"), c=snets[net]))
 
     # --- IP-Adressen ---
     pips = {}
@@ -793,53 +1029,53 @@ def abgleich(plan, soll, ist, alle=False):
         was = ", ".join(sorted(set(e["was"] for e in sl)))
         if (sl or il) and not pl:
             if sl:
-                auf = " (auf %s)" % ", ".join("%s %s" % x for x in il) if il else ""
-                B.abw("IP-Adressen", ip, "in cfm (%s)%s, fehlt in NetBox" % (was, auf))
+                auf = T("TNC058", a=", ".join("%s %s" % x for x in il)) if il else ""
+                B.abw("IP-Adressen", ip, T("TNC059", c=was, a=auf))
             else:
-                B.abw("IP-Adressen", ip, "auf %s, fehlt in NetBox" % ", ".join("%s %s" % x for x in il))
+                B.abw("IP-Adressen", ip, T("TNC060", a=", ".join("%s %s" % x for x in il)))
             continue
         if pl and not sl and not il:
             pa = pl[0]
             if pa["dev"] in inv:
-                B.abw("IP-Adressen", ip, "in NetBox auf %s %s, nicht auf dem Gerät" % (pa["dev"], pa["if"]))
+                B.abw("IP-Adressen", ip, T("TNC061", d=pa["dev"], i=pa["if"]))
             elif alle:
-                B.info("IP-Adressen", ip, "nur in NetBox%s" % (" (%s)" % pa["dns"] if pa["dns"] else ""))
+                B.info("IP-Adressen", ip, T("TNC062", x=" (%s)" % pa["dns"] if pa["dns"] else ""))
             continue
         devs_ist = {d for d, _ in il}
         for pa in pl:
             if pa["dev"] and il and pa["dev"] not in devs_ist:
-                B.abw("IP-Adressen", ip, "NetBox auf %s, Gerät: %s" % (pa["dev"], ", ".join("%s %s" % x for x in il)))
+                B.abw("IP-Adressen", ip, T("TNC063", nb=pa["dev"], d=", ".join("%s %s" % x for x in il)))
             elif pa["dev"] and il:
                 ifs = {f for d, f in il if d == pa["dev"]}
                 if pa["if"] not in ifs:
-                    B.hinweis("IP-Adressen", ip, "NetBox Interface %s %s, Gerät %s" % (pa["dev"], pa["if"], ", ".join(sorted(ifs))))
+                    B.hinweis("IP-Adressen", ip, T("TNC064", d=pa["dev"], i=pa["if"], r=", ".join(sorted(ifs))))
         for e in sl:
             if e["was"] == "MGMT" and not any(pa["dev"] == e["dev"] for pa in pl):
-                B.abw("IP-Adressen", ip, "MGMT von %s, in NetBox %s" % (e["dev"], ", ".join(pa["dev"] or "nicht zugewiesen" for pa in pl)))
+                B.abw("IP-Adressen", ip, T("TNC066", d=e["dev"], nb=", ".join(pa["dev"] or T("TNC065") for pa in pl)))
             if e["dns"]:
                 names = {_norm(pa["dns"]) for pa in pl}
                 want = {_norm(e["dns"]), _norm("%s.%s" % (e["dns"], dom))}
                 if not names & want:
-                    B.hinweis("IP-Adressen", ip, "%s: DNS-Name in NetBox %s, cfm %s" % (e["was"], ", ".join(pa["dns"] or "leer" for pa in pl), e["dns"]))
+                    B.hinweis("IP-Adressen", ip, T("TNC068", w=e["was"], nb=", ".join(pa["dns"] or T("TNC067") for pa in pl), c=e["dns"]))
         if len(il) > 1 and len(devs_ist) > 1 and not any(pa["role"] in ("vip", "vrrp", "anycast") for pa in pl):
-            B.hinweis("IP-Adressen", ip, "auf mehreren Geräten (%s) - in NetBox Rolle VIP/VRRP setzen" % ", ".join(sorted(devs_ist)))
+            B.hinweis("IP-Adressen", ip, T("TNC069", d=", ".join(sorted(devs_ist))))
 
     # --- Tunnel (Standortkopplung) ---
     sites = (wg.get("sites") or {})
     tun = plan.get("tunnels")
     if tun is None:
         if sites:
-            B.hinweis("Tunnel", "-", "NetBox ohne VPN-Modul (vor 3.7): Standortkopplung nicht abgeglichen")
+            B.hinweis("Tunnel", "-", T("TNC070"))
     else:
         names = {t: t for t in tun}
         names.update({t[len("wg-site-"):]: t for t in tun if t.startswith("wg-site-")})
         for sn in sorted(sites):
             if sn not in names:
-                B.abw("Tunnel", sn, "Standortkopplung wg-site-%s in cfm, kein Tunnel in NetBox" % sn)
+                B.abw("Tunnel", sn, T("TNC071", s=sn))
         for t in sorted(tun):
             key = t[len("wg-site-"):] if t.startswith("wg-site-") else t
             if key not in sites:
-                B.info("Tunnel", t, "nur in NetBox (an %s)" % ", ".join(tun[t]))
+                B.info("Tunnel", t, T("TNC072", d=", ".join(tun[t])))
     if not alle:
         B.items = [x for x in B.items if x["kind"] != "info"]
     return B.items
@@ -857,13 +1093,13 @@ def bericht(items, kopf):
         if not xs:
             continue
         out.append("")
-        out.append(b)
+        out.append(area_name(code))
         for x in xs:
             out.append("  %s %-22s %s" % (ART[x["kind"]], x["object"], x["text"]))
     na = sum(1 for x in items if x["kind"] == "deviation")
     nh = sum(1 for x in items if x["kind"] == "note")
     out.append("")
-    out.append("%d Abweichungen, %d Hinweise" % (na, nh) if items else "Keine Abweichungen.")
+    out.append(T("TNC073", a=na, h=nh) if items else T("TNC074"))
     return "\n".join(out) + "\n"
 
 
@@ -873,6 +1109,11 @@ OLD_OPTS = {"--unsicher": "--insecure", "--lesend": "--read-only", "--plan-speic
             "--plan-uebernehmen": "--adopt-plan", "--ueberschreiben": "--overwrite", "--diff-datei": "--diff-file"}
 
 
+def renamed(old, new):
+    """Warnung der Weiterleitung unter dem alten Dateinamen (netbox-abgleich.py, netbox-uebernahme.py)."""
+    print(T("TNC077", o=old, n=new), file=sys.stderr)
+
+
 def old_options(argv):
     """Deutsche Optionen (vor 0.9.0) in die englischen umsetzen, je eine Warnung nach stderr."""
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -880,7 +1121,7 @@ def old_options(argv):
     for x in argv:
         k, eq, v = x.partition("=")
         if k in OLD_OPTS:
-            print("Warnung: %s heißt jetzt %s (die alte Schreibweise geht bis cfm 1.0.0)" % (k, OLD_OPTS[k]), file=sys.stderr)
+            print(T("TNC076", o=k, n=OLD_OPTS[k]), file=sys.stderr)
             x = OLD_OPTS[k] + eq + v
         out.append(x)
     return out
@@ -888,25 +1129,27 @@ def old_options(argv):
 
 def main(argv=None):
     argv = old_options(argv)
-    ap = argparse.ArgumentParser(description="NetBox-Planung mit cfm abgleichen (TODO 55)")
-    ap.add_argument("--netbox", help="URL der NetBox")
+    set_lang(next((argv[i + 1] for i, x in enumerate(argv[:-1]) if x == "--lang"), None))
+    ap = argparse.ArgumentParser(description=T("TNC078"))
+    ap.add_argument("--netbox", help=T("TNC079"))
     ap.add_argument("--token-file")
-    ap.add_argument("--site", help="Slug der NetBox-Site")
+    ap.add_argument("--site", help=T("TNC080"))
     ap.add_argument("--vlan-group")
-    ap.add_argument("--ca", help="CA-Zertifikat (PEM) für eine NetBox mit eigenem Zertifikat")
-    ap.add_argument("--insecure", dest="unsicher", action="store_true", help="Zertifikat der NetBox nicht prüfen")
-    ap.add_argument("--plan", help="NetBox-Plan aus Datei statt per API")
-    ap.add_argument("--save-plan", dest="plan_speichern", metavar="DATEI")
-    ap.add_argument("--state", help="lokale Kopie von state/ (statt --manager)")
-    ap.add_argument("--manager", help="user@host des Primary-Managers")
+    ap.add_argument("--ca", help=T("TNC081"))
+    ap.add_argument("--insecure", dest="unsicher", action="store_true", help=T("TNC082"))
+    ap.add_argument("--plan", help=T("TNC083"))
+    ap.add_argument("--save-plan", dest="plan_speichern", metavar=T("TNC084"))
+    ap.add_argument("--state", help=T("TNC085"))
+    ap.add_argument("--manager", help=T("TNC086"))
     ap.add_argument("--port", type=int, default=22)
-    ap.add_argument("--read-only", dest="lesend", action="store_true", help="als User cfm-netbox (nur Lesen, global.rsc netbox)")
-    ap.add_argument("--key", help="SSH-Schlüssel (z.B. für cfm-netbox)")
-    ap.add_argument("--known-hosts", help="known_hosts-Datei für --read-only (neue Hosts werden aufgenommen)")
+    ap.add_argument("--read-only", dest="lesend", action="store_true", help=T("TNC087"))
+    ap.add_argument("--key", help=T("TNC088"))
+    ap.add_argument("--known-hosts", help=T("TNC089"))
     ap.add_argument("--base", default="cfm")
     ap.add_argument("--ver", type=int)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--all", dest="alle", action="store_true")
+    ap.add_argument("--lang", help=T("TNC096"))
     a = ap.parse_args(argv)
     tmp = None
     try:
@@ -915,20 +1158,20 @@ def main(argv=None):
                 plan = json.load(f)
         else:
             if not a.netbox or not a.site:
-                ap.error("--netbox und --site (oder --plan) angeben")
+                ap.error(T("TNC090"))
             tok = os.environ.get("NETBOX_TOKEN", "")
             if a.token_file:
                 with open(a.token_file, encoding="utf-8") as f:
                     tok = f.read().strip()
             if not tok:
-                ap.error("API-Token fehlt (--token-file oder NETBOX_TOKEN)")
+                ap.error(T("TNC091"))
             plan = plan_from_netbox(NetBox(a.netbox, tok, a.ca, a.unsicher), a.site, a.vlan_group)
         if a.plan_speichern:
             with open(a.plan_speichern, "w", encoding="utf-8") as f:
                 json.dump(plan, f, indent=1, ensure_ascii=False, sort_keys=True)
             if not a.state and not a.manager:
                 # nur NetBox lesen (z.B. vor dem Rollout von $cfmNetbox): Plan speichern, kurz zusammenfassen
-                print("Plan gespeichert: %s (%s)" % (a.plan_speichern, ", ".join(
+                print(T("TNC092", f=a.plan_speichern, n=", ".join(
                     "%s %d" % (k, len(v)) for k, v in sorted(plan.items()) if isinstance(v, (list, dict)))))
                 return 0
         if a.state:
@@ -937,17 +1180,17 @@ def main(argv=None):
             tmp = tempfile.mkdtemp(prefix="cfm-nb-")
             if a.lesend:
                 if a.ver is not None:
-                    ap.error("--ver geht nicht mit --read-only (cfm-netbox-run wertet das letzte Release aus)")
+                    ap.error(T("TNC093"))
                 fetch_state_lesend(a.manager, a.port, tmp, a.key, a.known_hosts)
             else:
                 fetch_state(a.manager, a.port, a.base, a.ver, tmp, a.key)
             d = tmp
         else:
-            ap.error("--state oder --manager angeben")
+            ap.error(T("TNC094"))
         soll, ist = load_state(d)
         items = abgleich(plan, soll, ist, a.alle)
     except (RuntimeError, OSError, ValueError) as e:
-        print("FEHLER: %s" % e, file=sys.stderr)
+        print(T("TNC095", e=e), file=sys.stderr)
         return 2
     finally:
         if tmp:
@@ -957,7 +1200,7 @@ def main(argv=None):
         sys.stdout.write("\n")
     else:
         src = "v%s" % soll.get("v") if soll.get("v") else "work/"
-        sys.stdout.write(bericht(items, "NetBox-Abgleich: Site %s <-> cfm %s" % (plan.get("site", "?"), src)))
+        sys.stdout.write(bericht(items, T("TNC075", s=plan.get("site", "?"), v=src)))
     return 1 if any(x["kind"] == "deviation" for x in items) else 0
 
 

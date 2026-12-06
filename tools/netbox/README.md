@@ -31,8 +31,12 @@ cat /opt/cfm/cfm-netbox.key.pub              # -> authorized_keys.cfm-netbox (Sc
 ```json
 {"tool": "/opt/cfm/netbox-compare.py", "import_tool": "/opt/cfm/netbox-import.py",
  "key": "/opt/cfm/cfm-netbox.key", "known_hosts": "/opt/cfm/known_hosts",
- "sites": {"<slug>": {"manager": "cfm-netbox@192.168.10.2", "port": 22, "vlan_group": null}}}
+ "sites": {"<slug>": {"manager": "cfm-netbox@192.168.10.2", "port": 22, "vlan_group": null}},
+ "lang": "de"}
 ```
+
+`lang` (optional, seit 0.9.1) wählt die Sprache der Meldungen in NetBox (`de` oder `en`); ohne gilt `CFM_LANG` bzw.
+die Locale des NetBox-Dienstes, meist englisch.
 
 Bei `manager` trägst du die Adresse ein, unter der der Container den Manager erreicht. Liegt der Manager an einem
 anderen Standort, ist das z.B. die Adresse auf der Kopplung. Die Ablage (`cfm` oder `flash/cfm`) kennt der Manager.

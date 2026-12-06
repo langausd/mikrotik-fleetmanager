@@ -10,6 +10,9 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-06 abends (Nikolaus, Branch `dev-0.9.1`):** Konfigurations-Wizard (113) nach Befragung umgesetzt:
+  HTML-Seite, Python-Generator mit `new-site.py --from`, NetBox-Export, Paritäts-, Browser- und Labortest; neu 114
+  (Onboarding-Warteschlange am Manager, später).
 * **Nachtschicht 2./3.12.2026 (unbeaufsichtigt, Labor):** cfm-Editor ohne vollständiges Lesezeichen, nur noch über
   „cfm“ (107, DT3.1.4). Release vorbereitet (106, DG1.5): `$cfmVersion` mit Git-Stand in `$cfmStatus`,
   `tools/release-check.py` (Standortdaten, Muster aus den Overlays), Entwurf der Release-Notes. IPv6-Grundgerüst
@@ -1003,6 +1006,34 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 107. ~~**Lesezeichen des cfm-Editors an der Grenze**~~ – *erledigt 2026-12-03 (DT3.1.4):* `install.html` bietet
     den Editor nur noch über das Lade-Lesezeichen „cfm“ an; `build.py` prüft für ihn nur die Fassung fürs Gerät.
     cfm-Monitor und cfm-DNS behalten ihr vollständiges Lesezeichen.
+
+113. ~~**Konfigurations-Wizard für neue Standorte**~~ – *erledigt 2026-12-06 abends (Branch `dev-0.9.1`; DT2.10, DT2.11,
+    DO2.3; Admin-Guide 6.11; Labor `e2e-wizard.sh` 24/24):* `tools/wizard/site-wizard.html` (einzelne Datei, ohne Netz,
+    de/en) schreibt Netz, VLANs, Geräte mit Topologie, Hostfiles mit Trunks und `links`, WLAN und Extras als ZIP mit
+    `wizard.json` und `ONBOARDING.md` (Reihenfolge nach 6.4 und Kabelbaum, Befehle je Gerät für neu, Bestand mit und
+    ohne Reset). Bestand aus `/export terse` oder NetBox (`tools/netbox-export.py`, Custom Script *cfm-Export*);
+    `tools/new-site.py --from` erzeugt dasselbe in Python (`tools/sitewizard.py`, Paritätstest
+    `tools/wizard/wizard-test.py`). Befund im Labor: `policy` und `trunk-ap` müssen auf die Zonen der Site gekürzt
+    werden. Offen als eigener Punkt: 114 (Warteschlange am Manager). Text bis dahin:
+
+  113. **Konfigurations-Wizard für neue Standorte** (Nutzer 2026-12-06, für 0.9.1; DT2.10, DT2.11, DO2.3): Neue Nutzer
+      schreiben die lokale Site für ein frisches Deployment nicht mehr von Hand aus den Beispieldaten, und das Onboarding
+      der Geräte wird geplant – automatisch in geeigneter Reihenfolge oder manuell in einem laufenden Gerätepark.
+      * **Form:** lokale HTML-Seite `tools/wizard/site-wizard.html` (offline, ohne Python), erzeugt ein ZIP mit
+        `site-<name>/` (Site-Daten, `meta/inventory.rsc`, `hosts/`, `lang`, `STAND.md`, `bootstrap-manager.rsc`,
+        `ONBOARDING.md`) und den Antworten als `wizard.json`; eine `wizard.json` lässt sich wieder einlesen.
+      * **Umfang:** Netz und MGMT-VLAN, VLANs, Manager, Admin, `mgmtExtra`, Geräte (Name, Rolle, Ring, IP, Modell),
+        Topologie (je Gerät Uplink-Port und Gegenstelle), Hostfiles, Router/WAN, WLAN (Land, SSIDs). Weitere Funktionen
+        als Hinweis mit Kapitel im Admin-Guide; einfache Felder (Syslog, Benachrichtigung, SNMP) gleich im Wizard.
+      * **Zwei Generatoren:** `tools/new-site.py --from wizard.json` erzeugt dasselbe in Python; ein Paritätstest
+        vergleicht beide. Später prüfen, ob der JS-Generator durch `new-site.py` ersetzt werden kann.
+      * **Bestand:** Der Wizard schlägt `/export terse` der Geräte oder einen NetBox-Export als Quelle vor, sonst fragt
+        er alles ab. NetBox-Export als JSON aus einem Modul, das als Custom Script und als `tools/netbox-export.py`
+        läuft.
+      * **Plan:** je Gerät neu (Onboarding 7.1), Bestand mit Reset, Bestand ohne Reset (7.3) oder außerhalb von cfm;
+        Reihenfolge entlang des Baums, `$cfmOnboard sw=… port=…` bzw. `manual=yes`.
+      * **Tests:** Browser-Test (Firefox headless), Paritätstest mit `new-site.py`, e2e im CHR-Labor (Site aus einer
+        `wizard.json` der Labortopologie, Plan in der erzeugten Reihenfolge).
 
 ## Frühere Fassungen
 

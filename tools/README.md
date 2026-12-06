@@ -21,7 +21,8 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`upload-seed.sh`](#upload-seedsh) | load framework code (and the first time the site data) onto the manager |
 | [`pull-site.sh`](#pull-sitesh) | fetch site data from the manager into the local overlay as a backup |
 | [`lower-names.sh`](#lower-namessh) | once: write the device file names on the manager in lowercase (TODO 103) |
-| [`new-site.py`](#new-sitepy) | create a new site (overlay) from the example data |
+| [`wizard/`](#wizard) | configuration wizard in the browser: new site with onboarding plan, without Python |
+| [`new-site.py`](#new-sitepy) | create a new site (overlay) from the example data, or from a `wizard.json` |
 | [`rsc-check.py`](#rsc-checkpy) | find RouterOS pitfalls in `.rsc` files, without a device |
 | [`feature-module.py`](#feature-modulepy) | which feature modules a site needs (used by `upload-seed.sh`) |
 | [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` before every commit, warning on open translations |
@@ -37,7 +38,8 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`netbox-compare.py`](#netbox-comparepy) | compare the planning in NetBox with cfm (intended) and the devices (live) |
 | [`netbox-import.py`](#netbox-importpy) | one-time initial import cfm → NetBox |
 | [`netbox-adopt.py`](#netbox-adoptpy) | plan from NetBox as a proposal (diff) for the site data |
-| [`netbox/`](netbox/README.md) | NetBox custom scripts "cfm-Abgleich" and "cfm-Ist" (live fields as a job): from within NetBox (own guide) |
+| [`netbox-export.py`](#netbox-exportpy) | planning of a site from NetBox as `wizard.json` for the configuration wizard |
+| [`netbox/`](netbox/README.md) | NetBox custom scripts "cfm-Abgleich", "cfm-Ist" (live fields as a job) and "cfm-Export": from within NetBox (own guide) |
 | [`cfm-lease.sh`](#cfm-leasesh) | register a fixed lease from outside (SSH or REST, DN1.3) |
 | [`pve/`](pve/README.md) | Proxmox guests with tag `cfm` automatically as a lease (timer, hook of the community scripts) |
 | [`wg-client-setup.sh`](#wg-client-setupsh) | set up WireGuard access on the Linux laptop |
@@ -49,7 +51,7 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`chr-lab/`](chr-lab/README.md) | test lab with RouterOS CHR in QEMU (own guide); `fake-ddns.py` = dyndns2 dummy for the DynDNS test |
 | [`branding/`](branding/README.md) | prototype for the cfm branding package: stub, CAPs mode script, cfm on the WebFig login page (plan: [docs/en/NETINSTALL.md](../docs/en/NETINSTALL.md), not built yet) |
 
-**Typical workflow:** `new-site.py` → adapt the data, `rsc-check.py site/` → `upload-seed.sh … --seed-inventory
+**Typical workflow:** `wizard/site-wizard.html` (or `new-site.py`) → adapt the data, `rsc-check.py site/` → `upload-seed.sh … --seed-inventory
 --bootstrap` (first setup, admin guide 6.2). Later with a new framework version: `git pull`,
 `upload-seed.sh … --overlay site`, on the manager `$cfmDiff` and `$cfmRelease`. In between `pull-site.sh`, so that
 your local copy of the site data stays current.
@@ -163,6 +165,9 @@ tools/new-site.py site --name cm1 --uplink ether1 --user <your-user> --mgmt-extr
 * `--lang de|en` chooses the language of the messages (without: `CFM_LANG`, otherwise German with a German locale,
   otherwise English); it is stored in `site/lang` and applies to `upload-seed.sh`.
 * Continue with the `STAND.md` and the admin guide, section 6.1.
+* `--from <dir>/wizard.json` creates the site from the answers of the configuration wizard ([`wizard/`](#wizard)):
+  the same files as its ZIP, plus `ONBOARDING.md`. Language and date come from the file; without a directory it is
+  named like the site. The generator lives in `tools/sitewizard.py` (tests: `tools/sitewizard-test.py`).
 
 ## `rsc-check.py`
 
@@ -325,6 +330,22 @@ hook). For devices with a framework version without `web/`, `install.html` still
 cfm-Monitor and cfm-DNS (code in the bookmark, drag again after every version); the cfm-Editor is only available via
 "cfm" (DT3.1.4). You can delete old bookmarks "cfm-Editor", "cfm-Monitor" and "cfm-WLAN" afterwards. More in the
 admin guide, 8.1, 8.10, 8.11.
+
+## `wizard/`
+
+The configuration wizard (TODO 113, admin guide 6.11): open `site-wizard.html` in the browser, enter network,
+devices, cabling and Wi-Fi, download the site as a ZIP. Existing devices come from `/export terse` of the devices or
+as a NetBox export ([`netbox-export.py`](#netbox-exportpy)). The page runs without network and without Python.
+
+* `site-wizard.html` is built: `build.py` combines `wizard.html` (frame, CSS), `wizard-core.js` (checks, generator,
+  plan, ZIP, export reader) and `wizard-ui.js` (interface) with the templates of the repo – example data from
+  `cfm/work`, inventory header, `templates/STAND.<lang>.md`, `bootstrap-manager.rsc` per language and the texts
+  `WIZnnn`. After changes to one of these sources run `tools/wizard/build.py` and commit the built file as well;
+  `build.py --check` verifies this (pre-commit hook, CI).
+* `wizard-core.js` and `tools/sitewizard.py` (for `new-site.py --from`) are two versions of the same generator.
+  `wizard-test.py` checks that they produce byte-identical files from the same `wizard.json` (in node, otherwise
+  Firefox headless), plus the operation of the page, the ZIP and reading exports (Firefox). In the lab:
+  `chr-lab/e2e-wizard.sh`.
 
 ## `upgrade-mirror.py`
 
@@ -594,3 +615,18 @@ tools/netbox-adopt.py … --diff-file vorschlag.diff | --write
 
 Nothing is deleted, comments and order stay; exit code 0 = nothing to do, 1 = proposal, 2 = error.
 Tests: `tools/netbox-adopt-test.py`.
+
+## `netbox-export.py`
+
+Outputs the planning of a site from NetBox as `wizard.json` for the configuration wizard (DT2.11): devices with
+`cfm_role`, port profiles, cables as uplink and peer, VLANs, MGMT network. The same as custom script *cfm-Export* in
+NetBox ([netbox/README.md](netbox/README.md)).
+
+```bash
+tools/netbox-export.py --netbox https://netbox.example --token-file <ro-token> --site <slug> -o wizard.json
+tools/netbox-export.py --plan plan.json -o wizard.json     # plan from netbox-compare.py --save-plan
+```
+
+Cables count only on trunk-like ports (not `wan`, not `access`); the root is the existing network (devices without
+`cfm_role`), otherwise the primary manager. The wizard does not take over LAGs (note, afterwards `netbox-adopt.py`).
+Tests: `tools/netbox-export-test.py`.

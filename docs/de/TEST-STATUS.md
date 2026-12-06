@@ -62,6 +62,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (DR4.3, DR4.4).
 * `e2e-mlag.sh`: LACP-Bonds, MLAG-Paar, isolierte VLANs und Aus/Ein eines Client-Ports nach dem Profilwechsel
   (TODO 109; 5 VMs, e1000-Karten).
+* `e2e-wizard.sh`: Konfigurations-Wizard (TODO 113): Site aus `wizard-lab.json` per `new-site.py --from`, Manager,
+  Secrets und Onboarding eines Routers mit den Befehlen aus der erzeugten `ONBOARDING.md` in deren Reihenfolge,
+  `$cfmCheck` ohne Fehler, Verkabelung gegen die erzeugten `links` (24 Prüfungen). Ohne Labor:
+  `tools/sitewizard-test.py`, `tools/wizard/wizard-test.py` (Parität Python/JS, Bedienung und ZIP in Firefox headless),
+  `tools/netbox-export-test.py`.
 
 ### Läufe je RouterOS-Version
 
@@ -245,6 +250,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Profilwechsel einmal aus/ein geschaltet, `SYS018`; `$cfmShow`-Prüfung über `SHW006`), `e2e-vrrp.sh` englisch
   **184/184** und deutsch **184/184** (zweimal). Dazwischen je ein einmaliger VRRP-Fehlschlag: englisch „r2
   idempotent: add=8;rem=3“, deutsch DHCP und WireGuard nach einem Master-Ausflug auf dem Backup an (TODO 110).
+  2026-12-06 abends, Branch `dev-0.9.1` (Konfigurations-Wizard, TODO 113): `e2e-wizard.sh fresh` **24/24** (vierter
+  Lauf). Der erste fand einen Fehler im Generator: `policy` und `trunk-ap` nannten die Zone `iot` ohne IoT-VLAN,
+  `$cfmCheck` lehnte das erste Release im Bootstrap ab (behoben, `09efcb0`); die beiden folgenden scheiterten an Test-
+  Timing (Secret-Schleife, veralteter Nachbar nach dem Onboarding), korrigiert im Skript.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

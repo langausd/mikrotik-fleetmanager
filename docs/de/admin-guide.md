@@ -752,7 +752,11 @@ den Geräten und dem Manager läuft nur RouterOS. Einzelheiten zu jedem Werkzeug
 ### 6.1 Vorlage anpassen
 
 Lege deine Standortdaten als privates Overlay an; Git ignoriert die Verzeichnisse `site/` und
-`site-*/`. `tools/new-site.py` legt es aus den Beispieldaten an, setzt Manager-Name, Uplink,
+`site-*/`. Am einfachsten geht das mit dem **Konfigurations-Wizard** (6.11): `tools/wizard/site-wizard.html` im
+Browser öffnen, Netz, Geräte, Verkabelung und WLAN eingeben, das ZIP herunterladen und im Wurzelverzeichnis des Repos
+auspacken. Er schreibt die ganze Site samt Hostfiles und einen Onboarding-Plan (`ONBOARDING.md`), der die
+Abschnitte 6.2 bis 7.3 für deine Geräte in der richtigen Reihenfolge zusammenfasst; Python braucht er nicht.
+Ohne Wizard legt `tools/new-site.py` das Overlay aus den Beispieldaten an, setzt Manager-Name, Uplink,
 Admin-User und Management-Zugang ein und schreibt dazu eine `STAND.md` und einen
 `bootstrap-manager.rsc` mit ausgefülltem Kopf:
 
@@ -856,6 +860,9 @@ funktionieren damit unverändert.
 4. **CAPsMAN** (Rolle `capsman`, z.B. `switch,capsman`) – am besten ein Gerät ohne VM darunter;
    ohne übernimmt der Primary-Manager (6.6).
 5. **APs.**
+
+Der Onboarding-Plan des Wizards (6.11) folgt dieser Reihenfolge und berücksichtigt die Verkabelung: Ein Gerät kommt
+nie vor dem Gerät, an dem es hängt.
 
 ### 6.5 Git-Sicherung (optional)
 
@@ -1014,6 +1021,54 @@ mit `tools/home-assistant/cfm_fleet.py` (Anleitung `home-assistant.md`, Abschnit
 den neuesten Stand. Ein Skript statt einer Datei, weil die API Dateien über 4 KB nicht liefert (ROUTEROS-QUIRKS).
 Nur der Primary schreibt es: Fällt er aus, meldet `cfm_fleet.py` einen Fehler (Sensor in HA nicht verfügbar), der
 Backup meldet den Ausfall wie gehabt (`primary`, 8.9). Das Skript ersetzt nichts: `$cfmStatus` und die Meldungen bleiben, wie sie sind.
+
+### 6.11 Konfigurations-Wizard: Site und Onboarding-Plan (DT2.10, DT2.11, DO2.3)
+
+`tools/wizard/site-wizard.html` ist eine einzelne HTML-Datei, die ohne Netz und ohne Python im Browser läuft (auch
+aus dem entpackten Release). Der Stand bleibt im Browser gespeichert; nichts verlässt den Rechner. Die Schritte:
+
+1. **Start:** Name der Site (`site-<name>`) und ihre Sprache. Woher die Geräte kommen:
+   * *Neu aufbauen* – alles im Dialog.
+   * *Laufender Gerätepark* – auf jedem Gerät `/export terse file=<name>`, die Dateien herunterladen und auswählen
+     (mehrere auf einmal). Der Wizard übernimmt Identity, Modell, Seriennummer, MGMT-Adresse, ein Profil je
+     Bridge-Port (`trunk` bei getaggten VLANs, `hybrid:<pvid>` mit eigener PVID, sonst `access:<pvid>`) und die
+     VLANs; das Gerät steht danach auf „Bestand“. Ein Port, hinter dem ein Switch hängen kann, braucht `vport:<vid>`
+     statt `access:<vid>` – das sieht der Export nicht, bitte von Hand ändern (7.3).
+   * *NetBox oder gespeicherte Sitzung* – eine `wizard.json` von früher oder den NetBox-Export: Custom Script
+     *cfm-Export* in NetBox (`tools/netbox/README.md`) oder `tools/netbox-export.py --netbox … --token-file …
+     --site <slug> -o wizard.json`. Geräte mit `cfm_role`, Port-Profile, Kabel (als Uplink und Gegenstelle), VLANs
+     und das MGMT-Netz kommen dann aus NetBox; Geräte ohne `cfm_role` vor den cfm-Geräten werden „außerhalb von cfm“.
+2. **Netz:** MGMT-VLAN und -Netz, Gateway, dein Admin-Benutzer, Management-Zugang (`mgmtExtra`), VLANs mit Zone,
+   DHCP-Bereich und Isolation. MGMT und das Onboarding-VLAN 88 legt der Wizard selbst an; `policy` und das Profil
+   `trunk-ap` nennen nur die Zonen, die es in der Site gibt.
+3. **Geräte:** je Gerät Name, Zustand, Rollen, Ring, MGMT-IP (Knopf „Vorschlag“), Modell, Seriennummer und die
+   Verkabelung: **Uplink-Port** (Richtung Manager bzw. Bestandsnetz), **hängt an** (Gerät oder Bestandsnetz) und der
+   **Port dort**. Daraus entstehen beide Enden des Kabels im Hostfile (`trunk`, zu einem reinen AP `trunk-ap`) und
+   zwischen zwei cfm-Geräten `links` für `$cfmLinks`. Ein Bestandsgerät behält am Uplink das Profil, das die Gegenseite heute liefert
+   („Uplink-Profil“, z.B. `hybrid:20`). Router bekommen das WAN (Port oder `vlan<VID>`, DHCP oder festes Gateway);
+   ab zwei Routern vergibt der Wizard `routerId` 1, 2 … (VRRP), die MGMT-IP ist dann `.250 + routerId`, beim
+   Einzelrouter das Gateway. Weitere Ports als `Port=Profil`, dazu `portDefault`. Gegenstellen, die cfm nicht
+   verwaltet (Internet-Router, Bestands-Switch), legst du als „außerhalb von cfm“ an.
+4. **WLAN:** Land und SSIDs (die erste ist die master-SSID), je SSID VLAN, Bänder, Isolation und „alte Geräte“
+   (WPA2 ohne FT und PMF, wie die IoT-SSID der Vorlage). Kanäle und alles Weitere kommen aus der Vorlage.
+5. **Extras:** Syslog-Server, Benachrichtigungs-URL, SNMPv3 (Server, Benutzer, Standort) und die Liste der weiteren
+   Funktionen mit ihren Kapiteln hier im Admin-Guide.
+6. **Prüfen und Download:** Fehler mit Sprung zum Schritt; ohne Fehler eine Vorschau jeder Datei, „Site als ZIP
+   herunterladen“ und „wizard.json speichern“.
+
+Das ZIP enthält `site-<name>/` mit `global.rsc`, `vlans.rsc`, `wifi.rsc`, den übrigen Vorlagen, `meta/inventory.rsc`,
+`hosts/<gerät>.rsc`, `lang`, `bootstrap-manager.rsc`, `STAND.md`, `ONBOARDING.md` und `wizard.json`. Die Kommentare der
+Beispieldateien bleiben erhalten. **`ONBOARDING.md`** ist der Plan zum Abhaken: Vorbereitung (Prüfung, Weg des
+MGMT-VLANs zum Manager, Gateway, Sicherung der Bestandsgeräte), der Primary-Manager (6.2), die Secrets mit allen
+Schlüsseln (6.3), dann je Gerät die Befehle – `$cfmRegister` und `$cfmOnboard sw=<Gegenstelle> port=<Port>` für neue
+Geräte, `manual=yes`, solange die Gegenstelle nicht von cfm verwaltet wird (DO1.7), Übernahme mit oder ohne Reset für
+Bestandsgeräte (7.3). Die Reihenfolge: Router samt den Geräten auf dem Weg dorthin zuerst, dann vom Manager nach
+außen, innerhalb einer Ebene Switch, Backup-Manager, CAPsMAN, AP. Liegt ein neues Gerät zwischen Manager und
+Bestandsnetz, warnt der Plan: Es muss das MGMT-VLAN schon vor dem Bootstrap des Managers durchreichen.
+
+Mit Python erzeugt `tools/new-site.py --from <site>/wizard.json --force` die Site jederzeit neu – dieselben Dateien wie
+der Wizard (ein Test hält beide Generatoren gleich). Bewusst nicht im Wizard: Bonds und MLAG, WireGuard,
+Freigabelisten, Leases und alles aus Abschnitt 8; nach dem Onboarding wie gewohnt in den Site-Daten ergänzen.
 
 ## 7. Geräte aufnehmen
 

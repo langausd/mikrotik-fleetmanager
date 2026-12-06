@@ -741,8 +741,12 @@ run only RouterOS. Details on every tool: [tools/README.md](../../tools/README.m
 
 ### 6.1 Adapt the site template
 
-Create your site data as a private overlay; Git ignores the directories `site/` and `site-*/`. `tools/new-site.py`
-creates it from the example data, fills in manager name, uplink, admin user and management access, and also writes
+Create your site data as a private overlay; Git ignores the directories `site/` and `site-*/`. The easiest way is the
+**configuration wizard** (6.11): open `tools/wizard/site-wizard.html` in the browser, enter network, devices, cabling
+and Wi-Fi, download the ZIP and unpack it in the root directory of the repo. It writes the whole site including host
+files and an onboarding plan (`ONBOARDING.md`) that sums up sections 6.2 to 7.3 for your devices in the right order;
+it needs no Python. Without the wizard, `tools/new-site.py`
+creates the overlay from the example data, fills in manager name, uplink, admin user and management access, and also writes
 a `STAND.md` and a `bootstrap-manager.rsc` with a filled-in header:
 
 ```bash
@@ -832,6 +836,9 @@ the manager with your own user: the role `manager` also stores the manager key f
 4. **CAPsMAN** (role `capsman`, e.g. `switch,capsman`) – preferably a device without a VM underneath; without one the
    primary manager takes over (6.6).
 5. **APs.**
+
+The onboarding plan of the wizard (6.11) follows this order and takes the cabling into account: a device never comes
+before the device it is connected to.
 
 ### 6.5 Git backup (optional)
 
@@ -982,6 +989,55 @@ and backup, same allow rule for `capsmanApi.from`). HA reads the script with `to
 file, because the API does not deliver files over 4 KB (ROUTEROS-QUIRKS). Only the primary writes it: if it fails,
 `cfm_fleet.py` reports an error (sensor unavailable in HA), and the backup reports the failure as usual (`primary`,
 8.9). The script replaces nothing: `$cfmStatus` and the messages stay as they are.
+
+### 6.11 Configuration wizard: site and onboarding plan (DT2.10, DT2.11, DO2.3)
+
+`tools/wizard/site-wizard.html` is a single HTML file that runs in the browser without network and without Python
+(also from the unpacked release). The state stays stored in the browser; nothing leaves the computer. The steps:
+
+1. **Start:** name of the site (`site-<name>`) and its language. Where the devices come from:
+   * *Build from scratch* – everything in the dialog.
+   * *Running device fleet* – on each device `/export terse file=<name>`, download the files and select them
+     (several at once). The wizard takes over identity, model, serial number, MGMT address, a profile per bridge
+     port (`trunk` with tagged VLANs, `hybrid:<pvid>` with its own PVID, otherwise `access:<pvid>`) and the VLANs;
+     the device is then set to "existing". A port that may have a switch behind it needs `vport:<vid>` instead of
+     `access:<vid>` – the export does not show this, please change it by hand (7.3).
+   * *NetBox or saved session* – a `wizard.json` from earlier or the NetBox export: custom script *cfm-Export* in
+     NetBox (`tools/netbox/README.md`) or `tools/netbox-export.py --netbox … --token-file … --site <slug> -o
+     wizard.json`. Devices with `cfm_role`, port profiles, cables (as uplink and peer), VLANs and the MGMT network
+     then come from NetBox; devices without `cfm_role` in front of the cfm devices become "outside of cfm".
+2. **Network:** MGMT VLAN and network, gateway, your admin user, management access (`mgmtExtra`), VLANs with zone,
+   DHCP range and isolation. The wizard adds MGMT and the onboarding VLAN 88 itself; `policy` and the profile
+   `trunk-ap` name only the zones that exist in the site.
+3. **Devices:** per device name, state, roles, ring, MGMT IP (button "Suggest"), model, serial number and the
+   cabling: **uplink port** (towards the manager or the existing network), **connected to** (device or existing
+   network) and the **port there**. From this come both ends of the cable in the host files (`trunk`, to a pure AP
+   `trunk-ap`) and, between two cfm devices, `links` for `$cfmLinks`. An existing device keeps on its uplink the profile the other side
+   delivers today ("uplink profile", e.g. `hybrid:20`). Routers get the WAN (port or `vlan<VID>`, DHCP or a fixed
+   gateway); from two routers on the wizard assigns `routerId` 1, 2 … (VRRP), the MGMT IP is then `.250 + routerId`,
+   for a single router the gateway. More ports as `port=profile`, plus `portDefault`. Peers that cfm does not manage
+   (internet router, existing switch) you add as "outside of cfm".
+4. **Wi-Fi:** country and SSIDs (the first one is the master SSID), per SSID VLAN, bands, isolation and "old
+   devices" (WPA2 without FT and PMF, like the IoT SSID of the template). Channels and everything else come from the
+   template.
+5. **Extras:** syslog server, notification URL, SNMPv3 (server, user, location) and the list of further functions
+   with their chapters here in the admin guide.
+6. **Check and download:** errors with a jump to the step; without errors a preview of each file, "Download site as
+   ZIP" and "Save wizard.json".
+
+The ZIP contains `site-<name>/` with `global.rsc`, `vlans.rsc`, `wifi.rsc`, the other templates, `meta/inventory.rsc`,
+`hosts/<device>.rsc`, `lang`, `bootstrap-manager.rsc`, `STAND.md`, `ONBOARDING.md` and `wizard.json`. The comments of
+the example files are kept. **`ONBOARDING.md`** is the plan to tick off: preparation (check, path of the MGMT VLAN to
+the manager, gateway, backup of existing devices), the primary manager (6.2), the secrets with all keys (6.3), then
+the commands per device – `$cfmRegister` and `$cfmOnboard sw=<peer> port=<port>` for new devices, `manual=yes` as
+long as cfm does not manage the peer (DO1.7), adoption with or without reset for existing devices (7.3). The order:
+routers together with the devices on the way there first, then from the manager outwards, within one level switch,
+backup manager, CAPsMAN, AP. If a new device sits between manager and existing network, the plan warns: it has to
+pass the MGMT VLAN before the bootstrap of the manager.
+
+With Python, `tools/new-site.py --from <site>/wizard.json --force` regenerates the site at any time – the same files
+as the wizard (a test keeps both generators equal). Deliberately not in the wizard: bonds and MLAG, WireGuard, release
+lists, leases and everything from section 8; add them to the site data after the onboarding as usual.
 
 ## 7. Adopting devices
 

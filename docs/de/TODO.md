@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 112). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 114). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,9 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-06 (Nutzer): 113 – Konfigurations-Wizard für neue Standorte** (lokale HTML-Seite, ZIP mit der
+  Site und `wizard.json`, Onboarding-Plan aus der Topologie; DT2.10, DT2.11, DO2.3), dazu **114 – Onboarding-Warteschlange
+  am Manager** (später).
 * **Neu 2026-12-06 (Nutzer): 112 – NetBox-Import legt Kabel zu Geräten außerhalb von cfm an**, wenn der
   LLDP/MNDP-Nachbar eindeutig zu einem Gerät und Interface in NetBox passt; Abgleich erkennt den Alternativ-Modus
   eines umschaltbaren Ports.
@@ -706,3 +709,26 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Irre. Vorschlag: Entspricht das Ist dem `alt`-Profil des `portSwitch`, ein eigener Hinweis „Umschaltung: alt
       (access:175)“ bzw. gar keiner. Import und `--overwrite` nehmen weiter das Soll aus dem Hostfile (nie den
       Alternativ-Modus) – so ist es heute schon, im Test festhalten.
+113. **Konfigurations-Wizard für neue Standorte** (Nutzer 2026-12-06, für 0.9.1; DT2.10, DT2.11, DO2.3): Neue Nutzer
+    schreiben die lokale Site für ein frisches Deployment nicht mehr von Hand aus den Beispieldaten, und das Onboarding
+    der Geräte wird geplant – automatisch in geeigneter Reihenfolge oder manuell in einem laufenden Gerätepark.
+    * **Form:** lokale HTML-Seite `tools/wizard/site-wizard.html` (offline, ohne Python), erzeugt ein ZIP mit
+      `site-<name>/` (Site-Daten, `meta/inventory.rsc`, `hosts/`, `lang`, `STAND.md`, `bootstrap-manager.rsc`,
+      `ONBOARDING.md`) und den Antworten als `wizard.json`; eine `wizard.json` lässt sich wieder einlesen.
+    * **Umfang:** Netz und MGMT-VLAN, VLANs, Manager, Admin, `mgmtExtra`, Geräte (Name, Rolle, Ring, IP, Modell),
+      Topologie (je Gerät Uplink-Port und Gegenstelle), Hostfiles, Router/WAN, WLAN (Land, SSIDs). Weitere Funktionen
+      als Hinweis mit Kapitel im Admin-Guide; einfache Felder (Syslog, Benachrichtigung, SNMP) gleich im Wizard.
+    * **Zwei Generatoren:** `tools/new-site.py --from wizard.json` erzeugt dasselbe in Python; ein Paritätstest
+      vergleicht beide. Später prüfen, ob der JS-Generator durch `new-site.py` ersetzt werden kann.
+    * **Bestand:** Der Wizard schlägt `/export terse` der Geräte oder einen NetBox-Export als Quelle vor, sonst fragt
+      er alles ab. NetBox-Export als JSON aus einem Modul, das als Custom Script und als `tools/netbox-export.py`
+      läuft.
+    * **Plan:** je Gerät neu (Onboarding 7.1), Bestand mit Reset, Bestand ohne Reset (7.3) oder außerhalb von cfm;
+      Reihenfolge entlang des Baums, `$cfmOnboard sw=… port=…` bzw. `manual=yes`.
+    * **Tests:** Browser-Test (Firefox headless), Paritätstest mit `new-site.py`, e2e im CHR-Labor (Site aus einer
+      `wizard.json` der Labortopologie, Plan in der erzeugten Reihenfolge).
+114. **Onboarding-Warteschlange am Manager** (Nutzer 2026-12-06, aus 113 abgetrennt, später): Der Manager arbeitet
+    registrierte Geräte nacheinander ab (z.B. `$cfmOnboardQueue`) und schaltet den nächsten Port erst, wenn das
+    vorige Gerät „ok“ meldet – Reihenfolge und Ports aus dem Onboarding-Plan des Wizards (DO2.3). Zu klären: Format der
+    Warteschlange (Datei aus dem Plan oder Befehle), Verhalten bei Fehler/Timeout (anhalten oder überspringen),
+    Zusammenspiel mit Releases während der Sitzung (DO1.6).

@@ -1094,6 +1094,32 @@ niemand die Sitzung neu starten. Ohne Menü (vor 7.17) bleibt `devmiss` leer und
 
 **Begründung:** Befund an einem Standort (TODO 28): Drei noch nicht aufgenommene Geräte erzeugten bei jedem Release eine Fehlerzeile und beim Secret-Push eine Warnung; ein fremdes Gerät unter der geplanten Adresse wäre mit angestoßen worden. Auch ein per `$cfmRegister` eingetragenes Gerät ist bis zum Enroll nicht erreichbar. Nebenbei hielten solche Einträge den automatischen Ring-Aufstieg und `$cfmUpgrade ring=/all=yes` auf (Status ohne Architektur).
 
+#### <a id="do2.3"></a>DO2.3 · Onboarding-Plan aus der Topologie
+
+*2026-12-06 · Nutzer (TODO 113)*
+
+**Frage:** Wie plant der Wizard das Onboarding – in welcher Reihenfolge, mit welchen Ports, und wie mit Geräten, die
+schon laufen?
+
+**Optionen (gewählt fett):** Automatik: Plan und Warteschlange am Manager · nur Plan mit Befehlen · **Plan jetzt,
+Warteschlange als eigener TODO-Punkt** (Nutzer, TODO 114); Topologie: **je Gerät „hängt an Gerät/Port“** (Nutzer) · nur
+Reihenfolge nach Rollen; Bestandsgeräte: **je Gerät wählbar: neu, Bestand mit Reset, Bestand ohne Reset, außerhalb
+von cfm** (Nutzer) · nur neu oder Bestand mit Reset
+
+**Umsetzung (*technisch, nicht abgefragt*):** Jedes Gerät nennt Uplink-Port und Gegenstelle (Gerät und Port, oder
+„Bestandsnetz“). Daraus entsteht ein Baum: Beide Enden eines Kabels bekommen ein Trunk-Profil (`trunk-ap` zum AP) und
+einen Eintrag `links` für `$cfmLinks`. Reihenfolge in `ONBOARDING.md`: Primary-Manager per Bootstrap (6.2), Secrets (6.3),
+dann die Router samt den Geräten auf dem Weg dorthin, danach der Baum Ebene für Ebene vom Manager nach außen, innerhalb
+einer Ebene Switch, Backup-Manager, CAPsMAN, AP (6.4). Für ein neues Gerät steht `$cfmRegister` und `$cfmOnboard
+sw=<Gegenstelle> port=<Port>`, wenn die Gegenstelle im Plan vorher aufgenommen ist, sonst `manual=yes` mit dem Hinweis,
+den Port von Hand ins Onboarding-VLAN zu legen (DO1.7); Bestand mit Reset und ohne Reset folgen 7.3 (vorher Export und
+Backup); Geräte außerhalb von cfm erscheinen nur als Gegenstelle. Ein Gerät steht im Plan nie vor seiner Gegenstelle;
+Zyklen und fehlende Gegenstellen meldet der Wizard vor dem Download.
+
+**Begründung:** Ein Gerät ist erst über seine Gegenstelle erreichbar; Router zuerst, weil sie Gateway und den
+Internetzugang für das RouterOS-Update beim Onboarding stellen (6.4). Die Warteschlange am Manager ändert
+`mgr-onboard.rsc` und braucht eigene Tests – der Plan hilft schon ohne sie.
+
 ### <a id="do3"></a>DO3 · Manager aufsetzen
 
 #### <a id="do3.1"></a>DO3.1 · Manager-Bootstrap auf leerer Config
@@ -3067,6 +3093,57 @@ lassen sich im Diff leicht prüfen und wie in `leases.rsc` von Hand einarbeiten.
 NetBox und soll deshalb eine bewusste Entscheidung sein. Tests: `netbox-uebernahme-test.py` (15),
 `netbox-import-test.py` (24).
 
+#### <a id="dt2.10"></a>DT2.10 · Konfigurations-Wizard für neue Standorte
+
+*2026-12-06 · Nutzer (TODO 113)*
+
+**Frage:** Wie kommen neue Nutzer ohne Handarbeit an den Beispieldaten zu einer lokalen Site für ein frisches
+Deployment?
+
+**Optionen (gewählt fett):** Form: Python-CLI · **lokale HTML-Seite** (Nutzer) · `new-site.py` erweitern; Umfang: nur
+Kern · **Kern plus WLAN, weitere Funktionen als Hinweis mit Kapitel im Admin-Guide; was einfacher einzubauen als zu
+beschreiben ist, gleich im Wizard** (Nutzer) · möglichst vollständig; Ausgabe: **ZIP-Download mit `wizard.json`**
+(Nutzer) · File System Access API · beides; zwei Generatoren: **beide behalten, Paritätstest, `new-site.py` liest
+zusätzlich `wizard.json`** (Nutzer: niedrigschwelliger Einstieg ohne Python; später prüfen, ob der JS-Generator durch
+`new-site.py` ersetzt wird) · nur `new-site.py --from` · `new-site.py` ablösen; Tests: **Browser-Test, Paritätstest,
+e2e im CHR-Labor** (Nutzer)
+
+**Umsetzung (*technisch, nicht abgefragt*):** `tools/wizard/site-wizard.html` ist eine einzelne Datei ohne Netz und ohne
+Bibliotheken, gebaut von `tools/wizard/build.py` aus `wizard.js` und den Vorlagen des Repos (Beispieldaten aus
+`cfm/work`, Inventar-Kopf, `STAND.<lang>.md`, `bootstrap-manager.rsc` je Sprache ausgefüllt), deshalb wie
+`install.html` im Repo und im Pre-Commit-Hook mit `--check`. Oberfläche in beiden Sprachen in derselben Datei (Texte
+`WIZnnn` aus `cfm/i18n/<lang>.tsv`), umschaltbar; die Sprache der Site wählt man getrennt davon. Das ZIP schreibt die Seite
+selbst (unkomprimiert, CRC32), damit kein Code aus dem Netz nötig ist. Die Site-Dateien entstehen wie bei `new-site.py`
+aus den Beispieldateien, deren Kopfkommentare erhalten bleiben; die Datenblöcke (`cfmVlans`, `cfmInv`, `ssids`,
+Hostfiles) schreibt der Generator neu, einzelne Werte in `global.rsc` und `wifi.rsc` ersetzt er. `wizard.json` trägt
+Version, Datum und alle Antworten; mit demselben Datum erzeugen beide Generatoren byteweise dieselben Dateien.
+
+**Begründung:** Der erste Schritt soll ohne Python, Git und Shell gehen (Download, Doppelklick). Die Vorlagen kommen beim
+Bauen aus dem Repo, damit der Wizard nicht hinter den Beispieldaten zurückbleibt; der Paritätstest hält beide
+Generatoren gleich.
+
+#### <a id="dt2.11"></a>DT2.11 · Wizard: Bestandsgeräte aus Export oder NetBox
+
+*2026-12-06 · Nutzer (TODO 113)*
+
+**Frage:** Woher kennt der Wizard die Geräte eines laufenden Geräteparks?
+
+**Optionen (gewählt fett):** **dem Admin vorschlagen: `/export terse` der Geräte oder, falls vorhanden, NetBox, sonst
+alles im Dialog** (Nutzer); NetBox: über `netbox-adopt.py` ins neue Overlay · direkt per API aus dem Browser (CORS) ·
+**JSON-Export einlesen** (Nutzer); Exportwerkzeug: **ein Modul als Custom Script und als `tools/netbox-export.py`**
+(Nutzer) · nur CLI · nur Custom Script
+
+**Umsetzung (*technisch, nicht abgefragt*):** Aus einem `/export terse` (auch mehrere Dateien auf einmal) liest der
+Wizard Identity, Modell und Seriennummer aus dem Kopf, Ethernet-Ports, Bridge-Ports mit PVID und Bridge-VLANs, die
+MGMT-Adresse (Adresse im MGMT-VLAN). Uplink und Gegenstelle wählt der Admin, ein Export nennt sie nicht. Daraus wird je Port ein Profil vorgeschlagen, wie Admin-Guide 7.3 es verlangt: `trunk` bei getaggten VLANs ohne
+PVID-Wechsel, `hybrid:<pvid>` bei getaggten VLANs mit eigener PVID, `access:<vid>` sonst; das Gerät bekommt den Zustand
+„Bestand“. Der NetBox-Export schreibt dasselbe Format wie der Wizard (`wizard.json`, Teil `devices` und `vlans`, Quelle
+`netbox`), sodass er wie eine gespeicherte Sitzung eingelesen wird. Das Modul liest NetBox als Custom Script über das
+ORM, als CLI über REST mit lesendem Token (wie DT2.3).
+
+**Begründung:** Ein gemeinsames Format für Sitzung und NetBox-Export braucht im Wizard nur einen Einlesepfad. Ein
+Browser-Zugriff auf NetBox bräuchte eine CORS-Freigabe und ein Token in der Seite.
+
 ### <a id="dt3"></a>DT3 · Browser-Werkzeuge
 
 #### <a id="dt3.1"></a>DT3.1 · Editor im Browser: Lesezeichen für WebFig
@@ -3769,3 +3846,10 @@ Custom Fields, Version bleibt `0.9.1` (DG1.7.3); übrige Werkzeuge übersetzen, 
 teilweise); TODO 109 nur bei Änderung von `pvid`/`frame-types`, alle Ports mit `hw=yes`, am Management-Port nur warnen
 (DP1.5). Technisch dazu und zur Bestätigung: eingebetteter Textblock der Einzeldatei-Werkzeuge, Beschränkung von DP1.5
 auf cfm-geführte Ports.
+
+### Konfigurations-Wizard (2026-12-06)
+
+Nutzer (Befragung am Nikolaustag, Branch `dev-0.9.1`): lokale HTML-Seite mit ZIP-Download und `wizard.json`, Kern plus
+WLAN, zwei Generatoren mit Paritätstest (`new-site.py --from`), Bestand aus `/export terse` oder NetBox-Export (Custom
+Script und CLI aus einem Modul), Onboarding-Plan aus der Topologie mit Zustand je Gerät, Warteschlange am Manager
+später (DT2.10, DT2.11, DO2.3; TODO 113, 114).

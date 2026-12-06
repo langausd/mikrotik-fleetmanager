@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 111). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 112). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,9 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-06 (Nutzer): 112 – NetBox-Import legt Kabel zu Geräten außerhalb von cfm an**, wenn der
+  LLDP/MNDP-Nachbar eindeutig zu einem Gerät und Interface in NetBox passt; Abgleich erkennt den Alternativ-Modus
+  eines umschaltbaren Ports.
 * **Neu 2026-12-06 (Hardware, Prüfliste 0.9.0 am ersten Standort): 111 – Kleinigkeiten in den Ausgaben**
   (`$cfmStatus`, `$cfmPlan`, `$cfmChannels`, Log von `cfm-drop6`); Nutzer: im Anschluss an 0.9.0 in 0.9.1 beheben.
 * **Neu 2026-12-06 (Labor, Nachtschicht 0.9.1): 110 – nach einem kurzen Master-Ausflug (DR1.5) bleiben DHCP und
@@ -683,3 +686,17 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     * **`cfm-drop6`:** Ein Gerät im Client-VLAN sendet alle 10 min UDP von seiner Link-Local-Adresse an `ff02::1`
       (Port 53805); jeder Router loggt das. Zur Entscheidung: Multicast an `ff02::/16` vor der Log-Regel still
       verwerfen (wie MNDP, UDP 5678), oder loggen lassen, weil selten und damit auffällig.
+112. **NetBox: Kabel zu Geräten außerhalb von cfm, umschaltbare Ports** (Nutzer 2026-12-06, Prüfliste 0.9.0 am ersten
+    Standort; DT2.3, DT2.7):
+    * **Kabel:** `netbox-import.py` legt Kabel nur zwischen zwei Geräten im cfm-Inventar an. Sieht ein Router per
+      LLDP/MNDP einen Host außerhalb von cfm (z.B. Proxmox-Host `host.example:lan`), bleibt es beim Hinweis „in NetBox
+      kein Kabel (Gerät außerhalb von cfm)“. Vorschlag: Steht das Gerät schon in NetBox (ohne `cfm_role`) und hat es
+      ein Interface mit dem gemeldeten Namen, legt der Import (`--write`, `--live --adopt-plan`) das Kabel an – nur bei
+      eindeutigem Treffer (Name des Geräts bzw. erstes Label des DNS-Namens, genau ein Interface), beide Enden frei;
+      sonst wie bisher Hinweis. Geräte selbst legt der Import nicht an (Typ, Rolle, Standort entscheidet der Admin).
+      Zu klären: Nachbar ohne Identität (nur MAC, z.B. PC) – über die MAC am NetBox-Interface zuordnen?
+    * **Umschaltbarer Port (`portSwitch`, DP1.4):** Steht der Port im Alternativ-Modus (z.B. `access:175` statt
+      `hybrid:177`), meldet der Abgleich „Soll …, Gerät untagged 175 – Release noch nicht angewendet?“. Das führt in die
+      Irre. Vorschlag: Entspricht das Ist dem `alt`-Profil des `portSwitch`, ein eigener Hinweis „Umschaltung: alt
+      (access:175)“ bzw. gar keiner. Import und `--overwrite` nehmen weiter das Soll aus dem Hostfile (nie den
+      Alternativ-Modus) – so ist es heute schon, im Test festhalten.

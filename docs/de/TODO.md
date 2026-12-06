@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 109). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 111). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,8 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-06 (Hardware, Prüfliste 0.9.0 am ersten Standort): 111 – Kleinigkeiten in den Ausgaben**
+  (`$cfmStatus`, `$cfmPlan`, `$cfmChannels`, Log von `cfm-drop6`); Nutzer: im Anschluss an 0.9.0 in 0.9.1 beheben.
 * **Neu 2026-12-06 (Labor, Nachtschicht 0.9.1): 110 – nach einem kurzen Master-Ausflug (DR1.5) bleiben DHCP und
   WireGuard auf dem Backup an** (einmal in vier VRRP-Läufen, Router-Code wie 0.9.0).
 * *Umgesetzt 2026-12-06 (Nachtschicht, Branch `dev-0.9.1`):* 109 (DP1.5), Hardware offen.
@@ -665,3 +667,19 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     LAN-Client bekam seine Lease von cm1 (DHCP-Server .253). Vorschlag zur Entscheidung: `on-master` prüft
     nach der Wartezeit zusätzlich, ob kein anderer Master zu hören ist, oder `on-backup` läuft nach 5 s noch einmal
     (Abschalten ist ungefährlich); dazu prüfen, wann RouterOS `running` am VRRP-Interface zurücksetzt.
+111. **Kleinigkeiten aus der Prüfliste 0.9.0** (Hardware 2026-12-06, erster Standort, Framework 0.9.0-dev, 7.25.2; alle
+    schon vor 0.9.0 vorhanden oder ohne Folgen für den Betrieb, deshalb nach 0.9.0 in 0.9.1):
+    * **`$cfmStatus`:** Bei eingetragenen, nicht aufgenommenen Geräten steht in der Spalte „Ist“ ein einzelnes `v`
+      (Präfix ohne Versionsnummer). Vorschlag: `-` wie in „Zuletzt“.
+    * **`$cfmPlan`:** Die Prüfungen am Manager schreiben „Warnung: cfm-CHK…“, die Warnungen aus dem Probelauf am Router
+      „WARNUNG cfm-X…“ – einheitlich ein Präfix. Dieselbe Sache steht zweimal (CHK010 am Manager, XST003 am Router:
+      Standort ohne `pubkey`); XST003 erscheint dabei in der Konsole in ASCII („Schluessel“), weil der Text mit
+      Flag `L` beim Bauen umgeschrieben wird (DG1.7.2) – im Probelauf ist es aber Konsolenausgabe. Vorschlag: im
+      Probelauf die Warnungen des Routers weglassen, die der Manager schon gemeldet hat, oder die Konsolenfassung
+      mit Umlauten ausgeben.
+    * **`$cfmChannels`:** Ein abgeschaltetes WLAN-Interface ohne cfm-Kommentar (Rest eines MLO-Tests, `mld1`)
+      erscheint als Zeile ohne Band und Kanal. Vorschlag: Interfaces ohne Kanal bzw. abgeschaltete weglassen oder als
+      „aus“ kennzeichnen.
+    * **`cfm-drop6`:** Ein Gerät im Client-VLAN sendet alle 10 min UDP von seiner Link-Local-Adresse an `ff02::1`
+      (Port 53805); jeder Router loggt das. Zur Entscheidung: Multicast an `ff02::/16` vor der Log-Regel still
+      verwerfen (wie MNDP, UDP 5678), oder loggen lassen, weil selten und damit auffällig.

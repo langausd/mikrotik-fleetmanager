@@ -24,7 +24,7 @@ ONB_VLAN = 88
 ROLES = ["router", "switch", "ap", "capsman", "manager", "manager-backup"]
 STATES = ["new", "reset", "keep", "foreign"]
 ZONES = ["lan", "iot", "guest", "mgmt"]
-COPY = ["profiles.rsc", "wireguard.rsc", "leases.rsc", "mlag.rsc", "dns.rsc"]
+COPY = ["wireguard.rsc", "leases.rsc", "mlag.rsc", "dns.rsc"]
 # Reihenfolge innerhalb einer Ebene des Baums (Admin-Guide 6.4)
 ROLE_PRIO = {"router": 0, "switch": 1, "manager-backup": 2, "capsman": 3, "ap": 4}
 FEATURES = ["WIZ160", "WIZ161", "WIZ162", "WIZ163", "WIZ164", "WIZ165", "WIZ166", "WIZ167", "WIZ168", "WIZ169",
@@ -406,7 +406,7 @@ def templates(root):
         with open(os.path.join(*p), encoding="utf-8") as fh:
             return fh.read()
     tpl = {"work": {}, "stand": {}, "bootstrap": {}, "bst025": {}, "texts": {}}
-    for f in ["global.rsc", "vlans.rsc", "wifi.rsc"] + COPY:
+    for f in ["global.rsc", "vlans.rsc", "wifi.rsc", "profiles.rsc"] + COPY:
         tpl["work"][f] = rd(work, f)
     tpl["inventory"] = rd(root, "cfm", "meta", "inventory.rsc")
     src = rd(root, "bootstrap", "bootstrap-manager.rsc")
@@ -450,6 +450,40 @@ def _list(xs):
     return "{" + ";".join(_q(x) for x in xs) + "}"
 
 
+def zones(w):
+    """Zonen der Site: mgmt und onboard immer, dazu die der VLANs."""
+    return ["mgmt", "onboard"] + [z for z in ZONES if z not in ("mgmt",) and any(v["zone"] == z for v in w["vlans"])]
+
+
+def _zone_item_ok(it, zs):
+    """Ziel einer policy-Zeile behalten? Zonen nur, wenn es sie gibt; *, wan, mtupdate, allow:… immer."""
+    b = it.lstrip("*")
+    return it == "*" or b in zs or b in ("wan", "mtupdate") or b.startswith("wan@") or b.startswith("allow:")
+
+
+def gen_policy(w, s):
+    """policy der Vorlage auf die Zonen der Site kürzen (sonst lehnt $cfmCheck das Release ab: CHK130/CHK132)."""
+    zs = zones(w)
+
+    def block(m):
+        rows = []
+        for line in m.group(2).split("\n"):
+            mm = re.match(r'^(\s*)"([^"]+)"="([^"]*)";?$', line)
+            if not mm or mm.group(2) not in zs:
+                continue
+            items = [x for x in mm.group(3).split(",") if _zone_item_ok(x, zs)]
+            rows.append(mm.group(1) + '"' + mm.group(2) + '"="' + ",".join(items) + '"')
+        return m.group(1) + ";\n".join(rows) + m.group(3)
+    return _sub1(s, r'("policy"=\{\n)([\s\S]*?)(\n  \};)', block)
+
+
+def gen_profiles(w, src):
+    """trunk-ap tagt nur die Zonen, die es gibt (sonst CHK071)."""
+    zs = zones(w)
+    return _sub1(src, r'("trunk-ap"=\{"tag"=")([^"]*)(")',
+                 lambda m: m.group(1) + ",".join(z for z in m.group(2).split(",") if z in zs) + m.group(3))
+
+
 def gen_global(w, src):
     n, ex = w["net"], w["extras"]
     mgrs = [d["ip"] for d in cfm_devices(w) if has(d, "manager")] + \
@@ -473,7 +507,7 @@ def gen_global(w, src):
     s = _sub1(s, r'"mgmtExtra"=\{[^}]*\};', '"mgmtExtra"=' + _list(w["admin"]["mgmtExtra"]) + ";")
     s = _sub1(s, r'"users"=\{[^}]*\};', '"users"={' + _q(w["admin"]["user"]) + '="full"};')
     s = _sub1(s, r'("notify"=\{"url"=)"[^"]*"', lambda m: m.group(1) + _q(ex["notify"]))
-    return s
+    return gen_policy(w, s)
 
 
 def _vlan_entry(vid, fields):
@@ -538,7 +572,9 @@ def host_ports(w, d):
     ports, links = [], []
     prof = link_profile(d)
     ports.append((d["uplink"], prof))
-    if d["peer"]:
+    p = by_name(w).get(d["peer"])
+    # links nur zwischen cfm-Geräten: $cfmCheck erwartet die Gegenstelle im Inventar (CHK180)
+    if p is not None and p["state"] != "foreign":
         links.append((d["uplink"], d["peer"] + (":" + d["peerPort"] if d["peerPort"] else "")))
     for c in children(w, d):
         ports.append((c["peerPort"], link_profile(c)))
@@ -765,6 +801,7 @@ def generate(w, tpl):
     f["global.rsc"] = gen_global(w, work["global.rsc"])
     f["vlans.rsc"] = gen_vlans(w, work["vlans.rsc"])
     f["wifi.rsc"] = gen_wifi(w, work["wifi.rsc"])
+    f["profiles.rsc"] = gen_profiles(w, work["profiles.rsc"])
     for c in COPY:
         f[c] = work[c]
     f["meta/inventory.rsc"] = gen_inventory(w, tpl["inventory"])

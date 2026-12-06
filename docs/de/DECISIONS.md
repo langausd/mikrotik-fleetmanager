@@ -1107,8 +1107,9 @@ Reihenfolge nach Rollen; Bestandsgeräte: **je Gerät wählbar: neu, Bestand mit
 von cfm** (Nutzer) · nur neu oder Bestand mit Reset
 
 **Umsetzung (*technisch, nicht abgefragt*):** Jedes Gerät nennt Uplink-Port und Gegenstelle (Gerät und Port, oder
-„Bestandsnetz“). Daraus entsteht ein Baum: Beide Enden eines Kabels bekommen ein Trunk-Profil (`trunk-ap` zum AP) und
-einen Eintrag `links` für `$cfmLinks`. Reihenfolge in `ONBOARDING.md`: Primary-Manager per Bootstrap (6.2), Secrets (6.3),
+„Bestandsnetz“). Daraus entsteht ein Baum: Beide Enden eines Kabels bekommen ein Trunk-Profil (`trunk-ap` zum AP) und,
+wenn beide Geräte cfm verwaltet, einen Eintrag `links` für `$cfmLinks` (zu einem Gerät außerhalb von cfm nicht: die
+Prüfung erwartet die Gegenstelle im Inventar, CHK180). Reihenfolge in `ONBOARDING.md`: Primary-Manager per Bootstrap (6.2), Secrets (6.3),
 dann die Router samt den Geräten auf dem Weg dorthin, danach der Baum Ebene für Ebene vom Manager nach außen, innerhalb
 einer Ebene Switch, Backup-Manager, CAPsMAN, AP (6.4). Für ein neues Gerät steht `$cfmRegister` und `$cfmOnboard
 sw=<Gegenstelle> port=<Port>`, wenn die Gegenstelle im Plan vorher aufgenommen ist, sonst `manual=yes` mit dem Hinweis,
@@ -3115,7 +3116,10 @@ Bibliotheken, gebaut von `tools/wizard/build.py` aus `wizard.js` und den Vorlage
 `WIZnnn` aus `cfm/i18n/<lang>.tsv`), umschaltbar; die Sprache der Site wählt man getrennt davon. Das ZIP schreibt die Seite
 selbst (unkomprimiert, CRC32), damit kein Code aus dem Netz nötig ist. Die Site-Dateien entstehen wie bei `new-site.py`
 aus den Beispieldateien, deren Kopfkommentare erhalten bleiben; die Datenblöcke (`cfmVlans`, `cfmInv`, `ssids`,
-Hostfiles) schreibt der Generator neu, einzelne Werte in `global.rsc` und `wifi.rsc` ersetzt er. `wizard.json` trägt
+Hostfiles) schreibt der Generator neu, einzelne Werte in `global.rsc` und `wifi.rsc` ersetzt er. `policy` in
+`global.rsc` und das Profil `trunk-ap` kürzt er auf die Zonen, die die Site hat (`mgmt`, `onboard` und die der VLANs) –
+eine Zone ohne VLAN lehnt `$cfmCheck` ab (CHK071, CHK130, CHK132; Befund im ersten Labor-Lauf, `rsc-check` sieht das
+nicht). `wizard.json` trägt
 Version, Datum und alle Antworten; mit demselben Datum erzeugen beide Generatoren byteweise dieselben Dateien.
 
 **Begründung:** Der erste Schritt soll ohne Python, Git und Shell gehen (Download, Doppelklick). Die Vorlagen kommen beim

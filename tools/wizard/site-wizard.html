@@ -95,7 +95,7 @@ a { color: var(--accent); }
   const ROLES = ["router", "switch", "ap", "capsman", "manager", "manager-backup"];
   const STATES = ["new", "reset", "keep", "foreign"];
   const ZONES = ["lan", "iot", "guest", "mgmt"];
-  const COPY = ["profiles.rsc", "wireguard.rsc", "leases.rsc", "mlag.rsc", "dns.rsc"];
+  const COPY = ["wireguard.rsc", "leases.rsc", "mlag.rsc", "dns.rsc"];
   const ROLE_PRIO = { router: 0, switch: 1, "manager-backup": 2, capsman: 3, ap: 4 };
   const FEATURES = ["WIZ160", "WIZ161", "WIZ162", "WIZ163", "WIZ164", "WIZ165", "WIZ166", "WIZ167", "WIZ168",
     "WIZ169", "WIZ170", "WIZ171"];
@@ -373,6 +373,30 @@ a { color: var(--accent); }
   const q = (s) => '"' + s + '"';
   const list = (xs) => "{" + xs.map(q).join(";") + "}";
 
+  // Zonen der Site: mgmt und onboard immer, dazu die der VLANs (wie sitewizard.zones)
+  const zones = (w) => ["mgmt", "onboard"].concat(ZONES.filter((z) => z !== "mgmt" && w.vlans.some((v) => v.zone === z)));
+  function zoneItemOk(it, zs) {
+    const b = it.replace(/^\*+/, "");
+    return it === "*" || zs.includes(b) || b === "wan" || b === "mtupdate" || b.startsWith("wan@") || b.startsWith("allow:");
+  }
+  function genPolicy(w, s) {
+    const zs = zones(w);
+    return sub1(s, '("policy"=\\{\\n)([\\s\\S]*?)(\\n  \\};)', (m, g1, g2, g3) => {
+      const rows = [];
+      for (const line of g2.split("\n")) {
+        const mm = /^(\s*)"([^"]+)"="([^"]*)";?$/.exec(line);
+        if (!mm || !zs.includes(mm[2])) continue;
+        const items = mm[3].split(",").filter((x) => zoneItemOk(x, zs));
+        rows.push(mm[1] + '"' + mm[2] + '"="' + items.join(",") + '"');
+      }
+      return g1 + rows.join(";\n") + g3;
+    });
+  }
+  function genProfiles(w, src) {
+    const zs = zones(w);
+    return sub1(src, '("trunk-ap"=\\{"tag"=")([^"]*)(")', (m, g1, g2, g3) => g1 + g2.split(",").filter((z) => zs.includes(z)).join(",") + g3);
+  }
+
   function genGlobal(w, src) {
     const n = w.net, ex = w.extras;
     const mgrs = cfmDevices(w).filter((d) => has(d, "manager")).map((d) => d.ip)
@@ -396,7 +420,7 @@ a { color: var(--accent); }
     s = sub1(s, '"mgmtExtra"=\\{[^}]*\\};', '"mgmtExtra"=' + list(w.admin.mgmtExtra) + ";");
     s = sub1(s, '"users"=\\{[^}]*\\};', '"users"={' + q(w.admin.user) + '="full"};');
     s = sub1(s, '("notify"=\\{"url"=)"[^"]*"', (m, g1) => g1 + q(ex.notify));
-    return s;
+    return genPolicy(w, s);
   }
   const vlanEntry = (vid, f) => "  " + q(String(vid)) + "={" + f.map(([k, v]) => '"' + k + '"=' + v).join(";") + "}";
 
@@ -443,7 +467,9 @@ a { color: var(--accent); }
 
   function hostPorts(w, d) {
     const ports = [[d.uplink, linkProfile(d)]], links = [];
-    if (d.peer) links.push([d.uplink, d.peer + (d.peerPort ? ":" + d.peerPort : "")]);
+    const p = byName(w)[d.peer];
+    // links nur zwischen cfm-Geräten: $cfmCheck erwartet die Gegenstelle im Inventar (CHK180)
+    if (p && p.state !== "foreign") links.push([d.uplink, d.peer + (d.peerPort ? ":" + d.peerPort : "")]);
     for (const c of children(w, d)) {
       ports.push([c.peerPort, linkProfile(c)]);
       links.push([c.peerPort, c.name + ":" + c.uplink]);
@@ -627,6 +653,7 @@ a { color: var(--accent); }
     f["global.rsc"] = genGlobal(w, work["global.rsc"]);
     f["vlans.rsc"] = genVlans(w, work["vlans.rsc"]);
     f["wifi.rsc"] = genWifi(w, work["wifi.rsc"]);
+    f["profiles.rsc"] = genProfiles(w, work["profiles.rsc"]);
     for (const c of COPY) f[c] = work[c];
     f["meta/inventory.rsc"] = genInventory(w, tpl.inventory);
     for (const d of cfmDevices(w)) f["hosts/" + d.name.toLowerCase() + ".rsc"] = genHost(w, d);

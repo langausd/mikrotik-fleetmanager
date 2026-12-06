@@ -123,8 +123,7 @@ class Generate(unittest.TestCase):
         f = sw.generate(w_(), self.tpl)
         self.assertIn('"ports"={"ether24"="trunk";"sfp1"="trunk";"ether1"="trunk";"ether8"="access:40"}',
                       f["hosts/sw1.rsc"])
-        self.assertIn('"links"={"ether24"="isp-gw:lan1";"sfp1"="rtr1:ether2";"ether1"="cm1:ether1"}',
-                      f["hosts/sw1.rsc"])
+        self.assertIn('"links"={"sfp1"="rtr1:ether2";"ether1"="cm1:ether1"}', f["hosts/sw1.rsc"])
         self.assertIn('"ether2"="trunk-ap"', f["hosts/cm1.rsc"])
         self.assertIn('"wan"={"if"="ether1";"dhcp"="yes"}', f["hosts/rtr1.rsc"])
         self.assertNotIn("hosts/isp-gw.rsc", f)
@@ -136,6 +135,13 @@ class Generate(unittest.TestCase):
         self.assertIn('"ether24"="hybrid:20"', f["hosts/sw1.rsc"])
         w["devices"][2]["uplinkProfile"] = "hybrid:20"
         self.assertIn('"ether1"="hybrid:20"', sw.generate(w, self.tpl)["hosts/sw1.rsc"])
+
+    def test_zones(self):
+        f = sw.generate(w_(), self.tpl)
+        # keine IoT-VLANs: policy und trunk-ap ohne iot (sonst CHK071/CHK130/CHK132 am Manager)
+        self.assertIn('"lan"="guest,*wan";', f["global.rsc"])
+        self.assertNotIn('"iot"=', f["global.rsc"].split('"allow"')[0].split('"policy"')[1])
+        self.assertIn('"trunk-ap"={"tag"="mgmt,lan,guest"}', f["profiles.rsc"])
 
     def test_net_other_prefix(self):
         w = w_()

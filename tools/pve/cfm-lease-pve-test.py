@@ -8,6 +8,7 @@ import os
 import tempfile
 import unittest
 
+os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("clp", os.path.join(HERE, "cfm-lease-pve.py"))
 P = importlib.util.module_from_spec(spec)

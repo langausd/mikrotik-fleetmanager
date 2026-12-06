@@ -62,7 +62,6 @@ _I18N = {
         'TNA010': "leases.rsc: keine Zeile ':global cfmLeases' - {n} von Hand",
         'TNA011': 'leases.rsc: Ende des Blocks {v} nicht gefunden - {n} von Hand',
         'TNA012': 'leases.rsc: Ende von cfmLeases nicht gefunden - {n} von Hand',
-        'TNA013': 'Site {s} gibt es in NetBox nicht',
         'TNA014': 'NetBox {a}: DNS-Name {d} ist kein gültiger Lease-Name',
         'TNA015': 'NetBox {a} ({d}): keine MAC am Interface - keine Lease',
         'TNA016': 'mlag.rsc nicht lesbar - MLAG-Bonds von Hand',
@@ -93,19 +92,20 @@ _I18N = {
         'TNA041': 'Plan aus NetBox als Vorschlag für die Site-Daten (TODO 55, DT2.5)',
         'TNA042': 'Site-Overlay (Verzeichnis mit hosts/, leases.rsc, vlans.rsc)',
         'TNA043': 'NetBox-Plan aus Datei (netbox-compare.py --save-plan; ohne Leases)',
-        'TNA044': 'DATEI',
         'TNA045': 'Dateien im Overlay ändern',
-        'TNA046': 'Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)',
         'TNA047': 'Overlay {o} gibt es nicht',
-        'TNA048': '--netbox und --site (oder --plan) angeben',
-        'TNA049': 'API-Token fehlt (--token-file oder NETBOX_TOKEN)',
         'TNA050': 'FEHLER: NetBox {c} {r}',
-        'TNA051': 'FEHLER: {e}',
         'TNA052': 'Hinweis: {h}',
         'TNA053': '{n} Dateien im Overlay geändert - prüfen (git diff), dann upload-seed.sh --site und Release',
         'TNA054': '{n} Dateien mit Vorschlag{d} - mit --write ins Overlay übernehmen',
         'TNA055': ' (auch in {f})',
         'TNA056': 'Keine Änderung: Das Overlay entspricht dem Plan in NetBox.',
+        'TNC013': 'Site {s} gibt es in NetBox nicht',
+        'TNC084': 'DATEI',
+        'TNC090': '--netbox und --site (oder --plan) angeben',
+        'TNC091': 'API-Token fehlt (--token-file oder NETBOX_TOKEN)',
+        'TNC095': 'FEHLER: {e}',
+        'TNC096': 'Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)',
     },
     'en': {
         'TNA001': "{w}: no multi-line ':global cfmHost {{' - {k} by hand",
@@ -120,7 +120,6 @@ _I18N = {
         'TNA010': "leases.rsc: no line ':global cfmLeases' - {n} by hand",
         'TNA011': 'leases.rsc: end of block {v} not found - {n} by hand',
         'TNA012': 'leases.rsc: end of cfmLeases not found - {n} by hand',
-        'TNA013': 'site {s} does not exist in NetBox',
         'TNA014': 'NetBox {a}: DNS name {d} is not a valid lease name',
         'TNA015': 'NetBox {a} ({d}): no MAC on the interface - no lease',
         'TNA016': 'mlag.rsc not readable - MLAG bonds by hand',
@@ -151,19 +150,20 @@ _I18N = {
         'TNA041': 'plan from NetBox as a proposal for the site data (TODO 55, DT2.5)',
         'TNA042': 'site overlay (directory with hosts/, leases.rsc, vlans.rsc)',
         'TNA043': 'NetBox plan from a file (netbox-compare.py --save-plan; without leases)',
-        'TNA044': 'FILE',
         'TNA045': 'change the files in the overlay',
-        'TNA046': 'output language (de, en; otherwise CFM_LANG or locale)',
         'TNA047': 'overlay {o} does not exist',
-        'TNA048': 'give --netbox and --site (or --plan)',
-        'TNA049': 'API token missing (--token-file or NETBOX_TOKEN)',
         'TNA050': 'ERROR: NetBox {c} {r}',
-        'TNA051': 'ERROR: {e}',
         'TNA052': 'Note: {h}',
         'TNA053': '{n} files changed in the overlay - check (git diff), then upload-seed.sh --site and release',
         'TNA054': '{n} files with a proposal{d} - take them into the overlay with --write',
         'TNA055': ' (also in {f})',
         'TNA056': 'No change: the overlay matches the plan in NetBox.',
+        'TNC013': 'site {s} does not exist in NetBox',
+        'TNC084': 'FILE',
+        'TNC090': 'give --netbox and --site (or --plan)',
+        'TNC091': 'API token missing (--token-file or NETBOX_TOKEN)',
+        'TNC095': 'ERROR: {e}',
+        'TNC096': 'output language (de, en; otherwise CFM_LANG or locale)',
     },
 }
 import os as _i18n_os  # noqa: E402
@@ -552,7 +552,7 @@ def netbox_leases(nb, site, cfm_devs):
     [{"vid", "name", "mac", "addr", "net"}], Hinweise"""
     sites = nb.get("dcim/sites", slug=site)
     if not sites:
-        raise RuntimeError(T("TNA013", s=site))
+        raise RuntimeError(T("TNC013", s=site))
     out, hin = [], []
     low = {d.lower() for d in cfm_devs}
     for p in nb.get("ipam/prefixes", site_id=sites[0]["id"]):
@@ -861,9 +861,9 @@ def main(argv=None):
     ap.add_argument("--ca")
     ap.add_argument("--insecure", dest="unsicher", action="store_true")
     ap.add_argument("--vlan-group")
-    ap.add_argument("--diff-file", dest="diff_datei", metavar=T("TNA044"))
+    ap.add_argument("--diff-file", dest="diff_datei", metavar=T("TNC084"))
     ap.add_argument("--write", dest="schreiben", action="store_true", help=T("TNA045"))
-    ap.add_argument("--lang", help=T("TNA046"))
+    ap.add_argument("--lang", help=T("TNC096"))
     a = ap.parse_args(argv)
     try:
         if not os.path.isdir(a.overlay):
@@ -874,13 +874,13 @@ def main(argv=None):
                 plan = json.load(f)
         else:
             if not a.netbox or not a.site:
-                ap.error(T("TNA048"))
+                ap.error(T("TNC090"))
             tok = os.environ.get("NETBOX_TOKEN", "")
             if a.token_file:
                 with open(a.token_file, encoding="utf-8") as f:
                     tok = f.read().strip()
             if not tok:
-                ap.error(T("TNA049"))
+                ap.error(T("TNC091"))
             nb = ab.NetBox(a.netbox, tok, a.ca, a.unsicher)
             plan = ab.plan_from_netbox(nb, a.site, a.vlan_group)
             nbl, nbh = netbox_leases(nb, a.site, list(plan.get("devices") or {}))
@@ -889,7 +889,7 @@ def main(argv=None):
         print(T("TNA050", c=e.code, r=e.reason), file=sys.stderr)
         return 2
     except (RuntimeError, OSError, ValueError) as e:
-        print(T("TNA051", e=e), file=sys.stderr)
+        print(T("TNC095", e=e), file=sys.stderr)
         return 2
     d = unified(files)
     sys.stdout.write(d)

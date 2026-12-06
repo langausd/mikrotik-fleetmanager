@@ -8,6 +8,7 @@ import tempfile
 import unittest
 import warnings
 
+os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("wlanbtm", os.path.join(HERE, "wlan-btm.py"))
 wb = importlib.util.module_from_spec(spec)

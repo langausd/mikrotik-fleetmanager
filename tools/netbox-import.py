@@ -54,6 +54,13 @@ _s = ab._s
 # --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
 _I18N = {
     'de': {
+        'TNC084': 'DATEI',
+        'TNC087': 'als User cfm-netbox (nur Lesen, global.rsc netbox)',
+        'TNC088': 'SSH-Schlüssel (z.B. für cfm-netbox)',
+        'TNC091': 'API-Token fehlt (--token-file oder NETBOX_TOKEN)',
+        'TNC094': '--state oder --manager angeben',
+        'TNC095': 'FEHLER: {e}',
+        'TNC096': 'Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)',
         'TNI001': '{n} {p}: steht im Hostfile, das Gerät hat keinen solchen Port - nicht angelegt',
         'TNI002': 'Kabel {a}:{ai} - {b}:{bi} ({q}): Port schon belegt ({u}) - nicht angelegt',
         'TNI003': '{n} {p}: links "{l}" ohne Gegenport (kein LLDP) - Kabel nicht angelegt',
@@ -96,19 +103,13 @@ _I18N = {
         'TNI040': 'wirklich anlegen (sonst Probelauf)',
         'TNI041': 'VERZ',
         'TNI042': 'für neu angelegte Gerätetypen je einen Entwurf im Format der Device-Type-Library schreiben (auch im Probelauf)',
-        'TNI043': 'DATEI',
         'TNI044': 'regelmäßig: nur Ist-Felder pflegen, Neues und Abweichungen zeigen',
         'TNI045': 'mit --live: neue Objekte anlegen, leere Plan-Felder füllen',
         'TNI046': 'auch abweichende Plan-Werte durch die aus cfm ersetzen (mit --write bzw. --live --adopt-plan)',
-        'TNI047': 'als User cfm-netbox (nur Lesen, global.rsc netbox)',
-        'TNI048': 'SSH-Schlüssel (z.B. für cfm-netbox)',
         'TNI049': 'known_hosts-Datei für --read-only',
-        'TNI050': 'Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)',
         'TNI051': '--vrf und --vrf-net nur zusammen',
-        'TNI052': '--state oder --manager angeben',
         'TNI053': 'Plan aus cfm {v}: {d} Geräte, {i} Interfaces, {c} Kabel, {vl} VLANs, {p} Prefixe, {a} Adressen, {t} Tunnel',
         'TNI054': '  ! {n}: kein Ist vom Gerät - Modell, Ports und Kabel fehlen, nur MGMT-Adresse',
-        'TNI055': 'API-Token fehlt (--token-file oder NETBOX_TOKEN)',
         'TNI056': '--adopt-plan nur mit --live (sonst --write)',
         'TNI057': 'NetBox {a}.{b}, Site {s} - neue Objekte und leere Plan-Felder {x}',
         'TNI058': '(lege an)',
@@ -128,9 +129,15 @@ _I18N = {
         'TNI072': '  Entwurf für die Device-Type-Library: {f}',
         'TNI073': 'Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-compare.py.',
         'TNI074': 'FEHLER: NetBox {c} {r}: {b}',
-        'TNI075': 'FEHLER: {e}',
     },
     'en': {
+        'TNC084': 'FILE',
+        'TNC087': 'as user cfm-netbox (read only, global.rsc netbox)',
+        'TNC088': 'SSH key (e.g. for cfm-netbox)',
+        'TNC091': 'API token missing (--token-file or NETBOX_TOKEN)',
+        'TNC094': 'give --state or --manager',
+        'TNC095': 'ERROR: {e}',
+        'TNC096': 'output language (de, en; otherwise CFM_LANG or locale)',
         'TNI001': '{n} {p}: in the hostfile, the device has no such port - not created',
         'TNI002': 'cable {a}:{ai} - {b}:{bi} ({q}): port already in use ({u}) - not created',
         'TNI003': '{n} {p}: links "{l}" without a peer port (no LLDP) - cable not created',
@@ -173,19 +180,13 @@ _I18N = {
         'TNI040': 'really create (otherwise dry run)',
         'TNI041': 'DIR',
         'TNI042': 'write a draft in the format of the device type library for each new device type (also in a dry run)',
-        'TNI043': 'FILE',
         'TNI044': 'regularly: only maintain the live fields, show new objects and deviations',
         'TNI045': 'with --live: create new objects, fill empty plan fields',
         'TNI046': 'also replace differing plan values with those from cfm (with --write or --live --adopt-plan)',
-        'TNI047': 'as user cfm-netbox (read only, global.rsc netbox)',
-        'TNI048': 'SSH key (e.g. for cfm-netbox)',
         'TNI049': 'known_hosts file for --read-only',
-        'TNI050': 'output language (de, en; otherwise CFM_LANG or locale)',
         'TNI051': '--vrf and --vrf-net only together',
-        'TNI052': 'give --state or --manager',
         'TNI053': 'plan from cfm {v}: {d} devices, {i} interfaces, {c} cables, {vl} VLANs, {p} prefixes, {a} addresses, {t} tunnels',
         'TNI054': '  ! {n}: no live state from the device - model, ports and cables missing, only the MGMT address',
-        'TNI055': 'API token missing (--token-file or NETBOX_TOKEN)',
         'TNI056': '--adopt-plan only with --live (otherwise --write)',
         'TNI057': 'NetBox {a}.{b}, site {s} - new objects and empty plan fields {x}',
         'TNI058': '(creating)',
@@ -205,7 +206,6 @@ _I18N = {
         'TNI072': '  draft for the device type library: {f}',
         'TNI073': 'create with --write (token with write permission), then tools/netbox-compare.py.',
         'TNI074': 'ERROR: NetBox {c} {r}: {b}',
-        'TNI075': 'ERROR: {e}',
     },
 }
 import os as _i18n_os  # noqa: E402
@@ -936,7 +936,7 @@ def main(argv=None):
                     help=T("TNI039"))
     ap.add_argument("--write", dest="schreiben", action="store_true", help=T("TNI040"))
     ap.add_argument("--type-yaml", dest="typ_yaml", metavar=T("TNI041"), help=T("TNI042"))
-    ap.add_argument("--save-plan", dest="plan_speichern", metavar=T("TNI043"))
+    ap.add_argument("--save-plan", dest="plan_speichern", metavar=T("TNC084"))
     ap.add_argument("--state")
     ap.add_argument("--manager")
     ap.add_argument("--port", type=int, default=22)
@@ -946,10 +946,10 @@ def main(argv=None):
     ap.add_argument("--adopt-plan", dest="plan_uebernehmen", action="store_true", help=T("TNI045"))
     ap.add_argument("--overwrite", dest="ueberschreiben", action="store_true",
                     help=T("TNI046"))
-    ap.add_argument("--read-only", dest="lesend", action="store_true", help=T("TNI047"))
-    ap.add_argument("--key", help=T("TNI048"))
+    ap.add_argument("--read-only", dest="lesend", action="store_true", help=T("TNC087"))
+    ap.add_argument("--key", help=T("TNC088"))
     ap.add_argument("--known-hosts", help=T("TNI049"))
-    ap.add_argument("--lang", help=T("TNI050"))
+    ap.add_argument("--lang", help=T("TNC096"))
     a = ap.parse_args(argv)
     if bool(a.vrf) != bool(a.vrf_netz):
         ap.error(T("TNI051"))
@@ -965,7 +965,7 @@ def main(argv=None):
                 ab.fetch_state(a.manager, a.port, a.base, a.ver, tmp, a.key)
             d = tmp
         else:
-            ap.error(T("TNI052"))
+            ap.error(T("TNC094"))
         soll, ist = ab.load_state(d)
         plan = plan_from_cfm(soll, ist, a.site)
         if a.plan_speichern:
@@ -986,7 +986,7 @@ def main(argv=None):
             with open(a.token_file, encoding="utf-8") as f:
                 tok = f.read().strip()
         if not tok:
-            ap.error(T("TNI055"))
+            ap.error(T("TNC091"))
         if a.plan_uebernehmen and not a.ist:
             ap.error(T("TNI056"))
         nbc = ab.NetBox(a.netbox, tok, a.ca, a.unsicher)
@@ -1028,7 +1028,7 @@ def main(argv=None):
         print(T("TNI074", c=e.code, r=e.reason, b=body), file=sys.stderr)
         return 2
     except (RuntimeError, OSError, ValueError) as e:
-        print(T("TNI075", e=e), file=sys.stderr)
+        print(T("TNC095", e=e), file=sys.stderr)
         return 2
     finally:
         if tmp:

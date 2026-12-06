@@ -144,6 +144,24 @@ class Einbetten(unittest.TestCase):
             g["set_lang"]("xx")  # unbekannt: weiter mit CFM_LANG/Locale
             self.assertIn(g["LANG"], ("de", "en"))
 
+    def test_shell(self):
+        src = ("#!/bin/bash\n" + i18n.EMBED_START + "\n" + i18n.EMBED_END + "\n"
+               'echo "$(T TQQ001 n="a b")|$(T TQQ002)|$(T TQQ004 x="it\'s")"\n')
+        with tempfile.TemporaryDirectory() as d:
+            self.tabellen(d)
+            for lg in ("de", "en"):
+                with open(os.path.join(d, lg + ".tsv"), "a", encoding="utf-8") as fh:
+                    fh.write("TQQ004\t-\t'{x}' \"q\" $HOME\n")
+            out = i18n.embed(src, table_dir=d, kind="sh")
+            self.assertEqual(i18n.embed(out, table_dir=d, kind="sh"), out)
+            p = os.path.join(d, "x.sh")
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(out)
+            for lg, want in (("de", "cfm-TQQ001 Gerät a b fehlt|Klammer {x} bleibt|'it's' \"q\" $HOME"),
+                             ("en", "cfm-TQQ001 device a b missing|brace {x} stays|'it's' \"q\" $HOME")):
+                r = subprocess.run(["bash", p], capture_output=True, text=True, env=dict(os.environ, CFM_LANG=lg))
+                self.assertEqual(r.stdout.strip(), want, r.stderr)
+
     def test_veraltet_und_fehlend(self):
         with tempfile.TemporaryDirectory() as d:
             self.tabellen(d)

@@ -39,6 +39,7 @@ CONFIG = os.environ.get("CFM_NETBOX_CONFIG", "/etc/cfm-netbox.json")
 _I18N = {
     'de': {
         'TNC075': 'NetBox-Abgleich: Site {s} <-> cfm {v}',
+        'TNI031': '(keiner)',
         'TNX001': 'Planung der Site mit cfm (Soll) und den Geräten (Ist) vergleichen – ändert nichts',
         'TNX002': 'Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)',
         'TNX003': 'auch Infos zeigen (z.B. Adressen, die nur in NetBox stehen)',
@@ -48,13 +49,13 @@ _I18N = {
         'TNX007': 'Ist-Felder (RouterOS, zuletzt gemeldet, Nachbarn, leere Seriennummer) aus cfm nachziehen – als Job planbar',
         'TNX008': 'Ist {d}: {f}',
         'TNX009': 'Ist {d} {p}: Nachbar {n}',
-        'TNX010': '(keiner)',
         'TNX011': '{n} Ist-Änderungen{p} (cfm v{v})',
         'TNX012': ' – Probelauf, nichts gespeichert',
         'TNX013': 'Gerät {d}: Seriennummer in NetBox {nb}, am Gerät {g} (Plan bleibt)',
     },
     'en': {
         'TNC075': 'NetBox comparison: site {s} <-> cfm {v}',
+        'TNI031': '(none)',
         'TNX001': 'compare the planning of the site with cfm (intended) and the devices (live) – changes nothing',
         'TNX002': 'site = cfm site (entry in /etc/cfm-netbox.json)',
         'TNX003': 'show infos too (e.g. addresses that are only in NetBox)',
@@ -64,7 +65,6 @@ _I18N = {
         'TNX007': 'update the live fields (RouterOS, last seen, neighbors, empty serial number) from cfm – can be scheduled as a job',
         'TNX008': 'live {d}: {f}',
         'TNX009': 'live {d} {p}: neighbor {n}',
-        'TNX010': '(none)',
         'TNX011': '{n} live changes{p} (cfm v{v})',
         'TNX012': ' – dry run, nothing saved',
         'TNX013': 'device {d}: serial number in NetBox {nb}, on the device {g} (plan stays)',
@@ -369,5 +369,5 @@ class CfmIst(Script):
                 i.snapshot()
                 i.custom_field_data["cfm_live_neighbor"] = c[3]
                 i.save()
-                self.log_info(T("TNX009", d=c[1], p=c[2], n=c[3] or T("TNX010")))
+                self.log_info(T("TNX009", d=c[1], p=c[2], n=c[3] or T("TNI031")))
         self.log_success(T("TNX011", n=len(ch), p="" if commit else T("TNX012"), v=ab._s(soll_cfm.get("v"))))

@@ -17,3 +17,5 @@ ACME=no
 STATE=/var/lib/cfm-lease-pve
 # Leases gelöschter Gäste (im ganzen Cluster weg) wieder entfernen
 DEL_GONE=yes
+# Sprache der Meldungen (de, en; ohne: CFM_LANG bzw. Locale, 0.9.1)
+#CFM_LANG=de

@@ -1239,6 +1239,49 @@ SYS014	L	{bk} button: cfm assignment removed
 SYS015	L	{bk} button not assigned ({e}) - start {btn} by hand
 SYS016	L	API user {au} new - secret push requested
 SYS017	L	set: /system/logging: topics={lm}
+TCA000	-	tool acme-dns-auth.py
+TCA001	-	acme-dns-auth: no account for {n} - first --register {n}
+TCS000	-	tool cfm-cert-signer.py
+TCS001	-	SSH to {h}: {e}
+TCS002	-	CSR signature invalid
+TCS003	-	CSR without CN
+TCS004	-	cfm-cert-signer – signs the CSRs of the cfm devices (DS3.6) and triggers the managers.
+TCS005	-	only read and check, sign nothing
+TCS006	-	print CNAME lines for all known CNs
+TCS007	-	output language (de, en; otherwise CFM_LANG or locale)
+TCS008	-	sign this CN again, even if the CSR is known
+TCS009	-	ERROR {e}
+TCS010	-	CN {c} is not below any allowed domain {d}
+TCS011	-	CSR {c} names further names {s}
+TCS012	-	{d} ({c}): new CSR - would sign
+TCS013	-	{d} ({c}): signing ({m})
+TCS014	-	certificate does not match the CSR
+TCS015	-	{d} ({c}): certificate ready
+TCS016	-	ERROR {d}: {e}
+TGS000	-	tool cfm-git-sync
+TGS001	-	{v} missing (configuration {c})
+TGS002	-	no manager reachable: {e}
+TGS003	-	no change ({e})
+THA000	-	Home Assistant scripts
+THA001	-	connection closed by the router
+THA002	-	unknown error
+THA003	-	credentials {p} not readable: {e}
+THA004	-	{p}: "{k}" missing
+THA005	-	script cfm-ssid-{k}-{a} missing – the device is not the CAPsMAN or the SSID has no "switch" in wifi.rsc
+THA006	-	switchable SSID (DW4.1) via the RouterOS API
+THA007	-	key of the SSID in wifi.rsc (e.g. guest)
+THA008	-	seconds per connection/answer
+THA009	-	key only of lowercase letters and digits
+THA010	-	script cfm-port-{n}-{a} missing – the device has no switchable port "{n}" (portSwitch in the hostfile)
+THA011	-	switchable port (DP1.4) via the RouterOS API
+THA012	-	MGMT address of the device
+THA013	-	name of the port from portSwitch (e.g. dock)
+THA015	-	name only of lowercase letters and digits
+THA018	-	script cfm-fleet is not JSON: {e}
+THA019	-	fleet state of cfm (script cfm-fleet) via the RouterOS API
+THA020	-	MGMT addresses of the managers (address[:port]), comma-separated, primary first
+THA022	-	no managers: as argument or "managers" in {c}
+THA023	-	{h}: no script cfm-fleet
 TLN000	-	tool lower-names.sh
 TLN001	-	manager modules reloaded (cfm-mgr)
 TLN002	-	WARNING: cfm-mgr not started
@@ -1250,6 +1293,24 @@ TLN007	-	(--dry-run) {n} entries, nothing changed
 TLN008	-	ERROR in SFTP:
 TLN009	-	  still: {dir}/{name}
 TLN010	-	{n} entries renamed, {r} left, {k} conflicts
+TLP000	-	tool cfm-lease-pve.py
+TLP001	-	error: pvesh {k}: {e}
+TLP002	-	error: pvesh /cluster/resources: {e} - deleted guests not checked
+TLP003	-	{v}: deleted, lease {n} now belongs to another guest - stays
+TLP004	-	{v}: deleted, would remove: {a}
+TLP005	-	no net0
+TLP006	-	static address {a} in net0
+TLP007	-	no name
+TLP008	-	no MAC in net0
+TLP009	-	no VLAN (tag= in net0, VLAN_MAP or DEFAULT_VLAN)
+TLP010	-	MANAGER missing in {c}
+TLP011	-	{v}: skipped ({w})
+TLP012	-	{v}: would add: {a}
+TLP013	-	{v}: no answer from the manager
+TLP014	-	error: {e}
+TLP015	-	hook: CTID missing (var_post_install of the community scripts)
+TLP016	-	guest {v} not on this node
+TLP017	-	cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – register leases of the Proxmox guests with the cfm manager (TODO 72); help in the head of the file and in tools/pve/README.md
 TLS000	-	TLS certificates
 TLS009	-	tls.signer is empty (global.rsc) - nothing to fetch
 TLS010	-	TLS {name}: nothing from the signer ({e})
@@ -1287,7 +1348,6 @@ TNA009	-	leases.rsc: {n} (VLAN {v}) is a :set line - change by hand to {m} .{i}
 TNA010	-	leases.rsc: no line ':global cfmLeases' - {n} by hand
 TNA011	-	leases.rsc: end of block {v} not found - {n} by hand
 TNA012	-	leases.rsc: end of cfmLeases not found - {n} by hand
-TNA013	-	site {s} does not exist in NetBox
 TNA014	-	NetBox {a}: DNS name {d} is not a valid lease name
 TNA015	-	NetBox {a} ({d}): no MAC on the interface - no lease
 TNA016	-	mlag.rsc not readable - MLAG bonds by hand
@@ -1318,14 +1378,9 @@ TNA040	-	vlans.rsc: the proposal from NetBox is already in it ({v})
 TNA041	-	plan from NetBox as a proposal for the site data (TODO 55, DT2.5)
 TNA042	-	site overlay (directory with hosts/, leases.rsc, vlans.rsc)
 TNA043	-	NetBox plan from a file (netbox-compare.py --save-plan; without leases)
-TNA044	-	FILE
 TNA045	-	change the files in the overlay
-TNA046	-	output language (de, en; otherwise CFM_LANG or locale)
 TNA047	-	overlay {o} does not exist
-TNA048	-	give --netbox and --site (or --plan)
-TNA049	-	API token missing (--token-file or NETBOX_TOKEN)
 TNA050	-	ERROR: NetBox {c} {r}
-TNA051	-	ERROR: {e}
 TNA052	-	Note: {h}
 TNA053	-	{n} files changed in the overlay - check (git diff), then upload-seed.sh --site and release
 TNA054	-	{n} files with a proposal{d} - take them into the overlay with --write
@@ -1473,19 +1528,13 @@ TNI039	-	put a network into the VRF (repeatable), e.g. 192.168.88.0/24
 TNI040	-	really create (otherwise dry run)
 TNI041	-	DIR
 TNI042	-	write a draft in the format of the device type library for each new device type (also in a dry run)
-TNI043	-	FILE
 TNI044	-	regularly: only maintain the live fields, show new objects and deviations
 TNI045	-	with --live: create new objects, fill empty plan fields
 TNI046	-	also replace differing plan values with those from cfm (with --write or --live --adopt-plan)
-TNI047	-	as user cfm-netbox (read only, global.rsc netbox)
-TNI048	-	SSH key (e.g. for cfm-netbox)
 TNI049	-	known_hosts file for --read-only
-TNI050	-	output language (de, en; otherwise CFM_LANG or locale)
 TNI051	-	--vrf and --vrf-net only together
-TNI052	-	give --state or --manager
 TNI053	-	plan from cfm {v}: {d} devices, {i} interfaces, {c} cables, {vl} VLANs, {p} prefixes, {a} addresses, {t} tunnels
 TNI054	-	  ! {n}: no live state from the device - model, ports and cables missing, only the MGMT address
-TNI055	-	API token missing (--token-file or NETBOX_TOKEN)
 TNI056	-	--adopt-plan only with --live (otherwise --write)
 TNI057	-	NetBox {a}.{b}, site {s} - new objects and empty plan fields {x}
 TNI058	-	(creating)
@@ -1505,7 +1554,6 @@ TNI071	-	dry run (nothing is created)
 TNI072	-	  draft for the device type library: {f}
 TNI073	-	create with --write (token with write permission), then tools/netbox-compare.py.
 TNI074	-	ERROR: NetBox {c} {r}: {b}
-TNI075	-	ERROR: {e}
 TNS000	-	tool new-site.py
 TNS001	-	new-site: {w} not found (example data changed?)
 TNS002	-	Create a local site from the example data (overlay for upload-seed.sh).
@@ -1534,7 +1582,6 @@ TNX006	-	no deviation ({n} devices, cfm v{v})
 TNX007	-	update the live fields (RouterOS, last seen, neighbors, empty serial number) from cfm – can be scheduled as a job
 TNX008	-	live {d}: {f}
 TNX009	-	live {d} {p}: neighbor {n}
-TNX010	-	(none)
 TNX011	-	{n} live changes{p} (cfm v{v})
 TNX012	-	 – dry run, nothing saved
 TNX013	-	device {d}: serial number in NetBox {nb}, on the device {g} (plan stays)
@@ -1622,6 +1669,45 @@ TUP038	-	loader of the manager not determined (ssh) - next step on the manager:
 TUP039	-	  with cfmMgrFromWork in cfm-mgr (DM1.4): {h}
 TUP040	-	  without (loader from before DM1.4): {h}
 TUP041	-	(initial setup: upload the bootstrap with --bootstrap, then /import bootstrap-manager.rsc)
+TWB000	-	tool wlan-btm.py
+TWB001	-	not a MAC: {s}
+TWB002	-	yes
+TWB003	-	NO
+TWB004	-	no
+TWB005	-	? (no Extended Capabilities)
+TWB006	-	 (Extended Capabilities only {n} bytes)
+TWB007	-	{a} step {s}, status {st}
+TWB008	-	reason {g}
+TWB009	-	protected (PMF), {n} bytes – content encrypted
+TWB010	-	category {c}
+TWB011	-	candidate list
+TWB012	-	abridged
+TWB013	-	disassociation imminent
+TWB014	-	BSS termination
+TWB015	-	ESS termination
+TWB016	-	no flags
+TWB017	-	 ({f}; timer {t}, valid {v}; {n} candidates)
+TWB018	-	 (status {s} {t})
+TWB019	-	 action {a}
+TWB020	-	 status {s}
+TWB021	-	 (retry)
+TWB022	-	{p}: {f} frames, {m} management frames
+TWB023	-	\nsummary per client:
+TWB024	-	  no frames of the clients (MAC right? channel of the AP? filter of the sniffer?)
+TWB025	-	capabilities unknown: no (re)association/probe request in the capture – turn Wi-Fi on the client off and on again while the sniffer runs
+TWB026	-	no SSID
+TWB027	-	→ {w}: reports BSS Transition – the AP may send transition proposals
+TWB028	-	→ {w}: BSS Transition not in every Association Request – differs per association
+TWB029	-	→ {w}: reports NO BSS Transition: the AP sends no transition proposals; only the disconnect threshold (drop/join/hold) makes it switch (DW2.5)
+TWB030	-	yes in all probe requests
+TWB031	-	yes in some probe requests, no in others
+TWB032	-	in no probe request
+TWB033	-	→ BSS Transition {t} – the Association Request decides, it is missing in the capture (turn Wi-Fi on the client off and on again while the sniffer runs); FT is only there
+TWB034	-	Association Request
+TWB035	-	Probe Request directed
+TWB036	-	Probe Request wildcard
+TWB037	-	output language (de, en; otherwise CFM_LANG or locale)
+TWB038	-	wlan-btm.py – transition proposals (802.11v BSS Transition) and client capabilities from a Wi-Fi capture.
 TWG000	-	tool wg-client-setup.sh
 TWG001	-	usage: wg-client-setup.sh genkey|connect [options]
 TWG002	-	wg-client-setup.sh: neither 'wg' (package wireguard-tools) nor 'openssl' found

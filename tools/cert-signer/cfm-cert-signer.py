@@ -35,6 +35,74 @@ import sys
 import tempfile
 import time
 
+# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
+_I18N = {
+    'de': {
+        'TCS001': 'SSH zu {h}: {e}',
+        'TCS002': 'CSR-Signatur ungültig',
+        'TCS003': 'CSR ohne CN',
+        'TCS004': 'cfm-cert-signer – signiert die CSRs der cfm-Geräte (DS3.6) und stößt die Manager an.',
+        'TCS005': 'nur lesen und prüfen, nichts signieren',
+        'TCS006': 'CNAME-Zeilen für alle bekannten CNs ausgeben',
+        'TCS007': 'Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)',
+        'TCS008': 'diesen CN neu signieren, auch wenn der CSR bekannt ist',
+        'TCS009': 'FEHLER {e}',
+        'TCS010': 'CN {c} liegt unter keiner erlaubten Domain {d}',
+        'TCS011': 'CSR {c} nennt weitere Namen {s}',
+        'TCS012': '{d} ({c}): neuer CSR - würde signieren',
+        'TCS013': '{d} ({c}): signiere ({m})',
+        'TCS014': 'Zertifikat passt nicht zum CSR',
+        'TCS015': '{d} ({c}): Zertifikat bereit',
+        'TCS016': 'FEHLER {d}: {e}',
+    },
+    'en': {
+        'TCS001': 'SSH to {h}: {e}',
+        'TCS002': 'CSR signature invalid',
+        'TCS003': 'CSR without CN',
+        'TCS004': 'cfm-cert-signer – signs the CSRs of the cfm devices (DS3.6) and triggers the managers.',
+        'TCS005': 'only read and check, sign nothing',
+        'TCS006': 'print CNAME lines for all known CNs',
+        'TCS007': 'output language (de, en; otherwise CFM_LANG or locale)',
+        'TCS008': 'sign this CN again, even if the CSR is known',
+        'TCS009': 'ERROR {e}',
+        'TCS010': 'CN {c} is not below any allowed domain {d}',
+        'TCS011': 'CSR {c} names further names {s}',
+        'TCS012': '{d} ({c}): new CSR - would sign',
+        'TCS013': '{d} ({c}): signing ({m})',
+        'TCS014': 'certificate does not match the CSR',
+        'TCS015': '{d} ({c}): certificate ready',
+        'TCS016': 'ERROR {d}: {e}',
+    },
+}
+import os as _i18n_os  # noqa: E402
+
+def _i18n_lang(cli=None):
+    """--lang, CFM_LANG, release-lang neben tools/, Locale (de_* -> de, sonst en)"""
+    loc = _i18n_os.environ.get("LC_ALL") or _i18n_os.environ.get("LC_MESSAGES") or _i18n_os.environ.get("LANG") or ""
+    cands = [cli, _i18n_os.environ.get("CFM_LANG")]
+    try:
+        with open(_i18n_os.path.join(_i18n_os.path.dirname(_i18n_os.path.dirname(_i18n_os.path.abspath(__file__))), "release-lang"),
+                  encoding="utf-8") as fh:
+            cands.append(fh.read().strip())
+    except OSError:
+        pass
+    cands.append("de" if loc.startswith("de") else "en")
+    return next((c for c in cands if c in _I18N), "en")
+
+
+LANG = _i18n_lang()
+
+
+def set_lang(lang):
+    """Sprache umstellen (z.B. --lang oder Einstellung des Aufrufers); unbekannte bleiben ohne Wirkung."""
+    global LANG
+    LANG = _i18n_lang(lang)
+
+
+def T(mid, **kw):
+    return _I18N[LANG][mid].format(**kw)
+# --- cfm-i18n Ende ---
+
 CSR_RE = re.compile(r"-----BEGIN CERTIFICATE REQUEST-----.*?-----END CERTIFICATE REQUEST-----", re.S)
 
 
@@ -66,7 +134,7 @@ def read_csrs(m):
            ':put [/file/get $f contents] }' % rx)
     r = ssh(m, cmd)
     if r.returncode != 0:
-        raise RuntimeError("SSH zu %s: %s" % (m["host"], (r.stderr or r.stdout).strip()[:300]))
+        raise RuntimeError(T("TCS001", h=m["host"], e=(r.stderr or r.stdout).strip()[:300]))
     out = {}
     cur = None
     buf = []
@@ -93,10 +161,10 @@ def csr_info(pem):
     try:
         r = run(["openssl", "req", "-in", fn, "-noout", "-verify", "-subject", "-text"])
         if r.returncode != 0 or "verify OK" not in (r.stdout + r.stderr):
-            raise ValueError("CSR-Signatur ungültig")
+            raise ValueError(T("TCS002"))
         m = re.search(r"subject=.*?CN\s*=\s*([^,/\n]+)", r.stdout)
         if not m:
-            raise ValueError("CSR ohne CN")
+            raise ValueError(T("TCS003"))
         cn = m.group(1).strip().lower()
         sans = [s.lower() for s in re.findall(r"DNS:([^,\s]+)", r.stdout)]
         pk = run(["openssl", "req", "-in", fn, "-noout", "-pubkey"]).stdout
@@ -151,12 +219,14 @@ def sign_certbot(cfg, cn, csr_file, out_full):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0] if LANG == "de" else T("TCS004"))
     ap.add_argument("-c", "--config", required=True)
-    ap.add_argument("--dry-run", action="store_true", help="nur lesen und prüfen, nichts signieren")
-    ap.add_argument("--cnames", action="store_true", help="CNAME-Zeilen für alle bekannten CNs ausgeben")
-    ap.add_argument("--force", metavar="CN", help="diesen CN neu signieren, auch wenn der CSR bekannt ist")
+    ap.add_argument("--dry-run", action="store_true", help=T("TCS005"))
+    ap.add_argument("--cnames", action="store_true", help=T("TCS006"))
+    ap.add_argument("--force", metavar="CN", help=T("TCS008"))
+    ap.add_argument("--lang", help=T("TCS007"))
     a = ap.parse_args()
+    set_lang(a.lang)
     cfg = json.load(open(a.config))
     outdir = cfg.get("outdir", "/srv/cfm-certs")
     stf = cfg.get("state", os.path.join(outdir, ".state.json"))
@@ -179,7 +249,7 @@ def main():
         try:
             csrs = read_csrs(m)
         except Exception as e:  # noqa: BLE001 - ein Manager darf die anderen nicht aufhalten
-            log("FEHLER %s" % e)
+            log(T("TCS009", e=e))
             rc = 1
             continue
         new = 0
@@ -187,17 +257,17 @@ def main():
             try:
                 cn, sans, pk = csr_info(pem)
                 if not any(cn.endswith("." + d) for d in domains):
-                    raise ValueError("CN %s liegt unter keiner erlaubten Domain %s" % (cn, domains))
+                    raise ValueError(T("TCS010", c=cn, d=domains))
                 if any(s != cn for s in sans):
-                    raise ValueError("CSR %s nennt weitere Namen %s" % (cn, sans))
+                    raise ValueError(T("TCS011", c=cn, s=sans))
                 out = os.path.join(outdir, cn + ".pem")
                 if state.get(cn, {}).get("pk") == pk and os.path.exists(out) and a.force != cn \
                         and cert_pubkey(out) == pk:
                     continue
                 if a.dry_run:
-                    log("%s (%s): neuer CSR - würde signieren" % (dev, cn))
+                    log(T("TCS012", d=dev, c=cn))
                     continue
-                log("%s (%s): signiere (%s)" % (dev, cn, cfg.get("mode", "certbot")))
+                log(T("TCS013", d=dev, c=cn, m=cfg.get("mode", "certbot")))
                 with tempfile.NamedTemporaryFile("w", suffix=".csr", delete=False) as f:
                     f.write(pem)
                     cf = f.name
@@ -208,14 +278,14 @@ def main():
                     os.unlink(cf)
                 if cert_pubkey(tmp) != pk:
                     os.unlink(tmp)
-                    raise RuntimeError("Zertifikat passt nicht zum CSR")
+                    raise RuntimeError(T("TCS014"))
                 os.chmod(tmp, 0o644)
                 os.replace(tmp, out)
                 state[cn] = {"pk": pk, "dev": dev, "mgr": m["host"], "t": int(time.time())}
                 new += 1
-                log("%s (%s): Zertifikat bereit" % (dev, cn))
+                log(T("TCS015", d=dev, c=cn))
             except Exception as e:  # noqa: BLE001
-                log("FEHLER %s: %s" % (dev, e))
+                log(T("TCS016", d=dev, e=e))
                 rc = 1
         if new and not a.dry_run:
             tmpst = stf + ".tmp"

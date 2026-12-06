@@ -535,11 +535,55 @@ def _strip_embed(src):
     return src[:a], src[b + len(EMBED_END):]
 
 
-def embed(src, table_dir=TABLE_DIR):
-    """Quelltext mit EMBED_START/EMBED_END -> Quelltext mit aktuellem Block (IDs: alle "ABC123" außerhalb des Blocks)."""
+EMBED_SH = '''
+# Sprache: CFM_LANG (Umgebung oder Konfiguration), release-lang neben tools/, Locale (de_* -> de, sonst en)
+_cfm_lang() {
+  local c rl
+  rl="$(dirname "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")")/release-lang"
+  for c in "${1:-}" "${CFM_LANG:-}" "$(cat "$rl" 2>/dev/null || true)" \\
+           "$(case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*) echo de;; *) echo en;; esac)"; do
+    case " $_CFM_LANGS " in *" $c "*) echo "$c"; return;; esac
+  done
+  echo en
+}
+CFM_L=$(_cfm_lang)
+# T ID [name=wert ...] - Text der ID in $CFM_L, Platzhalter {name} ersetzt
+T() {
+  local id=$1 t kv k
+  shift
+  t=$(_cfm_text "$CFM_L:$id")
+  for kv in "$@"; do k=${kv%%=*}; t=${t//"{$k}"/${kv#*=}}; done
+  t=${t//"{{"/"{"}; printf '%s' "${t//"}}"/"}"}"
+}
+'''
+
+
+def _sh_quote(s):
+    return "'" + s.replace("'", "'\\''") + "'"
+
+
+def embed(src, table_dir=TABLE_DIR, kind="py"):
+    """Quelltext mit EMBED_START/EMBED_END -> Quelltext mit aktuellem Block (IDs: alle "ABC123" außerhalb des Blocks).
+    kind "sh": Shell-Funktionen T/_cfm_text statt Python."""
     head, tail = _strip_embed(src)
     if head is None:
         raise I18nError(f"kein Block {EMBED_START!r} … {EMBED_END!r}")
+    if kind == "sh":
+        ids = sorted(set(re.findall(r"\bT\s+([A-Z]{3}[0-9]{3})\b", head + tail)))
+        out = [EMBED_START, f"_CFM_LANGS={_sh_quote(' '.join(langs(table_dir)))}", "_cfm_text() {", '  case "$1" in']
+        for lg in langs(table_dir):
+            tab = table(lg, table_dir)
+            miss = [m for m in ids if m not in tab]
+            if miss:
+                raise I18nError(f"ID {' '.join(miss)} fehlt in {lg}.tsv")
+            for m in ids:
+                # Vorlage mit {name}; {{ }} bleiben bis T() (Platzhalter zuerst ersetzen)
+                t = tab[m]["text"]
+                if tab[m]["log"]:
+                    t = ("cfm-" + m + t) if t.startswith(":") else ("cfm-" + m + " " + t)
+                out.append(f"    {lg}:{m}) printf '%s' {_sh_quote(unescape(t))};;")
+        out += ['    *) printf \'%s\' "${1#*:}";;', "  esac", "}"]
+        return head + "\n".join(out) + EMBED_SH + EMBED_END + tail
     ids = sorted(set(EMBED_ID_RE.findall(head + tail)))
     out = [EMBED_START, "_I18N = {"]
     for lg in langs(table_dir):
@@ -554,12 +598,23 @@ def embed(src, table_dir=TABLE_DIR):
     return head + "\n".join(out) + EMBED_CODE + EMBED_END + tail
 
 
+def embed_kind(path):
+    """py oder sh (Endung .sh oder Shebang einer Shell)"""
+    if path.endswith(".sh"):
+        return "sh"
+    if path.endswith(".py"):
+        return "py"
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        first = fh.readline()
+    return "sh" if re.match(r"#!.*\b(ba|da|)sh\b", first) else "py"
+
+
 def embed_files(root=ROOT):
     for base, _, files in os.walk(os.path.join(root, "tools")):
         for f in sorted(files):
-            if f.endswith(".py") and f != "i18n.py":
+            if f != "i18n.py" and not f.endswith((".md", ".json", ".tsv", ".service", ".timer", ".example", ".pyc")):
                 p = os.path.join(base, f)
-                with open(p, encoding="utf-8") as fh:
+                with open(p, encoding="utf-8", errors="replace") as fh:
                     if EMBED_START in fh.read():
                         yield p
 
@@ -649,15 +704,17 @@ def check(root=ROOT, table_dir=TABLE_DIR):
     areas = {m[:3] for m in ref}
     for base, _, files in os.walk(os.path.join(root, "tools")):
         for f in files:
-            if (f.endswith(".py") and f != "i18n.py") or f.endswith(".sh"):
+            # .py, .sh und Skripte ohne Endung mit Shell-Shebang (z.B. tools/git-host/cfm-git-sync)
+            noext = "." not in f and embed_kind(os.path.join(base, f)) == "sh"
+            if (f.endswith(".py") and f != "i18n.py") or f.endswith(".sh") or noext:
                 pat = r"[\"']([A-Z]{3}[0-9]{3})[\"']" if f.endswith(".py") else r"\b([A-Z]{3}[0-9]{3})\b"
-                with open(os.path.join(base, f), encoding="utf-8") as fh:
+                with open(os.path.join(base, f), encoding="utf-8", errors="replace") as fh:
                     src = fh.read()
                 head, tail = _strip_embed(src)
                 if head is not None:
                     rel = os.path.relpath(os.path.join(base, f), root)
                     try:
-                        if embed(src, table_dir) != src:
+                        if embed(src, table_dir, embed_kind(os.path.join(base, f))) != src:
                             errs.append(f"{rel}: Textblock veraltet (tools/i18n.py embed {rel})")
                     except I18nError as ex:
                         errs.append(f"{rel}: {ex}")
@@ -740,7 +797,7 @@ def main(argv):
             for p in files:
                 with open(p, encoding="utf-8") as fh:
                     src = fh.read()
-                new = embed(src)
+                new = embed(src, kind=embed_kind(p))
                 if new != src:
                     with open(p, "w", encoding="utf-8") as fh:
                         fh.write(new)

@@ -34,6 +34,10 @@ _spec = importlib.util.spec_from_file_location("pcapziele", os.path.join(HERE, "
 _pz = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_pz)
 frames = _pz.frames
+sys.path.insert(0, HERE)
+import i18n  # noqa: E402
+LANG = i18n.tool_lang(i18n.argv_opt("--lang"))
+T = i18n.translator(LANG)
 
 
 def mac_str(b):
@@ -43,7 +47,7 @@ def mac_str(b):
 def norm_mac(s):
     h = "".join(c for c in s if c in "0123456789abcdefABCDEF")
     if len(h) != 12:
-        sys.exit(f"keine MAC: {s}")
+        sys.exit(T("TWB001", s=s))
     return ":".join(h[i:i + 2] for i in range(0, 12, 2)).upper()
 
 
@@ -183,12 +187,12 @@ def caps(el):
 
 def caps_str(c, probe=False):
     """Fähigkeiten als Text; probe=True: FT/AKM nicht ableiten (stehen erst im Association Request)"""
-    b = {True: "ja", False: "NEIN", None: "? (keine Extended Capabilities)"}[c["btm"]]
+    b = {True: T("TWB002"), False: T("TWB003"), None: T("TWB005")}[c["btm"]]
     if c["btm"] is False and c.get("extlen") is not None and c["extlen"] < 3:
-        b += f" (Extended Capabilities nur {c['extlen']} Byte)"
-    s = f"BTM (802.11v) {b}, 802.11k {'ja' if c['rrm'] else 'nein'}"
+        b += T("TWB006", n=c["extlen"])
+    s = f"BTM (802.11v) {b}, 802.11k {T('TWB002') if c['rrm'] else T('TWB004')}"
     if not probe:
-        s += f", FT {'ja' if c['ft'] else 'nein'}"
+        s += f", FT {T('TWB002') if c['ft'] else T('TWB004')}"
     if c["akm"]:
         s += ", AKM " + "/".join(c["akm"])
     return s
@@ -209,6 +213,7 @@ def fassung_key(r):
 
 
 ART_ORDER = {"Association Request": 0, "Probe Request gezielt": 1, "Probe Request Wildcard": 2}
+ART_TXT = dict(zip(ART_ORDER, ['TWB034', 'TWB035', 'TWB036']))  # Anzeige je Sprache
 
 
 def parse(f):
@@ -232,31 +237,30 @@ def parse(f):
         r["caps"] = caps(ies(body[6:]))
     elif sub == 11 and len(body) >= 6:
         alg, seq, st = struct.unpack("<HHH", body[:6])
-        r["info"] = f"{AUTH_ALG.get(alg, alg)} Schritt {seq}, Status {st}"
+        r["info"] = T("TWB007", a=AUTH_ALG.get(alg, alg), s=seq, st=st)
     elif sub in (10, 12) and len(body) >= 2 and not r["prot"]:
-        r["info"] = f"Grund {struct.unpack('<H', body[:2])[0]}"
+        r["info"] = T("TWB008", g=struct.unpack('<H', body[:2])[0])
     elif sub in (13, 14):
         if r["prot"]:
-            r["info"] = f"geschützt (PMF), {len(f)} Byte – Inhalt verschlüsselt"
+            r["info"] = T("TWB009", n=len(f))
         elif len(body) >= 2:
             cat, act = body[0], body[1]
-            name = CAT.get(cat, f"Kategorie {cat}")
+            name = CAT.get(cat, T("TWB010", c=cat))
             if cat == 10:
                 name = WNM.get(act, f"WNM {act}")
                 if act == 7 and len(body) >= 7:
                     mode, timer, valid = body[3], struct.unpack("<H", body[4:6])[0], body[6]
-                    flags_s = [n for bit, n in ((1, "Kandidatenliste"), (2, "abgekürzt"),
-                                                (4, "Trennung angekündigt"), (8, "BSS endet"),
-                                                (16, "ESS endet")) if mode & bit]
+                    flags_s = [T(n) for bit, n in ((1, "TWB011"), (2, "TWB012"), (4, "TWB013"), (8, "TWB014"),
+                                                   (16, "TWB015")) if mode & bit]
                     nb = sum(1 for _ in _neighbors(body[7:]))
-                    name += f" ({', '.join(flags_s) or 'ohne Flags'}; Timer {timer}, gültig {valid}; {nb} Kandidaten)"
+                    name += T("TWB017", f=", ".join(flags_s) or T("TWB016"), t=timer, v=valid, n=nb)
                 elif act == 8 and len(body) >= 4:
                     st = body[3]
-                    name += f" (Status {st} {BTM_STATUS.get(st, '')})"
+                    name += T("TWB018", s=st, t=BTM_STATUS.get(st, ""))
             elif cat == 5:
                 name = RM.get(act, f"RM {act}")
             else:
-                name += f" Aktion {act}"
+                name += T("TWB019", a=act)
             r["info"] = name
     return r
 
@@ -316,22 +320,22 @@ def analyse(path, macs, alle=False, probe=False, out=sys.stdout):
         if "info" in r:
             txt = r["info"] if sub in (13, 14) else f"{txt}: {r['info']}"
         if "status" in r:
-            txt += f" Status {r['status']}"
+            txt += T("TWB020", s=r["status"])
         if "caps" in r and von == "Client" and sub in (0, 2, 4):
             txt += f" [{caps_str(r['caps'], probe=sub == 4)}" + \
                 (f", SSID {r['caps']['ssid']}" if r["caps"]["ssid"] else "") + "]"
         if r["retry"]:
-            txt += " (Wiederholung)"
+            txt += T("TWB021")
         events.append((ts, cl, von, txt, sig))
 
-    print(f"{path}: {n_frames} Frames, {n_mgmt} Management-Frames", file=out)
+    print(T("TWB022", p=path, f=n_frames, m=n_mgmt), file=out)
     for ts, cl, von, txt, sig in events:
         zeit = time.strftime("%H:%M:%S", time.localtime(ts)) + f".{int(ts * 1000) % 1000:03d}"
         s = f" {sig} dBm" if sig is not None else ""
         print(f"  {zeit} {cl} {von:>20}{s}: {txt}", file=out)
-    print("\nZusammenfassung je Client:", file=out)
+    print(T("TWB023"), file=out)
     if not clients:
-        print("  keine Frames der Clients (MAC richtig? Kanal des APs? Filter des Sniffers?)", file=out)
+        print(T("TWB024"), file=out)
     for cl in sorted(clients):
         c = clients[cl]
         print(f"  {cl}:", file=out)
@@ -350,45 +354,43 @@ def summary(c):
     """Zeilen der Zusammenfassung eines Clients: jede Fassung getrennt, dann das Urteil"""
     fs = sorted(c["fassungen"].values(), key=lambda f: (ART_ORDER[f["art"]], f["caps"]["ssid"], f["von"]))
     if not fs:
-        return ["Fähigkeiten unbekannt: kein (Re)Association/Probe Request im Mitschnitt – WLAN am Client aus "
-                "und wieder an, während der Sniffer läuft"]
+        return [T("TWB025")]
     out = []
     for f in fs:
-        wo = f"SSID {f['caps']['ssid']}" if f["caps"]["ssid"] else "ohne SSID"
+        wo = f"SSID {f['caps']['ssid']}" if f["caps"]["ssid"] else T("TWB026")
         zeit = hm(f["von"]) if f["n"] == 1 else f"{hm(f['von'])}–{hm(f['bis'])}"
-        out.append(f"{f['art']}, {wo}: {caps_str(f['caps'], probe=f['art'] != 'Association Request')} "
+        out.append(f"{T(ART_TXT[f['art']])}, {wo}: {caps_str(f['caps'], probe=f['art'] != 'Association Request')} "
                    f"({f['n']}×, {zeit})")
     assoc = [f for f in fs if f["art"] == "Association Request"]
     if assoc:
         for ssid in sorted({f["caps"]["ssid"] for f in assoc}):
             btm = {f["caps"]["btm"] for f in assoc if f["caps"]["ssid"] == ssid}
-            wo = f"SSID {ssid}" if ssid else "ohne SSID"
+            wo = f"SSID {ssid}" if ssid else T("TWB026")
             if btm == {True}:
-                out.append(f"→ {wo}: meldet BSS Transition – der AP darf Wechselvorschläge schicken")
+                out.append(T("TWB027", w=wo))
             elif True in btm:
-                out.append(f"→ {wo}: BSS Transition nicht in jedem Association Request – je Anmeldung verschieden")
+                out.append(T("TWB028", w=wo))
             else:
-                out.append(f"→ {wo}: meldet KEIN BSS Transition: Der AP schickt keine Wechselvorschläge; nur die "
-                           "Trennschwelle (drop/join/hold) bringt ihn zum Wechsel (DW2.5)")
+                out.append(T("TWB029", w=wo))
     else:
         btm = {f["caps"]["btm"] for f in fs}
         if btm == {True}:
-            t = "ja in allen Probe Requests"
+            t = T("TWB030")
         elif True in btm:
-            t = "in manchen Probe Requests ja, in anderen nein"
+            t = T("TWB031")
         else:
-            t = "in keinem Probe Request"
-        out.append(f"→ BSS Transition {t} – maßgeblich ist der Association Request, er fehlt im Mitschnitt "
-                   "(WLAN am Client aus und wieder an, während der Sniffer läuft); FT steht erst dort")
+            t = T("TWB032")
+        out.append(T("TWB033", t=t))
     return out
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0] if LANG == "de" else T("TWB038"))
     ap.add_argument("pcap")
     ap.add_argument("--mac", action="append", default=[])
     ap.add_argument("--all", "--alle", dest="alle", action="store_true")  # --alle: vor 0.9.0
     ap.add_argument("--probe", action="store_true")
+    ap.add_argument("--lang", help=T("TWB037"))
     a = ap.parse_args()
     analyse(a.pcap, a.mac, a.alle, a.probe)
 

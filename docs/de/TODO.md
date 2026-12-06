@@ -596,6 +596,11 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       (DG1.7.2 „Umgesetzt“). **Für 0.9.1 (Nutzer 5.12.):** NetBox-Seite – Custom Fields `cfm_ist_*` (Daten in
       NetBox, Umbenennen braucht eine Migration), JSON von `netbox-abgleich.py --json` (`bereich`, `art`, `objekt`;
       Werte `abweichung`/`hinweis`/`info`) und Plan-Datei, Dateinamen `netbox-abgleich.py`/`-uebernahme.py`.
+      *Entschieden 6.12. (Nutzer):* Custom Fields umbenennen mit Migration (`cfm_live_ros`, `cfm_live_seen`,
+      `cfm_live_neighbor`; `netbox-import.py --live` legt die neuen an, übernimmt die Werte, löscht die alten),
+      Werkzeuge `netbox-compare.py`, `netbox-import.py`, `netbox-adopt.py` (alte Namen als Weiterleitung mit
+      Warnung bis 1.0.0), Version bleibt `0.9.1` (alte Namen gehen mit Warnung weiter). Dazu in 0.9.1: übrige
+      Werkzeuge übersetzen, Doku englisch (ROUTEROS-QUIRKS, RADIUS, NETINSTALL, TEST-STATUS, tools/README), 109.
     * *Aus der Umstellung (Nachtschicht 5./6.12.), erledigt 5.12. (Stand vorher, portSwitch und Vorlage bleiben):* deutsche Maschinenwerte und Namen, die
       Code, Home Assistant oder Werkzeuge lesen (nicht nur der Nutzer): portSwitch-Zustände `normal`/`alt`/`toggle`
       (Hostfile-Schlüssel `alt`, Skripte `cfm-port-<nm>-alt`), Plan-Namen `breit`/`robust` von `$cfmWifiScan`,
@@ -633,6 +638,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Hintergrund-Job (`:execute`) zuletzt, oder dort nur warnen?
     * Dock-Umschaltung (`lib/base.portsw.rsc`): trennt bisher nur den Link (`/interface disable`, 3 s) – reicht das,
       oder auch dort den Bridge-Port? (Nutzer: läuft meist ohne angesteckten Laptop, bisher unauffällig.)
+    * *Entschieden 6.12. (Nutzer):* nur bei Änderung von `pvid`/`frame-types` (nicht bei neuen VLANs auf Trunks),
+      an allen Bridge-Ports mit `hw=yes` (unabhängig vom Chip), am Port der Management-Verbindung nicht schalten,
+      nur warnen. Dock-Umschaltung bleibt.
     * Nachstellen an einem be³ Media mit freiem Kabel-Port: access → hybrid per Release,
       getaggt testen (Bridge-Host-Tabelle je VID), dann Link-Flap gegen Bridge-Port-Aus/Ein; 7.25.1 gegen 7.25.2;
       ggf. an MikroTik melden. Im CHR-Labor (kein Switch-Chip) nur der Code-Pfad prüfbar.

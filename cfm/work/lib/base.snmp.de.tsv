@@ -1,2 +1,3 @@
 # Texte des Feature-Moduls lib/base.snmp.rsc (DG1.7.2, tools/i18n.py): ID<TAB>Flags<TAB>Text, IDs mit X
 XSN001	L	SNMP-Community {su} neu - Secret-Push angefordert
+XSN002	L	SNMP: RouterOS {rv} kennt {sa} noch nicht (ab 7.25) - Community nicht angelegt, SNMP fehlt bis zum RouterOS-Update

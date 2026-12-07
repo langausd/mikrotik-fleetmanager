@@ -384,6 +384,16 @@ mgr '$cfmRelease all=yes' >/dev/null
 for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 7 $n || bad "$n: v7 nicht angewendet ($(stat $n res))"; done
 for i in 2 3 1; do expect $i '[:len [/interface/wireguard/find where name~"^wg-site-"]] = 0 and [:len [/interface/wireguard/peers/find where comment~"^cfm:wgp:site:"]] = 0 and [:len [/ip/route/find where comment~"^cfm:rt[sb]:"]] = 0 and [:len [/interface/list/find where name="Z-site2"]] = 0 and [:len [/ip/dns/static/find where comment~"^cfm:dnssite:"]] = 0 and [:len [/system/script/find where name~"^cfm-(wgsite|ddns)\$"]] = 0 and [:len [/system/scheduler/find where name~"^cfm-(wgsite|ddns)\$"]] = 0 and [:len [/interface/wireguard/find where name="wg-admin"]] = 1' "vm$i: Standortkopplung und DynDNS abgebaut, wg-admin bleibt"; done
 expect 5 '[:len [/ip/route/find where comment~"^cfm:rt:site:"]] = 0' "sw1: Route zum Standort entfernt"
+
+step "13. Feste Lease: Adresse an eine andere MAC unter neuem Namen (Hardware 2026-12-07, kein Rollback)"
+# wie am Standort: Lease alt .114 -> neu .114 mit anderer MAC - das Anlegen scheiterte an der alten Lease
+mgr ':local f [/file/find name="cfm/work/leases.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmLeases->\"20\") {\"labpc2\"={\"mac\"=\"02:00:00:00:20:43\";\"ip\"=42}}\n")' >/dev/null
+mgr '$cfmRelease all=yes' >/dev/null
+for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
+  agentwait $vm 8 $n && [ "$(stat $n res)" = ok ] && ok "$n: v8 angewendet (ok)" || bad "$n: v8 nicht angewendet ($(stat $n res))"
+done
+for i in 2 3 1; do expect $i '[:len [/ip/dhcp-server/lease/find where comment="cfm:lease:20:labpc2" and mac-address="02:00:00:00:20:43" and address="192.168.20.42"]] = 1 and [:len [/ip/dhcp-server/lease/find where comment="cfm:lease:20:labpc"]] = 0' "vm$i: Lease labpc2 mit neuer MAC auf .42, labpc entfernt"; done
+r 2 ':put [:len [/log/find where message~"^cfm-RTR006 "]]' | tail -1 | grep -qE "^[1-9]" && ok "r1: Log nennt die entfernte Lease (RTR006)" || bad "r1: keine Log-Zeile RTR006"
 kill $dpid 2>/dev/null
 
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

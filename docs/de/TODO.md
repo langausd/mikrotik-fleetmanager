@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 114). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 116). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,11 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-06 (Nutzer, für 0.9.1): 116 – cfm-Editor zeigt nach abgelaufener Anmeldung leere Dateien ohne
+  Hinweis** (am ersten Standort als 110 notiert, Nummer schon vergeben; bekannter Fehler 0.9.0).
+* **Neu 2026-12-07 (Hardware, Prüfliste 0.9.0): 115 – sechs Fehler aus der Prüfung**, *behoben in der Nachtschicht
+  (Branch `dev-0.9.1`, siehe [DONE.md](DONE.md#erledigte-punkte))*: Lease an andere MAC, Zielport beim Onboarding,
+  Umlaute im Log, Ablage auf `flash/` als Disk, SNMP SHA256 vor 7.25, Uhr in der Probe. Hardware offen.
 * **Neu 2026-12-06 (Nutzer): 113 – Konfigurations-Wizard für neue Standorte**, *umgesetzt am selben Abend (Branch
   `dev-0.9.1`, Labor `e2e-wizard.sh` 24/24, siehe [DONE.md](DONE.md#erledigte-punkte))*; offen bleibt **114 –
   Onboarding-Warteschlange am Manager** (später). Nächster Schritt für 113: ein echter Standort mit dem Wizard.
@@ -714,3 +719,11 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     vorige Gerät „ok“ meldet – Reihenfolge und Ports aus dem Onboarding-Plan des Wizards (DO2.3). Zu klären: Format der
     Warteschlange (Datei aus dem Plan oder Befehle), Verhalten bei Fehler/Timeout (anhalten oder überspringen),
     Zusammenspiel mit Releases während der Sitzung (DO1.6).
+116. **cfm-Editor: abgelaufene Anmeldung zeigt leere Dateien** (Nutzer 2026-12-06, erster Standort, für 0.9.1): War die
+    Anmeldung des Lesezeichens abgelaufen, stand die Dateiliste links noch da, beim Anklicken einer Datei blieben aber
+    das Editor-Feld und die Titelzeile darüber (Dateiname, drei Knöpfe) leer, ohne jeden Hinweis (aufgefallen bei
+    der Suche nach einem Eintrag in einer `post.rsc`). Soll: Das Lesezeichen erkennt die abgelaufene Anmeldung und
+    startet sie neu, mindestens aber eine deutliche Warnung statt leerer Inhalte. Zu klären:
+    * Was liefert RouterOS-REST in diesem Fall genau (401, leere Antwort, Weiterleitung auf die Anmeldeseite)?
+    * Kann Strg+S in diesem Zustand eine Datei mit leerem Inhalt überschreiben? Falls ja, Speichern sperren.
+    * Gleiches Verhalten in cfm-Monitor und cfm-DNS prüfen.

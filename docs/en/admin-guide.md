@@ -1069,7 +1069,18 @@ end of this section).
 Depending on the update this takes 5–15 minutes. Keep in mind:
 * only **one** device at a time, and **do not release** during a session (an apply on the switch would reset the
   port too early);
-* connect **routers** with factory configuration via a **LAN port**; `ether1` is the WAN with firewall there;
+* **target port with a trunk profile** (`trunk`, `trunk-ap`): after the bootstrap the device talks MGMT tagged. A port
+  with an access profile does not carry the MGMT VLAN, so the device would be unreachable afterwards; on top of that
+  its BPDU guard already blocks a router's factory bridge (RSTP). `$cfmOnboard` checks the port on the switch and
+  then refuses it ("does not carry MGMT VLAN … tagged");
+* connect **routers** with factory configuration via a **LAN port**; `ether1` is the WAN with firewall there. If the
+  router runs on `ether1` later (e.g. PoE input), add the LAN port as a trunk to the host file for the time being
+  (`"ether2"="trunk"`), re-plug after onboarding and remove the entry again;
+* **clock and update check:** the probe sets the device clock to the manager's date. Devices without a real-time
+  clock (e.g. hEX S) start with an old date, and the update check then rejected the update server's certificate. If
+  the check still fails (no internet in the onboarding VLAN, DNS), the log says so (`cfm-ONB100`); onboarding goes on
+  with the installed version as long as it reaches `rosMin`. Older versions cannot do every part of the
+  configuration (e.g. SNMP with SHA256 only from 7.25, 8.12) – update such a device later with `$cfmUpgrade`;
 * **APs** in factory state must get an address via DHCP (CAPs mode) or have `192.168.88.1`;
 * **devices with PoE input only on ether1** (e.g. hAP): their normal factory configuration makes ether1 the WAN port
   with firewall, and onboarding cannot work through it. Instead, start them in **CAPs mode**: hold the reset button,
@@ -1847,8 +1858,9 @@ $cfmSecret key=snmp.auth value="…"
 $cfmSecret key=snmp.priv value="…"
 ```
 
-The role `base` creates the community `librenms` on every device (authPriv, `auth` SHA256 or SHA1/SHA384/SHA512,
-encryption AES – 128 bit, RouterOS cannot do more –, read-only, only from `from`), switches off the default community
+The role `base` creates the community `librenms` on every device (authPriv, `auth` SHA256 or SHA1/SHA384/SHA512 –
+SHA256 to SHA512 only from RouterOS 7.25; older devices get no community, the log warns with `cfm-XSN002`, and SNMP is
+missing there until the update –, encryption AES – 128 bit, RouterOS cannot do more –, read-only, only from `from`), switches off the default community
 `public` (v1/v2c without password; RouterOS does not allow deleting it) and switches SNMP on, with `contact` and
 `location` (overridable per device via host file `location`). Until the secret push brings the passwords, the community
 carries random values; if the apply creates it anew, it requests the push (SV 0), and the manager sends the passwords
@@ -2873,7 +2885,8 @@ written differently than in the inventory (`host=hap-flur` finds `hAP-Flur`, DM1
 
 ## 14. Files and objects
 
-**On the manager** (`cfm/`, on devices with a `flash/` directory `flash/cfm/`):
+**On the manager** (`cfm/`, on devices with a `flash/` directory `flash/cfm/`; a manager on a device that reports
+`flash/` as a disk stays under `cfm/`):
 
 | Path | Content |
 |---|---|
@@ -2908,7 +2921,9 @@ from `capsmanApi`, DU4.5).
 and `cfm-agent-boot` (20 s after every reboot), device key as `/ppp secret` `cfm:key`, files `cfm/state.json`,
 `cfm/out/`, `cfm/dl/` (on manager and CAPsMAN with `web/` for the bookmarklet "cfm", DT3.2; on routers
 `web/cfm-dns.js`), `cfm/pre.backup`, with `hosts/<name>.post.rsc` `cfm/post.json` (its cfm objects, for the dry run),
-during the dry run `cfm/pl/` and `cfm/out/plan.txt`; firewall blocks `cfm:fwb…` (non-routers) and `cfm:fw6…` (IPv6);
+during the dry run `cfm/pl/` and `cfm/out/plan.txt` – on devices with `flash/` (directory or disk, e.g. hEX) all of
+it under `flash/cfm/`, otherwise it would sit in RAM and be gone after a reboot; an agent up to 0.9.0 put it under
+`cfm/` there, the first run from 0.9.1 moves it (`cfm-APL073`); firewall blocks `cfm:fwb…` (non-routers) and `cfm:fw6…` (IPv6);
 interface list `DISC` (neighbor discovery); bonds `cfm:bond:<name>` (peer bond of an MLAG pair `peer-<pair>`); with
 isolated VLANs the interface list `cfm-iso` and the bridge filter block `cfm:iso…`; with `syslog` the log action
 `cfmremote` with its rules, with `wifiDebug` the action `cfmwdebug` (RAM buffer, DU3.5); with `capsmanApi` (CAPsMAN,

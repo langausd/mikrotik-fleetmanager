@@ -40,7 +40,7 @@
     "6.9": {"de": "03c97b12857af6ae", "en": "93fe90a43a97490e"},
     "6.10": {"de": "d05b2ccf9bfa40ec", "en": "d607d3d6626504d5"},
     "7": {"de": "8ae0b134d3963d89", "en": "1890a3d488d8c873"},
-    "7.1": {"de": "4bfd9c902aa46fcc", "en": "ebfa297d4a50ffd0"},
+    "7.1": {"de": "8374d9c8355e2f11", "en": "d8becba7fb5f0e1a"},
     "7.2": {"de": "9996169d8857810f", "en": "156d58eb3b450df7"},
     "7.3": {"de": "19849afcb719bddc", "en": "c1561b6634ef8cfb"},
     "7.4": {"de": "ccabaeaa22ae413d", "en": "9d6695edf02773f3"},
@@ -60,7 +60,7 @@
     "8.9": {"de": "7476012fefc05f13", "en": "5ddfc6fdff8d8f07"},
     "8.10": {"de": "419ea6e73ed947ac", "en": "bdecb76006cf185c"},
     "8.11": {"de": "0cc5d669a0640d69", "en": "1dec414725cc2e17"},
-    "8.12": {"de": "fe9163c0a90e152e", "en": "c001dc62dc14d4b1"},
+    "8.12": {"de": "993721fced68f5f9", "en": "e8f1b0cfd0a58688"},
     "8.13": {"de": "2c4f6d2213e8aee4", "en": "8d9464db650a5166"},
     "8.14": {"de": "2217562f6a88cf9c", "en": "49b7efbdd83de32d"},
     "8.15": {"de": "ee7996658e39ab95", "en": "7b415ca96d36b1e9"},
@@ -85,7 +85,7 @@
     "11.2": {"de": "6a02e4894402e801", "en": "bbf12a42b65dc4e5"},
     "12": {"de": "6fd42ea20dd6abc0", "en": "226986817c56b8d0"},
     "13": {"de": "bc6be604dbd1c8ae", "en": "5aa97e37f3bc8199"},
-    "14": {"de": "1f620f450a05444d", "en": "9dcce109c0740d49"},
+    "14": {"de": "275644f0c83f3b89", "en": "8050a646f0ca6784"},
     "15": {"de": "e0f72948b5698cb7", "en": "ebb11402905f5037"},
     "2.8": {"de": "8635c5a55bd9126f", "en": "1bf7d2a09b4af7ff"},
     "6.11": {"de": "d60d7fbb055a475a", "en": "41b82072cb8adff6"}
@@ -157,8 +157,8 @@
    "files": {"de": "docs/de/ROUTEROS-QUIRKS.md", "en": "docs/en/ROUTEROS-QUIRKS.md"},
    "sections": {
     "/1": {"de": "3e599b7afa3d4e40", "en": "7fcc1d1ac78096a4"},
-    "/1/1": {"de": "ff110eedf3143153", "en": "6e6ad337b433cd6b"},
-    "/1/2": {"de": "b5e1252ef930b36e", "en": "fed76252950b6e67"}
+    "/1/1": {"de": "bbf7264a1f18c06f", "en": "894e737fdcae556e"},
+    "/1/2": {"de": "4a2cef0c768a660b", "en": "289ce0a16a6251c2"}
    }
   },
   "radius": {

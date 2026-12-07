@@ -10,6 +10,10 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Nachtschicht 6./7.12.2026 (Branch `dev-0.9.1`, unbeaufsichtigt, Labor):** Befunde der Hardware-Prüfung 0.9.0
+  behoben (115): Lease an andere MAC, Zielport beim Onboarding, Umlaute im Log, Ablage auf `flash/` als Disk, SNMP
+  SHA256 vor 7.25, Uhr in der Probe. Anlass am Standort: Onboarding eines hEX S (7.23.1) in einer Neustart-Schleife
+  und ein Release mit umbenannter Lease, das zwei Router zurückrollen ließ.
 * **Am 2026-12-06 abends (Nikolaus, Branch `dev-0.9.1`):** Konfigurations-Wizard (113) nach Befragung umgesetzt:
   HTML-Seite, Python-Generator mit `new-site.py --from`, NetBox-Export, Paritäts-, Browser- und Labortest; neu 114
   (Onboarding-Warteschlange am Manager, später).
@@ -1034,6 +1038,34 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
         Reihenfolge entlang des Baums, `$cfmOnboard sw=… port=…` bzw. `manual=yes`.
       * **Tests:** Browser-Test (Firefox headless), Paritätstest mit `new-site.py`, e2e im CHR-Labor (Site aus einer
         `wizard.json` der Labortopologie, Plan in der erzeugten Reihenfolge).
+
+115. ~~**Befunde der Hardware-Prüfung 0.9.0**~~ – *erledigt 2026-12-07 nachts (Nachtschicht, Branch `dev-0.9.1`;
+    Labor `e2e-onboard.sh`, `e2e-vrrp.sh`; Release-Notes 0.9.1 „Behoben“):* sechs Fehler aus der Prüfliste am ersten
+    Standort (Framework 0.9.0-dev `5307d00`, RouterOS 7.23.1/7.25.2), drei davon als bekannte Fehler in 0.9.0:
+    * **Lease an andere MAC** (v135, 7.12. 00:04): `leases.rsc` `alt` .114 → `neu` .114 mit neuer MAC – zwei der
+      VRRP-Router `already have static lease with this IP address`, Rollback mit Neustart. `roles/router.rsc` entfernt
+      eine cfm-Lease mit derselben Adresse und anderer MAC vor dem Anlegen (`cfm-RTR006`); gleiche MAC übernimmt
+      `$cfmEnsure` wie bisher. Labor: `e2e-vrrp.sh` Schritt 13.
+    * **Onboarding an einem Access-Port** (6.12. 23:11): BPDU-Guard sperrte die Werks-Bridge (RSTP) des hEX S, nach
+      dem Bootstrap fehlte MGMT am Port. `$cfmOnboard` fragt den Switch, ob der Port das MGMT-VLAN getaggt führt, und
+      lehnt sonst ab (`cfm-ONB101`); Admin-Guide 7.1 (Trunk-Profil, LAN-Port für Router an `ether1`). Labor:
+      `e2e-onboard.sh` Schritt 3 (Ablehnung), Schritt 2 Werks-Bridge mit RSTP.
+    * **Umlaute im Log:** `cfm-DNS010` „f\C3\BCr“ (6.12.), `cfm-ONB092`/`ONB066`/`NTF004` „best??tigt“ (7.12.). Der
+      Generator setzt nur Tabellentexte direkt im Log-Aufruf um; Texte aus Variablen nun über `$cfmAsc`
+      (`lib/mgr-core.rsc`), die DNS-Zeile mit den Texten im Log-Aufruf. Weitere Fundstellen derselben Art (Meldungen in
+      Variablen, die nur selten ins Log gehen, z.B. `CHW…` in `$cfmCheck`) unverändert.
+    * **Ablage im RAM** (7.12.): `flash` meldet `/file` als Typ `disk` (hEX S 7.23.1, hEX RB750Gr3 7.25.2), cfm prüfte
+      nur `directory` – Zustand, `pre.backup`, Downloads und Schalterstände lagen im RAM. Agent und Probe nehmen beide
+      Typen, der Agent zieht um (`cfm-APL073`: `state.json`, `post.json`, `port-*`/`ssid-*`/`wifi-local.txt`), der
+      Manager liest `flash/cfm/out` zuerst. Manager-Ablage unverändert. Labor: `e2e-onboard.sh` Schritt 6 (tmpfs-Disk
+      `slot=flash`).
+    * **SNMP SHA256 vor 7.25** (7.12., hEX S 7.23.1): `input does not match any value of authentication-protocol` →
+      Rollback → nach dem Neustart fehlte die Ablage (s.o.) → Neustart-Schleife alle 15 min. `lib/base.snmp.rsc` lässt
+      die Community unter 7.25 weg (`cfm-XSN002`). Labor: CHR 7.23.1, 7.24, 7.24.2, 7.25.2 gegeneinander;
+      `e2e-onboard.sh` Schritt 7.
+    * **Probe ohne Update** (7.12.): Uhr des hEX S auf 2026-06-01, Update-Prüfung `cert not valid (before …)`, die
+      Probe meldete `update=error …`, der Manager ging still weiter. Die Probe stellt die Uhr auf das Datum des Managers
+      (`@DATE@`/`@TIME@`), eine gescheiterte Prüfung meldet `cfm-ONB100`. Labor: `e2e-onboard.sh` Schritt 2/4.
 
 ## Frühere Fassungen
 

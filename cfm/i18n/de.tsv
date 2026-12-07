@@ -73,6 +73,7 @@ APL069	L	CAP wieder verbunden - zweiter Apply nach slaves-static
 APL070	L	:{v} v{v} angewendet {st}
 APL071	-	... ({n} Zeichen)
 APL072	-	# Soll-Objekte
+APL073	L	Ablage nach {dir} umgezogen ({n} Dateien übernommen) - bisher im RAM, ging bei jedem Neustart verloren
 APL900	-	WARNUNG 
 AUT000	-	Automatik des Managers
 AUT001	L	{name} meldet nach dem Push Secrets v{sv} (Vault v{vv}) - Secret-Push sofort
@@ -1015,6 +1016,8 @@ ONB096	-	manuell
 ONB097	-	abgebrochen
 ONB098	-	FEHLER: {fail}
 ONB099	-	erfolgreich: {nm}
+ONB100	L	Onboarding {nm}: Update-Prüfung gescheitert ({up}) - weiter mit RouterOS {ver}
+ONB101	L	{sw}/{port} führt das MGMT-VLAN {mv} nicht getaggt (Access-Profil?) - das Gerät wäre nach dem Bootstrap nicht erreichbar, und BPDU-Guard sperrt seine Werks-Bridge. Zielport mit Trunk-Profil wählen (z.B. trunk, trunk-ap)
 ROS000	-	RouterOS-Updates
 ROS001	-	keine NPK-Kennung
 ROS002	L	Download {fn} Versuch {n} fehlgeschlagen ({fe}) - neuer Versuch in {w} s
@@ -1066,6 +1069,7 @@ RTR002	-	# cfm (Rolle router, DR4.4): DynDNS-Update nach dyndns2 - nur auf dem M
 RTR003	L	wireguard.rsc self.ddns type api ist noch nicht umgesetzt (DR4.4) - kein DynDNS-Update
 RTR004	L	asymRouting: Zone {asymZ} hat NAT ins Internet (policy) - notrack nicht gesetzt (DR3.2)
 RTR005	L	asymRouting: {as} geht durch den Standort-Tunnel {tun} - notrack nicht gesetzt (DR3.2.1)
+RTR006	L	{oc} belegt die Adresse {la} von {ln} mit anderer MAC - entfernt, damit {ln} angelegt werden kann
 SCN000	-	Funkscan
 SCN001	-	wifi.rsc nicht ladbar - kein Vorschlag: {e}
 SCN002	-	kein Vorschlag: channels "{bd}" fehlt in wifi.rsc

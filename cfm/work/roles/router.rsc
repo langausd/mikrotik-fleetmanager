@@ -145,6 +145,18 @@ $cfmEnsure m="/interface/list" k="il:WAN" n=({"name"="WAN"}) p=({"name"="WAN"})
           :foreach ln,ld in=($cfmLeases->$vid) do={
             :local la [:tostr (($nn->"addr") + [:tonum ($ld->"ip")])]
             :local lm [$cfmMacUp ($ld->"mac")]
+            # Adresse an eine andere MAC vergeben (Hardware 2026-12-07: Lease alt .114 -> neu .114 mit anderer MAC): Die
+            # alte cfm-Lease belegt die Adresse noch, das Anlegen scheiterte ("already have static lease with this IP
+            # address") und der Apply rollte zurück. Sie vorher entfernen; steht sie selbst noch in leases.rsc, legt ihr
+            # eigener Eintrag sie mit den neuen Werten wieder an. Gleiche MAC (nur umbenannt) übernimmt $cfmEnsure.
+            :local lt ("cfm:lease:" . $vid . ":" . $ln)
+            :foreach o in=[/ip/dhcp-server/lease/find where server=("dhcp" . $vid) and comment~"^cfm:lease:" and address=[:toip $la] and mac-address!=$lm] do={
+              :local oc [:tostr [/ip/dhcp-server/lease/get $o comment]]
+              :if ($oc != $lt) do={
+                :if ($cfmDry != true) do={ /ip/dhcp-server/lease/remove $o }
+                $cfmLog ({%RTR006 oc=[:pick $oc 4 [:len $oc]] ln=$ln la=$la%})
+              }
+            }
             $cfmEnsure m="/ip/dhcp-server/lease" k=("lease:" . $vid . ":" . $ln) n=({"mac-address"=$lm;"server"=("dhcp" . $vid)}) p=({"address"=$la;"mac-address"=$lm;"server"=("dhcp" . $vid)})
             :set ($dnsN->$ln) $la
           }

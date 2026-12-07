@@ -153,6 +153,16 @@
     :put ({%ONB060 wo=$wo ov=$ov ov2=$ov%})
     :return ""
   }
+  # Zielport prüfen (Hardware 2026-12-06): Das Gerät spricht nach dem Bootstrap MGMT getaggt. Ein Port, der das
+  # MGMT-VLAN des Switches nicht getaggt führt (Access-Profil), lässt es unerreichbar - und dessen BPDU-Guard sperrt
+  # schon die Werks-Bridge (RSTP). Unklarer Stand (kein Ergebnis) hält nicht auf.
+  :global cfmExec
+  :local ck (":local r \"\"; :onerror e in={ :local mi [/ip/address/get [find where comment~\"^cfm:ip:mgmt\"] interface]; :local vid [/interface/vlan/get [find where name=\$mi] vlan-id]; :local t \"no\"; :foreach v in=[/interface/bridge/vlan/find where vlan-ids=\$vid] do={ :foreach x in=[/interface/bridge/vlan/get \$v tagged] do={ :if (\$x = \"" . $port . "\") do={ :set t \"yes\" } } }; :set r (\"mgmt=\" . \$vid . \" tagged=\" . \$t) } do={}; :put \$r")
+  :local cr [:tostr ([$cfmExec ip=([$cfmInvLoad]->$sw->"ip") cmd=$ck]->"output")]
+  :if ($cr ~ "tagged=no") do={
+    :local mv [:pick $cr ([:find $cr "mgmt="] + 5) [:find $cr " tagged"]]
+    :error ({%ONB101 sw=$sw port=$port mv=$mv%})
+  }
   :local r [$cfmOnbPort sw=$sw port=$port on="yes"]
   :if (!($r ~ "(^|\n)ok")) do={
     # nichts halb umgeschaltet zurücklassen: Switch per erzwungenem Apply auf sein Profil
@@ -198,7 +208,7 @@
     $cfmPush host=($s->"sw") force="yes"
   }
   $cfmWrite $f "{}"
-  :log info ({%ONB066 s=[$cfmOnbWhere $s] msg=[:tostr $msg]%})
+  :global cfmAsc; :log info ({%ONB066 s=[$cfmOnbWhere $s] msg=[$cfmAsc $msg]%})
   :if ($man) do={ :log warning {%ONB067%} }
   :return true
 }
@@ -288,6 +298,7 @@
     :local probe [$cfmRead ($b . "/archive/v" . $rv . "/lib/onboard-probe.rsc")]
     :if ([:len $probe] = 0) do={ :set fail ({%ONB073 rv=$rv%}) } else={
       :set probe [$cfmSub [$cfmSub $probe "@GW@" $gw] "@CH@" [:tostr ($cfmG->"rosChannel")]]
+      :set probe [$cfmSub [$cfmSub $probe "@DATE@" [/system/clock/get date]] "@TIME@" [:tostr [/system/clock/get time]]]
       $cfmWrite ($b . "/onb/probe.rsc") $probe
       :local cands ({})
       :local dip [:tostr (($onet->"addr") + 1)]
@@ -366,7 +377,7 @@
           :if ([:tostr ($s->"dmn")] != "1") do={
             :set ($s->"dmn") "1"
             :set ($s->"t0") $now
-            :log warning ({%ONB079 nm=$nm msg=($s->"msg")%})
+            :global cfmAsc; :log warning ({%ONB079 nm=$nm msg=[$cfmAsc ($s->"msg")]%})
             :global cfmNotify; $cfmNotify ev="onboard" host=$nm st="once" msg=({%ONB080 msg=($s->"msg")%})
           }
         } else={
@@ -380,6 +391,9 @@
               :set ($s->"msg") ({%ONB083 up=$up%})
             }
           } else={
+            # Update-Prüfung gescheitert (kein Internet, Zertifikat, DNS): weiter mit der installierten Version, aber sichtbar
+            # (Hardware 2026-12-07: bisher still - der hEX blieb auf 7.23.1 und scheiterte erst im Apply)
+            :if ($up ~ "^error") do={ :log warning ({%ONB100 nm=$nm ver=($s->"p-ver") up=[:pick $up 6 [:len $up]]%}) }
             :if (![$cfmVerGe ($s->"p-ver") ($cfmG->"rosMin")]) do={
               :set fail ({%ONB084 ver=($s->"p-ver") rosMin=($cfmG->"rosMin") up=$up%})
             } else={ :set st "push" }
@@ -444,7 +458,7 @@
 
   :set cfmOnbBusy
   :if ([:len $fail] > 0) do={
-    :log warning ({%ONB092 fail=$fail%})
+    :global cfmAsc; :log warning ({%ONB092 fail=[$cfmAsc $fail]%})
     $cfmOnboardEnd msg=({%ONB098 fail=$fail%})
     :global cfmNotify; $cfmNotify ev="onboard" host=[:tostr ($s->"name")] st="once" msg=({%ONB092 fail=$fail%})
     :return "fail"

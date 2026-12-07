@@ -73,6 +73,7 @@ APL069	L	CAP connected again - second apply after slaves-static
 APL070	L	:{v} v{v} applied {st}
 APL071	-	... ({n} characters)
 APL072	-	# Target objects
+APL073	L	storage moved to {dir} ({n} files taken over) - it was in RAM and got lost on every reboot
 APL900	-	WARNING 
 AUT000	-	Manager automation
 AUT001	L	{name} reports secrets v{sv} after the push (vault v{vv}) - secret push now
@@ -1015,6 +1016,8 @@ ONB096	-	manual
 ONB097	-	aborted
 ONB098	-	ERROR: {fail}
 ONB099	-	successful: {nm}
+ONB100	L	onboarding {nm}: update check failed ({up}) - continuing with RouterOS {ver}
+ONB101	L	{sw}/{port} does not carry MGMT VLAN {mv} tagged (access profile?) - the device would be unreachable after the bootstrap, and BPDU guard blocks its factory bridge. Pick a target port with a trunk profile (e.g. trunk, trunk-ap)
 ROS000	-	RouterOS updates
 ROS001	-	no NPK signature
 ROS002	L	Download {fn} attempt {n} failed ({fe}) - next attempt in {w} s
@@ -1066,6 +1069,7 @@ RTR002	-	# cfm (role router, DR4.4): DynDNS update via dyndns2 - only on the mas
 RTR003	L	wireguard.rsc self.ddns type api is not implemented yet (DR4.4) - no DynDNS update
 RTR004	L	asymRouting: zone {asymZ} has NAT to the internet (policy) - notrack not set (DR3.2)
 RTR005	L	asymRouting: {as} goes through the site tunnel {tun} - notrack not set (DR3.2.1)
+RTR006	L	{oc} holds the address {la} of {ln} with another MAC - removed so {ln} can be created
 SCN000	-	Radio scan
 SCN001	-	wifi.rsc not loadable - no proposal: {e}
 SCN002	-	no proposal: channels "{bd}" missing in wifi.rsc

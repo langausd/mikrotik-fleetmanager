@@ -75,7 +75,7 @@
     /tool/fetch url=$u http-method=post http-header-field="Content-Type: application/json" http-data=$j output=none as-value
     :set ok true
   } do={ :log warning ({%NTF003 e=$e h=$h x=$x%}) }
-  :if ($ok) do={ :log info ({%NTF004%} . $e . "/" . $s . " " . $h . ": " . [:pick $m 0 120]) }
+  :if ($ok) do={ :global cfmAsc; :log info ({%NTF004%} . $e . "/" . $s . " " . $h . ": " . [:pick [$cfmAsc $m] 0 120]) }
   :if ($test = "yes") do={ :if ($ok) do={ :put ({%NTF006 u=$u%}) } else={ :put ({%NTF005 u=$u%}) } }
   :return $ok
 }

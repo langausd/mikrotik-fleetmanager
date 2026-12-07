@@ -1102,7 +1102,19 @@ Voraussetzung: Router und Switches bis zum Zielport sind bereits aufgenommen (so
 Das dauert je nach Update 5–15 Minuten. Zu beachten:
 * immer nur **ein** Gerät gleichzeitig, und während einer Sitzung **nicht releasen**
   (ein Apply auf dem Switch würde den Port vorzeitig zurücksetzen);
-* **Router** mit Werks-Config über einen **LAN-Port** anschließen, `ether1` ist dort WAN mit Firewall;
+* **Zielport mit Trunk-Profil** (`trunk`, `trunk-ap`): Nach dem Bootstrap spricht das Gerät MGMT getaggt. Ein Port
+  mit Access-Profil führt das MGMT-VLAN nicht, das Gerät wäre danach unerreichbar; dazu sperrt sein BPDU-Guard schon
+  die Werks-Bridge eines Routers (RSTP). `$cfmOnboard` prüft den Port am Switch und lehnt ihn dann ab („führt das
+  MGMT-VLAN … nicht getaggt“);
+* **Router** mit Werks-Config über einen **LAN-Port** anschließen, `ether1` ist dort WAN mit Firewall. Hängt der
+  Router im Betrieb an `ether1` (z.B. PoE-Eingang), im Hostfile vorübergehend den LAN-Port als Trunk eintragen
+  (`"ether2"="trunk"`), nach dem Onboarding umstecken und den Eintrag wieder entfernen;
+* **Uhr und Update-Prüfung:** Die Probe stellt die Uhr des Geräts auf das Datum des Managers. Geräte ohne
+  Echtzeituhr (z.B. hEX S) starten mit einem alten Datum, dann lehnte die Update-Prüfung das Zertifikat des
+  Update-Servers ab. Scheitert die Prüfung trotzdem (kein Internet im Onboarding-VLAN, DNS), steht das im Log
+  (`cfm-ONB100`); das Onboarding geht mit der installierten Version weiter, sofern sie `rosMin` erreicht. Ältere
+  Versionen können Teile der Konfiguration nicht (z.B. SNMP mit SHA256 erst ab 7.25, 8.12) – dann das Gerät später
+  per `$cfmUpgrade` aktualisieren;
 * **APs** müssen im Werkszustand per DHCP eine Adresse holen (CAPs-Modus) oder `192.168.88.1` haben;
 * **Geräte mit PoE-Eingang nur an ether1** (z.B. hAP): Ihre normale Werks-Config macht ether1 zum
   WAN-Port mit Firewall, darüber geht kein Onboarding. Starte sie stattdessen im **CAPs-Modus**:
@@ -1920,7 +1932,8 @@ $cfmSecret key=snmp.priv value="…"
 ```
 
 Die Rolle `base` legt auf jedem Gerät die Community `librenms` an (authPriv, `auth` SHA256 bzw.
-SHA1/SHA384/SHA512, Verschlüsselung AES – 128 Bit, mehr kann RouterOS nicht –, nur lesend, nur von
+SHA1/SHA384/SHA512 – SHA256 bis SHA512 erst ab RouterOS 7.25; ältere Geräte bekommen keine Community, das Log
+warnt mit `cfm-XSN002`, SNMP fehlt dort bis zum Update –, Verschlüsselung AES – 128 Bit, mehr kann RouterOS nicht –, nur lesend, nur von
 `from`), schaltet die Standard-Community `public` ab (v1/v2c ohne Passwort; löschen lässt RouterOS sie
 nicht) und SNMP ein, mit `contact` und `location` (je Gerät überschreibbar per Hostfile `location`). Bis
 der Secret-Push die Passwörter bringt, trägt die Community Zufallswerte; legt der Apply sie neu an, fordert
@@ -2965,7 +2978,8 @@ Inventarname.
 
 ## 14. Dateien und Objekte
 
-**Auf dem Manager** (`cfm/`, auf Geräten mit `flash/`-Verzeichnis `flash/cfm/`):
+**Auf dem Manager** (`cfm/`, auf Geräten mit `flash/`-Verzeichnis `flash/cfm/`; ein Manager auf einem Gerät, das
+`flash/` als Disk meldet, bleibt unter `cfm/`):
 
 | Pfad | Inhalt |
 |---|---|
@@ -2999,7 +3013,9 @@ es mit dem API-User aus `capsmanApi`, DU4.5).
 **Auf jedem Gerät:** User `cfm` (Manager-Schlüssel), Skripte `cfm-agent` und `cfm-conf`, Scheduler
 `cfm-agent` (Takt) und `cfm-agent-boot` (20 s nach jedem Neustart), Geräteschlüssel als `/ppp secret` `cfm:key`, Dateien `cfm/state.json`, `cfm/out/`,
 `cfm/dl/` (auf Manager und CAPsMAN mit `web/` für das Lesezeichen „cfm“, DT3.2; auf Routern `web/cfm-dns.js`), `cfm/pre.backup`, mit `hosts/<name>.post.rsc` `cfm/post.json` (deren cfm-Objekte, für
-den Probelauf), beim Probelauf `cfm/pl/` und `cfm/out/plan.txt`; Firewall-Blöcke
+den Probelauf), beim Probelauf `cfm/pl/` und `cfm/out/plan.txt` – auf Geräten mit `flash/` (Verzeichnis oder Disk,
+z.B. hEX) alles unter `flash/cfm/`, sonst läge es im RAM und wäre nach einem Neustart weg; ein Agent bis 0.9.0 legte
+es dort unter `cfm/` ab, der erste Lauf ab 0.9.1 zieht um (`cfm-APL073`); Firewall-Blöcke
 `cfm:fwb…` (Nicht-Router) und `cfm:fw6…` (IPv6); Interface-Liste `DISC` (Nachbarsuche); Bonds
 `cfm:bond:<name>` (Peer-Bond eines MLAG-Paars `peer-<Paar>`); mit isolierten VLANs die Interface-Liste
 `cfm-iso` und der Bridge-Filter-Block `cfm:iso…`; mit `syslog` die Log-Aktion `cfmremote` samt Regeln, mit

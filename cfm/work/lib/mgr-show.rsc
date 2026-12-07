@@ -431,7 +431,7 @@
   :while (!$got and $i < 60) do={
     :delay 3s
     :set i ($i + 1)
-    :foreach p in={"cfm/out";"flash/cfm/out"} do={
+    :foreach p in={"flash/cfm/out";"cfm/out"} do={
       :if (!$got) do={
         :onerror e in={
           /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $p . "/plan.txt") user="cfm" dst-path=$lf as-value

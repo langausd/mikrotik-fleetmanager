@@ -292,6 +292,12 @@ Optionen der NetBox- und Entwicklerwerkzeuge (alte deutsche als Alias, NetBox bi
 Bewusst geblieben: `portSwitch` `normal`/`alt` (englisch lesbar, in Hostfiles und Skriptnamen), Beispielnamen der
 Vorlage (Daten des Nutzers, keine Schlüssel).
 
+*Nachtrag 2026-12-07 (TODO 115, Hardware):* Ein Tabellentext, der erst in einer Variablen landet und dann ins Log geht
+(Fehlergrund des Onboardings, Text der DNS-Freischaltung), behielt die Umlaute (Graylog: `best??tigt`). Die
+DNS-Zeile nennt die Texte jetzt im Log-Aufruf selbst; am Manager schreibt `$cfmAsc` (`lib/mgr-core.rsc`, gleiche
+Umschrift wie der Generator) solche Werte zur Laufzeit um (`cfm-ONB066`, `-ONB079`, `-ONB092`, `cfm-NTF004`). Die
+Regel bleibt „Generator“; `$cfmAsc` nur, wo er nicht hinsieht.
+
 **Begründung:** Eine Quelle für alle Texte, kein Deutsch im Code und keine Gefahr, dass Code und Tabelle
 auseinanderlaufen; der Bauschritt ist ohnehin nötig, weil auf dem Gerät nur eine Sprache liegt. Maschinenwerte
 direkt an der ID machen Auswertungen sprachunabhängig.
@@ -988,6 +994,11 @@ Labor: `e2e.sh` 14f.
 
 **Umsetzung:** `$cfmOnboard sw=<switch> port=<port>` schaltet genau einen Port vorübergehend ins Onboarding-VLAN (untagged, die normalen tagged VLANs bleiben). Nach erfolgreichem Onboarding stellt ein erzwungener Apply des Switches das Port-Profil aus dem Hostfile wieder her. Ein Fail-safe-Timer auf dem Switch tut das spätestens nach Ablauf der Zeit.
 
+*Nachtrag 2026-12-07 (TODO 115, Hardware):* Weil die normalen tagged VLANs bleiben, muss der Port das MGMT-VLAN schon
+getaggt führen (Trunk-Profil) – nach dem Bootstrap spricht das Gerät nur noch MGMT getaggt. `$cfmOnboard` fragt das
+am Switch ab und lehnt einen Port ohne MGMT getaggt ab (`cfm-ONB101`); an einem Access-Port sperrte zudem BPDU-Guard
+die Werks-Bridge (RSTP) eines Routers.
+
 #### <a id="do1.3"></a>DO1.3 · Freigabe per Vorab-Registrierung
 
 *2026-09-12 · alt D23*
@@ -1144,6 +1155,12 @@ Internetzugang für das RouterOS-Update beim Onboarding stellen (6.4). Die Warte
 **Verworfen:** Zielversion vom Manager · nur Mindestversion
 
 **Umsetzung:** Das Probe-Skript prüft den Kanal (`rosChannel`) und installiert Updates. Das Onboarding-VLAN darf über den Router nur die MikroTik-Update-Server erreichen (FQDN-Adressliste). `rosMin` ist Abbruchkriterium, falls kein Update möglich ist.
+
+*Nachtrag 2026-12-07 (TODO 115, Hardware):* Die Probe stellt vorher die Uhr auf das Datum des Managers – ein hEX S
+ohne Echtzeituhr startete mit 2026-06-01, die Prüfung lehnte das Zertifikat ab, und das Onboarding lief still mit
+7.23.1 weiter. Eine gescheiterte Prüfung meldet jetzt `cfm-ONB100`; `rosMin` bleibt das Abbruchkriterium.
+Funktionen, die eine neuere Version brauchen als `rosMin` (SNMP mit SHA256 ab 7.25), lassen ältere Geräte mit
+Warnung aus, statt den Apply scheitern zu lassen.
 
 #### <a id="dv1.2"></a>DV1.2 · Pakete vom Manager, Neustart nur per Befehl
 

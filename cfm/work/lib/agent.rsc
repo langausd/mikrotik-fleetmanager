@@ -332,10 +332,31 @@
 
 /system/script/run cfm-conf
 :local dir "cfm"
-# per Name statt /file/find: die Suche prüft jede Datei (auf dem Manager Hunderte, DG4.1)
-:onerror e in={ :if ([/file/get flash type] = "directory") do={ :set dir "flash/cfm" } } do={}
+# per Name statt /file/find: die Suche prüft jede Datei (auf dem Manager Hunderte, DG4.1). Geräte mit wenig Flash
+# (hEX, hAP ac lite …) halten die Wurzel im RAM, nur flash/ bleibt über einen Neustart. RouterOS meldet flash/ je
+# nach Version als "directory" oder "disk" (Hardware 2026-12-07: hEX S 7.23.1 und hEX 7.25.2 "disk") - nur
+# "directory" zu prüfen legte die Ablage in den RAM: Nach einem Neustart fehlten state.json und pre.backup.
+:onerror e in={ :if ([/file/get flash type] ~ "^(directory|disk)\$") do={ :set dir "flash/cfm" } } do={}
 :set cfmDir $dir
 :set cfmDl ($dir . "/dl")
+# Umzug aus der RAM-Ablage (Agent bis 0.9.0 auf solchen Geräten): Zustand und Schalterstände übernehmen, die
+# Downloads holt der Lauf neu. Danach die alte Ablage leeren - der Manager liest sonst ein veraltetes out/status.json.
+:if ($dir != "cfm") do={
+  :local mv false
+  :onerror e in={ :if ([:len [/file/get ($dir . "/state.json") name]] = 0) do={ :set mv true } } do={ :set mv true }
+  :if ($mv) do={ :onerror e in={ :if ([:len [/file/get "cfm/state.json" name]] = 0) do={ :set mv false } } do={ :set mv false } }
+  :if ($mv) do={
+    :local n 0
+    :foreach f in=[/file/find where name~"^cfm/(state\\.json|post\\.json|wifi-local\\.txt|port-[^/]+\\.txt|ssid-[^/]+\\.txt)\$"] do={
+      :local fn [/file/get $f name]
+      $cfmWrite ($dir . [:pick $fn 3 [:len $fn]]) [/file/get $f contents]
+      :set n ($n + 1)
+    }
+    # nur Dateien des Agents: Ein Backup-Manager auf so einem Gerät hält seine Daten weiter unter cfm/ (meta, archive …)
+    :foreach f in=[/file/find where type!="directory" and name~"^cfm/((out|dl)/.*|[^/]+\\.(json|txt|mf|backup))\$"] do={ :onerror e in={ /file/remove $f } do={} }
+    :log warning ({%APL073 dir=$dir n=$n%})
+  }
+}
 :local now ([:tonsec [:timestamp]] / 1000000000)
 
 # Nur ein Lauf gleichzeitig, geprüft über die Job-Liste: gilt unabhängig davon, aus welcher

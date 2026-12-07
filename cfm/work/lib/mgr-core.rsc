@@ -91,6 +91,8 @@
   :global cfmMBv
   :if ([:typeof $cfmMBv] = "str") do={ :return $cfmMBv }
   :local r "cfm"
+  # Bewusst nur "directory" (wie cfmBkSsh in lib.rsc und roles/manager.rsc): Ein Manager auf einem Gerät, das flash/
+# als "disk" meldet, behält seine Ablage im RAM wie bisher - der Umzug des Agents (APL073) gilt nicht für ihn.
   :onerror e in={ :if ([/file/get "flash" type] = "directory") do={ :set r "flash/cfm" } } do={}
   :set cfmMBv $r
   :return $r
@@ -105,6 +107,23 @@
   :local r ""
   :onerror e in={ :set r [/file/get $1 contents] } do={}
   :return $r
+}
+# Text aus einer Variablen für eine Log-Zeile in ASCII (DG1.7.2, DU3.4: Remote-Syslog macht aus jedem Nicht-ASCII-
+# Byte "?"). Der Generator schreibt nur Tabellentexte um, die direkt im Log-Aufruf stehen; ein Text, der erst in einer
+# Variablen landet (z.B. der Fehlergrund des Onboardings), kam mit Umlauten an (Hardware 2026-12-07: "best??tigt").
+# Gleiche Umschrift wie ASCII_MAP in tools/i18n.py (Auszug).
+:global cfmAsc do={
+  :local s [:tostr $1]
+  :if ([:typeof [:find $s "\C3"]] = "nil" and [:typeof [:find $s "\E2"]] = "nil" and [:typeof [:find $s "\C2"]] = "nil") do={ :return $s }
+  :local m ({"\C3\A4"="ae";"\C3\B6"="oe";"\C3\BC"="ue";"\C3\84"="Ae";"\C3\96"="Oe";"\C3\9C"="Ue";"\C3\9F"="ss";"\E2\80\93"="-";"\E2\80\94"="-";"\E2\80\A6"="...";"\E2\86\92"="->";"\E2\86\90"="<-";"\E2\80\9E"="\"";"\E2\80\9C"="\"";"\E2\80\9D"="\"";"\E2\80\9A"="'";"\E2\80\98"="'";"\E2\80\99"="'";"\C3\97"="x";"\E2\89\A5"=">=";"\E2\89\A4"="<=";"\C2\B0"=" Grad";"\C2\B7"="-";"\C2\A0"=" "})
+  :foreach k,v in=$m do={
+    :local i [:find $s $k]
+    :while ([:typeof $i] = "num") do={
+      :set s ([:pick $s 0 $i] . $v . [:pick $s ($i + [:len $k]) [:len $s]])
+      :set i [:find $s $k]
+    }
+  }
+  :return $s
 }
 :global cfmJson do={
   :global cfmRead
@@ -771,7 +790,8 @@
         :local sd ($b . "/state/" . [$cfmLower $name])
         :local old [$cfmJson ($sd . "/status.dat")]
         :local got ""
-        :foreach p in={"cfm/out";"flash/cfm/out"} do={
+        # flash/ zuerst: Nach dem Umzug aus der RAM-Ablage (APL073) gilt nur noch flash/cfm
+        :foreach p in={"flash/cfm/out";"cfm/out"} do={
           :if ($got = "") do={
             :onerror e in={ /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $p . "/status.json") user="cfm" dst-path=($sd . "/status.dat") as-value; :set got $p } do={}
           }

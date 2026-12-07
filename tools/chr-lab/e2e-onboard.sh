@@ -61,7 +61,7 @@ for _ in $(seq 1 45); do [ "$(stat cm1 v)" = 1 ] && break; sleep 4; done
 expect 1 '[:len [/ip/dhcp-server/find where name=dhcp88]] = 1' "cm1: DHCP im Onboarding-VLAN 88"
 # Log-Zeilen aus Variablen in ASCII (Hardware 2026-12-07: "best??tigt" in Graylog)
 # (Bytes als Escapes: die Konsole von RouterOS verwirft Nicht-ASCII-Zeichen in der Eingabe)
-asc=':global cfmAsc; :put ("A=" . [$cfmAsc "best\C3\A4tigt \E2\80\93 f\C3\BCr Gr\C3\B6\C3\9Fe"] . "|" . [$cfmAsc "plain"])'
+asc=':global cfmAsc; :local s "best\C3\A4tigt \E2\80\93 f\C3\BCr Gr\C3\B6\C3\9Fe"; :local p "plain"; :put ("A=" . [$cfmAsc $s] . "|" . [$cfmAsc $p])'
 mgr "$asc" | grep -q "A=bestaetigt - fuer Groesse|plain" && ok "\$cfmAsc: Umlaute und Gedankenstrich in ASCII" || bad "\$cfmAsc: $(mgr "$asc" | tail -1)"
 
 serial=$(r 3 ':put [/system/license/get system-id]' | tail -1)
@@ -133,9 +133,10 @@ if [ $mode = static ] && [ $man = 0 ]; then
   # die Probe allein auf vm2 (ohne Update am Ende): stellt sie die alte Uhr auf das Datum des Managers?
   bd2=$(r 2 ':put [:pick [/system/resource/get build-time] 0 10]' | tail -1)
   r 2 "/system/clock/set date=$bd2 time=09:25:00" >/dev/null
-  mgr ':local c [/file/get cfm/onb/probe.rsc contents]; :put [:pick $c 0 [:find $c "/system/package/update/install"]]' | sed '/^$/d' > "$LAB/probe-vm2.rsc"
-  echo "put $LAB/probe-vm2.rsc probe-vm2.rsc" | put 2
-  r 2 '/import probe-vm2.rsc verbose=no' >/dev/null
+  # nur die Uhr-Zeile der Probe (die ganze Probe meldet sich am Manager und installiert Updates)
+  tm=$(r 1 ':put [/system/clock/get time]' | tail -1)
+  cl=$(grep -m1 '^:onerror e in={ :if (\[/system/clock/get date\]' ../../cfm/work/lib/onboard-probe.rsc | sed "s/@DATE@/$d/g; s/@TIME@/$tm/g")
+  r 2 "$cl" >/dev/null
   [ "$bd2" = "$d" ] && ok "Probe stellt die Uhr (Bauzeit = heute, nichts zu prüfen)" || { r 2 ':put [/system/clock/get date]' | tail -1 | grep -qx "$d" && ok "Probe stellt die Uhr von $bd2 auf das Datum des Managers" || bad "Probe hat die Uhr nicht gestellt: $(r 2 ':put [/system/clock/get date]' | tail -1)"; }
   mgr ':put [:len [/log/find where message~"^cfm-ONB100 "]]' | tail -1 | grep -qx 0 && ok "Update-Prüfung trotz altem Datum ohne Fehler (keine ONB100)" || bad "Update-Prüfung gescheitert: $(mgr ':foreach l in=[/log/find where message~"^cfm-ONB100 "] do={:put [/log/get $l message]}' | tail -1)"
 fi

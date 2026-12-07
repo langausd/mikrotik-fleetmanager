@@ -115,11 +115,13 @@
 :global cfmAsc do={
   :local s [:tostr $1]
   :if ([:typeof [:find $s "\C3"]] = "nil" and [:typeof [:find $s "\E2"]] = "nil" and [:typeof [:find $s "\C2"]] = "nil") do={ :return $s }
-  :local m ({"\C3\A4"="ae";"\C3\B6"="oe";"\C3\BC"="ue";"\C3\84"="Ae";"\C3\96"="Oe";"\C3\9C"="Ue";"\C3\9F"="ss";"\E2\80\93"="-";"\E2\80\94"="-";"\E2\80\A6"="...";"\E2\86\92"="->";"\E2\86\90"="<-";"\E2\80\9E"="\"";"\E2\80\9C"="\"";"\E2\80\9D"="\"";"\E2\80\9A"="'";"\E2\80\98"="'";"\E2\80\99"="'";"\C3\97"="x";"\E2\89\A5"=">=";"\E2\89\A4"="<=";"\C2\B0"=" Grad";"\C2\B7"="-";"\C2\A0"=" "})
-  :foreach k,v in=$m do={
+  # Paare statt Schlüssel: RouterOS verstümmelt Array-Schlüssel aus Escape-Bytes ("\C3\A4"="ae" wird Länge 1, Wert false)
+  :local m {{"\C3\A4";"ae"};{"\C3\B6";"oe"};{"\C3\BC";"ue"};{"\C3\84";"Ae"};{"\C3\96";"Oe"};{"\C3\9C";"Ue"};{"\C3\9F";"ss"};{"\E2\80\93";"-"};{"\E2\80\94";"-"};{"\E2\80\A6";"..."};{"\E2\86\92";"->"};{"\E2\86\90";"<-"};{"\E2\80\9E";"\""};{"\E2\80\9C";"\""};{"\E2\80\9D";"\""};{"\E2\80\9A";"'"};{"\E2\80\98";"'"};{"\E2\80\99";"'"};{"\C3\97";"x"};{"\E2\89\A5";">="};{"\E2\89\A4";"<="};{"\C2\B0";" Grad"};{"\C2\B7";"-"};{"\C2\A0";" "}}
+  :foreach p in=$m do={
+    :local k ($p->0)
     :local i [:find $s $k]
     :while ([:typeof $i] = "num") do={
-      :set s ([:pick $s 0 $i] . $v . [:pick $s ($i + [:len $k]) [:len $s]])
+      :set s ([:pick $s 0 $i] . ($p->1) . [:pick $s ($i + [:len $k]) [:len $s]])
       :set i [:find $s $k]
     }
   }

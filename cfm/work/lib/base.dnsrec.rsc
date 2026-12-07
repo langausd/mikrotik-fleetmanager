@@ -6,7 +6,7 @@
 #   "mosquitto"="192.168.10.60"               A
 #   "nas"={"192.168.10.5";"fd00:10::5"}       A und AAAA (Liste: je Wert ein Eintrag)
 #   "musik"="nas"                             CNAME auf nas.<domain>
-#   "tracker.example"={"a"="0.0.0.0";"sub"="yes";"ttl"="1h"}   lange Form: a/aaaa/cname (Wert oder Liste),
+#   "dev.example"={"a"="192.168.10.7";"sub"="yes";"ttl"="1h"}   lange Form: a/aaaa/cname (Wert oder Liste),
 #                                             sub = samt Subdomains (match-subdomain), ttl (Standard 1d)
 # RouterOS lehnt doppelte Einträge ab ("entry already exists"): Ein Name, den schon leases.rsc, ein Gerät oder eine
 # post.rsc liefert, ist ein Fehler in $cfmCheck. Einträge mit demselben Namen und Wert übernimmt cfm (z.B. beim

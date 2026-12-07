@@ -354,6 +354,7 @@ CHK228	L	{dn}{name}: {f}={v} passt nicht zum Typ des Werts (IPv4 = a, IPv6 = aaa
 CHK229	L	{dn}{name}: CNAME und weitere Einträge für denselben Namen - ein CNAME steht allein
 CHK230	L	{dn}{name} steht auch in {f} - dort entfernen (im selben Release), sonst scheitert der Apply mit "entry already exists"
 CHK231	-	dns.rsc records
+CHK232	L	{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
 CHW002	L	wifi.rsc: SSID-Schlüssel cap ist reserviert (Datapath cfm-cap der APs, DW1.3)

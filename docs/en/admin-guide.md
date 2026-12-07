@@ -643,7 +643,7 @@ few hours – without an additional service, everything on the router:
 * Everyday use, step-by-step setup: 8.14.
 
 **Own entries (`records`, DN3.3).** Names that come neither from `leases.rsc` nor from the inventory – a server with a
-fixed address, an alias, a block including subdomains – are listed here once instead of in every router's
+fixed address, an alias, a name including subdomains – are listed here once instead of in every router's
 `post.rsc`. cfm adds them on all routers and on every other device that answers DNS itself
 (`/ip/dns allow-remote-requests=yes`, e.g. a cage from a `post.rsc`; there from the apply after switching it on).
 
@@ -652,7 +652,7 @@ fixed address, an alias, a block including subdomains – are listed here once i
   "mosquitto"="192.168.10.60";                            # A
   "nas"={"192.168.10.5";"fd00:10::5"};                    # A and AAAA (list: one entry per value)
   "musik"="nas";                                          # CNAME to nas.<domain>
-  "tracker.example"={"a"="0.0.0.0";"sub"="yes";"ttl"="1h"}   # long form
+  "dev.example"={"a"="192.168.10.7";"sub"="yes";"ttl"="1h"}  # long form
 }
 ```
 
@@ -662,6 +662,8 @@ fixed address, an alias, a block including subdomains – are listed here once i
   dot they stay as they are.
 * Long form: `a`, `aaaa`, `cname` (value or list), `sub="yes"` also applies to all subdomains (`match-subdomain`),
   `ttl` as a time (default `1d`).
+* Blocking does not work: RouterOS does not accept `0.0.0.0` and `::` as an entry (`bad A data`), `$cfmCheck` reports
+  them as an error. That is what `adlists` are for.
 * RouterOS rejects duplicate entries (`entry already exists`). A name that `leases.rsc` or a device already provides
   is therefore an error in `$cfmCheck`, as is an entry of the same name in a `post.rsc`. **Moving from `post.rsc`:**
   delete the entry there in the same release that adds it to `records` – cfm takes over the existing object.

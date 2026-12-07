@@ -1914,7 +1914,8 @@ beantwortet; „alle Geräte“ hätte auf Switches nur Ballast erzeugt.
 **Umsetzung:** Feature-Modul `lib/base.dnsrec.rsc` (DG4.6), Schlüssel `dnsrec:<name>:<typ>:<wert>`, natürlicher
 Schlüssel Name/Typ/Wert – ein gleicher Eintrag aus einer `post.rsc` wird übernommen. RouterOS lehnt doppelte Einträge
 ab (`entry already exists`, Labor 7.25.2); `$cfmCheck` (`$cfmCheckDnsRec`, `lib/mgr-checkn.rsc`) meldet deshalb Namen
-aus `leases.rsc`, dem Inventar oder einer `post.rsc` als Fehler, dazu CNAME neben anderen Einträgen (RFC 1034).
+aus `leases.rsc`, dem Inventar oder einer `post.rsc` als Fehler, dazu CNAME neben anderen Einträgen (RFC 1034) und
+`0.0.0.0`/`::` (RouterOS: `bad A data`, Labor 2026-12-07 – ein Release damit scheiterte mit Rollback; Sperren über `adlists`).
 Ein Gerät, das seinen DNS-Server erst in der `post.rsc` einschaltet, bekommt die Einträge ab dem folgenden Apply.
 
 ## <a id="dw"></a>DW · WLAN

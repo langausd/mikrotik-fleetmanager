@@ -158,6 +158,9 @@
     :return ($1 = $d)
   }
   :if ($t = "time" and [:len $2] > 0) do={ :return ($1 = [:totime $2]) }
+  # Schalter, die aus sind, lässt RouterOS im get weg (z.B. /ip/dns/static match-subdomain, CHR 7.25.2): fehlt der
+  # Wert und soll "no" sein, ist das gleich - sonst setzte jeder Apply den Eintrag neu
+  :if (($t = "nothing" or $t = "nil") and ($2 = "no" or $2 = "false" or ([:typeof $2] = "bool" and $2 = false))) do={ :return true }
   # "unlimited" liefert RouterOS als 2^32-1 (z.B. /interface/wifi/steering transition-request-count)
   :if ($t = "num" and $2 = "unlimited") do={ :return ($1 = 4294967295) }
   :if ($t = "num" and [:len $2] > 0) do={ :return ($1 = [:tonum $2]) }

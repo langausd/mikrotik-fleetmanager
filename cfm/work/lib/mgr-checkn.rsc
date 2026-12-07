@@ -268,6 +268,8 @@
       :local t "CNAME"
       :if ([:typeof [:toip $v]] = "ip") do={ :set t "A" } else={ :if ([:typeof [:toip6 $v]] = "ip6") do={ :set t "AAAA" } }
       :if ($t = "CNAME") do={ :set hasC true; :if (![$hOk $v] or [:typeof [:find $v "*"]] != "nil") do={ :set ($err->[:len $err]) ({%CHK222 dn=$dn v=$v%}) } } else={ :set hasA true }
+      # RouterOS nimmt 0.0.0.0 und :: nicht an ("bad A data", Labor 7.24.5/7.25.2): der Apply scheiterte
+      :if ([:tostr [:toip $v]] = "0.0.0.0" or [:tostr [:toip6 $v]] = "::") do={ :set ($err->[:len $err]) ({%CHK232 dn=$dn name=$name v=$v%}) }
       :if ([:len $f] > 0 and $f != [$cfmLower $t]) do={ :set ($err->[:len $err]) ({%CHK228 dn=$dn name=$name f=$f v=$v%}) }
     }
     # CNAME schließt andere Einträge desselben Namens aus (RFC 1034)

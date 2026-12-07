@@ -396,25 +396,26 @@ for i in 2 3 1; do expect $i '[:len [/ip/dhcp-server/lease/find where comment="c
 r 2 ':put [:len [/log/find where message~"^cfm-RTR006 "]]' | tail -1 | grep -qE "^[1-9]" && ok "r1: Log nennt die entfernte Lease (RTR006)" || bad "r1: keine Log-Zeile RTR006"
 kill $dpid 2>/dev/null
 
-step "14. Eigene DNS-Einträge (dns.rsc records, DN3.3): A, AAAA, CNAME, Sperre mit Subdomains, Umzug aus post.rsc"
+step "14. Eigene DNS-Einträge (dns.rsc records, DN3.3): A, AAAA, CNAME, Name samt Subdomains, Umzug aus post.rsc"
 dom=$(r 2 ':put [/ip/dns/static/get [find comment="cfm:dns:labpc2"] name]' | tail -1 | sed 's/^labpc2\.//')
 [ -n "$dom" ] && ok "Domain des Labors: $dom" || bad "Domain nicht lesbar (Eintrag dns:labpc2 fehlt)"
 wf() { mgr ':local f [/file/find name="cfm/work/'"$1"'"]; :if ([:len $f] = 0) do={ /file/add name="cfm/work/'"$1"'" contents="" ; :delay 1s; :set f [/file/find name="cfm/work/'"$1"'"] }; /file/set $f contents="'"$2"'"' >/dev/null; }
 rel() { mgr '$cfmRelease all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9; }
 post='\$cfmEnsure m=\"/ip/dns/static\" k=\"post:dns:mosq\" p=({\"name\"=\"mosq.'"$dom"'\";\"address\"=\"192.168.20.60\";\"ttl\"=\"1d\"})\n'
 # a) Prüfung: Name aus leases.rsc und Eintrag in einer post.rsc sind Fehler (RouterOS: "entry already exists")
-wf dns.rsc ':global cfmDns {\"records\"={\"labpc2\"=\"10.0.0.9\";\"mosq\"=\"192.168.20.60\";\"bad\"={\"a\"=\"nas\"}}}\n'
+wf dns.rsc ':global cfmDns {\"records\"={\"labpc2\"=\"10.0.0.9\";\"mosq\"=\"192.168.20.60\";\"bad\"={\"a\"=\"nas\"};\"null\"=\"0.0.0.0\"}}\n'
 wf hosts/r1.post.rsc "$post"
 ck=$(mgr '$cfmCheck')
 echo "$ck" | grep -q "cfm-CHK223 .*labpc2" && ok "\$cfmCheck: Name aus leases.rsc (CHK223)" || bad "\$cfmCheck ohne CHK223"
 echo "$ck" | grep -q "cfm-CHK230 .*mosq.*r1.post.rsc" && ok "\$cfmCheck: derselbe Name in hosts/r1.post.rsc (CHK230)" || bad "\$cfmCheck ohne CHK230"
 echo "$ck" | grep -q "cfm-CHK228 .*bad" && ok "\$cfmCheck: a= mit einem Namen (CHK228)" || bad "\$cfmCheck ohne CHK228"
+echo "$ck" | grep -q "cfm-CHK232 .*null" && ok "\$cfmCheck: 0.0.0.0 (RouterOS: bad A data, CHK232)" || bad "\$cfmCheck ohne CHK232"
 # b) erst nur post.rsc, dann Umzug nach records im selben Release (cfm übernimmt den Eintrag)
 wf dns.rsc ':global cfmDns ({})\n'
 v=$(rel); for n in r1; do agentwait 2 "$v" r1 && [ "$(stat r1 res)" = ok ] && ok "r1: v$v mit post-Eintrag ok" || bad "r1: v$v $(stat r1 res)"; done
 expect 2 '[:len [/ip/dns/static/find where name="mosq.'"$dom"'" and comment="cfm:post:dns:mosq"]] = 1' "r1: mosq aus post.rsc"
 wf hosts/r1.post.rsc '# leer\n'
-wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"musik\"=\"nas\";\"tracker.example\"={\"a\"=\"0.0.0.0\";\"sub\"=\"yes\";\"ttl\"=\"1h\"}}}\n'
+wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"musik\"=\"nas\";\"wild.example\"={\"a\"=\"192.168.20.7\";\"sub\"=\"yes\";\"ttl\"=\"1h\"}}}\n'
 ck=$(mgr '$cfmCheck'); echo "$ck" | grep -q "^Prüfung: 0 Fehler\|^Check: 0 errors" && ok "\$cfmCheck: records ohne Fehler" || bad "\$cfmCheck: $(echo "$ck" | grep -m2 'CHK2[23]')"
 v=$(rel)
 for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
@@ -422,16 +423,17 @@ for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
 done
 expect 2 '[:len [/ip/dns/static/find where name="mosq.'"$dom"'"]] = 1 and [:len [/ip/dns/static/find where name="mosq.'"$dom"'" and comment~"^cfm:dnsrec:"]] = 1' "r1: mosq übernommen (ein Eintrag, jetzt dnsrec)"
 for i in 2 3 1; do
-  expect $i '[:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="A" and address=192.168.20.5]] = 1 and [:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="AAAA"]] = 1 and [/ip/dns/static/get [find where name="musik.'"$dom"'"] cname] = "nas.'"$dom"'" and [/ip/dns/static/get [find where name="tracker.example"] match-subdomain] and [/ip/dns/static/get [find where name="tracker.example"] ttl] = 1h' "vm$i: A, AAAA, CNAME, Sperre mit Subdomains"
+  expect $i '[:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="A" and address=192.168.20.5]] = 1 and [:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="AAAA"]] = 1 and [/ip/dns/static/get [find where name="musik.'"$dom"'"] cname] = "nas.'"$dom"'" and [/ip/dns/static/get [find where name="wild.example"] match-subdomain] and [/ip/dns/static/get [find where name="wild.example"] ttl] = 1h' "vm$i: A, AAAA, CNAME, Name samt Subdomains"
 done
-r 2 ':put ("R=" . [:resolve "musik.'"$dom"'"] . "/" . [:resolve "ads.tracker.example"])' | grep -q "R=192.168.20.5/0.0.0.0" && ok "r1 löst musik (CNAME) und eine Subdomain der Sperre auf" || bad "r1: $(r 2 ':put [:resolve "musik.'"$dom"'"]' | tail -1)"
+r 2 ':put ("R=" . [:resolve "musik.'"$dom"'"] . "/" . [:resolve "x.wild.example"])' | grep -q "R=192.168.20.5/192.168.20.7" && ok "r1 löst musik (CNAME) und eine Subdomain von wild auf" || bad "r1: $(r 2 ':put [:resolve "musik.'"$dom"'"]' | tail -1)"
 # c) idempotent: zweiter Apply ohne Änderungen (ttl/match-subdomain kommen anders zurück, vgl. cache-size am Standort)
+for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 t0=$(stat r1 t); mgr '$cfmPush host=r1 force=yes' >/dev/null
 for _ in $(seq 1 45); do [ "$(stat r1 t)" != "$t0" ] && break; sleep 4; done
-r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get ($l->([:len $l] - 1)) message]' | tail -1 | grep -q "add=0;rem=0;set=0" && ok "r1: erneuter Apply ohne Änderungen" || bad "r1: erneuter Apply: $(r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get ($l->([:len $l] - 1)) message]' | tail -1)"
+r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get [:pick $l ([:len $l] - 1)] message]' | tail -1 | grep -q "add=0;rem=0;set=0" && ok "r1: erneuter Apply ohne Änderungen" || bad "r1: erneuter Apply: $(r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get [:pick $l ([:len $l] - 1)] message]' | tail -1)"
 # d) Eintrag fällt weg -> GC räumt ihn ab
 wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"musik\"=\"nas\"}}\n'
 v=$(rel); agentwait 2 "$v" r1 && agentwait 3 "$v" r2 >/dev/null
-for i in 2 3; do expect $i '[:len [/ip/dns/static/find where name="tracker.example"]] = 0 and [:len [/ip/dns/static/find where name="nas.'"$dom"'"]] = 2' "vm$i: entfernter Eintrag abgeräumt, Rest bleibt"; done
+for i in 2 3; do expect $i '[:len [/ip/dns/static/find where name="wild.example"]] = 0 and [:len [/ip/dns/static/find where name="nas.'"$dom"'"]] = 2' "vm$i: entfernter Eintrag abgeräumt, Rest bleibt"; done
 
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

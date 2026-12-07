@@ -648,7 +648,7 @@ Domain selbst für ein paar Stunden frei – ohne zusätzlichen Dienst, alles au
 * Bedienung im Alltag, Einrichtung Schritt für Schritt: 8.14.
 
 **Eigene Einträge (`records`, DN3.3).** Namen, die weder aus `leases.rsc` noch aus dem Inventar kommen – ein
-Server mit fester Adresse, ein Alias, eine Sperre mit Subdomains –, stehen einmal hier statt in der `post.rsc` jedes
+Server mit fester Adresse, ein Alias, ein Name samt Subdomains –, stehen einmal hier statt in der `post.rsc` jedes
 Routers. cfm legt sie auf allen Routern an und auf jedem anderen Gerät, das selbst DNS beantwortet
 (`/ip/dns allow-remote-requests=yes`, z.B. ein Käfig aus einer `post.rsc`; dort ab dem Apply nach dem Einschalten).
 
@@ -657,7 +657,7 @@ Routers. cfm legt sie auf allen Routern an und auf jedem anderen Gerät, das sel
   "mosquitto"="192.168.10.60";                            # A
   "nas"={"192.168.10.5";"fd00:10::5"};                    # A und AAAA (Liste: je Wert ein Eintrag)
   "musik"="nas";                                          # CNAME auf nas.<domain>
-  "tracker.example"={"a"="0.0.0.0";"sub"="yes";"ttl"="1h"}   # lange Form
+  "dev.example"={"a"="192.168.10.7";"sub"="yes";"ttl"="1h"}  # lange Form
 }
 ```
 
@@ -667,6 +667,8 @@ Routers. cfm legt sie auf allen Routern an und auf jedem anderen Gerät, das sel
   Punkt bleiben sie, wie sie sind.
 * Lange Form: `a`, `aaaa`, `cname` (Wert oder Liste), `sub="yes"` gilt auch für alle Subdomains
   (`match-subdomain`), `ttl` als Zeit (Standard `1d`).
+* Sperren gehen nicht: RouterOS nimmt `0.0.0.0` und `::` als Eintrag nicht an (`bad A data`), `$cfmCheck` meldet sie
+  als Fehler. Dafür sind `adlists` da.
 * RouterOS lehnt doppelte Einträge ab (`entry already exists`). Ein Name, den schon `leases.rsc` oder ein Gerät
   liefert, ist deshalb ein Fehler in `$cfmCheck`, ebenso ein Eintrag desselben Namens in einer `post.rsc`.
   **Umzug aus `post.rsc`:** den Eintrag dort im selben Release löschen, in dem er nach `records` kommt – cfm übernimmt

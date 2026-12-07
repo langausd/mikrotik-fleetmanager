@@ -20,7 +20,7 @@
 #                           Passwort: $cfmSecret key=user.dns value=...). Braucht log.memory
 #  "records"={"mosquitto"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"musik"="nas"}   eigene Einträge
 #                           (DN3.3) auf allen Routern und Geräten mit eigenem DNS-Server: IPv4 -> A, IPv6 -> AAAA,
-#                           sonst CNAME; Namen ohne Punkt + Domain. Lang: "x.example"={"a"="0.0.0.0";"sub"="yes";
+#                           sonst CNAME; Namen ohne Punkt + Domain. Lang: "x.example"={"a"="192.168.10.7";"sub"="yes";
 #                           "ttl"="1h"} (sub = samt Subdomains). Ein Name aus leases.rsc, dem Inventar oder einer
 #                           post.rsc ist ein Fehler ($cfmCheck: RouterOS lehnt doppelte Einträge ab)
 # Beispiel:

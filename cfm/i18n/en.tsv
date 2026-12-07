@@ -354,6 +354,7 @@ CHK228	L	{dn}{name}: {f}={v} does not match the type of the value (IPv4 = a, IPv
 CHK229	L	{dn}{name}: CNAME and further entries for the same name - a CNAME stands alone
 CHK230	L	{dn}{name} is also in {f} - remove it there (in the same release), otherwise the apply fails with "entry already exists"
 CHK231	-	dns.rsc records
+CHK232	L	{dn}{name}: RouterOS does not accept {v} as an entry (bad A data) - blocking goes through adlists
 CHW000	-	Check of the Wi-Fi data ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} missing in vlans.rsc
 CHW002	L	wifi.rsc: SSID key cap is reserved (datapath cfm-cap of the APs, DW1.3)

@@ -206,4 +206,17 @@ r 1 '/file/add name=flash/cfm/meta/inventory.rsc contents=""; :delay 1s' >/dev/n
 r 1 '/disk/remove [find slot=flash]; :delay 2s' >/dev/null
 [ "$(mb)" = "MB=cfm" ] && [ "$(mgr '$cfmStatus' | sed 's/\x1b\[[0-9;]*m//g' | grep -c '^ob1 ')" = 1 ] && ok "cm1: ohne flash/ wieder cfm/, \$cfmStatus ok" || bad "cm1: nach dem Entfernen $(mb)"
 
+
+step "9. Eigene DNS-Einträge auf einem Switch mit eigenem DNS-Server (dns.rsc records, DN3.3)"
+# ob1 (Rolle switch) beantwortet DNS erst, wenn allow-remote-requests an ist (am Standort: Käfig aus post.rsc)
+mgr ':local f [/file/find name="cfm/work/dns.rsc"]; /file/set $f contents=":global cfmDns {\"records\"={\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}}\n"' >/dev/null
+r 3 '/ip/dns/set allow-remote-requests=yes' >/dev/null
+rv=$(mgr '$cfmRelease all=yes msg=" dnsrec"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+for _ in $(seq 1 45); do [ "$(stat ob1 v)" = "$rv" ] && break; sleep 4; done
+[ "$(stat ob1 res)" = ok ] && expect 3 '[:len [/ip/dns/static/find where name="nas.example" and comment~"^cfm:dnsrec:"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "ob1 (DNS-Server an): A, AAAA und CNAME angelegt" || bad "ob1: v$rv $(stat ob1 res)"
+r 3 '/ip/dns/set allow-remote-requests=no' >/dev/null
+t0=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
+for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t0" ] && break; sleep 4; done
+expect 3 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "ob1 (DNS-Server aus): Einträge abgeräumt"
+
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

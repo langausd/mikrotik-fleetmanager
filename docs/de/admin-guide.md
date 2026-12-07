@@ -584,7 +584,8 @@ Die Router fragen `wan.dns` aus dem Hostfile und beantworten selbst nur die Name
   "allow"={"beispiel.de";"cdn.beispiel.com"};
   "forward"={"standort2.example"="192.168.20.2";"vpn.example"={"10.8.0.1";"10.8.0.2"}};
   "log"={"memory"=20000;"syslog"="no"};
-  "self"={"zones"={"lan"};"deny"={"tracker.example"};"hours"=2}
+  "self"={"zones"={"lan"};"deny"={"tracker.example"};"hours"=2};
+  "records"={"mosquitto"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"musik"="nas"}
 }
 ```
 
@@ -612,6 +613,7 @@ Die Router fragen `wan.dns` aus dem Hostfile und beantworten selbst nur die Name
   Schlüsseln. `$cfmShow host=<router>` zeigt eine Zusammenfassung. Fehlen die Einträge, räumt der nächste
   Apply Adlisten, Forwarder, FWD-Einträge und Log-Regeln wieder weg.
 * `self`: DNS-Selbstbedienung (DN3.2), siehe unten.
+* `records`: eigene Einträge (A, AAAA, CNAME, DN3.3), siehe unten – auch auf Geräten mit eigenem DNS-Server.
 * Nicht dabei: DNSSEC-Prüfung im Router (den Upstream so wählen, dass er prüft, z.B. Quad9), Regeln je
   Client (RouterOS kennt keine), Statistik über das RAM-Log hinaus (dafür `syslog`).
 
@@ -644,6 +646,32 @@ Domain selbst für ein paar Stunden frei – ohne zusätzlichen Dienst, alles au
   2026-10-31, gemessen ohne REST); Standard alle 30 s, nur bei sichtbarem Tab.
 * Fällt `self` weg, räumt der nächste Apply User, Gruppe, Skript, Scheduler und die befristeten Einträge weg.
 * Bedienung im Alltag, Einrichtung Schritt für Schritt: 8.14.
+
+**Eigene Einträge (`records`, DN3.3).** Namen, die weder aus `leases.rsc` noch aus dem Inventar kommen – ein
+Server mit fester Adresse, ein Alias, eine Sperre mit Subdomains –, stehen einmal hier statt in der `post.rsc` jedes
+Routers. cfm legt sie auf allen Routern an und auf jedem anderen Gerät, das selbst DNS beantwortet
+(`/ip/dns allow-remote-requests=yes`, z.B. ein Käfig aus einer `post.rsc`; dort ab dem Apply nach dem Einschalten).
+
+```
+"records"={
+  "mosquitto"="192.168.10.60";                            # A
+  "nas"={"192.168.10.5";"fd00:10::5"};                    # A und AAAA (Liste: je Wert ein Eintrag)
+  "musik"="nas";                                          # CNAME auf nas.<domain>
+  "tracker.example"={"a"="0.0.0.0";"sub"="yes";"ttl"="1h"}   # lange Form
+}
+```
+
+* Der Typ folgt aus dem Wert: IPv4-Adresse → A, IPv6-Adresse → AAAA, sonst CNAME. Ein CNAME steht allein, ohne
+  weitere Einträge desselben Namens.
+* Namen und CNAME-Ziele ohne Punkt bekommen die Domain aus `global.rsc` (`mosquitto` → `mosquitto.<domain>`), mit
+  Punkt bleiben sie, wie sie sind.
+* Lange Form: `a`, `aaaa`, `cname` (Wert oder Liste), `sub="yes"` gilt auch für alle Subdomains
+  (`match-subdomain`), `ttl` als Zeit (Standard `1d`).
+* RouterOS lehnt doppelte Einträge ab (`entry already exists`). Ein Name, den schon `leases.rsc` oder ein Gerät
+  liefert, ist deshalb ein Fehler in `$cfmCheck`, ebenso ein Eintrag desselben Namens in einer `post.rsc`.
+  **Umzug aus `post.rsc`:** den Eintrag dort im selben Release löschen, in dem er nach `records` kommt – cfm übernimmt
+  das vorhandene Objekt.
+* Fällt ein Eintrag weg oder schaltet ein Gerät seinen DNS-Server ab, räumt der nächste Apply ihn dort weg.
 
 ### 4.9 `authorized_keys.<user>` (optional)
 

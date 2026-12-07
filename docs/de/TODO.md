@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 116). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 117). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,8 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-07 (Nutzer, für 0.9.1): 117 – eigene DNS-Einträge (A, AAAA, CNAME) zentral in `dns.rsc`**, *umgesetzt
+  2026-12-07 (DN3.3), Labor und Hardware offen*.
 * **Neu 2026-12-06 (Nutzer, für 0.9.1): 116 – cfm-Editor zeigt nach abgelaufener Anmeldung leere Dateien ohne
   Hinweis** (am ersten Standort als 110 notiert, Nummer schon vergeben; bekannter Fehler 0.9.0).
 * **Neu 2026-12-07 (Hardware, Prüfliste 0.9.0): 115 – sechs Fehler aus der Prüfung**, *behoben in der Nachtschicht
@@ -727,3 +729,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     * Was liefert RouterOS-REST in diesem Fall genau (401, leere Antwort, Weiterleitung auf die Anmeldeseite)?
     * Kann Strg+S in diesem Zustand eine Datei mit leerem Inhalt überschreiben? Falls ja, Speichern sperren.
     * Gleiches Verhalten in cfm-Monitor und cfm-DNS prüfen.
+117. **Eigene DNS-Einträge zentral** (Nutzer 2026-12-07, für 0.9.1, DN3.3): Anlass waren die `/ip/dns/static`-Einträge
+    je Router in einer `post.rsc` (erster Standort, drei Router; v135 mit einem neuen Namen dreimal von Hand). Soll:
+    eine Liste in `dns.rsc` für alle möglichen DNS-Server, A, AAAA und CNAME. *Umgesetzt 2026-12-07:* `records`,
+    Modul `lib/base.dnsrec.rsc`, Prüfung `$cfmCheckDnsRec`, Admin-Guide 4.8. Offen: Labor (`e2e-vrrp.sh`), Umzug der
+    Einträge am ersten Standort (im selben Release aus den `post.rsc` löschen).

@@ -163,6 +163,9 @@ def bedarf(site):
     r["router.dns"] = (not dleer, "dns.rsc" + (" " + T("TFM001") if dleer else ""))
     selbst = not dleer and genutzt_wenn_nicht_leer(d, "self")
     r["router.dnsreq"] = (selbst, "dns.rsc self" + ("" if selbst else " " + T("TFM002")))
+    # eigene DNS-Einträge (DN3.3): records in dns.rsc, Modul der Rolle base (Router und Geräte mit DNS-Server)
+    rec = not dleer and genutzt_wenn_nicht_leer(d, "records")
+    r["base.dnsrec"] = (rec, "dns.rsc records" + ("" if rec else " " + T("TFM002")))
 
     # Bonds: mlag.rsc mit einem Paar oder bonds in einem Hostfile
     grund = []

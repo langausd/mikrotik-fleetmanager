@@ -620,6 +620,13 @@ $cfmSet m="/system/clock" p=({"time-zone-autodetect"="no";"time-zone-name"=($cfm
 #     Ohne snmp räumt die GC die Community weg, /snmp selbst bleibt unangetastet ---
 :local snmp ($cfmG->"snmp")
 :if ([:typeof $snmp] = "array") do={ :if ([:len ($snmp->"from")] > 0) do={ $cfmFeat "base.snmp" } }
+# --- Eigene DNS-Einträge (DN3.3, dns.rsc records): Feature-Modul lib/base.dnsrec.rsc auf Routern und auf jedem
+#     Gerät mit eigenem DNS-Server (allow-remote-requests, z.B. Käfig aus post.rsc). Ohne sie räumt die GC weg ---
+:if ([:len ($cfmDns->"records")] > 0) do={
+  :local dsrv $isRouter
+  :onerror e in={ :if ([/ip/dns/get allow-remote-requests]) do={ :set dsrv true } } do={}
+  :if ($dsrv) do={ $cfmFeat "base.dnsrec" }
+}
 
 # RAM-Log ohne system,info (DU3.2): RouterOS loggt jede Konfig-Änderung (bei Skripten samt Quelltext) und
 # jede Anmeldung als system,info - ein Framework-Update verdrängte so die Hälfte der 1000 Zeilen des

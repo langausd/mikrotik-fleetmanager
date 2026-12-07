@@ -761,12 +761,23 @@ for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script=
 r 1 '/interface/wifi/security/multi-passphrase/set [find comment="cfm:mpp:iot"] passphrase="falsch-12345"' >/dev/null
 applied cm1 && ok "cm1 erneut angewendet (Eintrag abweichend)" || bad "cm1: $(stat cm1 res)"
 expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot"] passphrase] = "lab-iot-psk-1" and [:len [/log/find where message~"^cfm-WIF013 .*iot"]] >= 1' "cm1: Rolle gleicht den Gruppeneintrag an das Profil an"
+# Diagnose für den seltenen Fehlschlag "keine Antwort vom Probelauf" (7.25.2, 2 von ~7 Läufen, APL015 aus agent.rsc):
+# cfm-Log mit Zeit, Jobs, Agent-Konfiguration und je Manager ein Abruf des Plan-Manifests von Hand.
+# E2E_DIAG_MARK: Datei, die der Fehlschlag anlegt (Wiederholungsschleife hält dann die VMs an)
+ppskdiag() {
+  echo "--- Diagnose ppskOnly $(date +%T)"
+  r 1 '/log/print where topics~"script" and message~"^cfm-(APL|AUT0[01]|SHW|MGR)"' | tail -40
+  r 1 '/system/script/job/print; :foreach x in=[/system/scheduler/find where name~"^cfm-"] do={ :put ("sched " . [/system/scheduler/get $x name] . " " . [/system/scheduler/get $x interval] . " next=" . [/system/scheduler/get $x next-run]) }; :global cfmConf; :put ("conf " . [:tostr $cfmConf])'
+  r 1 ':global cfmConf; :foreach f in=[/file/find where name~"/plan/m/.*\\.mf\$"] do={ :local n [/file/get $f name]; :local rel [:pick $n ([:find $n "/plan/"] + 1) [:len $n]]; :foreach m in=($cfmConf->"mgrs") do={ :onerror e in={ /tool/fetch url=("sftp://" . $m . "/" . ($cfmConf->"path") . "/" . $rel) user=($cfmConf->"user") dst-path="e2e-diag.mf" as-value; :put ("fetch " . $m . " " . $rel . " ok") } do={ :put ("fetch " . $m . " " . $rel . " ERR " . $e) } } }; /file/remove [find name="e2e-diag.mf"]'
+  [ -n "$E2E_DIAG_MARK" ] && date +%T > "$E2E_DIAG_MARK"
+  echo "--- Ende Diagnose"
+}
 # ppskOnly: kein Eintrag für die normale Passphrase (Probelauf zeigt das Entfernen); Prüfungen
 mgr ':global e2eWp [/file/get [/file/find name="cfm/work/wifi.rsc"] contents]; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eWp . ":set (\$cfmWifi->\"ssids\"->\"iot\"->\"ppskOnly\") \"yes\"\n")' >/dev/null
 # Agent auf cm1 erst frei werden lassen (Folge-Apply/Secret-Push nach dem Apply): sonst "keine Antwort vom Probelauf"
 for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 out=$(mgr '$cfmPlan host=cm1')
-echo "$out" | grep -q "$(txr APL064 m="/interface/wifi/security/multi-passphrase" k="mpp:iot.*")" && ! echo "$out" | grep -q "mpp:iot.gast$" && ok "ppskOnly: Probelauf entfernt nur den Eintrag der normalen Passphrase" || { bad "ppskOnly im Probelauf"; echo "$out" | grep -i "mpp\|Plan\|Probelauf\|Fehler\|failure" | tail -5; echo "$out" | tail -3; mgr ':foreach f in=[/file/find where name~"/plan/m/"] do={ :put ("MF " . [/file/get $f name]) }' | head -5; r 1 '/log/print where message~"^cfm-"' | tail -6; }
+echo "$out" | grep -q "$(txr APL064 m="/interface/wifi/security/multi-passphrase" k="mpp:iot.*")" && ! echo "$out" | grep -q "mpp:iot.gast$" && ok "ppskOnly: Probelauf entfernt nur den Eintrag der normalen Passphrase" || { bad "ppskOnly im Probelauf"; echo "$out" | grep -i "mpp\|Plan\|Probelauf\|Fehler\|failure" | tail -5; echo "$out" | tail -3; mgr ':foreach f in=[/file/find where name~"/plan/m/"] do={ :put ("MF " . [/file/get $f name]) }' | head -5; ppskdiag; }
 out=$(mgr ':global cfmCheck; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=([/file/get [/file/find name="cfm/work/wifi.rsc"] contents] . ":set (\$cfmWifi->\"ssids\"->\"main\"->\"ppskOnly\") \"yes\"\n:set (\$cfmWifi->\"ssids\"->\"guest\"->\"ppskOnly\") \"ja\"\n"); :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "ERR cfm-CHW010.*main" && echo "$out" | grep -q "ERR cfm-CHW011.*main" && echo "$out" | grep -q "ERR cfm-CHW009.*guest" && ok "\$cfmCheck: ppskOnly an Master, ohne ppsk, falscher Wert" || { bad "Prüfung ppskOnly"; echo "$out" | grep ERR | tail -4; }
 mgr ':global e2eWp; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=$e2eWp' >/dev/null

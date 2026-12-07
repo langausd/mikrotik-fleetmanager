@@ -684,8 +684,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     nach der Wartezeit zusätzlich, ob kein anderer Master zu hören ist, oder `on-backup` läuft nach 5 s noch einmal
     (Abschalten ist ungefährlich); dazu prüfen, wann RouterOS `running` am VRRP-Interface zurücksetzt.
     *Entschieden 2026-12-07 (Nutzer), umgesetzt in der Nachtschicht 7./8.12. ([DR1.5.1](DECISIONS.md#dr1.5.1)):*
-    `on-backup` läuft nach 7 s noch einmal, wenn das Interface dann nicht Master ist. Offen: Labor `e2e-vrrp.sh`,
-    Hardware (erstes Release startet die VRRP-Interfaces einmal neu).
+    `on-backup` läuft nach 7 s noch einmal, wenn das Interface dann nicht Master ist. Labor: `e2e-vrrp.sh` 210/210
+    (7.12. abends, CHR 7.25.2). Offen: Hardware (erstes Release startet die VRRP-Interfaces einmal neu).
 111. **Kleinigkeiten aus der Prüfliste 0.9.0** (Hardware 2026-12-06, erster Standort, Framework 0.9.0-dev, 7.25.2; alle
     schon vor 0.9.0 vorhanden oder ohne Folgen für den Betrieb, deshalb nach 0.9.0 in 0.9.1):
     * **`$cfmStatus`:** Bei eingetragenen, nicht aufgenommenen Geräten steht in der Spalte „Ist“ ein einzelnes `v`

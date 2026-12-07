@@ -2,7 +2,7 @@
 
 *English (Überblick, Geräte, Offen auf Hardware): [../en/TEST-STATUS.md](../en/TEST-STATUS.md)*
 
-Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-02).
+Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-08).
 Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
 [tools/chr-lab/README_de.md](../../tools/chr-lab/README_de.md). Nummern wie DW1.5 verweisen auf
 [DECISIONS.md](DECISIONS.md), Nummern wie „TODO 58“ auf [TODO.md](TODO.md), Eigenheiten von RouterOS stehen in
@@ -14,7 +14,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ## Überblick
 
 * **Labor:** Mit RouterOS 7.25.2 (seit 2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
-  alle vier Tests fehlerfrei – zuletzt am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
+  alle vier Tests fehlerfrei – zuletzt am 2026-12-07/08 (Branch `dev-0.9.1`) alle vier mit 7.25.2 und Gesamttest und Onboarding mit 7.24.5
+  (ein seltener Fehlschlag im Probelauf unter 7.25.2, Ursache offen), am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
   Onboarding (14/15/18), VRRP (184) und MLAG (72); am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
   Standortkopplung (184, dazu `asymRouting` mit Netzen DR3.2.1 und Standort ohne `pubkey` DR4.3.1), am Vormittag
   desselben Tages der Gesamttest (477, zwei veraltete Erwartungen korrigiert) und VRRP (164); am 2026-11-08 der Gesamttest (469), VRRP (137),
@@ -73,7 +74,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **7.24.2:** Gesamttest grün (2026-10-02, 169).
 * **7.24.5:** alle Skripte grün – 2026-10-02 `e2e.sh` 169, Onboarding 14/15/18, `e2e-vrrp.sh` 79; 2026-10-20 (Code-
   Review) `e2e.sh` 323, `e2e-vrrp.sh` 118, Onboarding 14/15/18, `e2e-mlag.sh` 72; 2026-10-20 abends `e2e.sh` 328,
-  `e2e-vrrp.sh` 120, Onboarding 14/15/18, `e2e-mlag.sh` 72.
+  `e2e-vrrp.sh` 120, Onboarding 14/15/18, `e2e-mlag.sh` 72; 2026-12-07/08 (Branch `dev-0.9.1`, `b5cc88d`) `e2e.sh`
+  651/651, Onboarding 34/31/34 (Einzelheiten unter 7.25).
 * **7.25rc1 (2026-10-12):** alle Skripte grün – `e2e.sh` 292, Onboarding 14/15/18, `e2e-vrrp.sh` 79. Abends mit
   DP2.1, DP2.2 und DP3.1: `e2e.sh` 294, `e2e-mlag.sh` grün. Befunde und Changelog-Punkte: TODO 48.
 * **7.25rc2 (2026-10-13):** alle Skripte grün – `e2e.sh` 298 (mit DU3.2), Onboarding 14/15/18, `e2e-vrrp.sh` 79,
@@ -254,6 +256,22 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Lauf). Der erste fand einen Fehler im Generator: `policy` und `trunk-ap` nannten die Zone `iot` ohne IoT-VLAN,
   `$cfmCheck` lehnte das erste Release im Bootstrap ab (behoben, `09efcb0`); die beiden folgenden scheiterten an Test-
   Timing (Secret-Schleife, veralteter Nachbar nach dem Onboarding), korrigiert im Skript.
+  2026-12-07, Branch `dev-0.9.1` (TODO 115 Nachtrag, 116, 117, 110; zwei Labore parallel, 7.25.2 und 7.24.5): Die
+  Zwischenläufe fanden zwei Fehler im neuen DNS-Teil (DN3.3) – `0.0.0.0`/`::` nimmt RouterOS als DNS-Eintrag nicht an
+  (jetzt `cfm-CHK232`), `match-subdomain` fehlt im `get`, wenn aus (`$cfmSame`: fehlender Wert = `no`) – und drei
+  Testfehler: PPSK-Gruppeneintrag vor dem Folge-Apply des Secret-Push geprüft (1 von 16 Läufen), „sw1 vom Backup“
+  ohne Warten auf den Agent, Erwartungen von 14s an die falschen Rollen. Unter 7.24.5 prüft 14k jetzt keine SNMP-
+  Community mit SHA512 mehr, sondern die Warnung `cfm-XSN002` (SHA256/384/512 erst ab 7.25); der Befund „Lease
+  sensor: forward-Regeln“ war ein Testfehler – `find where protocol=tcp` trifft unter 7.24.5 nichts, `protocol="tcp"`
+  schon (ROUTEROS-QUIRKS), die Regeln selbst entstehen richtig. `e2e-vrrp.sh` mit DR1.5.1 (TODO 110) **210/210**.
+  cfm-Editor (TODO 116): `tools/editor/cfm-editor-browser-test.py` mit REST-Nachbildung wie RouterOS (401 ohne
+  `WWW-Authenticate`, `/file/get` `[]`) **2/2**, gegen den alten Stand rot.
+  **Abschlusslauf 2026-12-07/08, Stand `b5cc88d`:** 7.24.5: `e2e.sh fresh` **651/651**, `e2e-onboard.sh` **34/34**, `dhcp`
+  **31/31**, `manual` **34/34**; 7.25.2: `e2e.sh fresh` **652/653**, `e2e-vrrp.sh` **210/210**, `e2e-mlag.sh`
+  **78/78**, `e2e-onboard.sh` **33/33**. Das ✘ unter 7.25.2: „ppskOnly im Probelauf“ – der Probelauf auf cm1 bekam
+  zweimal hintereinander keine Antwort (`cfm-SHW050`, im Log von cm1 `cfm-APL015` Plan-Manifest nicht abrufbar, das
+  Manifest lag aber da); zweimal in rund sieben Läufen mit 7.25.2 seit 2026-12-07, nie unter 7.24.5. Ursache offen,
+  Diagnose in `e2e.sh` erweitert.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

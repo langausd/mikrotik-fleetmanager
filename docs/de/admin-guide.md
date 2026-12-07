@@ -218,7 +218,8 @@ Bevor du etwas einspielst, kläre diese Punkte:
 * Subnetz eines VLANs ist `192.168.<VID>.0/24`, Gateway `.1` (änderbar per `gw`, eigenes Netz per `net`).
 * VRRP: reale Router-IP `.250 + routerId`, VIP = Gateway, Priorität `210 − 10 · routerId` (routerId 1 ist
   bevorzugter Master). DHCP und WireGuard schaltet ein neuer Master erst nach 5 s ein, wenn er dann
-  noch Master ist (DR1.5); der Backup schaltet sie sofort ab.
+  noch Master ist (DR1.5); der Backup schaltet sie sofort ab und nach 7 s noch einmal, falls er dann nicht
+  Master ist (DR1.5.1).
 * Interfaces heißen `vlan<VID>` bzw. `vrrp<VID>`, die Bridge heißt `bridge`.
 * **VLAN 88 (`192.168.88.0/24`) ist für das Onboarding reserviert** und darf nicht anderweitig
   benutzt werden; es passt bewusst zur Werks-IP `192.168.88.1` neuer Geräte.

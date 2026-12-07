@@ -214,7 +214,7 @@ Before you deploy anything, settle these points:
 * The subnet of a VLAN is `192.168.<VID>.0/24`, gateway `.1` (change with `gw`, own network with `net`).
 * VRRP: real router IP `.250 + routerId`, VIP = gateway, priority `210 − 10 · routerId` (routerId 1 is the preferred
   master). A new master enables DHCP and WireGuard only after 5 s, if it is still master then (DR1.5); the backup
-  disables them immediately.
+  disables them immediately and once more after 7 s if it is not master then (DR1.5.1).
 * Interfaces are named `vlan<VID>` or `vrrp<VID>`, the bridge is named `bridge`.
 * **VLAN 88 (`192.168.88.0/24`) is reserved for onboarding** and must not be used otherwise; it deliberately matches
   the factory IP `192.168.88.1` of new devices.

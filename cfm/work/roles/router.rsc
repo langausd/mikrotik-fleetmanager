@@ -100,6 +100,10 @@ $cfmEnsure m="/interface/list" k="il:WAN" n=({"name"="WAN"}) p=({"name"="WAN"})
         # Erst nach 5 s und nur, wenn er dann noch Master ist: Ein startender Backup hört den Master
         # anfangs nicht und ist für etwa 2 s selbst Master (Befund am Standort, DR1.5); on-backup sofort
         :if ([:len $om] > 0) do={ :set om (":delay 5s; :if ([/interface/vrrp/get [find name=vrrp" . $vid . "] running]) do={ " . $om . " }") }
+        # on-backup sofort und nach 7 s noch einmal, wenn er dann nicht Master ist (TODO 110, DR1.5.1): Bei einem
+        # Ausflug von unter 1 s lief on-master mit seiner Wartezeit nach on-backup und fand running noch wahr -
+        # DHCP und WireGuard blieben auf dem Backup an. 7 s liegt hinter der Wartezeit von on-master
+        :if ([:len $ob] > 0) do={ :set ob ($ob . "; :delay 7s; :if (![/interface/vrrp/get [find name=vrrp" . $vid . "] running]) do={ " . $ob . " }") }
         $cfmEnsure m="/interface/vrrp" k=("vrrp:" . $vid) n=({"name"=("vrrp" . $vid)}) p=({"name"=("vrrp" . $vid);"interface"=$ifn;"vrid"=$vrid;"priority"=(210 - 10 * $rid);"interval"="400ms";"version"=3;"on-master"=$om;"on-backup"=$ob})
         # Verkehr an die VIP (virtuelle MAC) kommt über vrrp<VID> herein, nicht über vlan<VID>: das
         # VRRP-Interface gehört deshalb in dieselbe Zone, sonst greift keine in-interface-list-Regel und

@@ -1450,6 +1450,18 @@ Die Rolle fragte für den DHCP-Server den Zustand des VRRP-Interface ab; im Prob
 
 **Begründung:** Die VIP selbst wandert weiter ohne Verzögerung, nur die Dienste dahinter folgen 5 s später. Bei einem echten Ausfall fällt das nicht auf: DHCP-Clients wiederholen ihre Anfrage, ein WireGuard-Client braucht nach dem Wechsel ohnehin etwa 15 s für den neuen Handshake. Kein STP im Spiel (Bridge des CHR ohne Protokoll). Wechselt der Zustand in den 5 s mehrmals, prüft jeder Lauf erneut. Beim Update: Eine Änderung an `on-master`/`on-backup` startet das VRRP-Interface neu – der Master geht kurz auf Backup, ein Backup übernimmt für etwa 9 s (Labor 7.24.5), danach preemptet der Master wieder; das erste Release mit DR1.5 verursacht also je VLAN einen kurzen Wechsel (WireGuard-Clients etwa 15–30 s ohne Tunnel). Labor: `e2e-vrrp.sh` Schritt 7b (r2 verwirft die VRRP-Werbung 3 s lang per `raw`, wird Master, DHCP bleibt aus; nach der Rückkehr kein DHCP und kein Tunnel auf r2), Wartezeiten nach dem Umschalten in den Schritten 6, 8 und 9 von 6–8 auf 10 s; Gegenprobe ohne Wartezeit: r2 schaltet DHCP während des Ausflugs ein
 
+#### <a id="dr1.5.1"></a>DR1.5.1 · `on-backup` nach 7 s noch einmal
+
+*2026-12-07 · TODO 110*
+
+**Frage:** Ein Ausflug von unter einer Sekunde (Labor 6.12., `e2e-vrrp.sh` Schritt 6, CHR 7.25.2: cm1 in derselben Sekunde Master und wieder Backup) ließ DHCP und WireGuard auf dem Backup an: `on-backup` lief sofort, `on-master` danach mit seiner Wartezeit von 5 s und fand `running` am VRRP-Interface noch wahr. Zwei DHCP-Server und zwei Tunnel bis zum nächsten Wechsel; einmal in vier Läufen, danach nicht wieder.
+
+**Entscheidung:** `on-backup` schaltet weiter sofort ab und läuft nach 7 s noch einmal, wenn das Interface dann nicht Master ist (Nutzer). 7 s liegen hinter der Wartezeit von `on-master`.
+
+**Verworfen:** `on-master` prüft nach der Wartezeit zusätzlich, ob ein anderer Master zu hören ist (genauer, aber aufwendiger und im Labor schwer nachzustellen) · nur beobachten.
+
+**Begründung:** Abschalten auf einem Backup ist ungefährlich; ist er nach 7 s wieder Master, bleibt alles an. Wie bei DR1.5 startet die geänderte `on-backup` das VRRP-Interface beim ersten Release einmal neu (kurzer Wechsel je VLAN, Release-Notes 0.9.1). Umsetzung: Rolle `router`, Labor `e2e-vrrp.sh`.
+
 #### <a id="dr1.6"></a>DR1.6 · VRRP-IDs über VID 255 vorab prüfen
 
 *2026-11-26 · Nutzer (TODO 98)*

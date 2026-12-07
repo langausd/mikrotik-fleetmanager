@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 117). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 118). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,8 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-07 (Hardware, Prüfliste 0.9.0 abends): 118 – zwei Befunde zur Entscheidung:** doppelte Geräte in
+  Home Assistant mit Namen `cfm:dns:<host>` und Antworten an den anderen Standort per ICMP-Redirect am Router vorbei.
 * **Neu 2026-12-07 (Nutzer, für 0.9.1): 117 – eigene DNS-Einträge (A, AAAA, CNAME) zentral in `dns.rsc`**, *umgesetzt
   2026-12-07 (DN3.3), Labor und Hardware offen*.
 * **Neu 2026-12-06 (Nutzer, für 0.9.1): 116 – cfm-Editor zeigt nach abgelaufener Anmeldung leere Dateien ohne
@@ -47,7 +49,7 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-12-06 (Hardware, Prüfliste 0.9.0 am ersten Standort): 111 – Kleinigkeiten in den Ausgaben**
   (`$cfmStatus`, `$cfmPlan`, `$cfmChannels`, Log von `cfm-drop6`); Nutzer: im Anschluss an 0.9.0 in 0.9.1 beheben.
 * **Neu 2026-12-06 (Labor, Nachtschicht 0.9.1): 110 – nach einem kurzen Master-Ausflug (DR1.5) bleiben DHCP und
-  WireGuard auf dem Backup an** (einmal in vier VRRP-Läufen, Router-Code wie 0.9.0).
+  WireGuard auf dem Backup an** (einmal in vier VRRP-Läufen, Router-Code wie 0.9.0). *Umgesetzt 2026-12-08 (DR1.5.1):* `on-backup` nach 7 s noch einmal.
 * *Umgesetzt 2026-12-06 (Nachtschicht, Branch `dev-0.9.1`):* 109 (DP1.5), Hardware offen.
 * **Neu 2026-12-05 (Hardware): 109 – Switch-Chip übernimmt einen Profilwechsel erst nach Aus/Ein des Bridge-Ports**
   (hAP be³ Media, 7.25.2).
@@ -681,6 +683,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     LAN-Client bekam seine Lease von cm1 (DHCP-Server .253). Vorschlag zur Entscheidung: `on-master` prüft
     nach der Wartezeit zusätzlich, ob kein anderer Master zu hören ist, oder `on-backup` läuft nach 5 s noch einmal
     (Abschalten ist ungefährlich); dazu prüfen, wann RouterOS `running` am VRRP-Interface zurücksetzt.
+    *Entschieden 2026-12-07 (Nutzer), umgesetzt in der Nachtschicht 7./8.12. ([DR1.5.1](DECISIONS.md#dr1.5.1)):*
+    `on-backup` läuft nach 7 s noch einmal, wenn das Interface dann nicht Master ist. Offen: Labor `e2e-vrrp.sh`,
+    Hardware (erstes Release startet die VRRP-Interfaces einmal neu).
 111. **Kleinigkeiten aus der Prüfliste 0.9.0** (Hardware 2026-12-06, erster Standort, Framework 0.9.0-dev, 7.25.2; alle
     schon vor 0.9.0 vorhanden oder ohne Folgen für den Betrieb, deshalb nach 0.9.0 in 0.9.1):
     * **`$cfmStatus`:** Bei eingetragenen, nicht aufgenommenen Geräten steht in der Spalte „Ist“ ein einzelnes `v`
@@ -745,5 +750,25 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
 117. **Eigene DNS-Einträge zentral** (Nutzer 2026-12-07, für 0.9.1, DN3.3): Anlass waren die `/ip/dns/static`-Einträge
     je Router in einer `post.rsc` (erster Standort, drei Router; v135 mit einem neuen Namen dreimal von Hand). Soll:
     eine Liste in `dns.rsc` für alle möglichen DNS-Server, A, AAAA und CNAME. *Umgesetzt 2026-12-07:* `records`,
-    Modul `lib/base.dnsrec.rsc`, Prüfung `$cfmCheckDnsRec`, Admin-Guide 4.8. Offen: Labor (`e2e-vrrp.sh`), Umzug der
-    Einträge am ersten Standort (im selben Release aus den `post.rsc` löschen).
+    Modul `lib/base.dnsrec.rsc`, Prüfung `$cfmCheckDnsRec`, Admin-Guide 4.8. *Labor bestanden 2026-12-07:*
+    `e2e-vrrp.sh` 14 (210/210, dabei zwei Befunde behoben: `0.0.0.0`/`::` nimmt RouterOS nicht an → CHK232;
+    `match-subdomain` fehlt im `get`, wenn aus → `$cfmSame`), `e2e.sh` 14s (Router immer, andere Geräte nur mit
+    eigenem DNS-Server), `e2e-onboard.sh` 9. Sperren nur über `adlists` (NXDOMAIN in `records` verworfen, Nutzer
+    7.12.). Offen: Umzug der Einträge am ersten Standort (im selben Release aus den `post.rsc` löschen).
+118. **Befunde der Prüfliste 0.9.0, abends** (Hardware 2026-12-07, erster Standort, 7.25.2; Ursachen in der Nachtschicht
+    geklärt, nichts geändert):
+    * **Home Assistant: Geräte doppelt, je mit Namen `cfm:dns:<host>` und Klarnamen.** Ursache: Die HACS-Integration
+      „Mikrotik Router“ (tomaae) nimmt als Gerätenamen den Kommentar eines statischen DNS-Eintrags mit derselben
+      Adresse (Text vor `#`), dann den Kommentar der Lease, dann den DNS-Namen; cfm kommentiert seine Einträge mit
+      `cfm:dns:<host>`. Die eingebaute Integration „MikroTik“ nimmt den DHCP-Hostnamen – die Doppelung kommt
+      vermutlich daher, dass beide eingerichtet sind (beim Nutzer nachfragen). Vorschläge: (a) nur eine der beiden
+      Integrationen nutzen, in `home-assistant.md` beschreiben (Empf.); (b) cfm schreibt den Namen vor den
+      Kommentar (`<host>#cfm:dns:<host>`) – bricht die Erkennung eigener Objekte am Präfix `cfm:`, eher nicht;
+      (c) in HA die Entitäten umbenennen.
+    * **asymRouting (DR3.2): Antworten an den anderen Standort laufen nicht über den Router** (C7: TTL 63 bei Gateway
+      .1 und .2, Zähler `cfm:raw:01` 0). Ursache: Die Standardroute der Router zeigt auf den Internet-Router im
+      selben VLAN, RouterOS schickt dann ICMP-Redirects (`/ip/settings send-redirects=yes`, Standard), Linux-Hosts
+      senden danach direkt an den Internet-Router. Erreichbar bleibt alles; die `raw`-Regel greift nur für Hosts,
+      die Redirects ignorieren. Vorschläge: (a) so lassen und in DR3.2/Admin-Guide 8.13 beschreiben (Empf.: weniger
+      Last, funktioniert); (b) die Rolle `router` setzt `send-redirects=no`, damit der Rückweg einheitlich über den
+      Router läuft (Firewall und Zähler sehen alles, mehr Last auf dem Router).

@@ -1464,11 +1464,17 @@ expect 1 '[:len [/file/find where name="cfm/dl/lib/base.snmp.rsc"]] = 1 and [:le
 out=$(mgr '/file/remove [find name="cfm/work/lib/base.snmp.rsc"]; :delay 200ms; :global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "ERR cfm-CHK216.*base.snmp.*global.rsc snmp" && ok "\$cfmCheck: fehlendes Feature-Modul base.snmp gemeldet (DG4.6)" || { bad "\$cfmCheck ohne Meldung zu base.snmp"; echo "$out" | grep ERR | head -3; }
 built "$ROOT/cfm/work/lib/base.snmp.rsc" > "$LAB/base.snmp.rsc"; echo "put $LAB/base.snmp.rsc cfm/work/lib/base.snmp.rsc" | put 1
-expect 2 '[:len [/snmp/community/find where name="librenms" and comment~"^cfm:snmp:librenms" and security="private" and authentication-protocol="SHA512" and encryption-protocol="AES" and read-access and !write-access]] = 1 and [:tostr [/snmp/community/get [find name="librenms"] addresses]] = "127.0.0.1/32;10.0.2.2/32"' "sw1: Community librenms (authPriv SHA512/AES, nur lesend, nur from)"
 expect 2 '[/system/logging/action/get [find name="cfmremote"] remote-log-format] = "syslog"' "sw1: Syslog im RFC-Format (syslogFormat)"
+# SHA256/384/512 kennt RouterOS erst ab 7.25 (Quirk): davor lässt base.snmp die Community weg und warnt (cfm-XSN002, TODO 115)
+rv2=$(r 2 ':put [/system/resource/get version]' | tail -1 | cut -d' ' -f1 | tr -d '\r')
+if [ "$(printf '%s\n' 7.25 "$rv2" | sort -V | head -1)" = 7.25 ]; then
+expect 2 '[:len [/snmp/community/find where name="librenms" and comment~"^cfm:snmp:librenms" and security="private" and authentication-protocol="SHA512" and encryption-protocol="AES" and read-access and !write-access]] = 1 and [:tostr [/snmp/community/get [find name="librenms"] addresses]] = "127.0.0.1/32;10.0.2.2/32"' "sw1: Community librenms (authPriv SHA512/AES, nur lesend, nur from)"
 mgr ':put ("SP=" . [$cfmSecretPush host=sw1])' | grep -q "SP=1" && ok "Secret-Push mit den SNMP-Passwörtern" || bad "Secret-Push SNMP"
 q='/tool/snmp-get address=127.0.0.1 oid=1.3.6.1.2.1.1.6.0 version=3 community=librenms security=private authentication-protocol=SHA512 encryption-protocol=AES encryption-password=snmp-priv-lab1 authentication-password='
 r 2 "${q}snmp-auth-lab1" | grep -q "Rack 1" && ! r 2 "${q}falsch-12345" | grep -q "Rack 1" && ok "sw1: SNMPv3-Abfrage mit den Passwörtern aus dem Vault, falsches Passwort abgewiesen" || bad "sw1: SNMPv3-Abfrage"
+else
+expect 2 '[:len [/snmp/community/find where name="librenms"]] = 0 and [:len [/log/find where message~"cfm-XSN002"]] > 0' "sw1 ($rv2 < 7.25): keine Community mit SHA512, Warnung cfm-XSN002"
+fi
 r 2 '/tool/snmp-get address=127.0.0.1 oid=1.3.6.1.2.1.1.6.0 version=2c community=public' | grep -q "Rack 1" && bad "sw1: public (v2c) antwortet noch" || ok "sw1: public (v2c) antwortet nicht"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done

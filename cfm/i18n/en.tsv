@@ -769,6 +769,7 @@ MGR064	-	newest
 MGR065	-	Push -> {name} ERROR {o}
 MGR066	-	{job} already running
 MGR067	-	 (texts not inserted: file from the source tree instead of tools/upload-seed.sh or the release archive)
+MGR068	L	Manager storage is under cfm/ in RAM (flash/ as disk, before 0.9.1) - it is lost on reboot: move it to flash/cfm (Admin Guide 14)
 MON000	-	Web UI monitor
 MON001	-	Login expired - please log in again.
 MON002	-	Error: {err}

@@ -32,6 +32,25 @@
   :if ($ex) do={ :onerror e in={ /file/set $1 contents=$2 } do={ /file/add name=$1 contents=$2 } } else={ /file/add name=$1 contents=$2 }
 }
 
+# Text in ASCII für das Log (Remote-Syslog macht aus Nicht-ASCII "?", DU3.4): für Meldungstexte, die erst in einer
+# Variablen landen (der Generator schreibt nur Texte direkt im Log-Aufruf um, DG1.7.2). Gleiche Fassung wie in
+# lib/mgr-core.rsc (dort für Manager-Sitzungen ohne Agent-Lauf), Abgleich mit ASCII_MAP in tools/i18n-test.py.
+:global cfmAsc do={
+  :local s [:tostr $1]
+  :if ([:typeof [:find $s "\C3"]] = "nil" and [:typeof [:find $s "\E2"]] = "nil" and [:typeof [:find $s "\C2"]] = "nil") do={ :return $s }
+  # Paare statt Schlüssel: RouterOS verstümmelt Array-Schlüssel aus Escape-Bytes ("\C3\A4"="ae" wird Länge 1, Wert false)
+  :local m {{"\C3\A4";"ae"};{"\C3\B6";"oe"};{"\C3\BC";"ue"};{"\C3\84";"Ae"};{"\C3\96";"Oe"};{"\C3\9C";"Ue"};{"\C3\9F";"ss"};{"\E2\80\93";"-"};{"\E2\80\94";"-"};{"\E2\80\A6";"..."};{"\E2\86\92";"->"};{"\E2\86\90";"<-"};{"\E2\80\9E";"\""};{"\E2\80\9C";"\""};{"\E2\80\9D";"\""};{"\E2\80\9A";"'"};{"\E2\80\98";"'"};{"\E2\80\99";"'"};{"\C3\97";"x"};{"\E2\89\A5";">="};{"\E2\89\A4";"<="};{"\C2\B0";" Grad"};{"\C2\B7";"-"};{"\C2\A0";" "}}
+  :foreach p in=$m do={
+    :local k ($p->0)
+    :local i [:find $s $k]
+    :while ([:typeof $i] = "num") do={
+      :set s ([:pick $s 0 $i] . ($p->1) . [:pick $s ($i + [:len $k]) [:len $s]])
+      :set i [:find $s $k]
+    }
+  }
+  :return $s
+}
+
 # SFTP zum Manager (Key-Login als cfmd-<name>). r=Pfad auf dem Manager (relativ zu cfm/, mit
 # abs="yes" relativ zur Wurzel), l=lokale Datei, up="yes" = Upload, prefer=zuerst zu
 # probierender Manager. Rückgabe: benutzter Manager
@@ -825,5 +844,5 @@
     :delay 2s
     :execute $boot
   }
-} do={ :if (!($err ~ "^cfm-done")) do={ :if ($err ~ "^cfm-[A-Z][A-Z][A-Z][0-9][0-9][0-9]") do={ :log error $err } else={ :log error ("cfm-APL000 " . $err) } } }
+} do={ :if (!($err ~ "^cfm-done")) do={ :if ($err ~ "^cfm-[A-Z][A-Z][A-Z][0-9][0-9][0-9]") do={ :global cfmAsc; :local t $err; :onerror x in={ :set t [$cfmAsc $err] } do={}; :log error $t } else={ :log error ("cfm-APL000 " . $err) } } }
 }

@@ -75,7 +75,9 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-boot" n=({"name"="cfm-mgr-boot"}) p=
 # wörtliches "$" direkt vor einem schließenden Anführungszeichen (Regex-Endanker) braucht hier
 # deshalb \\\$, sonst "syntax error" bei jedem Lauf (Hardware, 2026-09-22).
 :local mb "cfm"
-:onerror e in={ :if ([/file/get "flash" type] = "directory") do={ :set mb "flash/cfm" } } do={}
+:onerror e in={ :if ([/file/get "flash" type] ~ "^(directory|disk)\$") do={ :set mb "flash/cfm" } } do={}
+# Altbestand mit Ablage im RAM (flash/ als "disk", vor 0.9.1): wie $cfmMB dort bleiben
+:if ($mb != "cfm") do={ :onerror e in={ :if ([:len [/file/find where name="cfm/meta/inventory.rsc"]] > 0 and [:len [/file/find where name=($mb . "/meta/inventory.rsc")]] = 0) do={ :set mb "cfm" } } do={} }
 $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-tick"}) p=({"name"="cfm-mgr-onb-tick";"start-time"="startup";"interval"="1m";"on-event"=(":if ([:len [/system/script/job/find where script=\"cfm-mgr-onb-tick\"]] < 2) do={ :local s 0; :onerror e in={ :set s [/file/get \"" . $mb . "/meta/onboard.dat\" size] } do={}; :if (\$s > 2) do={ :global cfmTickBusy; :local w 0; :while (\$cfmTickBusy = true and [:len [/system/script/job/find where script=\"cfm-mgr-tick\"]] > 0 and \$w < 15) do={ :delay 2s; :set w (\$w + 1) }; :if (\$w < 15) do={ /system script run cfm-mgr; :global cfmOnbTickRun; \$cfmOnbTickRun } } } else={ :log warning \"" . {%MGR062%} . "\" }")})
 
 # --- Signer der Zertifikate (DS3.6, global.rsc tls): User cfm-cert nur mit ssh,read (liest state/<name>/tls.csr),

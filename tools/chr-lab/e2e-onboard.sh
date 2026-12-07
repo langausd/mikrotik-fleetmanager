@@ -189,4 +189,21 @@ else
   expect 1 '[:len [/snmp/community/find where name=librenms]] = 0 and [:len [/log/find where message~"^cfm-XSN002 "]] > 0' "cm1 (7.$mn): keine Community, Warnung XSN002"
 fi
 
+
+step "8. Umlaute aus Werten im Log, Manager-Ablage bei flash/ als disk (TODO 115)"
+# $cfmWarn (lib.rsc, auf jedem Gerät) schreibt einen Wert mit Umlauten in ASCII ins Log (Escapes: die Konsole verwirft
+# Nicht-ASCII in der Eingabe)
+r 3 ':global cfmWarn; :local v "f\C3\BCr Gr\C3\B6\C3\9Fe \E2\80\93 ok"; $cfmWarn ("cfm-TST115 " . $v)' >/dev/null
+expect 3 '[:len [/log/find where message="cfm-TST115 fuer Groesse - ok"]] = 1' "ob1: \$cfmWarn schreibt Umlaute aus Werten in ASCII"
+# Manager: flash/ als disk -> flash/cfm; Altbestand unter cfm/ bleibt dort und warnt (MGR068). cfmMBv ist je Sitzung
+# gespeichert (globale Variable): vor jeder Probe zurücksetzen. Kein Agent-Lauf auf cm1, solange die tmpfs-Disk da ist.
+mb() { mgr ':global cfmMBv; :set cfmMBv 0; :global cfmMB; :put ("MB=" . [$cfmMB])' | grep -o 'MB=[a-z/]*' | tail -1; }
+r 1 '/disk/add type=tmpfs tmpfs-max-size=10M slot=flash; :delay 2s' >/dev/null
+[ "$(mb)" = "MB=cfm" ] && ok "cm1: Altbestand unter cfm/ bleibt bei flash/ als disk" || bad "cm1: Ablage $(mb) statt cfm"
+expect 1 '[:len [/log/find where message~"^cfm-MGR068 "]] > 0' "cm1: Warnung MGR068 (Ablage im RAM)"
+r 1 '/file/add name=flash/cfm/meta/inventory.rsc contents=""; :delay 1s' >/dev/null
+[ "$(mb)" = "MB=flash/cfm" ] && ok "cm1: Manager mit Ablage unter flash/cfm nimmt sie (flash/ als disk)" || bad "cm1: Ablage $(mb) statt flash/cfm"
+r 1 '/disk/remove [find slot=flash]; :delay 2s' >/dev/null
+[ "$(mb)" = "MB=cfm" ] && [ "$(mgr '$cfmStatus' | sed 's/\x1b\[[0-9;]*m//g' | grep -c '^ob1 ')" = 1 ] && ok "cm1: ohne flash/ wieder cfm/, \$cfmStatus ok" || bad "cm1: nach dem Entfernen $(mb)"
+
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

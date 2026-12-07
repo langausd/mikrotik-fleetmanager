@@ -2978,8 +2978,11 @@ Inventarname.
 
 ## 14. Dateien und Objekte
 
-**Auf dem Manager** (`cfm/`, auf Geräten mit `flash/`-Verzeichnis `flash/cfm/`; ein Manager auf einem Gerät, das
-`flash/` als Disk meldet, bleibt unter `cfm/`):
+**Auf dem Manager** (`cfm/`, auf Geräten mit `flash/` – RouterOS meldet es je nach Version als Verzeichnis oder als
+Disk – `flash/cfm/`; den Seed dann mit `tools/upload-seed.sh … --base flash/cfm` hochladen). Ein Manager, der bis 0.9.0
+auf einem Gerät mit `flash/` als Disk eingerichtet wurde, liegt unter `cfm/` im RAM und ist nach einem Neustart leer;
+er bleibt dort und meldet `cfm-MGR068`. Umziehen: Manager neu aufsetzen (Seed mit `--base flash/cfm`, Bootstrap), die
+Geräte neu aufnehmen – sie holen über den beim Enroll gespeicherten Pfad.
 
 | Pfad | Inhalt |
 |---|---|

@@ -2885,8 +2885,11 @@ written differently than in the inventory (`host=hap-flur` finds `hAP-Flur`, DM1
 
 ## 14. Files and objects
 
-**On the manager** (`cfm/`, on devices with a `flash/` directory `flash/cfm/`; a manager on a device that reports
-`flash/` as a disk stays under `cfm/`):
+**On the manager** (`cfm/`, on devices with `flash/` – RouterOS reports it as a directory or as a disk depending on
+the version – `flash/cfm/`; upload the seed with `tools/upload-seed.sh … --base flash/cfm` then). A manager set up
+up to 0.9.0 on a device with `flash/` as a disk lives under `cfm/` in RAM and is empty after a reboot; it stays there
+and reports `cfm-MGR068`. To move it: set the manager up again (seed with `--base flash/cfm`, bootstrap) and enroll
+the devices again – they fetch via the path stored at enrollment.
 
 | Path | Content |
 |---|---|

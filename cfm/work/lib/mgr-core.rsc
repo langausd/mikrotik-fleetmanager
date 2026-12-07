@@ -91,9 +91,19 @@
   :global cfmMBv
   :if ([:typeof $cfmMBv] = "str") do={ :return $cfmMBv }
   :local r "cfm"
-  # Bewusst nur "directory" (wie cfmBkSsh in lib.rsc und roles/manager.rsc): Ein Manager auf einem Gerät, das flash/
-# als "disk" meldet, behält seine Ablage im RAM wie bisher - der Umzug des Agents (APL073) gilt nicht für ihn.
-  :onerror e in={ :if ([/file/get "flash" type] = "directory") do={ :set r "flash/cfm" } } do={}
+  # flash/ meldet RouterOS je nach Version als "directory" oder "disk" (Hardware 2026-12-07); beides ist der
+  # Flash, cfm/ daneben liegt im RAM. Gleiche Regel in cfmBkSsh (lib.rsc) und roles/manager.rsc.
+  :onerror e in={ :if ([/file/get "flash" type] ~ "^(directory|disk)\$") do={ :set r "flash/cfm" } } do={}
+  # Altbestand (vor 0.9.1 bei flash/ als "disk"): Ablage noch unter cfm/ im RAM. Dort bleiben - die Geräte holen
+  # über den beim Enroll gespeicherten Pfad -, aber laut warnen: nach einem Neustart ist alles weg (Admin-Guide 14)
+  :if ($r != "cfm") do={
+    :onerror e in={
+      :if ([:len [/file/find where name="cfm/meta/inventory.rsc"]] > 0 and [:len [/file/find where name=($r . "/meta/inventory.rsc")]] = 0) do={
+        :set r "cfm"
+        :log warning {%MGR068%}
+      }
+    } do={}
+  }
   :set cfmMBv $r
   :return $r
 }

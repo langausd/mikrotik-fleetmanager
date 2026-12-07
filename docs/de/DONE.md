@@ -1052,13 +1052,19 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
       `e2e-onboard.sh` Schritt 3 (Ablehnung), Schritt 2 Werks-Bridge mit RSTP.
     * **Umlaute im Log:** `cfm-DNS010` „f\C3\BCr“ (6.12.), `cfm-ONB092`/`ONB066`/`NTF004` „best??tigt“ (7.12.). Der
       Generator setzt nur Tabellentexte direkt im Log-Aufruf um; Texte aus Variablen nun über `$cfmAsc`
-      (`lib/mgr-core.rsc`), die DNS-Zeile mit den Texten im Log-Aufruf. Weitere Fundstellen derselben Art (Meldungen in
-      Variablen, die nur selten ins Log gehen, z.B. `CHW…` in `$cfmCheck`) unverändert.
+      (`lib/mgr-core.rsc`), die DNS-Zeile mit den Texten im Log-Aufruf. *Nachtrag 7.12. morgens (Nutzer: in 0.9.1
+      beheben):* Durchsicht aller 35 Tabellentexte mit Umlaut, die in einer Variablen landen – echte Log-Wege noch
+      `cfm-APL020` (Fehlerfänger des Agents), `XTL008`, `ONB032`, `ROS016`, `ROS029`. `$cfmAsc` steht nun auch in
+      `agent.rsc` (alle Geräte), `$cfmLog`/`$cfmWarn` und der Fehlerfänger schreiben um; `tools/i18n-test.py` prüft
+      beide Kopien gegen `ASCII_MAP`. Im Labor zuerst wirkungslos: RouterOS verstümmelt Array-Schlüssel aus
+      Escape-Bytes (ROUTEROS-QUIRKS), jetzt Liste von Paaren.
     * **Ablage im RAM** (7.12.): `flash` meldet `/file` als Typ `disk` (hEX S 7.23.1, hEX RB750Gr3 7.25.2), cfm prüfte
       nur `directory` – Zustand, `pre.backup`, Downloads und Schalterstände lagen im RAM. Agent und Probe nehmen beide
       Typen, der Agent zieht um (`cfm-APL073`: `state.json`, `post.json`, `port-*`/`ssid-*`/`wifi-local.txt`), der
-      Manager liest `flash/cfm/out` zuerst. Manager-Ablage unverändert. Labor: `e2e-onboard.sh` Schritt 6 (tmpfs-Disk
-      `slot=flash`).
+      Manager liest `flash/cfm/out` zuerst. Labor: `e2e-onboard.sh` Schritt 6 (tmpfs-Disk `slot=flash`).
+      *Nachtrag (Nutzer):* auch der Manager – `$cfmMB`, `cfmBkSsh`, `roles/manager.rsc` und `$cfmSniff` nehmen
+      `flash/cfm` bei beiden Typen; ein Altbestand unter `cfm/` (Inventar dort, keins unter `flash/cfm`) bleibt, weil
+      die Geräte über den beim Enroll gespeicherten Pfad holen, und warnt (`cfm-MGR068`). Labor: Schritt 8.
     * **SNMP SHA256 vor 7.25** (7.12., hEX S 7.23.1): `input does not match any value of authentication-protocol` →
       Rollback → nach dem Neustart fehlte die Ablage (s.o.) → Neustart-Schleife alle 15 min. `lib/base.snmp.rsc` lässt
       die Community unter 7.25 weg (`cfm-XSN002`). Labor: CHR 7.23.1, 7.24, 7.24.2, 7.25.2 gegeneinander;

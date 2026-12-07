@@ -200,5 +200,20 @@ class Muster(unittest.TestCase):
         self.assertNotIn(r.stdout, "cfm-APL033 Platz fehlt")
 
 
+    def test_cfmasc_gleich_ascii_map(self):
+        # $cfmAsc (Umschrift zur Laufzeit, TODO 115) steht in agent.rsc und mgr-core.rsc: beide gleich und mit
+        # denselben Paaren wie ASCII_MAP des Generators
+        lib = os.path.join(HERE, "..", "cfm", "work", "lib")
+        fns = []
+        for f in ("agent.rsc", "mgr-core.rsc"):
+            src = open(os.path.join(lib, f), encoding="utf-8").read()
+            i = src.index(":global cfmAsc do={")
+            fns.append(src[i:src.index("\n}\n", i)])
+        self.assertEqual(fns[0], fns[1])
+        pairs = re.findall(r'\{"((?:\\[0-9A-F]{2})+)";"((?:\\"|[^"])*)"\}', fns[0])
+        got = {bytes.fromhex(k.replace("\\", "")).decode("utf-8"): v.replace('\\"', '"') for k, v in pairs}
+        self.assertEqual(got, i18n.ASCII_MAP)
+
+
 if __name__ == "__main__":
     unittest.main()

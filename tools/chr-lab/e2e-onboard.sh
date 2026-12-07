@@ -207,7 +207,7 @@ r 1 '/disk/remove [find slot=flash]; :delay 2s' >/dev/null
 [ "$(mb)" = "MB=cfm" ] && [ "$(mgr '$cfmStatus' | sed 's/\x1b\[[0-9;]*m//g' | grep -c '^ob1 ')" = 1 ] && ok "cm1: ohne flash/ wieder cfm/, \$cfmStatus ok" || bad "cm1: nach dem Entfernen $(mb)"
 
 
-step "9. Eigene DNS-Einträge auf einem Router (dns.rsc records, DN3.3; Gerät ohne Rolle router: e2e.sh 19)"
+step "9. Eigene DNS-Einträge auf einem Router (dns.rsc records, DN3.3; Gerät ohne Rolle router: e2e.sh 14s)"
 mgr ':local f [/file/find name="cfm/work/dns.rsc"]; :if ([:len $f] = 0) do={ /file/add name="cfm/work/dns.rsc" contents=""; :delay 1s; :set f [/file/find name="cfm/work/dns.rsc"] }; /file/set $f contents=":global cfmDns {\"records\"={\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}}\n"' >/dev/null
 rv=$(mgr '$cfmRelease all=yes msg=" dnsrec"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 for _ in $(seq 1 45); do [ "$(stat ob1 v)" = "$rv" ] && break; sleep 4; done

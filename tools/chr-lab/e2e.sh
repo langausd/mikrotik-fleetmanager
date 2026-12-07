@@ -1322,6 +1322,9 @@ r 2 '/file/remove [find where name="e2e-bk.txt"]' >/dev/null
 mgr ':global cfmExec; :local r [$cfmExec ip=192.168.10.3 cmd=("/system script run cfm-mgr; :global cfmDevUsersOn; :put [\$cfmDevUsersOn]")]; :put ($r->"output")' >/dev/null
 expect 3 '[:len [/user/find where name~"^cfmd-(cm1|sw1|cm2)\$" and !disabled]] = 3' "cm2: \$cfmDevUsersOn schaltet die User frei und legt den eigenen an"
 expect 3 '[:len [/ip/firewall/filter/find where src-address-list="cfm-bkssh"]] = 0' "cm2: \$cfmDevUsersOn hebt die SSH-Sperre sofort auf"
+# Erst warten, bis kein Agent auf sw1 mehr läuft: ein Lauf, der vor der Testregel noch von cm1 geholt hat, meldete
+# sonst mgr=.2 als neuen Status (Flake 7.12., Lauf r5)
+for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 2 '/ip/firewall/filter/add chain=output protocol=tcp dst-address=192.168.10.2 dst-port=22 action=reject reject-with=tcp-reset comment=e2e-dr' >/dev/null
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
@@ -1775,6 +1778,24 @@ rv=$(mgr '$cfmRelease msg=" ohne IPv6" all=yes' | grep -o 'Release v[0-9]*' | tr
 agentwait 2 "$rv" sw1 && ok "sw1 hat v$rv (ohne IPv6) angewendet" || bad "Apply v$rv (ohne IPv6): sw1 $(stat sw1 res)"
 expect 2 '[:len [/ipv6/address/find where comment~"^cfm:"]] = 0 and [:len [/ipv6/nd/find where interface~"^vlan"]] = 0 and [:len [/ipv6/dhcp-client/find where comment~"^cfm:"]] = 0 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:"]] = 0 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6:"]] > 0' "sw1: IPv6 wieder aus (Adressen, RA, DHCPv6-Client, fw6r entfernt; fw6 bleibt)"
 
+step "14s. Eigene DNS-Einträge (dns.rsc records, DN3.3): Router immer, andere Geräte nur mit eigenem DNS-Server"
+# sw1 hat switch,router; cm1 nur manager (kein DNS-Server, bis er hier eingeschaltet wird). Vor 15: danach kein admin-SSH auf sw1
+mgr ':global e2eD19 [/file/get [/file/find name="cfm/work/dns.rsc"] contents]; /file/set [/file/find name="cfm/work/dns.rsc"] contents=($e2eD19 . ":set (\$cfmDns->\"records\") {\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}\n")' >/dev/null
+rv=$(mgr '$cfmRelease msg=" dnsrec" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && ok "cm1 und sw1 haben v$rv (records) angewendet" || bad "Apply v$rv: cm1 $(stat cm1 res), sw1 $(stat sw1 res)"
+expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:" and name="nas.example"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "sw1 (Router): A, AAAA, CNAME"
+expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "cm1 (Manager ohne DNS-Server): keine Einträge"
+r 1 '/ip/dns/set allow-remote-requests=yes' >/dev/null
+applied cm1 && ok "cm1 erneut angewendet (DNS-Server an)" || bad "cm1: $(stat cm1 res)"
+expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 3 and [:tostr [:resolve "alias.example"]] = "192.168.10.5"' "cm1 (DNS-Server an): Einträge da, CNAME löst auf"
+r 1 '/ip/dns/set allow-remote-requests=no' >/dev/null
+applied cm1 && ok "cm1 erneut angewendet (DNS-Server aus)" || bad "cm1: $(stat cm1 res)"
+expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "cm1 (DNS-Server aus): Einträge abgeräumt"
+mgr ':global e2eD19; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2eD19' >/dev/null
+rv=$(mgr '$cfmRelease msg=" dnsrec zurück" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 2 "$rv" sw1 && expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "sw1: records entfernt -> Einträge abgeräumt" || bad "sw1 Apply v$rv (zurück)"
+agentwait 1 "$rv" cm1 || true
+
 step "15. Werks-User admin abschalten (zuletzt: danach kein admin-SSH mehr auf sw1)"
 # Antwort mit Markierung, weil die ssh-exec-Ausgabe mit Zeilenumbruch endet (tail -1 wäre leer)
 chk() { mgr ':global cfmExec; :local r [$cfmExec ip=192.168.10.21 cmd="'"$1"'"]; :put ("RES=" . ($r->"output"))' | sed -n 's/^RES=//p' | head -1; }
@@ -1846,21 +1867,5 @@ r 1 '/system script run cfm-agent' >/dev/null
 for _ in $(seq 1 20); do [ -z "$(stat cm1 bpdu)" ] && break; sleep 3; done
 [ -z "$(stat cm1 bpdu)" ] && r 1 ':put [/ping 192.168.10.21 count=2]' | tail -1 | grep -q '[12]' && ok "cm1/ether2 wieder frei: kein bpdu im Status, sw1 erreichbar" || bad "cm1/ether2 nach dem Zurückstellen: bpdu='$(stat cm1 bpdu)'"
 
-
-step "19. Eigene DNS-Einträge (dns.rsc records, DN3.3): Router immer, Switch nur mit eigenem DNS-Server"
-mgr ':global e2eD19 [/file/get [/file/find name="cfm/work/dns.rsc"] contents]; /file/set [/file/find name="cfm/work/dns.rsc"] contents=($e2eD19 . ":set (\$cfmDns->\"records\") {\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}\n")' >/dev/null
-rv=$(mgr '$cfmRelease msg=" dnsrec" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
-agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && ok "cm1 und sw1 haben v$rv (records) angewendet" || bad "Apply v$rv: cm1 $(stat cm1 res), sw1 $(stat sw1 res)"
-expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:" and name="nas.example"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "cm1 (Router): A, AAAA, CNAME"
-expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "sw1 (Switch ohne DNS-Server): keine Einträge"
-r 2 '/ip/dns/set allow-remote-requests=yes' >/dev/null
-applied sw1 && ok "sw1 erneut angewendet (DNS-Server an)" || bad "sw1: $(stat sw1 res)"
-expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 3 and [:tostr [:resolve "alias.example"]] = "192.168.10.5"' "sw1 (DNS-Server an): Einträge da, CNAME löst auf"
-r 2 '/ip/dns/set allow-remote-requests=no' >/dev/null
-applied sw1 && ok "sw1 erneut angewendet (DNS-Server aus)" || bad "sw1: $(stat sw1 res)"
-expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "sw1 (DNS-Server aus): Einträge abgeräumt"
-mgr ':global e2eD19; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2eD19' >/dev/null
-rv=$(mgr '$cfmRelease msg=" dnsrec zurück" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
-agentwait 1 "$rv" cm1 && expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "cm1: records entfernt -> Einträge abgeräumt" || bad "cm1 Apply v$rv (zurück)"
 
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

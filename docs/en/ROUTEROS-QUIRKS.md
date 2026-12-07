@@ -11,6 +11,7 @@ These points shaped the implementation and apply to your own templates:
 
 | Quirk | Consequence |
 |---|---|
+| In `find where` an **unquoted** value of `protocol` matches nothing: `/ip/firewall/filter/find where protocol=tcp` returns 0 entries, `protocol="tcp"` the right ones (likewise `udp`, `icmp`, also in `/ip/firewall/nat`); other enumerations such as `action=accept` work without quotes (CHR 7.24.5, 2026-12-07; on 7.25.2 both work) | Always quote `protocol` values in `where`; the framework never searches by `protocol`, only the lab check of the lease allow rules was affected (`e2e.sh` 14m) |
 | `/snmp/community` supports `authentication-protocol=SHA256`, `SHA384` and `SHA512` only from 7.25; 7.23.1, 7.24 and 7.24.2 only `MD5` and `SHA1` (syntax error or `input does not match any value of authentication-protocol`, CHR 2026-12-07) | Older devices get no community, warning `cfm-XSN002` (Admin Guide 8.12); otherwise an apply error and rollback |
 | A tmpfs disk with `slot=flash` (`/disk add type=tmpfs slot=flash`) shows up like the `flash/` of small devices, as a file `flash` of type `disk` (CHR 7.25.2) | The lab tests the move of the storage to `flash/cfm/` this way (`e2e-onboard.sh` step 6) |
 | The clock cannot be set before the build time of the RouterOS package (`cannot set time before package build time`, CHR 7.24.5) | Lab: "device without real-time clock" sets the clock to the build time (`/system/resource/get build-time`) instead of a fixed date (`e2e-onboard.sh`, 2026-12-07) |

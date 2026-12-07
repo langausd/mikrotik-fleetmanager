@@ -221,7 +221,7 @@ CHK095	L	{w}.251-.254 nutzen VRRP-Router als eigene Adresse (routerId 1-4)
 CHK096	L	leases.rsc: Name {hn} ist auch ein Gerät (gleicher DNS-Name)
 CHK097	L	vlans.rsc: VLAN {vid}: ntp {nt} (nur redirect)
 CHK098	L	vlans.rsc: VLAN {vid}: ntp redirect ohne Router (l3=no) wirkt nicht
-CHK099	L	{dn}unbekannter Schlüssel {k} (servers, cache, adlists, allow, forward, log, self)
+CHK099	L	{dn}unbekannter Schlüssel {k} (servers, cache, adlists, allow, forward, log, self, records)
 CHK100	L	{dn}servers: {a} ist keine IPv4-Adresse
 CHK101	L	{dn}cache {dc} (z.B. 64M, Einheiten k/M/G oder KiB als Zahl)
 CHK102	L	{dn}adlists ohne cache - die Listen liegen im DNS-Cache (RouterOS-Standard 2M), je 100 000 Namen gut 7 MB
@@ -343,6 +343,17 @@ CHK217	-	{mw}stp=none - MLAG braucht auf beiden Knoten dieselbe STP-Einstellung
 CHK218	-	 und {n} weitere
 CHK219	L	{w}ip = Host-Anteil 1-{hmax}
 CHK220	L	{mw}mlag-id {id} doppelt ({a}, {bn})
+CHK221	L	{dn}leer oder kein Array - Einträge als "name"="wert" (dns.rsc, DN3.3)
+CHK222	L	{dn}{v} ist kein gültiger Name
+CHK223	L	{dn}{name} gibt es schon ({src}) - RouterOS lehnt den zweiten Eintrag ab, der Apply scheiterte
+CHK224	-	Lease {ln} in leases.rsc
+CHK225	-	Gerät {hn}
+CHK226	L	{dn}{name}: unbekannter Schlüssel {k} (a, aaaa, cname, ttl, sub)
+CHK227	L	{dn}{name}: ungültiger Wert {v} (ttl als Zeit wie 1h oder 1d, sub yes/no)
+CHK228	L	{dn}{name}: {f}={v} passt nicht zum Typ des Werts (IPv4 = a, IPv6 = aaaa, Name = cname)
+CHK229	L	{dn}{name}: CNAME und weitere Einträge für denselben Namen - ein CNAME steht allein
+CHK230	L	{dn}{name} steht auch in {f} - dort entfernen (im selben Release), sonst scheitert der Apply mit "entry already exists"
+CHK231	-	dns.rsc records
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
 CHW002	L	wifi.rsc: SSID-Schlüssel cap ist reserviert (Datapath cfm-cap der APs, DW1.3)

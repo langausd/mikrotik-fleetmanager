@@ -1894,6 +1894,29 @@ entfernt, Warnung ohne Passwort).
 
 **Begründung:** Nutzer: lieber kein zusätzlicher Dienst, Muster wie der cfm-Editor. Labor 7.25: `GET /rest/log?buffer=cfmdns` liefert den Puffer, aber immer ganz (`.query` mit `.id>` oder `time>` filtert nicht; 20 000 Zeilen ≈ 2 s auf einem CHR – Standard alle 30 s, nur bei sichtbarem Tab); `/user/active` nennt Adresse und `via=rest-api` der laufenden Anfrage; REST braucht neben `rest-api` auch `api` (nur `read,rest-api,web` → 500), die Gruppe `read` hätte `password`; ein solcher User darf per REST ein Skript mit `dont-require-permissions=yes` starten, das schreibt; `:log info` per `/execute` geht, `:global` aus `/execute` kommt im Skript nicht an (Variablen gelten je User) – deshalb Übergabe und Erledigt-Vermerk (`req=<id>`) über das Log, nur Puffer `memory` (eine Zeile in zwei Puffern hätte zwei `.id`s). Ein neuer `FWD`-Eintrag wirkt sofort gegen die Adliste. Gesperrt erkennt das Lesezeichen an `done query: #n <Name>` mit genau dem gefragten Namen bei A/AAAA (PTR und NS stehen in derselben Form mit ihrer Antwort; Hardware). Der Forwarder `cfm-upstream` bleibt, solange `dnsui:`-Einträge auf ihn zeigen. Grenzen: Freischaltung gilt für alle Clients des Routers und nur auf diesem Router (bei VRRP-Wechsel ist eine befristete weg); die Sichtschranke wirkt nur im Browser; Browser mit DoH umgehen den Router; Anmeldung über `http` unverschlüsselt im VLAN (`www-ssl` später). Labor: `e2e.sh` Schritt 14l. Hardware 2026-10-31 (hAP ax³ als VRRP-Master, 7.25): Freischaltung aus dem Client-VLAN nach 3 s wirksam, dauerhaft machen und löschen als Admin ok, 20 000 Log-Zeilen in 2,3 s gelesen (`:time`, ohne REST). Das Passwort verteilt erst der nächste Manager-Tick nach der nächsten Statusmeldung, sofort per `$cfmSecretPush`. TODO 69
 
+#### <a id="dn3.3"></a>DN3.3 · Eigene DNS-Einträge zentral in `dns.rsc`
+
+*2026-12-07 · Nutzer, TODO 117*
+
+**Entscheidung:** Schlüssel `records` in `dns.rsc`; Einträge auf allen Routern und auf jedem Gerät mit eigenem
+DNS-Server (`allow-remote-requests`); Kurzform `"name"="wert"` mit dem Typ aus dem Wert (IPv4 → A, IPv6 → AAAA, sonst
+CNAME), Liste für mehrere Werte, lange Form mit `a`/`aaaa`/`cname`/`ttl`/`sub`; Namen und CNAME-Ziele ohne Punkt
+bekommen die Domain.
+
+**Verworfen:** eigene Datei `dns-records.rsc` · nur Rolle `router` · alle Geräte · ausführliche Form mit `type` je
+Eintrag · Namen immer voll ausgeschrieben
+
+**Begründung:** Anlass: dieselben `/ip/dns/static`-Einträge standen je Router in einer `post.rsc` (erster Standort,
+drei Router), eine Ergänzung im cfm-Editor musste dreimal gleich passieren. Ein Ort für alles DNS, Schreibweise wie
+`leases.rsc`. Geräte mit DNS-Server statt nur Router, damit ein Käfig mit eigenem Resolver dieselben Namen
+beantwortet; „alle Geräte“ hätte auf Switches nur Ballast erzeugt.
+
+**Umsetzung:** Feature-Modul `lib/base.dnsrec.rsc` (DG4.6), Schlüssel `dnsrec:<name>:<typ>:<wert>`, natürlicher
+Schlüssel Name/Typ/Wert – ein gleicher Eintrag aus einer `post.rsc` wird übernommen. RouterOS lehnt doppelte Einträge
+ab (`entry already exists`, Labor 7.25.2); `$cfmCheck` (`$cfmCheckDnsRec`, `lib/mgr-checkn.rsc`) meldet deshalb Namen
+aus `leases.rsc`, dem Inventar oder einer `post.rsc` als Fehler, dazu CNAME neben anderen Einträgen (RFC 1034).
+Ein Gerät, das seinen DNS-Server erst in der `post.rsc` einschaltet, bekommt die Einträge ab dem folgenden Apply.
+
 ## <a id="dw"></a>DW · WLAN
 
 ### <a id="dw1"></a>DW1 · CAPsMAN, Datapath, Fallback

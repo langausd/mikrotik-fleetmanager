@@ -578,7 +578,8 @@ a query log per client. Without entries (`:global cfmDns ({})`) the previous beh
   "allow"={"beispiel.de";"cdn.beispiel.com"};
   "forward"={"standort2.example"="192.168.20.2";"vpn.example"={"10.8.0.1";"10.8.0.2"}};
   "log"={"memory"=20000;"syslog"="no"};
-  "self"={"zones"={"lan"};"deny"={"tracker.example"};"hours"=2}
+  "self"={"zones"={"lan"};"deny"={"tracker.example"};"hours"=2};
+  "records"={"mosquitto"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"musik"="nas"}
 }
 ```
 
@@ -607,6 +608,7 @@ a query log per client. Without entries (`:global cfmDns ({})`) the previous beh
   `$cfmShow host=<router>` shows a summary. If the entries are missing, the next apply cleans up ad lists,
   forwarders, FWD entries and log rules.
 * `self`: DNS self-service (DN3.2), see below.
+* `records`: own entries (A, AAAA, CNAME, DN3.3), see below – also on devices with their own DNS server.
 * Not included: DNSSEC validation in the router (choose an upstream that validates, e.g. Quad9), rules per client
   (RouterOS has none), statistics beyond the RAM log (use `syslog` for that).
 
@@ -639,6 +641,31 @@ few hours – without an additional service, everything on the router:
   the tab is visible.
 * If `self` is dropped, the next apply cleans up user, group, script, scheduler and the temporary entries.
 * Everyday use, step-by-step setup: 8.14.
+
+**Own entries (`records`, DN3.3).** Names that come neither from `leases.rsc` nor from the inventory – a server with a
+fixed address, an alias, a block including subdomains – are listed here once instead of in every router's
+`post.rsc`. cfm adds them on all routers and on every other device that answers DNS itself
+(`/ip/dns allow-remote-requests=yes`, e.g. a cage from a `post.rsc`; there from the apply after switching it on).
+
+```
+"records"={
+  "mosquitto"="192.168.10.60";                            # A
+  "nas"={"192.168.10.5";"fd00:10::5"};                    # A and AAAA (list: one entry per value)
+  "musik"="nas";                                          # CNAME to nas.<domain>
+  "tracker.example"={"a"="0.0.0.0";"sub"="yes";"ttl"="1h"}   # long form
+}
+```
+
+* The type follows from the value: IPv4 address → A, IPv6 address → AAAA, otherwise CNAME. A CNAME stands alone,
+  without further entries of the same name.
+* Names and CNAME targets without a dot get the domain from `global.rsc` (`mosquitto` → `mosquitto.<domain>`); with a
+  dot they stay as they are.
+* Long form: `a`, `aaaa`, `cname` (value or list), `sub="yes"` also applies to all subdomains (`match-subdomain`),
+  `ttl` as a time (default `1d`).
+* RouterOS rejects duplicate entries (`entry already exists`). A name that `leases.rsc` or a device already provides
+  is therefore an error in `$cfmCheck`, as is an entry of the same name in a `post.rsc`. **Moving from `post.rsc`:**
+  delete the entry there in the same release that adds it to `records` – cfm takes over the existing object.
+* If an entry is dropped or a device switches its DNS server off, the next apply removes it there.
 
 ### 4.9 `authorized_keys.<user>` (optional)
 

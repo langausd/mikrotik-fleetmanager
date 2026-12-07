@@ -503,6 +503,7 @@ DNU106	-	befristet
 DNU107	-	dauerhaft (Selbstbedienung)
 DNU108	-	dauerhaft
 DNU109	-	entfernen
+DNU110	-	Anmeldung abgelaufen - bitte neu anmelden.
 EDT000	-	Web-Oberfläche Editor
 EDT001	-	\n(keine Rückmeldung nach 15 min - Log des Managers ansehen)
 EDT002	-	Benutzer
@@ -638,6 +639,12 @@ EDT807	-	Größe und Syntax: ok
 EDT808	-	Warnung: 
 EDT809	-	Fehler: 
 EDT810	-	Hinweis: 
+EDT811	-	Nicht angemeldet: Die Anmeldung ist abgelaufen oder ungültig. Inhalte sind nicht aktuell, Speichern geht erst nach der Anmeldung.
+EDT812	-	Unerwartete Antwort der REST-API ({x}) - nicht als Inhalt übernommen.
+EDT813	-	Anmeldung abgelaufen - bitte neu anmelden. Ungespeicherte Änderungen bleiben erhalten.
+EDT814	-	Abbrechen
+EDT815	-	Leer gelesen, die Datei hat aber {x} B - nicht angezeigt. Neu laden oder neu anmelden.
+EDT816	-	{rel} leer speichern? Die Datei auf dem Manager hat {x} B.
 INS000	-	Seite install.html
 INS001	-	<p>Site-Daten des Managers im Browser bearbeiten, prüfen, Probelauf, Release (DT3.1).</p>\n<ol>\n<li>WebFig des Managers öffnen und anmelden (z.B. <code>http://192.168.10.2/webfig/</code>).</li>\n<li>Lesezeichen „cfm“ anklicken, „cfm-Editor“ wählen, mit einem RouterOS-User der Gruppe full anmelden (REST-API).\nDer Browser merkt sich die Anmeldung bis zum Schließen, auch für cfm-Monitor.</li>\n<li>Site-Datei links wählen, ändern, Strg+S. Dann „Prüfen“, „Diff zum Release“, „Probelauf“,\n„Release (Ring 0)“, „Promote“ (nächster Ring bzw. Ring 1/2) und „Status“; „WLAN-Schild“ druckt ein A4-Schild.\n„Kanäle“ zeigt Kanal und Sendeleistung je AP, „WLAN-Scan“ misst je Band und übernimmt einen Vorschlag in wifi.rsc\n(nur in den Editor – speichern, prüfen und releasen wie sonst).</li>\n</ol>
 INS002	-	<p>Zwei Reiter (DU2.2, DU1.4; früher „cfm-WLAN“): <b>WLAN</b> zeigt die Clients aller APs live und als\nZeitleiste je Client – Roaming nachvollziehen. <b>Suche</b> findet Geräte nach MAC, IP, Name, Port, AP,\nSSID oder Signal (<code>$cfmFind</code>).</p>\n<ol>\n<li>WLAN: WebFig des <b>CAPsMAN</b> öffnen (Gerät mit Rolle <code>capsman</code>, ohne sie der Manager),\nLesezeichen anklicken und anmelden; ein User mit Leserecht genügt, die Ansicht ändert nichts am Gerät.</li>\n<li>Suche: WebFig des <b>Managers</b> öffnen, Lesezeichen anklicken, mit einem User der Gruppe full\nanmelden. Klick auf Gerät, Port, AP, SSID oder VLAN in der Tabelle sucht danach.</li>\n<li>Ist der Manager zugleich CAPsMAN, gehen beide Reiter an derselben Stelle. Der WLAN-Verlauf bleibt\n24 h im Browser; Namen per Klick.</li>\n</ol>

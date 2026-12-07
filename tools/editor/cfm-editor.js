@@ -13,7 +13,7 @@
   document.getElementById('cfmed')?.remove();
   const MAX = 60000;                       // wie $cfmParseWork: /file get liest nur ~60 KB
   const ENDE = '@@cfm-ende@@';
-  const S = { base: '', files: [], cur: null, text: '', busy: false, ign: '', timer: 0 };
+  const S = { base: '', files: [], cur: null, text: '', busy: false, ign: '', timer: 0, aus: false };
   const $ = (sel) => root.querySelector(sel);
   const el = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
@@ -59,6 +59,8 @@
 #cfmed textarea{flex:1;border:0;padding:6px 8px;resize:none;font:inherit;white-space:pre;overflow:auto;outline:none;tab-size:2}
 #cfmed textarea[readonly]{background:#f7f7f5}
 #cfmed .warn{display:none;gap:8px;align-items:center;padding:6px 8px;background:#fff4d6}
+#cfmed .warn.rot{background:#fde2df;color:#b3261e}
+#cfmed .relogin{position:fixed;inset:0;z-index:1;background:#0005;display:flex;align-items:flex-start}
 #cfmed .stat{padding:3px 8px;font-size:12px;color:#556;border-top:1px solid #ccd;background:#fafbfa}
 #cfmed pre{margin:0;height:34%;overflow:auto;padding:6px 8px;background:#1d2321;color:#dfe;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
 #cfmed .login{margin:12vh auto;background:#fff;padding:20px 24px;border-radius:8px;box-shadow:0 2px 12px #0002;display:grid;gap:8px;width:320px}
@@ -95,7 +97,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
   document.body.append(root);
 
   // ---------- REST ----------
-  async function rest(method, path, body) {
+  async function rest(method, path, body, nochmal) {
     // cache: RouterOS schickt zu REST-Antworten Cache-Control max-age=31536000 (7.24.5) - ohne no-store
     // lieferte der Browser z.B. eine alte Dateiliste oder Job-Liste. Zugangsdaten: siehe loginView
     const r = await fetch('/rest' + path, {
@@ -105,11 +107,27 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     const t = await r.text();
     let j = null;
     try { j = t ? JSON.parse(t) : null; } catch (e) { j = t; }
+    // Anmeldung abgelaufen (TODO 116): Mit nicht mehr gültigen Zugangsdaten antwortet RouterOS 401 ohne
+    // WWW-Authenticate (Labor 7.25.2), der Browser fragt dann nicht selbst. Neu anmelden über der Ansicht und den
+    // Aufruf wiederholen - der Inhalt des Editors bleibt dabei stehen
+    if (r.status === 401) {
+      restOk(false);
+      if (!nochmal && await relogin()) return rest(method, path, body, true);
+      throw new Error({%EDT811%});
+    }
     if (!r.ok) throw new Error((j && (j.detail || j.message)) || (r.status + ' ' + t));
+    // REST antwortet immer mit JSON: anderes (etwa eine HTML-Seite) nie als Inhalt nehmen
+    if (typeof j === 'string') throw new Error({%EDT812 x=(r.status + ' ' + t.slice(0, 80))%});
     return j;
   }
   const exec = async (script) => (await rest('POST', '/execute', { script, 'as-string': true })).ret || '';
-  const read = async (id) => (await rest('POST', '/file/get', { '.id': id, 'value-name': 'contents' })).ret || '';
+  // /file/get liefert für eine leere Datei [] (Labor 7.25.2), sonst {ret: Inhalt}; alles andere ist kein Inhalt
+  const read = async (id) => {
+    const j = await rest('POST', '/file/get', { '.id': id, 'value-name': 'contents' });
+    if (Array.isArray(j) && !j.length) return '';
+    if (!j || typeof j.ret !== 'string') throw new Error({%EDT812 x=(String(JSON.stringify(j)).slice(0, 80))%});
+    return j.ret;
+  };
   const fileByName = async (name) => (await rest('GET', '/file?name=' + encodeURIComponent(name)))[0];
 
   // Manager-Befehl im Hintergrund, Ausgabe laufend in die Ausgabe-Ansicht
@@ -169,6 +187,40 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       if (v) sessionStorage.setItem('cfmRestOk', '1'); else sessionStorage.removeItem('cfmRestOk');
     } catch (e) { return false; }
   };
+  // Neu anmelden, ohne die Hauptansicht zu verlassen (TODO 116); eine Anmeldung für alle gleichzeitigen Aufrufe
+  // (Prüfung alle 15 s, Klick). Abbrechen: Hinweis oben, die Prüfung ruht bis zur nächsten Aktion
+  let reP = null;
+  function relogin() {
+    if (!$('main')) return Promise.resolve(false);   // vor der Hauptansicht meldet loginView selbst
+    if (reP) return reP;
+    reP = new Promise((res) => {
+      let user = '';
+      try { user = sessionStorage.getItem('cfmRestUser') || ''; } catch (e) { /* ohne Vorschlag */ }
+      const u = el('input', { name: 'username', placeholder: {%EDT002%}, autocomplete: 'username' });
+      u.value = user;
+      const p = el('input', { name: 'password', type: 'password', placeholder: {%EDT003%}, autocomplete: 'current-password' });
+      const msg = el('div', { class: 'fehler' }, {%EDT813%});
+      const fertig = (ok) => {
+        box.remove(); reP = null; S.aus = !ok;
+        if (ok) warnOff(); else fehler({%EDT811%}, el('button', { onclick: () => relogin() }, {%EDT007%}));
+        res(ok);
+      };
+      const go = async (e) => {
+        e.preventDefault();
+        const st = await xhrLogin(u.value, p.value);
+        if (st !== 200) { msg.textContent = {%EDT004 x=(st || {%EDT200%})%}; p.select(); return; }
+        restOk(true);
+        try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* ohne Vorschlag */ }
+        fertig(true);
+      };
+      const box = el('div', { class: 'relogin' }, el('form', { class: 'login', onsubmit: go }, el('b', {}, 'cfm-Editor'),
+        msg, u, p, el('button', { class: 'prim', type: 'submit' }, {%EDT007%}),
+        el('button', { type: 'button', onclick: () => fertig(false) }, {%EDT814%})));
+      root.append(box);
+      (user ? p : u).focus();
+    });
+    return reP;
+  }
   async function loginView(hinweis) {
     root.querySelectorAll('header,main,.login').forEach((n) => n.remove());
     if (!hinweis && restOk()) {
@@ -185,6 +237,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       const st = await xhrLogin(u.value, p.value);
       if (st !== 200) { msg.textContent = {%EDT004 x=(st || {%EDT200%})%}; p.select(); return; }
       restOk(true);
+      try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* ohne Vorschlag */ }
       try { const id = await rest('GET', '/system/identity'); S.ident = id.name; } catch (e2) { msg.textContent = {%EDT005 message=e2.message%}; return; }
       await mainView(S.ident).catch((e3) => { $('pre').textContent = 'FEHLER: ' + e3.message; });
     };
@@ -284,21 +337,31 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     if (dirty() && !confirm({%EDT041 rel=S.cur.rel%})) return;
     try {
       const txt = await read(f['.id']);
+      // leer gelesen, die Datei hat aber Inhalt: nicht anzeigen (sonst überschriebe Speichern sie, TODO 116)
+      if (!txt) { const n = await fileByName(f.name); if (n && +n.size > 0) throw new Error({%EDT815 x=(n.size)%}); }
       S.cur = f; S.text = txt;
       const ta = $('textarea');
       ta.value = txt; ta.readOnly = f.ro; ta.scrollTop = 0;
       $('#cfmed-name').textContent = f.name;
       root.querySelectorAll('nav div').forEach((d) => d.classList.toggle('akt', d.textContent === f.rel));
       lines(); status(); warnOff();
-    } catch (e) { $('pre').textContent = {%EDT800 message=e.message%}; }
+    } catch (e) { fehler({%EDT800 message=e.message%}); }
   }
   // Datei auf dem Manager geändert, während sie hier offen ist (TODO 102, DT3.1.3) - z.B. trägt cfm-lease (DN1.3) eine
   // Lease von außen in leases.rsc ein. Alle 15 s nachsehen; Hinweis mit Unterschieden und Neu laden. Speichern fragt
   // in dem Fall ohnehin nach (save).
-  const warnOff=()=>{const w=$('#cfmed-warn');if(w){w.style.display='';w.textContent='';}};
+  const warnOff=()=>{const w=$('#cfmed-warn');if(w){w.style.display='';w.textContent='';w.classList.remove('rot');}};
+  // Fehler sichtbar über dem Editor, nicht nur in der Ausgabe unten (TODO 116)
+  function fehler(t, ...kids) {
+    $('pre').textContent = t;
+    const w = $('#cfmed-warn');
+    if (!w) return;
+    w.textContent = ''; w.classList.add('rot'); w.append(el('b', {}, t), ...kids, el('button', { onclick: warnOff }, {%EDT803%}));
+    w.style.display = 'flex';
+  }
   async function watch(){
     const c=S.cur,w=$('#cfmed-warn');
-    if(!c||c.ro||S.busy||root.style.display==='none'||!w||w.style.display)return;
+    if(!c||c.ro||S.busy||S.aus||root.style.display==='none'||!w||w.style.display)return;
     const f=await fileByName(c.name).catch(()=>null),t=f&&f['last-modified'];
     if(!t||S.cur!==c||t===c['last-modified']||t===S.ign)return;
     w.append(el('b',{},{%EDT042 rel=c.rel%}),'('+t+(c.rel==='leases.rsc'?{%EDT801%}:'')+(dirty()?{%EDT043%}:'')+')',
@@ -331,6 +394,8 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     try {
       const now = await fileByName(S.cur.name);
       if (!now) throw new Error({%EDT049%});
+      // leeren Inhalt über eine Datei mit Inhalt nur nach Rückfrage (TODO 116)
+      if (!txt.trim() && +now.size > 0 && !confirm({%EDT816 rel=S.cur.rel x=(now.size)%})) return;
       if (now['last-modified'] !== S.cur['last-modified'] &&
         !confirm({%EDT050 rel=S.cur.rel x=(now['last-modified'])%})) return;
       await rest('PATCH', '/file/' + now['.id'], { contents: txt });

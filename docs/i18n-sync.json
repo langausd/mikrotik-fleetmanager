@@ -86,7 +86,7 @@
     "12": {"de": "6fd42ea20dd6abc0", "en": "226986817c56b8d0"},
     "13": {"de": "bc6be604dbd1c8ae", "en": "5aa97e37f3bc8199"},
     "14": {"de": "61344d05b7be163d", "en": "4ee3cab7ec755638"},
-    "15": {"de": "e0f72948b5698cb7", "en": "ebb11402905f5037"},
+    "15": {"de": "47266caa1120dfa2", "en": "b9fe5b5b5e0c061e"},
     "2.8": {"de": "8635c5a55bd9126f", "en": "1bf7d2a09b4af7ff"},
     "6.11": {"de": "d60d7fbb055a475a", "en": "41b82072cb8adff6"}
    }
@@ -157,7 +157,7 @@
    "files": {"de": "docs/de/ROUTEROS-QUIRKS.md", "en": "docs/en/ROUTEROS-QUIRKS.md"},
    "sections": {
     "/1": {"de": "3e599b7afa3d4e40", "en": "7fcc1d1ac78096a4"},
-    "/1/1": {"de": "2f31c4c9ca34fd5c", "en": "340d75023933f920"},
+    "/1/1": {"de": "3457cea1e8866002", "en": "0523c4ef612d5292"},
     "/1/2": {"de": "4a2cef0c768a660b", "en": "289ce0a16a6251c2"}
    }
   },

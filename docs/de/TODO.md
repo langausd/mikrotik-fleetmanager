@@ -33,7 +33,8 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-12-07 (Nutzer, für 0.9.1): 117 – eigene DNS-Einträge (A, AAAA, CNAME) zentral in `dns.rsc`**, *umgesetzt
   2026-12-07 (DN3.3), Labor und Hardware offen*.
 * **Neu 2026-12-06 (Nutzer, für 0.9.1): 116 – cfm-Editor zeigt nach abgelaufener Anmeldung leere Dateien ohne
-  Hinweis** (am ersten Standort als 110 notiert, Nummer schon vergeben; bekannter Fehler 0.9.0).
+  Hinweis** (am ersten Standort als 110 notiert, Nummer schon vergeben; bekannter Fehler 0.9.0), *umgesetzt
+  2026-12-07 (Branch `dev-0.9.1`, Browser-Test `cfm-editor-browser-test.py`), Hardware offen*.
 * **Neu 2026-12-07 (Hardware, Prüfliste 0.9.0): 115 – sechs Fehler aus der Prüfung**, *behoben in der Nachtschicht
   (Branch `dev-0.9.1`, siehe [DONE.md](DONE.md#erledigte-punkte))*: Lease an andere MAC, Zielport beim Onboarding,
   Umlaute im Log, Ablage auf `flash/` als Disk, SNMP SHA256 vor 7.25, Uhr in der Probe. Hardware offen.
@@ -729,6 +730,18 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     * Was liefert RouterOS-REST in diesem Fall genau (401, leere Antwort, Weiterleitung auf die Anmeldeseite)?
     * Kann Strg+S in diesem Zustand eine Datei mit leerem Inhalt überschreiben? Falls ja, Speichern sperren.
     * Gleiches Verhalten in cfm-Monitor und cfm-DNS prüfen.
+
+    *Umgesetzt 2026-12-07 (Branch `dev-0.9.1`):* Laborbefund 7.25.2: Mit falschen oder nicht mehr gültigen Daten
+    antwortet REST `401` ohne `WWW-Authenticate`, der Browser fragt nicht selbst; der Editor schrieb den Fehler nur
+    in die Ausgabe unten. Ungültig werden die gemerkten Daten durch ein neues Passwort, einen gesperrten User oder
+    einen Tippfehler in der Anmeldung eines anderen cfm-Lesezeichens (die XHR-Anmeldung ersetzt sie,
+    [ROUTEROS-QUIRKS](ROUTEROS-QUIRKS.md)). Jetzt: Anmeldung über der Ansicht, danach läuft der Aufruf weiter, der
+    Inhalt des Editors bleibt; Abbrechen zeigt rot „Nicht angemeldet“ mit Knopf. Fehler beim Öffnen stehen rot über
+    dem Editor. Strg+S konnte nichts Leeres schreiben (der Fehler kam vor dem Speichern) – aber `/file/get` liefert
+    für eine leere Datei `[]`, und der Editor nahm jede Antwort ohne `ret` als leeren Inhalt: Jetzt gilt nur `[]`
+    oder `{ret}`, leer gelesen bei einer Datei mit Inhalt ist ein Fehler, HTML statt JSON auch, und leeren Inhalt
+    über eine Datei mit Inhalt speichert er nur nach Rückfrage. cfm-Monitor ging schon zur Anmeldung zurück, cfm-DNS
+    jetzt auch (`DNU110`). Offen: einmal am Standort ansehen.
 117. **Eigene DNS-Einträge zentral** (Nutzer 2026-12-07, für 0.9.1, DN3.3): Anlass waren die `/ip/dns/static`-Einträge
     je Router in einer `post.rsc` (erster Standort, drei Router; v135 mit einem neuen Namen dreimal von Hand). Soll:
     eine Liste in `dns.rsc` für alle möglichen DNS-Server, A, AAAA und CNAME. *Umgesetzt 2026-12-07:* `records`,

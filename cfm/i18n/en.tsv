@@ -503,6 +503,7 @@ DNU106	-	temporary
 DNU107	-	permanent (self-service)
 DNU108	-	permanent
 DNU109	-	remove
+DNU110	-	Login expired - please log in again.
 EDT000	-	Web UI editor
 EDT001	-	\n(no response after 15 min - check the manager's log)
 EDT002	-	User
@@ -638,6 +639,12 @@ EDT807	-	Size and syntax: ok
 EDT808	-	Warning: 
 EDT809	-	Error: 
 EDT810	-	Note: 
+EDT811	-	Not logged in: the login has expired or is invalid. Contents are not current; saving works only after logging in.
+EDT812	-	Unexpected answer from the REST API ({x}) - not taken as content.
+EDT813	-	Login expired - please log in again. Unsaved changes are kept.
+EDT814	-	Cancel
+EDT815	-	Read as empty, but the file has {x} B - not shown. Reload or log in again.
+EDT816	-	Save {rel} as empty? The file on the manager has {x} B.
 INS000	-	Page install.html
 INS001	-	<p>Edit the manager's site data in the browser, check, dry run, release (DT3.1).</p>\n<ol>\n<li>Open the manager's WebFig and log in (e.g. <code>http://192.168.10.2/webfig/</code>).</li>\n<li>Click the bookmark “cfm”, choose “cfm-Editor”, log in with a RouterOS user of group full (REST API).\nThe browser remembers the login until it is closed, also for cfm-Monitor.</li>\n<li>Choose a site file on the left, edit, Ctrl+S. Then “Check”, “Diff to release”, “Dry run”,\n“Release (ring 0)”, “Promote” (next ring or ring 1/2) and “Status”; “Wi-Fi sign” prints an A4 sign.\n“Channels” shows channel and transmit power per AP, “Wi-Fi scan” measures per band and takes a proposal into wifi.rsc\n(only into the editor – save, check and release as usual).</li>\n</ol>
 INS002	-	<p>Two tabs (DU2.2, DU1.4; formerly “cfm-WLAN”): <b>Wi-Fi</b> shows the clients of all APs live and as a\ntimeline per client – follow roaming. <b>Search</b> finds devices by MAC, IP, name, port, AP,\nSSID or signal (<code>$cfmFind</code>).</p>\n<ol>\n<li>Wi-Fi: open the WebFig of the <b>CAPsMAN</b> (device with role <code>capsman</code>, without one the manager),\nclick the bookmark and log in; a user with read rights is enough, the view changes nothing on the device.</li>\n<li>Search: open the WebFig of the <b>manager</b>, click the bookmark, log in with a user of group full.\nA click on device, port, AP, SSID or VLAN in the table searches for it.</li>\n<li>If the manager is also the CAPsMAN, both tabs work in the same place. The Wi-Fi history stays\n24 h in the browser; names by click.</li>\n</ol>

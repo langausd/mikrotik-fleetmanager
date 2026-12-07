@@ -754,7 +754,10 @@ expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:
 expect 1 '[:len [/interface/wifi/security/multi-passphrase/find where comment="cfm:mpp:iot" and group="cfm-iot"]] = 1 and [:len [:tostr [/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot"] vlan-id]]] = 0' "cm1: PPSK-Gruppe enthält die normale Passphrase (Eintrag ohne vlan-id)"
 mgr '$cfmSecret key=psk.iot value="lab-iot-psk-1"; :global cfmSecretPush; $cfmSecretPush host=cm1' >/dev/null
 expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot"] passphrase] = "lab-iot-psk-1" and [/interface/wifi/security/get [find name="cfm-iot"] passphrase] = "lab-iot-psk-1"' "Secret-Push setzt die normale Passphrase in Profil und Gruppeneintrag"
-# Rolle gleicht einen abweichenden Eintrag an das Profil an; ein zweiter Lauf ändert nichts mehr
+# Rolle gleicht einen abweichenden Eintrag an das Profil an; ein zweiter Lauf ändert nichts mehr.
+# Erst den Folge-Apply des Secret-Push abwarten: sein verspäteter Report ließ applied sonst vor dem erzwungenen Lauf
+# zurückkehren, der Eintrag stand noch auf dem falschen Wert (Labor 2026-12-07, 1 von 16 Läufen)
+for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 1 '/interface/wifi/security/multi-passphrase/set [find comment="cfm:mpp:iot"] passphrase="falsch-12345"' >/dev/null
 applied cm1 && ok "cm1 erneut angewendet (Eintrag abweichend)" || bad "cm1: $(stat cm1 res)"
 expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot"] passphrase] = "lab-iot-psk-1" and [:len [/log/find where message~"^cfm-WIF013 .*iot"]] >= 1' "cm1: Rolle gleicht den Gruppeneintrag an das Profil an"

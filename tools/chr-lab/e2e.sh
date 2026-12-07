@@ -1846,4 +1846,21 @@ r 1 '/system script run cfm-agent' >/dev/null
 for _ in $(seq 1 20); do [ -z "$(stat cm1 bpdu)" ] && break; sleep 3; done
 [ -z "$(stat cm1 bpdu)" ] && r 1 ':put [/ping 192.168.10.21 count=2]' | tail -1 | grep -q '[12]' && ok "cm1/ether2 wieder frei: kein bpdu im Status, sw1 erreichbar" || bad "cm1/ether2 nach dem Zurückstellen: bpdu='$(stat cm1 bpdu)'"
 
+
+step "19. Eigene DNS-Einträge (dns.rsc records, DN3.3): Router immer, Switch nur mit eigenem DNS-Server"
+mgr ':global e2eD19 [/file/get [/file/find name="cfm/work/dns.rsc"] contents]; /file/set [/file/find name="cfm/work/dns.rsc"] contents=($e2eD19 . ":set (\$cfmDns->\"records\") {\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}\n")' >/dev/null
+rv=$(mgr '$cfmRelease msg=" dnsrec" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && ok "cm1 und sw1 haben v$rv (records) angewendet" || bad "Apply v$rv: cm1 $(stat cm1 res), sw1 $(stat sw1 res)"
+expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:" and name="nas.example"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "cm1 (Router): A, AAAA, CNAME"
+expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "sw1 (Switch ohne DNS-Server): keine Einträge"
+r 2 '/ip/dns/set allow-remote-requests=yes' >/dev/null
+applied sw1 && ok "sw1 erneut angewendet (DNS-Server an)" || bad "sw1: $(stat sw1 res)"
+expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 3 and [:tostr [:resolve "alias.example"]] = "192.168.10.5"' "sw1 (DNS-Server an): Einträge da, CNAME löst auf"
+r 2 '/ip/dns/set allow-remote-requests=no' >/dev/null
+applied sw1 && ok "sw1 erneut angewendet (DNS-Server aus)" || bad "sw1: $(stat sw1 res)"
+expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "sw1 (DNS-Server aus): Einträge abgeräumt"
+mgr ':global e2eD19; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2eD19' >/dev/null
+rv=$(mgr '$cfmRelease msg=" dnsrec zurück" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "cm1: records entfernt -> Einträge abgeräumt" || bad "cm1 Apply v$rv (zurück)"
+
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

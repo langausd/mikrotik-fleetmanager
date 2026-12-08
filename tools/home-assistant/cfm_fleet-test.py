@@ -98,7 +98,7 @@ class FleetTest(unittest.TestCase):
         FakeApi.files = {"10.0.0.2": None}
         rc, out, err = self.run_()
         self.assertEqual(rc, 1)
-        self.assertIn("10.0.0.2: kein Skript cfm-fleet", err)
+        self.assertIn(cf.T("THA023", h="10.0.0.2"), err)  # in der Sprache des Laufs (CI: englische Locale)
         self.assertIn("10.0.0.3: keine Verbindung", err)
 
 

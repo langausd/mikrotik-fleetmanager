@@ -76,7 +76,8 @@ def build_lang(tree, lang, version, stage):
     for d in ("cfm", "bootstrap"):
         i18n.build_dir(str(top / d), lang, table_dir=str(tree / "cfm/i18n"))
     # install.html with the bookmarklets of the language (tools/editor/build.py of this tree)
-    r = subprocess.run([sys.executable, str(top / "tools/editor/build.py"), "--lang", lang, "--html",
+    # -B: no __pycache__ in the archive tree (build.py imports tools/i18n.py)
+    r = subprocess.run([sys.executable, "-B", str(top / "tools/editor/build.py"), "--lang", lang, "--html",
                         str(top / "tools/editor/install.html")], capture_output=True, text=True)
     if r.returncode:
         fail(f"[{lang}] build.py: {r.stdout}{r.stderr}")
@@ -104,6 +105,8 @@ def check_tree(top, lang):
             errs.append(f"{p.relative_to(top)}: {p.stat().st_size} bytes (RouterOS reads about {READ_LIMIT})")
     if any(top.glob("site-*")):
         errs.append("site-* in the archive")
+    for p in top.rglob("__pycache__"):
+        errs.append(f"{p.relative_to(top)} in the archive")
     if errs:
         fail(f"[{lang}] " + "; ".join(errs))
 

@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 119). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 120). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -566,7 +566,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
 104. **`$cfmWifiScan`: CAC eines DFS-Radios abwarten** (Hardware 2026-12-01, erster Standort, vier Radios; *umgesetzt in der
     Nachtschicht 1./2.12. (DW3.9.3, Labor; Hardware offen, TEST-STATUS):* Reihenfolge ohne DFS zuerst, CAC abwarten
     (90 s, Wetterradar 11 min), Messpunkt ohne Netze mit den Netzen der Nachbarn, Pool mit 5260–5320 in Vorlage und
-    beiden Overlays, Vorschlag 5/6 GHz in `lib/mgr-scan5.rsc`. Offen nur: Hardware-Lauf. Ursprünglicher Befund:) Der Scan
+    beiden Overlays, Vorschlag 5/6 GHz in `lib/mgr-scan5.rsc`. *Hardware bestanden 2026-12-08* (erster Standort, 0.9.0,
+    Pool mit 5260–5320): ap2 ohne DFS zuerst, CAC an ap1/ap3 je 70 s abgewartet, das CAPsMAN-Radio (DFS) meldete 12
+    Netze, „wide“ = laufender Plan. Ursprünglicher Befund:) Der Scan
     fragt die APs direkt nacheinander ab. Ein Radio auf einem DFS-Kanal startet nach seinem Scan neu und schweigt
     mindestens 60 s (CAC, 10 min auf Wetterradar) – die danach scannenden APs sehen es nicht: nach dem ersten AP
     (5660) fehlte er in allen späteren Messungen, der CAPsMAN sah einen AP auf 5500 nicht. Nach dem Scan eines AP auf
@@ -701,3 +703,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     und ~400 `expect`, dazu vrrp, mlag, onboard, wizard); die geprüften Meldungen folgen schon der Sprache. Soll: Texte
     in die Tabellen (eigener Bereich), Ausgabe nach `CFM_LANG`; danach voller Laborlauf deutsch und englisch. Alle
     übrigen Werkzeuge sind seit 0.9.1 zweisprachig.
+120. **`$cfmWifiScan` ohne `band=`: Hinweis auf den Standard** (Hardware 2026-12-08, erster Standort): Ein Tippfehler
+    (`and=5`) startete still einen 2,4-GHz-Scan – RouterOS reicht unbekannte Parameter als lokale Variablen durch,
+    eine allgemeine Prüfung ist nicht billig. Soll: Ohne `band=` eine Zeile „Band 2,4 GHz (Standard); 5/6 GHz:
+    `band=5|6`“ vor dem Scan. Klein, nach Gelegenheit; Verhalten sonst richtig (Nutzer).

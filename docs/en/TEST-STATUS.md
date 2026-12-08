@@ -73,6 +73,21 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   switch a free wired port from `access` to `hybrid` via a release; expected `cfm-SYS018` in the log
   and tagged traffic without manual intervention (`/interface/bridge/host` per VID). On the uplink only the warning
   `cfm-SYS019`. Then on a CRS.
+* **Master excursion** (DR1.5.1, TODO 110, 2026-12-08, lab `e2e-vrrp.sh` 6): the first release with 0.9.1 restarts
+  the VRRP interfaces once. Expected: afterwards DHCP and WireGuard only on the master, off on the backups; in the log
+  of a backup at most a short switch without services left running.
+* **Output from the 0.9.0 checklist** (TODO 111, DR2.5.2, 2026-12-08, lab `e2e.sh`, `e2e-vrrp.sh`):
+  * `$cfmStatus` shows `-` under "Actual" for devices that are not yet adopted.
+  * `$cfmPlan` on a router with a warning from the dry run: one prefix "Warning: ", umlauts, no duplicate of
+    `$cfmCheck`.
+  * `$cfmChannels` shows a radio without a channel as "off".
+  * The device with multicast to `ff02::1` no longer shows up in the log (`cfm-drop6`).
+* **cfm editor after an expired login** (TODO 116, 2026-12-07, browser test): change the user's password on the
+  manager, then open a file in the open editor. Expected: login above the view, after cancelling a red "Not logged
+  in"; the same in cfm-DNS.
+* **Own DNS records** (DN3.3, TODO 117, 2026-12-07, lab `e2e-vrrp.sh` 14, `e2e.sh` 14s): move the entries at the first
+  site from the `post.rsc` files to `records`, in the same release. Expected: `$cfmCheck` without a duplicate report,
+  apply without errors, the names resolve on all routers.
 * **IPv6 basics** (DR5.1, 2026-12-03, lab `e2e.sh` 14r): on the router of a site with DHCPv6-PD from the Fritz!Box
   (prefix arrives, one /64 per VLAN, default route via the DHCPv6 client), ULA and a VLAN with `"ipv6"="yes"`: clients
   (Windows, Android, iOS, Linux) get an address via SLAAC and the ULA of the router as DNS server, reach the internet

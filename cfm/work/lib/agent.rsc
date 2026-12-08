@@ -75,19 +75,29 @@
   :local order ({})
   :if ([:len $prefer] > 0 and [:typeof ($own->$prefer)] = "nothing") do={ :set ($order->0) $prefer }
   :foreach m in=($cfmConf->"mgrs") do={ :if ($m != $prefer and [:typeof ($own->$m)] = "nothing") do={ :set ($order->[:len $order]) $m } }
-  :foreach m in=$order do={
-    :local ok false
-    :local url ("sftp://" . $m . "/" . ($cfmConf->"path") . "/" . $r)
-    :if ($abs = "yes") do={ :set url ("sftp://" . $m . "/" . $r) }
-    :onerror e in={
-      :if ($up = "yes") do={
-        /tool/fetch url=$url user=($cfmConf->"user") src-path=$l upload=yes as-value
-      } else={
-        /tool/fetch url=$url user=($cfmConf->"user") dst-path=$l as-value
-      }
-      :set ok true
-    } do={}
-    :if ($ok) do={ :return $m }
+  # Zweiter Durchgang nur nach einem Timeout: SFTP zur eigenen Adresse (Agent auf dem Manager) bricht vereinzelt mit
+  # "connection timeout" ab (CHR 7.25.2, ~2 %, unter Last öfter) - der Probelauf scheiterte daran mit APL015. Fehlende
+  # Dateien ("no such file", optionale Dateien) holt er nicht noch einmal.
+  :local pass 0
+  :local tmo true
+  :while ($tmo and $pass < 2) do={
+    :set tmo false
+    :if ($pass > 0) do={ :delay 2s }
+    :set pass ($pass + 1)
+    :foreach m in=$order do={
+      :local ok false
+      :local url ("sftp://" . $m . "/" . ($cfmConf->"path") . "/" . $r)
+      :if ($abs = "yes") do={ :set url ("sftp://" . $m . "/" . $r) }
+      :onerror e in={
+        :if ($up = "yes") do={
+          /tool/fetch url=$url user=($cfmConf->"user") src-path=$l upload=yes as-value
+        } else={
+          /tool/fetch url=$url user=($cfmConf->"user") dst-path=$l as-value
+        }
+        :set ok true
+      } do={ :if ($e ~ "timeout") do={ :set tmo true } }
+      :if ($ok) do={ :return $m }
+    }
   }
   :return ""
 }

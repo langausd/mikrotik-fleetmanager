@@ -387,7 +387,8 @@
     :set dfo (", dfs " . $dfo)
   }
   :put ({%SCN010 ns=$ns mw=$mw freq=[:tostr ($chs->"freq")] dfo=$dfo%})
-  :if ([:len $pwl] > 0) do={ :put ({%SCN011 pwl=$pwl%}) }
+  # mehrzeilig: $cfmPutLines, sonst stehen die Zeilen im SSH-Terminal treppenförmig versetzt
+  :if ([:len $pwl] > 0) do={ :global cfmPutLines; $cfmPutLines ({%SCN011 pwl=$pwl%}) }
   # aktueller Stand: vom CAPsMAN vor dem Scan (pre=, TODO 95) bzw. live (data=yes), sonst monitor-Werte der Messung
   :local live $pre
   :if ([:typeof $live] != "array" or [:len $live] = 0) do={ :set live [$cfmChLive inv=$inv] }

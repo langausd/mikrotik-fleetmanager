@@ -1,6 +1,6 @@
 # Erledigt
 
-Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 105).
+Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 119).
 Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
@@ -10,6 +10,12 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-07/08 (Branch `dev-0.9.1`, ab 8.12. `main`):** eigene DNS-Einträge zentral (117, DN3.3), Anmeldung
+  im cfm-Editor (116), `on-backup` nach einem Master-Ausflug noch einmal (110, DR1.5.1); Befunde 118 geklärt. Am 8.12.
+  Release `0.9.0` als GitHub-Pre-Release (106, Prüfliste am ersten Standort 6.–8.12.), `dev-0.9.1` in `main`
+  zurückgeführt; 111 (Ausgaben aus der Prüfliste, DR2.5.2) und die einfachen Teile von 112 (NetBox-Abgleich);
+  [RELEASE.md](RELEASE.md) ist jetzt die Checkliste für jedes Release. Hardware für 109–111, 116, 117 am Wochenende
+  12./13.12.
 * **Nachtschicht 6./7.12.2026 (Branch `dev-0.9.1`, unbeaufsichtigt, Labor):** Befunde der Hardware-Prüfung 0.9.0
   behoben (115): Lease an andere MAC, Zielport beim Onboarding, Umlaute im Log, Ablage auf `flash/` als Disk, SNMP
   SHA256 vor 7.25, Uhr in der Probe. Anlass am Standort: Onboarding eines hEX S (7.23.1) in einer Neustart-Schleife
@@ -1007,10 +1013,91 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     *Anlass (Nutzer, 2026-12-01):* Großgeschriebene Spaltenköpfe lesen sich schlecht; dieselben Ausgaben landen auch im
     Editor und in Skripten, die kein Terminal erkennen.
 
+106. ~~**Erstes Release des Frameworks**~~ – *erledigt 2026-12-08:* `0.9.0` als GitHub-Pre-Release (Tag `v0.9.0`,
+    Archive je Sprache, DT1.3 mit der Prüfliste am ersten Standort 6.–8.12.); [RELEASE.md](RELEASE.md) ist seitdem die
+    Checkliste für jedes Release.
+    (Nutzer, 2026-12-01; *geplant fürs Wochenende 5./6.12.2026*): Vorschlag der
+    Nachtschicht vom 1./2.12. in [RELEASE.md](RELEASE.md) (Versionsschema, Checkliste, offene Fragen: Lizenz – das Repo
+    ist öffentlich und hat keine, Vorschlag MPL-2.0 –, Sprache) als Grundlage – Versionsschema und Tag, Release-Notes aus DONE/DECISIONS,
+    Voraussetzungen (RouterOS-Version, Labor grün, Hardware-Stand aus TEST-STATUS), Prüfung auf Standortdaten
+    (`site-*` nur lokal), was ein Release enthält (Repo-Stand, `git archive`, Upload per `upload-seed.sh`) und was
+    bewusst offen bleibt (TODO-Übersicht). *Vorbereitet 2./3.12. (DG1.5): `$cfmVersion` mit Git-Stand in `$cfmStatus`,
+    `tools/release-check.py`, Entwurf [release-notes/0.9.0_de.md](../release-notes/0.9.0_de.md). Entschieden 3.12.
+    (DG1.6): SemVer, erstes Release `0.9.0` als Pre-Release, Lizenz MPL-2.0 (`LICENSE`, `CONTRIBUTING.md`);
+    Sprache (DG1.7): `0.9.0` überwiegend deutsch, zweisprachig bis `1.0.0` (108). Entschieden 4.12. (DG1.8): für
+    Dritte gepflegt, Namen bleiben (Projekt `mikrotik-fleetmanager`, darin `cfm`). Offen: Tag.*
 107. ~~**Lesezeichen des cfm-Editors an der Grenze**~~ – *erledigt 2026-12-03 (DT3.1.4):* `install.html` bietet
     den Editor nur noch über das Lade-Lesezeichen „cfm“ an; `build.py` prüft für ihn nur die Fassung fürs Gerät.
     cfm-Monitor und cfm-DNS behalten ihr vollständiges Lesezeichen.
 
+109. ~~**Bridge-Port nach Profilwechsel neu in den Switch-Chip laden**~~ – *erledigt 2026-12-06 (DP1.5, Labor), Hardware
+    offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).*
+    (Hardware 2026-12-05, hAP be³ Media, QCA-8386,
+    7.25.2; [ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md#auf-hardware-verifizierte-routeros-eigenheiten)): Nach `access:177` →
+    `hybrid:177` per cfm-Editor verwarf der Chip an einem Kabel-Port getaggte Frames, obwohl Bridge-Port und VLAN-Tabelle
+    stimmten; erst ein Aus/Ein des Bridge-Ports half. Vorschlag: Hat der Apply (Rolle `base`) an einem Bridge-Port mit
+    `hw=yes` `pvid` oder `frame-types` geändert, den Port nach der VLAN-Tabelle kurz `disable`/`enable` – nur bei
+    echter Änderung, nie bei jedem Apply. Zu klären:
+    * Nur Profilwechsel oder auch neue VLANs auf bestehenden Trunks? Nur QCA-8386 bzw. be³ Media (nach
+      `/interface/ethernet/switch` `type` einschränken) oder alle Switch-Chips?
+    * Uplink bzw. Port der Management-Verbindung: Aus/Ein unterbricht den Weg zum Manager und löst RSTP aus – als
+      Hintergrund-Job (`:execute`) zuletzt, oder dort nur warnen?
+    * Dock-Umschaltung (`lib/base.portsw.rsc`): trennt bisher nur den Link (`/interface disable`, 3 s) – reicht das,
+      oder auch dort den Bridge-Port? (Nutzer: läuft meist ohne angesteckten Laptop, bisher unauffällig.)
+    * *Entschieden 6.12. (Nutzer):* nur bei Änderung von `pvid`/`frame-types` (nicht bei neuen VLANs auf Trunks),
+      an allen Bridge-Ports mit `hw=yes` (unabhängig vom Chip), am Port der Management-Verbindung nicht schalten,
+      nur warnen. Dock-Umschaltung bleibt.
+    * *Umgesetzt 6.12. (Nachtschicht, Branch dev-0.9.1, DP1.5):* `roles/base.rsc` schaltet nach der VLAN-Tabelle,
+      Meldungen `SYS018`–`SYS021`, nur cfm-geführte Ports (zur Bestätigung); Labor `e2e-mlag.sh` 12 (Client-Port
+      schaltet), `e2e.sh` 14 (Gateway- und Manager-Weg nur Warnung). Offen:
+      Hardware.
+    * Nachstellen an einem be³ Media mit freiem Kabel-Port: access → hybrid per Release,
+      getaggt testen (Bridge-Host-Tabelle je VID), dann Link-Flap gegen Bridge-Port-Aus/Ein; 7.25.1 gegen 7.25.2;
+      ggf. an MikroTik melden. Im CHR-Labor (kein Switch-Chip) nur der Code-Pfad prüfbar.
+110. ~~**Kurzer Master-Ausflug lässt DHCP und WireGuard auf dem Backup an**~~ – *erledigt 2026-12-08 (DR1.5.1, Labor),
+    Hardware offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).*
+    (Labor 2026-12-06, `e2e-vrrp.sh` deutsch
+    in Lauf d der Nachtschicht 0.9.1, CHR 7.25.2, zwei Labore parallel; Belege `~/messung/2026-12-06/lab-d/`):
+    Schritt 6 schaltet den Uplink von r1 ab. cm1 (Priorität 180) wird um 08:12:03 in allen VLANs Master und in derselben
+    Sekunde wieder Backup (r2, 190) – der Ausflug, den DR1.5 abfängt (`on-master` wartet 5 s und prüft `running`). In
+    VLAN 10, 30, 40 wirkte das, in VLAN 20 (WAN-VLAN, dazu `wg-admin` und `wg-site-*`) nicht: um 08:12:08 gingen
+    `wg-admin` und `wg-site-site2` hoch, `dhcp20` ist an, obwohl cm1 Backup ist (`running=false`) – also war `running`
+    um 08:12:08 noch bzw. wieder wahr, ein zweiter Wechsel steht nicht im Log. Um 08:12:06 meldet cm1 „bridge RX looped
+    packet“ mit der VRRP-MAC von VLAN 20 (00:00:5e:00:01:14) an ether3. Folge: zwei DHCP-Server im LAN, zwei Tunnel
+    (Prüfungen „DHCP nur auf r2/r1“, „Tunnel nach dem Umschalten“, „Standort-Zustand“ rot), bis zum nächsten Wechsel.
+    Nicht in den VRRP-Läufen von 0.9.0 (2×) und in VRRP englisch dieser Nacht (2×; im ersten ein anderer, einmaliger
+    Fehlschlag in Schritt 10: „r2 idempotent: add=8;rem=3“, VMs danach neu aufgesetzt, nicht untersucht). Auch der
+    LAN-Client bekam seine Lease von cm1 (DHCP-Server .253). Vorschlag zur Entscheidung: `on-master` prüft
+    nach der Wartezeit zusätzlich, ob kein anderer Master zu hören ist, oder `on-backup` läuft nach 5 s noch einmal
+    (Abschalten ist ungefährlich); dazu prüfen, wann RouterOS `running` am VRRP-Interface zurücksetzt.
+    *Entschieden 2026-12-07 (Nutzer), umgesetzt in der Nachtschicht 7./8.12. ([DR1.5.1](DECISIONS.md#dr1.5.1)):*
+    `on-backup` läuft nach 7 s noch einmal, wenn das Interface dann nicht Master ist. Labor: `e2e-vrrp.sh` 210/210
+    (7.12. abends, CHR 7.25.2). Offen: Hardware (erstes Release startet die VRRP-Interfaces einmal neu).
+111. ~~**Kleinigkeiten aus der Prüfliste 0.9.0**~~ – *erledigt 2026-12-08 (DR2.5.2, Labor), Hardware offen
+    ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).*
+    (Hardware 2026-12-06, erster Standort, Framework 0.9.0-dev, 7.25.2; alle
+    schon vor 0.9.0 vorhanden oder ohne Folgen für den Betrieb, deshalb nach 0.9.0 in 0.9.1):
+    * **`$cfmStatus`:** Bei eingetragenen, nicht aufgenommenen Geräten steht in der Spalte „Ist“ ein einzelnes `v`
+      (Präfix ohne Versionsnummer). Vorschlag: `-` wie in „Zuletzt“. *Umgesetzt 2026-12-08.*
+    * **`$cfmPlan`:** Die Prüfungen am Manager schreiben „Warnung: cfm-CHK…“, die Warnungen aus dem Probelauf am Router
+      „WARNUNG cfm-X…“ – einheitlich ein Präfix. Dieselbe Sache steht zweimal (CHK010 am Manager, XST003 am Router:
+      Standort ohne `pubkey`); XST003 erscheint dabei in der Konsole in ASCII („Schluessel“), weil der Text mit
+      Flag `L` beim Bauen umgeschrieben wird (DG1.7.2) – im Probelauf ist es aber Konsolenausgabe. Vorschlag: im
+      Probelauf die Warnungen des Routers weglassen, die der Manager schon gemeldet hat, oder die Konsolenfassung
+      mit Umlauten ausgeben. *Umgesetzt 2026-12-08 (Nutzer: beides):* ein Präfix „Warnung: “ (APL900 wie CHK062);
+      `$cfmPlan` lässt Router-Warnungen weg, deren Prüf-ID `$cfmCheck` schon gemeldet hat (XST003/CHK010,
+      RTR003/CHK034, RTR004/CHK044, RTR005/CHK040, WIF034/CHK154); `$cfmLog`/`$cfmWarn` bekommen beim Bauen keine
+      Umschrift mehr, sie setzen zur Laufzeit selbst um (`$cfmAsc`), der Probelauf zeigt Umlaute (DG1.7.2,
+      `rsc-check` log-ascii nur noch für `:log`). Labor: `e2e-vrrp.sh` (Probelauf r1 mit Standort ohne `pubkey`).
+    * **`$cfmChannels`:** Ein abgeschaltetes WLAN-Interface ohne cfm-Kommentar (Rest eines MLO-Tests, `mld1`)
+      erscheint als Zeile ohne Band und Kanal. Vorschlag: Interfaces ohne Kanal bzw. abgeschaltete weglassen oder als
+      „aus“ kennzeichnen. *Umgesetzt 2026-12-08:* Radio ohne Kanal steht mit „aus“ in der Spalte Kanal, ohne Leistung
+      und ohne Prüfung auf gleiche Kanäle; Hardware offen.
+    * **`cfm-drop6`:** Ein Gerät im Client-VLAN sendet alle 10 min UDP von seiner Link-Local-Adresse an `ff02::1`
+      (Port 53805); jeder Router loggt das. Zur Entscheidung: Multicast an `ff02::/16` vor der Log-Regel still
+      verwerfen (wie MNDP, UDP 5678), oder loggen lassen, weil selten und damit auffällig. *Umgesetzt 2026-12-08
+      (Nutzer: still verwerfen, DR2.5.2):* `fw6` verwirft `ff02::/16` nach MNDP und vor dem Log; Labor `e2e.sh`
+      Schritt 2, Hardware offen.
 113. ~~**Konfigurations-Wizard für neue Standorte**~~ – *erledigt 2026-12-06 abends (Branch `dev-0.9.1`; DT2.10, DT2.11,
     DO2.3; Admin-Guide 6.11; Labor `e2e-wizard.sh` 24/24):* `tools/wizard/site-wizard.html` (einzelne Datei, ohne Netz,
     de/en) schreibt Netz, VLANs, Geräte mit Topologie, Hostfiles mit Trunks und `links`, WLAN und Extras als ZIP mit
@@ -1072,6 +1159,38 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     * **Probe ohne Update** (7.12.): Uhr des hEX S auf 2026-06-01, Update-Prüfung `cert not valid (before …)`, die
       Probe meldete `update=error …`, der Manager ging still weiter. Die Probe stellt die Uhr auf das Datum des Managers
       (`@DATE@`/`@TIME@`), eine gescheiterte Prüfung meldet `cfm-ONB100`. Labor: `e2e-onboard.sh` Schritt 2/4.
+116. ~~**cfm-Editor: abgelaufene Anmeldung zeigt leere Dateien**~~ – *erledigt 2026-12-07 (Browser-Test), am Standort
+    offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).*
+    (Nutzer 2026-12-06, erster Standort, für 0.9.1): War die
+    Anmeldung des Lesezeichens abgelaufen, stand die Dateiliste links noch da, beim Anklicken einer Datei blieben aber
+    das Editor-Feld und die Titelzeile darüber (Dateiname, drei Knöpfe) leer, ohne jeden Hinweis (aufgefallen bei
+    der Suche nach einem Eintrag in einer `post.rsc`). Soll: Das Lesezeichen erkennt die abgelaufene Anmeldung und
+    startet sie neu, mindestens aber eine deutliche Warnung statt leerer Inhalte. Zu klären:
+    * Was liefert RouterOS-REST in diesem Fall genau (401, leere Antwort, Weiterleitung auf die Anmeldeseite)?
+    * Kann Strg+S in diesem Zustand eine Datei mit leerem Inhalt überschreiben? Falls ja, Speichern sperren.
+    * Gleiches Verhalten in cfm-Monitor und cfm-DNS prüfen.
+
+    *Umgesetzt 2026-12-07 (Branch `dev-0.9.1`):* Laborbefund 7.25.2: Mit falschen oder nicht mehr gültigen Daten
+    antwortet REST `401` ohne `WWW-Authenticate`, der Browser fragt nicht selbst; der Editor schrieb den Fehler nur
+    in die Ausgabe unten. Ungültig werden die gemerkten Daten durch ein neues Passwort, einen gesperrten User oder
+    einen Tippfehler in der Anmeldung eines anderen cfm-Lesezeichens (die XHR-Anmeldung ersetzt sie,
+    [ROUTEROS-QUIRKS](ROUTEROS-QUIRKS.md)). Jetzt: Anmeldung über der Ansicht, danach läuft der Aufruf weiter, der
+    Inhalt des Editors bleibt; Abbrechen zeigt rot „Nicht angemeldet“ mit Knopf. Fehler beim Öffnen stehen rot über
+    dem Editor. Strg+S konnte nichts Leeres schreiben (der Fehler kam vor dem Speichern) – aber `/file/get` liefert
+    für eine leere Datei `[]`, und der Editor nahm jede Antwort ohne `ret` als leeren Inhalt: Jetzt gilt nur `[]`
+    oder `{ret}`, leer gelesen bei einer Datei mit Inhalt ist ein Fehler, HTML statt JSON auch, und leeren Inhalt
+    über eine Datei mit Inhalt speichert er nur nach Rückfrage. cfm-Monitor ging schon zur Anmeldung zurück, cfm-DNS
+    jetzt auch (`DNU110`). Offen: einmal am Standort ansehen.
+117. ~~**Eigene DNS-Einträge zentral**~~ – *erledigt 2026-12-07 (DN3.3, Labor), Umzug am ersten Standort offen
+    ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).*
+    (Nutzer 2026-12-07, für 0.9.1, DN3.3): Anlass waren die `/ip/dns/static`-Einträge
+    je Router in einer `post.rsc` (erster Standort, drei Router; v135 mit einem neuen Namen dreimal von Hand). Soll:
+    eine Liste in `dns.rsc` für alle möglichen DNS-Server, A, AAAA und CNAME. *Umgesetzt 2026-12-07:* `records`,
+    Modul `lib/base.dnsrec.rsc`, Prüfung `$cfmCheckDnsRec`, Admin-Guide 4.8. *Labor bestanden 2026-12-07:*
+    `e2e-vrrp.sh` 14 (210/210, dabei zwei Befunde behoben: `0.0.0.0`/`::` nimmt RouterOS nicht an → CHK232;
+    `match-subdomain` fehlt im `get`, wenn aus → `$cfmSame`), `e2e.sh` 14s (Router immer, andere Geräte nur mit
+    eigenem DNS-Server), `e2e-onboard.sh` 9. Sperren nur über `adlists` (NXDOMAIN in `records` verworfen, Nutzer
+    7.12.). Offen: Umzug der Einträge am ersten Standort (im selben Release aus den `post.rsc` löschen).
 
 ## Frühere Fassungen
 

@@ -532,6 +532,21 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **Bridge-Port nach Profilwechsel neu laden** (DP1.5, TODO 109, 2026-12-06, Labor `e2e.sh` 14): am hAP be³ Media einen
   freien Kabel-Port per Release von `access` auf `hybrid`; erwartet `cfm-SYS018` im Log und getaggten Verkehr ohne
   Handgriff (`/interface/bridge/host` je VID). Am Uplink nur die Warnung `cfm-SYS019`. Danach an einem CRS.
+* **Master-Ausflug** (DR1.5.1, TODO 110, 2026-12-08, Labor `e2e-vrrp.sh` 6): Das erste Release mit 0.9.1 startet
+  die VRRP-Interfaces einmal neu. Erwartet: danach DHCP und WireGuard nur am Master, auf den Backups aus; im Log des
+  Backups höchstens ein kurzer Wechsel ohne bleibende Dienste.
+* **Ausgaben aus der Prüfliste 0.9.0** (TODO 111, DR2.5.2, 2026-12-08, Labor `e2e.sh`, `e2e-vrrp.sh`):
+  * `$cfmStatus` zeigt bei nicht aufgenommenen Geräten `-` in „Ist“.
+  * `$cfmPlan` an einem Router mit Warnung des Probelaufs: ein Präfix „Warnung: “, Umlaute, keine Dublette zu
+    `$cfmCheck`.
+  * `$cfmChannels` zeigt ein Radio ohne Kanal mit „aus“.
+  * Das Gerät mit Multicast an `ff02::1` erscheint nicht mehr im Log (`cfm-drop6`).
+* **cfm-Editor nach abgelaufener Anmeldung** (TODO 116, 2026-12-07, Browser-Test): am Manager das Passwort des Users
+  ändern, dann im offenen Editor eine Datei öffnen. Erwartet: Anmeldung über der Ansicht, nach Abbrechen rot „Nicht
+  angemeldet“; gleiches in cfm-DNS.
+* **Eigene DNS-Einträge** (DN3.3, TODO 117, 2026-12-07, Labor `e2e-vrrp.sh` 14, `e2e.sh` 14s): Einträge am ersten
+  Standort aus den `post.rsc` nach `records` umziehen, im selben Release. Erwartet: `$cfmCheck` ohne Doppel-Meldung,
+  Apply ohne Fehler, die Namen lösen auf allen Routern auf.
 * **IPv6-Grundgerüst** (DR5.1, 2026-12-03, Labor `e2e.sh` 14r): am Router eines Standorts mit DHCPv6-PD von der
   Fritz!Box (Präfix kommt an, je VLAN ein /64, Default-Route über den DHCPv6-Client), ULA und ein VLAN mit `"ipv6"="yes"`:
   Clients (Windows, Android, iOS, Linux) bekommen per SLAAC eine Adresse und die ULA des Routers als DNS-Server,

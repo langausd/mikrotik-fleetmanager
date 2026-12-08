@@ -68,6 +68,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-APL065` | `audit {op} {ref} {m}{sum}` |
 | `cfm-APL069` | `CAP wieder verbunden - zweiter Apply nach slaves-static` |
 | `cfm-APL070` | `:{v} v{v} angewendet {st}` |
+| `cfm-APL073` | `Ablage nach {dir} umgezogen ({n} Dateien übernommen) - bisher im RAM, ging bei jedem Neustart verloren` |
 
 <a id="aut"></a>
 ## AUT – Automatik des Managers
@@ -208,7 +209,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK096` | `leases.rsc: Name {hn} ist auch ein Gerät (gleicher DNS-Name)` |
 | `cfm-CHK097` | `vlans.rsc: VLAN {vid}: ntp {nt} (nur redirect)` |
 | `cfm-CHK098` | `vlans.rsc: VLAN {vid}: ntp redirect ohne Router (l3=no) wirkt nicht` |
-| `cfm-CHK099` | `{dn}unbekannter Schlüssel {k} (servers, cache, adlists, allow, forward, log, self)` |
+| `cfm-CHK099` | `{dn}unbekannter Schlüssel {k} (servers, cache, adlists, allow, forward, log, self, records)` |
 | `cfm-CHK100` | `{dn}servers: {a} ist keine IPv4-Adresse` |
 | `cfm-CHK101` | `{dn}cache {dc} (z.B. 64M, Einheiten k/M/G oder KiB als Zahl)` |
 | `cfm-CHK102` | `{dn}adlists ohne cache - die Listen liegen im DNS-Cache (RouterOS-Standard 2M), je 100 000 Namen gut 7 MB` |
@@ -313,6 +314,15 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK216` | `lib/{m}.rsc fehlt, {why} nutzt das Feature (DG4.6) - Framework hochladen: tools/upload-seed.sh` |
 | `cfm-CHK219` | `{w}ip = Host-Anteil 1-{hmax}` |
 | `cfm-CHK220` | `{mw}mlag-id {id} doppelt ({a}, {bn})` |
+| `cfm-CHK221` | `{dn}leer oder kein Array - Einträge als "name"="wert" (dns.rsc, DN3.3)` |
+| `cfm-CHK222` | `{dn}{v} ist kein gültiger Name` |
+| `cfm-CHK223` | `{dn}{name} gibt es schon ({src}) - RouterOS lehnt den zweiten Eintrag ab, der Apply scheiterte` |
+| `cfm-CHK226` | `{dn}{name}: unbekannter Schlüssel {k} (a, aaaa, cname, ttl, sub)` |
+| `cfm-CHK227` | `{dn}{name}: ungültiger Wert {v} (ttl als Zeit wie 1h oder 1d, sub yes/no)` |
+| `cfm-CHK228` | `{dn}{name}: {f}={v} passt nicht zum Typ des Werts (IPv4 = a, IPv6 = aaaa, Name = cname)` |
+| `cfm-CHK229` | `{dn}{name}: CNAME und weitere Einträge für denselben Namen - ein CNAME steht allein` |
+| `cfm-CHK230` | `{dn}{name} steht auch in {f} - dort entfernen (im selben Release), sonst scheitert der Apply mit "entry already exists"` |
+| `cfm-CHK232` | `{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists` |
 
 <a id="chw"></a>
 ## CHW – Prüfung der WLAN-Daten ($cfmCheck)
@@ -463,6 +473,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-MGR060` | `mgr-tick läuft trotz Onboarding-Tick (60 s gewartet)` |
 | `cfm-MGR061` | `mgr-tick übersprungen (Vorlauf hängt)` |
 | `cfm-MGR062` | `mgr-onb-tick übersprungen (Vorlauf hängt)` |
+| `cfm-MGR068` | `Manager-Ablage liegt unter cfm/ im RAM (flash/ als disk, vor 0.9.1) - nach einem Neustart ist sie weg: nach flash/cfm umziehen (Admin-Guide 14)` |
 
 <a id="nbx"></a>
 ## NBX – NetBox
@@ -545,6 +556,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-ONB081` | `Onboarding {nm}: device-mode {devmode} erlaubt fetch und scheduler, weiter` |
 | `cfm-ONB092` | `Onboarding fehlgeschlagen: {fail}` |
 | `cfm-ONB094` | `Onboarding-Port {sw}/{port} aktiv` |
+| `cfm-ONB100` | `Onboarding {nm}: Update-Prüfung gescheitert ({up}) - weiter mit RouterOS {ver}` |
+| `cfm-ONB101` | `{sw}/{port} führt das MGMT-VLAN {mv} nicht getaggt (Access-Profil?) - das Gerät wäre nach dem Bootstrap nicht erreichbar, und BPDU-Guard sperrt seine Werks-Bridge. Zielport mit Trunk-Profil wählen (z.B. trunk, trunk-ap)` |
 
 <a id="ros"></a>
 ## ROS – RouterOS-Updates
@@ -572,6 +585,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-RTR003` | `wireguard.rsc self.ddns type api ist noch nicht umgesetzt (DR4.4) - kein DynDNS-Update` |
 | `cfm-RTR004` | `asymRouting: Zone {asymZ} hat NAT ins Internet (policy) - notrack nicht gesetzt (DR3.2)` |
 | `cfm-RTR005` | `asymRouting: {as} geht durch den Standort-Tunnel {tun} - notrack nicht gesetzt (DR3.2.1)` |
+| `cfm-RTR006` | `{oc} belegt die Adresse {la} von {ln} mit anderer MAC - entfernt, damit {ln} angelegt werden kann` |
 
 <a id="sec"></a>
 ## SEC – Vault und Secrets
@@ -746,6 +760,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | ID | Meldung |
 |---|---|
 | `cfm-XSN001` | `SNMP-Community {su} neu - Secret-Push angefordert` |
+| `cfm-XSN002` | `SNMP: RouterOS {rv} kennt {sa} noch nicht (ab 7.25) - Community nicht angelegt, SNMP fehlt bis zum RouterOS-Update` |
 
 <a id="xsk"></a>
 ## XSK – Feature-Modul `lib/base.sshkeys.rsc`

@@ -51,6 +51,15 @@ ALLGEMEIN = {
 # eigene Dateien: Ausnahmeliste und Test (erfundene Standortdaten)
 EIGENE = {"tools/release-check.allow", "tools/release-check-test.py"}
 ALLGEMEIN_MAC = re.compile(r"(?i)^(02:00:|00:00:00|ff:ff:ff|01:00:|33:33:|01:80:c2|00:00:5e|aa:bb:cc)")
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import i18n  # noqa: E402
+T = i18n.translator(i18n.tool_lang(i18n.argv_opt("--lang")))
+# Arten bleiben intern deutsch (Logik, release-check.allow); übersetzt nur in der Ausgabe
+_ART = {'Standortname': 'TRL001', 'MAC': 'TRL002', 'Netz': 'TRL003', 'Domain': 'TRL004', 'Seriennummer': 'TRL005', 'Gerätename': 'TRL006', 'Webhook-ID': 'TRL007', 'Schlüssel': 'TRL008'}
+
+
+def ART(art):
+    return T(_ART[art]) if art in _ART else art
 
 
 def lesen(p):
@@ -160,19 +169,20 @@ def seit_standard():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--since", "--seit", dest="seit", help="Commits seit diesem Stand prüfen (Standard: letzter Tag v*, sonst Upstream)")
-    ap.add_argument("--tree-only", "--nur-baum", dest="nur_baum", action="store_true", help="nur die getrackten Dateien, keine Commits")
-    ap.add_argument("--overlay", action="append", type=pathlib.Path, help="Overlay-Verzeichnis (Standard: site-*)")
-    ap.add_argument("--release", action="store_true", help="zusätzlich Übersetzungen prüfen (doc-sync.py, DG1.7.1)")
+    ap.add_argument("--since", "--seit", dest="seit", help=T("TRL009"))
+    ap.add_argument("--tree-only", "--nur-baum", dest="nur_baum", action="store_true", help=T("TRL010"))
+    ap.add_argument("--overlay", action="append", type=pathlib.Path, help=T("TRL011"))
+    ap.add_argument("--release", action="store_true", help=T("TRL012"))
+    ap.add_argument("--lang", help=T("TRL023"))
     a = ap.parse_args()
     if a.release:
         rc = subprocess.run([sys.executable, str(ROOT / "tools" / "doc-sync.py"), "check", "--release"]).returncode
         ki = subprocess.run([sys.executable, str(ROOT / "tools" / "doc-sync.py"), "known-issues"],
                             capture_output=True, text=True).stdout
         if ki:
-            print("Known issues für die Release-Notes (Übersetzung ausstehend bzw. veraltet):\n" + ki, end="")
+            print(T("TRL013") + "\n" + ki, end="")
         if rc:
-            print("Übersetzungen: offene Abschnitte ohne Hinweis (tools/doc-sync.py check) – kein Release.")
+            print(T("TRL014"))
         # Meldungstabellen und Katalog (DG1.7.2): Fehler oder veralteter Katalog verhindern das Release
         for args in (["check"], ["catalog", "--check"]):
             r = subprocess.run([sys.executable, str(ROOT / "tools" / "i18n.py"), *args], capture_output=True, text=True)
@@ -188,7 +198,7 @@ def main():
 def main_standortdaten(a):
     overlays = a.overlay or sorted(p for p in ROOT.glob("site-*") if p.is_dir())
     if not overlays:
-        print("Kein Overlay (site-*) gefunden – ohne Standortdaten keine Muster.", file=sys.stderr)
+        print(T("TRL015"), file=sys.stderr)
         return 2
     m = muster(overlays)
     rx = suchmuster(m)
@@ -203,14 +213,14 @@ def main_standortdaten(a):
             if not p.is_file() or b"\0" in p.read_bytes()[:4096]:
                 continue
             for nr, (art, ov) in pruefe_text(rx, m, lesen(p)):
-                zeilen.append(f"{f}:{nr}: {art} ({ov})")
+                zeilen.append(f"{f}:{nr}: {ART(art)} ({ov})")
                 treffer[art] += 1
         seit = None if a.nur_baum else (a.seit or seit_standard())
         if seit:
             for c in git("rev-list", f"{seit}..HEAD").split():
                 kurz = c[:8]
                 for nr, (art, ov) in pruefe_text(rx, m, git("log", "-1", "--format=%B", c)):
-                    zeilen.append(f"Commit {kurz} Nachricht:{nr}: {art} ({ov})")
+                    zeilen.append(T("TRL018", c=kurz, n=nr, a=ART(art), o=ov))
                     treffer[art] += 1
                 datei = None
                 for z in git("show", "--format=", "--unified=0", c, "--", ".", ":!site-*").splitlines():
@@ -218,18 +228,18 @@ def main_standortdaten(a):
                         datei = z[6:] if z.startswith("+++ b/") else None
                     elif z.startswith("+") and datei and datei not in EIGENE:
                         for _, (art, ov) in pruefe_text(rx, m, z[1:]):
-                            zeilen.append(f"Commit {kurz} {datei}: {art} ({ov})")
+                            zeilen.append(T("TRL019", c=kurz, d=datei, a=ART(art), o=ov))
                             treffer[art] += 1
-    bereich = "" if a.nur_baum or not (a.seit or seit_standard()) else f", Commits seit {a.seit or seit_standard()}"
+    bereich = "" if a.nur_baum or not (a.seit or seit_standard()) else T("TRL016", s=a.seit or seit_standard())
     # Overlays nur gezählt: ihre Namen sind Standortnamen (die Ausgabe darf in ein Ticket)
-    print(f"Standortdaten-Prüfung: {len(m)} Muster aus {len(overlays)} Overlays; getrackte Dateien{bereich}")
+    print(T("TRL017", m=len(m), o=len(overlays), b=bereich))
     for z in zeilen:
         print("  " + z)
     if treffer:
-        print("Treffer: " + ", ".join(f"{n}× {art}" for art, n in sorted(treffer.items())))
-        print("Allgemeine Werte (kein Standortbezug) in tools/release-check.allow eintragen.")
+        print(T("TRL020", t=", ".join(f"{n}× {ART(art)}" for art, n in sorted(treffer.items()))))
+        print(T("TRL021"))
         return 1
-    print("keine Treffer")
+    print(T("TRL022"))
     return 0
 
 

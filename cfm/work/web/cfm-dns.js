@@ -1,6 +1,6 @@
-// cfm-dns.js 500ab1534bbd - erzeugt von tools/editor/build.py, nicht von Hand ändern
+// cfm-dns.js cf9a2aed9b36 - erzeugt von tools/editor/build.py, nicht von Hand ändern
 (() => {
-const STAND = '500ab1534bbd';
+const STAND = 'cf9a2aed9b36';
 const alt = window.__cfmDns;
 if (alt && alt.stand === STAND) { alt.show(); return; }
 if (alt && alt.drop) alt.drop();
@@ -54,6 +54,7 @@ body: body === undefined ? undefined : JSON.stringify(body),
 const t = await r.text();
 let j = null;
 try { j = t ? JSON.parse(t) : null; } catch (e) { j = t; }
+if (r.status === 401 && $('header')) { stop(); sess('cfmRestOk', ''); loginView({%DNU110%}); }
 if (!r.ok) throw new Error(r.status + ' ' + ((j && (j.detail || j.message)) || t));
 return j;
 }

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/netbox-uebernahme.py: Hostfile (ports, portDefault, links), leases.rsc, vlans.rsc, Ablauf."""
+"""Tests für tools/netbox-adopt.py: Hostfile (ports, portDefault, links), leases.rsc, vlans.rsc, Ablauf."""
 import contextlib
 import importlib.util
 import io
@@ -8,7 +8,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("nbu", os.path.join(HERE, "netbox-uebernahme.py"))
+os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte (englisch: eigener Test)
+spec = importlib.util.spec_from_file_location("nbu", os.path.join(HERE, "netbox-adopt.py"))
 U = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(U)
 
@@ -289,6 +290,19 @@ class Bonds(unittest.TestCase):
         files, hin = U.vorschlag(self.plan(), self.d)
         self.assertEqual(sorted(files), [])
         self.assertTrue(any("wireguard.rsc: Vorschlag aus NetBox steht schon drin" in h for h in hin))
+
+
+class Sprache(unittest.TestCase):
+    def test_vorschlag_in_beiden_sprachen_erkannt(self):
+        """0.9.1: ein Vorschlag in der anderen Sprache wird nicht ein zweites Mal angehängt"""
+        self.assertTrue(U.hat_vorschlag("x\n# Vorschlag aus NetBox (netbox-uebernahme.py) - zone ...\n"))
+        self.assertTrue(U.hat_vorschlag("x\n# Proposal from NetBox (netbox-adopt.py) - add zone ...\n"))
+        self.assertFalse(U.hat_vorschlag(":global cfmVlans {}\n"))
+        U.set_lang("en")
+        try:
+            self.assertTrue(all(U.hat_vorschlag(U.T(m)) for m in ("TNA033", "TNA037", "TNA039")))
+        finally:
+            U.set_lang("de")
 
 
 if __name__ == "__main__":

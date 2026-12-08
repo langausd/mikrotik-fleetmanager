@@ -31,6 +31,60 @@ import re
 import socket
 import sys
 
+# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
+_I18N = {
+    'de': {
+        'THA001': 'Verbindung vom Router geschlossen',
+        'THA002': 'unbekannter Fehler',
+        'THA003': 'Zugangsdaten {p} nicht lesbar: {e}',
+        'THA004': '{p}: "{k}" fehlt',
+        'THA005': 'Skript cfm-ssid-{k}-{a} fehlt – Gerät ist nicht der CAPsMAN oder die SSID hat kein "switch" in wifi.rsc',
+        'THA006': 'Schaltbare SSID (DW4.1) per RouterOS-API',
+        'THA007': 'Schlüssel der SSID in wifi.rsc (z.B. guest)',
+        'THA008': 'Sekunden je Verbindung/Antwort',
+        'THA009': 'Schlüssel nur aus Kleinbuchstaben und Ziffern',
+    },
+    'en': {
+        'THA001': 'connection closed by the router',
+        'THA002': 'unknown error',
+        'THA003': 'credentials {p} not readable: {e}',
+        'THA004': '{p}: "{k}" missing',
+        'THA005': 'script cfm-ssid-{k}-{a} missing – the device is not the CAPsMAN or the SSID has no "switch" in wifi.rsc',
+        'THA006': 'switchable SSID (DW4.1) via the RouterOS API',
+        'THA007': 'key of the SSID in wifi.rsc (e.g. guest)',
+        'THA008': 'seconds per connection/answer',
+        'THA009': 'key only of lowercase letters and digits',
+    },
+}
+import os as _i18n_os  # noqa: E402
+
+def _i18n_lang(cli=None):
+    """--lang, CFM_LANG, release-lang neben tools/, Locale (de_* -> de, sonst en)"""
+    loc = _i18n_os.environ.get("LC_ALL") or _i18n_os.environ.get("LC_MESSAGES") or _i18n_os.environ.get("LANG") or ""
+    cands = [cli, _i18n_os.environ.get("CFM_LANG")]
+    try:
+        with open(_i18n_os.path.join(_i18n_os.path.dirname(_i18n_os.path.dirname(_i18n_os.path.abspath(__file__))), "release-lang"),
+                  encoding="utf-8") as fh:
+            cands.append(fh.read().strip())
+    except OSError:
+        pass
+    cands.append("de" if loc.startswith("de") else "en")
+    return next((c for c in cands if c in _I18N), "en")
+
+
+LANG = _i18n_lang()
+
+
+def set_lang(lang):
+    """Sprache umstellen (z.B. --lang oder Einstellung des Aufrufers); unbekannte bleiben ohne Wirkung."""
+    global LANG
+    LANG = _i18n_lang(lang)
+
+
+def T(mid, **kw):
+    return _I18N[LANG][mid].format(**kw)
+# --- cfm-i18n Ende ---
+
 
 class ApiError(Exception):
     pass
@@ -60,7 +114,7 @@ class Api:
         while len(buf) < n:
             chunk = self.sock.recv(n - len(buf))
             if not chunk:
-                raise ApiError("Verbindung vom Router geschlossen")
+                raise ApiError(T("THA001"))
             buf += chunk
         return buf
 
@@ -101,7 +155,7 @@ class Api:
             if kind == "!re":
                 rows.append(fields)
             elif kind == "!trap":
-                err = fields.get("message", "unbekannter Fehler")
+                err = fields.get("message", T("THA002"))
             elif kind == "!fatal":
                 raise ApiError(" ".join(sentence[1:]) or "fatal")
             elif kind == "!done":
@@ -115,10 +169,10 @@ def load_config(path):
         with open(path, encoding="utf-8") as f:
             cfg = json.load(f)
     except (OSError, ValueError) as e:
-        raise ApiError("Zugangsdaten %s nicht lesbar: %s" % (path, e))
+        raise ApiError(T("THA003", p=path, e=e))
     for k in ("host", "user", "password"):
         if not cfg.get(k):
-            raise ApiError("%s: \"%s\" fehlt" % (path, k))
+            raise ApiError(T("THA004", p=path, k=k))
     return cfg
 
 
@@ -127,8 +181,7 @@ def require_scripts(api, key):
     names = {r.get("name") for r in api.cmd("/system/script/print", "=.proplist=name")}
     for act in ("on", "off"):
         if "cfm-ssid-%s-%s" % (key, act) not in names:
-            raise ApiError("Skript cfm-ssid-%s-%s fehlt – Gerät ist nicht der CAPsMAN oder die SSID "
-                           "hat kein \"switch\" in wifi.rsc" % (key, act))
+            raise ApiError(T("THA005", k=key, a=act))
 
 
 def state(api, key):
@@ -190,14 +243,14 @@ def clients(api, key):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Schaltbare SSID (DW4.1) per RouterOS-API")
-    ap.add_argument("key", help="Schlüssel der SSID in wifi.rsc (z.B. guest)")
+    ap = argparse.ArgumentParser(description=T("THA006"))
+    ap.add_argument("key", help=T("THA007"))
     ap.add_argument("action", choices=("on", "off", "state", "until", "clients"))
     ap.add_argument("--config", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "cfm_ssid.json"))
-    ap.add_argument("--timeout", type=float, default=20, help="Sekunden je Verbindung/Antwort")
+    ap.add_argument("--timeout", type=float, default=20, help=T("THA008"))
     a = ap.parse_args()
     if not re.match(r"^[a-z0-9]+$", a.key):
-        ap.error("Schlüssel nur aus Kleinbuchstaben und Ziffern")
+        ap.error(T("THA009"))
     try:
         cfg = load_config(a.config)
         api = Api(cfg["host"], int(cfg.get("port", 8728)), cfg["user"], cfg["password"], a.timeout)

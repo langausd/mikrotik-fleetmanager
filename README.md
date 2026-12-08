@@ -37,7 +37,7 @@ containers, no external dependency.
 * **Certificates:** every device gets a certificate of a public CA (e.g. Let's Encrypt) for WebFig and the API; it
   creates the key itself, signing happens outside RouterOS (`tools/cert-signer/`, DS3.6).
 * **NetBox:** plan devices, cables, ports, VLANs and addresses in NetBox and reconcile them with cfm and the devices
-  (`tools/netbox-abgleich.py`, DT2.3), one-time initial import, actual-state fields as a job, plan as a proposal for
+  (`tools/netbox-compare.py`, DT2.3), one-time initial import, actual-state fields as a job, plan as a proposal for
   the site data (DT2.4–DT2.8); NetBox writes nothing directly into cfm.
 * **Leases from outside:** new containers, VMs or devices get their fixed lease including DNS name over SSH or REST,
   e.g. automatically from Proxmox (`tools/cfm-lease.sh`, `tools/pve/`, DN1.3).
@@ -101,9 +101,9 @@ tick, `mgrTick`, default 10 min).
 | `tools/pcap-ziele.py` | internet destinations of a device from a capture (pcap/pcapng), proposal for an `allow` list |
 | `tools/wifi-sign.py` | Wi-Fi sign as A4 PDF with QR code, SSID and passphrase |
 | `tools/wlan-btm.py` | evaluate a Wi-Fi capture: does a client report 802.11v/k/r, does it get transition requests (DW2.5) |
-| `tools/netbox-abgleich.py` | reconcile the plan in NetBox with cfm (target) and the devices (actual) (DT2.3) |
+| `tools/netbox-compare.py` | reconcile the plan in NetBox with cfm (target) and the devices (actual) (DT2.3) |
 | `tools/netbox-import.py` | one-time initial import cfm → NetBox (DT2.3), update actual-state fields (`--live`, DT2.4) |
-| `tools/netbox-uebernahme.py` | plan from NetBox as a proposal (diff) for the site data (DT2.5) |
+| `tools/netbox-adopt.py` | plan from NetBox as a proposal (diff) for the site data (DT2.5) |
 | `tools/netbox/` | NetBox custom scripts "cfm-Abgleich" and "cfm-Ist" (from within NetBox, DT2.3, DT2.8) |
 | `tools/cfm-lease.sh` | add a fixed lease from outside (SSH or REST, DN1.3) |
 | `tools/pve/` | Proxmox guests tagged `cfm` automatically as a lease (timer, hook of the community scripts) |
@@ -113,7 +113,7 @@ tick, `mgrTick`, default 10 min).
 | `tools/upgrade-mirror.py` | temporary mirror for the built-in RouterOS update (devices without internet, `$cfmUpgrade … via=mirror`) |
 | `tools/git-host/cfm-git-sync` | external Git backup (forced command on a Linux host) |
 | `tools/chr-lab/` | test lab with RouterOS CHR in QEMU: `lab.sh`, full test `e2e.sh`, onboarding test `e2e-onboard.sh`, router test with three VRRP routers and site-to-site link `e2e-vrrp.sh`, LACP/MLAG and isolated VLANs `e2e-mlag.sh`, lab overlays `seed/`, `seed-vrrp/`, `seed-mlag*/`, notification receiver `notify-sink.py`, dyndns2 dummy `fake-ddns.py` |
-| `tools/branding/` | prototype of a branding package (DO1.8, DT3.3): cfm stub as default config (reset-proof into onboarding), CAPs mode script, cfm start on the WebFig login page; plan for the Netinstall station in [docs/de/NETINSTALL.md](docs/de/NETINSTALL.md) (German) |
+| `tools/branding/` | prototype of a branding package (DO1.8, DT3.3): cfm stub as default config (reset-proof into onboarding), CAPs mode script, cfm start on the WebFig login page; plan for the Netinstall station in [docs/en/NETINSTALL.md](docs/en/NETINSTALL.md) |
 
 Guide to each tool: [tools/README.md](tools/README.md) (German for now), to the test lab:
 [tools/chr-lab/README.md](tools/chr-lab/README.md).
@@ -196,7 +196,7 @@ Roles can be combined (`"switch,manager"`, `"router,manager"`, `"switch,capsman"
 | Guest Wi-Fi only when needed | `"switch"="off"` on the SSID → release; on the CAPsMAN `cfm-ssid-guest-on`/`-off` (e.g. from Home Assistant over the API, [guide](docs/en/home-assistant.md)), auto-off with `autoOff` |
 | Capture a device (e.g. for an `allow` list) | `$cfmSniff host=<router> lease=<name> duration=12h` → file in `cfm/sniff/`, evaluate with `tools/pcap-ziele.py` (DU2.3) |
 | Device certificates | `tls` in `global.rsc` and signer (admin guide 8.20); state per device: `$cfmTlsStatus` |
-| Reconcile the plan in NetBox | `tools/netbox-abgleich.py --netbox … --site … --manager …` or custom script "cfm-Abgleich" in NetBox (admin guide 8.21) |
+| Reconcile the plan in NetBox | `tools/netbox-compare.py --netbox … --site … --manager …` or custom script "cfm-Abgleich" in NetBox (admin guide 8.21) |
 | Fixed lease from outside (container, VM) | `$cfmLease add name=<n> vlan=<vid>` on the manager, from outside `tools/cfm-lease.sh` or from Proxmox `tools/pve/` (admin guide 8.22) |
 | Reprovision all APs (e.g. after MLO on/off) | on the CAPsMAN `/system/script/run cfm-reprov-alle` (~3 s interruption per AP, one after the other; DW4.3.1) |
 | Channel plan by scan | `$cfmWifiScan` (the CAPsMAN scans over each AP and its own radios in turn, pin proposal for 2.4 GHz by a cost model, admin guide 8.7, for 5/6 GHz channel and width per AP as plans "wide" and "robust", DW3.9; Zigbee, Thread, Milight and Bluetooth from `wifi.rsc` → `others` count too, DW3.5); `host=<ap>` measures only one AP again |
@@ -225,7 +225,7 @@ port falls back to its normal profile. State: `$cfmOnboardStatus`, abort: `$cfmO
   PoE cable until the LED lights steadily after ~10 s). Then ether1 is reachable by DHCP without a firewall, and
   onboarding runs over the PoE port.
 * Run on hardware with APs in CAPs mode (hAP ax³, hAP be³); factory configs of routers and CRS switches are still
-  open, see [docs/de/TEST-STATUS.md](docs/de/TEST-STATUS.md#offen-auf-hardware) (German).
+  open, see [docs/en/TEST-STATUS.md](docs/en/TEST-STATUS.md#open-on-hardware).
 
 ## Security model (summary)
 
@@ -266,7 +266,7 @@ port falls back to its normal profile. State: `$cfmOnboardStatus`, abort: `$cfmO
 * **Existing devices:** run `$cfmAudit` before the first apply. Old bridge VLAN entries with several VIDs otherwise
   collide with the managed entries (remove with `op=purge`).
 * RouterOS ≥ 7.22 (`rosMin`); tested in the CHR lab with 7.24.2, 7.24.5, 7.25rc1, 7.25rc2, 7.25, 7.25.1, 7.25.2 and
-  7.26beta1 (details: [docs/de/TEST-STATUS.md](docs/de/TEST-STATUS.md), German). In use on hardware at two sites
+  7.26beta1 (details: [docs/en/TEST-STATUS.md](docs/en/TEST-STATUS.md)). In use on hardware at two sites
   (since 7.23.1, now all devices on 7.25 or 7.25.2): CRS418 as router and manager, manager as CHR in a VM, CRS328 as
   core switch, CRS310, hAP be³ as CAPsMAN and AP, hAP ax²/ax³, cAP ax, hEX, L009; at one site four of them (hAP be³,
   CHR, CRS310, CRS328) route with VRRP. From 7.24 on, scripts started from Winbox that use `ssh-exec` may need

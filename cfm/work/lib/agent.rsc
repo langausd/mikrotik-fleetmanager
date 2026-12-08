@@ -32,6 +32,25 @@
   :if ($ex) do={ :onerror e in={ /file/set $1 contents=$2 } do={ /file/add name=$1 contents=$2 } } else={ /file/add name=$1 contents=$2 }
 }
 
+# Text in ASCII für das Log (Remote-Syslog macht aus Nicht-ASCII "?", DU3.4): für Meldungstexte, die erst in einer
+# Variablen landen (der Generator schreibt nur Texte direkt im Log-Aufruf um, DG1.7.2). Gleiche Fassung wie in
+# lib/mgr-core.rsc (dort für Manager-Sitzungen ohne Agent-Lauf), Abgleich mit ASCII_MAP in tools/i18n-test.py.
+:global cfmAsc do={
+  :local s [:tostr $1]
+  :if ([:typeof [:find $s "\C3"]] = "nil" and [:typeof [:find $s "\E2"]] = "nil" and [:typeof [:find $s "\C2"]] = "nil") do={ :return $s }
+  # Paare statt Schlüssel: RouterOS verstümmelt Array-Schlüssel aus Escape-Bytes ("\C3\A4"="ae" wird Länge 1, Wert false)
+  :local m {{"\C3\A4";"ae"};{"\C3\B6";"oe"};{"\C3\BC";"ue"};{"\C3\84";"Ae"};{"\C3\96";"Oe"};{"\C3\9C";"Ue"};{"\C3\9F";"ss"};{"\E2\80\93";"-"};{"\E2\80\94";"-"};{"\E2\80\A6";"..."};{"\E2\86\92";"->"};{"\E2\86\90";"<-"};{"\E2\80\9E";"\""};{"\E2\80\9C";"\""};{"\E2\80\9D";"\""};{"\E2\80\9A";"'"};{"\E2\80\98";"'"};{"\E2\80\99";"'"};{"\C3\97";"x"};{"\E2\89\A5";">="};{"\E2\89\A4";"<="};{"\C2\B0";" Grad"};{"\C2\B7";"-"};{"\C2\A0";" "}}
+  :foreach p in=$m do={
+    :local k ($p->0)
+    :local i [:find $s $k]
+    :while ([:typeof $i] = "num") do={
+      :set s ([:pick $s 0 $i] . ($p->1) . [:pick $s ($i + [:len $k]) [:len $s]])
+      :set i [:find $s $k]
+    }
+  }
+  :return $s
+}
+
 # SFTP zum Manager (Key-Login als cfmd-<name>). r=Pfad auf dem Manager (relativ zu cfm/, mit
 # abs="yes" relativ zur Wurzel), l=lokale Datei, up="yes" = Upload, prefer=zuerst zu
 # probierender Manager. Rückgabe: benutzter Manager
@@ -56,19 +75,29 @@
   :local order ({})
   :if ([:len $prefer] > 0 and [:typeof ($own->$prefer)] = "nothing") do={ :set ($order->0) $prefer }
   :foreach m in=($cfmConf->"mgrs") do={ :if ($m != $prefer and [:typeof ($own->$m)] = "nothing") do={ :set ($order->[:len $order]) $m } }
-  :foreach m in=$order do={
-    :local ok false
-    :local url ("sftp://" . $m . "/" . ($cfmConf->"path") . "/" . $r)
-    :if ($abs = "yes") do={ :set url ("sftp://" . $m . "/" . $r) }
-    :onerror e in={
-      :if ($up = "yes") do={
-        /tool/fetch url=$url user=($cfmConf->"user") src-path=$l upload=yes as-value
-      } else={
-        /tool/fetch url=$url user=($cfmConf->"user") dst-path=$l as-value
-      }
-      :set ok true
-    } do={}
-    :if ($ok) do={ :return $m }
+  # Zweiter Durchgang nur nach einem Timeout: SFTP zur eigenen Adresse (Agent auf dem Manager) bricht vereinzelt mit
+  # "connection timeout" ab (CHR 7.25.2, ~2 %, unter Last öfter) - der Probelauf scheiterte daran mit APL015. Fehlende
+  # Dateien ("no such file", optionale Dateien) holt er nicht noch einmal.
+  :local pass 0
+  :local tmo true
+  :while ($tmo and $pass < 2) do={
+    :set tmo false
+    :if ($pass > 0) do={ :delay 2s }
+    :set pass ($pass + 1)
+    :foreach m in=$order do={
+      :local ok false
+      :local url ("sftp://" . $m . "/" . ($cfmConf->"path") . "/" . $r)
+      :if ($abs = "yes") do={ :set url ("sftp://" . $m . "/" . $r) }
+      :onerror e in={
+        :if ($up = "yes") do={
+          /tool/fetch url=$url user=($cfmConf->"user") src-path=$l upload=yes as-value
+        } else={
+          /tool/fetch url=$url user=($cfmConf->"user") dst-path=$l as-value
+        }
+        :set ok true
+      } do={ :if ($e ~ "timeout") do={ :set tmo true } }
+      :if ($ok) do={ :return $m }
+    }
   }
   :return ""
 }
@@ -332,10 +361,31 @@
 
 /system/script/run cfm-conf
 :local dir "cfm"
-# per Name statt /file/find: die Suche prüft jede Datei (auf dem Manager Hunderte, DG4.1)
-:onerror e in={ :if ([/file/get flash type] = "directory") do={ :set dir "flash/cfm" } } do={}
+# per Name statt /file/find: die Suche prüft jede Datei (auf dem Manager Hunderte, DG4.1). Geräte mit wenig Flash
+# (hEX, hAP ac lite …) halten die Wurzel im RAM, nur flash/ bleibt über einen Neustart. RouterOS meldet flash/ je
+# nach Version als "directory" oder "disk" (Hardware 2026-12-07: hEX S 7.23.1 und hEX 7.25.2 "disk") - nur
+# "directory" zu prüfen legte die Ablage in den RAM: Nach einem Neustart fehlten state.json und pre.backup.
+:onerror e in={ :if ([/file/get flash type] ~ "^(directory|disk)\$") do={ :set dir "flash/cfm" } } do={}
 :set cfmDir $dir
 :set cfmDl ($dir . "/dl")
+# Umzug aus der RAM-Ablage (Agent bis 0.9.0 auf solchen Geräten): Zustand und Schalterstände übernehmen, die
+# Downloads holt der Lauf neu. Danach die alte Ablage leeren - der Manager liest sonst ein veraltetes out/status.json.
+:if ($dir != "cfm") do={
+  :local mv false
+  :onerror e in={ :if ([:len [/file/get ($dir . "/state.json") name]] = 0) do={ :set mv true } } do={ :set mv true }
+  :if ($mv) do={ :onerror e in={ :if ([:len [/file/get "cfm/state.json" name]] = 0) do={ :set mv false } } do={ :set mv false } }
+  :if ($mv) do={
+    :local n 0
+    :foreach f in=[/file/find where name~"^cfm/(state\\.json|post\\.json|wifi-local\\.txt|port-[^/]+\\.txt|ssid-[^/]+\\.txt)\$"] do={
+      :local fn [/file/get $f name]
+      $cfmWrite ($dir . [:pick $fn 3 [:len $fn]]) [/file/get $f contents]
+      :set n ($n + 1)
+    }
+    # nur Dateien des Agents: Ein Backup-Manager auf so einem Gerät hält seine Daten weiter unter cfm/ (meta, archive …)
+    :foreach f in=[/file/find where type!="directory" and name~"^cfm/((out|dl)/.*|[^/]+\\.(json|txt|mf|backup))\$"] do={ :onerror e in={ /file/remove $f } do={} }
+    :log warning ({%APL073 dir=$dir n=$n%})
+  }
+}
 :local now ([:tonsec [:timestamp]] / 1000000000)
 
 # Nur ein Lauf gleichzeitig, geprüft über die Job-Liste: gilt unabhängig davon, aus welcher
@@ -804,5 +854,5 @@
     :delay 2s
     :execute $boot
   }
-} do={ :if (!($err ~ "^cfm-done")) do={ :if ($err ~ "^cfm-[A-Z][A-Z][A-Z][0-9][0-9][0-9]") do={ :log error $err } else={ :log error ("cfm-APL000 " . $err) } } }
+} do={ :if (!($err ~ "^cfm-done")) do={ :if ($err ~ "^cfm-[A-Z][A-Z][A-Z][0-9][0-9][0-9]") do={ :global cfmAsc; :local t $err; :onerror x in={ :set t [$cfmAsc $err] } do={}; :log error $t } else={ :log error ("cfm-APL000 " . $err) } } }
 }

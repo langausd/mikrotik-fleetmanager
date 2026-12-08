@@ -1,6 +1,8 @@
 # Teststand
 
-Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-02).
+*English (Überblick, Geräte, Offen auf Hardware): [../en/TEST-STATUS.md](../en/TEST-STATUS.md)*
+
+Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-08).
 Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
 [tools/chr-lab/README_de.md](../../tools/chr-lab/README_de.md). Nummern wie DW1.5 verweisen auf
 [DECISIONS.md](DECISIONS.md), Nummern wie „TODO 58“ auf [TODO.md](TODO.md), Eigenheiten von RouterOS stehen in
@@ -12,7 +14,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ## Überblick
 
 * **Labor:** Mit RouterOS 7.25.2 (seit 2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
-  alle vier Tests fehlerfrei – zuletzt am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
+  alle vier Tests fehlerfrei – zuletzt am 2026-12-07/08 (Branch `dev-0.9.1`) alle vier mit 7.25.2 und Gesamttest und Onboarding mit 7.24.5
+  (ein seltener Fehlschlag im Probelauf unter 7.25.2, Ursache gefunden und behoben, Bestätigung 2026-12-08 alle grün), am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
   Onboarding (14/15/18), VRRP (184) und MLAG (72); am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
   Standortkopplung (184, dazu `asymRouting` mit Netzen DR3.2.1 und Standort ohne `pubkey` DR4.3.1), am Vormittag
   desselben Tages der Gesamttest (477, zwei veraltete Erwartungen korrigiert) und VRRP (164); am 2026-11-08 der Gesamttest (469), VRRP (137),
@@ -38,7 +41,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Leases, DNS-Namen, NTP-Umleitung und Bandbreitenlimit, DNS der Router samt Selbstbedienung, Netzplan, PPSK
   (mit normaler Passphrase und `ppskOnly`), WLAN-Scan, CAPsMAN-Rolle und -Umzug, AP-Rolle mit Fallback-Skript
   `cfm-fallback` (Abschalten von `slaves-static`, Abgleich von `cfm-iso` nach dem Verbinden und im Agent, DW1.12),
-  Pool/`txPower`/Band aus je AP (DW3.7), Mitschnitt per `$cfmSniff`, Bestandsgeräte, Admin-Keys je User, Benachrichtigungen, Gerätesuche, NetBox-Abgleich (`$cfmNetbox`, Ethernet-Ports im Status, `tools/netbox-abgleich.py` gegen einen kleinen Plan, DT2.3),
+  Pool/`txPower`/Band aus je AP (DW3.7), Mitschnitt per `$cfmSniff`, Bestandsgeräte, Admin-Keys je User, Benachrichtigungen, Gerätesuche, NetBox-Abgleich (`$cfmNetbox`, Ethernet-Ports im Status, `tools/netbox-compare.py` gegen einen kleinen Plan, DT2.3),
   SNMPv3, Syslog-Inhalt, Feature-Module, ein RouterOS-Downgrade auf 7.24.1 und das eingebaute Update von einem
   Spiegel; seit 2026-11-11 Freigaben nach Domain und je Client (Schritt 14m, DR2.8/DR2.9); seit 2026-11-16 die Ausgabe
   von `$cfmCheck` (Schritt 7), `$cfmIsPrimary` ohne Daten auf dem Backup (Schritt 10) und Manager-Module aus `work/`
@@ -58,14 +61,21 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   seit 2026-11-11 Standortkopplung (Schritt 5d: Gegenstelle in einer VRF auf inet, Schlüssel, Tunnel am Master, Routen
   über die VIP, Policy, DNS-Weiterleitung; 6/7: Tunnel folgt dem Master; 12: Abbau) und DynDNS gegen `fake-ddns.py`
   (DR4.3, DR4.4).
-* `e2e-mlag.sh`: LACP-Bonds, MLAG-Paar und isolierte VLANs (5 VMs, e1000-Karten).
+* `e2e-mlag.sh`: LACP-Bonds, MLAG-Paar, isolierte VLANs und Aus/Ein eines Client-Ports nach dem Profilwechsel
+  (TODO 109; 5 VMs, e1000-Karten).
+* `e2e-wizard.sh`: Konfigurations-Wizard (TODO 113): Site aus `wizard-lab.json` per `new-site.py --from`, Manager,
+  Secrets und Onboarding eines Routers mit den Befehlen aus der erzeugten `ONBOARDING.md` in deren Reihenfolge,
+  `$cfmCheck` ohne Fehler, Verkabelung gegen die erzeugten `links` (24 Prüfungen). Ohne Labor:
+  `tools/sitewizard-test.py`, `tools/wizard/wizard-test.py` (Parität Python/JS, Bedienung und ZIP in Firefox headless),
+  `tools/netbox-export-test.py`.
 
 ### Läufe je RouterOS-Version
 
 * **7.24.2:** Gesamttest grün (2026-10-02, 169).
 * **7.24.5:** alle Skripte grün – 2026-10-02 `e2e.sh` 169, Onboarding 14/15/18, `e2e-vrrp.sh` 79; 2026-10-20 (Code-
   Review) `e2e.sh` 323, `e2e-vrrp.sh` 118, Onboarding 14/15/18, `e2e-mlag.sh` 72; 2026-10-20 abends `e2e.sh` 328,
-  `e2e-vrrp.sh` 120, Onboarding 14/15/18, `e2e-mlag.sh` 72.
+  `e2e-vrrp.sh` 120, Onboarding 14/15/18, `e2e-mlag.sh` 72; 2026-12-07/08 (Branch `dev-0.9.1`, `b5cc88d`) `e2e.sh`
+  651/651, Onboarding 34/31/34 (Einzelheiten unter 7.25).
 * **7.25rc1 (2026-10-12):** alle Skripte grün – `e2e.sh` 292, Onboarding 14/15/18, `e2e-vrrp.sh` 79. Abends mit
   DP2.1, DP2.2 und DP3.1: `e2e.sh` 294, `e2e-mlag.sh` grün. Befunde und Changelog-Punkte: TODO 48.
 * **7.25rc2 (2026-10-13):** alle Skripte grün – `e2e.sh` 298 (mit DU3.2), Onboarding 14/15/18, `e2e-vrrp.sh` 79,
@@ -235,6 +245,43 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Meldungen `stumm:` → `silent:` ohne neue Meldung, `topology.*`, Plan `wide`, Lease-Fehler mit ID),
   `e2e-onboard.sh` **14/14**, `dhcp` **15/15**, `manual` **18/18**, `e2e-vrrp.sh` **184/184** (zweimal),
   `e2e-mlag.sh` **72/72**.
+  2026-12-06 morgens, Branch `dev-0.9.1` (Nachtschicht 0.9.1: NetBox und Werkzeuge englisch, TODO 109), aus Kopien mit
+  zwei Laboren parallel: `e2e.sh fresh` deutsch **645/645** und englisch **645/645** (neu: 109 an Gateway- und
+  Manager-Weg nur Warnung `SYS019`; Signer-Prüfung über Text-IDs), `e2e-onboard.sh` **14/14**, `dhcp` **15/15**,
+  `manual` **18/18**, `e2e-mlag.sh` englisch **78/78** (neu Schritt 12: Client-Port `sw2/ether5` wird nach dem
+  Profilwechsel einmal aus/ein geschaltet, `SYS018`; `$cfmShow`-Prüfung über `SHW006`), `e2e-vrrp.sh` englisch
+  **184/184** und deutsch **184/184** (zweimal). Dazwischen je ein einmaliger VRRP-Fehlschlag: englisch „r2
+  idempotent: add=8;rem=3“, deutsch DHCP und WireGuard nach einem Master-Ausflug auf dem Backup an (TODO 110).
+  2026-12-06 abends, Branch `dev-0.9.1` (Konfigurations-Wizard, TODO 113): `e2e-wizard.sh fresh` **24/24** (vierter
+  Lauf). Der erste fand einen Fehler im Generator: `policy` und `trunk-ap` nannten die Zone `iot` ohne IoT-VLAN,
+  `$cfmCheck` lehnte das erste Release im Bootstrap ab (behoben, `09efcb0`); die beiden folgenden scheiterten an Test-
+  Timing (Secret-Schleife, veralteter Nachbar nach dem Onboarding), korrigiert im Skript.
+  2026-12-07, Branch `dev-0.9.1` (TODO 115 Nachtrag, 116, 117, 110; zwei Labore parallel, 7.25.2 und 7.24.5): Die
+  Zwischenläufe fanden zwei Fehler im neuen DNS-Teil (DN3.3) – `0.0.0.0`/`::` nimmt RouterOS als DNS-Eintrag nicht an
+  (jetzt `cfm-CHK232`), `match-subdomain` fehlt im `get`, wenn aus (`$cfmSame`: fehlender Wert = `no`) – und drei
+  Testfehler: PPSK-Gruppeneintrag vor dem Folge-Apply des Secret-Push geprüft (1 von 16 Läufen), „sw1 vom Backup“
+  ohne Warten auf den Agent, Erwartungen von 14s an die falschen Rollen. Unter 7.24.5 prüft 14k jetzt keine SNMP-
+  Community mit SHA512 mehr, sondern die Warnung `cfm-XSN002` (SHA256/384/512 erst ab 7.25); der Befund „Lease
+  sensor: forward-Regeln“ war ein Testfehler – `find where protocol=tcp` trifft unter 7.24.5 nichts, `protocol="tcp"`
+  schon (ROUTEROS-QUIRKS), die Regeln selbst entstehen richtig. `e2e-vrrp.sh` mit DR1.5.1 (TODO 110) **210/210**.
+  cfm-Editor (TODO 116): `tools/editor/cfm-editor-browser-test.py` mit REST-Nachbildung wie RouterOS (401 ohne
+  `WWW-Authenticate`, `/file/get` `[]`) **2/2**, gegen den alten Stand rot.
+  **Abschlusslauf 2026-12-07/08, Stand `b5cc88d`:** 7.24.5: `e2e.sh fresh` **651/651**, `e2e-onboard.sh` **34/34**, `dhcp`
+  **31/31**, `manual` **34/34**; 7.25.2: `e2e.sh fresh` **652/653**, `e2e-vrrp.sh` **210/210**, `e2e-mlag.sh`
+  **78/78**, `e2e-onboard.sh` **33/33**. Das ✘ unter 7.25.2: „ppskOnly im Probelauf“ – der Probelauf auf cm1 bekam
+  zweimal hintereinander keine Antwort (`cfm-SHW050`, im Log von cm1 `cfm-APL015` Plan-Manifest nicht abrufbar, das
+  Manifest lag aber da); zweimal in rund sieben Läufen mit 7.25.2 seit 2026-12-07, nie unter 7.24.5.
+  **Ursache (Nacht 2026-12-08):** Wiederholschleife nur mit Schritt 1–13 von `e2e.sh` (p1–p5): p1/p3/p4 339/339, p2
+  9 ✘ (Download von `download.mikrotik.com` scheiterte, „Bad message“ – Internet; dazu einmal Schritt 6 „Version nach
+  dem Probelauf geändert“, Meldung zeigt jetzt die Werte), **p5 der Fehler** – mit der erweiterten Diagnose an den
+  laufenden VMs: SFTP per `/tool/fetch` von cm1 zur eigenen Adresse bricht vereinzelt mit `connection timeout` ab
+  (3 von 160 Abrufen in Ruhe, unter Last öfter; die Firewall verwirft nichts), `$cfmFetch` versuchte jeden Manager
+  nur einmal, und cm2 kennt den Geräte-Benutzer von cm1 nicht → `cfm-APL015`. Behoben in `00ec889`: nach einem
+  Timeout ein zweiter Durchgang nach 2 s (fehlende Dateien nicht). Von Hand an cm1: unerreichbarer Manager 2
+  Durchgänge (22 s), dazu ein erreichbarer ok, fehlende Datei ohne zweiten Durchgang, 200 Abrufe zur eigenen Adresse
+  ohne Fehler (ROUTEROS-QUIRKS).
+  **Bestätigung 2026-12-08, Stand `00ec889`:** 7.25.2: `e2e.sh fresh` **653/653**, `e2e-vrrp.sh` **210/210**,
+  `e2e-onboard.sh` **33/33**; 7.24.5: `e2e.sh fresh` **651/651**.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware
@@ -482,6 +529,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
+* **Bridge-Port nach Profilwechsel neu laden** (DP1.5, TODO 109, 2026-12-06, Labor `e2e.sh` 14): am hAP be³ Media einen
+  freien Kabel-Port per Release von `access` auf `hybrid`; erwartet `cfm-SYS018` im Log und getaggten Verkehr ohne
+  Handgriff (`/interface/bridge/host` je VID). Am Uplink nur die Warnung `cfm-SYS019`. Danach an einem CRS.
 * **IPv6-Grundgerüst** (DR5.1, 2026-12-03, Labor `e2e.sh` 14r): am Router eines Standorts mit DHCPv6-PD von der
   Fritz!Box (Präfix kommt an, je VLAN ein /64, Default-Route über den DHCPv6-Client), ULA und ein VLAN mit `"ipv6"="yes"`:
   Clients (Windows, Android, iOS, Linux) bekommen per SLAAC eine Adresse und die ULA des Routers als DNS-Server,
@@ -500,9 +550,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   REST über https (`tools/cfm-lease.sh -r`) mit `lease.rest="yes"`, Passwort aus dem Vault (`user.cfm-lease`, DN1.3.1);
   Gast löschen → der Sweep entfernt seine Lease (`del` mit MAC).
 * **NetBox – Rest** (DT2.4, DT2.5, DT2.8, DT2.9; Start-Import und Abgleich gegen NetBox 4.6 an beiden Standorten
-  bestanden, siehe oben): Übernahme NetBox → Site-Daten (`tools/netbox-uebernahme.py`, seit DT2.9 mit Bonds, MLAG und
-  Tunneln) und das Custom Script *cfm-Ist* als geplanter Job gegen die echte NetBox; `netbox-import.py --ist
-  --plan-uebernehmen --ueberschreiben` erst als Probelauf (ohne `--plan-uebernehmen`) ansehen.
+  bestanden, siehe oben): Übernahme NetBox → Site-Daten (`tools/netbox-adopt.py`, seit DT2.9 mit Bonds, MLAG und
+  Tunneln) und das Custom Script *cfm-Ist* als geplanter Job gegen die echte NetBox, dabei die Umbenennung der
+  Custom Fields `cfm_ist_*` → `cfm_live_*` (0.9.1); `netbox-import.py --live --adopt-plan --overwrite` erst als
+  Probelauf (ohne `--adopt-plan`) ansehen.
 * **TLS-Meldung** (DS3.6.1, Labor `e2e.sh` 14f): mit `notify.url` am Standort mit Zertifikaten; erwartet keine Meldung,
   solange alle `ok` und über 14 Tage. Zum Testen `notify.tlsWarn` kurz auf mehr als die Resttage setzen (z.B. `100d`),
   Release, nach dem nächsten Tick `ev tls` „on“, zurücksetzen, „off“.

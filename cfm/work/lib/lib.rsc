@@ -82,12 +82,22 @@
   :set cfmShowOut ($cfmShowOut . $m . " " . $k . ":" . $s . "\n")
 }
 :global cfmLog do={
-  :global cfmDry; :global cfmPlanOut; :global cfmMsgId
-  :if ($cfmDry = true) do={ :set cfmPlanOut ($cfmPlanOut . [$cfmMsgId $1] . "\n") } else={ :log info [$cfmMsgId $1] }
+  :global cfmDry; :global cfmPlanOut; :global cfmMsgId; :global cfmAsc
+  :if ($cfmDry = true) do={ :set cfmPlanOut ($cfmPlanOut . [$cfmMsgId $1] . "\n") } else={
+    # Umlaute aus Werten (Texte in Variablen) zur Laufzeit in ASCII; $cfmAsc definiert agent.rsc
+    :local t [$cfmMsgId $1]
+    :if ([:typeof $cfmAsc] != "nothing") do={ :set t [$cfmAsc $t] }
+    :log info $t
+  }
 }
 :global cfmWarn do={
-  :global cfmDry; :global cfmPlanOut; :global cfmMsgId
-  :if ($cfmDry = true) do={ :set cfmPlanOut ($cfmPlanOut . {%APL900%} . [$cfmMsgId $1] . "\n") } else={ :log warning [$cfmMsgId $1] }
+  :global cfmDry; :global cfmPlanOut; :global cfmMsgId; :global cfmAsc
+  :if ($cfmDry = true) do={ :set cfmPlanOut ($cfmPlanOut . {%APL900%} . [$cfmMsgId $1] . "\n") } else={
+    # Umlaute aus Werten (Texte in Variablen) zur Laufzeit in ASCII; $cfmAsc definiert agent.rsc
+    :local t [$cfmMsgId $1]
+    :if ([:typeof $cfmAsc] != "nothing") do={ :set t [$cfmAsc $t] }
+    :log warning $t
+  }
 }
 # Every message starts with its ID cfm-XXXnnn (DG1.7.2); text without one (e.g. a RouterOS error passed through)
 # gets the generic ID cfm-APL000, so a filter on "^cfm-" still finds every line of cfm
@@ -148,6 +158,9 @@
     :return ($1 = $d)
   }
   :if ($t = "time" and [:len $2] > 0) do={ :return ($1 = [:totime $2]) }
+  # Schalter, die aus sind, lässt RouterOS im get weg (z.B. /ip/dns/static match-subdomain, CHR 7.25.2): fehlt der
+  # Wert und soll "no" sein, ist das gleich - sonst setzte jeder Apply den Eintrag neu
+  :if (($t = "nothing" or $t = "nil") and ($2 = "no" or $2 = "false" or ([:typeof $2] = "bool" and $2 = false))) do={ :return true }
   # "unlimited" liefert RouterOS als 2^32-1 (z.B. /interface/wifi/steering transition-request-count)
   :if ($t = "num" and $2 = "unlimited") do={ :return ($1 = 4294967295) }
   :if ($t = "num" and [:len $2] > 0) do={ :return ($1 = [:tonum $2]) }
@@ -470,7 +483,9 @@
   :local r ({})
   :if (![$cfmHas "manager-backup"]) do={ :return $r }
   :local mb "cfm"
-  :onerror e in={ :if ([/file/get "flash" type] = "directory") do={ :set mb "flash/cfm" } } do={}
+  :onerror e in={ :if ([/file/get "flash" type] ~ "^(directory|disk)\$") do={ :set mb "flash/cfm" } } do={}
+  # Altbestand mit Ablage im RAM (flash/ als "disk", vor 0.9.1): wie $cfmMB dort bleiben
+  :if ($mb != "cfm") do={ :onerror e in={ :if ([:len [/file/find where name="cfm/meta/inventory.rsc"]] > 0 and [:len [/file/find where name=($mb . "/meta/inventory.rsc")]] = 0) do={ :set mb "cfm" } } do={} }
   :local prom false
   :onerror e in={ :if ([:len [/file/get ($mb . "/meta/PROMOTED") name]] > 0) do={ :set prom true } } do={}
   :if ($prom) do={ :return $r }

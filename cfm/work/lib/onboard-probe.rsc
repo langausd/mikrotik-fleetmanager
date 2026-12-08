@@ -4,12 +4,16 @@
 # devmiss nennt, was cfm braucht und der Modus sperrt (fetch, scheduler; flagged) - ohne Menü (vor 7.17) leer.
 # Platzhalter @GW@ (Gateway im Onboarding-VLAN) und @CH@ (Kanal) ersetzt der Manager.
 :onerror e in={ /file/remove [find where name="cfm-probe.txt"] } do={}
+# Uhr vom Manager (@DATE@ @TIME@): Geräte ohne Echtzeituhr starten mit einem alten Datum (hEX S 7.23.1: 2026-06-01),
+# dann lehnt die Update-Prüfung das Zertifikat von upgrade.mikrotik.com ab ("cert not valid before") und das Gerät
+# bleibt auf der alten Version (Hardware 2026-12-07). Nur bei anderem Datum stellen; Abweichung der Zeitzone egal.
+:onerror e in={ :if ([/system/clock/get date] != "@DATE@") do={ /system/clock/set date="@DATE@" time="@TIME@" } } do={}
 :local s
 :onerror e in={ :set s [/system routerboard get serial-number] } do={}
 :if ([:len $s] = 0) do={ :onerror e in={ :set s [/system/license/get system-id] } do={} }
 :if ([:len $s] = 0) do={ :onerror e in={ :set s [/system/license/get software-id] } do={} }
 :local fl "no"
-:if ([:len [/file/find where name="flash" and type="directory"]] > 0) do={ :set fl "yes" }
+:if ([:len [/file/find where name="flash" and (type="directory" or type="disk")]] > 0) do={ :set fl "yes" }
 :if ([:len [/ip/route/find where dst-address="0.0.0.0/0"]] = 0) do={ :onerror e in={ /ip/route/add gateway="@GW@" comment="cfm-onboard" } do={} }
 :onerror e in={ /ip/dns/set servers="@GW@" } do={}
 :local dm ""; :local dmx ""

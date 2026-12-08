@@ -106,6 +106,77 @@ class Tabellen(unittest.TestCase):
                 self.assertEqual(fh.read(), ':log info ("cfm-XYY001 module " . $n)\n')
 
 
+class Einbetten(unittest.TestCase):
+    """embed (0.9.1): Werkzeuge als einzelne Datei tragen ihre Texte in einem erzeugten Block"""
+
+    SRC = ('import sys\n\n' + i18n.EMBED_START + "\nalt\n" + i18n.EMBED_END + "\n\n"
+           'def f(n):\n    return T("TQQ001", n=n) + "|" + T("TQQ002")\n')
+
+    def tabellen(self, d, de2="Klammer {{x}} bleibt"):
+        for lg, t1, t2 in (("de", "Gerät {n} fehlt", de2), ("en", "device {n} missing", "brace {{x}} stays")):
+            with open(os.path.join(d, lg + ".tsv"), "w", encoding="utf-8") as fh:
+                fh.write(f"TQQ000\t-\tTest\nTQQ001\tL\t{t1}\nTQQ002\t-\t{t2}\nTQQ003\t-\tungenutzt\n")
+
+    def lauf(self, src, lang):
+        g = {"__file__": "/nirgends/tools/x.py"}
+        old = os.environ.get("CFM_LANG")
+        os.environ["CFM_LANG"] = lang
+        try:
+            exec(compile(src, "x.py", "exec"), g)
+        finally:
+            if old is None:
+                os.environ.pop("CFM_LANG")
+            else:
+                os.environ["CFM_LANG"] = old
+        return g
+
+    def test_block_und_sprachen(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.tabellen(d)
+            out = i18n.embed(self.SRC, table_dir=d)
+            self.assertNotIn("TQQ003", out)
+            self.assertEqual(i18n.embed(out, table_dir=d), out)  # zweimal gleich
+            self.assertEqual(self.lauf(out, "de")["f"](3), "cfm-TQQ001 Gerät 3 fehlt|Klammer {x} bleibt")
+            g = self.lauf(out, "en")
+            self.assertEqual(g["f"](3), "cfm-TQQ001 device 3 missing|brace {x} stays")
+            g["set_lang"]("de")
+            self.assertEqual(g["LANG"], "de")
+            g["set_lang"]("xx")  # unbekannt: weiter mit CFM_LANG/Locale
+            self.assertIn(g["LANG"], ("de", "en"))
+
+    def test_shell(self):
+        src = ("#!/bin/bash\n" + i18n.EMBED_START + "\n" + i18n.EMBED_END + "\n"
+               'echo "$(T TQQ001 n="a b")|$(T TQQ002)|$(T TQQ004 x="it\'s")"\n')
+        with tempfile.TemporaryDirectory() as d:
+            self.tabellen(d)
+            for lg in ("de", "en"):
+                with open(os.path.join(d, lg + ".tsv"), "a", encoding="utf-8") as fh:
+                    fh.write("TQQ004\t-\t'{x}' \"q\" $HOME\n")
+            out = i18n.embed(src, table_dir=d, kind="sh")
+            self.assertEqual(i18n.embed(out, table_dir=d, kind="sh"), out)
+            p = os.path.join(d, "x.sh")
+            with open(p, "w", encoding="utf-8") as fh:
+                fh.write(out)
+            for lg, want in (("de", "cfm-TQQ001 Gerät a b fehlt|Klammer {x} bleibt|'it's' \"q\" $HOME"),
+                             ("en", "cfm-TQQ001 device a b missing|brace {x} stays|'it's' \"q\" $HOME")):
+                r = subprocess.run(["bash", p], capture_output=True, text=True, env=dict(os.environ, CFM_LANG=lg))
+                self.assertEqual(r.stdout.strip(), want, r.stderr)
+
+    def test_veraltet_und_fehlend(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.tabellen(d)
+            out = i18n.embed(self.SRC, table_dir=d)
+        with tempfile.TemporaryDirectory() as d:
+            self.tabellen(d, de2="anders")
+            self.assertNotEqual(i18n.embed(out, table_dir=d), out)
+        with tempfile.TemporaryDirectory() as d:
+            self.tabellen(d)
+            with self.assertRaises(i18n.I18nError):
+                i18n.embed(self.SRC.replace("TQQ002", "TQQ009"), table_dir=d)
+            with self.assertRaises(i18n.I18nError):
+                i18n.embed("kein Block", table_dir=d)
+
+
 class Muster(unittest.TestCase):
     def test_text_re_trifft_den_text(self):
         t = i18n.text("APL033", "en", free=5, req=9)
@@ -127,6 +198,21 @@ class Muster(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertTrue(r.stdout)  # grep -q "" träfe alles
         self.assertNotIn(r.stdout, "cfm-APL033 Platz fehlt")
+
+
+    def test_cfmasc_gleich_ascii_map(self):
+        # $cfmAsc (Umschrift zur Laufzeit, TODO 115) steht in agent.rsc und mgr-core.rsc: beide gleich und mit
+        # denselben Paaren wie ASCII_MAP des Generators
+        lib = os.path.join(HERE, "..", "cfm", "work", "lib")
+        fns = []
+        for f in ("agent.rsc", "mgr-core.rsc"):
+            src = open(os.path.join(lib, f), encoding="utf-8").read()
+            i = src.index(":global cfmAsc do={")
+            fns.append(src[i:src.index("\n}\n", i)])
+        self.assertEqual(fns[0], fns[1])
+        pairs = re.findall(r'\{"((?:\\[0-9A-F]{2})+)";"((?:\\"|[^"])*)"\}', fns[0])
+        got = {bytes.fromhex(k.replace("\\", "")).decode("utf-8"): v.replace('\\"', '"') for k, v in pairs}
+        self.assertEqual(got, i18n.ASCII_MAP)
 
 
 if __name__ == "__main__":

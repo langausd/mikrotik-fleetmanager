@@ -177,10 +177,13 @@ hochgeladen wurde.
 * **Code ändern:** Der Code enthält statt Texten Marker (`{%APL033 free=$f req=$r%}`), `upload-seed.sh` setzt die
   Texte beim Hochladen ein. Eine Datei aus dem Git-Baum deshalb nicht direkt nach `cfm/work/` kopieren:
   `$cfmRelease` lehnt sie ab („Texte nicht eingesetzt“). Neue Texte trägst du mit `tools/i18n.py` ein
-  ([tools/README.md](../../tools/README.md#i18npy)).
+  ([tools/README_de.md](../../tools/README_de.md#i18npy)).
 * **Werkzeuge** auf deinem Rechner antworten in der Sprache aus `--lang`, sonst `CFM_LANG`, sonst `lang` im
-  Overlay, sonst der des Release-Archivs, sonst der Locale; einige sind noch nur deutsch (Liste in den
-  Release-Notes).
+  Overlay, sonst der des Release-Archivs, sonst der Locale. Seit 0.9.1 sind alle übersetzt außer `tools/i18n.py`
+  selbst. Werkzeuge, die als einzelne Datei auf einem anderen Host laufen (NetBox-Skript, `cfm-lease-pve.py`,
+  `cfm-git-sync`, `cfm-lease.sh`, Zertifikats- und Home-Assistant-Skripte), tragen ihre Texte in einem erzeugten
+  Block (`tools/i18n.py embed`) mit; dort gilt `--lang` bzw. `CFM_LANG` (auch in ihrer Konfigurationsdatei, NetBox:
+  `"lang"` in `/etc/cfm-netbox.json`), sonst die Locale.
 
 ---
 
@@ -215,7 +218,8 @@ Bevor du etwas einspielst, kläre diese Punkte:
 * Subnetz eines VLANs ist `192.168.<VID>.0/24`, Gateway `.1` (änderbar per `gw`, eigenes Netz per `net`).
 * VRRP: reale Router-IP `.250 + routerId`, VIP = Gateway, Priorität `210 − 10 · routerId` (routerId 1 ist
   bevorzugter Master). DHCP und WireGuard schaltet ein neuer Master erst nach 5 s ein, wenn er dann
-  noch Master ist (DR1.5); der Backup schaltet sie sofort ab.
+  noch Master ist (DR1.5); der Backup schaltet sie sofort ab und nach 7 s noch einmal, falls er dann nicht
+  Master ist (DR1.5.1).
 * Interfaces heißen `vlan<VID>` bzw. `vrrp<VID>`, die Bridge heißt `bridge`.
 * **VLAN 88 (`192.168.88.0/24`) ist für das Onboarding reserviert** und darf nicht anderweitig
   benutzt werden; es passt bewusst zur Werks-IP `192.168.88.1` neuer Geräte.
@@ -581,7 +585,8 @@ Die Router fragen `wan.dns` aus dem Hostfile und beantworten selbst nur die Name
   "allow"={"beispiel.de";"cdn.beispiel.com"};
   "forward"={"standort2.example"="192.168.20.2";"vpn.example"={"10.8.0.1";"10.8.0.2"}};
   "log"={"memory"=20000;"syslog"="no"};
-  "self"={"zones"={"lan"};"deny"={"tracker.example"};"hours"=2}
+  "self"={"zones"={"lan"};"deny"={"tracker.example"};"hours"=2};
+  "records"={"mosquitto"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"musik"="nas"}
 }
 ```
 
@@ -609,6 +614,7 @@ Die Router fragen `wan.dns` aus dem Hostfile und beantworten selbst nur die Name
   Schlüsseln. `$cfmShow host=<router>` zeigt eine Zusammenfassung. Fehlen die Einträge, räumt der nächste
   Apply Adlisten, Forwarder, FWD-Einträge und Log-Regeln wieder weg.
 * `self`: DNS-Selbstbedienung (DN3.2), siehe unten.
+* `records`: eigene Einträge (A, AAAA, CNAME, DN3.3), siehe unten – auch auf Geräten mit eigenem DNS-Server.
 * Nicht dabei: DNSSEC-Prüfung im Router (den Upstream so wählen, dass er prüft, z.B. Quad9), Regeln je
   Client (RouterOS kennt keine), Statistik über das RAM-Log hinaus (dafür `syslog`).
 
@@ -641,6 +647,34 @@ Domain selbst für ein paar Stunden frei – ohne zusätzlichen Dienst, alles au
   2026-10-31, gemessen ohne REST); Standard alle 30 s, nur bei sichtbarem Tab.
 * Fällt `self` weg, räumt der nächste Apply User, Gruppe, Skript, Scheduler und die befristeten Einträge weg.
 * Bedienung im Alltag, Einrichtung Schritt für Schritt: 8.14.
+
+**Eigene Einträge (`records`, DN3.3).** Namen, die weder aus `leases.rsc` noch aus dem Inventar kommen – ein
+Server mit fester Adresse, ein Alias, ein Name samt Subdomains –, stehen einmal hier statt in der `post.rsc` jedes
+Routers. cfm legt sie auf allen Routern an und auf jedem anderen Gerät, das selbst DNS beantwortet
+(`/ip/dns allow-remote-requests=yes`, z.B. ein Käfig aus einer `post.rsc`; dort ab dem Apply nach dem Einschalten).
+
+```
+"records"={
+  "mosquitto"="192.168.10.60";                            # A
+  "nas"={"192.168.10.5";"fd00:10::5"};                    # A und AAAA (Liste: je Wert ein Eintrag)
+  "musik"="nas";                                          # CNAME auf nas.<domain>
+  "dev.example"={"a"="192.168.10.7";"sub"="yes";"ttl"="1h"}  # lange Form
+}
+```
+
+* Der Typ folgt aus dem Wert: IPv4-Adresse → A, IPv6-Adresse → AAAA, sonst CNAME. Ein CNAME steht allein, ohne
+  weitere Einträge desselben Namens.
+* Namen und CNAME-Ziele ohne Punkt bekommen die Domain aus `global.rsc` (`mosquitto` → `mosquitto.<domain>`), mit
+  Punkt bleiben sie, wie sie sind.
+* Lange Form: `a`, `aaaa`, `cname` (Wert oder Liste), `sub="yes"` gilt auch für alle Subdomains
+  (`match-subdomain`), `ttl` als Zeit (Standard `1d`).
+* Sperren gehen nicht: RouterOS nimmt `0.0.0.0` und `::` als Eintrag nicht an (`bad A data`), `$cfmCheck` meldet sie
+  als Fehler. Dafür sind `adlists` da.
+* RouterOS lehnt doppelte Einträge ab (`entry already exists`). Ein Name, den schon `leases.rsc` oder ein Gerät
+  liefert, ist deshalb ein Fehler in `$cfmCheck`, ebenso ein Eintrag desselben Namens in einer `post.rsc`.
+  **Umzug aus `post.rsc`:** den Eintrag dort im selben Release löschen, in dem er nach `records` kommt – cfm übernimmt
+  das vorhandene Objekt.
+* Fällt ein Eintrag weg oder schaltet ein Gerät seinen DNS-Server ab, räumt der nächste Apply ihn dort weg.
 
 ### 4.9 `authorized_keys.<user>` (optional)
 
@@ -691,7 +725,7 @@ pflegen die Datei selbst, du kannst sie aber auch direkt editieren (wirkt sofort
 
 | Schlüssel | Bedeutung |
 |---|---|
-| `ports` | Port → Profil |
+| `ports` | Port → Profil. Ändert ein Release `pvid` oder `frame-types` eines Bridge-Ports mit `hw=yes`, schaltet der Apply ihn danach einmal kurz aus und ein, damit der Switch-Chip den neuen Stand übernimmt (DP1.5); am Port zum Manager bzw. Gateway nur eine Warnung (`cfm-SYS019`) – dann von Hand aus/ein |
 | `portDefault` | Profil für alle nicht genannten Ethernet-Ports |
 | `bonds` | Link-Bündel (DP2.1): `{"bond1"={"slaves"="sfp-sfpplus1,sfp-sfpplus2"}}`, optional `"mode"` (`802.3ad` = LACP, Standard, oder `active-backup` mit `"primary"=<slave>`) und `"hash"` (Standard `layer-2-and-3`); LACP mit `lacp-rate=1sec`. Das Profil des Bonds steht unter `ports` (`"bond1"="trunk"`), Einträge der Slaves unter `ports`/`portDefault` gelten nicht. MLAG über zwei Switches: `mlag.rsc` |
 | `stpPrio` | RSTP-Priorität der Bridge (z.B. `"0x4000"` für den Core) |
@@ -744,12 +778,16 @@ den Geräten) brauchst du:
 
 Python-Pakete außerhalb der Standardbibliothek braucht kein Werkzeug. Eigene Voraussetzungen haben nur
 optionale Werkzeuge: `wg-client-setup.sh` braucht NetworkManager (`nmcli`, 8.8), das Testlabor QEMU (12). Auf
-den Geräten und dem Manager läuft nur RouterOS. Einzelheiten zu jedem Werkzeug: [tools/README.md](../../tools/README.md).
+den Geräten und dem Manager läuft nur RouterOS. Einzelheiten zu jedem Werkzeug: [tools/README_de.md](../../tools/README_de.md).
 
 ### 6.1 Vorlage anpassen
 
 Lege deine Standortdaten als privates Overlay an; Git ignoriert die Verzeichnisse `site/` und
-`site-*/`. `tools/new-site.py` legt es aus den Beispieldaten an, setzt Manager-Name, Uplink,
+`site-*/`. Am einfachsten geht das mit dem **Konfigurations-Wizard** (6.11): `tools/wizard/site-wizard.html` im
+Browser öffnen, Netz, Geräte, Verkabelung und WLAN eingeben, das ZIP herunterladen und im Wurzelverzeichnis des Repos
+auspacken. Er schreibt die ganze Site samt Hostfiles und einen Onboarding-Plan (`ONBOARDING.md`), der die
+Abschnitte 6.2 bis 7.3 für deine Geräte in der richtigen Reihenfolge zusammenfasst; Python braucht er nicht.
+Ohne Wizard legt `tools/new-site.py` das Overlay aus den Beispieldaten an, setzt Manager-Name, Uplink,
 Admin-User und Management-Zugang ein und schreibt dazu eine `STAND.md` und einen
 `bootstrap-manager.rsc` mit ausgefülltem Kopf:
 
@@ -853,6 +891,9 @@ funktionieren damit unverändert.
 4. **CAPsMAN** (Rolle `capsman`, z.B. `switch,capsman`) – am besten ein Gerät ohne VM darunter;
    ohne übernimmt der Primary-Manager (6.6).
 5. **APs.**
+
+Der Onboarding-Plan des Wizards (6.11) folgt dieser Reihenfolge und berücksichtigt die Verkabelung: Ein Gerät kommt
+nie vor dem Gerät, an dem es hängt.
 
 ### 6.5 Git-Sicherung (optional)
 
@@ -1012,6 +1053,54 @@ den neuesten Stand. Ein Skript statt einer Datei, weil die API Dateien über 4 K
 Nur der Primary schreibt es: Fällt er aus, meldet `cfm_fleet.py` einen Fehler (Sensor in HA nicht verfügbar), der
 Backup meldet den Ausfall wie gehabt (`primary`, 8.9). Das Skript ersetzt nichts: `$cfmStatus` und die Meldungen bleiben, wie sie sind.
 
+### 6.11 Konfigurations-Wizard: Site und Onboarding-Plan (DT2.10, DT2.11, DO2.3)
+
+`tools/wizard/site-wizard.html` ist eine einzelne HTML-Datei, die ohne Netz und ohne Python im Browser läuft (auch
+aus dem entpackten Release). Der Stand bleibt im Browser gespeichert; nichts verlässt den Rechner. Die Schritte:
+
+1. **Start:** Name der Site (`site-<name>`) und ihre Sprache. Woher die Geräte kommen:
+   * *Neu aufbauen* – alles im Dialog.
+   * *Laufender Gerätepark* – auf jedem Gerät `/export terse file=<name>`, die Dateien herunterladen und auswählen
+     (mehrere auf einmal). Der Wizard übernimmt Identity, Modell, Seriennummer, MGMT-Adresse, ein Profil je
+     Bridge-Port (`trunk` bei getaggten VLANs, `hybrid:<pvid>` mit eigener PVID, sonst `access:<pvid>`) und die
+     VLANs; das Gerät steht danach auf „Bestand“. Ein Port, hinter dem ein Switch hängen kann, braucht `vport:<vid>`
+     statt `access:<vid>` – das sieht der Export nicht, bitte von Hand ändern (7.3).
+   * *NetBox oder gespeicherte Sitzung* – eine `wizard.json` von früher oder den NetBox-Export: Custom Script
+     *cfm-Export* in NetBox (`tools/netbox/README.md`) oder `tools/netbox-export.py --netbox … --token-file …
+     --site <slug> -o wizard.json`. Geräte mit `cfm_role`, Port-Profile, Kabel (als Uplink und Gegenstelle), VLANs
+     und das MGMT-Netz kommen dann aus NetBox; Geräte ohne `cfm_role` vor den cfm-Geräten werden „außerhalb von cfm“.
+2. **Netz:** MGMT-VLAN und -Netz, Gateway, dein Admin-Benutzer, Management-Zugang (`mgmtExtra`), VLANs mit Zone,
+   DHCP-Bereich und Isolation. MGMT und das Onboarding-VLAN 88 legt der Wizard selbst an; `policy` und das Profil
+   `trunk-ap` nennen nur die Zonen, die es in der Site gibt.
+3. **Geräte:** je Gerät Name, Zustand, Rollen, Ring, MGMT-IP (Knopf „Vorschlag“), Modell, Seriennummer und die
+   Verkabelung: **Uplink-Port** (Richtung Manager bzw. Bestandsnetz), **hängt an** (Gerät oder Bestandsnetz) und der
+   **Port dort**. Daraus entstehen beide Enden des Kabels im Hostfile (`trunk`, zu einem reinen AP `trunk-ap`) und
+   zwischen zwei cfm-Geräten `links` für `$cfmLinks`. Ein Bestandsgerät behält am Uplink das Profil, das die Gegenseite heute liefert
+   („Uplink-Profil“, z.B. `hybrid:20`). Router bekommen das WAN (Port oder `vlan<VID>`, DHCP oder festes Gateway);
+   ab zwei Routern vergibt der Wizard `routerId` 1, 2 … (VRRP), die MGMT-IP ist dann `.250 + routerId`, beim
+   Einzelrouter das Gateway. Weitere Ports als `Port=Profil`, dazu `portDefault`. Gegenstellen, die cfm nicht
+   verwaltet (Internet-Router, Bestands-Switch), legst du als „außerhalb von cfm“ an.
+4. **WLAN:** Land und SSIDs (die erste ist die master-SSID), je SSID VLAN, Bänder, Isolation und „alte Geräte“
+   (WPA2 ohne FT und PMF, wie die IoT-SSID der Vorlage). Kanäle und alles Weitere kommen aus der Vorlage.
+5. **Extras:** Syslog-Server, Benachrichtigungs-URL, SNMPv3 (Server, Benutzer, Standort) und die Liste der weiteren
+   Funktionen mit ihren Kapiteln hier im Admin-Guide.
+6. **Prüfen und Download:** Fehler mit Sprung zum Schritt; ohne Fehler eine Vorschau jeder Datei, „Site als ZIP
+   herunterladen“ und „wizard.json speichern“.
+
+Das ZIP enthält `site-<name>/` mit `global.rsc`, `vlans.rsc`, `wifi.rsc`, den übrigen Vorlagen, `meta/inventory.rsc`,
+`hosts/<gerät>.rsc`, `lang`, `bootstrap-manager.rsc`, `STAND.md`, `ONBOARDING.md` und `wizard.json`. Die Kommentare der
+Beispieldateien bleiben erhalten. **`ONBOARDING.md`** ist der Plan zum Abhaken: Vorbereitung (Prüfung, Weg des
+MGMT-VLANs zum Manager, Gateway, Sicherung der Bestandsgeräte), der Primary-Manager (6.2), die Secrets mit allen
+Schlüsseln (6.3), dann je Gerät die Befehle – `$cfmRegister` und `$cfmOnboard sw=<Gegenstelle> port=<Port>` für neue
+Geräte, `manual=yes`, solange die Gegenstelle nicht von cfm verwaltet wird (DO1.7), Übernahme mit oder ohne Reset für
+Bestandsgeräte (7.3). Die Reihenfolge: Router samt den Geräten auf dem Weg dorthin zuerst, dann vom Manager nach
+außen, innerhalb einer Ebene Switch, Backup-Manager, CAPsMAN, AP. Liegt ein neues Gerät zwischen Manager und
+Bestandsnetz, warnt der Plan: Es muss das MGMT-VLAN schon vor dem Bootstrap des Managers durchreichen.
+
+Mit Python erzeugt `tools/new-site.py --from <site>/wizard.json --force` die Site jederzeit neu – dieselben Dateien wie
+der Wizard (ein Test hält beide Generatoren gleich). Bewusst nicht im Wizard: Bonds und MLAG, WireGuard,
+Freigabelisten, Leases und alles aus Abschnitt 8; nach dem Onboarding wie gewohnt in den Site-Daten ergänzen.
+
 ## 7. Geräte aufnehmen
 
 ### 7.1 Automatisch: Push in die Werks-Config (empfohlen)
@@ -1044,7 +1133,19 @@ Voraussetzung: Router und Switches bis zum Zielport sind bereits aufgenommen (so
 Das dauert je nach Update 5–15 Minuten. Zu beachten:
 * immer nur **ein** Gerät gleichzeitig, und während einer Sitzung **nicht releasen**
   (ein Apply auf dem Switch würde den Port vorzeitig zurücksetzen);
-* **Router** mit Werks-Config über einen **LAN-Port** anschließen, `ether1` ist dort WAN mit Firewall;
+* **Zielport mit Trunk-Profil** (`trunk`, `trunk-ap`): Nach dem Bootstrap spricht das Gerät MGMT getaggt. Ein Port
+  mit Access-Profil führt das MGMT-VLAN nicht, das Gerät wäre danach unerreichbar; dazu sperrt sein BPDU-Guard schon
+  die Werks-Bridge eines Routers (RSTP). `$cfmOnboard` prüft den Port am Switch und lehnt ihn dann ab („führt das
+  MGMT-VLAN … nicht getaggt“);
+* **Router** mit Werks-Config über einen **LAN-Port** anschließen, `ether1` ist dort WAN mit Firewall. Hängt der
+  Router im Betrieb an `ether1` (z.B. PoE-Eingang), im Hostfile vorübergehend den LAN-Port als Trunk eintragen
+  (`"ether2"="trunk"`), nach dem Onboarding umstecken und den Eintrag wieder entfernen;
+* **Uhr und Update-Prüfung:** Die Probe stellt die Uhr des Geräts auf das Datum des Managers. Geräte ohne
+  Echtzeituhr (z.B. hEX S) starten mit einem alten Datum, dann lehnte die Update-Prüfung das Zertifikat des
+  Update-Servers ab. Scheitert die Prüfung trotzdem (kein Internet im Onboarding-VLAN, DNS), steht das im Log
+  (`cfm-ONB100`); das Onboarding geht mit der installierten Version weiter, sofern sie `rosMin` erreicht. Ältere
+  Versionen können Teile der Konfiguration nicht (z.B. SNMP mit SHA256 erst ab 7.25, 8.12) – dann das Gerät später
+  per `$cfmUpgrade` aktualisieren;
 * **APs** müssen im Werkszustand per DHCP eine Adresse holen (CAPs-Modus) oder `192.168.88.1` haben;
 * **Geräte mit PoE-Eingang nur an ether1** (z.B. hAP): Ihre normale Werks-Config macht ether1 zum
   WAN-Port mit Firewall, darüber geht kein Onboarding. Starte sie stattdessen im **CAPs-Modus**:
@@ -1862,7 +1963,8 @@ $cfmSecret key=snmp.priv value="…"
 ```
 
 Die Rolle `base` legt auf jedem Gerät die Community `librenms` an (authPriv, `auth` SHA256 bzw.
-SHA1/SHA384/SHA512, Verschlüsselung AES – 128 Bit, mehr kann RouterOS nicht –, nur lesend, nur von
+SHA1/SHA384/SHA512 – SHA256 bis SHA512 erst ab RouterOS 7.25; ältere Geräte bekommen keine Community, das Log
+warnt mit `cfm-XSN002`, SNMP fehlt dort bis zum Update –, Verschlüsselung AES – 128 Bit, mehr kann RouterOS nicht –, nur lesend, nur von
 `from`), schaltet die Standard-Community `public` ab (v1/v2c ohne Passwort; löschen lässt RouterOS sie
 nicht) und SNMP ein, mit `contact` und `location` (je Gerät überschreibbar per Hostfile `location`). Bis
 der Secret-Push die Passwörter bringt, trägt die Community Zufallswerte; legt der Apply sie neu an, fordert
@@ -2308,7 +2410,7 @@ Gerät von selbst einen neuen.
 
 ### 8.21 NetBox: planen und abgleichen (DT2.3)
 
-Du planst Geräte, Verkabelung, Ports, VLANs, Prefixe und Adressen in NetBox (ab 3.7, auch 4.x bis 4.6). `tools/netbox-abgleich.py`
+Du planst Geräte, Verkabelung, Ports, VLANs, Prefixe und Adressen in NetBox (ab 3.7, auch 4.x bis 4.6). `tools/netbox-compare.py`
 vergleicht diesen Plan mit dem Soll in cfm und dem Ist auf den Geräten und nennt die Unterschiede. Übernehmen musst du
 sie selbst: im cfm-Editor oder in den Site-Daten, wie jede andere Änderung. NetBox schreibt nichts in cfm (DT2.2).
 
@@ -2320,15 +2422,18 @@ Primary-Manager (SSH); auf den Geräten selbst ändert keines etwas.
 | Tool | Richtung | schreibt | Token |
 |---|---|---|---|
 | `netbox-import.py` | cfm → NetBox, einmal am Anfang | NetBox (nur Neues und leere Felder) | mit Schreibrecht |
-| `netbox-import.py --live` | Ist → NetBox, regelmäßig | nur die Ist-Felder `cfm_ist_*` | mit Schreibrecht |
-| `netbox-abgleich.py` | vergleicht Plan, Soll, Ist | nichts | lesend |
-| `netbox-uebernahme.py` | NetBox → Site-Daten | nur mit `--write`, ins lokale Overlay | lesend |
+| `netbox-import.py --live` | Ist → NetBox, regelmäßig | nur die Ist-Felder `cfm_live_*` | mit Schreibrecht |
+| `netbox-compare.py` | vergleicht Plan, Soll, Ist | nichts | lesend |
+| `netbox-adopt.py` | NetBox → Site-Daten | nur mit `--write`, ins lokale Overlay | lesend |
 | Custom Script `cfm_abgleich.py` | wie der Abgleich, aus NetBox | nichts | keins (Datenbank), SSH als `cfm-netbox` |
 
 Die Optionen sind seit cfm 0.9.0 englisch (DG1.7.2): `--write`, `--live`, `--adopt-plan`, `--overwrite`,
 `--read-only`, `--insecure`, `--save-plan`, `--all`, `--type-yaml`, `--vrf-net`, `--diff-file`. Die alten deutschen
 (`--schreiben`, `--ist`, `--plan-uebernehmen` …) gehen bis 1.0.0 weiter, mit einer Warnung – Timer und Skripte, die
-sie nutzen, dann umstellen.
+sie nutzen, dann umstellen. Seit 0.9.1 sind auch die Namen englisch: `netbox-compare.py` (bis 0.9.0
+`netbox-abgleich.py`) und `netbox-adopt.py` (`netbox-uebernahme.py`); die alten Dateien leiten bis 1.0.0 mit Warnung
+weiter, auch für das Custom Script mit altem Pfad in `/etc/cfm-netbox.json`. Die Ist-Felder heißen `cfm_live_*` (bis
+0.9.0 `cfm_ist_*`), `--json` liefert englische Schlüssel (`area`, `kind`, `object`, `text`).
 
 **Einführung an einem Standort**, Schritt für Schritt (so am zweiten Standort gegen NetBox 4.6 gelaufen, TEST-STATUS):
 
@@ -2340,9 +2445,9 @@ sie nutzen, dann umstellen.
    `--write`. Nutzt schon ein anderer Standort dieselben Netze (Onboarding, WireGuard-Admin), meldet der Probelauf
    das: dann mit `--vrf`/`--vrf-net` (siehe *Start-Import*). Ein zweiter Lauf zeigt nichts Neues mehr.
 3. Das Schreib-Token sperren oder löschen, außer `--live` soll regelmäßig laufen (dann eigenes Token dafür).
-4. `netbox-abgleich.py` mit dem lesenden Token: Direkt nach dem Import 0 Abweichungen. Die Hinweise (`!`) lesen:
+4. `netbox-compare.py` mit dem lesenden Token: Direkt nach dem Import 0 Abweichungen. Die Hinweise (`!`) lesen:
    fehlende `links` (fertige Zeile fürs Hostfile), abgeschaltete Ports, Geräte außerhalb von cfm, Geräte ohne Ist.
-5. Ab jetzt planst du in NetBox. Ändern geht immer über die Site-Daten: `netbox-uebernahme.py` zeigt den Vorschlag,
+5. Ab jetzt planst du in NetBox. Ändern geht immer über die Site-Daten: `netbox-adopt.py` zeigt den Vorschlag,
    `--write` trägt ihn ins Overlay, dann `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`. Danach
    wieder abgleichen. Umgekehrt: Was du direkt in cfm änderst, zeigt der Abgleich als Abweichung, bis es in NetBox
    nachgetragen ist (oder `--live --adopt-plan` es anlegt).
@@ -2379,7 +2484,7 @@ install -m 600 /dev/null ~/.netbox-token && nano ~/.netbox-token      # nur das 
 **Abgleichen.**
 
 ```bash
-tools/netbox-abgleich.py --netbox https://netbox.example --token-file ~/.netbox-token --site <slug> --manager admin@<manager>
+tools/netbox-compare.py --netbox https://netbox.example --token-file ~/.netbox-token --site <slug> --manager admin@<manager>
 ```
 
 Statt `--token-file` geht auch `NETBOX_TOKEN=…`. Hat die NetBox ein eigenes oder selbstsigniertes Zertifikat (das
@@ -2430,7 +2535,7 @@ Prefix schon global an einer anderen Site, überspringt der Import ihn samt Adre
 `--vrf <standort> --vrf-net 192.168.88.0/24 --vrf-net 192.168.250.0/24` legt er diese Netze und ihre Adressen in
 einer eigenen VRF an, alles andere bleibt global. Der Abgleich findet die VRF selbst über die Prefixe der Site.
 
-Danach `tools/netbox-abgleich.py`: Direkt nach dem Import sollte es keine Abweichung melden.
+Danach `tools/netbox-compare.py`: Direkt nach dem Import sollte es keine Abweichung melden.
 
 **Regelmäßiges Update (`--live`, DT2.4).** Nach dem Start-Import hält `netbox-import.py --live` die Ist-Felder in NetBox
 aktuell, z.B. per Timer im NetBox-Container (Token mit Schreibrecht):
@@ -2441,8 +2546,8 @@ tools/netbox-import.py --site <slug> --manager cfm-netbox@<manager> --read-only 
 tools/netbox-import.py … --live --adopt-plan                                      # Neues auch anlegen
 ```
 
-* Ist-Felder (eigene Custom Fields, nur cfm schreibt sie): `cfm_ist_ros` (RouterOS) und `cfm_ist_seen` (letzte
-  Statusmeldung, UTC) am Gerät, `cfm_ist_nachbar` (LLDP/MNDP: `<Gerät>:<Port>`) am Interface; eine leere Seriennummer
+* Ist-Felder (eigene Custom Fields, nur cfm schreibt sie): `cfm_live_ros` (RouterOS) und `cfm_live_seen` (letzte
+  Statusmeldung, UTC) am Gerät, `cfm_live_neighbor` (LLDP/MNDP: `<Gerät>:<Port>`) am Interface (bis 0.9.0 `cfm_ist_*`: der erste Lauf von `--live` bzw. *cfm-Ist* benennt sie um, die Werte bleiben); eine leere Seriennummer
   wird gefüllt, eine abweichende nur gemeldet. Geschrieben wird nur, was sich geändert hat.
 * Neue Objekte (Gerät, Port, Kabel, Adresse …) zeigt der Lauf wie der Probelauf mit `+`; `--adopt-plan` legt sie
   an und füllt leere Plan-Felder. Abweichende Plan-Werte (z.B. ein anderes `cfm_port`) bleiben in NetBox stehen und
@@ -2456,13 +2561,13 @@ tools/netbox-import.py … --live --adopt-plan                                  
   wiederkehrender Job (*Recurs every*), Einrichtung wie der Abgleich in `tools/netbox/README.md`.
 
 **Plan übernehmen (NetBox → cfm, DT2.5).** Was in NetBox geplant ist, kommt als Vorschlag in die Site-Daten:
-`tools/netbox-uebernahme.py` zeigt einen unified diff gegen das Site-Overlay, `--write` trägt ihn dort ein.
+`tools/netbox-adopt.py` zeigt einen unified diff gegen das Site-Overlay, `--write` trägt ihn dort ein.
 NetBox selbst schreibt nie in cfm – übernommen wird erst mit `upload-seed.sh --site` und einem Release.
 
 ```bash
-tools/netbox-uebernahme.py --overlay site-a --netbox https://netbox.example --token-file ~/.netbox-token --site <slug>
-tools/netbox-uebernahme.py … --diff-file vorschlag.diff     # als Datei (patch -p1 -d site-a < vorschlag.diff)
-tools/netbox-uebernahme.py … --write                     # Overlay ändern, dann git diff, upload-seed.sh --site
+tools/netbox-adopt.py --overlay site-a --netbox https://netbox.example --token-file ~/.netbox-token --site <slug>
+tools/netbox-adopt.py … --diff-file vorschlag.diff     # als Datei (patch -p1 -d site-a < vorschlag.diff)
+tools/netbox-adopt.py … --write                     # Overlay ändern, dann git diff, upload-seed.sh --site
 ```
 
 * `hosts/<gerät>.rsc`: `ports` aus `cfm_port` der Interfaces, `portDefault` aus `cfm_port_default`,
@@ -2486,11 +2591,11 @@ tools/netbox-uebernahme.py … --write                     # Overlay ändern, da
 `cfm-netbox` vom Primary-Manager. Der darf nur lesen und `cfm-netbox-run` starten; das Skript gibt Soll und Ist als Text
 aus (kein SFTP). Dafür in `global.rsc` `"netbox"={"from"={"<IP des Containers>/32"}}` und den Schlüssel des
 Containers als `authorized_keys.cfm-netbox`; Einrichtung im Container: `tools/netbox/README.md`. Dasselbe von der
-Kommandozeile: `netbox-abgleich.py … --manager cfm-netbox@<manager> --read-only --key <datei>`.
+Kommandozeile: `netbox-compare.py … --manager cfm-netbox@<manager> --read-only --key <datei>`.
 
 **Grenzen.** Kabel zu Geräten ohne LLDP/MNDP sieht nur NetBox und das Hostfile. Adressen aus DHCP (z.B. ein WAN mit
 `dhcp`) fehlen im Export. Der Weg über `cfm-netbox` wertet immer das letzte Release aus (kein `--ver`). Vorschläge für
-die Site-Daten macht `netbox-uebernahme.py` (siehe oben).
+die Site-Daten macht `netbox-adopt.py` (siehe oben).
 
 ### 8.22 Leases von außen eintragen (DN1.3)
 
@@ -2904,7 +3009,11 @@ Inventarname.
 
 ## 14. Dateien und Objekte
 
-**Auf dem Manager** (`cfm/`, auf Geräten mit `flash/`-Verzeichnis `flash/cfm/`):
+**Auf dem Manager** (`cfm/`, auf Geräten mit `flash/` – RouterOS meldet es je nach Version als Verzeichnis oder als
+Disk – `flash/cfm/`; den Seed dann mit `tools/upload-seed.sh … --base flash/cfm` hochladen). Ein Manager, der bis 0.9.0
+auf einem Gerät mit `flash/` als Disk eingerichtet wurde, liegt unter `cfm/` im RAM und ist nach einem Neustart leer;
+er bleibt dort und meldet `cfm-MGR068`. Umziehen: Manager neu aufsetzen (Seed mit `--base flash/cfm`, Bootstrap), die
+Geräte neu aufnehmen – sie holen über den beim Enroll gespeicherten Pfad.
 
 | Pfad | Inhalt |
 |---|---|
@@ -2938,7 +3047,9 @@ es mit dem API-User aus `capsmanApi`, DU4.5).
 **Auf jedem Gerät:** User `cfm` (Manager-Schlüssel), Skripte `cfm-agent` und `cfm-conf`, Scheduler
 `cfm-agent` (Takt) und `cfm-agent-boot` (20 s nach jedem Neustart), Geräteschlüssel als `/ppp secret` `cfm:key`, Dateien `cfm/state.json`, `cfm/out/`,
 `cfm/dl/` (auf Manager und CAPsMAN mit `web/` für das Lesezeichen „cfm“, DT3.2; auf Routern `web/cfm-dns.js`), `cfm/pre.backup`, mit `hosts/<name>.post.rsc` `cfm/post.json` (deren cfm-Objekte, für
-den Probelauf), beim Probelauf `cfm/pl/` und `cfm/out/plan.txt`; Firewall-Blöcke
+den Probelauf), beim Probelauf `cfm/pl/` und `cfm/out/plan.txt` – auf Geräten mit `flash/` (Verzeichnis oder Disk,
+z.B. hEX) alles unter `flash/cfm/`, sonst läge es im RAM und wäre nach einem Neustart weg; ein Agent bis 0.9.0 legte
+es dort unter `cfm/` ab, der erste Lauf ab 0.9.1 zieht um (`cfm-APL073`); Firewall-Blöcke
 `cfm:fwb…` (Nicht-Router) und `cfm:fw6…` (IPv6); Interface-Liste `DISC` (Nachbarsuche); Bonds
 `cfm:bond:<name>` (Peer-Bond eines MLAG-Paars `peer-<Paar>`); mit isolierten VLANs die Interface-Liste
 `cfm-iso` und der Bridge-Filter-Block `cfm:iso…`; mit `syslog` die Log-Aktion `cfmremote` samt Regeln, mit
@@ -2973,6 +3084,7 @@ mit `wireguard.rsc` `sites` das Skript `cfm-wgsite` samt Scheduler (DR4.3), mit 
 | `cfm-mgr: aus work/lib/ (weicht vom installierten Stand ab): …` | nach einem Framework-Upload: neuer Manager-Code in `work/`, noch nicht releast (DM1.4) | normal; mit dem nächsten Release sind beide gleich. Bleibt die Zeile nach dem Apply auf dem Manager, wurde `work/lib/` danach geändert |
 | `cfm-mgr: Rollback von vN auf diesem Manager - es gilt der installierte Code` bzw. Warnung beim Release | der letzte Apply auf dem Manager selbst scheiterte oder der Watchdog rollte zurück (DM1.4) | Ursache im Log des Managers suchen (`cfm: Apply vN fehlgeschlagen` bzw. `Watchdog`), beheben, releasen – das Flag geht weg, sobald eine neuere Version durchläuft (oder `$cfmPush host=<manager> force=yes`) |
 | cfm-Editor „WLAN-Schild“: „Vault: cfm:psk.<key> fehlt“, Druck gesperrt | Passphrase nicht im Vault dieses Managers | `$cfmSecret key=psk.<key> value=…` (bzw. `ppsk.<key>.<name>`), Schild neu öffnen |
+| cfm-Editor: „Anmeldung abgelaufen – bitte neu anmelden“ über der Ansicht, oder rot „Nicht angemeldet“ | Die im Browser gemerkten Zugangsdaten gelten nicht mehr: Passwort geändert, User gesperrt oder Tippfehler in der Anmeldung eines anderen cfm-Lesezeichens (ersetzt die gemerkten Daten) | neu anmelden; ungespeicherte Änderungen bleiben, der Aufruf läuft danach weiter (TODO 116) |
 | Log `cfm-XSK002 authorized_keys.<user>: Key N nicht angelegt …`, danach „vorhandene Keys bleiben stehen“ | Zeile ist kein Key, den RouterOS annimmt (nur rsa, ed25519, ed25519-sk) | Zeile korrigieren, releasen; bis dahin entfernt cfm für diesen User keine Keys |
 | Warnung „Paket wifi-qcom-ac“ (Log des AP bzw. `$cfmCheck`) | AP mit altem Treiber übernimmt das VLAN einer SSID nicht vom CAPsMAN (TODO 23) | Gerät nicht als `ap` unter cfm betreiben |
 | Secret-Push: „Identitätsprüfung fehlgeschlagen“ (Log: „Identitaetspruefung …“) | Geräteschlüssel passt nicht, oder ein anderes Gerät antwortet unter der IP | Gerät prüfen; nach einem Reset `$cfmEnroll … rekey=yes` |

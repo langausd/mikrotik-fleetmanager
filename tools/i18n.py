@@ -23,10 +23,16 @@ Aufruf:
     i18n.py expand --lang de DATEI   eine Datei ersetzt auf stdout
     i18n.py text --lang de ID k=v    Klartext einer ID (Tests, Skripte); mit --re/--ere als grep-Muster
     i18n.py check                    Tabellen und alle Marker im Repo prüfen (Exit 1 bei Fehlern)
+    i18n.py embed [DATEI ...]        Textblock in Werkzeugen erneuern, die als einzelne Datei laufen (ohne DATEI: alle)
     i18n.py catalog [--check]        Meldungskatalog docs/<sprache>/messages.md je Sprache schreiben (prüfen)
     i18n.py langs                    vorhandene Sprachen
 
 Die ID <Bereich>000 (z.B. APL000) ist der Name des Bereichs im Katalog.
+
+Werkzeuge, die als einzelne Datei installiert werden (NetBox, PVE, Home Assistant, Zertifikatsserver), können die
+Tabellen nicht lesen. Sie tragen zwischen EMBED_START und EMBED_END einen erzeugten Block: die Texte ihrer IDs in allen
+Sprachen, die Sprachwahl (CFM_LANG, release-lang, Locale) und T(ID, name=wert). `embed` schreibt ihn, `check` meldet
+einen veralteten Block.
 """
 import os
 import re
@@ -478,6 +484,141 @@ def write_catalogs(check_only=False, root=ROOT):
 
 
 # ---------------------------------------------------------------- Prüfung
+EMBED_START = "# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---"
+EMBED_END = "# --- cfm-i18n Ende ---"
+EMBED_ID_RE = re.compile(r"[\"']([A-Z]{3}[0-9]{3})[\"']")
+
+EMBED_CODE = '''
+import os as _i18n_os  # noqa: E402
+
+def _i18n_lang(cli=None):
+    """--lang, CFM_LANG, release-lang neben tools/, Locale (de_* -> de, sonst en)"""
+    loc = _i18n_os.environ.get("LC_ALL") or _i18n_os.environ.get("LC_MESSAGES") or _i18n_os.environ.get("LANG") or ""
+    cands = [cli, _i18n_os.environ.get("CFM_LANG")]
+    try:
+        with open(_i18n_os.path.join(_i18n_os.path.dirname(_i18n_os.path.dirname(_i18n_os.path.abspath(__file__))), "release-lang"),
+                  encoding="utf-8") as fh:
+            cands.append(fh.read().strip())
+    except OSError:
+        pass
+    cands.append("de" if loc.startswith("de") else "en")
+    return next((c for c in cands if c in _I18N), "en")
+
+
+LANG = _i18n_lang()
+
+
+def set_lang(lang):
+    """Sprache umstellen (z.B. --lang oder Einstellung des Aufrufers); unbekannte bleiben ohne Wirkung."""
+    global LANG
+    LANG = _i18n_lang(lang)
+
+
+def T(mid, **kw):
+    return _I18N[LANG][mid].format(**kw)
+'''
+
+
+def _fmt_text(mid, ent):
+    """Tabellentext -> str.format-Vorlage (Klammern verdoppelt, Platzhalter {name}, Log-ID davor)."""
+    t = ent["text"]
+    if ent["log"]:
+        t = ("cfm-" + mid + t) if t.startswith(":") else ("cfm-" + mid + " " + t)
+    return "".join(v.replace("{", "{{").replace("}", "}}") if k == "lit" else "{" + v + "}" for k, v in parse_text(t))
+
+
+def _strip_embed(src):
+    a = src.find(EMBED_START)
+    b = src.find(EMBED_END, a + 1) if a >= 0 else -1
+    if a < 0 or b < 0:
+        return None, None
+    return src[:a], src[b + len(EMBED_END):]
+
+
+EMBED_SH = '''
+# Sprache: CFM_LANG (Umgebung oder Konfiguration), release-lang neben tools/, Locale (de_* -> de, sonst en)
+_cfm_lang() {
+  local c rl
+  rl="$(dirname "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")")/release-lang"
+  for c in "${1:-}" "${CFM_LANG:-}" "$(cat "$rl" 2>/dev/null || true)" \\
+           "$(case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*) echo de;; *) echo en;; esac)"; do
+    case " $_CFM_LANGS " in *" $c "*) echo "$c"; return;; esac
+  done
+  echo en
+}
+CFM_L=$(_cfm_lang)
+# T ID [name=wert ...] - Text der ID in $CFM_L, Platzhalter {name} ersetzt
+T() {
+  local id=$1 t kv k
+  shift
+  t=$(_cfm_text "$CFM_L:$id")
+  for kv in "$@"; do k=${kv%%=*}; t=${t//"{$k}"/${kv#*=}}; done
+  t=${t//"{{"/"{"}; printf '%s' "${t//"}}"/"}"}"
+}
+'''
+
+
+def _sh_quote(s):
+    return "'" + s.replace("'", "'\\''") + "'"
+
+
+def embed(src, table_dir=TABLE_DIR, kind="py"):
+    """Quelltext mit EMBED_START/EMBED_END -> Quelltext mit aktuellem Block (IDs: alle "ABC123" außerhalb des Blocks).
+    kind "sh": Shell-Funktionen T/_cfm_text statt Python."""
+    head, tail = _strip_embed(src)
+    if head is None:
+        raise I18nError(f"kein Block {EMBED_START!r} … {EMBED_END!r}")
+    if kind == "sh":
+        ids = sorted(set(re.findall(r"\bT\s+([A-Z]{3}[0-9]{3})\b", head + tail)))
+        out = [EMBED_START, f"_CFM_LANGS={_sh_quote(' '.join(langs(table_dir)))}", "_cfm_text() {", '  case "$1" in']
+        for lg in langs(table_dir):
+            tab = table(lg, table_dir)
+            miss = [m for m in ids if m not in tab]
+            if miss:
+                raise I18nError(f"ID {' '.join(miss)} fehlt in {lg}.tsv")
+            for m in ids:
+                # Vorlage mit {name}; {{ }} bleiben bis T() (Platzhalter zuerst ersetzen)
+                t = tab[m]["text"]
+                if tab[m]["log"]:
+                    t = ("cfm-" + m + t) if t.startswith(":") else ("cfm-" + m + " " + t)
+                out.append(f"    {lg}:{m}) printf '%s' {_sh_quote(unescape(t))};;")
+        out += ['    *) printf \'%s\' "${1#*:}";;', "  esac", "}"]
+        return head + "\n".join(out) + EMBED_SH + EMBED_END + tail
+    ids = sorted(set(EMBED_ID_RE.findall(head + tail)))
+    out = [EMBED_START, "_I18N = {"]
+    for lg in langs(table_dir):
+        tab = table(lg, table_dir)
+        miss = [m for m in ids if m not in tab]
+        if miss:
+            raise I18nError(f"ID {' '.join(miss)} fehlt in {lg}.tsv")
+        out.append(f"    {lg!r}: {{")
+        out.extend(f"        {m!r}: {_fmt_text(m, tab[m])!r}," for m in ids)
+        out.append("    },")
+    out.append("}")
+    return head + "\n".join(out) + EMBED_CODE + EMBED_END + tail
+
+
+def embed_kind(path):
+    """py oder sh (Endung .sh oder Shebang einer Shell)"""
+    if path.endswith(".sh"):
+        return "sh"
+    if path.endswith(".py"):
+        return "py"
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        first = fh.readline()
+    return "sh" if re.match(r"#!.*\b(ba|da|)sh\b", first) else "py"
+
+
+def embed_files(root=ROOT):
+    for base, _, files in os.walk(os.path.join(root, "tools")):
+        for f in sorted(files):
+            if f != "i18n.py" and not f.endswith((".md", ".json", ".tsv", ".service", ".timer", ".example", ".pyc")):
+                p = os.path.join(base, f)
+                with open(p, encoding="utf-8", errors="replace") as fh:
+                    if EMBED_START in fh.read():
+                        yield p
+
+
 def iter_sources(root=ROOT):
     for d in SRC_DIRS:
         for base, _, files in os.walk(os.path.join(root, d)):
@@ -563,10 +704,24 @@ def check(root=ROOT, table_dir=TABLE_DIR):
     areas = {m[:3] for m in ref}
     for base, _, files in os.walk(os.path.join(root, "tools")):
         for f in files:
-            if (f.endswith(".py") and f != "i18n.py") or f.endswith(".sh"):
-                pat = r"[\"']([A-Z]{3}[0-9]{3})[\"']" if f.endswith(".py") else r"\b([A-Z]{3}[0-9]{3})\b"
-                with open(os.path.join(base, f), encoding="utf-8") as fh:
+            # .py, .sh und Skripte ohne Endung mit Shell-Shebang (z.B. tools/git-host/cfm-git-sync)
+            noext = "." not in f and embed_kind(os.path.join(base, f)) == "sh"
+            # .js des Konfigurations-Wizards (tools/wizard/, Texte zur Laufzeit aus der eingebetteten Tabelle)
+            wiz = f.endswith(".js") and os.path.basename(base) == "wizard"
+            if (f.endswith(".py") and f != "i18n.py") or f.endswith(".sh") or noext or wiz:
+                pat = r"[\"']([A-Z]{3}[0-9]{3})[\"']" if f.endswith((".py", ".js")) else r"\b([A-Z]{3}[0-9]{3})\b"
+                with open(os.path.join(base, f), encoding="utf-8", errors="replace") as fh:
                     src = fh.read()
+                head, tail = _strip_embed(src)
+                if head is not None:
+                    rel = os.path.relpath(os.path.join(base, f), root)
+                    try:
+                        if embed(src, table_dir, embed_kind(os.path.join(base, f))) != src:
+                            errs.append(f"{rel}: Textblock veraltet (tools/i18n.py embed {rel})")
+                    except I18nError as ex:
+                        errs.append(f"{rel}: {ex}")
+                    # Block nicht als Nutzung zählen, Zeilennummern danach bleiben
+                    src = head + "\n" * src[len(head):len(src) - len(tail)].count("\n") + tail
                 for m in re.finditer(pat, src):
                     used.setdefault(m.group(1), []).append(f)
                     if m.group(1) not in ref and m.group(1)[:3] in areas:
@@ -638,6 +793,17 @@ def main(argv):
                 print("Katalog aktuell")
             else:
                 print("geschrieben: " + (", ".join(stale) or "nichts geändert"))
+            return 0
+        if cmd == "embed":
+            files = argv[2:] or list(embed_files())
+            for p in files:
+                with open(p, encoding="utf-8") as fh:
+                    src = fh.read()
+                new = embed(src, kind=embed_kind(p))
+                if new != src:
+                    with open(p, "w", encoding="utf-8") as fh:
+                        fh.write(new)
+                    print(f"erneuert: {os.path.relpath(p)}")
             return 0
         if cmd == "check":
             errs, warns = check()

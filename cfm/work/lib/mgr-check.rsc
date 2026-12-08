@@ -197,7 +197,7 @@
   :local dn "dns.rsc: "
   :local dnOk do={ :return ([:tostr $1] ~ "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)+\\.?\$") }
   :foreach k,v in=$cfmDns do={
-    :if (!($k ~ "^(servers|cache|adlists|allow|forward|log|self)\$")) do={ :set ($warn->[:len $warn]) ({%CHK099 dn=$dn k=$k%}) }
+    :if (!($k ~ "^(servers|cache|adlists|allow|forward|log|self|records)\$")) do={ :set ($warn->[:len $warn]) ({%CHK099 dn=$dn k=$k%}) }
   }
   :foreach a in=($cfmDns->"servers") do={ :if ([:typeof [:toip $a]] != "ip") do={ :set ($err->[:len $err]) ({%CHK100 dn=$dn a=$a%}) } }
   :local dc [:tostr ($cfmDns->"cache")]
@@ -356,6 +356,7 @@
   :if ($rtr and [:tostr ($cfmWg->"self"->"ddns"->"type")] = "dyndns2") do={ :set ($fneed->"router.ddns") {%CHK144%} }
   :if ([:typeof ($cfmG->"snmp")] = "array") do={ :if ([:len ($cfmG->"snmp"->"from")] > 0) do={ :set ($fneed->"base.snmp") {%CHK145%} } }
   :if ([:len [:tostr ($cfmG->"tls"->"signer")]] > 0) do={ :set ($fneed->"base.tls") {%CHK146%} }
+  :if ([:len ($cfmDns->"records")] > 0) do={ :set ($fneed->"base.dnsrec") {%CHK231%} }
   :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"isolate")] = "yes") do={ :set ($fneed->"base.iso") ({%CHK147 vid=$vid%}) } }
   :foreach u,g in=($cfmG->"users") do={ :if ([$fex ($w . "/authorized_keys." . $u)]) do={ :set ($fneed->"base.sshkeys") ("authorized_keys." . $u) } }
   :foreach vid,v in=$cfmVlans do={ :if ($rtr and ([:len [:tostr ($v->"limit")]] > 0 or [:len [:tostr ($v->"limitClient")]] > 0)) do={ :set ($fneed->"router.limit") ({%CHK148 vid=$vid%}) } }
@@ -640,6 +641,10 @@
     :foreach x in=($cn->"warn") do={ :set ($warn->[:len $warn]) $x }
     :global cfmCheckLower
     :foreach x in=[$cfmCheckLower b=$b w=$w] do={ :set ($err->[:len $err]) $x }
+    :global cfmCheckDnsRec
+    :local cd [$cfmCheckDnsRec w=$w]
+    :foreach x in=($cd->"err") do={ :set ($err->[:len $err]) $x }
+    :foreach x in=($cd->"warn") do={ :set ($warn->[:len $warn]) $x }
   }
   # Persönliche Admin-SSH-Keys je User (work/authorized_keys.<user>, OpenSSH-Format, DS3.3): optional,
   # grobe Zeilenprüfung (kein RouterOS-Skript, daher kein :parse möglich). RouterOS kennt nur

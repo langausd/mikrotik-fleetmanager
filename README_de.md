@@ -41,7 +41,7 @@ lokale Ausnahmen bleiben möglich. Kein Ansible, kein Container, keine externe A
 * **Zertifikate:** Jedes Gerät bekommt für WebFig und API ein Zertifikat einer öffentlichen CA (z.B. Let's Encrypt);
   den Schlüssel erzeugt es selbst, signiert wird außerhalb von RouterOS (`tools/cert-signer/`, DS3.6).
 * **NetBox:** Geräte, Kabel, Ports, VLANs und Adressen in NetBox planen und mit cfm und den Geräten abgleichen
-  (`tools/netbox-abgleich.py`, DT2.3), einmaliger Start-Import, Ist-Felder als Job, Plan als Vorschlag für die
+  (`tools/netbox-compare.py`, DT2.3), einmaliger Start-Import, Ist-Felder als Job, Plan als Vorschlag für die
   Site-Daten (DT2.4–DT2.8); NetBox schreibt nichts direkt in cfm.
 * **Leases von außen:** Neue Container, VMs oder Geräte bekommen ihre feste Lease samt DNS-Namen per SSH oder REST,
   z.B. automatisch aus Proxmox (`tools/cfm-lease.sh`, `tools/pve/`, DN1.3).
@@ -106,9 +106,9 @@ Manifest holen (Fallback cm1 → cm2) → MAC prüfen → neue/geänderte Dateie
 | `tools/pcap-ziele.py` | Internet-Ziele eines Geräts aus einem Mitschnitt (pcap/pcapng), Vorschlag für eine `allow`-Liste |
 | `tools/wifi-sign.py` | WLAN-Schild als A4-PDF mit QR-Code, SSID und Passphrase |
 | `tools/wlan-btm.py` | WLAN-Mitschnitt auswerten: meldet ein Client 802.11v/k/r, bekommt er Wechselvorschläge (DW2.5) |
-| `tools/netbox-abgleich.py` | Planung in NetBox mit cfm (Soll) und den Geräten (Ist) abgleichen (DT2.3) |
+| `tools/netbox-compare.py` | Planung in NetBox mit cfm (Soll) und den Geräten (Ist) abgleichen (DT2.3) |
 | `tools/netbox-import.py` | Einmaliger Start-Import cfm → NetBox (DT2.3), Ist-Felder nachziehen (`--live`, DT2.4) |
-| `tools/netbox-uebernahme.py` | Plan aus NetBox als Vorschlag (Diff) für die Site-Daten (DT2.5) |
+| `tools/netbox-adopt.py` | Plan aus NetBox als Vorschlag (Diff) für die Site-Daten (DT2.5) |
 | `tools/netbox/` | NetBox Custom Scripts „cfm-Abgleich“ und „cfm-Ist“ (aus NetBox heraus, DT2.3, DT2.8) |
 | `tools/cfm-lease.sh` | feste Lease von außen eintragen (SSH oder REST, DN1.3) |
 | `tools/pve/` | Proxmox-Gäste mit Tag `cfm` automatisch als Lease (Timer, Hook der Community Scripts) |
@@ -120,7 +120,7 @@ Manifest holen (Fallback cm1 → cm2) → MAC prüfen → neue/geänderte Dateie
 | `tools/chr-lab/` | Testlabor mit RouterOS-CHR in QEMU: `lab.sh`, Gesamttest `e2e.sh`, Onboarding-Test `e2e-onboard.sh`, Router-Probe mit drei VRRP-Routern und Standortkopplung `e2e-vrrp.sh`, LACP/MLAG und isolierte VLANs `e2e-mlag.sh`, Lab-Overlays `seed/`, `seed-vrrp/`, `seed-mlag*/`, Empfänger für Meldungen `notify-sink.py`, dyndns2-Attrappe `fake-ddns.py` |
 | `tools/branding/` | Prototyp für ein Branding-Paket (DO1.8, DT3.3): cfm-Stub als Default-Config (Reset-fest ins Onboarding), CAPs-Mode-Skript, cfm-Start auf der WebFig-Login-Seite; Plan für die Netinstall-Station in [docs/de/NETINSTALL.md](docs/de/NETINSTALL.md) |
 
-Anleitung zu jedem Werkzeug: [tools/README.md](tools/README.md), zum Testlabor: [tools/chr-lab/README_de.md](tools/chr-lab/README_de.md).
+Anleitung zu jedem Werkzeug: [tools/README_de.md](tools/README_de.md), zum Testlabor: [tools/chr-lab/README_de.md](tools/chr-lab/README_de.md).
 
 Auf dem Manager (`cfm/` bzw. `flash/cfm/`): `work/`, `meta/`, `archive/v<N>/`, `live/m/`, `state/<name>/`, `vault/`.
 
@@ -158,7 +158,7 @@ Rollen sind kombinierbar (`"switch,manager"`, `"router,manager"`, `"switch,capsm
    (Winbox → Files), IP/Uplink oben anpassen, `/import cfm-bootstrap.rsc`. Dann am Manager:
    `$cfmEnroll name=sw1 ip=192.168.10.21 role=switch ring=1`.
 5. **Backup-Manager:** wie ein Gerät, mit `role=switch,manager-backup` enrollen.
-6. **Git-Sicherung (optional):** siehe Kopf von `tools/git-host/cfm-git-sync` ([tools/README.md](tools/README.md#git-hostcfm-git-sync)), dann `hook` in `global.rsc` setzen.
+6. **Git-Sicherung (optional):** siehe Kopf von `tools/git-host/cfm-git-sync` ([tools/README_de.md](tools/README_de.md#git-hostcfm-git-sync)), dann `hook` in `global.rsc` setzen.
 
 ## Tägliche Arbeit (im Terminal des Managers, nach `/system script run cfm-mgr`)
 
@@ -201,7 +201,7 @@ Rollen sind kombinierbar (`"switch,manager"`, `"router,manager"`, `"switch,capsm
 | Gast-WLAN nur bei Bedarf | `"switch"="off"` an der SSID → Release; am CAPsMAN `cfm-ssid-guest-on`/`-off` (z.B. aus Home Assistant über die API, [Anleitung](docs/de/home-assistant.md)), Auto-Aus mit `autoOff` |
 | Gerät mitschneiden (z.B. für eine `allow`-Liste) | `$cfmSniff host=<router> lease=<name> duration=12h` → Datei unter `cfm/sniff/`, auswerten mit `tools/pcap-ziele.py` (DU2.3) |
 | Zertifikate der Geräte | `tls` in `global.rsc` und Signer (Admin-Guide 8.20); Stand je Gerät: `$cfmTlsStatus` |
-| Planung in NetBox abgleichen | `tools/netbox-abgleich.py --netbox … --site … --manager …` oder Custom Script „cfm-Abgleich“ in NetBox (Admin-Guide 8.21) |
+| Planung in NetBox abgleichen | `tools/netbox-compare.py --netbox … --site … --manager …` oder Custom Script „cfm-Abgleich“ in NetBox (Admin-Guide 8.21) |
 | Feste Lease von außen (Container, VM) | `$cfmLease add name=<n> vlan=<vid>` am Manager, von außen `tools/cfm-lease.sh` bzw. aus Proxmox `tools/pve/` (Admin-Guide 8.22) |
 | Alle APs neu provisionieren (z.B. nach MLO an/aus) | am CAPsMAN `/system/script/run cfm-reprov-alle` (je AP ~3 s Unterbrechung, nacheinander; DW4.3.1) |
 | Kanalplan per Scan | `$cfmWifiScan` (der CAPsMAN scannt über jeden AP und seine eigenen Radios nacheinander, Pin-Vorschlag für 2,4 GHz nach einem Kostenmodell, Admin-Guide 8.7, für 5/6 GHz Kanal und Breite je AP als Plan „wide“ und „robust“, DW3.9; Zigbee, Thread, Milight und Bluetooth aus `wifi.rsc` → `others` zählen mit, DW3.5); `host=<ap>` misst nur einen AP neu |

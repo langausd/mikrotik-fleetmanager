@@ -1,0 +1,18 @@
+{
+  "lang": "de",
+  "site": "site-lab-wizard",
+  "net": {"mgmtVlan": 10, "prefix": "192.168.10", "gw": 1},
+  "admin": {"user": "netadmin", "mgmtExtra": ["10.0.2.0/24"]},
+  "vlans": [
+    {"vid": 20, "name": "LAN", "zone": "lan", "dhcp": "100-200"},
+    {"vid": 40, "name": "GAST", "zone": "guest", "dhcp": "100-200", "isolate": true}
+  ],
+  "devices": [
+    {"name": "cm1", "role": "switch,manager", "ring": 2, "ip": "192.168.10.2", "state": "new",
+     "uplink": "ether2", "peer": "core", "peerPort": "ether2"},
+    {"name": "ob1", "role": "switch,router", "ring": 0, "ip": "192.168.10.1", "state": "new",
+     "uplink": "ether2", "peer": "cm1", "peerPort": "ether3", "wan": {"if": "ether1", "dhcp": true}},
+    {"name": "core", "state": "foreign"}
+  ],
+  "wifi": {"country": "Germany", "ssids": [{"key": "main", "ssid": "Lab", "vlan": 20}]}
+}

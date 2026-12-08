@@ -100,7 +100,7 @@ echo "$out" | grep -q "ERR $(txr CHK186 mw='mlag.rsc: core: ')" && ok "Prüfung:
 for f in hosts/sw2.rsc hosts/srv1.rsc; do echo "put $PWD/seed-mlag-phase/$f cfm/work/$f" | put 1; done
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"sw2"->"ring") 0; $cfmInvSave $i' >/dev/null
 out=$(ck); echo "$out" | grep -q '^ERR' && bad "nach dem Zurücksetzen noch Fehler: $(echo "$out" | grep '^ERR' | head -2)" || ok "zurückgesetzt: keine Fehler"
-a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -q "$(txr SHW005 peer='.*peer-core *' partner='sw2' pri='primary' peerSlaves='ether3,ether4.*')" && echo "$a" | grep -q 'srv1 *MLAG-Bond, mlag-id 10' && ok "\$cfmShow sw1: Peer-Bond und MLAG-Bond" || bad "\$cfmShow sw1: $(echo "$a" | grep -A3 Bonds | tr '\n' '|')"
+a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -q "$(txr SHW005 peer='.*peer-core *' partner='sw2' pri='primary' peerSlaves='ether3,ether4.*')" && echo "$a" | grep -q "$(txr SHW006 bn='srv1 *' id=10)" && ok "\$cfmShow sw1: Peer-Bond und MLAG-Bond" || bad "\$cfmShow sw1: $(echo "$a" | grep -A3 Bonds | tr '\n' '|')"
 # mlag.rsc ist eine gemeinsame Datendatei: alle Geräte betroffen, Zeilen sichtbar (nicht nur die Hostfiles)
 a=$(mgr '$cfmDiff'); echo "$a" | grep -qE "$(txe 'SHW036|SHW069'): mlag.rsc" && echo "$a" | grep -q "$(txr SHW038)" && echo "$a" | grep -q '^mlag.rsc:' && ok "\$cfmDiff: mlag.rsc betrifft alle Geräte, Zeilen sichtbar" || bad "\$cfmDiff mlag.rsc: $(echo "$a" | head -8 | tr '\n' '|')"
 
@@ -196,5 +196,23 @@ for n in sw1 sw2; do
 done
 expect 2 '[/interface/bridge/port/get [find interface=ether6] hw] = true and [:len [/interface/bridge/filter/find where comment~"^cfm:iso"]] = 0 and [:len [/interface/list/member/find where list=cfm-iso]] = 0' "sw1: hw wieder an, keine Filter, Liste leer"
 [ "$(cping a 192.168.30.72)" -ge 3 ] && ok "ohne Isolation: a -> b wieder offen" || bad "a -> b nach dem Abschalten"
+
+step "12. Profilwechsel lädt den Port neu (TODO 109, DP1.5): sw2/ether5 access:30 -> hybrid:30"
+# ether5 führt zum Client c (vm5), weder Manager noch Gateway: der Apply schaltet den Port nach der VLAN-Tabelle einmal
+# aus und ein (SYS018), der Probelauf kündigt es an (SYS020), danach erreicht c das Gateway; ohne Änderung nichts
+lc() { r "$1" ':put [:len [/log/find where message~"^cfm-'"$2"' .*ether5"]]' | tail -1 | tr -dc 0-9; }
+expect 3 '[/interface/bridge/port/get [find interface=ether5] hw] = true' "sw2: ether5 mit hw=yes (CHR-Ethernet)"
+mgr ':global e2eM109 [/file/get [/file/find name="cfm/work/hosts/sw2.rsc"] contents]; /file/set [/file/find name="cfm/work/hosts/sw2.rsc"] contents=($e2eM109 . ":set (\$cfmHost->\"ports\"->\"ether5\") \"hybrid:30\"\n")' >/dev/null
+out=$(mgr '$cfmPlan host=sw2')
+echo "$out" | grep -q "$(txr SYS020 p=ether5 w='.*')" && ! echo "$out" | grep -q "cfm-SYS019" && ok "Probelauf sw2: ether5 würde aus/ein geschaltet (SYS020)" || { bad "Probelauf sw2 ohne SYS020"; echo "$out" | grep -i 'ether5\|SYS0' | head -4; }
+n18=$(lc 3 SYS018)
+rv=$(mgr '$cfmRelease msg=" TODO 109" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 3 "$rv" sw2 75 && [ "$(stat sw2 res)" = ok ] && ok "sw2 hat v$rv (ether5 hybrid:30) angewendet" || bad "sw2 Apply v$rv: $(stat sw2 res)"
+[ "$(lc 3 SYS018)" = "$((n18+1))" ] && expect 3 '[/interface/bridge/port/get [find interface=ether5] frame-types] = "admit-all" and ![/interface/bridge/port/get [find interface=ether5] disabled] and [:len [/log/find where message~"^cfm-SYS019 .*ether5"]] = 0' "sw2: ether5 einmal aus/ein (SYS018), keine Warnung zum Uplink" || { bad "sw2: SYS018 $(lc 3 SYS018), erwartet $((n18+1))"; r 3 '/log/print where message~"^cfm-SYS0"' | tail -3; }
+sleep 3
+[ "$(cping c 192.168.30.1)" -ge 3 ] && ok "c erreicht nach dem Aus/Ein das Gateway" || bad "c -> Gateway nach dem Aus/Ein"
+pushwait sw2 3
+[ "$(lc 3 SYS018)" = "$((n18+1))" ] && stat sw2 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "sw2: Apply ohne Änderung schaltet nicht erneut" || bad "sw2 nach dem Aus/Ein: SYS018 $(lc 3 SYS018), $(stat sw2 stats)"
+mgr ':global e2eM109; /file/set [/file/find name="cfm/work/hosts/sw2.rsc"] contents=$e2eM109' >/dev/null
 
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

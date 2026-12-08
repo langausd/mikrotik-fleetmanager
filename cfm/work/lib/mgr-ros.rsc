@@ -217,7 +217,7 @@
       }
     }
   }
-  :if ([:len $err] > 0) do={ :error ({%ROS016 err=$err%}) }
+  :if ([:len $err] > 0) do={ :global cfmAsc; :error ({%ROS016 err=[$cfmAsc $err]%}) }
   :if ([:len $plan] = 0) do={ :put {%ROS017%}; :return "" }
 
   # --- via=internet|mirror: keine Pakete auf dem Manager, kein Platzbedarf im Flash (das eingebaute
@@ -290,7 +290,7 @@
     :put {%ROS021%}
     :return ""
   }
-  :if ([:len $miss] > 0) do={ :error ({%ROS029 mhint=$mhint%}) }
+  :if ([:len $miss] > 0) do={ :global cfmAsc; :error ({%ROS029 mhint=[$cfmAsc $mhint]%}) }
   :foreach name,x in=$nospace do={
     :put ({%ROS030 name=$name%})
     :set ($plan->$name)

@@ -271,7 +271,8 @@ Zustände der Links in `$cfmLinks` und `netzplan.csv` sind feste englische Codes
 Werkzeuge nehmen ihre Texte aus denselben Tabellen (Bereiche `T..`; Shell `tools/i18n.sh`, Python
 `i18n.tool_lang`/`translator`, längere Vorlagen in `tools/templates/<name>.<sprache>.*`); Sprache: `--lang`,
 `CFM_LANG`, `lang` des Overlays, `release-lang` des Archivs, Locale. Übersetzt sind bisher die Werkzeuge des
-Einstiegs (upload-seed, pull-site, lower-names, new-site, wifi-sign, pcap-ziele, wg-client-setup, upgrade-mirror).
+Einstiegs (upload-seed, pull-site, lower-names, new-site, wifi-sign, pcap-ziele, wg-client-setup, upgrade-mirror);
+*seit `0.9.1` alle außer `tools/i18n.py` ([DG1.7.3](#dg1.7.3)).*
 Offen zur Entscheidung (deutsche Namen, die Code, Home Assistant oder Werkzeuge lesen): TODO 108.
 *Entschieden 2026-12-05 (Nutzer):* Maschinenwerte und Optionen der Werkzeuge werden grundsätzlich englisch, auch die
 der NetBox-Werkzeuge. Soll/Ist heißen `intended`/`live` (NetBox-Abgleich: Plan in NetBox, `intended` in den
@@ -291,6 +292,12 @@ Optionen der NetBox- und Entwicklerwerkzeuge (alte deutsche als Alias, NetBox bi
 Bewusst geblieben: `portSwitch` `normal`/`alt` (englisch lesbar, in Hostfiles und Skriptnamen), Beispielnamen der
 Vorlage (Daten des Nutzers, keine Schlüssel).
 
+*Nachtrag 2026-12-07 (TODO 115, Hardware):* Ein Tabellentext, der erst in einer Variablen landet und dann ins Log geht
+(Fehlergrund des Onboardings, Text der DNS-Freischaltung), behielt die Umlaute (Graylog: `best??tigt`). Die
+DNS-Zeile nennt die Texte jetzt im Log-Aufruf selbst; am Manager schreibt `$cfmAsc` (`lib/mgr-core.rsc`, gleiche
+Umschrift wie der Generator) solche Werte zur Laufzeit um (`cfm-ONB066`, `-ONB079`, `-ONB092`, `cfm-NTF004`). Die
+Regel bleibt „Generator“; `$cfmAsc` nur, wo er nicht hinsieht.
+
 **Begründung:** Eine Quelle für alle Texte, kein Deutsch im Code und keine Gefahr, dass Code und Tabelle
 auseinanderlaufen; der Bauschritt ist ohnehin nötig, weil auf dem Gerät nur eine Sprache liegt. Maschinenwerte
 direkt an der ID machen Auswertungen sprachunabhängig.
@@ -298,6 +305,34 @@ direkt an der ID machen Auswertungen sprachunabhängig.
 **Verworfen:** `0.9.0` deutsch und die Umstellung erst danach (Vorschlag) · Code bleibt deutsch lauffähig, Englisch per
 Ersetzung (Text doppelt, Ersetzen fehleranfällig) · `[APL012]` (Vorschlag; schlechter zu filtern) · Ziffern-IDs wie
 `E1201` (nicht sprechend) · nummerierte Platzhalter `{1}`.
+
+##### <a id="dg1.7.3"></a>DG1.7.3 · `0.9.1`: englische Namen mit Weiterleitung, Einzeldatei-Werkzeuge mit eingebettetem Textblock
+
+*2026-12-06 · Version und NetBox-Namen: Nutzer (Befragung vor der Nachtschicht); Textblock: technisch, nicht abgefragt –
+zur Bestätigung*
+
+**Frage:** Welche Version tragen die Umbenennungen des NetBox-Rests (TODO 108), und wie kommen Werkzeuge an ihre Texte,
+die als einzelne Datei auf einem anderen Host laufen (NetBox-Skript unter `/opt/cfm`, `cfm-lease-pve.py` auf dem
+PVE-Host, Home-Assistant-Skripte, Zertifikats-Signer, `cfm-git-sync`, `cfm-lease.sh`)?
+
+**Entscheidung:** Version **`0.9.1`**, kein Minor-Sprung: Die alten Dateinamen `netbox-abgleich.py`/`netbox-uebernahme.py`
+leiten bis `1.0.0` mit Warnung weiter, die Custom Fields `cfm_ist_*` benennt der erste `--live`-Lauf in
+`cfm_live_*` um (NetBox zieht die Werte mit), Skript- und Jobnamen *cfm-Abgleich*/*cfm-Ist* bleiben – nichts bricht
+ohne Vorwarnung (DG1.8). Nur Auswertungen von `--json` sehen neue Schlüssel; das steht unter „Umstellung nötig“.
+Einzeldatei-Werkzeuge tragen zwischen `# --- cfm-i18n:` und `# --- cfm-i18n Ende ---` einen von `tools/i18n.py embed`
+erzeugten Block mit den Texten ihrer IDs in allen Sprachen und `T()` (Python) bzw. `T` (Shell); `i18n.py check`
+meldet einen veralteten Block (auch in der CI). Die Sprache kommt aus `--lang`, `CFM_LANG` (auch in der
+Konfigurationsdatei des Werkzeugs, NetBox: `"lang"` in `/etc/cfm-netbox.json`) oder der Locale. `tools/i18n.py`
+selbst bleibt deutsch (es meldet Fehler der Tabellen, aus denen es sonst lesen müsste).
+
+**Verworfen:** Tabellen mitkopieren (zweite Datei je Host, Pfad je Installation verschieden) · Werkzeuge auf diesen
+Hosts nur englisch (deutsche Admins lesen dort Fehler) · `0.10.0` wegen der Umbenennungen (Nutzer: alte Namen gehen
+weiter).
+
+**Umsetzung:** `tools/i18n.py embed` (Python und Shell), Bereiche TNC/TNI/TNA/TNX (NetBox), TWB, TCS/TCA, THA, TLP,
+TGS, TLC, TRC, TRL, TFM, TDS. Doku: `tools/README.md` englisch, deutsch `tools/README_de.md` (wie `chr-lab/`);
+`docs/en/` um ROUTEROS-QUIRKS, RADIUS, NETINSTALL und TEST-STATUS ergänzt – TEST-STATUS englisch nur mit Überblick,
+Geräten und „Offen auf Hardware“ (Nutzer), die Verlaufsabschnitte verweisen auf die deutsche Fassung.
 
 #### <a id="dg1.8"></a>DG1.8 · Gepflegt für Dritte; Name `cfm` im Code, `mikrotik-fleetmanager` als Repo
 
@@ -959,6 +994,11 @@ Labor: `e2e.sh` 14f.
 
 **Umsetzung:** `$cfmOnboard sw=<switch> port=<port>` schaltet genau einen Port vorübergehend ins Onboarding-VLAN (untagged, die normalen tagged VLANs bleiben). Nach erfolgreichem Onboarding stellt ein erzwungener Apply des Switches das Port-Profil aus dem Hostfile wieder her. Ein Fail-safe-Timer auf dem Switch tut das spätestens nach Ablauf der Zeit.
 
+*Nachtrag 2026-12-07 (TODO 115, Hardware):* Weil die normalen tagged VLANs bleiben, muss der Port das MGMT-VLAN schon
+getaggt führen (Trunk-Profil) – nach dem Bootstrap spricht das Gerät nur noch MGMT getaggt. `$cfmOnboard` fragt das
+am Switch ab und lehnt einen Port ohne MGMT getaggt ab (`cfm-ONB101`); an einem Access-Port sperrte zudem BPDU-Guard
+die Werks-Bridge (RSTP) eines Routers.
+
 #### <a id="do1.3"></a>DO1.3 · Freigabe per Vorab-Registrierung
 
 *2026-09-12 · alt D23*
@@ -1065,6 +1105,33 @@ niemand die Sitzung neu starten. Ohne Menü (vor 7.17) bleibt `devmiss` leer und
 
 **Begründung:** Befund an einem Standort (TODO 28): Drei noch nicht aufgenommene Geräte erzeugten bei jedem Release eine Fehlerzeile und beim Secret-Push eine Warnung; ein fremdes Gerät unter der geplanten Adresse wäre mit angestoßen worden. Auch ein per `$cfmRegister` eingetragenes Gerät ist bis zum Enroll nicht erreichbar. Nebenbei hielten solche Einträge den automatischen Ring-Aufstieg und `$cfmUpgrade ring=/all=yes` auf (Status ohne Architektur).
 
+#### <a id="do2.3"></a>DO2.3 · Onboarding-Plan aus der Topologie
+
+*2026-12-06 · Nutzer (TODO 113)*
+
+**Frage:** Wie plant der Wizard das Onboarding – in welcher Reihenfolge, mit welchen Ports, und wie mit Geräten, die
+schon laufen?
+
+**Optionen (gewählt fett):** Automatik: Plan und Warteschlange am Manager · nur Plan mit Befehlen · **Plan jetzt,
+Warteschlange als eigener TODO-Punkt** (Nutzer, TODO 114); Topologie: **je Gerät „hängt an Gerät/Port“** (Nutzer) · nur
+Reihenfolge nach Rollen; Bestandsgeräte: **je Gerät wählbar: neu, Bestand mit Reset, Bestand ohne Reset, außerhalb
+von cfm** (Nutzer) · nur neu oder Bestand mit Reset
+
+**Umsetzung (*technisch, nicht abgefragt*):** Jedes Gerät nennt Uplink-Port und Gegenstelle (Gerät und Port, oder
+„Bestandsnetz“). Daraus entsteht ein Baum: Beide Enden eines Kabels bekommen ein Trunk-Profil (`trunk-ap` zum AP) und,
+wenn beide Geräte cfm verwaltet, einen Eintrag `links` für `$cfmLinks` (zu einem Gerät außerhalb von cfm nicht: die
+Prüfung erwartet die Gegenstelle im Inventar, CHK180). Reihenfolge in `ONBOARDING.md`: Primary-Manager per Bootstrap (6.2), Secrets (6.3),
+dann die Router samt den Geräten auf dem Weg dorthin, danach der Baum Ebene für Ebene vom Manager nach außen, innerhalb
+einer Ebene Switch, Backup-Manager, CAPsMAN, AP (6.4). Für ein neues Gerät steht `$cfmRegister` und `$cfmOnboard
+sw=<Gegenstelle> port=<Port>`, wenn die Gegenstelle im Plan vorher aufgenommen ist, sonst `manual=yes` mit dem Hinweis,
+den Port von Hand ins Onboarding-VLAN zu legen (DO1.7); Bestand mit Reset und ohne Reset folgen 7.3 (vorher Export und
+Backup); Geräte außerhalb von cfm erscheinen nur als Gegenstelle. Ein Gerät steht im Plan nie vor seiner Gegenstelle;
+Zyklen und fehlende Gegenstellen meldet der Wizard vor dem Download.
+
+**Begründung:** Ein Gerät ist erst über seine Gegenstelle erreichbar; Router zuerst, weil sie Gateway und den
+Internetzugang für das RouterOS-Update beim Onboarding stellen (6.4). Die Warteschlange am Manager ändert
+`mgr-onboard.rsc` und braucht eigene Tests – der Plan hilft schon ohne sie.
+
 ### <a id="do3"></a>DO3 · Manager aufsetzen
 
 #### <a id="do3.1"></a>DO3.1 · Manager-Bootstrap auf leerer Config
@@ -1088,6 +1155,12 @@ niemand die Sitzung neu starten. Ohne Menü (vor 7.17) bleibt `devmiss` leer und
 **Verworfen:** Zielversion vom Manager · nur Mindestversion
 
 **Umsetzung:** Das Probe-Skript prüft den Kanal (`rosChannel`) und installiert Updates. Das Onboarding-VLAN darf über den Router nur die MikroTik-Update-Server erreichen (FQDN-Adressliste). `rosMin` ist Abbruchkriterium, falls kein Update möglich ist.
+
+*Nachtrag 2026-12-07 (TODO 115, Hardware):* Die Probe stellt vorher die Uhr auf das Datum des Managers – ein hEX S
+ohne Echtzeituhr startete mit 2026-06-01, die Prüfung lehnte das Zertifikat ab, und das Onboarding lief still mit
+7.23.1 weiter. Eine gescheiterte Prüfung meldet jetzt `cfm-ONB100`; `rosMin` bleibt das Abbruchkriterium.
+Funktionen, die eine neuere Version brauchen als `rosMin` (SNMP mit SHA256 ab 7.25), lassen ältere Geräte mit
+Warnung aus, statt den Apply scheitern zu lassen.
 
 #### <a id="dv1.2"></a>DV1.2 · Pakete vom Manager, Neustart nur per Befehl
 
@@ -1249,6 +1322,33 @@ wo es den User gibt. Die Freigabe am Router zielt jetzt auf die
 MGMT-Zone statt auf die IP des CAPsMAN (Nachtrag DU2.1). Labor: `e2e.sh` Schritt 14 (EoIP-Port an sw1, Webhook-
 Empfänger); auf Hardware offen.
 
+#### <a id="dp1.5"></a>DP1.5 · Bridge-Port nach Profilwechsel neu in den Switch-Chip laden
+
+*2026-12-06 · TODO 109; Umfang: Nutzer (Befragung vor der Nachtschicht); Beschränkung auf cfm-geführte Ports:
+technisch, nicht abgefragt – zur Bestätigung*
+
+**Frage:** Nach `access:177` → `hybrid:177` verwarf der Switch-Chip eines hAP be³ Media (QCA-8386, 7.25.2) getaggte
+Frames weiter, obwohl Bridge-Port und VLAN-Tabelle stimmten; erst Aus/Ein des Bridge-Ports half
+([ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md#auf-hardware-verifizierte-routeros-eigenheiten)). Wann und wo schaltet der
+Apply den Port selbst?
+
+**Entscheidung:** Ändert der Apply (Rolle `base`) an einem Bridge-Port mit `hw=yes` `pvid` oder `frame-types`,
+schaltet er ihn nach der VLAN-Tabelle einmal aus und ein (1 s, Log `SYS018`) – nur bei echter Änderung, an allen
+Chips; neue VLANs auf bestehenden Trunks lösen nichts aus. Den Port der Management-Verbindung schaltet er nicht,
+er warnt nur (`SYS019`): gesucht über die MAC von Manager und Default-Gateway (ARP) in der Bridge-Host-Tabelle; ist der
+Weg unbekannt (kein Eintrag, Gerät ist kein Manager), warnt er für jeden Port statt zu schalten. Der Probelauf nennt
+das Aus/Ein (`SYS020`). Nur Bridge-Ports, die cfm schon führt (Kommentar `cfm…`): Der erste Apply nach der Übernahme
+ändert fast jeden Port und schaltete sonst alle. Die Dock-Umschaltung (DP1.4) bleibt beim Link-Aus/Ein.
+
+**Verworfen:** bei jedem Apply (Unterbrechung ohne Anlass) · nur QCA-8386 (andere Chips ungeprüft) · Uplink als
+Hintergrund-Job zuletzt schalten (unterbricht den Weg zum Manager, RSTP) · auch bei neuen VLANs auf Trunks.
+
+**Umsetzung:** `roles/base.rsc` (Liste `flap`). Labor: `e2e-mlag.sh` Schritt 12 stellt den Client-Port `sw2/ether5`
+von `access:30` auf `hybrid:30` (Probelauf `SYS020`, einmal Aus/Ein `SYS018`, Client erreicht danach das Gateway,
+nächster Apply ohne); `e2e.sh` Schritt 14 stellt `ether2` an cm1 (Weg zum Gateway, sw1 ist Router) und sw1 (Weg zum
+Manager) um – beide nur `SYS019`, kein Aus/Ein. Der EoIP-Port `dock` hat kein `hw`, die CHR-Ethernet-Ports melden
+`hw=yes`. Auf Hardware offen (TEST-STATUS).
+
 ### <a id="dp2"></a>DP2 · Bonds und MLAG
 
 #### <a id="dp2.1"></a>DP2.1 · Bonds im Hostfile
@@ -1349,6 +1449,18 @@ Die Rolle fragte für den DHCP-Server den Zustand des VRRP-Interface ab; im Prob
 **Verworfen:** nur dokumentieren (kostete im Test einen verlorenen Ping) · VRRP beim Start verzögert einschalten (Scheduler beim Boot; RouterOS kennt keine Startverzögerung, der Wettlauf mit dem Boot bliebe)
 
 **Begründung:** Die VIP selbst wandert weiter ohne Verzögerung, nur die Dienste dahinter folgen 5 s später. Bei einem echten Ausfall fällt das nicht auf: DHCP-Clients wiederholen ihre Anfrage, ein WireGuard-Client braucht nach dem Wechsel ohnehin etwa 15 s für den neuen Handshake. Kein STP im Spiel (Bridge des CHR ohne Protokoll). Wechselt der Zustand in den 5 s mehrmals, prüft jeder Lauf erneut. Beim Update: Eine Änderung an `on-master`/`on-backup` startet das VRRP-Interface neu – der Master geht kurz auf Backup, ein Backup übernimmt für etwa 9 s (Labor 7.24.5), danach preemptet der Master wieder; das erste Release mit DR1.5 verursacht also je VLAN einen kurzen Wechsel (WireGuard-Clients etwa 15–30 s ohne Tunnel). Labor: `e2e-vrrp.sh` Schritt 7b (r2 verwirft die VRRP-Werbung 3 s lang per `raw`, wird Master, DHCP bleibt aus; nach der Rückkehr kein DHCP und kein Tunnel auf r2), Wartezeiten nach dem Umschalten in den Schritten 6, 8 und 9 von 6–8 auf 10 s; Gegenprobe ohne Wartezeit: r2 schaltet DHCP während des Ausflugs ein
+
+#### <a id="dr1.5.1"></a>DR1.5.1 · `on-backup` nach 7 s noch einmal
+
+*2026-12-07 · TODO 110*
+
+**Frage:** Ein Ausflug von unter einer Sekunde (Labor 6.12., `e2e-vrrp.sh` Schritt 6, CHR 7.25.2: cm1 in derselben Sekunde Master und wieder Backup) ließ DHCP und WireGuard auf dem Backup an: `on-backup` lief sofort, `on-master` danach mit seiner Wartezeit von 5 s und fand `running` am VRRP-Interface noch wahr. Zwei DHCP-Server und zwei Tunnel bis zum nächsten Wechsel; einmal in vier Läufen, danach nicht wieder.
+
+**Entscheidung:** `on-backup` schaltet weiter sofort ab und läuft nach 7 s noch einmal, wenn das Interface dann nicht Master ist (Nutzer). 7 s liegen hinter der Wartezeit von `on-master`.
+
+**Verworfen:** `on-master` prüft nach der Wartezeit zusätzlich, ob ein anderer Master zu hören ist (genauer, aber aufwendiger und im Labor schwer nachzustellen) · nur beobachten.
+
+**Begründung:** Abschalten auf einem Backup ist ungefährlich; ist er nach 7 s wieder Master, bleibt alles an. Wie bei DR1.5 startet die geänderte `on-backup` das VRRP-Interface beim ersten Release einmal neu (kurzer Wechsel je VLAN, Release-Notes 0.9.1). Umsetzung: Rolle `router`, Labor `e2e-vrrp.sh`.
 
 #### <a id="dr1.6"></a>DR1.6 · VRRP-IDs über VID 255 vorab prüfen
 
@@ -1793,6 +1905,30 @@ entfernt, Warnung ohne Passwort).
 **Verworfen:** eigener Dienst im Container (Syslog-Empfang oder Graylog-API, Freigabe per Webhook/HA) · Freigabe nur durch den Admin · je Person ein User · Begrenzung je Stunde · Blacklist als Adliste oder Regex
 
 **Begründung:** Nutzer: lieber kein zusätzlicher Dienst, Muster wie der cfm-Editor. Labor 7.25: `GET /rest/log?buffer=cfmdns` liefert den Puffer, aber immer ganz (`.query` mit `.id>` oder `time>` filtert nicht; 20 000 Zeilen ≈ 2 s auf einem CHR – Standard alle 30 s, nur bei sichtbarem Tab); `/user/active` nennt Adresse und `via=rest-api` der laufenden Anfrage; REST braucht neben `rest-api` auch `api` (nur `read,rest-api,web` → 500), die Gruppe `read` hätte `password`; ein solcher User darf per REST ein Skript mit `dont-require-permissions=yes` starten, das schreibt; `:log info` per `/execute` geht, `:global` aus `/execute` kommt im Skript nicht an (Variablen gelten je User) – deshalb Übergabe und Erledigt-Vermerk (`req=<id>`) über das Log, nur Puffer `memory` (eine Zeile in zwei Puffern hätte zwei `.id`s). Ein neuer `FWD`-Eintrag wirkt sofort gegen die Adliste. Gesperrt erkennt das Lesezeichen an `done query: #n <Name>` mit genau dem gefragten Namen bei A/AAAA (PTR und NS stehen in derselben Form mit ihrer Antwort; Hardware). Der Forwarder `cfm-upstream` bleibt, solange `dnsui:`-Einträge auf ihn zeigen. Grenzen: Freischaltung gilt für alle Clients des Routers und nur auf diesem Router (bei VRRP-Wechsel ist eine befristete weg); die Sichtschranke wirkt nur im Browser; Browser mit DoH umgehen den Router; Anmeldung über `http` unverschlüsselt im VLAN (`www-ssl` später). Labor: `e2e.sh` Schritt 14l. Hardware 2026-10-31 (hAP ax³ als VRRP-Master, 7.25): Freischaltung aus dem Client-VLAN nach 3 s wirksam, dauerhaft machen und löschen als Admin ok, 20 000 Log-Zeilen in 2,3 s gelesen (`:time`, ohne REST). Das Passwort verteilt erst der nächste Manager-Tick nach der nächsten Statusmeldung, sofort per `$cfmSecretPush`. TODO 69
+
+#### <a id="dn3.3"></a>DN3.3 · Eigene DNS-Einträge zentral in `dns.rsc`
+
+*2026-12-07 · Nutzer, TODO 117*
+
+**Entscheidung:** Schlüssel `records` in `dns.rsc`; Einträge auf allen Routern und auf jedem Gerät mit eigenem
+DNS-Server (`allow-remote-requests`); Kurzform `"name"="wert"` mit dem Typ aus dem Wert (IPv4 → A, IPv6 → AAAA, sonst
+CNAME), Liste für mehrere Werte, lange Form mit `a`/`aaaa`/`cname`/`ttl`/`sub`; Namen und CNAME-Ziele ohne Punkt
+bekommen die Domain.
+
+**Verworfen:** eigene Datei `dns-records.rsc` · nur Rolle `router` · alle Geräte · ausführliche Form mit `type` je
+Eintrag · Namen immer voll ausgeschrieben
+
+**Begründung:** Anlass: dieselben `/ip/dns/static`-Einträge standen je Router in einer `post.rsc` (erster Standort,
+drei Router), eine Ergänzung im cfm-Editor musste dreimal gleich passieren. Ein Ort für alles DNS, Schreibweise wie
+`leases.rsc`. Geräte mit DNS-Server statt nur Router, damit ein Käfig mit eigenem Resolver dieselben Namen
+beantwortet; „alle Geräte“ hätte auf Switches nur Ballast erzeugt.
+
+**Umsetzung:** Feature-Modul `lib/base.dnsrec.rsc` (DG4.6), Schlüssel `dnsrec:<name>:<typ>:<wert>`, natürlicher
+Schlüssel Name/Typ/Wert – ein gleicher Eintrag aus einer `post.rsc` wird übernommen. RouterOS lehnt doppelte Einträge
+ab (`entry already exists`, Labor 7.25.2); `$cfmCheck` (`$cfmCheckDnsRec`, `lib/mgr-checkn.rsc`) meldet deshalb Namen
+aus `leases.rsc`, dem Inventar oder einer `post.rsc` als Fehler, dazu CNAME neben anderen Einträgen (RFC 1034) und
+`0.0.0.0`/`::` (RouterOS: `bad A data`, Labor 2026-12-07 – ein Release damit scheiterte mit Rollback; Sperren über `adlists`).
+Ein Gerät, das seinen DNS-Server erst in der `post.rsc` einschaltet, bekommt die Einträge ab dem folgenden Apply.
 
 ## <a id="dw"></a>DW · WLAN
 
@@ -3043,6 +3179,60 @@ lassen sich im Diff leicht prüfen und wie in `leases.rsc` von Hand einarbeiten.
 NetBox und soll deshalb eine bewusste Entscheidung sein. Tests: `netbox-uebernahme-test.py` (15),
 `netbox-import-test.py` (24).
 
+#### <a id="dt2.10"></a>DT2.10 · Konfigurations-Wizard für neue Standorte
+
+*2026-12-06 · Nutzer (TODO 113)*
+
+**Frage:** Wie kommen neue Nutzer ohne Handarbeit an den Beispieldaten zu einer lokalen Site für ein frisches
+Deployment?
+
+**Optionen (gewählt fett):** Form: Python-CLI · **lokale HTML-Seite** (Nutzer) · `new-site.py` erweitern; Umfang: nur
+Kern · **Kern plus WLAN, weitere Funktionen als Hinweis mit Kapitel im Admin-Guide; was einfacher einzubauen als zu
+beschreiben ist, gleich im Wizard** (Nutzer) · möglichst vollständig; Ausgabe: **ZIP-Download mit `wizard.json`**
+(Nutzer) · File System Access API · beides; zwei Generatoren: **beide behalten, Paritätstest, `new-site.py` liest
+zusätzlich `wizard.json`** (Nutzer: niedrigschwelliger Einstieg ohne Python; später prüfen, ob der JS-Generator durch
+`new-site.py` ersetzt wird) · nur `new-site.py --from` · `new-site.py` ablösen; Tests: **Browser-Test, Paritätstest,
+e2e im CHR-Labor** (Nutzer)
+
+**Umsetzung (*technisch, nicht abgefragt*):** `tools/wizard/site-wizard.html` ist eine einzelne Datei ohne Netz und ohne
+Bibliotheken, gebaut von `tools/wizard/build.py` aus `wizard.js` und den Vorlagen des Repos (Beispieldaten aus
+`cfm/work`, Inventar-Kopf, `STAND.<lang>.md`, `bootstrap-manager.rsc` je Sprache ausgefüllt), deshalb wie
+`install.html` im Repo und im Pre-Commit-Hook mit `--check`. Oberfläche in beiden Sprachen in derselben Datei (Texte
+`WIZnnn` aus `cfm/i18n/<lang>.tsv`), umschaltbar; die Sprache der Site wählt man getrennt davon. Das ZIP schreibt die Seite
+selbst (unkomprimiert, CRC32), damit kein Code aus dem Netz nötig ist. Die Site-Dateien entstehen wie bei `new-site.py`
+aus den Beispieldateien, deren Kopfkommentare erhalten bleiben; die Datenblöcke (`cfmVlans`, `cfmInv`, `ssids`,
+Hostfiles) schreibt der Generator neu, einzelne Werte in `global.rsc` und `wifi.rsc` ersetzt er. `policy` in
+`global.rsc` und das Profil `trunk-ap` kürzt er auf die Zonen, die die Site hat (`mgmt`, `onboard` und die der VLANs) –
+eine Zone ohne VLAN lehnt `$cfmCheck` ab (CHK071, CHK130, CHK132; Befund im ersten Labor-Lauf, `rsc-check` sieht das
+nicht). `wizard.json` trägt
+Version, Datum und alle Antworten; mit demselben Datum erzeugen beide Generatoren byteweise dieselben Dateien.
+
+**Begründung:** Der erste Schritt soll ohne Python, Git und Shell gehen (Download, Doppelklick). Die Vorlagen kommen beim
+Bauen aus dem Repo, damit der Wizard nicht hinter den Beispieldaten zurückbleibt; der Paritätstest hält beide
+Generatoren gleich.
+
+#### <a id="dt2.11"></a>DT2.11 · Wizard: Bestandsgeräte aus Export oder NetBox
+
+*2026-12-06 · Nutzer (TODO 113)*
+
+**Frage:** Woher kennt der Wizard die Geräte eines laufenden Geräteparks?
+
+**Optionen (gewählt fett):** **dem Admin vorschlagen: `/export terse` der Geräte oder, falls vorhanden, NetBox, sonst
+alles im Dialog** (Nutzer); NetBox: über `netbox-adopt.py` ins neue Overlay · direkt per API aus dem Browser (CORS) ·
+**JSON-Export einlesen** (Nutzer); Exportwerkzeug: **ein Modul als Custom Script und als `tools/netbox-export.py`**
+(Nutzer) · nur CLI · nur Custom Script
+
+**Umsetzung (*technisch, nicht abgefragt*):** Aus einem `/export terse` (auch mehrere Dateien auf einmal) liest der
+Wizard Identity, Modell und Seriennummer aus dem Kopf, Ethernet-Ports, Bridge-Ports mit PVID und Bridge-VLANs, die
+MGMT-Adresse (Adresse im MGMT-VLAN). Uplink und Gegenstelle wählt der Admin, ein Export nennt sie nicht. Daraus wird je Port ein Profil vorgeschlagen, wie Admin-Guide 7.3 es verlangt: `trunk` bei getaggten VLANs ohne
+PVID-Wechsel, `hybrid:<pvid>` bei getaggten VLANs mit eigener PVID, `access:<vid>` sonst; das Gerät bekommt den Zustand
+„Bestand“. Der NetBox-Export schreibt dasselbe Format wie der Wizard (`wizard.json`, Teil `devices` und `vlans`, Quelle
+`netbox`), sodass er wie eine gespeicherte Sitzung eingelesen wird. Das Modul liest NetBox als Custom Script über das
+ORM, als CLI über REST mit lesendem Token (wie DT2.3).
+
+**Begründung:** Ein gemeinsames Format für Sitzung und NetBox-Export braucht im Wizard nur einen Einlesepfad. Ein
+Browser-Zugriff auf NetBox bräuchte eine CORS-Freigabe und ein Token in der Seite.
+
 ### <a id="dt3"></a>DT3 · Browser-Werkzeuge
 
 #### <a id="dt3.1"></a>DT3.1 · Editor im Browser: Lesezeichen für WebFig
@@ -3737,8 +3927,24 @@ Feature-Modul, ein Release-Archiv je Sprache, Katalog statt GLOSSARY-Abschnitt (
 5./6.12.: Code, Web-Oberflächen und Labor-Skripte auf IDs, `tools/i18n.py`, `tools/release-build.py`, Admin-Guide 2.8,
 Release-Notes in beiden Sprachen; offen: Werkzeuge unter `tools/`, übrige Doku englisch, deutsche Namen zur
 Entscheidung (TODO 108).
+
 ### Release-Kriterium (2026-12-06)
 
 Nutzer im Gespräch nach der Nachtschicht 0.9.1: Grundsatz ca. ein Tag ohne Befund am Standort; das „ca.“ legt die
 Abdeckung der relevanten Funktionen aus, bis hin zu sehr kurz bei einem isolierten Security-Patch; `0.9.0` möglichst
 mit voller Abdeckung am Standort (DT1.3).
+
+### Version 0.9.1: NetBox englisch, Werkzeuge und Doku zweisprachig, Port neu laden (2026-12-06)
+
+Nutzer (Befragung vor der Nachtschicht): NetBox-Rest englisch mit Weiterleitung der alten Namen und Umbenennung der
+Custom Fields, Version bleibt `0.9.1` (DG1.7.3); übrige Werkzeuge übersetzen, Doku englisch (TEST-STATUS nur
+teilweise); TODO 109 nur bei Änderung von `pvid`/`frame-types`, alle Ports mit `hw=yes`, am Management-Port nur warnen
+(DP1.5). Technisch dazu und zur Bestätigung: eingebetteter Textblock der Einzeldatei-Werkzeuge, Beschränkung von DP1.5
+auf cfm-geführte Ports.
+
+### Konfigurations-Wizard (2026-12-06)
+
+Nutzer (Befragung am Nikolaustag, Branch `dev-0.9.1`): lokale HTML-Seite mit ZIP-Download und `wizard.json`, Kern plus
+WLAN, zwei Generatoren mit Paritätstest (`new-site.py --from`), Bestand aus `/export terse` oder NetBox-Export (Custom
+Script und CLI aus einem Modul), Onboarding-Plan aus der Topologie mit Zustand je Gerät, Warteschlange am Manager
+später (DT2.10, DT2.11, DO2.3; TODO 113, 114).

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/netbox-abgleich.py: Export-Parser, Soll/Ist aus state/, NetBox-REST-Abbildung, Abgleich."""
+"""Tests für tools/netbox-compare.py: Export-Parser, Soll/Ist aus state/, NetBox-REST-Abbildung, Abgleich."""
 import contextlib
 import importlib.util
 import io
@@ -9,7 +9,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-spec = importlib.util.spec_from_file_location("nbabgleich", os.path.join(HERE, "netbox-abgleich.py"))
+os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte (englisch: eigener Test)
+spec = importlib.util.spec_from_file_location("nbabgleich", os.path.join(HERE, "netbox-compare.py"))
 nb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(nb)
 
@@ -124,8 +125,9 @@ def ist_basis():
 
 
 def finde(items, bereich=None, obj=None, art=None, text=""):
-    return [x for x in items if (bereich is None or x["bereich"] == bereich) and (obj is None or x["objekt"] == obj)
-            and (art is None or x["art"] == art) and text in x["text"]]
+    # Bereich und Art wie im Bericht (deutsch), die Befunde tragen die Codes (DG1.7.2)
+    return [x for x in items if (bereich is None or x["area"] == nb.AREA[bereich]) and (obj is None or x["object"] == obj)
+            and (art is None or x["kind"] == nb.KIND[art]) and text in x["text"]]
 
 
 class ExportTest(unittest.TestCase):
@@ -348,7 +350,7 @@ class AbgleichTest(unittest.TestCase):
 
     def test_alles_gleich(self):
         items = self.run_()
-        self.assertEqual([x for x in items if x["art"] == "abweichung"], [], items)
+        self.assertEqual([x for x in items if x["kind"] == "deviation"], [], items)
 
     def test_geraete(self):
         p = plan_basis()
@@ -382,7 +384,7 @@ class AbgleichTest(unittest.TestCase):
         p["interfaces"]["sw1"]["usb"] = iface("lte")
         p["interfaces"]["sw1"]["usb2"] = iface("other")
         items = self.run_(p)
-        self.assertFalse([x for x in items if x["objekt"].startswith("sw1 usb")])
+        self.assertFalse([x for x in items if x["object"].startswith("sw1 usb")])
         p["interfaces"]["sw1"]["ether9"] = iface("2.5gbase-t")
         self.assertTrue(finde(self.run_(p), "Ports", "sw1 ether9", "abweichung", "keinen solchen Port"))
 
@@ -616,11 +618,44 @@ class MainTest(unittest.TestCase):
                 self.assertEqual(nb.main(["--plan", pf, "--state", os.path.join(d, "fehlt")]), 2)
 
     def test_bericht(self):
-        t = nb.bericht([{"bereich": "Ports", "art": "abweichung", "objekt": "sw1 ether2", "text": "x"},
-                        {"bereich": "Geräte", "art": "hinweis", "objekt": "sw1", "text": "y"}], "Kopf")
+        t = nb.bericht([{"area": "ports", "kind": "deviation", "object": "sw1 ether2", "text": "x"},
+                        {"area": "devices", "kind": "note", "object": "sw1", "text": "y"}], "Kopf")
         self.assertLess(t.index("Geräte"), t.index("Ports"))
         self.assertIn("1 Abweichungen, 1 Hinweise", t)
         self.assertIn("Keine Abweichungen.", nb.bericht([], "Kopf"))
+
+
+class Englisch(unittest.TestCase):
+    def test_bericht_englisch(self):
+        nb.set_lang("en")
+        try:
+            t = nb.bericht([{"area": "ports", "kind": "deviation", "object": "sw1 ether2", "text": "x"}], "Head")
+            self.assertIn("\nPorts\n", t)
+            self.assertIn("1 deviations, 0 notes", t)
+            self.assertEqual(nb.area_name("ips"), "IP addresses")
+            items = AbgleichTest.run_(None, ist={})
+            self.assertTrue(any("no actual state from the device" in x["text"] for x in items))
+        finally:
+            nb.set_lang("de")
+
+
+class AlteNamen(unittest.TestCase):
+    def test_weiterleitung(self):
+        """0.9.1: netbox-abgleich.py/-uebernahme.py leiten bis 1.0.0 weiter (Aufruf mit Warnung, Laden ohne)"""
+        import subprocess
+        import sys
+        for alt, neu in (("netbox-abgleich.py", "netbox-compare.py"), ("netbox-uebernahme.py", "netbox-adopt.py")):
+            r = subprocess.run([sys.executable, os.path.join(HERE, alt), "--help"], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("heißt jetzt " + neu, r.stderr)
+            self.assertIn("usage:", r.stdout)
+        spec = importlib.util.spec_from_file_location("nbalt", os.path.join(HERE, "netbox-abgleich.py"))
+        m = importlib.util.module_from_spec(spec)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            spec.loader.exec_module(m)
+        self.assertEqual(err.getvalue(), "")
+        self.assertTrue(callable(m.plan_from_netbox) and callable(m.abgleich))
 
 
 if __name__ == "__main__":

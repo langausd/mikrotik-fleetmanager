@@ -35,7 +35,7 @@ Not in operation yet: example data created, see next steps.
 ## 2. Log (newest entries on top)
 
 ### {today} – site created
-Created with `tools/new-site.py` from the neutral example data: manager `{name}`, uplink
+{origin}: manager `{name}`, uplink
 `{uplink}`, admin user `{user}`; `bootstrap-manager.rsc` with a filled-in head.
 
 ---

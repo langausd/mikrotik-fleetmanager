@@ -254,7 +254,7 @@
     # device-mode home sperrt fetch und scheduler (TODO 101): Freigabe nur am Gerät
     :local dh ""
     :if (($r->"output") ~ "device-mode") do={ :set dh {%ONB031%} }
-    :error ({%ONB032 output=($r->"output") dh=$dh%})
+    :global cfmAsc; :error ({%ONB032 output=($r->"output") dh=[$cfmAsc $dh]%})
   }
   # 6) Vertrauen: neues Gerät kennt alle Manager; neuer Manager wird allen Geräten bekannt
   :global cfmTrust

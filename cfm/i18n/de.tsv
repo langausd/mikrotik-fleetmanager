@@ -1,5 +1,5 @@
-# cfm Meldungen – deutsch (DG1.7.2). Spalten: ID<TAB>Flags (L = Log/Meldung mit sichtbarer ID, - = ohne)<TAB>Text
 # Platzhalter {name}; {{ }} = Klammer; \n Zeilenumbruch. IDs nie neu vergeben.
+# cfm Meldungen – deutsch (DG1.7.2). Spalten: ID<TAB>Flags (L = Log/Meldung mit sichtbarer ID, - = ohne)<TAB>Text
 APL000	-	Apply und Agent auf dem Gerät
 APL001	L	WLAN im lokalen Fallback - kein CAPsMAN verbunden
 APL002	L	Export fehlgeschlagen: {e}
@@ -73,6 +73,7 @@ APL069	L	CAP wieder verbunden - zweiter Apply nach slaves-static
 APL070	L	:{v} v{v} angewendet {st}
 APL071	-	... ({n} Zeichen)
 APL072	-	# Soll-Objekte
+APL073	L	Ablage nach {dir} umgezogen ({n} Dateien übernommen) - bisher im RAM, ging bei jedem Neustart verloren
 APL900	-	WARNUNG 
 AUT000	-	Automatik des Managers
 AUT001	L	{name} meldet nach dem Push Secrets v{sv} (Vault v{vv}) - Secret-Push sofort
@@ -220,7 +221,7 @@ CHK095	L	{w}.251-.254 nutzen VRRP-Router als eigene Adresse (routerId 1-4)
 CHK096	L	leases.rsc: Name {hn} ist auch ein Gerät (gleicher DNS-Name)
 CHK097	L	vlans.rsc: VLAN {vid}: ntp {nt} (nur redirect)
 CHK098	L	vlans.rsc: VLAN {vid}: ntp redirect ohne Router (l3=no) wirkt nicht
-CHK099	L	{dn}unbekannter Schlüssel {k} (servers, cache, adlists, allow, forward, log, self)
+CHK099	L	{dn}unbekannter Schlüssel {k} (servers, cache, adlists, allow, forward, log, self, records)
 CHK100	L	{dn}servers: {a} ist keine IPv4-Adresse
 CHK101	L	{dn}cache {dc} (z.B. 64M, Einheiten k/M/G oder KiB als Zahl)
 CHK102	L	{dn}adlists ohne cache - die Listen liegen im DNS-Cache (RouterOS-Standard 2M), je 100 000 Namen gut 7 MB
@@ -342,6 +343,18 @@ CHK217	-	{mw}stp=none - MLAG braucht auf beiden Knoten dieselbe STP-Einstellung
 CHK218	-	 und {n} weitere
 CHK219	L	{w}ip = Host-Anteil 1-{hmax}
 CHK220	L	{mw}mlag-id {id} doppelt ({a}, {bn})
+CHK221	L	{dn}leer oder kein Array - Einträge als "name"="wert" (dns.rsc, DN3.3)
+CHK222	L	{dn}{v} ist kein gültiger Name
+CHK223	L	{dn}{name} gibt es schon ({src}) - RouterOS lehnt den zweiten Eintrag ab, der Apply scheiterte
+CHK224	-	Lease {ln} in leases.rsc
+CHK225	-	Gerät {hn}
+CHK226	L	{dn}{name}: unbekannter Schlüssel {k} (a, aaaa, cname, ttl, sub)
+CHK227	L	{dn}{name}: ungültiger Wert {v} (ttl als Zeit wie 1h oder 1d, sub yes/no)
+CHK228	L	{dn}{name}: {f}={v} passt nicht zum Typ des Werts (IPv4 = a, IPv6 = aaaa, Name = cname)
+CHK229	L	{dn}{name}: CNAME und weitere Einträge für denselben Namen - ein CNAME steht allein
+CHK230	L	{dn}{name} steht auch in {f} - dort entfernen (im selben Release), sonst scheitert der Apply mit "entry already exists"
+CHK231	-	dns.rsc records
+CHK232	L	{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
 CHW002	L	wifi.rsc: SSID-Schlüssel cap ist reserviert (Datapath cfm-cap der APs, DW1.3)
@@ -490,6 +503,7 @@ DNU106	-	befristet
 DNU107	-	dauerhaft (Selbstbedienung)
 DNU108	-	dauerhaft
 DNU109	-	entfernen
+DNU110	-	Anmeldung abgelaufen - bitte neu anmelden.
 EDT000	-	Web-Oberfläche Editor
 EDT001	-	\n(keine Rückmeldung nach 15 min - Log des Managers ansehen)
 EDT002	-	Benutzer
@@ -625,6 +639,12 @@ EDT807	-	Größe und Syntax: ok
 EDT808	-	Warnung: 
 EDT809	-	Fehler: 
 EDT810	-	Hinweis: 
+EDT811	-	Nicht angemeldet: Die Anmeldung ist abgelaufen oder ungültig. Inhalte sind nicht aktuell, Speichern geht erst nach der Anmeldung.
+EDT812	-	Unerwartete Antwort der REST-API ({x}) - nicht als Inhalt übernommen.
+EDT813	-	Anmeldung abgelaufen - bitte neu anmelden. Ungespeicherte Änderungen bleiben erhalten.
+EDT814	-	Abbrechen
+EDT815	-	Leer gelesen, die Datei hat aber {x} B - nicht angezeigt. Neu laden oder neu anmelden.
+EDT816	-	{rel} leer speichern? Die Datei auf dem Manager hat {x} B.
 INS000	-	Seite install.html
 INS001	-	<p>Site-Daten des Managers im Browser bearbeiten, prüfen, Probelauf, Release (DT3.1).</p>\n<ol>\n<li>WebFig des Managers öffnen und anmelden (z.B. <code>http://192.168.10.2/webfig/</code>).</li>\n<li>Lesezeichen „cfm“ anklicken, „cfm-Editor“ wählen, mit einem RouterOS-User der Gruppe full anmelden (REST-API).\nDer Browser merkt sich die Anmeldung bis zum Schließen, auch für cfm-Monitor.</li>\n<li>Site-Datei links wählen, ändern, Strg+S. Dann „Prüfen“, „Diff zum Release“, „Probelauf“,\n„Release (Ring 0)“, „Promote“ (nächster Ring bzw. Ring 1/2) und „Status“; „WLAN-Schild“ druckt ein A4-Schild.\n„Kanäle“ zeigt Kanal und Sendeleistung je AP, „WLAN-Scan“ misst je Band und übernimmt einen Vorschlag in wifi.rsc\n(nur in den Editor – speichern, prüfen und releasen wie sonst).</li>\n</ol>
 INS002	-	<p>Zwei Reiter (DU2.2, DU1.4; früher „cfm-WLAN“): <b>WLAN</b> zeigt die Clients aller APs live und als\nZeitleiste je Client – Roaming nachvollziehen. <b>Suche</b> findet Geräte nach MAC, IP, Name, Port, AP,\nSSID oder Signal (<code>$cfmFind</code>).</p>\n<ol>\n<li>WLAN: WebFig des <b>CAPsMAN</b> öffnen (Gerät mit Rolle <code>capsman</code>, ohne sie der Manager),\nLesezeichen anklicken und anmelden; ein User mit Leserecht genügt, die Ansicht ändert nichts am Gerät.</li>\n<li>Suche: WebFig des <b>Managers</b> öffnen, Lesezeichen anklicken, mit einem User der Gruppe full\nanmelden. Klick auf Gerät, Port, AP, SSID oder VLAN in der Tabelle sucht danach.</li>\n<li>Ist der Manager zugleich CAPsMAN, gehen beide Reiter an derselben Stelle. Der WLAN-Verlauf bleibt\n24 h im Browser; Namen per Klick.</li>\n</ol>
@@ -768,6 +788,7 @@ MGR064	-	neueste
 MGR065	-	Push -> {name} FEHLER {o}
 MGR066	-	{job} läuft bereits
 MGR067	-	 (Texte nicht eingesetzt: Datei aus dem Quellbaum statt aus tools/upload-seed.sh bzw. dem Release-Archiv)
+MGR068	L	Manager-Ablage liegt unter cfm/ im RAM (flash/ als disk, vor 0.9.1) - nach einem Neustart ist sie weg: nach flash/cfm umziehen (Admin-Guide 14)
 MON000	-	Web-Oberfläche Monitor
 MON001	-	Anmeldung abgelaufen - bitte neu anmelden.
 MON002	-	Fehler: {err}
@@ -1015,6 +1036,8 @@ ONB096	-	manuell
 ONB097	-	abgebrochen
 ONB098	-	FEHLER: {fail}
 ONB099	-	erfolgreich: {nm}
+ONB100	L	Onboarding {nm}: Update-Prüfung gescheitert ({up}) - weiter mit RouterOS {ver}
+ONB101	L	{sw}/{port} führt das MGMT-VLAN {mv} nicht getaggt (Access-Profil?) - das Gerät wäre nach dem Bootstrap nicht erreichbar, und BPDU-Guard sperrt seine Werks-Bridge. Zielport mit Trunk-Profil wählen (z.B. trunk, trunk-ap)
 ROS000	-	RouterOS-Updates
 ROS001	-	keine NPK-Kennung
 ROS002	L	Download {fn} Versuch {n} fehlgeschlagen ({fe}) - neuer Versuch in {w} s
@@ -1066,6 +1089,7 @@ RTR002	-	# cfm (Rolle router, DR4.4): DynDNS-Update nach dyndns2 - nur auf dem M
 RTR003	L	wireguard.rsc self.ddns type api ist noch nicht umgesetzt (DR4.4) - kein DynDNS-Update
 RTR004	L	asymRouting: Zone {asymZ} hat NAT ins Internet (policy) - notrack nicht gesetzt (DR3.2)
 RTR005	L	asymRouting: {as} geht durch den Standort-Tunnel {tun} - notrack nicht gesetzt (DR3.2.1)
+RTR006	L	{oc} belegt die Adresse {la} von {ln} mit anderer MAC - entfernt, damit {ln} angelegt werden kann
 SCN000	-	Funkscan
 SCN001	-	wifi.rsc nicht ladbar - kein Vorschlag: {e}
 SCN002	-	kein Vorschlag: channels "{bd}" fehlt in wifi.rsc
@@ -1239,6 +1263,107 @@ SYS014	L	{bk}-Taster: cfm-Belegung entfernt
 SYS015	L	{bk}-Taster nicht belegt ({e}) - {btn} von Hand starten
 SYS016	L	API-User {au} neu - Secret-Push angefordert
 SYS017	L	gesetzt: /system/logging: topics={lm}
+SYS018	L	Bridge-Port {p} neu in den Switch-Chip geladen (aus/ein, {w}; TODO 109)
+SYS019	L	Bridge-Port {p}: {w} geändert, Port der Management-Verbindung (oder Weg unbekannt) - nicht neu gestartet; getaggten Verkehr prüfen, ggf. Port von Hand aus/ein (TODO 109)
+SYS020	L	Bridge-Port {p}: wird nach dem Apply aus/ein geschaltet ({w}; TODO 109)
+SYS021	L	Bridge-Port {p}: aus/ein fehlgeschlagen: {e}
+TCA000	-	Werkzeug acme-dns-auth.py
+TCA001	-	acme-dns-auth: kein Konto für {n} - erst --register {n}
+TCS000	-	Werkzeug cfm-cert-signer.py
+TCS001	-	SSH zu {h}: {e}
+TCS002	-	CSR-Signatur ungültig
+TCS003	-	CSR ohne CN
+TCS004	-	cfm-cert-signer – signiert die CSRs der cfm-Geräte (DS3.6) und stößt die Manager an.
+TCS005	-	nur lesen und prüfen, nichts signieren
+TCS006	-	CNAME-Zeilen für alle bekannten CNs ausgeben
+TCS007	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TCS008	-	diesen CN neu signieren, auch wenn der CSR bekannt ist
+TCS009	-	FEHLER {e}
+TCS010	-	CN {c} liegt unter keiner erlaubten Domain {d}
+TCS011	-	CSR {c} nennt weitere Namen {s}
+TCS012	-	{d} ({c}): neuer CSR - würde signieren
+TCS013	-	{d} ({c}): signiere ({m})
+TCS014	-	Zertifikat passt nicht zum CSR
+TCS015	-	{d} ({c}): Zertifikat bereit
+TCS016	-	FEHLER {d}: {e}
+TDS000	-	Werkzeug doc-sync.py
+TDS001	-	Unbekanntes Dokument {d} (bekannt: {k}).
+TDS002	-	{d}: Datei {f} ({s}) fehlt.
+TDS003	-	Ende
+TDS004	-	{d}: Gerüst {s} weicht von {r} ab bei Überschrift {i} ({f}:{z}): {r} {x}, {s} {y}
+TDS005	-	{d}: Schlüssel doppelt in {f}: {k}
+TDS006	-	{r}:{n}: Link auf #{a} in {z} kommt nicht an
+TDS007	-	{d} {a} → {n}: nur umnummeriert (das nächste „ok“ übernimmt das)
+TDS008	-	{o}: gleich, Hinweis in {m} überflüssig (ok entfernt ihn)
+TDS009	-	{o}: in {g} geändert – prüfen, dann ok
+TDS010	-	{o}: neu – nach dem Übersetzen bestätigen mit ok
+TDS011	-	{o}: in {g} geändert, {s} nachziehen (oder mark)
+TDS012	-	{o}: {s} ohne Hinweis und unbestätigt – übersetzt? dann ok
+TDS013	-	{o}: geändert – bestätigen mit ok
+TDS014	-	Warnung {d} {k}: Codeblöcke {a}/{s} unterscheiden sich nicht nur in Kommentaren ({f}:{z})
+TDS015	-	markiert (für ein Release erlaubt, Known issues): {n} Abschnitte
+TDS016	-	doc-sync: offene Übersetzungen oder Fehler (Commit geht trotzdem durch)
+TDS017	-	doc-sync: alle Fassungen gleich
+TDS018	-	{d}: Gerüst ungleich (Details: check)
+TDS019	-	{d} ({f}): {n} Abschnitte, {g} gleich, {o} offen, {m} markiert
+TDS020	-	Erst das Gerüst angleichen, dann bestätigen.
+TDS021	-	Unbekannte Abschnitte: {k}
+TDS022	-	{d} hat keine Fassung {s}
+TDS023	-	{d}: {n} Abschnitte bestätigt
+TDS024	-	Abschnitt {n} nicht gefunden
+TDS025	-	{d} {n} ({s}) hat schon einen Hinweis
+TDS026	-	Fassung {x}: Form <sprache>=<datei>, Datei muss existieren
+TDS027	-	{d} hat schon eine Fassung {s}
+TDS028	-	{f} existiert schon
+TDS029	-	{f}: Gerüst mit {n} Abschnitten angelegt; Überschriften übersetzen, Abschnitte füllen und je Abschnitt bestätigen: tools/doc-sync.py ok {d} <nr>
+TDS030	-	* `{f}` {k} „{t}“: Fassung {s} ausstehend bzw. veraltet
+TDS031	-	markierte Abschnitte erlauben (Known issues)
+TDS032	-	nur warnen, Exit-Code immer 0
+TDS033	-	nur diese Fassung bestätigen (Hinweise der anderen bleiben)
+TDS034	-	ok braucht Abschnittsnummern oder --all
+TDS035	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TFM000	-	Werkzeug feature-module.py
+TFM001	-	leer
+TFM002	-	fehlt
+TFM003	-	nirgends an
+TFM004	-	nirgends
+TFM005	-	an keiner SSID
+TFM007	-	keine authorized_keys.<user>
+TFM008	-	keine bonds, mlag.rsc leer
+TFM009	-	kein portSwitch
+TFM010	-	CAPsMAN immer (cfm-reprov)
+TFM011	-	kein fallback, kein isoliertes VLAN
+TFM012	-	keine Regel - immer hochladen
+TFM013	-	ja
+TFM014	-	nein
+TFM015	-	feature-module.py <site-verzeichnis> <lib-verzeichnis> [--all] – nicht gebrauchte Feature-Module (--all: alle mit Bedarf und Grund)
+TGS000	-	Werkzeug cfm-git-sync
+TGS001	-	{v} fehlt (Konfiguration {c})
+TGS002	-	kein Manager erreichbar: {e}
+TGS003	-	keine Änderung ({e})
+THA000	-	Home-Assistant-Skripte
+THA001	-	Verbindung vom Router geschlossen
+THA002	-	unbekannter Fehler
+THA003	-	Zugangsdaten {p} nicht lesbar: {e}
+THA004	-	{p}: "{k}" fehlt
+THA005	-	Skript cfm-ssid-{k}-{a} fehlt – Gerät ist nicht der CAPsMAN oder die SSID hat kein "switch" in wifi.rsc
+THA006	-	Schaltbare SSID (DW4.1) per RouterOS-API
+THA007	-	Schlüssel der SSID in wifi.rsc (z.B. guest)
+THA008	-	Sekunden je Verbindung/Antwort
+THA009	-	Schlüssel nur aus Kleinbuchstaben und Ziffern
+THA010	-	Skript cfm-port-{n}-{a} fehlt – das Gerät hat keinen umschaltbaren Port "{n}" (portSwitch im Hostfile)
+THA011	-	Umschaltbarer Port (DP1.4) per RouterOS-API
+THA012	-	MGMT-Adresse des Geräts
+THA013	-	Name des Ports aus portSwitch (z.B. dock)
+THA015	-	Name nur aus Kleinbuchstaben und Ziffern
+THA018	-	Skript cfm-fleet ist kein JSON: {e}
+THA019	-	Flottenzustand von cfm (Skript cfm-fleet) per RouterOS-API
+THA020	-	MGMT-Adressen der Manager (Adresse[:Port]), durch Komma getrennt, Primary zuerst
+THA022	-	keine Manager: als Argument oder "managers" in {c}
+THA023	-	{h}: kein Skript cfm-fleet
+TLC000	-	Werkzeug cfm-lease.sh
+TLC001	-	unzulässige Zeichen in den Argumenten
+TLC002	-	CFM_LEASE_PW fehlt (Passwort des Users)
 TLN000	-	Werkzeug lower-names.sh
 TLN001	-	Manager-Module neu geladen (cfm-mgr)
 TLN002	-	WARNUNG: cfm-mgr nicht gestartet
@@ -1250,6 +1375,24 @@ TLN007	-	(--dry-run) {n} Einträge, nichts geändert
 TLN008	-	FEHLER bei SFTP:
 TLN009	-	  noch: {dir}/{name}
 TLN010	-	{n} Einträge umbenannt, {r} übrig, {k} Konflikte
+TLP000	-	Werkzeug cfm-lease-pve.py
+TLP001	-	Fehler: pvesh {k}: {e}
+TLP002	-	Fehler: pvesh /cluster/resources: {e} - gelöschte Gäste nicht geprüft
+TLP003	-	{v}: gelöscht, Lease {n} gehört jetzt einem anderen Gast - bleibt
+TLP004	-	{v}: gelöscht, würde entfernen: {a}
+TLP005	-	kein net0
+TLP006	-	feste Adresse {a} in net0
+TLP007	-	kein Name
+TLP008	-	keine MAC in net0
+TLP009	-	kein VLAN (tag= in net0, VLAN_MAP oder DEFAULT_VLAN)
+TLP010	-	MANAGER fehlt in {c}
+TLP011	-	{v}: übersprungen ({w})
+TLP012	-	{v}: würde eintragen: {a}
+TLP013	-	{v}: keine Antwort vom Manager
+TLP014	-	Fehler: {e}
+TLP015	-	hook: CTID fehlt (var_post_install der Community Scripts)
+TLP016	-	Gast {v} nicht auf diesem Knoten
+TLP017	-	cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – Leases der Proxmox-Gäste beim cfm-Manager eintragen (TODO 72); Hilfe im Kopf der Datei und in tools/pve/README.md
 TLS000	-	TLS-Zertifikate
 TLS009	-	tls.signer ist leer (global.rsc) - nichts zu holen
 TLS010	-	TLS {name}: nichts vom Signer ({e})
@@ -1274,6 +1417,234 @@ TLS028	-	Zustand
 TLS029	-	CSR am Manager / Fehler
 TLS030	-	TLS {name}: unverändert
 TLS031	-	geändert: 
+TNA000	-	Werkzeug netbox-adopt.py
+TNA001	-	{w}: kein ':global cfmHost {{' über mehrere Zeilen - {k} von Hand
+TNA002	-	{w}: {k} nicht lesbar - von Hand
+TNA003	-	{w}: Ende von {k} nicht gefunden - von Hand
+TNA004	-	{w}: Zeile in {k} nicht lesbar ({l}) - von Hand
+TNA005	-	{w}: kein ':global cfmHost {{' - {k} von Hand
+TNA006	-	{w}: kein ':global cfmHost {{' über mehrere Zeilen - bonds von Hand
+TNA007	-	{w}: bonds nicht sicher lesbar (Kommentar im Block?) - von Hand: {b}
+TNA008	-	{w}: bonds nicht lesbar - von Hand
+TNA009	-	leases.rsc: {n} (VLAN {v}) steht als :set-Zeile - von Hand ändern auf {m} .{i}
+TNA010	-	leases.rsc: keine Zeile ':global cfmLeases' - {n} von Hand
+TNA011	-	leases.rsc: Ende des Blocks {v} nicht gefunden - {n} von Hand
+TNA012	-	leases.rsc: Ende von cfmLeases nicht gefunden - {n} von Hand
+TNA014	-	NetBox {a}: DNS-Name {d} ist kein gültiger Lease-Name
+TNA015	-	NetBox {a} ({d}): keine MAC am Interface - keine Lease
+TNA016	-	mlag.rsc nicht lesbar - MLAG-Bonds von Hand
+TNA017	-	NetBox-Gerät {d}: kein Hostfile im Overlay (neues Gerät: $cfmEnroll, Hostfile anlegen)
+TNA018	-	{d} {i}: Slave einer LAG in NetBox, im Hostfile unter ports ({c}) - gilt nicht, von Hand entfernen
+TNA019	-	{d} {l}: LAG ohne Mitglieder in NetBox - nicht übernommen
+TNA020	-	{d} {l}: LAG ohne cfm_port in NetBox - Profil unter ports von Hand
+TNA021	-	{d}: Bond {l} nur in cfm (in NetBox keine LAG) - bleibt
+TNA022	-	{d} {i}: in NetBox ohne cfm_port, im Hostfile {c} (bleibt)
+TNA023	-	leases.rsc fehlt im Overlay
+TNA024	-	Lease {n}: in cfm VLAN {a}, in NetBox VLAN {b} - von Hand umziehen
+TNA025	-	Lease {n} (VLAN {v}) nur in cfm - bleibt
+TNA026	-	mlag.rsc {p}: Knoten {n} nicht beide in NetBox - nicht abgeglichen
+TNA027	-	mlag.rsc {p}: peer {c}, in NetBox LAG peer-{p} an {d}: {m} - von Hand
+TNA028	-	mlag.rsc {p}: LAG {l} ohne Mitglieder an einem Knoten - nicht übernommen
+TNA029	-	mlag.rsc {p}: LAG {l} mit verschiedenem cfm_port ({na} {sa}, {nb} {sb}) - {sa} genommen
+TNA030	-	mlag.rsc {p}: LAG {l} ohne cfm_port in NetBox - Profil von Hand
+TNA031	-	# {l}: id {i} neu vergeben - prüfen (je Paar eindeutig)
+TNA032	-	mlag.rsc {p}: Bond {l} nur in cfm (in NetBox keine LAG an beiden Knoten) - bleibt
+TNA033	-	# Vorschlag aus NetBox (netbox-adopt.py), MLAG-Bonds (DP2.2):
+TNA034	-	wireguard.rsc nicht lesbar - Tunnel von Hand
+TNA035	-	NetBox-Tunnel {t}: kein Name für eine Standortkopplung (wg-site-<standort>, klein) - nicht übernommen
+TNA036	-	Standortkopplung {s} nur in cfm (kein Tunnel wg-site-{s} in NetBox) - bleibt
+TNA037	-	# Vorschlag aus NetBox (netbox-adopt.py) - Standortkopplung (DR4.3): pubkey (wgsitepub der Gegenstelle) und nets ergänzen, dann einkommentieren:
+TNA038	-	wireguard.rsc: Vorschlag aus NetBox steht schon drin
+TNA039	-	# Vorschlag aus NetBox (netbox-adopt.py) - zone, dhcp usw. ergänzen und in cfmVlans aufnehmen:
+TNA040	-	vlans.rsc: Vorschlag aus NetBox steht schon drin ({v})
+TNA041	-	Plan aus NetBox als Vorschlag für die Site-Daten (TODO 55, DT2.5)
+TNA042	-	Site-Overlay (Verzeichnis mit hosts/, leases.rsc, vlans.rsc)
+TNA043	-	NetBox-Plan aus Datei (netbox-compare.py --save-plan; ohne Leases)
+TNA045	-	Dateien im Overlay ändern
+TNA047	-	Overlay {o} gibt es nicht
+TNA050	-	FEHLER: NetBox {c} {r}
+TNA052	-	Hinweis: {h}
+TNA053	-	{n} Dateien im Overlay geändert - prüfen (git diff), dann upload-seed.sh --site und Release
+TNA054	-	{n} Dateien mit Vorschlag{d} - mit --write ins Overlay übernehmen
+TNA055	-	 (auch in {f})
+TNA056	-	Keine Änderung: Das Overlay entspricht dem Plan in NetBox.
+TNC000	-	Werkzeug netbox-compare.py
+TNC001	-	Geräte
+TNC002	-	Ports
+TNC003	-	Kabel
+TNC004	-	VLANs
+TNC005	-	Prefixe
+TNC006	-	IP-Adressen
+TNC007	-	Tunnel
+TNC008	-	{d}/netbox.json fehlt oder ist kein JSON - $cfmNetbox auf dem Manager gelaufen?
+TNC009	-	$cfmNetbox auf {dest}: {e}
+TNC010	-	keine Ausgabe (global.rsc netbox gesetzt, Release angewendet?)
+TNC011	-	cfm-netbox-run: state/netbox.json fehlt in der Ausgabe
+TNC012	-	SSH zu {dest}: {e}
+TNC013	-	Site {s} gibt es in NetBox nicht
+TNC014	-	keine VLANs
+TNC015	-	in NetBox ohne cfm_role, nicht im cfm-Inventar (Gerät außerhalb von cfm)
+TNC016	-	in NetBox, nicht im cfm-Inventar
+TNC017	-	im cfm-Inventar, nicht in NetBox (Site {s})
+TNC018	-	Seriennummer NetBox {nb}, Gerät {d}
+TNC019	-	Seriennummer fehlt in NetBox (Gerät: {d})
+TNC020	-	Modell NetBox {nb}, Gerät meldet {d}
+TNC021	-	Rolle NetBox (cfm_role) {nb}, Inventar {i}
+TNC022	-	cfm_role fehlt in NetBox (Inventar: {i})
+TNC023	-	MGMT-IP NetBox {nb} (primary IPv4), Inventar {i}
+TNC024	-	kein Ist vom Gerät (state/{d} fehlt - nicht aufgenommen oder nicht erreichbar)
+TNC025	-	in NetBox, das Gerät hat keinen solchen Port
+TNC026	-	am Gerät, fehlt in NetBox
+TNC027	-	Bond in cfm, fehlt in NetBox (Interface Typ LAG)
+TNC028	-	Slave von {b} in cfm, in NetBox LAG {l}
+TNC029	-	steht im Hostfile ({s}), fehlt in NetBox und am Gerät
+TNC030	-	Profil NetBox {nb}, cfm {c}
+TNC031	-	Profil NetBox {nb}, cfm ohne Profil (nicht in ports/portDefault)
+TNC032	-	cfm {c}, in NetBox kein cfm_port (und kein cfm_port_default)
+TNC033	-	Profil {c} in cfm nicht auflösbar: {e}
+TNC034	-	802.1Q-Modus {m} in NetBox, Profil {c} ist nicht in der Bridge
+TNC035	-	802.1Q in NetBox {nb}, Profil {c} ergibt {r}
+TNC036	-	aktiv
+TNC037	-	abgeschaltet
+TNC038	-	schaltet ab
+TNC039	-	ist aktiv
+TNC040	-	NetBox {nb}, Profil {c} {r}
+TNC041	-	am Gerät von BPDU-Guard gesperrt (inaktiv) - Switch oder VM-Bridge dahinter? Profil vport:<vid> oder trunk statt {c}, dann Port aus und an
+TNC042	-	Soll {c} ({r}), am Gerät nicht in der Bridge - Release noch nicht angewendet?
+TNC043	-	Soll {c} ({r}), Gerät {d} - Release noch nicht angewendet?
+TNC044	-	802.1Q-Modus in NetBox nicht gepflegt: {p}
+TNC045	-	nichts
+TNC046	-	NetBox {nb}, Hostfile links: hier hängt nichts
+TNC047	-	NetBox {nb}, Hostfile links {l}
+TNC048	-	NetBox {nb}, im Hostfile fehlt links (Vorschlag: "{p}"="{nb}")
+TNC049	-	LLDP/MNDP sieht {s}, in NetBox kein Kabel
+TNC050	-	{t} (Gerät außerhalb von cfm)
+TNC051	-	NetBox {nb}, LLDP/MNDP sieht {s}
+TNC052	-	NetBox {nb}, kein Nachbar gemeldet (Link aus oder keine Nachbarsuche)
+TNC053	-	in cfm ({c}), fehlt in NetBox
+TNC054	-	in NetBox ({nb}), nicht in vlans.rsc
+TNC055	-	Name NetBox {nb}, cfm {c}
+TNC056	-	nur in NetBox
+TNC057	-	VLAN NetBox {nb}, cfm {c}
+TNC058	-	 (auf {a})
+TNC059	-	in cfm ({c}){a}, fehlt in NetBox
+TNC060	-	auf {a}, fehlt in NetBox
+TNC061	-	in NetBox auf {d} {i}, nicht auf dem Gerät
+TNC062	-	nur in NetBox{x}
+TNC063	-	NetBox auf {nb}, Gerät: {d}
+TNC064	-	NetBox Interface {d} {i}, Gerät {r}
+TNC065	-	nicht zugewiesen
+TNC066	-	MGMT von {d}, in NetBox {nb}
+TNC067	-	leer
+TNC068	-	{w}: DNS-Name in NetBox {nb}, cfm {c}
+TNC069	-	auf mehreren Geräten ({d}) - in NetBox Rolle VIP/VRRP setzen
+TNC070	-	NetBox ohne VPN-Modul (vor 3.7): Standortkopplung nicht abgeglichen
+TNC071	-	Standortkopplung wg-site-{s} in cfm, kein Tunnel in NetBox
+TNC072	-	nur in NetBox (an {d})
+TNC073	-	{a} Abweichungen, {h} Hinweise
+TNC074	-	Keine Abweichungen.
+TNC075	-	NetBox-Abgleich: Site {s} <-> cfm {v}
+TNC076	-	Warnung: {o} heißt jetzt {n} (die alte Schreibweise geht bis cfm 1.0.0)
+TNC077	-	Warnung: {o} heißt jetzt {n} (der alte Name geht bis cfm 1.0.0)
+TNC078	-	NetBox-Planung mit cfm abgleichen (TODO 55)
+TNC079	-	URL der NetBox
+TNC080	-	Slug der NetBox-Site
+TNC081	-	CA-Zertifikat (PEM) für eine NetBox mit eigenem Zertifikat
+TNC082	-	Zertifikat der NetBox nicht prüfen
+TNC083	-	NetBox-Plan aus Datei statt per API
+TNC084	-	DATEI
+TNC085	-	lokale Kopie von state/ (statt --manager)
+TNC086	-	user@host des Primary-Managers
+TNC087	-	als User cfm-netbox (nur Lesen, global.rsc netbox)
+TNC088	-	SSH-Schlüssel (z.B. für cfm-netbox)
+TNC089	-	known_hosts-Datei für --read-only (neue Hosts werden aufgenommen)
+TNC090	-	--netbox und --site (oder --plan) angeben
+TNC091	-	API-Token fehlt (--token-file oder NETBOX_TOKEN)
+TNC092	-	Plan gespeichert: {f} ({n})
+TNC093	-	--ver geht nicht mit --read-only (cfm-netbox-run wertet das letzte Release aus)
+TNC094	-	--state oder --manager angeben
+TNC095	-	FEHLER: {e}
+TNC096	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TNC097	-	keiner
+TNC098	-	keins
+TNE000	-	Werkzeug netbox-export.py
+TNE001	-	Site {s}: kein Gerät mit cfm_role in NetBox – nichts zu exportieren
+TNE002	-	kein Gerät mit MGMT-Adresse (primary IPv4) – MGMT-Netz im Wizard eintragen
+TNE003	-	{d}: kein Kabel zum Bestandsnetz oder Manager – Uplink und Gegenstelle im Wizard eintragen
+TNE004	-	{d} {i}: LAG – Bonds übernimmt der Wizard nicht, nach dem Anlegen mit netbox-adopt.py ins Hostfile
+TNE010	-	Planung einer Site aus NetBox als wizard.json für den Konfigurations-Wizard ausgeben.
+TNE011	-	Plan aus netbox-compare.py --save-plan statt NetBox zu fragen
+TNE012	-	Datei statt stdout
+TNE013	-	{n} Geräte, {v} VLANs -> {f}. Im Wizard unter „NetBox oder gespeicherte Sitzung“ einlesen.
+TNI000	-	Werkzeug netbox-import.py
+TNI001	-	{n} {p}: steht im Hostfile, das Gerät hat keinen solchen Port - nicht angelegt
+TNI002	-	Kabel {a}:{ai} - {b}:{bi} ({q}): Port schon belegt ({u}) - nicht angelegt
+TNI003	-	{n} {p}: links "{l}" ohne Gegenport (kein LLDP) - Kabel nicht angelegt
+TNI004	-	# Entwurf aus cfm (tools/netbox-import.py --type-yaml), Ports von {d}. Vor einem Pull-Request prüfen:
+TNI005	-	# Geschwindigkeit je Port (hier aus dem Namen geschätzt), PoE (poe_mode/poe_type), wifi-Interfaces,
+TNI006	-	# power-ports aus dem Datenblatt; USB/microSD hat NetBox nicht als Komponente -> nur in comments.
+TNI007	-	#     maximum_draw: <W aus dem Datenblatt>
+TNI008	-	Gerätetyp für {m}: mehrere passen ({c}), nehme {t}
+TNI009	-	Gerätetyp {m}{r} (nicht in NetBox{p})
+TNI010	-	, {n} Interface-Vorlagen aus {d}
+TNI011	-	, ohne Interface-Vorlagen
+TNI012	-	Hersteller MikroTik
+TNI013	-	Geräterolle {r}
+TNI014	-	VLAN-Gruppe {g} gibt es in NetBox nicht
+TNI015	-	cfm: Netze, die auch andere Standorte nutzen
+TNI016	-	Prefix {p} gehört zu einer anderen Site - Prefix und Adressen übersprungen; nutzen mehrere Standorte das Netz: --vrf <name> --vrf-net {p} (DT2.6)
+TNI017	-	Gerät {n}
+TNI018	-	Gerät {n} primary IPv4 {ip}
+TNI019	-	Kabel {a}:{ai} - {b}:{bi}: ein Ende hat schon ein Kabel
+TNI020	-	Kabel {a}:{ai} - {b}:{bi}
+TNI021	-	DNS-Name
+TNI022	-	Rolle
+TNI023	-	NetBox vor 3.7 ohne VPN-Modul: Tunnel nicht angelegt
+TNI024	-	cfm-Standortkopplung (WireGuard)
+TNI025	-	Tunnel {t} an {n} {i}
+TNI026	-	Custom Field {o} gibt es neben {n} - das alte bitte von Hand löschen
+TNI027	-	Site {s} fehlt in NetBox - erst den Start-Import
+TNI028	-	Gerät {n}: Seriennummer in NetBox {nb}, am Gerät {d} (Plan bleibt)
+TNI029	-	Ist {n}: {f}
+TNI030	-	Ist {n} {p}: Nachbar {x}
+TNI031	-	(keiner)
+TNI032	-	 (davon {n} Werte {w})
+TNI033	-	überschrieben
+TNI034	-	zu überschreiben
+TNI035	-	Start-Import cfm -> NetBox (TODO 55 Baustein 2), mit --live regelmäßig
+TNI036	-	Slug der NetBox-Site (wird angelegt, wenn sie fehlt)
+TNI037	-	URL der NetBox (ohne: nur den Plan bauen)
+TNI038	-	VRF für Netze, die auch andere Standorte nutzen (DT2.6), mit --vrf-net
+TNI039	-	Netz in die VRF legen (mehrfach), z.B. 192.168.88.0/24
+TNI040	-	wirklich anlegen (sonst Probelauf)
+TNI041	-	VERZ
+TNI042	-	für neu angelegte Gerätetypen je einen Entwurf im Format der Device-Type-Library schreiben (auch im Probelauf)
+TNI044	-	regelmäßig: nur Ist-Felder pflegen, Neues und Abweichungen zeigen
+TNI045	-	mit --live: neue Objekte anlegen, leere Plan-Felder füllen
+TNI046	-	auch abweichende Plan-Werte durch die aus cfm ersetzen (mit --write bzw. --live --adopt-plan)
+TNI049	-	known_hosts-Datei für --read-only
+TNI051	-	--vrf und --vrf-net nur zusammen
+TNI053	-	Plan aus cfm {v}: {d} Geräte, {i} Interfaces, {c} Kabel, {vl} VLANs, {p} Prefixe, {a} Adressen, {t} Tunnel
+TNI054	-	  ! {n}: kein Ist vom Gerät - Modell, Ports und Kabel fehlen, nur MGMT-Adresse
+TNI056	-	--adopt-plan nur mit --live (sonst --write)
+TNI057	-	NetBox {a}.{b}, Site {s} - neue Objekte und leere Plan-Felder {x}
+TNI058	-	(lege an)
+TNI059	-	(nur gezeigt, --adopt-plan legt an)
+TNI060	-	{n} angelegt
+TNI061	-	{n} neu
+TNI062	-	{n} anzulegen
+TNI063	-	{n} ergänzt
+TNI064	-	{n} zu ergänzen
+TNI065	-	Site {s} fehlt in NetBox - erst der Start-Import (--write) oder --adopt-plan
+TNI066	-	Ist-Felder
+TNI067	-	{n} Objekte mit neuem Ist
+TNI068	-	Plan in NetBox <-> cfm {v} (Abweichungen bleiben im Plan stehen)
+TNI069	-	NetBox {a}.{b}, Site {s} - {x}
+TNI070	-	schreibe
+TNI071	-	Probelauf (nichts wird angelegt)
+TNI072	-	  Entwurf für die Device-Type-Library: {f}
+TNI073	-	Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-compare.py.
+TNI074	-	FEHLER: NetBox {c} {r}: {b}
 TNS000	-	Werkzeug new-site.py
 TNS001	-	new-site: {w} nicht gefunden (Beispieldaten geändert?)
 TNS002	-	Lokale Site aus den Beispieldaten anlegen (Overlay für upload-seed.sh).
@@ -1292,6 +1663,31 @@ TNS014	-	# Kopf ausgefüllt von tools/new-site.py für {s} am {d}
 TNS015	-	leer – ohne Eintrag erreichst du die Geräte nur aus dem MGMT-VLAN
 TNS016	-	new-site: ACHTUNG, {r} wird von Git nicht ignoriert – Namen site/ oder site-*/ verwenden
 TNS017	-	new-site: {r} angelegt ({n} Geräte im Inventar). Weiter mit {r2}/STAND.md
+TNS018	-	Manager im Inventar
+TNS019	-	Rolle des Managers
+TNS020	-	VLAN {v} in vlans.rsc
+TNS021	-	ports im Manager-Hostfile
+TNS022	-	{k} im Bootstrap-Kopf
+TNS023	-	Mit `tools/new-site.py` aus den neutralen Beispieldaten angelegt
+TNS024	-	Site aus den Antworten des Konfigurations-Wizards (wizard.json) erzeugen, mit Onboarding-Plan
+TNS025	-	DIR fehlt (oder --from wizard.json)
+TNS026	-	new-site: {f} nicht lesbar: {e}
+TNS027	-	new-site: {r} angelegt ({n} Geräte im Inventar). Weiter mit {r2}/ONBOARDING.md
+TNX000	-	NetBox Custom Script cfm_abgleich.py
+TNX001	-	Planung der Site mit cfm (Soll) und den Geräten (Ist) vergleichen – ändert nichts
+TNX002	-	Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)
+TNX003	-	auch Infos zeigen (z.B. Adressen, die nur in NetBox stehen)
+TNX004	-	Site {s} fehlt in {f} (sites)
+TNX005	-	Soll/Ist vom Manager {m}: {e}
+TNX006	-	Keine Abweichung ({n} Geräte, cfm v{v})
+TNX007	-	Ist-Felder (RouterOS, zuletzt gemeldet, Nachbarn, leere Seriennummer) aus cfm nachziehen – als Job planbar
+TNX008	-	Ist {d}: {f}
+TNX009	-	Ist {d} {p}: Nachbar {n}
+TNX011	-	{n} Ist-Änderungen{p} (cfm v{v})
+TNX012	-	 – Probelauf, nichts gespeichert
+TNX013	-	Gerät {d}: Seriennummer in NetBox {nb}, am Gerät {g} (Plan bleibt)
+TNX014	-	Planung der Site als wizard.json für den Konfigurations-Wizard ausgeben (Ausgabe kopieren bzw. herunterladen) – ändert nichts
+TNX015	-	Hinweis: {t}
 TOL000	-	Werkzeuge, gemeinsame Texte
 TOL001	-	Ziel user@host fehlt
 TOL002	-	unbekannt: {a}
@@ -1323,8 +1719,58 @@ TPZ012	-	Im LAN (Protokoll/Port, Ziel, Pakete):
 TPZ013	-	Vorschlag für global.rsc (allow, DR2.4/DP3.1) – prüfen, nicht blind übernehmen:
 TPZ014	-	  Hinweis: Einträge mit IP statt Namen – die Adresse kann wechseln, Namen bevorzugen.
 TPZ015	-	  Hinweis: udp/123 = NTP. Die Router sind NTP-Server für alle Zonen; nur freigeben, wenn das Gerät\n           einen festen Zeitserver nutzt und ohne Zeit nicht arbeitet.
+TRC000	-	Werkzeug rsc-check.py
+TRC001	-	Anweisung beginnt am Zeilenanfang mit '[': RouterOS liest die Zeile u.U. als Fortsetzung der vorigen. Funktion ohne Klammern aufrufen ($f …).
+TRC002	-	Escape (\\n, \\", \\$) in einem String, der direkt Argument einer eigenen Funktion ist: Syntaxfehler (Konsole und /import). In runde Klammern setzen oder vorher in eine Local legen.
+TRC003	-	:return in :onerror … in={{}} verlässt die Funktion nicht. Ergebnis über ein Flag setzen und nach dem Block zurückgeben.
+TRC004	-	geräteabhängiges Menü in Slash-Schreibweise: Fehlt es (z.B. auf CHR/x86), ist das ein Syntaxfehler, den :onerror nicht fängt. Leerzeichen-Schreibweise (/system routerboard …) oder :parse verwenden.
+TRC005	-	Array-Literal als Funktionsargument ohne runde Klammern: p=({{…}}) schreiben.
+TRC006	-	Leeres Array-Literal direkt nach :global/:local (auch {{\\n}}): RouterOS liest es als Codeblock, Syntaxfehler beim /import. ({{}}) schreiben.
+TRC007	-	Kommentarzeile innerhalb eines Array-Literals: /import scheitert mit "syntax error". Kommentar über das Array setzen.
+TRC008	-	/import … verbose=yes führt Zeilen einzeln aus, Locals gehen verloren: verbose=no verwenden.
+TRC009	-	Klammern oder Anführungszeichen nicht ausgeglichen.
+TRC010	-	RouterOS liest per /file get nur ca. 60 KB; $cfmRelease weist größere Dateien unter work/ ab.
+TRC011	-	Dateien mit führendem Punkt erscheinen nicht in /file und fehlen damit im Release.
+TRC012	-	Version, Datum oder Uhrzeit ungeschützt in ein Array, das als JSON gespeichert wird: :deserialize deutet den Text beim Lesen um ("7.25.1" -> IP 7.25.0.1, "7.25" -> 7.0.0.25, "2026-10-11" -> Zeitwert). Präfix davor ("v" . $x) oder Text mit Leerzeichen dahinter.
+TRC013	-	Log-Meldung mit Umlaut oder anderem Nicht-ASCII-Zeichen: RouterOS schickt jedes solche Byte als '?' an den Syslog (TODO 70). ae/oe/ue/ss und '-' schreiben. Fehler unter cfm/work/, sonst Hinweis.
+TRC014	-	$cfmFeat/$cfmBody "<Rolle>.<Feature>" (DG4.6): Der Name passt nicht zu lib/<Rolle>.<Feature>.rsc (a-z, 0-9, '-'), die Rolle ist weder base noch die eigene (das Manifest liefert das Modul dann nicht jedem Gerät, das es lädt) oder die Datei fehlt unter cfm/work/lib/.
+TRC015	-	FEHLER
+TRC016	-	HINWEIS
+TRC017	-	RouterOS-Skripte (.rsc) statisch auf bekannte Fallen prüfen.
+TRC018	-	Ausnahme: # rsc-check: erlaubt <regel> in der Zeile darüber.
+TRC019	-	Dateien oder Verzeichnisse (Standard: alle Git-Dateien)
+TRC020	-	gestagte Dateien prüfen (Pre-Commit-Hook)
+TRC021	-	Regeln auflisten
+TRC022	-	rsc-check: git nicht verwendbar ({e}); Pfade angeben
+TRC023	-	rsc-check: {n} Dateien geprüft, {f} Fehler, {h} Hinweise
+TRC024	-	rsc-check: Commit abgebrochen (Ausnahme: # rsc-check: erlaubt <regel>; übergehen: git commit --no-verify)
+TRC025	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TRL000	-	Werkzeug release-check.py
+TRL001	-	Standortname
+TRL002	-	MAC
+TRL003	-	Netz
+TRL004	-	Domain
+TRL005	-	Seriennummer
+TRL006	-	Gerätename
+TRL007	-	Webhook-ID
+TRL008	-	Schlüssel
+TRL009	-	Commits seit diesem Stand prüfen (Standard: letzter Tag v*, sonst Upstream)
+TRL010	-	nur die getrackten Dateien, keine Commits
+TRL011	-	Overlay-Verzeichnis (Standard: site-*)
+TRL012	-	zusätzlich Übersetzungen prüfen (doc-sync.py, DG1.7.1)
+TRL013	-	Known issues für die Release-Notes (Übersetzung ausstehend bzw. veraltet):
+TRL014	-	Übersetzungen: offene Abschnitte ohne Hinweis (tools/doc-sync.py check) – kein Release.
+TRL015	-	Kein Overlay (site-*) gefunden – ohne Standortdaten keine Muster.
+TRL016	-	, Commits seit {s}
+TRL017	-	Standortdaten-Prüfung: {m} Muster aus {o} Overlays; getrackte Dateien{b}
+TRL018	-	Commit {c} Nachricht:{n}: {a} ({o})
+TRL019	-	Commit {c} {d}: {a} ({o})
+TRL020	-	Treffer: {t}
+TRL021	-	Allgemeine Werte (kein Standortbezug) in tools/release-check.allow eintragen.
+TRL022	-	keine Treffer
+TRL023	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TUM000	-	Werkzeug upgrade-mirror.py
-TUM001	-	Befristeter Spiegel für das eingebaute RouterOS-Update (TODO 38, DV1.5); Einzelheiten im Kopf von tools/upgrade-mirror.py und in tools/README.md.
+TUM001	-	Befristeter Spiegel für das eingebaute RouterOS-Update (TODO 38, DV1.5); Einzelheiten im Kopf von tools/upgrade-mirror.py und in tools/README_de.md.
 TUM002	-	  {r}: keine NPK-Kennung, verworfen
 TUM003	-	  geladen: {r} ({n} Bytes)
 TUM004	-	Zielversion, z.B. 7.24.5 oder 7.25beta5
@@ -1376,6 +1822,45 @@ TUP038	-	Lader des Managers nicht ermittelt (ssh) - nächster Schritt am Manager
 TUP039	-	  mit cfmMgrFromWork in cfm-mgr (DM1.4): {h}
 TUP040	-	  ohne (Lader vor DM1.4): {h}
 TUP041	-	(Ersteinrichtung: Bootstrap mit --bootstrap hochladen, dann /import bootstrap-manager.rsc)
+TWB000	-	Werkzeug wlan-btm.py
+TWB001	-	keine MAC: {s}
+TWB002	-	ja
+TWB003	-	NEIN
+TWB004	-	nein
+TWB005	-	? (keine Extended Capabilities)
+TWB006	-	 (Extended Capabilities nur {n} Byte)
+TWB007	-	{a} Schritt {s}, Status {st}
+TWB008	-	Grund {g}
+TWB009	-	geschützt (PMF), {n} Byte – Inhalt verschlüsselt
+TWB010	-	Kategorie {c}
+TWB011	-	Kandidatenliste
+TWB012	-	abgekürzt
+TWB013	-	Trennung angekündigt
+TWB014	-	BSS endet
+TWB015	-	ESS endet
+TWB016	-	ohne Flags
+TWB017	-	 ({f}; Timer {t}, gültig {v}; {n} Kandidaten)
+TWB018	-	 (Status {s} {t})
+TWB019	-	 Aktion {a}
+TWB020	-	 Status {s}
+TWB021	-	 (Wiederholung)
+TWB022	-	{p}: {f} Frames, {m} Management-Frames
+TWB023	-	\nZusammenfassung je Client:
+TWB024	-	  keine Frames der Clients (MAC richtig? Kanal des APs? Filter des Sniffers?)
+TWB025	-	Fähigkeiten unbekannt: kein (Re)Association/Probe Request im Mitschnitt – WLAN am Client aus und wieder an, während der Sniffer läuft
+TWB026	-	ohne SSID
+TWB027	-	→ {w}: meldet BSS Transition – der AP darf Wechselvorschläge schicken
+TWB028	-	→ {w}: BSS Transition nicht in jedem Association Request – je Anmeldung verschieden
+TWB029	-	→ {w}: meldet KEIN BSS Transition: Der AP schickt keine Wechselvorschläge; nur die Trennschwelle (drop/join/hold) bringt ihn zum Wechsel (DW2.5)
+TWB030	-	ja in allen Probe Requests
+TWB031	-	in manchen Probe Requests ja, in anderen nein
+TWB032	-	in keinem Probe Request
+TWB033	-	→ BSS Transition {t} – maßgeblich ist der Association Request, er fehlt im Mitschnitt (WLAN am Client aus und wieder an, während der Sniffer läuft); FT steht erst dort
+TWB034	-	Association Request
+TWB035	-	Probe Request gezielt
+TWB036	-	Probe Request Wildcard
+TWB037	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TWB038	-	wlan-btm.py – Wechselvorschläge (802.11v BSS Transition) und Client-Fähigkeiten aus einem WLAN-Mitschnitt.
 TWG000	-	Werkzeug wg-client-setup.sh
 TWG001	-	Aufruf: wg-client-setup.sh genkey|connect [Optionen]
 TWG002	-	wg-client-setup.sh: weder 'wg' (Paket wireguard-tools) noch 'openssl' gefunden
@@ -1450,3 +1935,219 @@ WIF045	-	# cfm (Rolle capsman): CAPs mit veralteten Interfaces nacheinander neu 
 WIF046	-	# cfm (Rolle capsman): ALLE CAPs nacheinander neu provisionieren (~3 s ohne WLAN je AP), mit capsmanRadios\n# zuletzt die eigenen Radios; danach den Schaltzustand der SSIDs durchsetzen. Z.B. nach dem Umschalten von MLO.\n
 WIF047	-	# cfm (Rolle capsman, DW4.1/DW4.2): Zustand der schaltbaren SSIDs für Home Assistant, Auto-Aus, Interfaces\n
 WIF048	-	# cfm (Rolle ap, DW1.12): lokale Fallback-SSIDs nach der CAPsMAN-Verbindung schalten, cfm-iso nachtragen. Jeder Apply schreibt es neu\n
+WIZ000	-	Konfigurations-Wizard (tools/wizard/site-wizard.html, new-site.py --from)
+WIZ001	-	Site-Name {s}: site oder site-<name> (Buchstaben, Ziffern, - und _), damit Git das Verzeichnis ignoriert
+WIZ002	-	Sprache {l} unbekannt ({ls})
+WIZ003	-	MGMT-VLAN {v}: 1-4094, nicht 88 (Onboarding)
+WIZ004	-	MGMT-Netz {p}: die ersten drei Zahlen eines /24, z.B. 192.168.10
+WIZ005	-	MGMT-Netz {p} ist für das Onboarding-VLAN 88 reserviert
+WIZ006	-	Gateway-Host {g}: 1-254
+WIZ007	-	Admin-Benutzer {u}: Buchstaben, Ziffern, - und _; nicht admin oder cfm
+WIZ008	-	Management-Zugang {n}: erwartet a.b.c.d oder a.b.c.d/nn
+WIZ010	-	VLAN {v}: 2-4094, nicht MGMT, nicht 88, nur einmal
+WIZ011	-	VLAN {v}: Name {n} – Buchstaben, Ziffern, - und _
+WIZ012	-	VLAN {v}: Zone {z} unbekannt ({zs})
+WIZ013	-	VLAN {v}: DHCP-Bereich {d} – erwartet a-b mit 1 <= a < b <= 254
+WIZ014	-	VLAN {v}: über 255 braucht ein eigenes Netz (net)
+WIZ015	-	VLAN {v}: Netz {n} – erwartet a.b.c.d/nn
+WIZ020	-	Gerät {n}: Name fehlt, ungültig (Buchstaben, Ziffern, - und _) oder doppelt
+WIZ021	-	Gerät {n}: Zustand {s} unbekannt
+WIZ022	-	Gerät {n}: Rolle {r} – erlaubt: {rs}, mehrere mit Komma
+WIZ023	-	Gerät {n}: Ring {r} – 0, 1 oder 2
+WIZ024	-	Gerät {n}: MGMT-IP {i} liegt nicht im MGMT-Netz {p}.0/24
+WIZ025	-	Gerät {n}: MGMT-IP {i} doppelt
+WIZ026	-	Gerät {n}: Router-IP {i} – erwartet {h} (Einzelrouter = Gateway, mit VRRP .250 + routerId)
+WIZ027	-	Gerät {n}: Uplink-Port fehlt
+WIZ028	-	Gerät {n}: Gegenstelle {p} unbekannt
+WIZ029	-	Gerät {n}: Port an der Gegenstelle {p} fehlt
+WIZ030	-	{p}:{pp} ist doppelt belegt ({a} und {b})
+WIZ031	-	Gerät {n}: Ring in der Topologie – die Kette der Gegenstellen führt zu ihm zurück
+WIZ032	-	Router {n}: WAN-Interface fehlt (z.B. ether1 oder vlan20)
+WIZ033	-	Router {n}: WAN ohne DHCP braucht ein Gateway
+WIZ034	-	Gerät {n}: Port {p} doppelt (Uplink, Kabel, WAN und eigene Ports)
+WIZ035	-	Gerät {n}: {p} mit Profil {f} – erlaubt trunk, trunk-ap, access:<vid>, vport:<vid>, hybrid:<vid>, wan, off mit einem geplanten VLAN
+WIZ036	-	Genau ein Gerät braucht die Rolle manager (Primary-Manager), geplant: {c}
+WIZ037	-	Höchstens ein Gerät mit der Rolle capsman
+WIZ038	-	Höchstens vier Router (routerId 1-4)
+WIZ040	-	WLAN: Land fehlt (RouterOS-Name, z.B. Germany)
+WIZ041	-	WLAN: mindestens eine SSID (die erste ist die master-SSID)
+WIZ042	-	SSID-Schlüssel {k}: Kleinbuchstaben und Ziffern, beginnt mit einem Buchstaben, nur einmal
+WIZ043	-	SSID {k}: Name {s} – 1-32 Byte, ohne " \ und $
+WIZ044	-	SSID {k}: VLAN {v} ist nicht geplant (oder 88)
+WIZ045	-	SSID {k}: Bänder {b} – 2, 5 oder 2,5
+WIZ046	-	Syslog-Server {i}: erwartet a.b.c.d
+WIZ047	-	Benachrichtigung {u}: erwartet eine http(s)-URL
+WIZ048	-	SNMP: Server als a.b.c.d oder a.b.c.d/nn und ein Benutzername
+WIZ049	-	Zeichen " \ oder $ in {t} – in den Site-Dateien nicht erlaubt
+WIZ050	-	# Kopf ausgefüllt vom cfm-Wizard für {s} am {d}
+WIZ051	-	leer – ohne Eintrag erreichst du die Geräte nur aus dem MGMT-VLAN
+WIZ052	-	Mit dem cfm-Wizard angelegt (`wizard.json`, Onboarding-Plan in `ONBOARDING.md`)
+WIZ100	-	# Onboarding-Plan – Site {site}
+WIZ101	-	> Erzeugt vom cfm-Wizard am {date} aus `wizard.json`. Reihenfolge nach Admin-Guide 6.4: Router zuerst, dann vom\n> Manager nach außen; ein Gerät steht nie vor seiner Gegenstelle. Immer nur **ein** Onboarding gleichzeitig und\n> währenddessen nicht releasen (7.1). Erledigtes abhaken, Erfahrungen ins Logbuch der `STAND.md`.
+WIZ102	-	## {n}. Vorbereitung
+WIZ103	-	- [ ] Site prüfen: `tools/rsc-check.py {site}` (ohne Python: `$cfmCheck` nach dem Upload).
+WIZ104	-	- [ ] Weg zum Manager ({path}): Das MGMT-VLAN {mv} kommt getaggt am Port `{uplink}` des Managers an.
+WIZ105	-	- [ ] Gateway {gw} im MGMT-VLAN vorhanden (Default-Route, DNS, NTP), bis der cfm-Router es übernimmt.
+WIZ106	-	- [ ] Gateway {gw} im MGMT-VLAN vorhanden (Default-Route, DNS, NTP); einen cfm-Router plant die Site nicht.
+WIZ107	-	- [ ] Bestandsgeräte sichern (`/export terse`, `/system/backup/save`): {list}.
+WIZ108	-	- [ ] **Achtung:** {n} ist als neu geplant, liegt aber auf dem Weg vom Manager ins Bestandsnetz. Es muss das\n  MGMT-VLAN schon vor dem Bootstrap des Managers durchreichen – als Bestand übernehmen oder den Manager anders anschließen.
+WIZ109	-	Bestandsnetz
+WIZ110	-	## {n}. Primary-Manager {name}
+WIZ111	-	1. Site und Bootstrap hochladen (Admin-Guide 6.2), beim ersten Mal mit dem Inventar; braucht einen SSH-Key am Gerät:
+WIZ112	-	   `<ip>` ist die heutige Adresse des Geräts (Werks-Config 192.168.88.1, im CAPs-Modus per DHCP).
+WIZ113	-	2. Im Terminal des Geräts `/import bootstrap-manager.rsc`: Reset auf eine leere Config, danach richtet sich der\n   Manager selbst ein. Am Ende steht im Log `{bst025}`.
+WIZ114	-	3. `/system script run cfm-mgr`, dann zeigt `$cfmStatus` {name} mit v1.
+WIZ115	-	## {n}. Secrets
+WIZ116	-	Im Terminal des Managers nach `/system script run cfm-mgr` (Admin-Guide 6.3):
+WIZ117	-	`vaultpw` getrennt aufbewahren (Passwortmanager) – ohne es ist das Vault-Backup im Notfall wertlos.
+WIZ120	-	## {n}. Geräte
+WIZ121	-	### {n}.{i} {name} – {role}, Ring {ring}, {ip}
+WIZ122	-	Neu im Werkszustand: Onboarding per Push (Admin-Guide 7.1).
+WIZ123	-	1. Registrieren, Seriennummer und Passwort vom Aufkleber (Datamatrix-Code scannen statt abtippen):
+WIZ124	-	2. Port freischalten – das Gerät kommt an {where}:
+WIZ125	-	2. {where} verwaltet cfm (noch) nicht: dort den Port von Hand ins Onboarding-VLAN 88 legen (untagged, PVID 88,\n   admit-all); VLAN 88 muss bis zum Manager reichen (DO1.7).
+WIZ126	-	3. Gerät im Werkszustand anschließen und einschalten, Fortschritt mit `$cfmOnboardStatus` (5–15 min). Router über\n   einen LAN-Port; Geräte mit PoE-Eingang nur an ether1 im CAPs-Modus starten (7.1).
+WIZ127	-	4. Danach den Port an {where} von Hand zurück auf sein Profil stellen.
+WIZ129	-	Seriennummer
+WIZ130	-	Bestandsgerät, Übernahme mit Reset (Admin-Guide 7.3).
+WIZ131	-	1. Sichern: `/export terse file={lower}-vorher`, `/system/backup/save name={lower}-vorher`. Was bleiben soll, vorher in\n   `hosts/{lower}.post.rsc` übernehmen; die Ports im Hostfile mit dem Export vergleichen.
+WIZ132	-	2. Am Manager `$cfmBootstrap name={name}`, die Datei `cfm/onb/{lower}-bootstrap.rsc` aufs Gerät laden und dort:
+WIZ134	-	3. Am Manager aufnehmen:
+WIZ135	-	Bestandsgerät, Übernahme ohne Reset (Admin-Guide 7.3): eigene Skripte und Dienste bleiben.
+WIZ136	-	2. Auf dem Gerät von Hand: User `cfm` mit dem Manager-Schlüssel, Bridge `bridge`, Interface `vlan{mv}` mit {ip}/24\n   (7.3, Schritt 1).
+WIZ137	-	3. Am Manager aufnehmen, ersten Apply prüfen, anwenden, Reste ansehen:
+WIZ138	-	Der Uplink muss das Profil behalten, das die Gegenseite heute liefert – vor `$cfmPush` in `$cfmPlan host={name}` prüfen.
+WIZ140	-	Router: stellt danach Gateway {gw}, DNS und NTP im MGMT-VLAN; vorher die WAN-Seite anschließen ({wan}).
+WIZ141	-	CAPsMAN: nach dem ersten Apply gleich `$cfmSecretPush host={name}`, damit die SSIDs ihre Passphrasen bekommen (6.6).
+WIZ142	-	Backup-Manager: danach `managers` in `global.rsc` prüfen und releasen (6.4).
+WIZ145	-	- [ ] Außerhalb von cfm (nur Gegenstelle, wird nicht angefasst): {list}.
+WIZ150	-	## {n}. Danach
+WIZ151	-	- [ ] `$cfmStatus`: alle Geräte „ok“; `$cfmLinks` vergleicht die Verkabelung mit `links` aus den Hostfiles.
+WIZ152	-	- [ ] Weitere Funktionen nach Bedarf, jeweils mit Kapitel im Admin-Guide:
+WIZ160	-	WireGuard-Fernzugang für Admins (8.8)
+WIZ161	-	Standorte koppeln, DynDNS (8.17)
+WIZ162	-	Benachrichtigungen, z.B. an Home Assistant (8.9)
+WIZ163	-	LibreNMS mit SNMPv3 und Syslog (8.12), Graylog (8.15)
+WIZ164	-	Git-Sicherung (6.5)
+WIZ165	-	Zertifikate für WebFig und API, z.B. Let's Encrypt (8.20)
+WIZ166	-	NetBox: planen und abgleichen (8.21)
+WIZ167	-	Feste Leases von außen eintragen, z.B. Proxmox (8.22)
+WIZ168	-	IPv6 (8.24)
+WIZ169	-	Home Assistant: Clients je AP, SSID und Ports schalten, Gerätezustand (6.7–6.10)
+WIZ170	-	WLAN-Kanäle planen (8.19), Steering (8.16)
+WIZ171	-	Freigaben für Cloud-Geräte (8.18), DNS-Sperren (8.14)
+WIZ200	-	cfm – Konfigurations-Wizard
+WIZ201	-	Start
+WIZ202	-	Netz
+WIZ203	-	Geräte
+WIZ204	-	WLAN
+WIZ205	-	Extras
+WIZ206	-	Prüfen und Download
+WIZ210	-	Der Wizard schreibt die lokale Site für einen neuen Standort (Site-Daten, Inventar, Hostfiles, Bootstrap des Managers) und plant das Onboarding der Geräte. Alles bleibt in diesem Browser; am Ende lädst du ein ZIP herunter.
+WIZ211	-	Name der Site
+WIZ212	-	Verzeichnisname, site oder site-<name> – so ignoriert Git ihn im Repo.
+WIZ213	-	Sprache der Site
+WIZ214	-	Meldungen der Geräte, Web-Oberflächen, STAND.md und Onboarding-Plan. Die Sprache dieser Seite stellst du oben rechts um.
+WIZ215	-	Woher kommen die Geräte?
+WIZ216	-	Neu aufbauen
+WIZ217	-	Alle Geräte sind neu oder du kennst ihre Daten: Netz, Geräte und Verkabelung im Dialog eingeben.
+WIZ218	-	Los geht's
+WIZ219	-	Laufender Gerätepark
+WIZ220	-	Auf jedem Gerät <code>/export terse file=&lt;name&gt;</code>, die Dateien über Winbox oder WebFig (Files) herunterladen und hier auswählen (mehrere auf einmal). Übernommen werden Name, Modell, Seriennummer, MGMT-IP, Port-Profile und VLANs; Uplink und Gegenstelle wählst du danach.
+WIZ221	-	NetBox oder gespeicherte Sitzung
+WIZ222	-	Eine <code>wizard.json</code> von früher, oder den NetBox-Export: Custom Script <i>cfm-Export</i> in NetBox oder <code>tools/netbox-export.py</code> (Admin-Guide 6.1). Geräte, Kabel, Port-Profile und VLANs kommen dann aus NetBox.
+WIZ223	-	Der Stand wird in diesem Browser gespeichert und ist beim nächsten Öffnen wieder da. „wizard.json speichern“ im letzten Schritt sichert ihn als Datei.
+WIZ224	-	Neu anfangen
+WIZ225	-	lan (Clients)
+WIZ226	-	iot (Geräte mit Cloud-Freigaben)
+WIZ227	-	guest (nur Internet)
+WIZ228	-	mgmt (wie MGMT)
+WIZ229	-	Alle Eingaben verwerfen und mit den Vorgaben neu anfangen?
+WIZ230	-	Das MGMT-VLAN verbindet Manager und Geräte. Jedes VLAN ist ein /24 (192.168.<VID>.0/24, sofern nicht anders angegeben) mit dem Gateway auf .1; die Zone bestimmt, was das Netz darf (policy in global.rsc).
+WIZ231	-	MGMT-VLAN
+WIZ232	-	MGMT-Netz
+WIZ233	-	Erste drei Zahlen des /24, z.B. 192.168.10.
+WIZ234	-	Gateway (Host-Anteil)
+WIZ235	-	Ein cfm-Router übernimmt diese Adresse, sonst muss sie schon da sein (DNS, NTP, Default-Route).
+WIZ236	-	(Standard)
+WIZ237	-	Dein Admin-Benutzer
+WIZ238	-	Wird auf allen Geräten angelegt; das Passwort setzt du später am Manager. Danach schaltet cfm den Werks-User admin ab.
+WIZ239	-	Management-Zugang
+WIZ240	-	neu (Werkszustand)
+WIZ241	-	Bestand, mit Reset
+WIZ242	-	Bestand, ohne Reset
+WIZ243	-	außerhalb von cfm
+WIZ244	-	Adresse(n) deines Admin-PCs, wenn er nicht im MGMT-VLAN hängt, z.B. 192.168.20.50/32. Sonst erreichst du die Geräte nach dem ersten Apply nur noch aus dem MGMT-VLAN.
+WIZ245	-	Domain
+WIZ246	-	Für Namen wie cm1.internal.
+WIZ247	-	VLANs
+WIZ248	-	MGMT (VLAN {mv}) und das Onboarding-VLAN 88 legt der Wizard selbst an.
+WIZ249	-	VID
+WIZ250	-	Name
+WIZ251	-	Zone
+WIZ252	-	DHCP-Bereich
+WIZ253	-	Clients trennen
+WIZ254	-	Netz
+WIZ255	-	VLAN hinzufügen
+WIZ256	-	Wird nicht verwaltet und nicht angefasst – nur als Gegenstelle für Kabel (z.B. Internet-Router, Bestands-Switch).
+WIZ257	-	Bestandsnetz
+WIZ258	-	Rollen
+WIZ259	-	Ring
+WIZ260	-	Canary
+WIZ261	-	MGMT-IP
+WIZ262	-	Vorschlag
+WIZ263	-	Modell, Seriennummer
+WIZ264	-	Seriennummer
+WIZ265	-	Uplink-Port
+WIZ266	-	Port dieses Geräts Richtung Manager bzw. Bestandsnetz.
+WIZ267	-	hängt an
+WIZ268	-	Port dort
+WIZ269	-	Uplink-Profil
+WIZ270	-	{f}: kein JSON ({e})
+WIZ271	-	{f}: NetBox-Export eingelesen – {n} Geräte, {v} VLANs. Uplinks und Gegenstellen bitte prüfen.
+WIZ272	-	{f}: Sitzung eingelesen – {n} Geräte, {v} VLANs.
+WIZ273	-	{f}: {n} – {p} Ports mit Profil, {v} neue VLANs, MGMT-IP {i}
+WIZ274	-	automatisch: {p}
+WIZ275	-	Nur für Bestand: das Profil, das die Gegenseite heute liefert (z.B. hybrid:20). Gilt für beide Enden des Kabels.
+WIZ276	-	WAN-Interface
+WIZ277	-	WAN per DHCP
+WIZ278	-	Adresse vom Provider-Router
+WIZ279	-	WAN-Gateway
+WIZ280	-	WAN-Adresse (optional)
+WIZ281	-	Weitere Ports
+WIZ282	-	Eine Zeile je Port: Port=Profil. Profile: access:<vid> (Endgerät), vport:<vid> (unverwalteter Switch dahinter), hybrid:<vid> (untagged plus alle VLANs getaggt), trunk, trunk-ap, off.
+WIZ283	-	Profil der übrigen Ports
+WIZ284	-	Leer = Ports ohne Eintrag bleiben unverändert.
+WIZ285	-	Je Gerät Rolle, Adresse und Verkabelung. Aus „hängt an“ entstehen die Trunk-Profile auf beiden Seiten, die links für $cfmLinks und die Reihenfolge im Onboarding-Plan. Genau ein Gerät ist Primary-Manager (Rolle manager).
+WIZ286	-	Gerät hinzufügen
+WIZ287	-	Gegenstelle außerhalb von cfm hinzufügen
+WIZ288	-	Topologie
+WIZ290	-	{n} Punkte offen – bitte korrigieren (Link führt zum Schritt).
+WIZ291	-	Alles geprüft. Die Site kann heruntergeladen werden.
+WIZ292	-	Die SSIDs gelten für alle APs. Die erste ist die master-SSID (das physische Radio), die übrigen werden virtuelle APs. Passphrasen gehören nicht in die Site-Daten – du setzt sie später am Manager.
+WIZ293	-	Land
+WIZ294	-	RouterOS-Name des Landes, z.B. Germany, Austria, Switzerland.
+WIZ295	-	Schlüssel
+WIZ296	-	SSID
+WIZ297	-	Bänder
+WIZ298	-	Clients trennen
+WIZ299	-	alte Geräte (WPA2, ohne FT)
+WIZ300	-	SSID hinzufügen
+WIZ301	-	Kanäle, Sendeleistung, Steering und weitere WLAN-Einstellungen übernimmt der Wizard aus der Vorlage; anpassen in wifi.rsc (Admin-Guide 4.4, 8.19).
+WIZ302	-	Optional. Was hier leer bleibt, ist aus und lässt sich jederzeit in global.rsc nachtragen.
+WIZ303	-	Syslog-Server
+WIZ304	-	Ein echter Syslog-Server, z.B. LibreNMS oder Graylog – nicht der Manager.
+WIZ305	-	Benachrichtigungen (URL)
+WIZ306	-	HTTP-POST mit JSON bei Fehlern, z.B. ein Webhook von Home Assistant.
+WIZ307	-	Zeitzone
+WIZ308	-	SNMPv3 (nur lesend, z.B. für LibreNMS)
+WIZ309	-	Server
+WIZ310	-	Benutzer
+WIZ311	-	Standort (sysLocation)
+WIZ312	-	Die SNMP-Passwörter setzt du am Manager ($cfmSecret key=snmp.auth und snmp.priv), der Onboarding-Plan nennt die Befehle.
+WIZ313	-	Weitere Funktionen
+WIZ314	-	Diese richtest du nach dem Onboarding ein, jeweils mit eigenem Kapitel im Admin-Guide:
+WIZ315	-	Site als ZIP herunterladen
+WIZ316	-	wizard.json speichern
+WIZ317	-	<p><b>So geht's weiter:</b> Das ZIP im Wurzelverzeichnis des cfm-Repos (bzw. des entpackten Release) auspacken, so dass <code>{site}/</code> neben <code>tools/</code> liegt. Dann <code>{site}/ONBOARDING.md</code> Schritt für Schritt abarbeiten. Mit Python lässt sich die Site jederzeit neu erzeugen: <code>tools/new-site.py --from {site}/wizard.json --force</code>.</p>
+WIZ318	-	Vorschau:

@@ -1,5 +1,7 @@
 # 802.1X am Kabel-Port mit RADIUS – Konzept (TODO 65b, Grundlage für 14 und 16)
 
+*English: [../en/RADIUS.md](../en/RADIUS.md)*
+
 Stand 2026-11-22, Entwurf aus der Nachtschicht, **noch nicht entschieden und nicht umgesetzt**. Auftrag des Nutzers:
 den User Manager von RouterOS und PacketFence in einem externen Container vergleichen, den User Manager genauer planen,
 Ziel zuerst 802.1X am gemeinsamen Dock-Port (65b). Offene Fragen an den Nutzer: [Abschnitt 7](#7-offene-fragen).

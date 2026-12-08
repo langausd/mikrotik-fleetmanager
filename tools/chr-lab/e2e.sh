@@ -184,7 +184,7 @@ out=$(mgr '$cfmPlan host=sw1')
 echo "$out" | grep -q "bv:99" && ok "Plan zeigt das neue Bridge-VLAN 99" || { bad "Plan ohne bv:99"; echo "$out" | tail -5; }
 echo "$out" | grep -q "# Plan sw1" && ok "Plan-Zusammenfassung vom Gerät" || bad "keine Plan-Zusammenfassung"
 expect 2 '[:len [/interface/bridge/vlan/find where comment="cfm:bv:99"]] = 0' "sw1: Probelauf hat nichts angewendet"
-[ "$(stat sw1 v)" = "$v0" ] && ok "sw1: Version unverändert (v$v0)" || bad "sw1: Version nach dem Probelauf geändert"
+[ "$(stat sw1 v)" = "$v0" ] && ok "sw1: Version unverändert (v$v0)" || bad "sw1: Version nach dem Probelauf geändert (v$(stat sw1 v), vorher v$v0)"
 # zweiter Probelauf direkt danach: plan/ wird geleert und neu geschrieben ("no such item" auf Hardware)
 out=$(mgr '$cfmPlan host=sw1; $cfmPlan host=sw1')
 [ "$(echo "$out" | grep -c '# Plan sw1')" = 2 ] && ! echo "$out" | grep -q "no such item" && ok "zwei Probeläufe direkt hintereinander" || { bad "zwei Probeläufe hintereinander"; echo "$out" | grep -E "no such|Plan sw1" | head -3; }
@@ -196,7 +196,7 @@ out=$(mgr '$cfmPlan host=sw1 from=umzug role=switch,router')
 # den VRRP-Zustand ab und brach ab, gefunden beim Probelauf des Router-Umzugs 2026-10-11)
 echo "$out" | grep -q "$(txr SHW067 b="cfm" src="umzug" rr="switch,router")" && echo "$out" | grep -q "bv:98" && echo "$out" | grep -q "il:Z-" && echo "$out" | grep -q "vrrp:98" && echo "$out" | grep -q "dhcp:98" && ! echo "$out" | grep -qE "$(txe 'APL019|APL067')" && ok "Probelauf aus cfm/umzug/ mit Rolle router (VLAN 98 mit VRRP und DHCP, Zonen-Listen, ohne Fehler)" || { bad "Probelauf from=/role="; echo "$out" | tail -6; }
 expect 1 '[:typeof [:find [/file/get [/file/find name="cfm/work/vlans.rsc"] contents] "UMZUG"]] = "nil"' "work/ bleibt beim Probelauf aus cfm/umzug/ unverändert"
-[ "$(stat sw1 v)" = "$v0" ] && expect 2 '[:len [/interface/list/find where comment~"^cfm:il:Z-"]] = 0' "sw1: Probelauf mit role=router hat nichts angewendet" || bad "sw1: Version nach dem Probelauf geändert"
+[ "$(stat sw1 v)" = "$v0" ] && expect 2 '[:len [/interface/list/find where comment~"^cfm:il:Z-"]] = 0' "sw1: Probelauf mit role=router hat nichts angewendet" || bad "sw1: Version nach dem Probelauf geändert (v$(stat sw1 v), vorher v$v0)"
 out=$(mgr ':onerror e in={ $cfmPlan host=sw1 from=work } do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "ERR from=work" && ok "from=work abgelehnt (nur eigene Verzeichnisse)" || { bad "from=work nicht abgelehnt"; echo "$out" | tail -2; }
 mgr ':foreach f in=[/file/find where name~"^cfm/umzug"] do={ :onerror e in={ /file/remove $f } do={} }' >/dev/null
@@ -557,16 +557,17 @@ cat > "$LAB/nb-plan.json" <<'NBEOF'
  "interfaces": {"cm1": {}, "sw1": {}, "cm2": {}}, "cables": [["cm1", "ether2", "sw1", "ether2"]],
  "vlans": {}, "prefixes": {}, "ips": [], "tunnels": {}}
 NBEOF
-out=$(python3 "$ROOT/tools/netbox-abgleich.py" --plan "$LAB/nb-plan.json" --state "$LAB/nb-state" 2>&1)
-echo "$out" | grep -qE "✘ cm1 ether3 +LLDP/MNDP sieht cm2:ether2, in NetBox kein Kabel" && ! echo "$out" | grep -qE "✘ (cm1|sw1) ether2 +(NetBox|LLDP)" \
+# Werkzeuge in der Laborsprache (0.9.1: netbox-* übersetzt, TNC/TNI), Muster aus den IDs
+out=$(CFM_LANG=$LANGX python3 "$ROOT/tools/netbox-compare.py" --plan "$LAB/nb-plan.json" --state "$LAB/nb-state" 2>&1)
+echo "$out" | grep -qE "✘ cm1 ether3 +$(txe TNC049 s=cm2:ether2)" && ! echo "$out" | grep -qE "✘ (cm1|sw1) ether2 +(NetBox|LLDP)" \
   && ok "NetBox-Abgleich: geplantes Kabel passt zu LLDP, ungeplantes gemeldet" || { bad "NetBox-Abgleich Kabel"; echo "$out" | grep -A6 "^Kabel"; }
-echo "$out" | grep -qE "✘ cm1 ether1 +am Gerät, fehlt in NetBox" && echo "$out" | grep -qE "✘ 192\.168\.10\.21 +in cfm \(MGMT\) \(auf sw1 vlan10\), fehlt in NetBox" \
-  && echo "$out" | grep -qE "✘ 88 +in cfm \(ONBOARD\), fehlt in NetBox" \
+echo "$out" | grep -qE "✘ cm1 ether1 +$(txe TNC026)" && echo "$out" | grep -qE "✘ 192\.168\.10\.21 +$(txe TNC059 c=MGMT a=' \(.*sw1 vlan10\)')" \
+  && echo "$out" | grep -qE "✘ 88 +$(txe TNC053 c=ONBOARD)" \
   && ok "NetBox-Abgleich: Ports (status eth), Adressen (Soll + Export) und VLANs" || { bad "NetBox-Abgleich Ports/Adressen/VLANs"; echo "$out" | tail -12; }
 # Start-Import (Baustein 2): der Plan, den netbox-import.py aus cfm baut, passt ohne Abweichung zum Abgleich
-python3 "$ROOT/tools/netbox-import.py" --site labor --state "$LAB/nb-state" --plan-speichern "$LAB/nb-import.json" >/dev/null 2>&1
-out=$(python3 "$ROOT/tools/netbox-abgleich.py" --plan "$LAB/nb-import.json" --state "$LAB/nb-state" 2>&1)
-echo "$out" | grep -qE "^(0 Abweichungen|Keine Abweichungen)" && ok "NetBox-Import: Plan aus cfm ohne Abweichung" || { bad "NetBox-Import: Plan weicht ab"; echo "$out" | tail -8; }
+python3 "$ROOT/tools/netbox-import.py" --site labor --state "$LAB/nb-state" --save-plan "$LAB/nb-import.json" >/dev/null 2>&1
+out=$(CFM_LANG=$LANGX python3 "$ROOT/tools/netbox-compare.py" --plan "$LAB/nb-import.json" --state "$LAB/nb-state" 2>&1)
+echo "$out" | grep -qE "^($(txe TNC073 a=0)|$(txe TNC074))" && ok "NetBox-Import: Plan aus cfm ohne Abweichung" || { bad "NetBox-Import: Plan weicht ab"; echo "$out" | tail -8; }
 # Gerätesuche (TODO 53): live über die drei VMs; im Labor gibt es nur die Geräte selbst – ihren Ort liefert LLDP
 mgr '$cfmFind' | grep -q "$(txr NET016)" && ok "\$cfmFind ohne Angaben: Aufruf" || bad "\$cfmFind ohne Angaben"
 swm=$(stat sw1 mac)
@@ -753,16 +754,30 @@ expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:
 expect 1 '[:len [/interface/wifi/security/multi-passphrase/find where comment="cfm:mpp:iot" and group="cfm-iot"]] = 1 and [:len [:tostr [/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot"] vlan-id]]] = 0' "cm1: PPSK-Gruppe enthält die normale Passphrase (Eintrag ohne vlan-id)"
 mgr '$cfmSecret key=psk.iot value="lab-iot-psk-1"; :global cfmSecretPush; $cfmSecretPush host=cm1' >/dev/null
 expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot"] passphrase] = "lab-iot-psk-1" and [/interface/wifi/security/get [find name="cfm-iot"] passphrase] = "lab-iot-psk-1"' "Secret-Push setzt die normale Passphrase in Profil und Gruppeneintrag"
-# Rolle gleicht einen abweichenden Eintrag an das Profil an; ein zweiter Lauf ändert nichts mehr
+# Rolle gleicht einen abweichenden Eintrag an das Profil an; ein zweiter Lauf ändert nichts mehr.
+# Erst den Folge-Apply des Secret-Push abwarten: sein verspäteter Report ließ applied sonst vor dem erzwungenen Lauf
+# zurückkehren, der Eintrag stand noch auf dem falschen Wert (Labor 2026-12-07, 1 von 16 Läufen)
+for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 1 '/interface/wifi/security/multi-passphrase/set [find comment="cfm:mpp:iot"] passphrase="falsch-12345"' >/dev/null
 applied cm1 && ok "cm1 erneut angewendet (Eintrag abweichend)" || bad "cm1: $(stat cm1 res)"
 expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot"] passphrase] = "lab-iot-psk-1" and [:len [/log/find where message~"^cfm-WIF013 .*iot"]] >= 1' "cm1: Rolle gleicht den Gruppeneintrag an das Profil an"
+# Diagnose für den seltenen Fehlschlag "keine Antwort vom Probelauf" (7.25.2, 2 von ~7 Läufen, APL015 aus agent.rsc):
+# cfm-Log mit Zeit, Jobs, Agent-Konfiguration und je Manager ein Abruf des Plan-Manifests von Hand.
+# E2E_DIAG_MARK: Datei, die der Fehlschlag anlegt (Wiederholungsschleife hält dann die VMs an)
+ppskdiag() {
+  echo "--- Diagnose ppskOnly $(date +%T)"
+  r 1 '/log/print where topics~"script" and message~"^cfm-(APL|AUT0[01]|SHW|MGR)"' | tail -40
+  r 1 '/system/script/job/print; :foreach x in=[/system/scheduler/find where name~"^cfm-"] do={ :put ("sched " . [/system/scheduler/get $x name] . " " . [/system/scheduler/get $x interval] . " next=" . [/system/scheduler/get $x next-run]) }; :global cfmConf; :put ("conf " . [:tostr $cfmConf])'
+  r 1 ':global cfmConf; :foreach f in=[/file/find where name~"/plan/m/.*\\.mf\$"] do={ :local n [/file/get $f name]; :local rel [:pick $n ([:find $n "/plan/"] + 1) [:len $n]]; :foreach m in=($cfmConf->"mgrs") do={ :onerror e in={ /tool/fetch url=("sftp://" . $m . "/" . ($cfmConf->"path") . "/" . $rel) user=($cfmConf->"user") dst-path="e2e-diag.mf" as-value; :put ("fetch " . $m . " " . $rel . " ok") } do={ :put ("fetch " . $m . " " . $rel . " ERR " . $e) } } }; /file/remove [find name="e2e-diag.mf"]'
+  [ -n "$E2E_DIAG_MARK" ] && date +%T > "$E2E_DIAG_MARK"
+  echo "--- Ende Diagnose"
+}
 # ppskOnly: kein Eintrag für die normale Passphrase (Probelauf zeigt das Entfernen); Prüfungen
 mgr ':global e2eWp [/file/get [/file/find name="cfm/work/wifi.rsc"] contents]; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eWp . ":set (\$cfmWifi->\"ssids\"->\"iot\"->\"ppskOnly\") \"yes\"\n")' >/dev/null
 # Agent auf cm1 erst frei werden lassen (Folge-Apply/Secret-Push nach dem Apply): sonst "keine Antwort vom Probelauf"
 for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 out=$(mgr '$cfmPlan host=cm1')
-echo "$out" | grep -q "$(txr APL064 m="/interface/wifi/security/multi-passphrase" k="mpp:iot.*")" && ! echo "$out" | grep -q "mpp:iot.gast$" && ok "ppskOnly: Probelauf entfernt nur den Eintrag der normalen Passphrase" || { bad "ppskOnly im Probelauf"; echo "$out" | grep -i "mpp\|Plan\|Probelauf\|Fehler\|failure" | tail -5; echo "$out" | tail -3; }
+echo "$out" | grep -q "$(txr APL064 m="/interface/wifi/security/multi-passphrase" k="mpp:iot.*")" && ! echo "$out" | grep -q "mpp:iot.gast$" && ok "ppskOnly: Probelauf entfernt nur den Eintrag der normalen Passphrase" || { bad "ppskOnly im Probelauf"; echo "$out" | grep -i "mpp\|Plan\|Probelauf\|Fehler\|failure" | tail -5; echo "$out" | tail -3; mgr ':foreach f in=[/file/find where name~"/plan/m/"] do={ :put ("MF " . [/file/get $f name]) }' | head -5; ppskdiag; }
 out=$(mgr ':global cfmCheck; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=([/file/get [/file/find name="cfm/work/wifi.rsc"] contents] . ":set (\$cfmWifi->\"ssids\"->\"main\"->\"ppskOnly\") \"yes\"\n:set (\$cfmWifi->\"ssids\"->\"guest\"->\"ppskOnly\") \"ja\"\n"); :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "ERR cfm-CHW010.*main" && echo "$out" | grep -q "ERR cfm-CHW011.*main" && echo "$out" | grep -q "ERR cfm-CHW009.*guest" && ok "\$cfmCheck: ppskOnly an Master, ohne ppsk, falscher Wert" || { bad "Prüfung ppskOnly"; echo "$out" | grep ERR | tail -4; }
 mgr ':global e2eWp; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=$e2eWp' >/dev/null
@@ -848,6 +863,25 @@ stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "Apply nach dem Umscha
 r 2 '/system script run cfm-port-dock-normal' >/dev/null
 expect 2 '[/interface/bridge/port/get [find interface=dock] pvid] = 20 and [:tostr [/interface/bridge/vlan/get [find comment="cfm:bv:30"] tagged]] ~ "dock" and !([:tostr [/interface/bridge/vlan/get [find comment="cfm:bv:40"] untagged]] ~ "dock") and [/file/get cfm/port-dock.txt contents] = "normal"' "sw1: normal stellt hybrid:20 wieder her"
 applied sw1 && stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "Apply nach dem Zurückschalten ohne Änderungen" || bad "portSwitch normal nicht idempotent: $(stat sw1 stats)"
+# TODO 109 (DP1.5): ether2 an cm1 und sw1 per Release trunk -> hybrid:40 und zurück (beide Seiten gleich, der Weg
+# bleibt). Beide Ports sind geschützt: hinter cm1/ether2 liegt das Gateway (sw1 ist seit Schritt 9 Router, VRRP .1),
+# sw1/ether2 ist der Weg zum Manager. Erwartet: Probelauf und Apply nur Warnung (SYS019), kein Aus/Ein (SYS018/020);
+# ein Apply ohne Änderung warnt nicht. Das Aus/Ein selbst prüft e2e-mlag.sh (Client-Port an sw2).
+lc() { r "$1" ':put [:len [/log/find where message~"^cfm-'"$2"' .*ether2"]]' | tail -1 | tr -dc 0-9; }
+mgr ':global e2eC109 [/file/get [/file/find name="cfm/work/hosts/cm1.rsc"] contents]; :global e2eS109 [/file/get [/file/find name="cfm/work/hosts/sw1.rsc"] contents]; /file/set [/file/find name="cfm/work/hosts/cm1.rsc"] contents=($e2eC109 . ":set (\$cfmHost->\"ports\"->\"ether2\") \"hybrid:40\"\n"); /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=($e2eS109 . ":set (\$cfmHost->\"ports\"->\"ether2\") \"hybrid:40\"\n")' >/dev/null
+for h in cm1 sw1; do
+  out=$(mgr "\$cfmPlan host=$h")
+  echo "$out" | grep -q "$(txr SYS019 p=ether2 w='.*')" && ! echo "$out" | grep -q "cfm-SYS020" && ok "Probelauf $h: ether2 (Gateway/Manager) nur Warnung (SYS019, TODO 109)" || { bad "Probelauf $h ohne SYS019 (TODO 109)"; echo "$out" | grep -i 'ether2\|SYS0' | head -4; }
+done
+c18=$(lc 1 SYS018); c19=$(lc 1 SYS019); s18=$(lc 2 SYS018); s19=$(lc 2 SYS019)
+rv=$(mgr '$cfmRelease msg=" TODO 109" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && ok "cm1 und sw1 haben v$rv (ether2 hybrid:40) angewendet" || bad "Apply v$rv (TODO 109)"
+[ "$(lc 1 SYS019)" = "$((c19+1))" ] && [ "$(lc 1 SYS018)" = "$c18" ] && [ "$(lc 2 SYS019)" = "$((s19+1))" ] && [ "$(lc 2 SYS018)" = "$s18" ] && expect 1 '[/interface/bridge/port/get [find interface=ether2] pvid] = 40' "cm1 und sw1: ether2 umgestellt, nur Warnung, nicht geschaltet (SYS019, TODO 109)" || { bad "TODO 109: cm1 SYS018/019 $(lc 1 SYS018)/$(lc 1 SYS019), sw1 $(lc 2 SYS018)/$(lc 2 SYS019)"; r 1 '/log/print where message~"^cfm-SYS0"' | tail -3; }
+mgr ':global e2eC109; :global e2eS109; /file/set [/file/find name="cfm/work/hosts/cm1.rsc"] contents=$e2eC109; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=$e2eS109' >/dev/null
+rv=$(mgr '$cfmRelease msg=" TODO 109 zurück" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && [ "$(lc 1 SYS019)" = "$((c19+2))" ] && [ "$(lc 2 SYS019)" = "$((s19+2))" ] && ok "zurück auf trunk: wieder nur Warnung (TODO 109)" || bad "zurück auf trunk (TODO 109): cm1 SYS019 $(lc 1 SYS019), sw1 SYS019 $(lc 2 SYS019)"
+applied cm1; applied sw1
+[ "$(lc 1 SYS019)" = "$((c19+2))" ] && [ "$(lc 2 SYS019)" = "$((s19+2))" ] && [ "$(lc 1 SYS018)" = "$c18" ] && [ "$(lc 2 SYS018)" = "$s18" ] && ok "Apply ohne Profilwechsel: kein Aus/Ein, keine Warnung (TODO 109)" || bad "Apply ohne Änderung schaltet/warnt (TODO 109): cm1 $(lc 1 SYS018)/$(lc 1 SYS019), sw1 $(lc 2 SYS018)/$(lc 2 SYS019)"
 out=$(mgr ':global cfmCheck; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=($e2eP . ":set (\$cfmHost->\"portSwitch\") {\"Dock\"={\"port\"=\"ether9\";\"alt\"=\"nix:1\";\"button\"=\"ja\"}}\n"); :foreach e in=([$cfmCheck]->"err") do={ :put $e }')
 echo "$out" | grep -q "$(txr CHK159 pw='.*portSwitch Dock: ')" && echo "$out" | grep -q "$(txr CHK161 pp=ether9)" && echo "$out" | grep -q "$(txr CHK163)" && echo "$out" | grep -q "portSwitch Dock: $(txr CHK068 sp=nix:1)" && ok "Prüfung: portSwitch (Name, Port, Profil, button)" || { bad "Prüfung portSwitch"; echo "$out" | tail -5; }
 mgr ':global e2eP; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=$e2eP' >/dev/null
@@ -1299,6 +1333,9 @@ r 2 '/file/remove [find where name="e2e-bk.txt"]' >/dev/null
 mgr ':global cfmExec; :local r [$cfmExec ip=192.168.10.3 cmd=("/system script run cfm-mgr; :global cfmDevUsersOn; :put [\$cfmDevUsersOn]")]; :put ($r->"output")' >/dev/null
 expect 3 '[:len [/user/find where name~"^cfmd-(cm1|sw1|cm2)\$" and !disabled]] = 3' "cm2: \$cfmDevUsersOn schaltet die User frei und legt den eigenen an"
 expect 3 '[:len [/ip/firewall/filter/find where src-address-list="cfm-bkssh"]] = 0' "cm2: \$cfmDevUsersOn hebt die SSH-Sperre sofort auf"
+# Erst warten, bis kein Agent auf sw1 mehr läuft: ein Lauf, der vor der Testregel noch von cm1 geholt hat, meldete
+# sonst mgr=.2 als neuen Status (Flake 7.12., Lauf r5)
+for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 2 '/ip/firewall/filter/add chain=output protocol=tcp dst-address=192.168.10.2 dst-port=22 action=reject reject-with=tcp-reset comment=e2e-dr' >/dev/null
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
@@ -1438,11 +1475,17 @@ expect 1 '[:len [/file/find where name="cfm/dl/lib/base.snmp.rsc"]] = 1 and [:le
 out=$(mgr '/file/remove [find name="cfm/work/lib/base.snmp.rsc"]; :delay 200ms; :global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "ERR cfm-CHK216.*base.snmp.*global.rsc snmp" && ok "\$cfmCheck: fehlendes Feature-Modul base.snmp gemeldet (DG4.6)" || { bad "\$cfmCheck ohne Meldung zu base.snmp"; echo "$out" | grep ERR | head -3; }
 built "$ROOT/cfm/work/lib/base.snmp.rsc" > "$LAB/base.snmp.rsc"; echo "put $LAB/base.snmp.rsc cfm/work/lib/base.snmp.rsc" | put 1
-expect 2 '[:len [/snmp/community/find where name="librenms" and comment~"^cfm:snmp:librenms" and security="private" and authentication-protocol="SHA512" and encryption-protocol="AES" and read-access and !write-access]] = 1 and [:tostr [/snmp/community/get [find name="librenms"] addresses]] = "127.0.0.1/32;10.0.2.2/32"' "sw1: Community librenms (authPriv SHA512/AES, nur lesend, nur from)"
 expect 2 '[/system/logging/action/get [find name="cfmremote"] remote-log-format] = "syslog"' "sw1: Syslog im RFC-Format (syslogFormat)"
+# SHA256/384/512 kennt RouterOS erst ab 7.25 (Quirk): davor lässt base.snmp die Community weg und warnt (cfm-XSN002, TODO 115)
+rv2=$(r 2 ':put [/system/resource/get version]' | tail -1 | cut -d' ' -f1 | tr -d '\r')
+if [ "$(printf '%s\n' 7.25 "$rv2" | sort -V | head -1)" = 7.25 ]; then
+expect 2 '[:len [/snmp/community/find where name="librenms" and comment~"^cfm:snmp:librenms" and security="private" and authentication-protocol="SHA512" and encryption-protocol="AES" and read-access and !write-access]] = 1 and [:tostr [/snmp/community/get [find name="librenms"] addresses]] = "127.0.0.1/32;10.0.2.2/32"' "sw1: Community librenms (authPriv SHA512/AES, nur lesend, nur from)"
 mgr ':put ("SP=" . [$cfmSecretPush host=sw1])' | grep -q "SP=1" && ok "Secret-Push mit den SNMP-Passwörtern" || bad "Secret-Push SNMP"
 q='/tool/snmp-get address=127.0.0.1 oid=1.3.6.1.2.1.1.6.0 version=3 community=librenms security=private authentication-protocol=SHA512 encryption-protocol=AES encryption-password=snmp-priv-lab1 authentication-password='
 r 2 "${q}snmp-auth-lab1" | grep -q "Rack 1" && ! r 2 "${q}falsch-12345" | grep -q "Rack 1" && ok "sw1: SNMPv3-Abfrage mit den Passwörtern aus dem Vault, falsches Passwort abgewiesen" || bad "sw1: SNMPv3-Abfrage"
+else
+expect 2 '[:len [/snmp/community/find where name="librenms"]] = 0 and [:len [/log/find where message~"cfm-XSN002"]] > 0' "sw1 ($rv2 < 7.25): keine Community mit SHA512, Warnung cfm-XSN002"
+fi
 r 2 '/tool/snmp-get address=127.0.0.1 oid=1.3.6.1.2.1.1.6.0 version=2c community=public' | grep -q "Rack 1" && bad "sw1: public (v2c) antwortet noch" || ok "sw1: public (v2c) antwortet nicht"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
@@ -1547,7 +1590,7 @@ expect 2 '[:len [/ip/firewall/address-list/find where list="cfm-allow-iot-cloud-
 r 2 ':onerror e in={ :put [:resolve domain-name="www.example.com" server=192.168.30.1] } do={ :put ("R=" . $e) }' | tail -1
 for _ in $(seq 1 5); do r 2 ':put [:len [/ip/firewall/address-list/find where list="cfm-allow-iot-cloud-tcp443" and dynamic]]' | tail -1 | grep -qv '^0$' && break; sleep 2; done
 expect 2 '[:len [/ip/firewall/address-list/find where list="cfm-allow-iot-cloud-tcp443" and dynamic]] > 0' "sw1: Antwort auf www.example.com steht dynamisch in cfm-allow-iot-cloud-tcp443"
-expect 2 '[:len [/ip/firewall/filter/find where comment~"^cfm:fw" and chain=forward and src-address="192.168.30.21" and src-mac-address="02:00:00:00:00:AB" and dst-address-list="cfm-allow-iot-cloud" and action=accept]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and src-address="192.168.30.21" and dst-address-list="cfm-allow-iot-cloud-tcp443_8883" and protocol=tcp and dst-port="443,8883"]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and src-address="192.168.30.21" and dst-address-list="cfm-allow-iot-cloud-tcp443" and dst-port="443"]] = 1' "sw1: Lease sensor: forward-Regeln je Adressliste mit Adresse + MAC (ohne Ports, tcp 443,8883, tcp 443)"
+expect 2 '[:len [/ip/firewall/filter/find where comment~"^cfm:fw" and chain=forward and src-address="192.168.30.21" and src-mac-address="02:00:00:00:00:AB" and dst-address-list="cfm-allow-iot-cloud" and action=accept]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and src-address="192.168.30.21" and dst-address-list="cfm-allow-iot-cloud-tcp443_8883" and protocol="tcp" and dst-port="443,8883"]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and src-address="192.168.30.21" and dst-address-list="cfm-allow-iot-cloud-tcp443" and dst-port="443"]] = 1' "sw1: Lease sensor: forward-Regeln je Adressliste mit Adresse + MAC (ohne Ports, tcp 443,8883, tcp 443)"
 expect 2 '[:len [/ip/firewall/nat/find where comment~"^cfm:nat" and chain=srcnat and action=masquerade and src-address="192.168.30.21" and out-interface-list="WAN"]] = 3' "sw1: Lease sensor: masquerade je Adressliste (\"*iot-cloud\")"
 mgr ':global e2eG14m; :global e2eL14m; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14m; /file/set [/file/find name="cfm/work/leases.rsc"] contents=$e2eL14m' >/dev/null
 rv=$(mgr '$cfmRelease msg=" ohne Domain/Lease-allow" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
@@ -1584,13 +1627,13 @@ SK=(ssh -p $((LABPORT + 10)) "${O[@]}" -o BatchMode=yes -i "$T/signer_key" cfm-c
 o=$("${SK[@]}" '/file/add name=e2e-cert.txt contents=x; /system/identity/set name=boese; :put ende' 2>&1 | tr -d '\r')
 expect 1 '[:len [/file/find where name="e2e-cert.txt"]] = 0 and [/system/identity/get name] != "boese"' "cfm-cert: kein Schreibzugriff (Datei, Identität)"
 o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
-echo "$o" | grep -q "sw1 (sw1.internal): Zertifikat bereit" && echo "$o" | grep -q "cfm-cert-pull -> .*$(txr TLS031)[1-9]" && ok "Signer: CSR von sw1 signiert, cfm-cert-pull geholt" || { bad "Signer"; echo "$o" | tail -8; }
+echo "$o" | grep -q "$(txr TCS015 d=sw1 c=sw1.internal)" && echo "$o" | grep -q "cfm-cert-pull -> .*$(txr TLS031)[1-9]" && ok "Signer: CSR von sw1 signiert, cfm-cert-pull geholt" || { bad "Signer"; echo "$o" | tail -8; }
 for _ in $(seq 1 45); do r 2 ':put [:len [/certificate/find where name="cfm-tls"]]' | tail -1 | grep -qx 1 && break; sleep 4; done
 expect 2 '[:len [/certificate/find where name="cfm-tls" and common-name="sw1.internal" and private-key and !trusted]] = 1 and [:len [/certificate/find where name~"^cfm-tls-ca-"]] = 1 and [:tostr [/ip/service/get [find name="www-ssl" and !dynamic] certificate]] = "cfm-tls" and [:tostr [/ip/service/get [find name="api-ssl" and !dynamic] certificate]] = "cfm-tls"' "sw1: Zertifikat mit Schlüssel und Kette, an www-ssl und api-ssl"
 expect 2 '[:len [/file/find where name="cfm/out/tls.csr"]] = 0 and [:len [/file/find where name="cfm/tls.key"]] = 0' "sw1: CSR und Schlüsseldatei nach dem Import weg"
 # zweiter Lauf: nichts Neues, kein Anstoßen
 o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
-echo "$o" | grep -q "signiere" && bad "Signer signiert ohne neuen CSR: $o" || ok "Signer: ohne neuen CSR nichts zu tun"
+echo "$o" | grep -q "$(txr TCS013)" && bad "Signer signiert ohne neuen CSR: $o" || ok "Signer: ohne neuen CSR nichts zu tun"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "tls idempotent" || bad "tls idempotent: $(stat sw1 stats)"
@@ -1632,7 +1675,7 @@ for try in 1 2 3; do
   rm -rf "$N/ro" "$N/sftp"; mkdir -p "$N/ro" "$N/sftp"
   o=$(cd "$ROOT/tools" && python3 -c "
 import importlib.util,sys
-s=importlib.util.spec_from_file_location('a','netbox-abgleich.py'); a=importlib.util.module_from_spec(s); s.loader.exec_module(a)
+s=importlib.util.spec_from_file_location('a','netbox-compare.py'); a=importlib.util.module_from_spec(s); s.loader.exec_module(a)
 print('NB=%d' % a.fetch_state_lesend('cfm-netbox@127.0.0.1', $((LABPORT + 10)), '$N/ro', '$N/key', '/dev/null'))" 2>&1)
   { for h in cm1 sw1 cm2; do mkdir -p "$N/sftp/$h"; for f in netbox.json export.rsc; do echo "-get cfm/state/$h/$f $N/sftp/$h/$f"; done; done; } | put 1
   same=1; for h in cm1 sw1 cm2; do for f in netbox.json export.rsc; do cmp -s <(tr -d '\r' < "$N/ro/$h/$f" 2>/dev/null) <(tr -d '\r' < "$N/sftp/$h/$f") || same=0; done; done
@@ -1642,9 +1685,9 @@ echo "$o" | grep -q "NB=3" && ok "cfm-netbox: cfm-netbox-run startet \$cfmNetbox
 sz=$(command stat -c %s "$N/sftp/cm1/export.rsc" 2>/dev/null)
 [ $same = 1 ] && ok "cfm-netbox-run (/file/read in Stücken): netbox.json und export.rsc aller Geräte gleich wie per SFTP (cm1 $sz Bytes, Versuch $try)" \
   || bad "Ausgabe von cfm-netbox-run weicht von SFTP ab (3 Versuche)"
-python3 "$ROOT/tools/netbox-import.py" --site labor --state "$N/ro" --plan-speichern "$N/plan.json" >/dev/null 2>&1
-out=$(python3 "$ROOT/tools/netbox-abgleich.py" --plan "$N/plan.json" --manager cfm-netbox@127.0.0.1 --port $((LABPORT + 10)) --lesend --key "$N/key" --known-hosts /dev/null 2>&1)
-echo "$out" | grep -qE "^(0 Abweichungen|Keine Abweichungen)" && ok "netbox-abgleich --lesend: Plan aus dem Import ohne Abweichung" || { bad "netbox-abgleich --lesend"; echo "$out" | tail -8; }
+python3 "$ROOT/tools/netbox-import.py" --site labor --state "$N/ro" --save-plan "$N/plan.json" >/dev/null 2>&1
+out=$(CFM_LANG=$LANGX python3 "$ROOT/tools/netbox-compare.py" --plan "$N/plan.json" --manager cfm-netbox@127.0.0.1 --port $((LABPORT + 10)) --read-only --key "$N/key" --known-hosts /dev/null 2>&1)
+echo "$out" | grep -qE "^($(txe TNC073 a=0)|$(txe TNC074))" && ok "netbox-compare --lesend: Plan aus dem Import ohne Abweichung" || { bad "netbox-compare --lesend"; echo "$out" | tail -8; }
 # aufräumen: netbox aus -> GC entfernt User, Skript und Freigabe
 mgr ':global e2eG14o; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14o; /file/remove [find name="cfm/work/authorized_keys.cfm-netbox"]' >/dev/null
 rv=$(mgr '$cfmRelease msg=" ohne NetBox" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
@@ -1752,6 +1795,24 @@ rv=$(mgr '$cfmRelease msg=" ohne IPv6" all=yes' | grep -o 'Release v[0-9]*' | tr
 agentwait 2 "$rv" sw1 && ok "sw1 hat v$rv (ohne IPv6) angewendet" || bad "Apply v$rv (ohne IPv6): sw1 $(stat sw1 res)"
 expect 2 '[:len [/ipv6/address/find where comment~"^cfm:"]] = 0 and [:len [/ipv6/nd/find where interface~"^vlan"]] = 0 and [:len [/ipv6/dhcp-client/find where comment~"^cfm:"]] = 0 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:"]] = 0 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6:"]] > 0' "sw1: IPv6 wieder aus (Adressen, RA, DHCPv6-Client, fw6r entfernt; fw6 bleibt)"
 
+step "14s. Eigene DNS-Einträge (dns.rsc records, DN3.3): Router immer, andere Geräte nur mit eigenem DNS-Server"
+# sw1 hat switch,router; cm1 nur manager (kein DNS-Server, bis er hier eingeschaltet wird). Vor 15: danach kein admin-SSH auf sw1
+mgr ':global e2eD19 [/file/get [/file/find name="cfm/work/dns.rsc"] contents]; /file/set [/file/find name="cfm/work/dns.rsc"] contents=($e2eD19 . ":set (\$cfmDns->\"records\") {\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}\n")' >/dev/null
+rv=$(mgr '$cfmRelease msg=" dnsrec" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && ok "cm1 und sw1 haben v$rv (records) angewendet" || bad "Apply v$rv: cm1 $(stat cm1 res), sw1 $(stat sw1 res)"
+expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:" and name="nas.example"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "sw1 (Router): A, AAAA, CNAME"
+expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "cm1 (Manager ohne DNS-Server): keine Einträge"
+r 1 '/ip/dns/set allow-remote-requests=yes' >/dev/null
+applied cm1 && ok "cm1 erneut angewendet (DNS-Server an)" || bad "cm1: $(stat cm1 res)"
+expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 3 and [:tostr [:resolve "alias.example"]] = "192.168.10.5"' "cm1 (DNS-Server an): Einträge da, CNAME löst auf"
+r 1 '/ip/dns/set allow-remote-requests=no' >/dev/null
+applied cm1 && ok "cm1 erneut angewendet (DNS-Server aus)" || bad "cm1: $(stat cm1 res)"
+expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "cm1 (DNS-Server aus): Einträge abgeräumt"
+mgr ':global e2eD19; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2eD19' >/dev/null
+rv=$(mgr '$cfmRelease msg=" dnsrec zurück" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 2 "$rv" sw1 && expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "sw1: records entfernt -> Einträge abgeräumt" || bad "sw1 Apply v$rv (zurück)"
+agentwait 1 "$rv" cm1 || true
+
 step "15. Werks-User admin abschalten (zuletzt: danach kein admin-SSH mehr auf sw1)"
 # Antwort mit Markierung, weil die ssh-exec-Ausgabe mit Zeilenumbruch endet (tail -1 wäre leer)
 chk() { mgr ':global cfmExec; :local r [$cfmExec ip=192.168.10.21 cmd="'"$1"'"]; :put ("RES=" . ($r->"output"))' | sed -n 's/^RES=//p' | head -1; }
@@ -1822,5 +1883,6 @@ for _ in $(seq 1 20); do r 1 ':put [/ping 192.168.10.21 count=1]' | tail -1 | gr
 r 1 '/system script run cfm-agent' >/dev/null
 for _ in $(seq 1 20); do [ -z "$(stat cm1 bpdu)" ] && break; sleep 3; done
 [ -z "$(stat cm1 bpdu)" ] && r 1 ':put [/ping 192.168.10.21 count=2]' | tail -1 | grep -q '[12]' && ok "cm1/ether2 wieder frei: kein bpdu im Status, sw1 erreichbar" || bad "cm1/ether2 nach dem Zurückstellen: bpdu='$(stat cm1 bpdu)'"
+
 
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

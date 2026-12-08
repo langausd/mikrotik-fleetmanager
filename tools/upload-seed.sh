@@ -237,7 +237,7 @@ fi
 if [ -z "$no_check" ]; then
   bs=""; [ -n "$bootstrap" ] && bs=$(cd "$(dirname "$bootstrap")" && pwd)/$(basename "$bootstrap")
   if ! rc_out=$(cd "$stage" && python3 "$root/tools/rsc-check.py" work meta ${bs:+"$bs"} 2>&1); then
-    printf '%s\n' "$rc_out" | grep -v ' HINWEIS ' >&2 || true
+    printf '%s\n' "$rc_out" | grep -vE ' (HINWEIS|NOTE) ' >&2 || true
     t TUP025 >&2
     exit 1
   fi

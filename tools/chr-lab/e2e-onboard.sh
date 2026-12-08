@@ -59,6 +59,10 @@ r 1 '/import bootstrap-manager.rsc verbose=no' | grep -q "$(txr "BST025|BST026")
 for _ in $(seq 1 45); do [ "$(stat cm1 v)" = 1 ] && break; sleep 4; done
 [ "$(stat cm1 v)" = 1 ] && ok "cm1 hat v1 angewendet" || bad "cm1 Apply v1"
 expect 1 '[:len [/ip/dhcp-server/find where name=dhcp88]] = 1' "cm1: DHCP im Onboarding-VLAN 88"
+# Log-Zeilen aus Variablen in ASCII (Hardware 2026-12-07: "best??tigt" in Graylog)
+# (Bytes als Escapes: die Konsole von RouterOS verwirft Nicht-ASCII-Zeichen in der Eingabe)
+asc=':global cfmAsc; :local s "best\C3\A4tigt \E2\80\93 f\C3\BCr Gr\C3\B6\C3\9Fe"; :local p "plain"; :put ("A=" . [$cfmAsc $s] . "|" . [$cfmAsc $p])'
+mgr "$asc" | grep -q "A=bestaetigt - fuer Groesse|plain" && ok "\$cfmAsc: Umlaute und Gedankenstrich in ASCII" || bad "\$cfmAsc: $(mgr "$asc" | tail -1)"
 
 serial=$(r 3 ':put [/system/license/get system-id]' | tail -1)
 if [ $mode = dhcp ]; then
@@ -67,8 +71,14 @@ if [ $mode = dhcp ]; then
   # läuft weiter über ether1 (QEMU-Netz); ein echtes Gerät nutzt den Router des Onboarding-VLANs
   r 3 '/ip/dhcp-client/add interface=ether2 add-default-route=no use-peer-dns=no disabled=no' >/dev/null
 else
-  step "2. Werkszustand auf vm3 simulieren: Werks-IP 192.168.88.1"
-  r 3 '/ip/address/add address=192.168.88.1/24 interface=ether2' >/dev/null
+  step "2. Werkszustand auf vm3 simulieren: Werks-Bridge (RSTP) mit 192.168.88.1, Uhr ohne Echtzeituhr"
+  # wie ein echter Router: Bridge mit RSTP schickt BPDUs (am Access-Port sperrte BPDU-Guard, Hardware 2026-12-06);
+  # altes Datum wie ein hEX S nach dem Start (die Update-Prüfung lehnte dann das Zertifikat ab, Hardware 2026-12-07)
+  # RouterOS stellt die Uhr nicht vor die Bauzeit des Pakets: also auf die Bauzeit (wie der hEX S nach dem Start)
+  r 3 '/interface/bridge/add name=bridge protocol-mode=rstp; /interface/bridge/port/add bridge=bridge interface=ether2; /ip/address/add address=192.168.88.1/24 interface=bridge' >/dev/null
+  bd=$(r 3 ':put [:pick [/system/resource/get build-time] 0 10]' | tail -1)
+  [ "$bd" != "$(date +%Y-%m-%d)" ] && r 3 "/system/clock/set date=$bd time=09:25:00" >/dev/null
+  r 3 ':put [/system/clock/get date]' | tail -1 | grep -q "$bd" && ok "vm3: Werks-Bridge, Uhr auf die Bauzeit $bd" || bad "vm3: Uhr nicht zurückgestellt"
 fi
 echo "   Seriennummer vm3: $serial"
 if [ $dm = 1 ]; then
@@ -85,6 +95,12 @@ if [ $man = 1 ]; then
   mgr '$cfmOnboard manual=yes name=ob1 sw=cm1 port=ether3' | grep -q "$(txr ONB060)" && ok "Onboarding manuell gestartet" || bad "cfmOnboard manual=yes"
   mgr '$cfmOnboardStatus' | grep -q "$(txr ONB065 s="$(txr ONB095 w=cm1/ether3)")" && ok "Status zeigt die manuelle Sitzung" || bad "Status der manuellen Sitzung"
 else
+  # Zielport ohne MGMT getaggt (wie ein Access-Port, Hardware 2026-12-06): ether2 im Labor aus der MGMT-VLAN-Zeile nehmen
+  mgvlan=':local mi [/ip/address/get [find where comment~"^cfm:ip:mgmt"] interface]; :local vid [/interface/vlan/get [find name=$mi] vlan-id]; :local v [/interface/bridge/vlan/find where vlan-ids=$vid]'
+  r 1 "$mgvlan"'; :local nt ({}); :foreach x in=[/interface/bridge/vlan/get $v tagged] do={ :if ($x != "ether2") do={ :set ($nt->[:len $nt]) $x } }; /interface/bridge/vlan/set $v tagged=$nt' >/dev/null
+  out=$(mgr '$cfmOnboard sw=cm1 port=ether2 name=ob1')
+  echo "$out" | grep -q "$(txr ONB101 sw=cm1 port=ether2)" && mgr '$cfmOnboardStatus' | grep -q "$(txr ONB064)" && expect 1 '[/interface/bridge/port/get [find interface=ether2] pvid] != 88' "Onboarding an Port ohne MGMT getaggt abgelehnt, Port unverändert" || { bad "Zielport ohne MGMT nicht abgelehnt"; echo "$out" | tail -2; }
+  r 1 "$mgvlan"'; /interface/bridge/vlan/set $v tagged=([/interface/bridge/vlan/get $v tagged], "ether2")' >/dev/null
   mgr '$cfmOnboard sw=cm1 port=ether3 name=ob1' | grep -q "$(txr ONB063)" && ok "Onboarding-Port aktiv" || bad "cfmOnboard"
 fi
 expect 1 '[/interface/bridge/port/get [find interface=ether3] pvid] = 88' "cm1/ether3: PVID = Onboarding-VLAN"
@@ -111,6 +127,19 @@ done
 mgr ':foreach l in=[/log/find where message~"^cfm-ONB"] do={:put [/log/get $l message]}' | tail -3 | sed 's/^/   log: /'
 mgr ':put [:len [/log/find where message~"^cfm-ONB066 .*'"$(tx ONB099 nm=ob1)"'"]]' | tail -1 | grep -qx 1 && ok "Onboarding erfolgreich beendet" || bad "Onboarding nicht erfolgreich"
 [ $dm = 1 ] && { mgr ':put [:len [/log/find where message~"^cfm-ONB081 .*ob1.*advanced"]]' | tail -1 | grep -qx 1 && ok "nach der Freigabe weiter (Log)" || bad "keine Log-Zeile nach der Freigabe"; }
+if [ $mode = static ] && [ $man = 0 ]; then
+  d=$(r 1 ':put [/system/clock/get date]' | tail -1)
+  mgr ':local c [/file/get cfm/onb/probe.rsc contents]; :put ("P=" . [:typeof [:find $c "@DATE@"]] . "/" . [:typeof [:find $c "date=\"'"$d"'\""]])' | grep -q "P=nil/num" && ok "Probe trägt das Datum des Managers ($d)" || bad "Probe ohne Datum des Managers"
+  # die Probe allein auf vm2 (ohne Update am Ende): stellt sie die alte Uhr auf das Datum des Managers?
+  bd2=$(r 2 ':put [:pick [/system/resource/get build-time] 0 10]' | tail -1)
+  r 2 "/system/clock/set date=$bd2 time=09:25:00" >/dev/null
+  # nur die Uhr-Zeile der Probe (die ganze Probe meldet sich am Manager und installiert Updates)
+  tm=$(r 1 ':put [/system/clock/get time]' | tail -1)
+  cl=$(grep -m1 '^:onerror e in={ :if (\[/system/clock/get date\]' ../../cfm/work/lib/onboard-probe.rsc | sed "s/@DATE@/$d/g; s/@TIME@/$tm/g")
+  r 2 "$cl" >/dev/null
+  [ "$bd2" = "$d" ] && ok "Probe stellt die Uhr (Bauzeit = heute, nichts zu prüfen)" || { r 2 ':put [/system/clock/get date]' | tail -1 | grep -qx "$d" && ok "Probe stellt die Uhr von $bd2 auf das Datum des Managers" || bad "Probe hat die Uhr nicht gestellt: $(r 2 ':put [/system/clock/get date]' | tail -1)"; }
+  mgr ':put [:len [/log/find where message~"^cfm-ONB100 "]]' | tail -1 | grep -qx 0 && ok "Update-Prüfung trotz altem Datum ohne Fehler (keine ONB100)" || bad "Update-Prüfung gescheitert: $(mgr ':foreach l in=[/log/find where message~"^cfm-ONB100 "] do={:put [/log/get $l message]}' | tail -1)"
+fi
 # den Status holt der allgemeine Manager-Tick ab, der parallel zum Onboarding-Tick läuft: kurz warten
 for _ in $(seq 1 24); do [ "$(stat ob1 res)" = ok ] && break; sleep 5; done
 [ "$(stat ob1 res)" = ok ] && ok "ob1 meldet Apply ok (v$(stat ob1 v))" || bad "ob1 Status: $(stat ob1 res)"
@@ -132,5 +161,56 @@ expect 1 '[/interface/bridge/port/get [find interface=ether3] frame-types] = "ad
 expect 1 '[:len [/system/scheduler/find where name=cfm-onboard-revert]] = 0' "cm1: Fail-safe-Timer entfernt"
 waitssh 3 && expect 3 '[/system/identity/get name] = "ob1"' "ob1: Identity gesetzt, per SSH erreichbar" || bad "ob1 nicht per SSH erreichbar"
 expect 3 '[/interface/bridge/get bridge vlan-filtering]' "ob1: VLAN-Filtering aktiv"
+
+step "6. Ablage im RAM -> flash/ (RouterOS meldet flash/ als disk, Hardware 2026-12-07)"
+# CHR hat kein flash/: eine tmpfs-Disk mit dem Namen flash zeigt sich wie beim hEX als Typ disk. Der Agent zieht beim
+# nächsten Lauf um: Zustand mit, alte Ablage leer, der Manager liest den Status aus flash/cfm/out
+r 3 ':put [:len [/file/find where name="cfm/state.json"]]' | tail -1 | grep -qx 1 && ok "ob1: Ablage bisher unter cfm/" || bad "ob1: kein cfm/state.json"
+v0=$(stat ob1 v)
+r 3 '/disk/add type=tmpfs tmpfs-max-size=30M slot=flash; :delay 2s; :put [/file/get flash type]' | tail -1 | grep -qx disk && ok "ob1: flash/ als disk (tmpfs)" || bad "ob1: tmpfs-Disk flash fehlt"
+t0=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
+for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t0" ] && break; sleep 4; done
+expect 3 '[:len [/file/find where name="flash/cfm/state.json"]] = 1 and [:len [/file/find where name="cfm/state.json"]] = 0 and [:len [/file/find where name="flash/cfm/pre.backup"]] = 1' "ob1: Zustand und Sicherung unter flash/cfm, cfm/ geleert"
+r 3 ':put [:len [/log/find where message~"^cfm-APL073 "]]' | tail -1 | grep -qx 1 && ok "ob1: Umzug im Log (APL073)" || bad "ob1: keine Log-Zeile APL073"
+[ "$(stat ob1 res)" = ok ] && [ "$(stat ob1 v)" = "$v0" ] && [ "$(stat ob1 t)" != "$t0" ] && ok "Manager liest den neuen Status aus flash/cfm/out (v$v0 ok)" || bad "Status nach dem Umzug: $(stat ob1 res) v$(stat ob1 v)"
+t1=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
+for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t1" ] && break; sleep 4; done
+r 3 ':put [:len [/log/find where message~"^cfm-APL073 "]]' | tail -1 | grep -qx 1 && [ "$(stat ob1 res)" = ok ] && ok "ob1: zweiter Lauf ohne erneuten Umzug" || bad "ob1: zweiter Lauf nach dem Umzug ($(stat ob1 res))"
+
+step "7. SNMP mit SHA256 nur ab RouterOS 7.25 (Hardware 2026-12-07: Apply-Fehler und Rollback auf 7.23.1)"
+mgr ':local f [/file/find name="cfm/work/hosts/cm1.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmG->\"snmp\") {\"from\"={\"10.0.2.2\"};\"contact\"=\"lab\"}\n")' >/dev/null
+rv=$(mgr '$cfmRelease all=yes msg=" snmp"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+for _ in $(seq 1 45); do [ "$(stat cm1 v)" = "$rv" ] && break; sleep 4; done
+mn=$(r 1 ':put [/system/resource/get version]' | tail -1 | cut -d. -f2 | tr -dc 0-9)
+if [ "${mn:-0}" -ge 25 ]; then
+  [ "$(stat cm1 res)" = ok ] && expect 1 '[:len [/snmp/community/find where name=librenms and authentication-protocol=SHA256]] = 1' "cm1 (7.$mn): SNMP-Community mit SHA256" || bad "cm1 (7.$mn): SNMP $(stat cm1 res)"
+else
+  [ "$(stat cm1 v)" = "$rv" ] && [ "$(stat cm1 res)" = ok ] && ok "cm1 (7.$mn): v$rv ohne Apply-Fehler" || bad "cm1 (7.$mn): v$rv $(stat cm1 res)"
+  expect 1 '[:len [/snmp/community/find where name=librenms]] = 0 and [:len [/log/find where message~"^cfm-XSN002 "]] > 0' "cm1 (7.$mn): keine Community, Warnung XSN002"
+fi
+
+
+step "8. Umlaute aus Werten im Log, Manager-Ablage bei flash/ als disk (TODO 115)"
+# $cfmWarn (lib.rsc, auf jedem Gerät) schreibt einen Wert mit Umlauten in ASCII ins Log (Escapes: die Konsole verwirft
+# Nicht-ASCII in der Eingabe)
+r 3 ':global cfmWarn; :local v "f\C3\BCr Gr\C3\B6\C3\9Fe \E2\80\93 ok"; $cfmWarn ("cfm-TST115 " . $v)' >/dev/null
+expect 3 '[:len [/log/find where message="cfm-TST115 fuer Groesse - ok"]] = 1' "ob1: \$cfmWarn schreibt Umlaute aus Werten in ASCII"
+# Manager: flash/ als disk -> flash/cfm; Altbestand unter cfm/ bleibt dort und warnt (MGR068). cfmMBv ist je Sitzung
+# gespeichert (globale Variable): vor jeder Probe zurücksetzen. Kein Agent-Lauf auf cm1, solange die tmpfs-Disk da ist.
+mb() { mgr ':global cfmMBv; :set cfmMBv 0; :global cfmMB; :put ("MB=" . [$cfmMB])' | grep -o 'MB=[a-z/]*' | tail -1; }
+r 1 '/disk/add type=tmpfs tmpfs-max-size=10M slot=flash; :delay 2s' >/dev/null
+[ "$(mb)" = "MB=cfm" ] && ok "cm1: Altbestand unter cfm/ bleibt bei flash/ als disk" || bad "cm1: Ablage $(mb) statt cfm"
+expect 1 '[:len [/log/find where message~"^cfm-MGR068 "]] > 0' "cm1: Warnung MGR068 (Ablage im RAM)"
+r 1 '/file/add name=flash/cfm/meta/inventory.rsc contents=""; :delay 1s' >/dev/null
+[ "$(mb)" = "MB=flash/cfm" ] && ok "cm1: Manager mit Ablage unter flash/cfm nimmt sie (flash/ als disk)" || bad "cm1: Ablage $(mb) statt flash/cfm"
+r 1 '/disk/remove [find slot=flash]; :delay 2s' >/dev/null
+[ "$(mb)" = "MB=cfm" ] && [ "$(mgr '$cfmStatus' | sed 's/\x1b\[[0-9;]*m//g' | grep -c '^ob1 ')" = 1 ] && ok "cm1: ohne flash/ wieder cfm/, \$cfmStatus ok" || bad "cm1: nach dem Entfernen $(mb)"
+
+
+step "9. Eigene DNS-Einträge auf einem Router (dns.rsc records, DN3.3; Gerät ohne Rolle router: e2e.sh 14s)"
+mgr ':local f [/file/find name="cfm/work/dns.rsc"]; :if ([:len $f] = 0) do={ /file/add name="cfm/work/dns.rsc" contents=""; :delay 1s; :set f [/file/find name="cfm/work/dns.rsc"] }; /file/set $f contents=":global cfmDns {\"records\"={\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}}\n"' >/dev/null
+rv=$(mgr '$cfmRelease all=yes msg=" dnsrec"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+for _ in $(seq 1 45); do [ "$(stat ob1 v)" = "$rv" ] && break; sleep 4; done
+[ "$(stat ob1 res)" = ok ] && expect 3 '[:len [/ip/dns/static/find where name="nas.example" and comment~"^cfm:dnsrec:"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "ob1 (switch,router): A, AAAA und CNAME angelegt" || bad "ob1: v$rv $(stat ob1 res)"
 
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

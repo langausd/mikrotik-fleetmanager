@@ -18,8 +18,10 @@ jobs:
           python3 tools/i18n-test.py -v
           python3 tools/i18n.py check
           python3 tools/i18n.py catalog --check
-      - name: Web-Oberflächen gebaut (tools/editor/build.py)
-        run: python3 tools/editor/build.py --check
+      - name: Web-Oberflächen gebaut (tools/editor/build.py, tools/wizard/build.py)
+        run: |
+          python3 tools/editor/build.py --check
+          python3 tools/wizard/build.py --check
       - name: RouterOS-Fallen in allen .rsc-Dateien
         run: python3 tools/rsc-check.py
       - name: Feature-Module je Site (DG4.6)
@@ -39,10 +41,12 @@ jobs:
         run: python3 tools/upload-seed-test.py -v
       - name: wlan-btm.py (802.11v aus einem WLAN-Mitschnitt)
         run: python3 tools/wlan-btm-test.py -v
-      - name: netbox-abgleich.py (NetBox-Planung mit cfm abgleichen, TODO 55)
-        run: python3 tools/netbox-abgleich-test.py -v
+      - name: netbox-compare.py (NetBox-Planung mit cfm abgleichen, TODO 55)
+        run: python3 tools/netbox-compare-test.py -v
       - name: netbox-import (Start-Import, Rundlauf über den Abgleich)
         run: python3 tools/netbox-import-test.py -v
+      - name: netbox-export (Planung als wizard.json, TODO 113)
+        run: python3 tools/netbox-export-test.py -v
       - name: NetBox Custom Script cfm-Abgleich (ORM-Abbildung gleich REST)
         run: python3 tools/netbox/cfm_abgleich-test.py -v
       - name: doc-sync.py (Übersetzungen abschnittsweise, DG1.7.1)
@@ -53,3 +57,7 @@ jobs:
         run: python3 tools/home-assistant/cfm_fleet-test.py -v
       - name: new-site.py erzeugt eine prüfbare Site
         run: python3 tools/new-site.py "$RUNNER_TEMP/site-ci" --name cm-ci --uplink ether2 --user ci --mgmt-extra 10.0.0.0/8
+      - name: Konfigurations-Wizard, Python-Generator und new-site.py --from (TODO 113)
+        run: |
+          python3 tools/sitewizard-test.py -v
+          python3 tools/wizard/wizard-test.py -v

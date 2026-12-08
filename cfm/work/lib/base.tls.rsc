@@ -142,7 +142,7 @@
   }
   :local stt "ok"
   :if ($left < $rn) do={ :set stt "csr" }
-  :if ([:len $err] > 0) do={ :set stt "err"; :log warning ({%XTL008 cn=$cn err=$err%}) }
+  :if ([:len $err] > 0) do={ :set stt "err"; :global cfmAsc; :log warning ({%XTL008 cn=$cn err=[$cfmAsc $err]%}) }
   :set ($s->"tls") ({"cn"=$cn;"d"=$left;"st"=$stt;"e"=$err})
   :return $s
 }

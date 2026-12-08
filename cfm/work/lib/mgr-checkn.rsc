@@ -7,6 +7,9 @@
 #                            -> {"err"={..};"warn"={..}}
 #   $cfmCheckLower b=<Basis> w=<work>  Dateinamen der Geräte klein (TODO 103, DM1.3.1): Fehler je Ordner/Datei unter
 #                            state/, meta/keys/ und work/hosts/ mit Großbuchstaben -> {Meldung;..}
+#   $cfmCheckDnsRec w=<work>  prüft dns.rsc records (DN3.3): Werte (IPv4/IPv6/Name), lange Form, Namen, die schon
+#                            leases.rsc, ein Gerät oder eine post.rsc liefert (RouterOS: "entry already exists")
+#                            -> {"err"={..};"warn"={..}}
 #   Aufruf nur aus $cfmCheck (lib/mgr-check.rsc), nachdem der die Daten geladen hat. Eigene Datei,
 #   weil /file get nur ca. 60 KB liest (wie lib/mgr-checkw.rsc, DM1.1); $cfmCheck lädt sie aus demselben Stand nach.
 # ============================================================
@@ -218,4 +221,67 @@
   :if ($n > 5) do={ :set l ($l . {%CHK218 n=($n - 5)%}) }
   :if ($n > 0) do={ :set ($r->0) ({%CHK061 l=$l%}) }
   :return $r
+}
+
+# Eigene DNS-Einträge (DN3.3): dieselbe Auslegung wie lib/base.dnsrec.rsc. Ein Name, den schon die Router-Rolle
+# (Lease, Gerät) oder eine post.rsc anlegt, ließe den Apply mit "entry already exists" scheitern -> Fehler.
+:global cfmCheckDnsRec do={
+  :global cfmDns; :global cfmG; :global cfmLeases; :global cfmInvLoad; :global cfmLower
+  :local err ({}); :local warn ({})
+  :local dn "dns.rsc records: "
+  :local dom [:tostr ($cfmG->"domain")]
+  :local hOk do={ :return ([:tostr $1] ~ "^[A-Za-z0-9_*]([A-Za-z0-9_-]*[A-Za-z0-9_])?(\\.[A-Za-z0-9_-]+)*\\.?\$") }
+  :local recs ($cfmDns->"records")
+  :if ([:typeof $recs] != "array") do={
+    :if ([:typeof $recs] != "nothing") do={ :set ($err->[:len $err]) ({%CHK221 dn=$dn%}) }
+    :return ({"err"=$err;"warn"=$warn})
+  }
+  # Namen, die die Router-Rolle schon anlegt (leases.rsc, Geräte) - klein, mit Domain
+  :local taken ({})
+  :foreach vid,lv in=$cfmLeases do={ :foreach ln,ld in=$lv do={ :set ($taken->[$cfmLower ($ln . "." . $dom)]) ({%CHK224 ln=$ln%}) } }
+  :foreach hn,hd in=[$cfmInvLoad] do={ :set ($taken->[$cfmLower ($hn . "." . $dom)]) ({%CHK225 hn=$hn%}) }
+  :foreach nm,x in=$recs do={
+    :local name [:tostr $nm]
+    :if (![$hOk $name]) do={ :set ($err->[:len $err]) ({%CHK222 dn=$dn v=$name%}) }
+    :if ([:typeof [:find $name "."]] = "nil" and [:len $dom] > 0) do={ :set name ($name . "." . $dom) }
+    :if ([:typeof ($taken->[$cfmLower $name])] != "nothing") do={ :set ($err->[:len $err]) ({%CHK223 dn=$dn name=$name src=($taken->[$cfmLower $name])%}) }
+    :local vals ({})
+    :local long false
+    :if ([:typeof $x] = "array") do={ :foreach f in={"a";"aaaa";"cname"} do={ :if ([:typeof ($x->$f)] != "nothing") do={ :set long true } } }
+    :if ($long) do={
+      :foreach k,v in=$x do={ :if (!($k ~ "^(a|aaaa|cname|ttl|sub)\$")) do={ :set ($warn->[:len $warn]) ({%CHK226 dn=$dn name=$name k=$k%}) } }
+      :foreach f in={"a";"aaaa";"cname"} do={
+        :local y ($x->$f)
+        :if ([:typeof $y] = "array") do={ :foreach z in=$y do={ :set ($vals->[:len $vals]) ({$f;[:tostr $z]}) } } else={ :if ([:len [:tostr $y]] > 0) do={ :set ($vals->[:len $vals]) ({$f;[:tostr $y]}) } }
+      }
+      :local tt [:tostr ($x->"ttl")]
+      :if ([:len $tt] > 0 and [:typeof [:totime $tt]] != "time") do={ :set ($err->[:len $err]) ({%CHK227 dn=$dn name=$name v=$tt%}) }
+      :local sb [:tostr ($x->"sub")]
+      :if ([:len $sb] > 0 and $sb != "yes" and $sb != "no") do={ :set ($err->[:len $err]) ({%CHK227 dn=$dn name=$name v=$sb%}) }
+    } else={
+      :if ([:typeof $x] = "array") do={ :foreach z in=$x do={ :set ($vals->[:len $vals]) ({"";[:tostr $z]}) } } else={ :set ($vals->[:len $vals]) ({"";[:tostr $x]}) }
+    }
+    :if ([:len $vals] = 0) do={ :set ($err->[:len $err]) ({%CHK221 dn=$dn%}) }
+    :local hasC false; :local hasA false
+    :foreach e in=$vals do={
+      :local f ($e->0); :local v ($e->1)
+      :local t "CNAME"
+      :if ([:typeof [:toip $v]] = "ip") do={ :set t "A" } else={ :if ([:typeof [:toip6 $v]] = "ip6") do={ :set t "AAAA" } }
+      :if ($t = "CNAME") do={ :set hasC true; :if (![$hOk $v] or [:typeof [:find $v "*"]] != "nil") do={ :set ($err->[:len $err]) ({%CHK222 dn=$dn v=$v%}) } } else={ :set hasA true }
+      # RouterOS nimmt 0.0.0.0 und :: nicht an ("bad A data", Labor 7.24.5/7.25.2): der Apply scheiterte
+      :if ([:tostr [:toip $v]] = "0.0.0.0" or [:tostr [:toip6 $v]] = "::") do={ :set ($err->[:len $err]) ({%CHK232 dn=$dn name=$name v=$v%}) }
+      :if ([:len $f] > 0 and $f != [$cfmLower $t]) do={ :set ($err->[:len $err]) ({%CHK228 dn=$dn name=$name f=$f v=$v%}) }
+    }
+    # CNAME schließt andere Einträge desselben Namens aus (RFC 1034)
+    :if ($hasC and ($hasA or [:len $vals] > 1)) do={ :set ($err->[:len $err]) ({%CHK229 dn=$dn name=$name%}) }
+    # post.rsc mit einem eigenen Eintrag dieses Namens
+    :foreach f in=[/file/find where name~("^" . $w . "/hosts/[^/]+\\.post\\.rsc\$")] do={
+      :local c [/file/get $f contents]
+      :if ([:typeof [:find $c "/ip/dns/static"]] != "nil" and [:typeof [:find $c ("\"name\"=\"" . $name . "\"")]] != "nil") do={
+        :local fn [/file/get $f name]
+        :set ($err->[:len $err]) ({%CHK230 dn=$dn name=$name f=[:pick $fn ([:len $w] + 1) [:len $fn]]%})
+      }
+    }
+  }
+  :return ({"err"=$err;"warn"=$warn})
 }

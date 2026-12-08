@@ -80,7 +80,7 @@
   :local fi "all"
   :if ([:len $iface] > 0) do={ :set fi $iface }
   # Datei unter cfm/out/ (bzw. flash/cfm/out/): von dort holt der Manager per SFTP (wie den Status)
-  :local c (":local o \"cfm/out\"; :onerror e in={ :if ([/file/get flash type] = \"directory\") do={ :set o \"flash/cfm/out\" } } do={}; ")
+  :local c (":local o \"cfm/out\"; :onerror e in={ :if ([/file/get flash type] ~ \"^(directory|disk)\\\$\") do={ :set o \"flash/cfm/out\" } } do={}; ")
   :if ($self) do={ :set c (":local o \"" . $b . "/sniff\"; ") }
   :set c ($c . ":if (([/system/resource/get free-hdd-space] / 1048576) < " . ($mx + 5) . ") do={ :put \"ERR kein Platz\" } else={ ")
   :set c ($c . "/tool/sniffer/stop; :onerror e in={ /file/remove [find where name=(\$o . \"/" . $fn . "\")] } do={}; ")

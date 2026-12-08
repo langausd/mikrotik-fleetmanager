@@ -1,13 +1,13 @@
-// cfm-editor.js 1cd44003f4b1 - erzeugt von tools/editor/build.py, nicht von Hand ändern
+// cfm-editor.js 8a2a24478060 - erzeugt von tools/editor/build.py, nicht von Hand ändern
 (() => {
-const STAND = '1cd44003f4b1';
+const STAND = '8a2a24478060';
 const alt = window.__cfmEd;
 if (alt && alt.stand === STAND) { alt.show(); return; }
 if (alt && alt.drop && !alt.drop()) { alt.show(); return; }
 document.getElementById('cfmed')?.remove();
 const MAX = 60000;
 const ENDE = '@@cfm-ende@@';
-const S = { base: '', files: [], cur: null, text: '', busy: false, ign: '', timer: 0 };
+const S = { base: '', files: [], cur: null, text: '', busy: false, ign: '', timer: 0, aus: false };
 const $ = (sel) => root.querySelector(sel);
 const el = (tag, attrs, ...kids) => {
 const e = document.createElement(tag);
@@ -431,6 +431,8 @@ const css = `
 #cfmed textarea{flex:1;border:0;padding:6px 8px;resize:none;font:inherit;white-space:pre;overflow:auto;outline:none;tab-size:2}
 #cfmed textarea[readonly]{background:#f7f7f5}
 #cfmed .warn{display:none;gap:8px;align-items:center;padding:6px 8px;background:#fff4d6}
+#cfmed .warn.rot{background:#fde2df;color:#b3261e}
+#cfmed .relogin{position:fixed;inset:0;z-index:1;background:#0005;display:flex;align-items:flex-start}
 #cfmed .stat{padding:3px 8px;font-size:12px;color:#556;border-top:1px solid #ccd;background:#fafbfa}
 #cfmed pre{margin:0;height:34%;overflow:auto;padding:6px 8px;background:#1d2321;color:#dfe;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
 #cfmed .login{margin:12vh auto;background:#fff;padding:20px 24px;border-radius:8px;box-shadow:0 2px 12px #0002;display:grid;gap:8px;width:320px}
@@ -464,7 +466,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
 const root = el('div', { id: 'cfmed' });
 root.append(el('style', {}, css));
 document.body.append(root);
-async function rest(method, path, body) {
+async function rest(method, path, body, nochmal) {
 const r = await fetch('/rest' + path, {
 method, cache: 'no-store', headers: { 'Content-Type': 'application/json' },
 body: body === undefined ? undefined : JSON.stringify(body),
@@ -472,11 +474,22 @@ body: body === undefined ? undefined : JSON.stringify(body),
 const t = await r.text();
 let j = null;
 try { j = t ? JSON.parse(t) : null; } catch (e) { j = t; }
+if (r.status === 401) {
+restOk(false);
+if (!nochmal && await relogin()) return rest(method, path, body, true);
+throw new Error({%EDT811%});
+}
 if (!r.ok) throw new Error((j && (j.detail || j.message)) || (r.status + ' ' + t));
+if (typeof j === 'string') throw new Error({%EDT812 x=(r.status + ' ' + t.slice(0, 80))%});
 return j;
 }
 const exec = async (script) => (await rest('POST', '/execute', { script, 'as-string': true })).ret || '';
-const read = async (id) => (await rest('POST', '/file/get', { '.id': id, 'value-name': 'contents' })).ret || '';
+const read = async (id) => {
+const j = await rest('POST', '/file/get', { '.id': id, 'value-name': 'contents' });
+if (Array.isArray(j) && !j.length) return '';
+if (!j || typeof j.ret !== 'string') throw new Error({%EDT812 x=(String(JSON.stringify(j)).slice(0, 80))%});
+return j.ret;
+};
 const fileByName = async (name) => (await rest('GET', '/file?name=' + encodeURIComponent(name)))[0];
 async function run(title, cmd, globals) {
 if (S.busy) return;
@@ -525,6 +538,38 @@ if (v === undefined) return sessionStorage.getItem('cfmRestOk') === '1';
 if (v) sessionStorage.setItem('cfmRestOk', '1'); else sessionStorage.removeItem('cfmRestOk');
 } catch (e) { return false; }
 };
+let reP = null;
+function relogin() {
+if (!$('main')) return Promise.resolve(false);
+if (reP) return reP;
+reP = new Promise((res) => {
+let user = '';
+try { user = sessionStorage.getItem('cfmRestUser') || ''; } catch (e) { /* ohne Vorschlag */ }
+const u = el('input', { name: 'username', placeholder: {%EDT002%}, autocomplete: 'username' });
+u.value = user;
+const p = el('input', { name: 'password', type: 'password', placeholder: {%EDT003%}, autocomplete: 'current-password' });
+const msg = el('div', { class: 'fehler' }, {%EDT813%});
+const fertig = (ok) => {
+box.remove(); reP = null; S.aus = !ok;
+if (ok) warnOff(); else fehler({%EDT811%}, el('button', { onclick: () => relogin() }, {%EDT007%}));
+res(ok);
+};
+const go = async (e) => {
+e.preventDefault();
+const st = await xhrLogin(u.value, p.value);
+if (st !== 200) { msg.textContent = {%EDT004 x=(st || {%EDT200%})%}; p.select(); return; }
+restOk(true);
+try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* ohne Vorschlag */ }
+fertig(true);
+};
+const box = el('div', { class: 'relogin' }, el('form', { class: 'login', onsubmit: go }, el('b', {}, 'cfm-Editor'),
+msg, u, p, el('button', { class: 'prim', type: 'submit' }, {%EDT007%}),
+el('button', { type: 'button', onclick: () => fertig(false) }, {%EDT814%})));
+root.append(box);
+(user ? p : u).focus();
+});
+return reP;
+}
 async function loginView(hinweis) {
 root.querySelectorAll('header,main,.login').forEach((n) => n.remove());
 if (!hinweis && restOk()) {
@@ -541,6 +586,7 @@ msg.textContent = '';
 const st = await xhrLogin(u.value, p.value);
 if (st !== 200) { msg.textContent = {%EDT004 x=(st || {%EDT200%})%}; p.select(); return; }
 restOk(true);
+try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* ohne Vorschlag */ }
 try { const id = await rest('GET', '/system/identity'); S.ident = id.name; } catch (e2) { msg.textContent = {%EDT005 message=e2.message%}; return; }
 await mainView(S.ident).catch((e3) => { $('pre').textContent = 'FEHLER: ' + e3.message; });
 };
@@ -634,18 +680,26 @@ async function open(f) {
 if (dirty() && !confirm({%EDT041 rel=S.cur.rel%})) return;
 try {
 const txt = await read(f['.id']);
+if (!txt) { const n = await fileByName(f.name); if (n && +n.size > 0) throw new Error({%EDT815 x=(n.size)%}); }
 S.cur = f; S.text = txt;
 const ta = $('textarea');
 ta.value = txt; ta.readOnly = f.ro; ta.scrollTop = 0;
 $('#cfmed-name').textContent = f.name;
 root.querySelectorAll('nav div').forEach((d) => d.classList.toggle('akt', d.textContent === f.rel));
 lines(); status(); warnOff();
-} catch (e) { $('pre').textContent = {%EDT800 message=e.message%}; }
+} catch (e) { fehler({%EDT800 message=e.message%}); }
 }
-const warnOff=()=>{const w=$('#cfmed-warn');if(w){w.style.display='';w.textContent='';}};
+const warnOff=()=>{const w=$('#cfmed-warn');if(w){w.style.display='';w.textContent='';w.classList.remove('rot');}};
+function fehler(t, ...kids) {
+$('pre').textContent = t;
+const w = $('#cfmed-warn');
+if (!w) return;
+w.textContent = ''; w.classList.add('rot'); w.append(el('b', {}, t), ...kids, el('button', { onclick: warnOff }, {%EDT803%}));
+w.style.display = 'flex';
+}
 async function watch(){
 const c=S.cur,w=$('#cfmed-warn');
-if(!c||c.ro||S.busy||root.style.display==='none'||!w||w.style.display)return;
+if(!c||c.ro||S.busy||S.aus||root.style.display==='none'||!w||w.style.display)return;
 const f=await fileByName(c.name).catch(()=>null),t=f&&f['last-modified'];
 if(!t||S.cur!==c||t===c['last-modified']||t===S.ign)return;
 w.append(el('b',{},{%EDT042 rel=c.rel%}),'('+t+(c.rel==='leases.rsc'?{%EDT801%}:'')+(dirty()?{%EDT043%}:'')+')',
@@ -677,6 +731,7 @@ const out = $('pre');
 try {
 const now = await fileByName(S.cur.name);
 if (!now) throw new Error({%EDT049%});
+if (!txt.trim() && +now.size > 0 && !confirm({%EDT816 rel=S.cur.rel x=(now.size)%})) return;
 if (now['last-modified'] !== S.cur['last-modified'] &&
 !confirm({%EDT050 rel=S.cur.rel x=(now['last-modified'])%})) return;
 await rest('PATCH', '/file/' + now['.id'], { contents: txt });

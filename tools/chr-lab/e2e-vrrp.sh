@@ -294,7 +294,7 @@ expect 2 '[:len [/log/find where message~"^cfm-RTR005 .*192.168.77.0/24.*site2"]
 [ "$(sitestate 2)" = "an/tun" ] && [ "$(sitestate 3)" = "aus/vip" ] && [ "$(sitestate 1)" = "aus/vip" ] && ok "wg-site-site2 nur am Master r1 an (Route durch den Tunnel), Backups routen über die MGMT-VIP (Distanz 10)" || bad "Standort-Zustand r1 $(sitestate 2), r2 $(sitestate 3), cm1 $(sitestate 1)"
 expect 2 '[:tostr [/interface/wireguard/peers/get [find where comment~"^cfm:wgp:site:site2"] endpoint-address]] = "198.51.100.1" and [/interface/wireguard/peers/get [find where comment~"^cfm:wgp:site:site2"] endpoint-port] = 13232 and [:tostr [/interface/wireguard/peers/get [find where comment~"^cfm:wgp:site:site2"] allowed-address]] = "192.168.77.0/24"' "r1: Peer mit Endpoint site2.lab über den Upstream aufgelöst (198.51.100.1:13232), allowed-address = Netze des Standorts"
 expect 2 '[:len [/ip/firewall/nat/find where comment~"^cfm:nat" and action=dst-nat and dst-address="192.168.20.2" and dst-port="13232" and to-addresses="192.168.20.251"]] = 1' "r1: dst-nat VIP:13232 auf die eigene Adresse (Gegenstelle bleibt an der VIP)"
-expect 2 '[:len [/system/scheduler/find where name="cfm-wgsite" and comment~"^cfm:"]] = 1 and [:len [/system/script/find where name="cfm-wgsite" and source~"site2.lab"]] = 1 and [:len [/interface/list/member/find where list="Z-site2" and interface="wg-site-site2"]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and chain=input and protocol=udp and dst-port="13232" and action=accept]] = 1' "r1: Skript cfm-wgsite (Namen neu auflösen), wg-site-site2 in Z-site2, UDP 13232 offen"
+expect 2 '[:len [/system/scheduler/find where name="cfm-wgsite" and comment~"^cfm:"]] = 1 and [:len [/system/script/find where name="cfm-wgsite" and source~"site2.lab"]] = 1 and [:len [/interface/list/member/find where list="Z-site2" and interface="wg-site-site2"]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and chain=input and protocol="udp" and dst-port="13232" and action=accept]] = 1' "r1: Skript cfm-wgsite (Namen neu auflösen), wg-site-site2 in Z-site2, UDP 13232 offen"
 expect 2 '[/ip/dns/static/get [find where name="site2.lab" and type="FWD"] forward-to] = "192.168.77.1" and [/ip/dns/static/get [find where name="site2.lab" and type="FWD"] match-subdomain]' "r1: Namen *.site2.lab gehen an 192.168.77.1 durch den Tunnel"
 expect 5 '[:len [/ip/route/find where comment="cfm:rt:site:site2:0" and dst-address="192.168.77.0/24" and gateway="192.168.10.1" and !disabled]] = 1' "sw1 (eigener Ausgang): Route zum Standort über die MGMT-VIP"
 r 4 "/interface/wireguard/peers/add interface=wgs public-key=\"$k1\" endpoint-address=192.168.20.2 endpoint-port=13232 allowed-address=192.168.20.0/24,192.168.30.0/24,192.168.40.0/24,192.168.10.0/24 persistent-keepalive=5s; :foreach a in={\"192.168.20.0/24\";\"192.168.30.0/24\";\"192.168.40.0/24\";\"192.168.10.0/24\"} do={ /ip/route/add dst-address=\$a gateway=wgs@site2 routing-table=site2 }" >/dev/null
@@ -384,6 +384,56 @@ mgr '$cfmRelease all=yes' >/dev/null
 for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 7 $n || bad "$n: v7 nicht angewendet ($(stat $n res))"; done
 for i in 2 3 1; do expect $i '[:len [/interface/wireguard/find where name~"^wg-site-"]] = 0 and [:len [/interface/wireguard/peers/find where comment~"^cfm:wgp:site:"]] = 0 and [:len [/ip/route/find where comment~"^cfm:rt[sb]:"]] = 0 and [:len [/interface/list/find where name="Z-site2"]] = 0 and [:len [/ip/dns/static/find where comment~"^cfm:dnssite:"]] = 0 and [:len [/system/script/find where name~"^cfm-(wgsite|ddns)\$"]] = 0 and [:len [/system/scheduler/find where name~"^cfm-(wgsite|ddns)\$"]] = 0 and [:len [/interface/wireguard/find where name="wg-admin"]] = 1' "vm$i: Standortkopplung und DynDNS abgebaut, wg-admin bleibt"; done
 expect 5 '[:len [/ip/route/find where comment~"^cfm:rt:site:"]] = 0' "sw1: Route zum Standort entfernt"
+
+step "13. Feste Lease: Adresse an eine andere MAC unter neuem Namen (Hardware 2026-12-07, kein Rollback)"
+# wie am Standort: Lease alt .114 -> neu .114 mit anderer MAC - das Anlegen scheiterte an der alten Lease
+mgr ':local f [/file/find name="cfm/work/leases.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmLeases->\"20\") {\"labpc2\"={\"mac\"=\"02:00:00:00:20:43\";\"ip\"=42}}\n")' >/dev/null
+mgr '$cfmRelease all=yes' >/dev/null
+for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
+  agentwait $vm 8 $n && [ "$(stat $n res)" = ok ] && ok "$n: v8 angewendet (ok)" || bad "$n: v8 nicht angewendet ($(stat $n res))"
+done
+for i in 2 3 1; do expect $i '[:len [/ip/dhcp-server/lease/find where comment="cfm:lease:20:labpc2" and mac-address="02:00:00:00:20:43" and address="192.168.20.42"]] = 1 and [:len [/ip/dhcp-server/lease/find where comment="cfm:lease:20:labpc"]] = 0' "vm$i: Lease labpc2 mit neuer MAC auf .42, labpc entfernt"; done
+r 2 ':put [:len [/log/find where message~"^cfm-RTR006 "]]' | tail -1 | grep -qE "^[1-9]" && ok "r1: Log nennt die entfernte Lease (RTR006)" || bad "r1: keine Log-Zeile RTR006"
 kill $dpid 2>/dev/null
+
+step "14. Eigene DNS-Einträge (dns.rsc records, DN3.3): A, AAAA, CNAME, Name samt Subdomains, Umzug aus post.rsc"
+dom=$(r 2 ':put [/ip/dns/static/get [find comment="cfm:dns:labpc2"] name]' | tail -1 | sed 's/^labpc2\.//')
+[ -n "$dom" ] && ok "Domain des Labors: $dom" || bad "Domain nicht lesbar (Eintrag dns:labpc2 fehlt)"
+wf() { mgr ':local f [/file/find name="cfm/work/'"$1"'"]; :if ([:len $f] = 0) do={ /file/add name="cfm/work/'"$1"'" contents="" ; :delay 1s; :set f [/file/find name="cfm/work/'"$1"'"] }; /file/set $f contents="'"$2"'"' >/dev/null; }
+rel() { mgr '$cfmRelease all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9; }
+post='\$cfmEnsure m=\"/ip/dns/static\" k=\"post:dns:mosq\" p=({\"name\"=\"mosq.'"$dom"'\";\"address\"=\"192.168.20.60\";\"ttl\"=\"1d\"})\n'
+# a) Prüfung: Name aus leases.rsc und Eintrag in einer post.rsc sind Fehler (RouterOS: "entry already exists")
+wf dns.rsc ':global cfmDns {\"records\"={\"labpc2\"=\"10.0.0.9\";\"mosq\"=\"192.168.20.60\";\"bad\"={\"a\"=\"nas\"};\"null\"=\"0.0.0.0\"}}\n'
+wf hosts/r1.post.rsc "$post"
+ck=$(mgr '$cfmCheck')
+echo "$ck" | grep -q "cfm-CHK223 .*labpc2" && ok "\$cfmCheck: Name aus leases.rsc (CHK223)" || bad "\$cfmCheck ohne CHK223"
+echo "$ck" | grep -q "cfm-CHK230 .*mosq.*r1.post.rsc" && ok "\$cfmCheck: derselbe Name in hosts/r1.post.rsc (CHK230)" || bad "\$cfmCheck ohne CHK230"
+echo "$ck" | grep -q "cfm-CHK228 .*bad" && ok "\$cfmCheck: a= mit einem Namen (CHK228)" || bad "\$cfmCheck ohne CHK228"
+echo "$ck" | grep -q "cfm-CHK232 .*null" && ok "\$cfmCheck: 0.0.0.0 (RouterOS: bad A data, CHK232)" || bad "\$cfmCheck ohne CHK232"
+# b) erst nur post.rsc, dann Umzug nach records im selben Release (cfm übernimmt den Eintrag)
+wf dns.rsc ':global cfmDns ({})\n'
+v=$(rel); for n in r1; do agentwait 2 "$v" r1 && [ "$(stat r1 res)" = ok ] && ok "r1: v$v mit post-Eintrag ok" || bad "r1: v$v $(stat r1 res)"; done
+expect 2 '[:len [/ip/dns/static/find where name="mosq.'"$dom"'" and comment="cfm:post:dns:mosq"]] = 1' "r1: mosq aus post.rsc"
+wf hosts/r1.post.rsc '# leer\n'
+wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"musik\"=\"nas\";\"wild.example\"={\"a\"=\"192.168.20.7\";\"sub\"=\"yes\";\"ttl\"=\"1h\"}}}\n'
+ck=$(mgr '$cfmCheck'); echo "$ck" | grep -q "^Prüfung: 0 Fehler\|^Check: 0 errors" && ok "\$cfmCheck: records ohne Fehler" || bad "\$cfmCheck: $(echo "$ck" | grep -m2 'CHK2[23]')"
+v=$(rel)
+for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
+  agentwait $vm "$v" $n && [ "$(stat $n res)" = ok ] && ok "$n: v$v mit records ok" || bad "$n: v$v $(stat $n res)"
+done
+expect 2 '[:len [/ip/dns/static/find where name="mosq.'"$dom"'"]] = 1 and [:len [/ip/dns/static/find where name="mosq.'"$dom"'" and comment~"^cfm:dnsrec:"]] = 1' "r1: mosq übernommen (ein Eintrag, jetzt dnsrec)"
+for i in 2 3 1; do
+  expect $i '[:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="A" and address=192.168.20.5]] = 1 and [:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="AAAA"]] = 1 and [/ip/dns/static/get [find where name="musik.'"$dom"'"] cname] = "nas.'"$dom"'" and [/ip/dns/static/get [find where name="wild.example"] match-subdomain] and [/ip/dns/static/get [find where name="wild.example"] ttl] = 1h' "vm$i: A, AAAA, CNAME, Name samt Subdomains"
+done
+r 2 ':put ("R=" . [:resolve "musik.'"$dom"'"] . "/" . [:resolve "x.wild.example"])' | grep -q "R=192.168.20.5/192.168.20.7" && ok "r1 löst musik (CNAME) und eine Subdomain von wild auf" || bad "r1: $(r 2 ':put [:resolve "musik.'"$dom"'"]' | tail -1)"
+# c) idempotent: zweiter Apply ohne Änderungen (ttl/match-subdomain kommen anders zurück, vgl. cache-size am Standort)
+for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
+t0=$(stat r1 t); mgr '$cfmPush host=r1 force=yes' >/dev/null
+for _ in $(seq 1 45); do [ "$(stat r1 t)" != "$t0" ] && break; sleep 4; done
+r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get [:pick $l ([:len $l] - 1)] message]' | tail -1 | grep -q "add=0;rem=0;set=0" && ok "r1: erneuter Apply ohne Änderungen" || bad "r1: erneuter Apply: $(r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get [:pick $l ([:len $l] - 1)] message]' | tail -1)"
+# d) Eintrag fällt weg -> GC räumt ihn ab
+wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"musik\"=\"nas\"}}\n'
+v=$(rel); agentwait 2 "$v" r1 && agentwait 3 "$v" r2 >/dev/null
+for i in 2 3; do expect $i '[:len [/ip/dns/static/find where name="wild.example"]] = 0 and [:len [/ip/dns/static/find where name="nas.'"$dom"'"]] = 2' "vm$i: entfernter Eintrag abgeräumt, Rest bleibt"; done
 
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

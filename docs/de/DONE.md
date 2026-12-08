@@ -10,6 +10,13 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Nachtschicht 6./7.12.2026 (Branch `dev-0.9.1`, unbeaufsichtigt, Labor):** Befunde der Hardware-Prüfung 0.9.0
+  behoben (115): Lease an andere MAC, Zielport beim Onboarding, Umlaute im Log, Ablage auf `flash/` als Disk, SNMP
+  SHA256 vor 7.25, Uhr in der Probe. Anlass am Standort: Onboarding eines hEX S (7.23.1) in einer Neustart-Schleife
+  und ein Release mit umbenannter Lease, das zwei Router zurückrollen ließ.
+* **Am 2026-12-06 abends (Nikolaus, Branch `dev-0.9.1`):** Konfigurations-Wizard (113) nach Befragung umgesetzt:
+  HTML-Seite, Python-Generator mit `new-site.py --from`, NetBox-Export, Paritäts-, Browser- und Labortest; neu 114
+  (Onboarding-Warteschlange am Manager, später).
 * **Nachtschicht 2./3.12.2026 (unbeaufsichtigt, Labor):** cfm-Editor ohne vollständiges Lesezeichen, nur noch über
   „cfm“ (107, DT3.1.4). Release vorbereitet (106, DG1.5): `$cfmVersion` mit Git-Stand in `$cfmStatus`,
   `tools/release-check.py` (Standortdaten, Muster aus den Overlays), Entwurf der Release-Notes. IPv6-Grundgerüst
@@ -1003,6 +1010,68 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 107. ~~**Lesezeichen des cfm-Editors an der Grenze**~~ – *erledigt 2026-12-03 (DT3.1.4):* `install.html` bietet
     den Editor nur noch über das Lade-Lesezeichen „cfm“ an; `build.py` prüft für ihn nur die Fassung fürs Gerät.
     cfm-Monitor und cfm-DNS behalten ihr vollständiges Lesezeichen.
+
+113. ~~**Konfigurations-Wizard für neue Standorte**~~ – *erledigt 2026-12-06 abends (Branch `dev-0.9.1`; DT2.10, DT2.11,
+    DO2.3; Admin-Guide 6.11; Labor `e2e-wizard.sh` 24/24):* `tools/wizard/site-wizard.html` (einzelne Datei, ohne Netz,
+    de/en) schreibt Netz, VLANs, Geräte mit Topologie, Hostfiles mit Trunks und `links`, WLAN und Extras als ZIP mit
+    `wizard.json` und `ONBOARDING.md` (Reihenfolge nach 6.4 und Kabelbaum, Befehle je Gerät für neu, Bestand mit und
+    ohne Reset). Bestand aus `/export terse` oder NetBox (`tools/netbox-export.py`, Custom Script *cfm-Export*);
+    `tools/new-site.py --from` erzeugt dasselbe in Python (`tools/sitewizard.py`, Paritätstest
+    `tools/wizard/wizard-test.py`). Befund im Labor: `policy` und `trunk-ap` müssen auf die Zonen der Site gekürzt
+    werden. Offen als eigener Punkt: 114 (Warteschlange am Manager). Text bis dahin:
+
+  113. **Konfigurations-Wizard für neue Standorte** (Nutzer 2026-12-06, für 0.9.1; DT2.10, DT2.11, DO2.3): Neue Nutzer
+      schreiben die lokale Site für ein frisches Deployment nicht mehr von Hand aus den Beispieldaten, und das Onboarding
+      der Geräte wird geplant – automatisch in geeigneter Reihenfolge oder manuell in einem laufenden Gerätepark.
+      * **Form:** lokale HTML-Seite `tools/wizard/site-wizard.html` (offline, ohne Python), erzeugt ein ZIP mit
+        `site-<name>/` (Site-Daten, `meta/inventory.rsc`, `hosts/`, `lang`, `STAND.md`, `bootstrap-manager.rsc`,
+        `ONBOARDING.md`) und den Antworten als `wizard.json`; eine `wizard.json` lässt sich wieder einlesen.
+      * **Umfang:** Netz und MGMT-VLAN, VLANs, Manager, Admin, `mgmtExtra`, Geräte (Name, Rolle, Ring, IP, Modell),
+        Topologie (je Gerät Uplink-Port und Gegenstelle), Hostfiles, Router/WAN, WLAN (Land, SSIDs). Weitere Funktionen
+        als Hinweis mit Kapitel im Admin-Guide; einfache Felder (Syslog, Benachrichtigung, SNMP) gleich im Wizard.
+      * **Zwei Generatoren:** `tools/new-site.py --from wizard.json` erzeugt dasselbe in Python; ein Paritätstest
+        vergleicht beide. Später prüfen, ob der JS-Generator durch `new-site.py` ersetzt werden kann.
+      * **Bestand:** Der Wizard schlägt `/export terse` der Geräte oder einen NetBox-Export als Quelle vor, sonst fragt
+        er alles ab. NetBox-Export als JSON aus einem Modul, das als Custom Script und als `tools/netbox-export.py`
+        läuft.
+      * **Plan:** je Gerät neu (Onboarding 7.1), Bestand mit Reset, Bestand ohne Reset (7.3) oder außerhalb von cfm;
+        Reihenfolge entlang des Baums, `$cfmOnboard sw=… port=…` bzw. `manual=yes`.
+      * **Tests:** Browser-Test (Firefox headless), Paritätstest mit `new-site.py`, e2e im CHR-Labor (Site aus einer
+        `wizard.json` der Labortopologie, Plan in der erzeugten Reihenfolge).
+
+115. ~~**Befunde der Hardware-Prüfung 0.9.0**~~ – *erledigt 2026-12-07 nachts (Nachtschicht, Branch `dev-0.9.1`;
+    Labor `e2e-onboard.sh`, `e2e-vrrp.sh`; Release-Notes 0.9.1 „Behoben“):* sechs Fehler aus der Prüfliste am ersten
+    Standort (Framework 0.9.0-dev `5307d00`, RouterOS 7.23.1/7.25.2), drei davon als bekannte Fehler in 0.9.0:
+    * **Lease an andere MAC** (v135, 7.12. 00:04): `leases.rsc` `alt` .114 → `neu` .114 mit neuer MAC – zwei der
+      VRRP-Router `already have static lease with this IP address`, Rollback mit Neustart. `roles/router.rsc` entfernt
+      eine cfm-Lease mit derselben Adresse und anderer MAC vor dem Anlegen (`cfm-RTR006`); gleiche MAC übernimmt
+      `$cfmEnsure` wie bisher. Labor: `e2e-vrrp.sh` Schritt 13.
+    * **Onboarding an einem Access-Port** (6.12. 23:11): BPDU-Guard sperrte die Werks-Bridge (RSTP) des hEX S, nach
+      dem Bootstrap fehlte MGMT am Port. `$cfmOnboard` fragt den Switch, ob der Port das MGMT-VLAN getaggt führt, und
+      lehnt sonst ab (`cfm-ONB101`); Admin-Guide 7.1 (Trunk-Profil, LAN-Port für Router an `ether1`). Labor:
+      `e2e-onboard.sh` Schritt 3 (Ablehnung), Schritt 2 Werks-Bridge mit RSTP.
+    * **Umlaute im Log:** `cfm-DNS010` „f\C3\BCr“ (6.12.), `cfm-ONB092`/`ONB066`/`NTF004` „best??tigt“ (7.12.). Der
+      Generator setzt nur Tabellentexte direkt im Log-Aufruf um; Texte aus Variablen nun über `$cfmAsc`
+      (`lib/mgr-core.rsc`), die DNS-Zeile mit den Texten im Log-Aufruf. *Nachtrag 7.12. morgens (Nutzer: in 0.9.1
+      beheben):* Durchsicht aller 35 Tabellentexte mit Umlaut, die in einer Variablen landen – echte Log-Wege noch
+      `cfm-APL020` (Fehlerfänger des Agents), `XTL008`, `ONB032`, `ROS016`, `ROS029`. `$cfmAsc` steht nun auch in
+      `agent.rsc` (alle Geräte), `$cfmLog`/`$cfmWarn` und der Fehlerfänger schreiben um; `tools/i18n-test.py` prüft
+      beide Kopien gegen `ASCII_MAP`. Im Labor zuerst wirkungslos: RouterOS verstümmelt Array-Schlüssel aus
+      Escape-Bytes (ROUTEROS-QUIRKS), jetzt Liste von Paaren.
+    * **Ablage im RAM** (7.12.): `flash` meldet `/file` als Typ `disk` (hEX S 7.23.1, hEX RB750Gr3 7.25.2), cfm prüfte
+      nur `directory` – Zustand, `pre.backup`, Downloads und Schalterstände lagen im RAM. Agent und Probe nehmen beide
+      Typen, der Agent zieht um (`cfm-APL073`: `state.json`, `post.json`, `port-*`/`ssid-*`/`wifi-local.txt`), der
+      Manager liest `flash/cfm/out` zuerst. Labor: `e2e-onboard.sh` Schritt 6 (tmpfs-Disk `slot=flash`).
+      *Nachtrag (Nutzer):* auch der Manager – `$cfmMB`, `cfmBkSsh`, `roles/manager.rsc` und `$cfmSniff` nehmen
+      `flash/cfm` bei beiden Typen; ein Altbestand unter `cfm/` (Inventar dort, keins unter `flash/cfm`) bleibt, weil
+      die Geräte über den beim Enroll gespeicherten Pfad holen, und warnt (`cfm-MGR068`). Labor: Schritt 8.
+    * **SNMP SHA256 vor 7.25** (7.12., hEX S 7.23.1): `input does not match any value of authentication-protocol` →
+      Rollback → nach dem Neustart fehlte die Ablage (s.o.) → Neustart-Schleife alle 15 min. `lib/base.snmp.rsc` lässt
+      die Community unter 7.25 weg (`cfm-XSN002`). Labor: CHR 7.23.1, 7.24, 7.24.2, 7.25.2 gegeneinander;
+      `e2e-onboard.sh` Schritt 7.
+    * **Probe ohne Update** (7.12.): Uhr des hEX S auf 2026-06-01, Update-Prüfung `cert not valid (before …)`, die
+      Probe meldete `update=error …`, der Manager ging still weiter. Die Probe stellt die Uhr auf das Datum des Managers
+      (`@DATE@`/`@TIME@`), eine gescheiterte Prüfung meldet `cfm-ONB100`. Labor: `e2e-onboard.sh` Schritt 2/4.
 
 ## Frühere Fassungen
 

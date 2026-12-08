@@ -64,6 +64,9 @@
     const t = await r.text();
     let j = null;
     try { j = t ? JSON.parse(t) : null; } catch (e) { j = t; }
+    // Anmeldung abgelaufen (TODO 116, wie cfm-Monitor): RouterOS antwortet 401 ohne WWW-Authenticate, der Browser
+    // fragt nicht selbst - zurück zur Anmeldung mit Hinweis statt "401" bei jeder Abfrage
+    if (r.status === 401 && $('header')) { stop(); sess('cfmRestOk', ''); loginView({%DNU110%}); }
     if (!r.ok) throw new Error(r.status + ' ' + ((j && (j.detail || j.message)) || t));
     return j;
   }

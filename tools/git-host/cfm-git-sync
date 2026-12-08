@@ -28,11 +28,47 @@
 #   REPO=/srv/cfm-git                       # lokales Git-Repo (wird angelegt)
 #   SSH_KEY=~/.ssh/id_ed25519               # Key für den Manager-Login
 #   GIT_REMOTE=                             # optional: Remote-Name/URL für git push
+#   CFM_LANG=de                             # optional: Sprache der Meldungen (de, en; 0.9.1)
 # ------------------------------------------------------------------
+# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
+_CFM_LANGS='de en'
+_cfm_text() {
+  case "$1" in
+    de:TGS001) printf '%s' '{v} fehlt (Konfiguration {c})';;
+    de:TGS002) printf '%s' 'kein Manager erreichbar: {e}';;
+    de:TGS003) printf '%s' 'keine Änderung ({e})';;
+    en:TGS001) printf '%s' '{v} missing (configuration {c})';;
+    en:TGS002) printf '%s' 'no manager reachable: {e}';;
+    en:TGS003) printf '%s' 'no change ({e})';;
+    *) printf '%s' "${1#*:}";;
+  esac
+}
+# Sprache: CFM_LANG (Umgebung oder Konfiguration), release-lang neben tools/, Locale (de_* -> de, sonst en)
+_cfm_lang() {
+  local c rl
+  rl="$(dirname "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")")/release-lang"
+  for c in "${1:-}" "${CFM_LANG:-}" "$(cat "$rl" 2>/dev/null || true)" \
+           "$(case "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" in de*) echo de;; *) echo en;; esac)"; do
+    case " $_CFM_LANGS " in *" $c "*) echo "$c"; return;; esac
+  done
+  echo en
+}
+CFM_L=$(_cfm_lang)
+# T ID [name=wert ...] - Text der ID in $CFM_L, Platzhalter {name} ersetzt
+T() {
+  local id=$1 t kv k
+  shift
+  t=$(_cfm_text "$CFM_L:$id")
+  for kv in "$@"; do k=${kv%%=*}; t=${t//"{$k}"/${kv#*=}}; done
+  t=${t//"{{"/"{"}; printf '%s' "${t//"}}"/"}"}"
+}
+# --- cfm-i18n Ende ---
 set -euo pipefail
 CONF=${CFM_GIT_CONF:-/etc/cfm-git-sync.conf}
 [ -r "$CONF" ] && . "$CONF"
-: "${MGR_HOSTS:?MGR_HOSTS fehlt}" "${MGR_USER:=cfm-git}" "${MGR_PATH:=cfm}" "${REPO:?REPO fehlt}"
+CFM_L=$(_cfm_lang)   # CFM_LANG auch in der Konfiguration (0.9.1)
+for v in MGR_HOSTS REPO; do [ -n "${!v:-}" ] || { echo "cfm-git-sync: $(T TGS001 v=$v c="$CONF")" >&2; exit 1; }; done
+: "${MGR_USER:=cfm-git}" "${MGR_PATH:=cfm}"
 SSH_KEY=${SSH_KEY:-$HOME/.ssh/id_ed25519}
 
 # Argumente: aus Forced Command (SSH_ORIGINAL_COMMAND) oder direkt
@@ -54,7 +90,7 @@ for h in $MGR_HOSTS; do
        ${SSH_OPTS:-} "$MGR_USER@$h" >/dev/null 2>"$TMP/err"; then ok=$h; break; fi
   rm -rf "$TMP/mirror"
 done
-[ -n "$ok" ] || { echo "ERR kein Manager erreichbar: $(tail -1 "$TMP/err")"; exit 4; }
+[ -n "$ok" ] || { echo "ERR $(T TGS002 e="$(tail -1 "$TMP/err")")"; exit 4; }
 
 mkdir -p "$REPO"; cd "$REPO"
 [ -d .git ] || { git init -q; printf '*.backup binary\n*.bak binary\n' > .gitattributes; }
@@ -65,7 +101,7 @@ find state -name '*.rsc' -type f -exec sed -i -E '1{/^# .* by RouterOS/d}' {} + 
 
 # -f: auch übernehmen, was globale Ignore-Regeln (core.excludesFile) ausschließen würden
 git add -A -f .
-if git diff --cached --quiet; then echo "OK keine Änderung ($EVENT)"; exit 0; fi
+if git diff --cached --quiet; then echo "OK $(T TGS003 e="$EVENT")"; exit 0; fi
 git -c user.name="cfm-manager" -c user.email="cfm@${ok}" commit -q \
     -m "cfm: $EVENT $VERSION $HOST" -m "Quelle: $ok, $(date -Iseconds)"
 [ -n "${GIT_REMOTE:-}" ] && git push -q "$GIT_REMOTE" HEAD 2>&1 | tail -1

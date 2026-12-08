@@ -64,7 +64,14 @@
         :if ($res = "exists") do={ :set msg ({%XDQ004 d=$d cl=$cl%}) }
         :if ($res = "denied") do={ :set msg ({%XDQ005 d=$d cl=$cl%}) }
         :if ($res = "invalid") do={ :set msg ({%XDQ006 d=$d cl=$cl%}) }
-        :log info ({%DNS010 res=$res d=$d req=$id t=$msg%})
+        # dieselben Texte noch einmal im Log-Aufruf selbst, damit der Generator sie in ASCII setzt (DG1.7.2); $msg
+        # behält die Umlaute für den Webhook (Hardware 2026-12-06: "f\C3\BCr" im Log)
+        :local lcl ""
+        :if ([:len $ip] > 0) do={ :set lcl ({%XDQ007 ip=$ip%}) }
+        :if ($res = "exists") do={ :log info ({%DNS010 res=$res d=$d req=$id t=({%XDQ004 d=$d cl=$lcl%})%}) }
+        :if ($res = "denied") do={ :log info ({%DNS010 res=$res d=$d req=$id t=({%XDQ005 d=$d cl=$lcl%})%}) }
+        :if ($res = "invalid") do={ :log info ({%DNS010 res=$res d=$d req=$id t=({%XDQ006 d=$d cl=$lcl%})%}) }
+        :if (!($res ~ "^(exists|denied|invalid)\$")) do={ :log info ({%DNS010 res=$res d=$d req=$id t=({%XDQ003 d=$d h=($dur / 3600) cl=$lcl%})%}) }
         :if ([:len $nu] > 0 and $res != "invalid") do={
           :local t ($site . ": " . $ident . " - " . $msg)
           # Felder wie die Meldungen des Managers (DU4.1), Reihenfolge fest

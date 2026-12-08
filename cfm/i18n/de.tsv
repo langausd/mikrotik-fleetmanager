@@ -1322,6 +1322,12 @@ TDS032	-	nur warnen, Exit-Code immer 0
 TDS033	-	nur diese Fassung bestätigen (Hinweise der anderen bleiben)
 TDS034	-	ok braucht Abschnittsnummern oder --all
 TDS035	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TEB000	-	Werkzeug editor/build.py
+TEB001	-	{t} [{l}]: Lesezeichen mit {n} Zeichen zu lang (Grenze {g}, Firefox 65 536)
+TEB002	-	{t} [{l}]: web/{f} mit {n} Bytes zu groß (Grenze {g})
+TEB003	-	passt nicht zur Quelle in tools/editor/ (neu bauen: tools/editor/build.py): {f}
+TEB004	-	gebaute Dateien passen zur Quelle
+TEB005	-	install.html und cfm/work/web/ geschrieben ({s})
 TFM000	-	Werkzeug feature-module.py
 TFM001	-	leer
 TFM002	-	fehlt
@@ -1361,6 +1367,48 @@ THA019	-	Flottenzustand von cfm (Skript cfm-fleet) per RouterOS-API
 THA020	-	MGMT-Adressen der Manager (Adresse[:Port]), durch Komma getrennt, Primary zuerst
 THA022	-	keine Manager: als Argument oder "managers" in {c}
 THA023	-	{h}: kein Skript cfm-fleet
+TIN000	-	Werkzeug i18n.py
+TIN001	-	cfm i18n – Sprachvarianten aus Message-IDs erzeugen (DG1.7.2)\n\nAufruf:\n    i18n.py build --lang en DIR      Marker in allen .rsc/.js/.html unter DIR ersetzen (in place, z.B. Staging)\n    i18n.py expand --lang de DATEI   eine Datei ersetzt auf stdout\n    i18n.py text --lang de ID k=v    Klartext einer ID (Tests, Skripte); mit --re/--ere als grep-Muster\n    i18n.py check                    Tabellen und alle Marker im Repo prüfen (Exit 1 bei Fehlern)\n    i18n.py embed [DATEI ...]        Textblock in Werkzeugen erneuern, die als einzelne Datei laufen (ohne DATEI: alle)\n    i18n.py catalog [--check]        Meldungskatalog docs/<sprache>/messages.md je Sprache schreiben (prüfen)\n    i18n.py langs                    vorhandene Sprachen\n\nTexte: cfm/i18n/<sprache>.tsv, Feature-Module lib/<rolle>.<feature>.<sprache>.tsv. Ausgabesprache: CFM_LANG, sonst Locale.\nMehr: tools/README_de.md, Abschnitt i18n.py.
+TIN002	-	{f}:{n}: ID {id} mit X gehört in die Tabelle eines Feature-Moduls
+TIN003	-	{f}:{n}: ID {id} in einer Modul-Tabelle muss mit X beginnen
+TIN004	-	{f}:{n}: ID {id} schon in {g}
+TIN005	-	{f}:{n}: erwartet ID<TAB>Flags<TAB>Text
+TIN006	-	{f}:{n}: ungültige ID {id} (drei Großbuchstaben, drei Ziffern)
+TIN007	-	{f}:{n}: ID {id} doppelt
+TIN008	-	{f}:{n}: Flags {v} (L oder -)
+TIN009	-	einzelne Klammer {k} im Text (als {{{{ bzw. }}}} schreiben): {t}
+TIN010	-	Ausdruck nicht abgeschlossen: {s}
+TIN011	-	Marker ohne gültige ID bei Zeichen {a}: {s}
+TIN012	-	Marker {id}: erwartet name=Ausdruck oder %}}: {s}
+TIN013	-	Log-Text mit Zeichen ohne ASCII-Umschrift {c}: {s} (ASCII_MAP in tools/i18n.py ergänzen)
+TIN014	-	ID {id} fehlt in der Tabelle
+TIN015	-	{id}: Platzhalter passen nicht (fehlen im Marker: {a}, im Text nicht genutzt: {b})
+TIN016	-	kein Block {a} … {b}
+TIN017	-	ID {id} fehlt in {f}
+TIN018	-	{w} {id}: fehlt in de.tsv
+TIN019	-	{w} {id}: andere Platzhalter als de ({a} / {b})
+TIN020	-	{w} {id}: Flag weicht von de ab
+TIN021	-	{w} {id}: Maschinenwerte nach der ID weichen von de ab
+TIN022	-	{f}: {id} fehlt (Übersetzung)
+TIN023	-	lib/{m}.*.tsv: Modul lib/{m}.rsc fehlt
+TIN024	-	lib/{m}.{l}.tsv fehlt (Übersetzung)
+TIN025	-	{w} {id}: gehört zum Modul lib/{o}, hier nicht nutzbar
+TIN026	-	{f}: Textblock veraltet (tools/i18n.py embed {f})
+TIN027	-	Bereich {a}: Name fehlt ({a}000)
+TIN028	-	{id}: in keiner Quelle genutzt
+TIN029	-	Aufruf: i18n.py {c} --lang <sprache> <pfad>
+TIN030	-	Sprache {l} unbekannt (vorhanden: {v})
+TIN031	-	i18n: {n} Dateien für '{l}' erzeugt
+TIN032	-	Aufruf: i18n.py text --lang <sprache> [--re|--ere] <ID> [name=wert ...]
+TIN033	-	Katalog veraltet (neu erzeugen: tools/i18n.py catalog): {f}
+TIN034	-	Katalog aktuell
+TIN035	-	geschrieben: {f}
+TIN036	-	nichts geändert
+TIN037	-	erneuert: {f}
+TIN038	-	Warnung: {w}
+TIN039	-	Fehler: {e}
+TIN040	-	i18n: {e} Fehler, {w} Warnungen
+TIN041	-	unbekannter Befehl {c}
 TLC000	-	Werkzeug cfm-lease.sh
 TLC001	-	unzulässige Zeichen in den Argumenten
 TLC002	-	CFM_LEASE_PW fehlt (Passwort des Users)
@@ -1861,6 +1909,8 @@ TWB035	-	Probe Request gezielt
 TWB036	-	Probe Request Wildcard
 TWB037	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TWB038	-	wlan-btm.py – Wechselvorschläge (802.11v BSS Transition) und Client-Fähigkeiten aus einem WLAN-Mitschnitt.
+TWD000	-	Werkzeug wizard/build.py
+TWD001	-	tools/wizard/site-wizard.html passt nicht zur Quelle: tools/wizard/build.py ausführen
 TWG000	-	Werkzeug wg-client-setup.sh
 TWG001	-	Aufruf: wg-client-setup.sh genkey|connect [Optionen]
 TWG002	-	wg-client-setup.sh: weder 'wg' (Paket wireguard-tools) noch 'openssl' gefunden

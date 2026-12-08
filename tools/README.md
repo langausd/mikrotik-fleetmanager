@@ -12,7 +12,8 @@ with `SFTP_OPTS="-i ~/.ssh/<key>"` before the call.
 
 **Language of the output** (DG1.7.2): `--lang`, otherwise `CFM_LANG`, otherwise the file `lang` of the overlay,
 otherwise the language of the release archive, otherwise the locale (`de_*` → German, otherwise English). Since 0.9.1
-all tools are translated except `i18n.py` itself. Single-file tools for other hosts (NetBox script, PVE, Home
+all tools are translated; for `i18n.py` and the build scripts under `editor/` and `wizard/` `--lang` is the target
+language, they answer in `CFM_LANG` or the locale. Single-file tools for other hosts (NetBox script, PVE, Home
 Assistant, certificates, `cfm-git-sync`, `cfm-lease.sh`) carry their texts in a generated block (`i18n.py embed`, see
 below); there `--lang` or `CFM_LANG` applies, also in their configuration, otherwise the locale.
 

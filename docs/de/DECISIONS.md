@@ -272,7 +272,8 @@ Werkzeuge nehmen ihre Texte aus denselben Tabellen (Bereiche `T..`; Shell `tools
 `i18n.tool_lang`/`translator`, längere Vorlagen in `tools/templates/<name>.<sprache>.*`); Sprache: `--lang`,
 `CFM_LANG`, `lang` des Overlays, `release-lang` des Archivs, Locale. Übersetzt sind bisher die Werkzeuge des
 Einstiegs (upload-seed, pull-site, lower-names, new-site, wifi-sign, pcap-ziele, wg-client-setup, upgrade-mirror);
-*seit `0.9.1` alle außer `tools/i18n.py` ([DG1.7.3](#dg1.7.3)).*
+*seit `0.9.1` alle ([DG1.7.3](#dg1.7.3)); `tools/i18n.py` und die Build-Skripte von Editor und Wizard (2026-12-08)
+antworten in `CFM_LANG` bzw. der Locale, weil `--lang` dort die Zielsprache ist.*
 Offen zur Entscheidung (deutsche Namen, die Code, Home Assistant oder Werkzeuge lesen): TODO 108.
 *Entschieden 2026-12-05 (Nutzer):* Maschinenwerte und Optionen der Werkzeuge werden grundsätzlich englisch, auch die
 der NetBox-Werkzeuge. Soll/Ist heißen `intended`/`live` (NetBox-Abgleich: Plan in NetBox, `intended` in den

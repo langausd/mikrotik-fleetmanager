@@ -55,7 +55,7 @@ def main(argv):
     if "--check" in argv:
         cur = OUT.read_text(encoding="utf-8") if OUT.exists() else ""
         if cur != html:
-            print("tools/wizard/site-wizard.html passt nicht zur Quelle: tools/wizard/build.py ausführen", file=sys.stderr)
+            print(i18n.text("TWD001", i18n.tool_lang()), file=sys.stderr)
             return 1
         return 0
     OUT.write_text(html, encoding="utf-8")

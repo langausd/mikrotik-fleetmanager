@@ -12,7 +12,8 @@ Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vo
 
 **Sprache der Ausgaben** (DG1.7.2): `--lang`, sonst `CFM_LANG`, sonst die Datei `lang` des Overlays, sonst die
 Sprache des Release-Archivs, sonst die Locale (`de_*` → deutsch, sonst englisch). Seit 0.9.1 sind alle Werkzeuge
-übersetzt außer `i18n.py` selbst. Einzeldatei-Werkzeuge für andere Hosts (NetBox-Skript, PVE, Home Assistant,
+übersetzt; bei `i18n.py` und den Build-Skripten unter `editor/` und `wizard/` ist `--lang` die Zielsprache, sie
+antworten in `CFM_LANG` bzw. der Locale. Einzeldatei-Werkzeuge für andere Hosts (NetBox-Skript, PVE, Home Assistant,
 Zertifikate, `cfm-git-sync`, `cfm-lease.sh`) tragen ihre Texte in einem erzeugten Block mit (`i18n.py embed`, siehe
 unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst die Locale.
 

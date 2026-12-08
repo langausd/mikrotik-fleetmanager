@@ -1322,6 +1322,12 @@ TDS032	-	only warn, exit code always 0
 TDS033	-	confirm only this version (notices of the others stay)
 TDS034	-	ok needs section numbers or --all
 TDS035	-	output language (de, en; otherwise CFM_LANG or locale)
+TEB000	-	tool editor/build.py
+TEB001	-	{t} [{l}]: bookmarklet with {n} characters too long (limit {g}, Firefox 65 536)
+TEB002	-	{t} [{l}]: web/{f} with {n} bytes too large (limit {g})
+TEB003	-	does not match the source in tools/editor/ (rebuild: tools/editor/build.py): {f}
+TEB004	-	built files match the source
+TEB005	-	install.html and cfm/work/web/ written ({s})
 TFM000	-	tool feature-module.py
 TFM001	-	empty
 TFM002	-	missing
@@ -1361,6 +1367,48 @@ THA019	-	fleet state of cfm (script cfm-fleet) via the RouterOS API
 THA020	-	MGMT addresses of the managers (address[:port]), comma-separated, primary first
 THA022	-	no managers: as argument or "managers" in {c}
 THA023	-	{h}: no script cfm-fleet
+TIN000	-	tool i18n.py
+TIN001	-	cfm i18n – build language variants from message IDs (DG1.7.2)\n\nUsage:\n    i18n.py build --lang en DIR      replace the markers in all .rsc/.js/.html under DIR (in place, e.g. staging)\n    i18n.py expand --lang de FILE    one file, replaced, to stdout\n    i18n.py text --lang de ID k=v    plain text of an ID (tests, scripts); with --re/--ere as a grep pattern\n    i18n.py check                    check the tables and all markers in the repo (exit 1 on errors)\n    i18n.py embed [FILE ...]         renew the text block in tools that run as a single file (without FILE: all)\n    i18n.py catalog [--check]        write (check) the message catalog docs/<language>/messages.md per language\n    i18n.py langs                    available languages\n\nTexts: cfm/i18n/<language>.tsv, feature modules lib/<role>.<feature>.<language>.tsv. Output language: CFM_LANG, otherwise the locale.\nMore: tools/README.md, section i18n.py.
+TIN002	-	{f}:{n}: ID {id} starting with X belongs in the table of a feature module
+TIN003	-	{f}:{n}: ID {id} in a module table must start with X
+TIN004	-	{f}:{n}: ID {id} already in {g}
+TIN005	-	{f}:{n}: expected ID<TAB>flags<TAB>text
+TIN006	-	{f}:{n}: invalid ID {id} (three capital letters, three digits)
+TIN007	-	{f}:{n}: duplicate ID {id}
+TIN008	-	{f}:{n}: flags {v} (L or -)
+TIN009	-	single brace {k} in the text (write it as {{{{ or }}}}): {t}
+TIN010	-	expression not closed: {s}
+TIN011	-	marker without a valid ID at character {a}: {s}
+TIN012	-	marker {id}: expected name=expression or %}}: {s}
+TIN013	-	log text with characters that have no ASCII transliteration {c}: {s} (add them to ASCII_MAP in tools/i18n.py)
+TIN014	-	ID {id} missing in the table
+TIN015	-	{id}: placeholders do not match (missing in the marker: {a}, not used in the text: {b})
+TIN016	-	no block {a} … {b}
+TIN017	-	ID {id} missing in {f}
+TIN018	-	{w} {id}: missing in de.tsv
+TIN019	-	{w} {id}: placeholders differ from de ({a} / {b})
+TIN020	-	{w} {id}: flag differs from de
+TIN021	-	{w} {id}: machine values after the ID differ from de
+TIN022	-	{f}: {id} missing (translation)
+TIN023	-	lib/{m}.*.tsv: module lib/{m}.rsc missing
+TIN024	-	lib/{m}.{l}.tsv missing (translation)
+TIN025	-	{w} {id}: belongs to the module lib/{o}, not usable here
+TIN026	-	{f}: text block outdated (tools/i18n.py embed {f})
+TIN027	-	area {a}: name missing ({a}000)
+TIN028	-	{id}: not used in any source
+TIN029	-	usage: i18n.py {c} --lang <language> <path>
+TIN030	-	unknown language {l} (available: {v})
+TIN031	-	i18n: {n} files generated for '{l}'
+TIN032	-	usage: i18n.py text --lang <language> [--re|--ere] <ID> [name=value ...]
+TIN033	-	catalog outdated (regenerate: tools/i18n.py catalog): {f}
+TIN034	-	catalog up to date
+TIN035	-	written: {f}
+TIN036	-	nothing changed
+TIN037	-	renewed: {f}
+TIN038	-	warning: {w}
+TIN039	-	error: {e}
+TIN040	-	i18n: {e} errors, {w} warnings
+TIN041	-	unknown command {c}
 TLC000	-	tool cfm-lease.sh
 TLC001	-	invalid characters in the arguments
 TLC002	-	CFM_LEASE_PW missing (password of the user)
@@ -1861,6 +1909,8 @@ TWB035	-	Probe Request directed
 TWB036	-	Probe Request wildcard
 TWB037	-	output language (de, en; otherwise CFM_LANG or locale)
 TWB038	-	wlan-btm.py – transition proposals (802.11v BSS Transition) and client capabilities from a Wi-Fi capture.
+TWD000	-	tool wizard/build.py
+TWD001	-	tools/wizard/site-wizard.html does not match the source: run tools/wizard/build.py
 TWG000	-	tool wg-client-setup.sh
 TWG001	-	usage: wg-client-setup.sh genkey|connect [options]
 TWG002	-	wg-client-setup.sh: neither 'wg' (package wireguard-tools) nor 'openssl' found

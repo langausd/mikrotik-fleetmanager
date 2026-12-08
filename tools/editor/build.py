@@ -83,8 +83,11 @@ def main():
     def T(mid, **kw):
         return i18n.text(mid, lang, **kw)
 
+    # Ausgaben des Skripts: Sprache des Aufrufers (CFM_LANG, Locale) - --lang ist die Sprache der Seite
+    TT = i18n.translator(i18n.tool_lang())
+
     abw = []
-    teile, nur_lader, staende = [], [], []
+    teile, nur_lader, staende, staende_aus = [], [], [], []
     WEB.mkdir(exist_ok=True)
     for datei, titel, tid, voll in TEILE:
         text = T(tid)
@@ -102,20 +105,22 @@ def main():
         for lg in i18n.langs():
             n = len(bookmarklet(i18n.expand_lang(src, lg, "js")))
             if voll and n > GRENZE:
-                raise SystemExit(f"{titel} [{lg}]: Lesezeichen mit {n} Zeichen zu lang (Grenze {GRENZE}, Firefox 65 536)")
+                raise SystemExit(TT("TEB001", t=titel, l=lg, n=n, g=GRENZE))
         url = bookmarklet(i18n.expand_lang(src, lang, "js"))
         # Fassung fürs Gerät (DT3.2): RouterOS liest per /file get nur ca. 60 KB ($cfmParseWork)
         geraet = f"// {datei} {stand} - erzeugt von tools/editor/build.py, nicht von Hand ändern\n" + schrumpfen(src) + "\n"
         for lg in i18n.langs():
             n = len(i18n.expand_lang(geraet, lg, "js").encode())
             if n > GRENZE:
-                raise SystemExit(f"{titel} [{lg}]: web/{datei} mit {n} Bytes zu groß (Grenze {GRENZE})")
+                raise SystemExit(TT("TEB002", t=titel, l=lg, f=datei, n=n, g=GRENZE))
         schreiben(WEB / datei, geraet, pruefen, abw)
         if not voll:
             staende.append(T("INS006", titel=titel, stand=stand))
+            staende_aus.append(TT("INS006", titel=titel, stand=stand))
             nur_lader.append(f"<h3>{titel}</h3>{text}")
             continue
         staende.append(T("INS007", titel=titel, stand=stand, n=len(url)))
+        staende_aus.append(TT("INS007", titel=titel, stand=stand, n=len(url)))
         teile.append(f"""<h3>{titel}</h3>{text}
 <p><a class="bm2" href="{html.escape(url, quote=True)}">{titel}</a></p>""")
     lader = bookmarklet(i18n.expand_lang((HIER / "cfm-loader.js").read_text(encoding="utf-8"), lang, "js"))
@@ -131,11 +136,11 @@ code{{background:#eef1ef;padding:1px 4px;border-radius:3px}}</style>
     schreiben(seite_pfad, seite, pruefen, abw)
     if pruefen:
         if abw:
-            print("passt nicht zur Quelle in tools/editor/ (neu bauen: tools/editor/build.py): " + ", ".join(abw))
+            print(TT("TEB003", f=", ".join(abw)))
             sys.exit(1)
-        print("gebaute Dateien passen zur Quelle")
+        print(TT("TEB004"))
         return
-    print("install.html und cfm/work/web/ geschrieben (" + "; ".join(staende) + ")")
+    print(TT("TEB005", s="; ".join(staende_aus)))
 
 
 if __name__ == "__main__":

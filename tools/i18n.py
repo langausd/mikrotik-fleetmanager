@@ -60,7 +60,7 @@ def load_table(lang, table_dir=TABLE_DIR, lib_dir=LIB_DIR):
     tab = load_table_file(os.path.join(table_dir, lang + ".tsv"))
     for mid in tab:
         if mid.startswith("X"):
-            raise I18nError(f"{tab[mid]['file']}:{tab[mid]['line']}: ID {mid} mit X gehört in die Tabelle eines Feature-Moduls")
+            raise I18nError(_t("TIN002", f=tab[mid]['file'], n=tab[mid]['line'], id=mid))
     if lib_dir:
         merge_modules(tab, module_tables(lib_dir, lang))
     return tab
@@ -78,9 +78,9 @@ def merge_modules(tab, paths):
     for path in paths:
         for mid, ent in load_table_file(path).items():
             if not mid.startswith("X"):
-                raise I18nError(f"{path}:{ent['line']}: ID {mid} in einer Modul-Tabelle muss mit X beginnen")
+                raise I18nError(_t("TIN003", f=path, n=ent['line'], id=mid))
             if mid in tab:
-                raise I18nError(f"{path}:{ent['line']}: ID {mid} schon in {tab[mid]['file']}")
+                raise I18nError(_t("TIN004", f=path, n=ent['line'], id=mid, g=tab[mid]['file']))
             tab[mid] = ent
     return tab
 
@@ -94,14 +94,14 @@ def load_table_file(path):
                 continue
             parts = line.split("\t", 2)
             if len(parts) != 3:
-                raise I18nError(f"{path}:{n}: erwartet ID<TAB>Flags<TAB>Text")
+                raise I18nError(_t("TIN005", f=path, n=n))
             mid, flags, text = parts
             if not ID_RE.match(mid):
-                raise I18nError(f"{path}:{n}: ungültige ID {mid!r} (drei Großbuchstaben, drei Ziffern)")
+                raise I18nError(_t("TIN006", f=path, n=n, id=repr(mid)))
             if mid in tab:
-                raise I18nError(f"{path}:{n}: ID {mid} doppelt")
+                raise I18nError(_t("TIN007", f=path, n=n, id=mid))
             if flags not in ("L", "-"):
-                raise I18nError(f"{path}:{n}: Flags {flags!r} (L oder -)")
+                raise I18nError(_t("TIN008", f=path, n=n, v=repr(flags)))
             tab[mid] = {"log": flags == "L", "text": text, "line": n, "file": path}
     return tab
 
@@ -140,7 +140,7 @@ def parse_text(text):
             lit = []
             segs.append(("ph", m.group(1)))
         else:
-            raise I18nError(f"einzelne Klammer {tok!r} im Text (als {{{{ bzw. }}}} schreiben): {text!r}")
+            raise I18nError(_t("TIN009", k=repr(tok), t=repr(text)))
         pos = m.end()
     lit.append(text[pos:])
     segs.append(("lit", unescape("".join(lit))))
@@ -180,7 +180,7 @@ def _scan_expr(s, i):
             break
         j += 1
     if depth != 0 or q:
-        raise I18nError(f"Ausdruck nicht abgeschlossen: {s[i:i + 60]!r}")
+        raise I18nError(_t("TIN010", s=repr(s[i:i + 60])))
     return j
 
 
@@ -194,7 +194,7 @@ def find_markers(src):
         j = a + 2
         m = re.match(r"[A-Z]{3}[0-9]{3}", src[j:])
         if not m:
-            raise I18nError(f"Marker ohne gültige ID bei Zeichen {a}: {src[a:a + 30]!r}")
+            raise I18nError(_t("TIN011", a=a, s=repr(src[a:a + 30])))
         mid = m.group(0)
         j += len(mid)
         args = []
@@ -206,7 +206,7 @@ def find_markers(src):
                 break
             am = re.match(r"([a-zA-Z_][a-zA-Z0-9_]*)=", src[j:])
             if not am:
-                raise I18nError(f"Marker {mid}: erwartet name=Ausdruck oder %}}: {src[j:j + 40]!r}")
+                raise I18nError(_t("TIN012", id=mid, s=repr(src[j:j + 40])))
             j += len(am.group(0))
             e = _scan_expr(src, j)
             args.append((am.group(1), src[j:e]))
@@ -239,7 +239,7 @@ def to_ascii(s):
     out = "".join(ASCII_MAP.get(c, c) for c in s)
     bad = sorted({c for c in out if ord(c) > 127})
     if bad:
-        raise I18nError(f"Log-Text mit Zeichen ohne ASCII-Umschrift {bad}: {s!r} (ASCII_MAP in tools/i18n.py ergänzen)")
+        raise I18nError(_t("TIN013", c=bad, s=repr(s)))
     return out
 
 
@@ -251,7 +251,7 @@ def log_context(src, pos):
 
 def render(mid, args, tab, kind, ascii_out=False):
     if mid not in tab:
-        raise I18nError(f"ID {mid} fehlt in der Tabelle")
+        raise I18nError(_t("TIN014", id=mid))
     ent = tab[mid]
     text = ent["text"]
     if ent["log"]:
@@ -265,7 +265,7 @@ def render(mid, args, tab, kind, ascii_out=False):
     missing = [n for n in names if n not in amap]
     extra = [n for n in amap if n not in names]
     if missing or extra:
-        raise I18nError(f"{mid}: Platzhalter passen nicht (fehlen im Marker: {missing}, im Text nicht genutzt: {extra})")
+        raise I18nError(_t("TIN015", id=mid, a=missing, b=extra))
     esc, op = (esc_rsc, " . ") if kind == "rsc" else (esc_js, " + ")
     parts = []
     for t, v in segs:
@@ -316,6 +316,29 @@ def text(mid, lang, table_dir=TABLE_DIR, **kw):
     for k, v in parse_text(t):
         out.append(v if k == "lit" else str(kw[v]))
     return "".join(out)
+
+
+_T_BUSY = False
+
+
+def _t(mid, **kw):
+    """Own texts of i18n.py (TIN...) in the output language (CFM_LANG, release-lang, locale - --lang of build/expand/text
+    is the target language, not this one). The tables are what this tool checks: if they cannot be read, the ID with
+    its values is shown instead, after trying the other languages (the guard stops the recursion while a broken table
+    is being loaded)."""
+    global _T_BUSY
+    if not _T_BUSY:
+        _T_BUSY = True
+        try:
+            first = tool_lang()
+            for lg in [first] + [x for x in langs() if x != first]:
+                try:
+                    return text(mid, lg, **kw)
+                except Exception:  # noqa: BLE001 - table missing or broken: next language
+                    pass
+        finally:
+            _T_BUSY = False
+    return mid + "".join(f" {k}={v}" for k, v in kw.items())
 
 
 def tool_lang(cli=None, site=None, table_dir=TABLE_DIR):
@@ -567,7 +590,7 @@ def embed(src, table_dir=TABLE_DIR, kind="py"):
     kind "sh": Shell-Funktionen T/_cfm_text statt Python."""
     head, tail = _strip_embed(src)
     if head is None:
-        raise I18nError(f"kein Block {EMBED_START!r} … {EMBED_END!r}")
+        raise I18nError(_t("TIN016", a=repr(EMBED_START), b=repr(EMBED_END)))
     if kind == "sh":
         ids = sorted(set(re.findall(r"\bT\s+([A-Z]{3}[0-9]{3})\b", head + tail)))
         out = [EMBED_START, f"_CFM_LANGS={_sh_quote(' '.join(langs(table_dir)))}", "_cfm_text() {", '  case "$1" in']
@@ -575,7 +598,7 @@ def embed(src, table_dir=TABLE_DIR, kind="py"):
             tab = table(lg, table_dir)
             miss = [m for m in ids if m not in tab]
             if miss:
-                raise I18nError(f"ID {' '.join(miss)} fehlt in {lg}.tsv")
+                raise I18nError(_t("TIN017", id=" ".join(miss), f=f"{lg}.tsv"))
             for m in ids:
                 # Vorlage mit {name}; {{ }} bleiben bis T() (Platzhalter zuerst ersetzen)
                 t = tab[m]["text"]
@@ -590,7 +613,7 @@ def embed(src, table_dir=TABLE_DIR, kind="py"):
         tab = table(lg, table_dir)
         miss = [m for m in ids if m not in tab]
         if miss:
-            raise I18nError(f"ID {' '.join(miss)} fehlt in {lg}.tsv")
+            raise I18nError(_t("TIN017", id=" ".join(miss), f=f"{lg}.tsv"))
         out.append(f"    {lg!r}: {{")
         out.extend(f"        {m!r}: {_fmt_text(m, tab[m])!r}," for m in ids)
         out.append("    },")
@@ -647,19 +670,19 @@ def check(root=ROOT, table_dir=TABLE_DIR):
                 continue
             r = ref.get(mid)
             if r is None:
-                errs.append(f"{os.path.basename(ent['file'])}:{ent['line']} {mid}: fehlt in de.tsv")
+                errs.append(_t("TIN018", w=f"{os.path.basename(ent['file'])}:{ent['line']}", id=mid))
                 continue
             if r is ent:
                 continue
             if set(placeholders(r["text"])) != set(ph):
-                errs.append(f"{os.path.basename(ent['file'])}:{ent['line']} {mid}: andere Platzhalter als de ({placeholders(r['text'])} / {ph})")
+                errs.append(_t("TIN019", w=f"{os.path.basename(ent['file'])}:{ent['line']}", id=mid, a=placeholders(r['text']), b=ph))
             if r["log"] != ent["log"]:
-                errs.append(f"{os.path.basename(ent['file'])}:{ent['line']} {mid}: Flag weicht von de ab")
+                errs.append(_t("TIN020", w=f"{os.path.basename(ent['file'])}:{ent['line']}", id=mid))
             if machine_prefix(r["text"]) != machine_prefix(ent["text"]):
-                errs.append(f"{os.path.basename(ent['file'])}:{ent['line']} {mid}: Maschinenwerte nach der ID weichen von de ab")
+                errs.append(_t("TIN021", w=f"{os.path.basename(ent['file'])}:{ent['line']}", id=mid))
         for mid in ref:
             if mid not in tab:
-                errs.append(f"{os.path.basename(ref[mid]['file'])[:-6]}{lg}.tsv: {mid} fehlt (Übersetzung)")
+                errs.append(_t("TIN022", f=f"{os.path.basename(ref[mid]['file'])[:-6]}{lg}.tsv", id=mid))
     lib = os.path.join(root, "cfm", "work", "lib")
     if os.path.isdir(lib):
         mods = {}
@@ -669,9 +692,9 @@ def check(root=ROOT, table_dir=TABLE_DIR):
                 mods.setdefault(m.group(1), set()).add(m.group(2))
         for mod, have in sorted(mods.items()):
             if not os.path.exists(os.path.join(lib, mod + ".rsc")):
-                errs.append(f"lib/{mod}.*.tsv: Modul lib/{mod}.rsc fehlt")
+                errs.append(_t("TIN023", m=mod))
             for lg in set(tabs) - have:
-                errs.append(f"lib/{mod}.{lg}.tsv fehlt (Übersetzung)")
+                errs.append(_t("TIN024", m=mod, l=lg))
     used = {}
     for p in iter_sources(root):
         with open(p, encoding="utf-8") as fh:
@@ -693,7 +716,7 @@ def check(root=ROOT, table_dir=TABLE_DIR):
             if ent and mid.startswith("X"):
                 own = os.path.basename(ent["file"]).rsplit(".", 2)[0] + ".rsc"
                 if os.path.basename(p) != own:
-                    errs.append(f"{rel}:{line} {mid}: gehört zum Modul lib/{own}, hier nicht nutzbar")
+                    errs.append(_t("TIN025", w=f"{rel}:{line}", id=mid, o=own))
             for lg, tab in tabs.items():
                 try:
                     render(mid, args, tab, kind_of(p))
@@ -708,16 +731,16 @@ def check(root=ROOT, table_dir=TABLE_DIR):
             noext = "." not in f and embed_kind(os.path.join(base, f)) == "sh"
             # .js des Konfigurations-Wizards (tools/wizard/, Texte zur Laufzeit aus der eingebetteten Tabelle)
             wiz = f.endswith(".js") and os.path.basename(base) == "wizard"
-            if (f.endswith(".py") and f != "i18n.py") or f.endswith(".sh") or noext or wiz:
+            if f.endswith(".py") or f.endswith(".sh") or noext or wiz:
                 pat = r"[\"']([A-Z]{3}[0-9]{3})[\"']" if f.endswith((".py", ".js")) else r"\b([A-Z]{3}[0-9]{3})\b"
                 with open(os.path.join(base, f), encoding="utf-8", errors="replace") as fh:
                     src = fh.read()
-                head, tail = _strip_embed(src)
+                head, tail = _strip_embed(src) if f != "i18n.py" else (None, None)
                 if head is not None:
                     rel = os.path.relpath(os.path.join(base, f), root)
                     try:
                         if embed(src, table_dir, embed_kind(os.path.join(base, f))) != src:
-                            errs.append(f"{rel}: Textblock veraltet (tools/i18n.py embed {rel})")
+                            errs.append(_t("TIN026", f=rel))
                     except I18nError as ex:
                         errs.append(f"{rel}: {ex}")
                     # Block nicht als Nutzung zählen, Zeilennummern danach bleiben
@@ -726,19 +749,19 @@ def check(root=ROOT, table_dir=TABLE_DIR):
                     used.setdefault(m.group(1), []).append(f)
                     if m.group(1) not in ref and m.group(1)[:3] in areas:
                         rel = os.path.relpath(os.path.join(base, f), root)
-                        errs.append(f"{rel}:{src.count(chr(10), 0, m.start()) + 1}: ID {m.group(1)} fehlt in der Tabelle")
+                        errs.append(f"{rel}:{src.count(chr(10), 0, m.start()) + 1}: " + _t("TIN014", id=m.group(1)))
     for area in sorted({m[:3] for m in ref if not m.startswith("X")}):
         if area + "000" not in ref:
-            warns.append(f"Bereich {area}: Name fehlt ({area}000)")
+            warns.append(_t("TIN027", a=area))
     for mid in ref:
         if mid not in used and not mid.endswith("000"):
-            warns.append(f"{mid}: in keiner Quelle genutzt")
+            warns.append(_t("TIN028", id=mid))
     return errs, warns
 
 
 def main(argv):
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
-        print(__doc__)
+        print(_t("TIN001"))
         return 0 if len(argv) >= 2 else 1
     cmd = argv[1]
     try:
@@ -747,15 +770,15 @@ def main(argv):
             return 0
         if cmd in ("build", "expand"):
             if len(argv) != 5 or argv[2] != "--lang":
-                print(f"Aufruf: i18n.py {cmd} --lang <sprache> <pfad>", file=sys.stderr)
+                print(_t("TIN029", c=cmd), file=sys.stderr)
                 return 1
             lang, path = argv[3], argv[4]
             if lang not in langs():
-                print(f"Sprache {lang!r} unbekannt (vorhanden: {' '.join(langs())})", file=sys.stderr)
+                print(_t("TIN030", l=repr(lang), v=" ".join(langs())), file=sys.stderr)
                 return 1
             if cmd == "build":
                 n = build_dir(path, lang)
-                print(f"i18n: {n} Dateien für '{lang}' erzeugt")
+                print(_t("TIN031", n=n, l=lang))
             else:
                 tab = load_table(lang)
                 d = os.path.dirname(os.path.abspath(path))
@@ -769,7 +792,7 @@ def main(argv):
             rest = argv[4:]
             mode = rest.pop(0) if rest and rest[0] in ("--re", "--ere") else None
             if len(argv) < 5 or argv[2] != "--lang" or not rest:
-                print("Aufruf: i18n.py text --lang <sprache> [--re|--ere] <ID> [name=wert ...]", file=sys.stderr)
+                print(_t("TIN032"), file=sys.stderr)
                 return 1
             kw = dict(a.split("=", 1) for a in rest[1:])
             tab = table(argv[3])
@@ -777,7 +800,7 @@ def main(argv):
             if unknown:
                 # never an empty pattern: grep -q "" would make every lab check pass
                 sys.stdout.write("!!unknown-ID-" + "-".join(unknown) + "!!")
-                print(f"\ni18n.py: ID {' '.join(unknown)} fehlt in der Tabelle ({argv[3]})", file=sys.stderr)
+                print("\ni18n.py: " + _t("TIN014", id=" ".join(unknown)) + f" ({argv[3]})", file=sys.stderr)
                 return 1
             if mode:
                 sys.stdout.write(text_re(rest[0], argv[3], ere=mode == "--ere", **kw))
@@ -788,11 +811,11 @@ def main(argv):
             stale = write_catalogs(check_only="--check" in argv)
             if "--check" in argv:
                 if stale:
-                    print("Katalog veraltet (neu erzeugen: tools/i18n.py catalog): " + ", ".join(stale))
+                    print(_t("TIN033", f=", ".join(stale)))
                     return 1
-                print("Katalog aktuell")
+                print(_t("TIN034"))
             else:
-                print("geschrieben: " + (", ".join(stale) or "nichts geändert"))
+                print(_t("TIN035", f=", ".join(stale) or _t("TIN036")))
             return 0
         if cmd == "embed":
             files = argv[2:] or list(embed_files())
@@ -803,20 +826,20 @@ def main(argv):
                 if new != src:
                     with open(p, "w", encoding="utf-8") as fh:
                         fh.write(new)
-                    print(f"erneuert: {os.path.relpath(p)}")
+                    print(_t("TIN037", f=os.path.relpath(p)))
             return 0
         if cmd == "check":
             errs, warns = check()
             for w in warns:
-                print("Warnung:", w)
+                print(_t("TIN038", w=w))
             for e in errs:
-                print("Fehler:", e)
-            print(f"i18n: {len(errs)} Fehler, {len(warns)} Warnungen")
+                print(_t("TIN039", e=e))
+            print(_t("TIN040", e=len(errs), w=len(warns)))
             return 1 if errs else 0
     except I18nError as ex:
-        print("Fehler:", ex, file=sys.stderr)
+        print(_t("TIN039", e=ex), file=sys.stderr)
         return 1
-    print(f"unbekannter Befehl {cmd!r}", file=sys.stderr)
+    print(_t("TIN041", c=repr(cmd)), file=sys.stderr)
     return 1
 
 

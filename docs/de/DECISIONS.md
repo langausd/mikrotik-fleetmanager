@@ -1917,7 +1917,8 @@ CNAME), Liste für mehrere Werte, lange Form mit `a`/`aaaa`/`cname`/`ttl`/`sub`;
 bekommen die Domain.
 
 **Verworfen:** eigene Datei `dns-records.rsc` · nur Rolle `router` · alle Geräte · ausführliche Form mit `type` je
-Eintrag · Namen immer voll ausgeschrieben
+Eintrag · Namen immer voll ausgeschrieben · NXDOMAIN-Einträge zum Sperren (Nutzer 2026-12-07: Sperren nur über
+`adlists`)
 
 **Begründung:** Anlass: dieselben `/ip/dns/static`-Einträge standen je Router in einer `post.rsc` (erster Standort,
 drei Router), eine Ergänzung im cfm-Editor musste dreimal gleich passieren. Ein Ort für alles DNS, Schreibweise wie
@@ -3949,3 +3950,17 @@ Nutzer (Befragung am Nikolaustag, Branch `dev-0.9.1`): lokale HTML-Seite mit ZIP
 WLAN, zwei Generatoren mit Paritätstest (`new-site.py --from`), Bestand aus `/export terse` oder NetBox-Export (Custom
 Script und CLI aus einem Modul), Onboarding-Plan aus der Topologie mit Zustand je Gerät, Warteschlange am Manager
 später (DT2.10, DT2.11, DO2.3; TODO 113, 114).
+
+### DNS-Einträge, VRRP-Ausflug (2026-12-07)
+
+Nutzer (vor der Nachtschicht 7./8.12.): eigene DNS-Einträge zentral in `dns.rsc` unter `records`, Sperren weiter nur
+über `adlists`, NXDOMAIN in `records` verworfen (DN3.3, TODO 117); ein kurzer Master-Ausflug wird mit einem zweiten
+Lauf von `on-backup` nach 7 s abgefangen (DR1.5.1, TODO 110).
+
+### Release 0.9.0 (2026-12-08)
+
+Nutzer: `v0.9.0` nach dem Kriterium DT1.3 getaggt (Prüfliste am ersten Standort 6.–8.12., zuletzt der tägliche
+Reapply) und auf GitHub als Pre-Release veröffentlicht (DG1.6). `dev-0.9.1` danach in `main` zurückgeführt, 0.9.1
+entsteht auf `main`. Die Labor-Skripte nennen ihre Prüfungen in 0.9.1 noch deutsch (bekannter Fehler, Übersetzung
+danach, TODO 119); `tools/i18n.py` und die Build-Skripte antworten in `CFM_LANG` bzw. der Locale, `--lang` bleibt
+dort die Zielsprache (DG1.7.3).

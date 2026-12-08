@@ -15,7 +15,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 * **Labor:** Mit RouterOS 7.25.2 (seit 2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
   alle vier Tests fehlerfrei – zuletzt am 2026-12-07/08 (Branch `dev-0.9.1`) alle vier mit 7.25.2 und Gesamttest und Onboarding mit 7.24.5
-  (ein seltener Fehlschlag im Probelauf unter 7.25.2, Ursache offen), am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
+  (ein seltener Fehlschlag im Probelauf unter 7.25.2, Ursache gefunden und behoben, Bestätigung 2026-12-08 alle grün), am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
   Onboarding (14/15/18), VRRP (184) und MLAG (72); am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
   Standortkopplung (184, dazu `asymRouting` mit Netzen DR3.2.1 und Standort ohne `pubkey` DR4.3.1), am Vormittag
   desselben Tages der Gesamttest (477, zwei veraltete Erwartungen korrigiert) und VRRP (164); am 2026-11-08 der Gesamttest (469), VRRP (137),
@@ -270,8 +270,18 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   **31/31**, `manual` **34/34**; 7.25.2: `e2e.sh fresh` **652/653**, `e2e-vrrp.sh` **210/210**, `e2e-mlag.sh`
   **78/78**, `e2e-onboard.sh` **33/33**. Das ✘ unter 7.25.2: „ppskOnly im Probelauf“ – der Probelauf auf cm1 bekam
   zweimal hintereinander keine Antwort (`cfm-SHW050`, im Log von cm1 `cfm-APL015` Plan-Manifest nicht abrufbar, das
-  Manifest lag aber da); zweimal in rund sieben Läufen mit 7.25.2 seit 2026-12-07, nie unter 7.24.5. Ursache offen,
-  Diagnose in `e2e.sh` erweitert.
+  Manifest lag aber da); zweimal in rund sieben Läufen mit 7.25.2 seit 2026-12-07, nie unter 7.24.5.
+  **Ursache (Nacht 2026-12-08):** Wiederholschleife nur mit Schritt 1–13 von `e2e.sh` (p1–p5): p1/p3/p4 339/339, p2
+  9 ✘ (Download von `download.mikrotik.com` scheiterte, „Bad message“ – Internet; dazu einmal Schritt 6 „Version nach
+  dem Probelauf geändert“, Meldung zeigt jetzt die Werte), **p5 der Fehler** – mit der erweiterten Diagnose an den
+  laufenden VMs: SFTP per `/tool/fetch` von cm1 zur eigenen Adresse bricht vereinzelt mit `connection timeout` ab
+  (3 von 160 Abrufen in Ruhe, unter Last öfter; die Firewall verwirft nichts), `$cfmFetch` versuchte jeden Manager
+  nur einmal, und cm2 kennt den Geräte-Benutzer von cm1 nicht → `cfm-APL015`. Behoben in `00ec889`: nach einem
+  Timeout ein zweiter Durchgang nach 2 s (fehlende Dateien nicht). Von Hand an cm1: unerreichbarer Manager 2
+  Durchgänge (22 s), dazu ein erreichbarer ok, fehlende Datei ohne zweiten Durchgang, 200 Abrufe zur eigenen Adresse
+  ohne Fehler (ROUTEROS-QUIRKS).
+  **Bestätigung 2026-12-08, Stand `00ec889`:** 7.25.2: `e2e.sh fresh` **653/653**, `e2e-vrrp.sh` **210/210**,
+  `e2e-onboard.sh` **33/33**; 7.24.5: `e2e.sh fresh` **651/651**.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

@@ -11,6 +11,7 @@ Diese Punkte haben die Umsetzung geprägt und gelten für eigene Templates:
 
 | Eigenheit | Konsequenz |
 |---|---|
+| SFTP per `/tool/fetch` zur **eigenen** Adresse bricht vereinzelt mit `connection timeout` ab (CHR 7.25.2, 2026-12-08: 3 von 160 Abrufen in Ruhe, unter Last mehrere in wenigen Minuten; die Firewall verwirft dabei nichts) | Der Agent auf dem Manager holt von sich selbst: `$cfmFetch` versucht es nach einem Timeout ein zweites Mal |
 | In `find where` trifft ein **unquotierter** Wert von `protocol` nichts: `/ip/firewall/filter/find where protocol=tcp` liefert 0 Einträge, `protocol="tcp"` die richtigen (ebenso `udp`, `icmp`, auch in `/ip/firewall/nat`); andere Aufzählungen wie `action=accept` gehen ohne Anführungszeichen (CHR 7.24.5, 2026-12-07; unter 7.25.2 gehen beide) | Werte von `protocol` in `where` immer in Anführungszeichen; das Framework sucht nie nach `protocol`, betroffen war nur die Laborprüfung der Lease-Freigabe (`e2e.sh` 14m) |
 | `/snmp/community` kennt `authentication-protocol=SHA256`, `SHA384` und `SHA512` erst ab 7.25; 7.23.1, 7.24 und 7.24.2 nur `MD5` und `SHA1` (Syntaxfehler bzw. `input does not match any value of authentication-protocol`, CHR 2026-12-07) | Ältere Geräte bekommen keine Community, Warnung `cfm-XSN002` (Admin-Guide 8.12); sonst Apply-Fehler und Rollback |
 | Eine tmpfs-Disk mit `slot=flash` (`/disk add type=tmpfs slot=flash`) erscheint wie das `flash/` kleiner Geräte als Datei `flash` vom Typ `disk` (CHR 7.25.2) | So prüft das Labor den Umzug der Ablage nach `flash/cfm/` (`e2e-onboard.sh` Schritt 6) |

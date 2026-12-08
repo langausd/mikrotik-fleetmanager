@@ -184,7 +184,7 @@ out=$(mgr '$cfmPlan host=sw1')
 echo "$out" | grep -q "bv:99" && ok "Plan zeigt das neue Bridge-VLAN 99" || { bad "Plan ohne bv:99"; echo "$out" | tail -5; }
 echo "$out" | grep -q "# Plan sw1" && ok "Plan-Zusammenfassung vom Gerät" || bad "keine Plan-Zusammenfassung"
 expect 2 '[:len [/interface/bridge/vlan/find where comment="cfm:bv:99"]] = 0' "sw1: Probelauf hat nichts angewendet"
-[ "$(stat sw1 v)" = "$v0" ] && ok "sw1: Version unverändert (v$v0)" || bad "sw1: Version nach dem Probelauf geändert"
+[ "$(stat sw1 v)" = "$v0" ] && ok "sw1: Version unverändert (v$v0)" || bad "sw1: Version nach dem Probelauf geändert (v$(stat sw1 v), vorher v$v0)"
 # zweiter Probelauf direkt danach: plan/ wird geleert und neu geschrieben ("no such item" auf Hardware)
 out=$(mgr '$cfmPlan host=sw1; $cfmPlan host=sw1')
 [ "$(echo "$out" | grep -c '# Plan sw1')" = 2 ] && ! echo "$out" | grep -q "no such item" && ok "zwei Probeläufe direkt hintereinander" || { bad "zwei Probeläufe hintereinander"; echo "$out" | grep -E "no such|Plan sw1" | head -3; }
@@ -196,7 +196,7 @@ out=$(mgr '$cfmPlan host=sw1 from=umzug role=switch,router')
 # den VRRP-Zustand ab und brach ab, gefunden beim Probelauf des Router-Umzugs 2026-10-11)
 echo "$out" | grep -q "$(txr SHW067 b="cfm" src="umzug" rr="switch,router")" && echo "$out" | grep -q "bv:98" && echo "$out" | grep -q "il:Z-" && echo "$out" | grep -q "vrrp:98" && echo "$out" | grep -q "dhcp:98" && ! echo "$out" | grep -qE "$(txe 'APL019|APL067')" && ok "Probelauf aus cfm/umzug/ mit Rolle router (VLAN 98 mit VRRP und DHCP, Zonen-Listen, ohne Fehler)" || { bad "Probelauf from=/role="; echo "$out" | tail -6; }
 expect 1 '[:typeof [:find [/file/get [/file/find name="cfm/work/vlans.rsc"] contents] "UMZUG"]] = "nil"' "work/ bleibt beim Probelauf aus cfm/umzug/ unverändert"
-[ "$(stat sw1 v)" = "$v0" ] && expect 2 '[:len [/interface/list/find where comment~"^cfm:il:Z-"]] = 0' "sw1: Probelauf mit role=router hat nichts angewendet" || bad "sw1: Version nach dem Probelauf geändert"
+[ "$(stat sw1 v)" = "$v0" ] && expect 2 '[:len [/interface/list/find where comment~"^cfm:il:Z-"]] = 0' "sw1: Probelauf mit role=router hat nichts angewendet" || bad "sw1: Version nach dem Probelauf geändert (v$(stat sw1 v), vorher v$v0)"
 out=$(mgr ':onerror e in={ $cfmPlan host=sw1 from=work } do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "ERR from=work" && ok "from=work abgelehnt (nur eigene Verzeichnisse)" || { bad "from=work nicht abgelehnt"; echo "$out" | tail -2; }
 mgr ':foreach f in=[/file/find where name~"^cfm/umzug"] do={ :onerror e in={ /file/remove $f } do={} }' >/dev/null

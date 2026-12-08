@@ -16,7 +16,7 @@ under "Bestanden", what is still missing under "Offen auf Hardware" – and the 
 
 * **Lab:** with RouterOS 7.25.2 (since 2026-11-25, `e2e.sh`), 7.25.1 (before that 7.25, 7.24.2, 7.24.5, 7.25rc1 and
   7.25rc2, the full test also with 7.26beta1) all four tests run without errors – most recently on 2026-12-07/08 (branch `dev-0.9.1`) all four with 7.25.2 and the
-  full test and onboarding with 7.24.5 (one rare failure of the dry run under 7.25.2, cause open), on 2026-12-02 the
+  full test and onboarding with 7.24.5 (one rare failure of the dry run under 7.25.2, cause found and fixed, confirmation 2026-12-08 all green), on 2026-12-02 the
   full test with 7.25.2 (620), on 2026-11-30 with 7.25.1 and 7.25.2 (608), with 7.25.1 also onboarding (14/15/18),
   VRRP (184) and MLAG (72); earlier runs back to 2026-11-08 with the full test, VRRP, LACP/MLAG/isolated VLANs and
   onboarding with factory IP, in CAPs mode and behind an unmanaged switch (details in the German version). Radio

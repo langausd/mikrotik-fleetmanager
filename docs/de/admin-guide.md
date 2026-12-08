@@ -2018,8 +2018,11 @@ verfolgt, die Zonen-Policy gilt dort unverändert.
 * Fällt der VRRP-Master aus, laufen bestehende Verbindungen weiter – es gibt keinen Zustand, der verloren geht.
 * Nur der Upload läuft durch die CPU des VRRP-Masters, Downloads kommen direkt vom Internet-Router.
 * Die Router schicken solchen Hosts ICMP-Redirects („nimm direkt den Internet-Router“), weil Pakete im selben
-  Netz zurückgehen. Folgt ein Host, geht sein Verkehr zu diesem Ziel direkt – das stört nicht, beide Wege
-  funktionieren.
+  Netz zurückgehen (`/ip/settings send-redirects=yes`, Standard von RouterOS). Folgt ein Host – Linux tut das –,
+  geht sein Verkehr zu diesem Ziel direkt, auch zu den Netzen aus DR3.2.1; der Zähler der `raw`-Regel bleibt
+  dann bei 0. Das stört nicht, beide Wege funktionieren, und der Router hat weniger Last; die Regel greift für
+  Hosts, die Redirects ignorieren. cfm lässt den Standard deshalb stehen (TODO 118). Soll aller Verkehr über
+  den Router laufen (Firewall und Zähler sehen alles), `send-redirects=no` in den Hostfiles der Router setzen.
 * Die Firewall der Router prüft diesen Verkehr nicht. Die Policy muss die Zone ohnehin ins Internet lassen
   (`lan` → `wan`); eingehender Verkehr aus dem Internet läuft weiter nur über den Internet-Router.
 * Nicht kombinierbar mit NAT der Zone ins Internet (`*wan`, `wan@…`, NAT auf Freigabelisten): ungetrackter
@@ -2045,7 +2048,7 @@ Netz entsteht eine weitere `notrack`-Regel mit diesem Ziel:
   `pubkey`; den Listeneintrag danach aufräumen (`$cfmCheck` erinnert daran).
 
 **Prüfen.** `/ip/firewall/raw/print stats where comment~"cfm:raw"` – der Zähler steigt mit dem Upload der Hosts
-mit Gateway VIP; `/ip/firewall/filter/print stats where connection-state~"invalid"` steigt bei deren Verkehr
+mit Gateway VIP, die keinen Redirect befolgen (siehe oben); `/ip/firewall/filter/print stats where connection-state~"invalid"` steigt bei deren Verkehr
 nicht mehr. `$cfmShow` nennt den Schalter am VLAN („Internet asymmetrisch“, je Netz „<Netz> asymmetrisch“).
 
 **Rückweg.** Schlüssel entfernen und releasen: Die Regel verschwindet, Hosts mit Gateway VIP kommen nicht mehr
@@ -2446,7 +2449,10 @@ weiter, auch für das Custom Script mit altem Pfad in `/etc/cfm-netbox.json`. Di
    das: dann mit `--vrf`/`--vrf-net` (siehe *Start-Import*). Ein zweiter Lauf zeigt nichts Neues mehr.
 3. Das Schreib-Token sperren oder löschen, außer `--live` soll regelmäßig laufen (dann eigenes Token dafür).
 4. `netbox-compare.py` mit dem lesenden Token: Direkt nach dem Import 0 Abweichungen. Die Hinweise (`!`) lesen:
-   fehlende `links` (fertige Zeile fürs Hostfile), abgeschaltete Ports, Geräte außerhalb von cfm, Geräte ohne Ist.
+   fehlende `links` (fertige Zeile fürs Hostfile), abgeschaltete Ports, Geräte außerhalb von cfm, Geräte ohne Ist,
+   Kabel an einem Patchfeld (Rear-/Front-Port: der Weg dahinter wird nicht verglichen). Nachbarn vergleicht der
+   Abgleich ohne Rücksicht auf Groß-/Kleinschreibung, ein DNS-Name passt auch über sein erstes Label
+   (`host.example.org:LAN` = Gerät `host`, Interface `lan`).
 5. Ab jetzt planst du in NetBox. Ändern geht immer über die Site-Daten: `netbox-adopt.py` zeigt den Vorschlag,
    `--write` trägt ihn ins Overlay, dann `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`. Danach
    wieder abgleichen. Umgekehrt: Was du direkt in cfm änderst, zeigt der Abgleich als Abweichung, bis es in NetBox

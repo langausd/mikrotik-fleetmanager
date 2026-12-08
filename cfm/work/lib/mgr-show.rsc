@@ -453,6 +453,26 @@
     :error {%SHW051%}
   }
   :local pc [/file/get [find where name=$lf] contents]
+  # Warnungen des Routers, die $cfmCheck oben schon gemeldet hat, nicht noch einmal (TODO 111): Router-ID = Prüf-ID
+  :local dup {"XST003"="CHK010";"RTR003"="CHK034";"RTR004"="CHK044";"RTR005"="CHK040";"WIF034"="CHK154"}
+  :local seen ({})
+  :foreach w in=($ck->"warn") do={ :if ([:tostr $w] ~ "^cfm-CHK[0-9][0-9][0-9]") do={ :set ($seen->[:pick $w 4 10]) true } }
+  :local wp {%APL900%}
+  :if ([:len $seen] > 0 and [:typeof [:find $pc $wp]] = "num") do={
+    :local t $pc
+    :set pc ""
+    :while ([:len $t] > 0) do={
+      :local p [:find $t "\n"]
+      :local l $t
+      :if ([:typeof $p] = "nil") do={ :set t "" } else={ :set l [:pick $t 0 $p]; :set t [:pick $t ($p + 1) [:len $t]] }
+      :local keep true
+      :if ([:pick $l 0 [:len $wp]] = $wp) do={
+        :local cid ($dup->[:pick $l ([:len $wp] + 4) ([:len $wp] + 10)])
+        :if ([:typeof $cid] = "str" and ($seen->$cid) = true) do={ :set keep false }
+      }
+      :if ($keep) do={ :set pc ($pc . $l . "\n") }
+    }
+  }
   :global cfmPutLines; $cfmPutLines $pc
   :if ($show = "yes" and [:typeof [:find $pc {%APL072%}]] = "nil") do={ :put ({%SHW052 host=$host%}) }
   :return ""

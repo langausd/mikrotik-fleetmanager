@@ -198,10 +198,11 @@ class Dateien(unittest.TestCase):
 class LogAscii(unittest.TestCase):
     def test_fund(self):
         self.assertEqual(lines(':log info "cfm: läuft"\n', "cfm/work/lib/a.rsc"), [(1, "log-ascii")])
-        self.assertEqual(rules('$cfmLog ("geändert: " . $k)\n', "cfm/work/lib/a.rsc"), ["log-ascii"])
+        # $cfmLog/$cfmWarn setzen zur Laufzeit um (TODO 111)
+        self.assertEqual(rules('$cfmLog ("geändert: " . $k)\n', "cfm/work/lib/a.rsc"), [])
         self.assertEqual(rules(':log warning ("cfm: a – b")\n', "cfm/work/roles/r.rsc"), ["log-ascii"])
         # außerhalb von cfm/work/ (Overlay, Bootstrap) nur Hinweis
-        f = rc.check_file("site/hosts/sw1.post.rsc", '$cfmWarn "Prüfung"\n'.encode())
+        f = rc.check_file("site/hosts/sw1.post.rsc", ':log warning "Prüfung"\n'.encode())
         self.assertEqual([(x.rule, x.level) for x in f], [("log-ascii", rc.HINWEIS)])
 
     def test_kein_fund(self):

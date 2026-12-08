@@ -1,10 +1,10 @@
 # TODO – geplante Verbesserungen
 
-## Übersicht offener Punkte (Stand 2026-12-01)
+## Übersicht offener Punkte (Stand 2026-12-08)
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 118). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 119). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,10 +30,12 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-08 (Nutzer, nach 0.9.1): 119 – Labor-Skripte zweisprachig** (bekannter Fehler 0.9.1).
 * **Neu 2026-12-07 (Hardware, Prüfliste 0.9.0 abends): 118 – zwei Befunde zur Entscheidung:** doppelte Geräte in
   Home Assistant mit Namen `cfm:dns:<host>` und Antworten an den anderen Standort per ICMP-Redirect am Router vorbei.
+  *Redirect 2026-12-08 entschieden (so lassen, DR3.2/8.13); HA: wohl ein Gerät mit zwei MACs, Prüfung beim Nutzer.*
 * **Neu 2026-12-07 (Nutzer, für 0.9.1): 117 – eigene DNS-Einträge (A, AAAA, CNAME) zentral in `dns.rsc`**, *umgesetzt
-  2026-12-07 (DN3.3), Labor und Hardware offen*.
+  2026-12-07 (DN3.3), Labor bestanden (Bestätigungslauf 8.12.), Hardware am Wochenende 12./13.12.*
 * **Neu 2026-12-06 (Nutzer, für 0.9.1): 116 – cfm-Editor zeigt nach abgelaufener Anmeldung leere Dateien ohne
   Hinweis** (am ersten Standort als 110 notiert, Nummer schon vergeben; bekannter Fehler 0.9.0), *umgesetzt
   2026-12-07 (Branch `dev-0.9.1`, Browser-Test `cfm-editor-browser-test.py`), Hardware offen*.
@@ -45,16 +47,18 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   Onboarding-Warteschlange am Manager** (später). Nächster Schritt für 113: ein echter Standort mit dem Wizard.
 * **Neu 2026-12-06 (Nutzer): 112 – NetBox-Import legt Kabel zu Geräten außerhalb von cfm an**, wenn der
   LLDP/MNDP-Nachbar eindeutig zu einem Gerät und Interface in NetBox passt; Abgleich erkennt den Alternativ-Modus
-  eines umschaltbaren Ports.
+  eines umschaltbaren Ports. *Einfache Teile im Abgleich umgesetzt 2026-12-08 (0.9.1), Import für 0.9.2.*
 * **Neu 2026-12-06 (Hardware, Prüfliste 0.9.0 am ersten Standort): 111 – Kleinigkeiten in den Ausgaben**
   (`$cfmStatus`, `$cfmPlan`, `$cfmChannels`, Log von `cfm-drop6`); Nutzer: im Anschluss an 0.9.0 in 0.9.1 beheben.
+  *Umgesetzt 2026-12-08 (DR2.5.2), Hardware offen.*
 * **Neu 2026-12-06 (Labor, Nachtschicht 0.9.1): 110 – nach einem kurzen Master-Ausflug (DR1.5) bleiben DHCP und
   WireGuard auf dem Backup an** (einmal in vier VRRP-Läufen, Router-Code wie 0.9.0). *Umgesetzt 2026-12-08 (DR1.5.1):* `on-backup` nach 7 s noch einmal.
 * *Umgesetzt 2026-12-06 (Nachtschicht, Branch `dev-0.9.1`):* 109 (DP1.5), Hardware offen.
 * **Neu 2026-12-05 (Hardware): 109 – Switch-Chip übernimmt einen Profilwechsel erst nach Aus/Ein des Bridge-Ports**
   (hAP be³ Media, 7.25.2).
 * **Neu 2026-12-03 (Nutzer): 108 – Doku und Framework zweisprachig bis `1.0.0` (DG1.7).**
-* **Neu 2026-12-01 (Nutzer): 106 – erstes Release des Frameworks, geplant fürs Wochenende 5./6.12.**
+* **Neu 2026-12-01 (Nutzer): 106 – erstes Release des Frameworks, geplant fürs Wochenende 5./6.12.** *Erledigt
+  2026-12-08: 0.9.0 als GitHub-Pre-Release.*
 * **Neu 2026-12-01 (Hardware, erster Standort, 7.25.2):** 104 (`$cfmWifiScan` wartet die CAC nicht ab; *umgesetzt
   1./2.12., DW3.9.3*) und 105
   (Tabellenköpfe: fett, Einheiten; *erledigt 1./2.12., DU1.6*); 95 auf Hardware bestanden, 96 für 5 GHz bestanden (6 GHz offen); MLO-Schutz ohne
@@ -689,19 +693,26 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
 111. **Kleinigkeiten aus der Prüfliste 0.9.0** (Hardware 2026-12-06, erster Standort, Framework 0.9.0-dev, 7.25.2; alle
     schon vor 0.9.0 vorhanden oder ohne Folgen für den Betrieb, deshalb nach 0.9.0 in 0.9.1):
     * **`$cfmStatus`:** Bei eingetragenen, nicht aufgenommenen Geräten steht in der Spalte „Ist“ ein einzelnes `v`
-      (Präfix ohne Versionsnummer). Vorschlag: `-` wie in „Zuletzt“.
+      (Präfix ohne Versionsnummer). Vorschlag: `-` wie in „Zuletzt“. *Umgesetzt 2026-12-08.*
     * **`$cfmPlan`:** Die Prüfungen am Manager schreiben „Warnung: cfm-CHK…“, die Warnungen aus dem Probelauf am Router
       „WARNUNG cfm-X…“ – einheitlich ein Präfix. Dieselbe Sache steht zweimal (CHK010 am Manager, XST003 am Router:
       Standort ohne `pubkey`); XST003 erscheint dabei in der Konsole in ASCII („Schluessel“), weil der Text mit
       Flag `L` beim Bauen umgeschrieben wird (DG1.7.2) – im Probelauf ist es aber Konsolenausgabe. Vorschlag: im
       Probelauf die Warnungen des Routers weglassen, die der Manager schon gemeldet hat, oder die Konsolenfassung
-      mit Umlauten ausgeben.
+      mit Umlauten ausgeben. *Umgesetzt 2026-12-08 (Nutzer: beides):* ein Präfix „Warnung: “ (APL900 wie CHK062);
+      `$cfmPlan` lässt Router-Warnungen weg, deren Prüf-ID `$cfmCheck` schon gemeldet hat (XST003/CHK010,
+      RTR003/CHK034, RTR004/CHK044, RTR005/CHK040, WIF034/CHK154); `$cfmLog`/`$cfmWarn` bekommen beim Bauen keine
+      Umschrift mehr, sie setzen zur Laufzeit selbst um (`$cfmAsc`), der Probelauf zeigt Umlaute (DG1.7.2,
+      `rsc-check` log-ascii nur noch für `:log`). Labor: `e2e-vrrp.sh` (Probelauf r1 mit Standort ohne `pubkey`).
     * **`$cfmChannels`:** Ein abgeschaltetes WLAN-Interface ohne cfm-Kommentar (Rest eines MLO-Tests, `mld1`)
       erscheint als Zeile ohne Band und Kanal. Vorschlag: Interfaces ohne Kanal bzw. abgeschaltete weglassen oder als
-      „aus“ kennzeichnen.
+      „aus“ kennzeichnen. *Umgesetzt 2026-12-08:* Radio ohne Kanal steht mit „aus“ in der Spalte Kanal, ohne Leistung
+      und ohne Prüfung auf gleiche Kanäle; Hardware offen.
     * **`cfm-drop6`:** Ein Gerät im Client-VLAN sendet alle 10 min UDP von seiner Link-Local-Adresse an `ff02::1`
       (Port 53805); jeder Router loggt das. Zur Entscheidung: Multicast an `ff02::/16` vor der Log-Regel still
-      verwerfen (wie MNDP, UDP 5678), oder loggen lassen, weil selten und damit auffällig.
+      verwerfen (wie MNDP, UDP 5678), oder loggen lassen, weil selten und damit auffällig. *Umgesetzt 2026-12-08
+      (Nutzer: still verwerfen, DR2.5.2):* `fw6` verwirft `ff02::/16` nach MNDP und vor dem Log; Labor `e2e.sh`
+      Schritt 2, Hardware offen.
 112. **NetBox: Kabel zu Geräten außerhalb von cfm, umschaltbare Ports** (Nutzer 2026-12-06, Prüfliste 0.9.0 am ersten
     Standort; DT2.3, DT2.7):
     * **Kabel:** `netbox-import.py` legt Kabel nur zwischen zwei Geräten im cfm-Inventar an. Sieht ein Router per
@@ -717,6 +728,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       (b) Der Vergleich Nachbar ↔ Kabel ist wörtlich: LLDP meldet `host.example.org:lan`, in NetBox heißt das Gerät
       `host` und das Interface `LAN` – das wäre eine Abweichung. Vorschlag: Gerät über den vollen Namen oder das erste
       Label des DNS-Namens, Interface ohne Groß-/Kleinschreibung; dieselbe Regel für den Import oben.
+      *Umgesetzt 2026-12-08 im Abgleich (Nutzer: einfache Teile in 0.9.1, DT2.7 Nachtrag):* (a) Hinweis `cfm-TNC099`
+      „endet das Kabel an rearport …“ (REST und NetBox-Job), (b) Vergleich wie vorgeschlagen (`same_neighbor`). Für
+      0.9.2: Kabel anlegen im Import (oben) mit derselben Regel, Zuordnung über die MAC.
     * **Umschaltbarer Port (`portSwitch`, DP1.4):** Steht der Port im Alternativ-Modus (z.B. `access:175` statt
       `hybrid:177`), meldet der Abgleich „Soll …, Gerät untagged 175 – Release noch nicht angewendet?“. Das führt in die
       Irre. Vorschlag: Entspricht das Ist dem `alt`-Profil des `portSwitch`, ein eigener Hinweis „Umschaltung: alt
@@ -764,14 +778,20 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       vermutlich daher, dass beide eingerichtet sind (beim Nutzer nachfragen). Vorschläge: (a) nur eine der beiden
       Integrationen nutzen, in `home-assistant.md` beschreiben (Empf.); (b) cfm schreibt den Namen vor den
       Kommentar (`<host>#cfm:dns:<host>`) – bricht die Erkennung eigener Objekte am Präfix `cfm:`, eher nicht;
-      (c) in HA die Entitäten umbenennen.
+      (c) in HA die Entitäten umbenennen. *Nutzer 2026-12-08: nur „Mikrotik Router“ eingerichtet* – die Vermutung
+      oben stimmt nicht (ein Hub, 223 Geräte). Code der Integration (`entity.py`, `device_tracker_types.py`): ein
+      HA-Gerät je MAC (`connections` = MAC, Unique-ID `<hub>-host-<mac>`), Name aus den Host-Daten dieser MAC. Ein
+      Paar ist damit wohl ein Gerät mit zwei MACs (LAN/WLAN, private WLAN-MAC): die MAC mit fester Lease und
+      cfm-DNS-Eintrag heißt `cfm:dns:<host>`, die andere trägt den DHCP-Namen. Zu prüfen: MACs eines Paars
+      vergleichen (Gerät → Verbindungen). Offen bleibt in jedem Fall der Name `cfm:dns:<host>` (Vorschlag b).
     * **asymRouting (DR3.2): Antworten an den anderen Standort laufen nicht über den Router** (C7: TTL 63 bei Gateway
       .1 und .2, Zähler `cfm:raw:01` 0). Ursache: Die Standardroute der Router zeigt auf den Internet-Router im
       selben VLAN, RouterOS schickt dann ICMP-Redirects (`/ip/settings send-redirects=yes`, Standard), Linux-Hosts
       senden danach direkt an den Internet-Router. Erreichbar bleibt alles; die `raw`-Regel greift nur für Hosts,
       die Redirects ignorieren. Vorschläge: (a) so lassen und in DR3.2/Admin-Guide 8.13 beschreiben (Empf.: weniger
       Last, funktioniert); (b) die Rolle `router` setzt `send-redirects=no`, damit der Rückweg einheitlich über den
-      Router läuft (Firewall und Zähler sehen alles, mehr Last auf dem Router).
+      Router läuft (Firewall und Zähler sehen alles, mehr Last auf dem Router). *Entschieden 2026-12-08 (Nutzer):
+      (a), beschrieben in DR3.2 (Nachtrag) und Admin-Guide 8.13.*
 119. **Labor-Skripte zweisprachig** (Nutzer 2026-12-08, nach 0.9.1, bekannter Fehler in 0.9.1): Die Namen der
     Prüfungen in `tools/chr-lab/e2e*.sh` sind deutsch, auch mit `CFM_LANG=en` (rund 1.000: `e2e.sh` ~300 `ok`/`bad`
     und ~400 `expect`, dazu vrrp, mlag, onboard, wizard); die geprüften Meldungen folgen schon der Sprache. Soll: Texte

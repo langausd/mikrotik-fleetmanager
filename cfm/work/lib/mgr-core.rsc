@@ -765,7 +765,9 @@
       :set ($bw->[:len $bw]) ($name . ": " . [:tostr ($s->"bpdu")])
     }
     :if (![$cfmEnrolled $d]) do={ :set res {%MGR029%} }
-    :put ([$cfmPad $name $nw] . [$cfmPad ($d->"ring") 5] . [$cfmPad ("v" . ($rg->("r" . ($d->"ring")))) 7] . [$cfmPad ("v" . [:tostr ($s->"v")]) 7] . [$cfmPad [:pick $res 0 25] 26] . [$cfmPad $sv 4] . [$cfmPad $ros 16] . $age)
+    # Ist ohne Stand (eingetragen, nicht aufgenommen): "-" wie in der Spalte Zuletzt, kein einzelnes "v" (TODO 111)
+    :local ist "-"; :if ([:len [:tostr ($s->"v")]] > 0) do={ :set ist ("v" . [:tostr ($s->"v")]) }
+    :put ([$cfmPad $name $nw] . [$cfmPad ($d->"ring") 5] . [$cfmPad ("v" . ($rg->("r" . ($d->"ring")))) 7] . [$cfmPad $ist 7] . [$cfmPad [:pick $res 0 25] 26] . [$cfmPad $sv 4] . [$cfmPad $ros 16] . $age)
   }
   :foreach x in=$bw do={ :put ({%MGR030 x=$x%}) }
 }

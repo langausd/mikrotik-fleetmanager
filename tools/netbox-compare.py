@@ -141,6 +141,7 @@ _I18N = {
         'TNC096': 'Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)',
         'TNC097': 'keiner',
         'TNC098': 'keins',
+        'TNC099': 'LLDP/MNDP sieht {s}, in NetBox endet das Kabel an {t} (Weg über Patchfeld nicht verglichen)',
     },
     'en': {
         'TNC001': 'Devices',
@@ -241,6 +242,7 @@ _I18N = {
         'TNC096': 'output language (de, en; otherwise CFM_LANG or locale)',
         'TNC097': 'none',
         'TNC098': 'none',
+        'TNC099': 'LLDP/MNDP sees {s}, in NetBox the cable ends at {t} (path through a patch panel not compared)',
     },
 }
 import os as _i18n_os  # noqa: E402
@@ -621,6 +623,26 @@ def _term(t):
     return ((o.get("device") or {}).get("name"), o.get("name"))
 
 
+def _term_other(t):
+    """Kabel-Ende, das kein Interface ist, als Text: "rearport Patchfeld:3" (TODO 112)"""
+    o = t.get("object") or {}
+    typ = str(t.get("object_type") or "?").split(".")[-1]
+    dev = (o.get("device") or {}).get("name")
+    name = o.get("name") or o.get("display") or o.get("id") or "?"
+    return "%s %s" % (typ, "%s:%s" % (dev, name) if dev else name)
+
+
+def same_neighbor(seen, nb):
+    """LLDP/MNDP-Nachbar (gerät, interface) passt zum Kabelende in NetBox (TODO 112): Gerät mit vollem Namen oder
+    erstem Label des DNS-Namens ("host.example.org" = "host"), Groß-/Kleinschreibung egal; Interface ebenso, ein
+    Nachbar ohne Interface passt zu jedem."""
+    sd, si = str(seen[0] or "").lower(), str(seen[1] or "").lower()
+    nd, ni = str(nb[0] or "").lower(), str(nb[1] or "").lower()
+    if sd != nd and sd.split(".")[0] != nd.split(".")[0]:
+        return False
+    return not si or si == ni
+
+
 def plan_from_netbox(nb, site, vlan_group=None):
     sites = nb.get("dcim/sites", slug=site)
     if not sites:
@@ -653,10 +675,17 @@ def plan_from_netbox(nb, site, vlan_group=None):
     for c in nb.get("dcim/cables", site_id=sid):
         a = [_term(t) for t in c.get("a_terminations") or []]
         b = [_term(t) for t in c.get("b_terminations") or []]
+        ao = [_term_other(t) for t in c.get("a_terminations") or [] if not _term(t)]
+        bo = [_term_other(t) for t in c.get("b_terminations") or [] if not _term(t)]
         a = [x for x in a if x]
         b = [x for x in b if x]
         if len(a) == 1 and len(b) == 1:
             plan["cables"].append([a[0][0], a[0][1], b[0][0], b[0][1]])
+        # Interface an einem Patchfeld o.ä. (Rear-/Front-Port, Circuit): Ende merken, damit der Abgleich das nennt
+        # statt "kein Kabel" (TODO 112)
+        for x, other in ((a, bo), (b, ao)):
+            if len(x) == 1 and other:
+                plan.setdefault("cable_ends", []).append([x[0][0], x[0][1], ", ".join(other)])
     vl = nb.get("ipam/vlans", group=vlan_group) if vlan_group else nb.get("ipam/vlans", site_id=sid)
     for v in vl:
         plan["vlans"][str(v["vid"])] = v.get("name") or ""
@@ -925,6 +954,7 @@ def abgleich(plan, soll, ist, alle=False):
     for a, ai, b, bi in plan.get("cables") or []:
         peer_plan[(a, ai)] = (b, bi)
         peer_plan[(b, bi)] = (a, ai)
+    end_other = {(d, i): t for d, i, t in plan.get("cable_ends") or []}
     for n in sorted(set(pdev) & set(inv)):
         links = ((soll.get("hosts") or {}).get(n) or {}).get("links") or {}
         nbs = {}
@@ -953,13 +983,16 @@ def abgleich(plan, soll, ist, alle=False):
                 B.hinweis("Kabel", obj, T("TNC048", nb=ptxt, p=p))
             seen = nbs.get(p) or []
             if seen:
-                if not pp:
+                if not pp and (n, p) in end_other:
+                    B.hinweis("Kabel", obj, T("TNC099", t=end_other[(n, p)],
+                                              s=", ".join("%s:%s" % x if x[1] else x[0] for x in seen)))
+                elif not pp:
                     txt = T("TNC049", s=", ".join("%s:%s" % x if x[1] else x[0] for x in seen))
                     if any(x[0] in inv for x in seen):
                         B.abw("Kabel", obj, txt)
                     else:  # Gerät außerhalb von cfm (Fritzbox, PC): in NetBox optional
                         B.hinweis("Kabel", obj, T("TNC050", t=txt))
-                elif not any(x[0] == pp[0] and (not x[1] or x[1] == pp[1]) for x in seen):
+                elif not any(same_neighbor(x, pp) for x in seen):
                     B.abw("Kabel", obj, T("TNC051", nb=ptxt, s=", ".join("%s:%s" % x for x in seen)))
             elif pp and pp[0] in inv and n in ist and ist[n].get("status"):
                 B.hinweis("Kabel", obj, T("TNC052", nb=ptxt))

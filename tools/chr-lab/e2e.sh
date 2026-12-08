@@ -116,7 +116,7 @@ expect 2 '[/interface/bridge/get bridge vlan-filtering]' "sw1: VLAN-Filtering ak
 expect 2 '[:len [/interface/bridge/vlan/find where comment="cfm:bv:119"]] = 1' "sw1: Trunk trägt VLAN 119"
 expect 2 '[:len [/ip/address/find where address="192.168.10.21/24"]] = 1' "sw1: MGMT-IP"
 expect 2 '[:len [/ip/firewall/filter/find where comment~"^cfm:fwb"]] = 10 and [/ip/firewall/filter/get [find where comment="cfm:fwb:09"] action] = "drop"' "sw1: minimale Firewall IPv4 (10 Regeln, zuletzt drop)"
-expect 2 '[:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6"]] = 8' "sw1: minimale Firewall IPv6 (8 Regeln)"
+expect 2 '[:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6"]] = 9 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6:" and chain="input" and action="drop" and dst-address="ff02::/16"]] = 1' "sw1: minimale Firewall IPv6 (9 Regeln, Link-Scope-Multicast still verworfen)"
 expect 2 '[/ip/neighbor/discovery-settings/get discover-interface-list] = "DISC" and [:len [/interface/list/member/find where list="DISC" and interface="ether2"]] = 1' "sw1: Nachbarsuche auf den Bridge-Ports (Liste DISC)"
 expect 2 '[/ip/service/get [:pick [find where name="reverse-proxy" and !dynamic] 0] disabled]' "sw1: Dienst reverse-proxy aus (ab Werk offen auf 443, TODO 30)"
 r 2 '/system/script/add name=cfm-e2e-x source=":put 1"; /system/script/remove cfm-e2e-x; :log info "cfm-e2e-b"' >/dev/null

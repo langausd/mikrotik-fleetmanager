@@ -147,6 +147,12 @@ def _ip(a):
     return str(a.address) if a is not None else None
 
 
+def _peer_art(p):
+    """Art eines Kabelendes im ORM: "interface", "rearport", "frontport", "circuittermination" … (Attrappen ohne
+    _meta gelten als Interface)"""
+    return getattr(getattr(p, "_meta", None), "model_name", "interface")
+
+
 def plan_aus_objekten(site_slug, devices, interfaces, vlans, prefixes, ips, terms):
     """NetBox-Objekte (Modelle oder Attrappen mit denselben Attributen) -> Plan wie netbox-compare.plan_from_netbox.
     terms = Tunnel-Terminations oder None (NetBox ohne VPN-Modul)."""
@@ -174,7 +180,13 @@ def plan_aus_objekten(site_slug, devices, interfaces, vlans, prefixes, ips, term
             "tag": sorted(v.vid for v in i.tagged_vlans.all()),
             "lag": i.lag.name if i.lag else None, "spec": _cf(i, "cfm_port")}
         if getattr(i, "cable", None):
-            peers = [p for p in (i.link_peers or []) if hasattr(p, "device") and hasattr(p, "name")]
+            alle = list(i.link_peers or [])
+            peers = [p for p in alle if _peer_art(p) == "interface" and hasattr(p, "device") and hasattr(p, "name")]
+            sonst = [p for p in alle if _peer_art(p) != "interface"]
+            if not peers and sonst:  # Patchfeld o.ä. wie netbox-compare.plan_from_netbox (TODO 112)
+                txt = ", ".join("%s %s" % (_peer_art(p), "%s:%s" % (p.device.name, p.name)
+                                            if getattr(p, "device", None) else getattr(p, "name", "?")) for p in sonst)
+                plan.setdefault("cable_ends", []).append([dn, i.name, txt])
             if len(peers) == 1:
                 a, b = (dn, i.name), (peers[0].device.name, peers[0].name)
                 key = tuple(sorted([a, b]))

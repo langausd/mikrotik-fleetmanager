@@ -82,6 +82,17 @@ class OrmTest(unittest.TestCase):
         self.soll, self.ist, self.plan = t.soll, t.ist, t.plan
         self.t = t
 
+    def test_kabel_an_patchfeld(self):
+        # TODO 112: Front-/Rear-Port als Kabelende wie im REST-Weg ("frontport Patch:1"), kein Kabel zum Interface
+        nb = it.MemNB()
+        self.t.importiere(nb)
+        devs, ifs, *rest = objekte(nb)
+        fp = NS(name="1", device=NS(name="Patch"), _meta=NS(model_name="frontport"))
+        ifs[0].cable, ifs[0].link_peers = 1, [fp]
+        plan = cs.plan_aus_objekten("s1", devs, ifs, *rest)
+        self.assertIn([ifs[0].device.name, ifs[0].name, "frontport Patch:1"], plan["cable_ends"])
+        self.assertFalse(any("Patch" in c for c in plan["cables"]))
+
     def test_orm_gleich_rest(self):
         nb = it.MemNB()
         self.t.importiere(nb)

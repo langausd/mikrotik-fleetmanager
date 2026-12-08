@@ -290,6 +290,8 @@ class NetBoxTest(unittest.TestCase):
         self.assertEqual(p["interfaces"]["rtr1"]["ether1"]["mode"], "tagged")
         self.assertEqual(p["interfaces"]["sw1"]["ether5"]["lag"], "bond1")
         self.assertEqual(p["cables"], [["rtr1", "ether1", "sw1", "uplink"]])
+        # Kabel von sw1:ether9 an einen Front-Port: Ende gemerkt (TODO 112)
+        self.assertEqual(p["cable_ends"], [["sw1", "ether9", "frontport 1"]])
         self.assertEqual(p["vlans"], {"10": "MGMT"})
         self.assertEqual(sorted(a["addr"] for a in p["ips"]), ["10.0.0.2/30", "192.168.10.1/24", "192.168.10.251/24"])
         self.assertEqual(p["tunnels"], {"wg-site-b": ["rtr1"]})
@@ -466,6 +468,29 @@ class AbgleichTest(unittest.TestCase):
         items = self.run_(ist=ist)
         self.assertTrue(finde(items, "Kabel", "rtr1 ether5", "hinweis", "fritz.box:LAN:1, in NetBox kein Kabel (Gerät außerhalb"))
         self.assertTrue(finde(items, "Kabel", "rtr1 ether6", "hinweis", "LLDP/MNDP sieht 02:00:00:00:00:42, in NetBox"))
+
+    def test_kabel_nachbar_dns_name_und_schreibweise(self):
+        """TODO 112: LLDP meldet host.example.org:LAN, in NetBox heißt es host/lan - keine Abweichung"""
+        p = plan_basis()
+        p["cables"].append(["rtr1", "ether5", "pve1", "lan"])
+        ist = ist_basis()
+        ist["rtr1"]["status"]["nb"] += [["ether5", "PVE1.example.org", "LAN", "m02:00:00:00:00:43", "Linux"]]
+        items = self.run_(p, ist=ist)
+        self.assertFalse(finde(items, "Kabel", "rtr1 ether5", "abweichung", "LLDP/MNDP sieht"))
+        ist["rtr1"]["status"]["nb"][-1][1] = "pve2.example.org"
+        self.assertTrue(finde(self.run_(p, ist=ist), "Kabel", "rtr1 ether5", "abweichung", "LLDP/MNDP sieht pve2"))
+        self.assertTrue(nb.same_neighbor(("pve1", ""), ("PVE1", "lan")))
+        self.assertFalse(nb.same_neighbor(("pve1.x", "eth0"), ("pve1", "eth1")))
+
+    def test_kabel_an_patchfeld(self):
+        """TODO 112: Kabel endet in NetBox an einem Rear Port - eigener Hinweis statt „kein Kabel“"""
+        p = plan_basis()
+        p["cable_ends"] = [["rtr1", "ether5", "rearport Patch:3"]]
+        ist = ist_basis()
+        ist["rtr1"]["status"]["nb"] += [["ether5", "fritz.box", "LAN:1", "m02:00:00:00:00:41", "AVM"]]
+        items = self.run_(p, ist=ist)
+        self.assertTrue(finde(items, "Kabel", "rtr1 ether5", "hinweis", "endet das Kabel an rearport Patch:3"))
+        self.assertFalse(finde(items, "Kabel", "rtr1 ether5", "hinweis", "in NetBox kein Kabel"))
 
     def test_kabel_vorschlag(self):
         s = soll_basis()

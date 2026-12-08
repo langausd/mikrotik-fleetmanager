@@ -1941,7 +1941,11 @@ back: internet → internet router → host            (directly, bypassing the 
 * If the VRRP master fails, existing connections keep running – there is no state that could be lost.
 * Only the upload passes through the VRRP master's CPU; downloads come directly from the internet router.
 * The routers send such hosts ICMP redirects ("use the internet router directly"), because packets go back into the
-  same network. If a host follows, its traffic to that destination goes directly – that does no harm, both paths work.
+  same network (`/ip/settings send-redirects=yes`, the RouterOS default). If a host follows – Linux does –, its
+  traffic to that destination goes directly, also to the networks from DR3.2.1; the counter of the `raw` rule then
+  stays at 0. That does no harm, both paths work and the router carries less load; the rule applies to hosts that
+  ignore redirects. cfm therefore keeps the default (TODO 118). If all traffic is to pass the router (firewall and
+  counters see everything), set `send-redirects=no` in the routers' host files.
 * The routers' firewall does not inspect this traffic. The policy has to let the zone into the internet anyway
   (`lan` → `wan`); incoming traffic from the internet still passes only through the internet router.
 * Cannot be combined with NAT of the zone into the internet (`*wan`, `wan@…`, NAT on allow lists): untracked traffic is
@@ -1967,7 +1971,7 @@ gateway are reachable, hosts with the VIP are not. Remedy: add the network to th
   entry afterwards (`$cfmCheck` reminds you).
 
 **Check.** `/ip/firewall/raw/print stats where comment~"cfm:raw"` – the counter rises with the upload of the hosts with
-gateway VIP; `/ip/firewall/filter/print stats where connection-state~"invalid"` no longer rises with their traffic.
+gateway VIP that do not follow a redirect (see above); `/ip/firewall/filter/print stats where connection-state~"invalid"` no longer rises with their traffic.
 `$cfmShow` names the switch on the VLAN ("internet asymmetric", per network "<network> asymmetric").
 
 **Going back.** Remove the key and release: the rule disappears, and hosts with gateway VIP no longer reach the
@@ -2365,7 +2369,10 @@ script with the old path in `/etc/cfm-netbox.json`. The actual-state fields are 
    so: then use `--vrf`/`--vrf-net` (see *Initial import*). A second run shows nothing new.
 3. Block or delete the write token, unless `--live` is meant to run regularly (then a separate token for it).
 4. `netbox-compare.py` with the read-only token: right after the import 0 deviations. Read the notes (`!`): missing
-   `links` (ready-made line for the host file), disabled ports, devices outside cfm, devices without an actual state.
+   `links` (ready-made line for the host file), disabled ports, devices outside cfm, devices without an actual state,
+   cables at a patch panel (rear/front port: the path behind it is not compared). The comparison matches neighbors
+   regardless of upper/lower case, a DNS name also by its first label (`host.example.org:LAN` = device `host`,
+   interface `lan`).
 5. From now on you plan in NetBox. Changes always go through the site data: `netbox-adopt.py` shows the proposal,
    `--write` writes it into the overlay, then `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`.
    Then compare again. The other way round: what you change directly in cfm shows up in the comparison as a deviation

@@ -230,9 +230,11 @@ def esc_js(s):
 ASCII_MAP = {"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss", "–": "-", "—": "-",
              "…": "...", "→": "->", "←": "<-", "„": '"', "“": '"', "”": '"', "‚": "'", "‘": "'", "’": "'",
              "×": "x", "≥": ">=", "≤": "<=", "°": " Grad", "·": "-", "\u00a0": " "}
-# Zusammenhang im .rsc, in dem ein Text ins Log geht: :log <stufe>, :error (landet aus Scheduler/SSH im Log),
-# $cfmLog und $cfmWarn (lib.rsc)
-LOG_CTX = re.compile(r"(:log\s+\w+|:error|\$cfmLog|\$cfmWarn)\b[^;]*$")
+# Zusammenhang im .rsc, in dem ein Text ins Log geht: :log <stufe>, :error (landet aus Scheduler/SSH im Log).
+# $cfmLog und $cfmWarn (lib.rsc) setzen selbst zur Laufzeit um ($cfmAsc, dieselbe Tabelle wie ASCII_MAP) und geben
+# den Text im Probelauf aus - dort bleiben die Umlaute im Code, geprüft wird trotzdem (TODO 111).
+LOG_CTX = re.compile(r"(:log\s+\w+|:error)\b[^;]*$")
+WRAP_CTX = re.compile(r"(\$cfmLog|\$cfmWarn)\b[^;]*$")
 
 
 def to_ascii(s):
@@ -244,9 +246,14 @@ def to_ascii(s):
 
 
 def log_context(src, pos):
-    """True, wenn der Marker an pos in einer Anweisung steht, deren Text ins Log geht (nur .rsc)."""
+    """True, wenn der Marker an pos in einer Anweisung steht, deren Text ins Log geht (nur .rsc); "check" für
+    $cfmLog/$cfmWarn: Umschrift erst zur Laufzeit, beim Bauen nur prüfen."""
     line = src[src.rfind("\n", 0, pos) + 1:pos]
-    return bool(LOG_CTX.search(line))
+    m = LOG_CTX.search(line)
+    w = WRAP_CTX.search(line)
+    if m and (not w or m.start() > w.start()):
+        return True
+    return "check" if w else False
 
 
 def render(mid, args, tab, kind, ascii_out=False):
@@ -256,7 +263,9 @@ def render(mid, args, tab, kind, ascii_out=False):
     text = ent["text"]
     if ent["log"]:
         text = ("cfm-" + mid + text) if text.startswith(":") else ("cfm-" + mid + " " + text)
-    if ascii_out:
+    if ascii_out == "check":
+        to_ascii(text)  # Zeichen ohne Umschrift bleiben ein Fehler; umgesetzt wird zur Laufzeit ($cfmAsc)
+    elif ascii_out:
         text = to_ascii(text)
     segs = parse_text(text)
     # Marker in Argumenten (z.B. JS: (a ? {%X%} : '')) zuerst ersetzen

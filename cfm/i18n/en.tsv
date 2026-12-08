@@ -74,7 +74,7 @@ APL070	L	:{v} v{v} applied {st}
 APL071	-	... ({n} characters)
 APL072	-	# Target objects
 APL073	L	storage moved to {dir} ({n} files taken over) - it was in RAM and got lost on every reboot
-APL900	-	WARNING 
+APL900	-	Warning: 
 AUT000	-	Manager automation
 AUT001	L	{name} reports secrets v{sv} after the push (vault v{vv}) - secret push now
 AUT002	L	Mirror v{v} incomplete, next attempt on the next run
@@ -916,6 +916,7 @@ NET037	-	new
 NET038	-	missing
 NET039	-	external
 NET040	-	one-way
+NET041	-	off
 NTF000	-	Notifications
 NTF001	-	notify.url is empty - notifications off
 NTF002	L	Test notification from cfm
@@ -1615,6 +1616,7 @@ TNC095	-	ERROR: {e}
 TNC096	-	output language (de, en; otherwise CFM_LANG or locale)
 TNC097	-	none
 TNC098	-	none
+TNC099	-	LLDP/MNDP sees {s}, in NetBox the cable ends at {t} (path through a patch panel not compared)
 TNE000	-	Tool netbox-export.py
 TNE001	-	Site {s}: no device with cfm_role in NetBox – nothing to export
 TNE002	-	no device with MGMT address (primary IPv4) – enter the MGMT network in the wizard

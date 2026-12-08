@@ -573,6 +573,9 @@ $cfmSet m="/ip/ssh" p=({"strong-crypto"="yes";"host-key-type"="ed25519"})
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="jump";"jump-target"="local-input"})
 # MNDP-Nachbarsuche (UDP 5678 an ff02::1) aus anderen VLANs still verwerfen, sonst füllt sie das Log
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="drop";"protocol"="udp";"dst-port"="5678"})
+# übriger Multicast mit Link-Scope (ff02::/16, z.B. UDP an ff02::1 alle 10 min von einem Client) ebenso still -
+# ICMPv6 (ND, MLD) ist oben schon angenommen, DHCPv6 des Routers in fw6r davor (TODO 111, Nutzer 2026-12-08)
+:set ($r6->[:len $r6]) ({"chain"="input";"action"="drop";"dst-address"="ff02::/16"})
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="log";"log-prefix"="cfm-drop6";"limit"="10/1m,5:packet"})
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="drop"})
 $cfmBlock m="/ipv6/firewall/filter" k="fw6" l=$r6

@@ -283,7 +283,9 @@ um (Remote-Syslog macht aus Nicht-ASCII `?`, DU3.4; auch `:error` landet aus Sch
 anderen Ausgaben behalten die Umlaute.
 
 *Umgesetzt 2026-12-05:* Log-Kontext für die Umschrift sind `:log …`, `:error` und die Hüllen `$cfmLog`/`$cfmWarn`
-(`tools/i18n.py`, Zeichen ohne Umschrift sind ein Fehler beim Bauen); Muster fürs Labor (`text_re`) treffen beide
+(`tools/i18n.py`, Zeichen ohne Umschrift sind ein Fehler beim Bauen); *seit 2026-12-08 (TODO 111)* bekommen die Hüllen
+beim Bauen keine Umschrift mehr (nur die Prüfung), sie setzen selbst zur Laufzeit um (`$cfmAsc`, dieselbe Tabelle,
+Test in `i18n-test.py`) – so zeigt der Probelauf Umlaute; Muster fürs Labor (`text_re`) treffen beide
 Schreibweisen. Englisch wurden: Webhook-`ev`/`key` `silent`/`license`, alle Schlüssel von `cfm-fleet`
 (`count`, `updated`, `devices`, `messages`, `silent`, `since`, `intended`, `live`, `rosNew`, `license`;
 `cfm_fleet.py` liest alte Manager mit, offene Meldungen in `notify.dat` zieht der Manager still um),
@@ -1546,6 +1548,24 @@ vom Gerät am Port (hAP be³ Media, 7.25, 2026-11-06); dasselbe gilt für jeden 
 des Geräts nach DHCP fragt. Nicht-Router betreiben keinen DHCP-Server (außer dem Onboarding der Manager), das Paket
 ist für sie nur Rauschen. Labor: `e2e.sh` Schritt 8 (Regel vorhanden; ein echter Discover braucht Hardware).
 
+##### <a id="dr2.5.2"></a>DR2.5.2 · IPv6-Multicast mit Link-Scope still verwerfen
+
+*2026-12-08 · Nutzer (TODO 111)*
+
+**Frage:** Ein Gerät im Client-VLAN sendet alle 10 min UDP von seiner Link-Local-Adresse an `ff02::1` (Port 53805),
+jeder Router loggt es mit `cfm-drop6` (Hardware 2026-12-06, erster Standort). Still verwerfen oder als auffällig loggen?
+
+**Entscheidung:** Der IPv6-Block `fw6` aller Geräte verwirft im input alles an `ff02::/16` still, nach MNDP und vor
+dem Log `cfm-drop6`.
+
+**Verworfen:** loggen lassen, weil selten und damit auffällig – es ist regelmäßig und harmlos, das Log ist für
+Unerwartetes da.
+
+**Begründung:** Multicast mit Link-Scope erreicht jedes Gerät mit Adresse im VLAN; was cfm davon braucht, ist vorher
+angenommen (ICMPv6 mit Neighbor Discovery und MLD, DHCPv6-Antworten am WAN im Block `fw6r`). Anders als bei IPv4
+(DR2.5: kein allgemeines Verwerfen von Broadcast/Multicast) gibt es hier keinen Dienst der Geräte, der davon lebt.
+Labor: `e2e.sh` Schritt 2 (Regel vorhanden).
+
 #### <a id="dr2.6"></a>DR2.6 · Admin-PCs außerhalb des MGMT-VLANs hinter cfm-Routern
 
 *2026-10-17 · alt D83*
@@ -1631,6 +1651,13 @@ Liste, Prüfung, Abbau). Hardware: offen; an einem Standort sollen die Cloud-Ger
 **Verworfen:** Masquerade auf die VIP für Hosts mit Gateway VIP (Internet-Router sähe nur noch eine Adresse, Portfreigaben gingen nicht, Abriss beim VRRP-Wechsel) · Split-Routing per DHCP-Option 121 (Android wertet sie nicht aus) · Transfernetz für den Internet-Router (sauber, aber Mesh-Repeater, WLAN und IP-Telefon am Internet-Router müssten mit – eigenes Wartungsfenster) · Clients per ICMP-Redirect auf den Internet-Router umleiten (nur je Ziel, erstes Paket immer über den Router, Hosts ignorieren Redirects oft; am Standort mit `send-redirects=yes` ging TCP trotzdem nicht)
 
 **Begründung:** Ohne conntrack gibt es kein `invalid`; der Internet-Router sieht weiter die echten Adressen (Kindersicherung, Freigaben), ein Wechsel des VRRP-Masters reißt nichts ab, nur der Upload geht durch den Router. Auf die Zone beschränkt, die ins Internet darf, ist der Verlust der Firewall-Prüfung für diesen Verkehr gering; Verkehr zwischen VLANs bleibt verfolgt. Eigener Schalter, weil es nur für die Migration bestehender Netze Sinn hat (Nutzer). `in-interface-list=WAN`, weil Verkehr an die VIP über `vrrp<VID>` hereinkommt (DR3.1 trägt es ins WAN ein). NAT der Zone ins Internet ginge mit `notrack` verloren: Die Router setzen die Regel dann nicht und warnen; `$cfmCheck` warnt nur (Hostfiles können die policy überschreiben), Fehler bei einem anderen Wert als `internet`, Warnungen bei `l3=no`, `ntp=redirect` und `limit`. Neues Menü `/ip/firewall/raw` in `cfmMenus` (GC räumt die Regel nach dem Abschalten weg). Labor: `e2e-vrrp.sh` Schritte 5c (Ausgangslage verworfen, mit Schalter TCP über die VIP, kein invalid-Drop, Gast-NAT und LAN → IoT unverändert), 6–9 (TCP nach jedem Masterwechsel) und 11 (Abschalten), `e2e.sh` (Prüfung); RouterOS 7.25: `e2e-vrrp.sh` 137, `e2e.sh` 374, grün
+
+*Nachtrag 2026-12-08 (TODO 118, Nutzer):* ICMP-Redirects bleiben an (`send-redirects=yes`, Standard von RouterOS).
+Hardware 2026-12-07: Linux-Hosts befolgen den Redirect der Router und schicken danach direkt an den Internet-Router,
+auch zu Netzen aus DR3.2.1 (TTL 63 bei Gateway VIP, Zähler der `raw`-Regel 0). Erreichbar bleibt alles, der Router hat
+weniger Last; die `raw`-Regel greift für Hosts, die Redirects ignorieren. Verworfen: `send-redirects=no` durch die
+Rolle `router` (einheitlicher Rückweg, Firewall und Zähler sähen alles, mehr Last) – bleibt per Hostfile möglich
+(Admin-Guide 8.13).
 
 ##### <a id="dr3.2.1"></a>DR3.2.1 · `asymRouting` auch für private Netze hinter dem Internet-Router
 
@@ -3138,6 +3165,12 @@ NetBox abbildbar bleiben).
 
 **Verworfen:** Fremdgeräte weiter als Abweichung; das USB-Interface in NetBox löschen (kommt mit jedem neuen Gerät des
 Typs wieder).
+
+*Nachtrag 2026-12-08 (TODO 112, Nutzer: einfache Teile in 0.9.1):* Der Vergleich Nachbar ↔ Kabel ignoriert Groß- und
+Kleinschreibung, ein Nachbar passt zum Gerät auch über das erste Label seines DNS-Namens (LLDP `host.example.org:LAN` =
+NetBox `host`/`lan`). Endet ein Kabel in NetBox an einem Rear-/Front-Port (Patchfeld) oder einer Circuit-Termination,
+nennt der Abgleich das als Hinweis statt „in NetBox kein Kabel“ (REST und Job *cfm-Abgleich* gleich); dem Weg durchs
+Patchfeld folgt er nicht. Kabel zu Fremdgeräten legt der Import erst in 0.9.2 an (TODO 112).
 
 #### <a id="dt2.8"></a>DT2.8 · Ist-Felder als Job in NetBox
 

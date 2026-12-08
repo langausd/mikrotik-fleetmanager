@@ -42,8 +42,9 @@ JSON_VAR = re.compile(r":(?:local|set)\s+(\w+)\s+" + JSON_QUELLE)
 JSON_FN = re.compile(r':(?:local|set)\s+(\w+)\s+\[\s*:parse\s+"[^"]*?' + JSON_QUELLE.replace(r"\[", r"\[", 1))
 # Wert eines Array-Felds: :set ($a->"k") <Wert> bzw. "k"=<Wert> in einem Array-Literal
 JSON_FELD = re.compile(r':set\s+\(\$\w+->"[^"]*"\)\s+|(?<!\\)"[\w.-]+"=')
-# Log-Aufrufe (TODO 70): :log <topic>, $cfmLog, $cfmWarn - deren Texte gehen an den Syslog
-LOGRUF = re.compile(r":log\s+(?:info|warning|error|debug)\b|\$cfm(?:Log|Warn)\b")
+# Log-Aufrufe (TODO 70): :log <topic> - dessen Texte gehen an den Syslog. $cfmLog/$cfmWarn setzen Umlaute zur Laufzeit
+# selbst um ($cfmAsc) und zeigen den Text im Probelauf (TODO 111), sie sind deshalb ausgenommen.
+LOGRUF = re.compile(r":log\s+(?:info|warning|error|debug)\b")
 STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
 # Feature-Module (DG4.6): $cfmFeat "<Rolle>.<Feature>" lädt cfm/work/lib/<Rolle>.<Feature>.rsc, $cfmBody liest
 # einen Skript-Rumpf derselben Form

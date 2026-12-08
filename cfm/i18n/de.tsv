@@ -74,7 +74,7 @@ APL070	L	:{v} v{v} angewendet {st}
 APL071	-	... ({n} Zeichen)
 APL072	-	# Soll-Objekte
 APL073	L	Ablage nach {dir} umgezogen ({n} Dateien übernommen) - bisher im RAM, ging bei jedem Neustart verloren
-APL900	-	WARNUNG 
+APL900	-	Warnung: 
 AUT000	-	Automatik des Managers
 AUT001	L	{name} meldet nach dem Push Secrets v{sv} (Vault v{vv}) - Secret-Push sofort
 AUT002	L	Spiegel v{v} unvollständig, neuer Versuch beim nächsten Lauf
@@ -916,6 +916,7 @@ NET037	-	neu
 NET038	-	fehlt
 NET039	-	extern
 NET040	-	einseitig
+NET041	-	aus
 NTF000	-	Benachrichtigungen
 NTF001	-	notify.url ist leer - Benachrichtigungen aus
 NTF002	L	Probemeldung von cfm
@@ -1615,6 +1616,7 @@ TNC095	-	FEHLER: {e}
 TNC096	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TNC097	-	keiner
 TNC098	-	keins
+TNC099	-	LLDP/MNDP sieht {s}, in NetBox endet das Kabel an {t} (Weg über Patchfeld nicht verglichen)
 TNE000	-	Werkzeug netbox-export.py
 TNE001	-	Site {s}: kein Gerät mit cfm_role in NetBox – nichts zu exportieren
 TNE002	-	kein Gerät mit MGMT-Adresse (primary IPv4) – MGMT-Netz im Wizard eintragen

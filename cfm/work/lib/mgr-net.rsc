@@ -261,6 +261,8 @@
       :if ([:typeof ($cmSet->$name)] != "nothing") do={ :set sw $name }
       :foreach r in=($s->"radios") do={
         :local ch [:pick [:tostr ($r->1)] 1 99]
+        # ohne Kanal (Radio abgeschaltet, Rest eines MLO-Tests wie mld1): "aus" statt einer leeren Zeile (TODO 111)
+        :if ([:len $ch] = 0) do={ :set n ($n + 1); :set rows ($rows . [$cfmPad $name 10] . [$cfmPad [:tostr ($r->0)] 10] . [$cfmPad {%NET041%} 22] . [$cfmPad "" 10] . $sw . "\n") } else={
         # Name am CAPsMAN: <Gerät>-<Band>g (Band aus dem Status-Kanal: 2xxx/5xxx/6xxx)
         :local bd [:pick $ch 0 1]
         :if ($bd = "5" and [:tonum [:pick $ch 0 4]] >= 5925) do={ :set bd "6" }
@@ -283,6 +285,7 @@
           :local k ($sw . "|" . $fq)
           :if ([:typeof ($by->$k)] != "array") do={ :set ($by->$k) ({}) }
           :set ($by->$k->[:len ($by->$k)]) ($name . ":" . [:tostr ($r->0)])
+        }
         }
       }
     }

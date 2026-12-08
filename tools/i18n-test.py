@@ -47,10 +47,29 @@ class Render(unittest.TestCase):
         self.assertIn("<\\/script>", i18n.expand("{%TST006 n=1%}", TAB, "js"))
 
     def test_log_text_ascii(self):
-        # Remote-Syslog macht aus Nicht-ASCII "?": :log, :error, $cfmLog, $cfmWarn bekommen die Umschrift
+        # Remote-Syslog macht aus Nicht-ASCII "?": :log und :error bekommen die Umschrift beim Bauen
         want = '"cfm-TST007 Geraet " . $n . " laeuft - Groesse uebrig"'
-        for pre in (":log warning (", ":error (", "$cfmLog (", "$cfmWarn (", ':if ($x) do={ :log info ('):
+        for pre in (":log warning (", ":error (", ':if ($x) do={ :log info (', '$cfmWarn ("x"); :log info ('):
             self.assertEqual(i18n.expand(pre + "{%TST007 n=$n%})", TAB, "rsc"), pre + want + ")", pre)
+
+    def test_log_huelle_setzt_zur_laufzeit_um(self):
+        # $cfmLog/$cfmWarn setzen selbst um ($cfmAsc) und zeigen den Text im Probelauf: Umlaute bleiben (TODO 111),
+        # Zeichen ohne Umschrift sind trotzdem ein Fehler beim Bauen
+        for pre in ("$cfmLog (", "$cfmWarn (", ':log info "x"; $cfmWarn ('):
+            self.assertIn("Gerät", i18n.expand(pre + "{%TST007 n=$n%})", TAB, "rsc"), pre)
+        tab = dict(TAB, TST008={"log": True, "text": "Smiley ☺"})
+        with self.assertRaises(i18n.I18nError):
+            i18n.expand("$cfmWarn ({%TST008%})", tab, "rsc")
+
+    def test_asc_tabelle_wie_generator(self):
+        # $cfmAsc (agent.rsc, mgr-core.rsc) muss dieselben Zeichen umsetzen wie ASCII_MAP
+        import re
+        for fn in ("cfm/work/lib/agent.rsc", "cfm/work/lib/mgr-core.rsc"):
+            s = open(os.path.join(i18n.ROOT, fn), encoding="utf-8").read()
+            blk = s[s.find(":global cfmAsc do="):][:2500]
+            pairs = re.findall(r'\{"((?:\\[0-9A-F]{2})+)";"((?:\\"|[^"])*)"\}', blk)
+            d = {bytes.fromhex(k.replace("\\", "")).decode(): v.replace('\\"', '"') for k, v in pairs}
+            self.assertEqual(d, i18n.ASCII_MAP, fn)
 
     def test_ausgabe_behaelt_umlaute(self):
         for pre in (":put (", ":set m (", ':log info "x"; :put ('):

@@ -281,6 +281,9 @@ for i in 2 3 1; do
 done
 expect 2 '[:len [/ip/firewall/raw/find where comment~"^cfm:raw:" and dst-address="192.168.77.0/24"]] = 1' "r1: notrack für 192.168.77.0/24 bleibt, solange der Tunnel keinen pubkey hat"
 expect 5 '[:len [/ip/route/find where comment~"^cfm:rt:site:"]] = 0' "sw1 (eigener Ausgang): ohne pubkey keine Route zum Standort"
+# Probelauf (TODO 111): Router meldet XST003, $cfmCheck schon CHK010 - die Ausgabe zeigt es einmal, mit Umlauten
+out=$(mgr '$cfmPlan host=r1')
+echo "$out" | grep -q "# Plan r1" && [ "$(echo "$out" | grep -c "cfm-CHK010")" = 1 ] && echo "$out" | grep -q "$(txr CHK010 sw='.*')" && ! echo "$out" | grep -q "cfm-XST003" && expect 1 '[:typeof [:find [/file/get [/file/find name="cfm/state/r1/plan.txt"] contents] "cfm-XST003"]] = "num"' "\$cfmPlan: Router-Warnung XST003 im Plan, in der Ausgabe nur CHK010 vom Manager (mit Umlauten)" || { bad "\$cfmPlan: Dublette XST003/CHK010"; echo "$out" | grep -E "CHK010|XST003|Plan r1" | head -4; }
 # jetzt mit dem Schlüssel der Gegenstelle
 wgsite "$spub"
 out=$(mgr ':global cfmCheck; :local c [$cfmCheck]; :put ("E=" . [:len ($c->"err")]); :foreach e in=($c->"warn") do={ :put ("W " . $e) }')

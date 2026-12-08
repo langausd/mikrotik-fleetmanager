@@ -772,3 +772,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       die Redirects ignorieren. Vorschläge: (a) so lassen und in DR3.2/Admin-Guide 8.13 beschreiben (Empf.: weniger
       Last, funktioniert); (b) die Rolle `router` setzt `send-redirects=no`, damit der Rückweg einheitlich über den
       Router läuft (Firewall und Zähler sehen alles, mehr Last auf dem Router).
+119. **Labor-Skripte zweisprachig** (Nutzer 2026-12-08, nach 0.9.1, bekannter Fehler in 0.9.1): Die Namen der
+    Prüfungen in `tools/chr-lab/e2e*.sh` sind deutsch, auch mit `CFM_LANG=en` (rund 1.000: `e2e.sh` ~300 `ok`/`bad`
+    und ~400 `expect`, dazu vrrp, mlag, onboard, wizard); die geprüften Meldungen folgen schon der Sprache. Soll: Texte
+    in die Tabellen (eigener Bereich), Ausgabe nach `CFM_LANG`; danach voller Laborlauf deutsch und englisch. Alle
+    übrigen Werkzeuge sind seit 0.9.1 zweisprachig.

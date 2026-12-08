@@ -87,7 +87,7 @@
     "13": {"de": "bc6be604dbd1c8ae", "en": "5aa97e37f3bc8199"},
     "14": {"de": "61344d05b7be163d", "en": "4ee3cab7ec755638"},
     "15": {"de": "47266caa1120dfa2", "en": "b9fe5b5b5e0c061e"},
-    "2.8": {"de": "928cc233e0e60f7d", "en": "a5653b2207d27ba5"},
+    "2.8": {"de": "35c2a31e853f650a", "en": "bcaf7e790e64570c"},
     "6.11": {"de": "d60d7fbb055a475a", "en": "41b82072cb8adff6"}
    }
   },
@@ -212,7 +212,7 @@
   "tools-readme": {
    "files": {"en": "tools/README.md", "de": "tools/README_de.md"},
    "sections": {
-    "/1": {"en": "c89b64267d573fe6", "de": "a20c4b49f5d0175a"},
+    "/1": {"en": "13fc3663bf8b9f1b", "de": "b35e3ae5b6a311f5"},
     "/1/1": {"en": "9472e363f5f4aebc", "de": "cf493e5455a149e2"},
     "/1/2": {"en": "84cb42858bac17f5", "de": "ea90193a74acb973"},
     "/1/3": {"en": "d945ccd26859965d", "de": "7a646bdb7ad5f379"},

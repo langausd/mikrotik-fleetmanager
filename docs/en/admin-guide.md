@@ -176,7 +176,7 @@ and the web interfaces (cfm editor, cfm monitor, cfm DNS) appear in the language
   `$cfmRelease` rejects it ("texts not inserted"). New texts go in with `tools/i18n.py`
   ([tools/README.md](../../tools/README.md#i18npy)).
 * **Tools** on your computer answer in the language from `--lang`, otherwise `CFM_LANG`, otherwise `lang` in the
-  overlay, otherwise that of the release archive, otherwise the locale. Since 0.9.1 all are translated; for `tools/i18n.py` and the build
+  overlay, otherwise that of the release archive, otherwise the locale. Since 0.9.1 all are translated (the lab scripts still name their checks in German); for `tools/i18n.py` and the build
   scripts under `tools/editor/` and `tools/wizard/` `--lang` is the target language, they answer in `CFM_LANG` or the locale. Tools that run as a single file on another host (NetBox script, `cfm-lease-pve.py`,
   `cfm-git-sync`, `cfm-lease.sh`, certificate and Home Assistant scripts) carry their texts in a generated block
   (`tools/i18n.py embed`); there `--lang` or `CFM_LANG` applies (also in their configuration file, NetBox:

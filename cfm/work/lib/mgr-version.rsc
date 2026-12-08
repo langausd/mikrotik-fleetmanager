@@ -5,4 +5,4 @@
 # bei nicht committeten Änderungen, nach einem Tag "v0.9.0" bzw. "(v0.9.0-3-ga1b2c3d)". $cfmStatus zeigt
 # den Wert in der ersten Zeile. Nicht von Hand auf dem Manager ändern.
 # ============================================================
-:global cfmVersion "0.9.0-dev"
+:global cfmVersion "0.9.0"

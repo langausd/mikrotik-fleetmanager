@@ -2030,6 +2030,8 @@ WIZ012	-	VLAN {v}: zone {z} unknown ({zs})
 WIZ013	-	VLAN {v}: DHCP range {d} – expected a-b with 1 <= a < b <= 254
 WIZ014	-	VLAN {v}: above 255 needs its own network (net)
 WIZ015	-	VLAN {v}: network {n} – expected a.b.c.d/nn
+WIZ016	-	Your admin user is missing – a name of your own like netadmin (admin and cfm are taken)
+WIZ017	-	SSID {k}: name missing – this is the Wi-Fi name your clients see
 WIZ020	-	Device {n}: name missing, invalid (letters, digits, - and _) or duplicate
 WIZ021	-	Device {n}: state {s} unknown
 WIZ022	-	Device {n}: role {r} – allowed: {rs}, several separated by commas
@@ -2233,3 +2235,40 @@ WIZ315	-	Download site as ZIP
 WIZ316	-	Save wizard.json
 WIZ317	-	<p><b>Next steps:</b> Unpack the ZIP in the root directory of the cfm repo (or the unpacked release), so that <code>{site}/</code> sits next to <code>tools/</code>. Then work through <code>{site}/ONBOARDING.md</code> step by step. With Python the site can be regenerated at any time: <code>tools/new-site.py --from {site}/wizard.json --force</code>.</p>
 WIZ318	-	Preview:
+WIZ320	-	Simple
+WIZ321	-	All options
+WIZ322	-	Simple hides settings whose defaults fit for a start. Values you have set stay visible.
+WIZ323	-	Quick start – a complete proposal in one minute
+WIZ324	-	For a new site with a typical layout: answer a few questions, the wizard proposes devices, addresses, cabling and networks. Then check the result and adjust whatever does not fit.
+WIZ325	-	Layout
+WIZ326	-	One MikroTik router does everything (router and manager), APs directly on it
+WIZ327	-	Switch as manager, router and APs on it
+WIZ328	-	Access points
+WIZ329	-	Name of your Wi-Fi
+WIZ330	-	Guest Wi-Fi (internet only, guests cannot see each other)
+WIZ331	-	IoT network for smart home devices (own Wi-Fi, 2.4 GHz)
+WIZ332	-	I manage the devices from the LAN (recommended; otherwise only from the MGMT VLAN)
+WIZ333	-	Create proposal
+WIZ334	-	Replace your current entries with the proposal?
+WIZ335	-	Proposal with {n} devices created. Adjust names, ports and serial numbers under “Devices”; everything stays editable.
+WIZ336	-	Guest
+WIZ337	-	Connected to free ports of the manager from ether3 on; if there are not enough ports, add a switch.
+WIZ338	-	from {n} (VLAN {v}, {net})
+WIZ339	-	The router gets internet via DHCP on ether1, e.g. behind your ISP router. Networks: MGMT VLAN 10, LAN 20, IoT 30, guests 40.
+WIZ340	-	The MGMT VLAN is a network for management only: the manager and the devices talk over it, clients do not see it. Here you add the networks (VLANs) for your clients; the zone decides what a network may do.
+WIZ341	-	Router
+WIZ342	-	Switch
+WIZ343	-	Access point (Wi-Fi)
+WIZ344	-	Router + manager
+WIZ345	-	Switch + manager
+WIZ346	-	manager only (e.g. CHR)
+WIZ347	-	One device is the manager: it holds the configuration and sets up the others. “connected to” and “Port there” describe the cable – which device and port this device is plugged into. The wizard proposes addresses and free ports.
+WIZ348	-	Still open in this step:
+WIZ349	-	What the wizard creates
+WIZ350	-	{name}: {roles}, address {ip}
+WIZ351	-	, cable from {up} to {peer} port {port}
+WIZ352	-	Wi-Fi “{s}” in VLAN {v}
+WIZ353	-	You can manage the devices from the MGMT VLAN {mv} and from {list}.
+WIZ354	-	Caution: after the first apply the devices allow SSH and Winbox only from the MGMT VLAN {mv}. If your PC is elsewhere, add its network under “Network” as management access, or you lock yourself out.
+WIZ355	-	Add AP
+WIZ356	-	MGMT VLAN 10 with network 192.168.10.0/24, gateway 192.168.10.1, domain internal – the defaults almost always fit. Change them under “All options” at the top right.

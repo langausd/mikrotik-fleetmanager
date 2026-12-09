@@ -35,6 +35,15 @@ VLAN 88 (`192.168.88.0/24`) is reserved for adopting new devices. Do not use it 
 
 Open `tools/wizard/site-wizard.html` in your browser. It works offline and nothing leaves your machine.
 
+**Fastest:** the **quick start** on the start page. Pick the layout (one router that is also the manager, or a switch
+as manager with the router behind it), the number of APs, your admin user and the Wi-Fi name, optionally guest Wi-Fi
+and an IoT network. The wizard proposes devices, addresses, ports and networks and jumps to "Check and download",
+which says in words what will be created. You can adjust everything afterwards in the steps below.
+
+At the top right you switch between **Simple** (only what is needed, roles as a choice, the wizard proposes addresses
+and free ports itself) and **All options**. Open points are listed at the top of each step, and the affected field
+has a red outline.
+
 1. **Start:** site name, language and "Build from scratch" (for running devices: "Running device fleet" with `/export` files).
 2. **Network:** MGMT VLAN, gateway, your admin user, `mgmtExtra`, the client VLANs.
 3. **Devices:** per device name, role, model, serial number and what it connects to (uplink port, peer, port there).

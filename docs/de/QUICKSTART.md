@@ -36,6 +36,15 @@ VLAN 88 (`192.168.88.0/24`) ist für das Aufnehmen neuer Geräte reserviert. Ben
 
 Öffne `tools/wizard/site-wizard.html` im Browser. Die Datei läuft ohne Internet, nichts verlässt deinen Rechner.
 
+**Am schnellsten:** Auf der Startseite der **Schnellstart**. Du wählst den Aufbau (ein Router, der auch Manager ist,
+oder ein Switch als Manager mit Router dahinter), die Zahl der APs, deinen Admin-Benutzer und den WLAN-Namen, auf
+Wunsch Gäste-WLAN und IoT-Netz. Der Wizard schlägt Geräte, Adressen, Ports und Netze vor und springt zu „Prüfen und
+Download“; dort steht in Worten, was entsteht. Anpassen kannst du danach alles in den Schritten unten.
+
+Oben rechts schaltest du zwischen **Einfach** (nur das Nötige, Rollen als Auswahl, Adressen und freie Ports schlägt der
+Wizard selbst vor) und **Alle Optionen** um. Offene Punkte stehen in jedem Schritt oben, das betroffene Feld ist rot
+umrandet.
+
 1. **Start:** Name des Standorts, Sprache und „Neu aufbauen“ (für laufende Geräte: „Laufender Gerätepark“ mit
    `/export`-Dateien).
 2. **Netz:** MGMT-VLAN, Gateway, dein Admin-Benutzer, `mgmtExtra`, die Client-VLANs.

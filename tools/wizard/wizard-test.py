@@ -3,8 +3,10 @@
 
 * Parität: wizard-core.js (in node, sonst in Firefox headless) erzeugt aus denselben wizard.json-Fällen byteweise
   dieselben Dateien wie tools/sitewizard.py (Python, new-site.py --from) – auch das ZIP der Seite enthält genau diese.
-* Browser (Firefox headless, ohne firefox übersprungen): Bedienung der gebauten Seite site-wizard.html von Start bis
-  Download, Sprachwechsel, /export terse (terse und klassisch) und NetBox-Export bzw. Sitzung einlesen.
+* Browser (Firefox headless, sonst Chrome/Chromium headless, ohne beide übersprungen): Bedienung der gebauten Seite
+  site-wizard.html von Start bis Download (alle Optionen), Schnellstart im Modus „Einfach“, Sprachwechsel,
+  /export terse (terse und klassisch) und NetBox-Export bzw. Sitzung einlesen.
+* Schnellstart (Einsteigerpfad): jede Antwortkombination ergibt eine Site ohne Fehler, auch für sitewizard.py.
 * Die gebaute Seite passt zur Quelle (build.py --check).
 
   tools/wizard/wizard-test.py
@@ -31,6 +33,8 @@ sys.path.insert(0, str(ROOT / "tools"))
 import sitewizard as sw  # noqa: E402
 
 FF = shutil.which("firefox")
+CHROME = next((x for x in (shutil.which(n) for n in ("chromium", "chromium-browser", "google-chrome",
+                                                     "google-chrome-stable")) if x), None)
 NODE = shutil.which("node")
 DATE = "2026-12-06"
 
@@ -114,7 +118,16 @@ const out = cs.map((w) => {
   const z = e.length ? "" : Buffer.from(C.zip(Object.keys(f).map((k) => [n.site + "/" + k, f[k]]), n.date)).toString("base64");
   return { norm: n, errors: e.map((x) => x[0]), files: f, zip: z };
 });
-process.stdout.write(JSON.stringify(out));
+const qs = [];
+for (const layout of C.QS_LAYOUTS) for (const aps of [0, 1, 4]) for (const extra of [false, true]) {
+  const w = C.quickstart({ layout, aps, guest: extra, iot: extra, lanAdmin: extra, user: "netadmin", ssid: "Heim",
+    guestSsid: "Heim-Gast", iotSsid: "Heim-IoT", site: "site-qs", lang: extra ? "en" : "de" });
+  w.date = "2026-12-10";
+  const e = C.validate(w, D.langs);
+  qs.push({ norm: w, errors: e.map((x) => x[0]), files: e.length ? {} : C.generate(w, D) });
+}
+const empty = C.quickstart({});
+process.stdout.write(JSON.stringify({ parity: out, qs, emptyErrors: C.validate(empty, D.langs).map((x) => x[0]) }));
 """
 
 
@@ -152,7 +165,19 @@ class ParityNode(unittest.TestCase, ParityMixin):
             r = subprocess.run([NODE, str(td / "run.js"), str(HIER / "wizard-core.js"), str(td / "d.json"),
                                 str(td / "c.json")], capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.check_parity(json.loads(r.stdout))
+            res = json.loads(r.stdout)
+            self.check_parity(res["parity"])
+            # Schnellstart: keine Fehler, Python prüft und erzeugt dasselbe
+            self.assertEqual(len(res["qs"]), 12)
+            for q in res["qs"]:
+                w = q["norm"]
+                with self.subTest(layout=w["devices"][0]["role"], n=len(w["devices"]), lang=w["lang"]):
+                    self.assertEqual(q["errors"], [])
+                    self.assertEqual(sw.normalize(w), w)
+                    self.assertEqual(sw.validate(w), [])
+                    self.assertEqual(q["files"], py_files(w))
+            # ohne Antworten: die zwei Pflichtfragen, sonst nichts
+            self.assertEqual(res["emptyErrors"], ["WIZ016", "WIZ017"])
 
 
 # ---------------------------------------------------------------- Firefox
@@ -214,8 +239,11 @@ window.cfmWizardOnDownload=(name,data)=>{dl[name]=typeof data==='string'?btoa(un
    return {norm:n,errors:e.map(x=>x[0]),files:f,zip:e.length?'':b64(C.zip(Object.keys(f).map(k=>[n.site+'/'+k,f[k]]),n.date))};}));
  // Bedienung (Firefox headless meldet en-US: Oberfläche auf deutsch stellen)
  rep('title_auto', document.title);
+ rep('mode_auto', el('mode').value);
+ window.confirm=()=>true;
  await setv('ui','de');
  rep('title', document.title);
+ await setv('mode','expert');
  await setv('site','site-ui');
  W.go('net'); await sl(50);
  await setv('user','netadmin'); await setv('mgmtExtra','192.168.20.50/32');
@@ -246,6 +274,25 @@ window.cfmWizardOnDownload=(name,data)=>{dl[name]=typeof data==='string'?btoa(un
  await sl(100);
  rep('after_netbox', W.norm());
  rep('notes', document.querySelector('ul.notes')?document.querySelector('ul.notes').textContent:'');
+ // Schnellstart im Modus „Einfach“
+ W.setMode('simple'); W.go('start'); await sl(50);
+ await setv('site','site-qs'); await setv('qslayout','router'); await setv('qsaps','3');
+ await setv('qsuser','netadmin'); await setv('qsssid','Heim'); await tick('qsiot',true);
+ dl={};
+ await click('qsgo'); await sl(100);
+ rep('qs_errcount', document.getElementById('errcount').textContent);
+ rep('qs_summary', document.getElementById('summary').textContent);
+ rep('qs_state', W.norm());
+ await click('zip');
+ rep('qs_dl', dl);
+ // Felder mit Fehler: rot markiert und im Kasten des Schritts
+ W.go('net'); await sl(50);
+ await setv('user','');
+ rep('qs_bad', [...document.querySelectorAll('.bad')].map(e=>e.dataset.k));
+ rep('qs_steperrs', document.getElementById('steperrs').textContent);
+ W.go('dev'); await sl(50);
+ await setv('drole0','switch,manager'); await sl(50);
+ rep('qs_roles', W.norm().devices.map(d=>[d.name,d.role,d.ip]));
  rep('fertig',1);
 })().catch(e=>rep('fehler',String(e)+' '+(e.stack||'')));
 </script>"""
@@ -286,7 +333,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(b"{}", "application/json")
 
 
-@unittest.skipUnless(FF, "kein firefox")
+@unittest.skipUnless(FF or CHROME, "weder firefox noch chromium")
 class Browser(unittest.TestCase, ParityMixin):
     @classmethod
     def setUpClass(cls):
@@ -298,8 +345,12 @@ class Browser(unittest.TestCase, ParityMixin):
         srv.res = {}
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         with tempfile.TemporaryDirectory() as prof:
-            ff = subprocess.Popen([FF, "--headless", "--new-instance", "--profile", prof, f"http://127.0.0.1:{port}/"],
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            url = f"http://127.0.0.1:{port}/"
+            cmd = ([FF, "--headless", "--new-instance", "--profile", prof, url] if FF else
+                   [CHROME, "--headless=new", "--no-sandbox", "--disable-gpu", "--no-first-run",
+                    "--disable-background-networking", "--disable-component-update", "--lang=en-US",
+                    "--user-data-dir=" + prof, url])
+            ff = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             try:
                 for _ in range(120):
                     if "fertig" in srv.res or "fehler" in srv.res:
@@ -338,6 +389,29 @@ class Browser(unittest.TestCase, ParityMixin):
         self.assertEqual(z, {"site-ui/" + k: v for k, v in py.items()})
         self.assertEqual(json.loads(base64.b64decode(r["dl"]["wizard.json"]).decode()), w)
         self.assertIn('"ether5"="trunk-ap"', py["hosts/sw1.rsc"])
+
+    def test_quickstart(self):
+        r = self.r
+        self.assertEqual(r["mode_auto"], "simple")
+        self.assertIn("Alles geprüft", r["qs_errcount"])
+        w = sw.normalize(r["qs_state"])
+        self.assertEqual(sw.validate(w), [])
+        self.assertEqual(w["site"], "site-qs")
+        self.assertEqual([(d["name"], d["role"], d["ip"], d["peer"], d["peerPort"]) for d in w["devices"]],
+                         [("rtr1", "router,manager", "192.168.10.1", "", ""),
+                          ("ap1", "ap", "192.168.10.31", "rtr1", "ether3"),
+                          ("ap2", "ap", "192.168.10.32", "rtr1", "ether4"),
+                          ("ap3", "ap", "192.168.10.33", "rtr1", "ether5")])
+        self.assertEqual([(x["key"], x["ssid"], x["vlan"]) for x in w["wifi"]["ssids"]],
+                         [("main", "Heim", 20), ("guest", "Heim-Gast", 40), ("iot", "Heim-IoT", 30)])
+        self.assertEqual(w["admin"]["mgmtExtra"], ["192.168.20.0/24"])
+        self.assertIn("rtr1: Router + Manager, Adresse 192.168.10.1", r["qs_summary"])
+        z = unzip(r["qs_dl"]["site-qs.zip"])
+        self.assertEqual(z, {"site-qs/" + k: v for k, v in py_files(w).items()})
+        self.assertIn("user", r["qs_bad"])
+        self.assertIn("Admin-Benutzer fehlt", r["qs_steperrs"])
+        # Rolle ohne Router: Gateway-Adresse wird frei, das Gerät bekommt eine Manager-Adresse
+        self.assertEqual(r["qs_roles"][0], ["rtr1", "switch,manager", "192.168.10.2"])
 
     def test_export(self):
         w = sw.normalize(self.r["after_export"])

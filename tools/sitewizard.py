@@ -252,7 +252,9 @@ def validate(w):
         e.append(("WIZ005", {"p": n["prefix"]}))
     if not (1 <= n["gw"] <= 254):
         e.append(("WIZ006", {"g": n["gw"]}))
-    if not NAME_RE.match(w["admin"]["user"]) or w["admin"]["user"] in ("admin", "cfm"):
+    if not w["admin"]["user"]:
+        e.append(("WIZ016", {}))
+    elif not NAME_RE.match(w["admin"]["user"]) or w["admin"]["user"] in ("admin", "cfm"):
         e.append(("WIZ007", {"u": w["admin"]["user"]}))
     for x in w["admin"]["mgmtExtra"]:
         if not CIDR_RE.match(x):
@@ -354,7 +356,9 @@ def validate(w):
         if not re.match(r"^[a-z][a-z0-9]*$", x["key"]) or x["key"] in ks:
             e.append(("WIZ042", {"k": x["key"]}))
         ks.add(x["key"])
-        if not x["ssid"] or len(x["ssid"].encode("utf-8")) > 32 or SSID_BAD.search(x["ssid"]):
+        if not x["ssid"]:
+            e.append(("WIZ017", {"k": x["key"]}))
+        elif len(x["ssid"].encode("utf-8")) > 32 or SSID_BAD.search(x["ssid"]):
             e.append(("WIZ043", {"k": x["key"], "s": x["ssid"]}))
         if x["vlan"] not in vids or x["vlan"] == ONB_VLAN:
             e.append(("WIZ044", {"k": x["key"], "v": x["vlan"]}))

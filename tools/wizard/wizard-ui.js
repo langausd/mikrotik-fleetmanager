@@ -8,7 +8,18 @@
   const STEP_T = { start: "WIZ201", net: "WIZ202", dev: "WIZ203", wifi: "WIZ204", extra: "WIZ205", check: "WIZ206" };
   const STATE_T = { new: "WIZ240", reset: "WIZ241", keep: "WIZ242", foreign: "WIZ243" };
   const ZONE_T = { lan: "WIZ225", iot: "WIZ226", guest: "WIZ227", mgmt: "WIZ228" };
+  // Einsteigerpfad: Rollen als Auswahl statt sechs Kästchen (andere Kombinationen nur unter „Alle Optionen“)
+  const ROLE_PRESETS = [["router", "WIZ341"], ["switch", "WIZ342"], ["ap", "WIZ343"], ["router,manager", "WIZ344"],
+    ["switch,manager", "WIZ345"], ["manager", "WIZ346"]];
+  // Fehler-ID -> Feld (data-k), damit das Feld rot umrandet wird
+  const FIELD = { WIZ001: "site", WIZ003: "mgmtVlan", WIZ004: "prefix", WIZ005: "prefix", WIZ007: "user", WIZ016: "user",
+    WIZ008: "mgmtExtra", WIZ040: "country", WIZ046: "syslog", WIZ047: "notify", WIZ048: "snmpfrom" };
+  const DEVF = { WIZ020: "dname", WIZ023: "dring", WIZ024: "dip", WIZ025: "dip", WIZ026: "dip", WIZ027: "duplink",
+    WIZ028: "dpeer", WIZ029: "dpeerport", WIZ032: "dwanif", WIZ033: "dwangw", WIZ034: "dports" };
+  const VLF = { WIZ010: "vid", WIZ011: "vname", WIZ013: "dhcp", WIZ014: "vnet", WIZ015: "vnet" };
+  const SSF = { WIZ017: "sname", WIZ042: "skey", WIZ043: "sname", WIZ044: "svlan", WIZ045: "sband" };
 
+  const MODEKEY = "cfm-wizard-mode";
   const store = {
     get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
     set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* ohne Speicher weiter */ } },
@@ -20,9 +31,14 @@
     const t = (D.texts[ui] || {})[id] || D.texts.de[id];
     return t === undefined ? id : C.fmt(t, kw || {});
   };
+  // einfach (Einsteiger) oder alle Optionen; wer schon einen Stand im Browser hat, behält die volle Ansicht
+  let mode = store.get(MODEKEY) || (store.get(KEY) ? "expert" : "simple");
+  const simple = () => mode === "simple";
   let step = STEPS.includes((window.location.hash || "").slice(1)) ? window.location.hash.slice(1) : "start";
   let notes = [];      // Meldungen der letzten Einlese-Aktion
   let preview = "ONBOARDING.md";
+  // Antworten des Schnellstarts (nur in dieser Sitzung)
+  const qs = { layout: "switch", aps: 2, user: "", ssid: "", guest: true, iot: false, lanAdmin: true };
 
   function today() {
     if (window.CFM_WIZ_TODAY) return window.CFM_WIZ_TODAY;
@@ -112,6 +128,38 @@
     });
     const s = $("#errcount");
     if (s) s.textContent = e.length ? T("WIZ290", { n: e.length }) : T("WIZ291");
+    const box = $("#steperrs");
+    if (box) {
+      const mine = e.filter((x) => x[2] === step);
+      const ul = box.querySelector("ul");
+      ul.textContent = "";
+      mine.forEach(([id, kw]) => ul.append(h("li", null, T(id, kw))));
+      box.style.display = mine.length ? "" : "none";
+    }
+    marks(e);
+  }
+  function fieldOf(w, id, kw) {
+    if (FIELD[id]) return FIELD[id];
+    if (id === "WIZ006") return kw.g === w.net.gw ? "gw" : "";
+    if (id === "WIZ035") {
+      const i = w.devices.findIndex((d) => d.name === kw.n);
+      if (i < 0) return "";
+      const d = w.devices[i];
+      return (kw.p === "portDefault" ? "dportdef" : kw.p === d.uplink ? "dupprof" : "dports") + i;
+    }
+    let i = -1, f = "";
+    if (DEVF[id]) { f = DEVF[id]; i = w.devices.findIndex((d) => d.name === kw.n); }
+    else if (VLF[id]) { f = VLF[id]; i = w.vlans.findIndex((v) => v.vid === kw.v); }
+    else if (SSF[id]) { f = SSF[id]; i = w.wifi.ssids.findIndex((x) => x.key === kw.k); }
+    return i < 0 ? "" : f + i;
+  }
+  function marks(e) {
+    document.querySelectorAll(".bad").forEach((x) => x.classList.remove("bad"));
+    const w = C.normalize(st);
+    for (const [id, kw] of e) {
+      const k = fieldOf(w, id, kw), el = k && document.querySelector('[data-k="' + k + '"]');
+      if (el) el.classList.add("bad");
+    }
   }
 
   // ------------------------------------------------------------ Einlesen
@@ -175,6 +223,57 @@
     return "";
   }
 
+  // Router brauchen eine feste Adresse (Gateway bzw. .250 + routerId, WIZ026): nach jeder Änderung an Rollen,
+  // Reihenfolge oder Geräten nachziehen. Ein Gerät, das kein Router mehr ist, gibt die Router-Adresse ab.
+  function fixIps(changedDev) {
+    const w = C.normalize(st);
+    st.devices.forEach((d, i) => { const hint = C.ipHint(w, w.devices[i]); if (hint) d.ip = hint; });
+    const d = changedDev;
+    if (!d || C.ipHint(w, w.devices[st.devices.indexOf(d)] || {}) || d.state === "foreign") return;
+    const host = +(String(d.ip).split(".")[3] || 0);
+    const taken = st.devices.some((x) => x !== d && x.ip === d.ip);
+    if (!d.ip || host === w.net.gw || host > 250 || taken) d.ip = suggestIp(d);
+  }
+  // erster freier Port an der Gegenstelle (ether2 …), damit Einsteiger nicht zählen müssen
+  function freePort(peerName, self) {
+    const w = C.normalize(st), p = w.devices.find((x) => x.name === peerName);
+    if (!p) return "";
+    const used = new Set([p.uplink, p.wan.if].concat(p.ports.map((x) => x.port),
+      w.devices.filter((c) => c.peer === p.name && c.name !== self).map((c) => c.peerPort)));
+    for (let i = 2; i < 64; i++) if (!used.has("ether" + i)) return "ether" + i;
+    return "";
+  }
+  function nextName(prefix) {
+    const names = new Set(st.devices.map((d) => String(d.name).toLowerCase()));
+    let i = 1;
+    while (names.has(prefix + i)) i++;
+    return prefix + i;
+  }
+  function roleText(role) {
+    const p = ROLE_PRESETS.find(([r]) => r === role);
+    return p ? T(p[1]) : role;
+  }
+  function addDevice(role) {
+    const w = C.normalize(st), mgr = C.primary(w);
+    const peer = mgr ? mgr.name : "";
+    const d = C.normalize({ devices: [{ name: nextName(role === "ap" ? "ap" : "sw"), role: role, ring: 1, state: "new",
+      uplink: "ether1", peer: peer, peerPort: peer ? freePort(peer) : "" }] }).devices[0];
+    st.devices.push(d);
+    d.ip = suggestIp(d);
+    changed(true);
+  }
+  // Schnellstart (Einsteigerpfad): aus wenigen Antworten eine vollständige Site
+  function quickstart() {
+    const same = (x) => { const n = C.normalize(x); n.site = ""; n.lang = ""; return C.dumps(n); };
+    if (same(st) !== same(fresh()) && !window.confirm(T("WIZ334"))) return;
+    const name = String(qs.ssid).trim();
+    st = C.quickstart(Object.assign({}, qs, { site: st.site, lang: st.lang,
+      guestSsid: name ? name + "-" + T("WIZ336") : "", iotSsid: name ? name + "-IoT" : "" }));
+    notes = [T("WIZ335", { n: st.devices.length })];
+    step = "check";
+    changed(true);
+  }
+
   // ------------------------------------------------------------ Schritte
   function stepStart() {
     return [
@@ -182,6 +281,17 @@
       h("div", { class: "grid2" },
         field(T("WIZ211"), inp(st, "site", { id: "site", ph: "site-a" }), T("WIZ212")),
         field(T("WIZ213"), sel(st, "lang", D.langs.map((l) => [l, l === "de" ? "Deutsch" : l === "en" ? "English" : l]), false, "lang"), T("WIZ214"))),
+      h("div", { class: "card qs" }, h("h4", null, T("WIZ323")), h("p", null, T("WIZ324")),
+        h("div", { class: "grid2" },
+          field(T("WIZ325"), sel(qs, "layout", [["switch", T("WIZ327")], ["router", T("WIZ326")]], false, "qslayout")),
+          field(T("WIZ328"), inp(qs, "aps", { num: true, size: 3, id: "qsaps" }), T("WIZ337"))),
+        h("div", { class: "grid2" },
+          field(T("WIZ237"), inp(qs, "user", { id: "qsuser", ph: "netadmin" }), T("WIZ238")),
+          field(T("WIZ329"), inp(qs, "ssid", { id: "qsssid" }))),
+        h("div", { class: "field" }, chk(qs, "guest", T("WIZ330"), false, "qsguest"), h("br"),
+          chk(qs, "iot", T("WIZ331"), false, "qsiot"), h("br"), chk(qs, "lanAdmin", T("WIZ332"), false, "qslan")),
+        h("p", { class: "hint" }, T("WIZ339")),
+        btn(T("WIZ333"), quickstart, "primary", "qsgo")),
       h("h3", null, T("WIZ215")),
       h("div", { class: "cards" },
         h("div", { class: "card" }, h("h4", null, T("WIZ216")), h("p", null, T("WIZ217")),
@@ -203,28 +313,44 @@
     const exIn = h("input", { type: "text", value: ex.v, "data-k": "mgmtExtra", placeholder: "192.168.20.50/32",
       oninput: (ev) => { st.admin.mgmtExtra = ev.target.value.split(/[\s,;]+/).filter((x) => x); changed(false); } });
     const zones = C.ZONES.map((z) => [z, T(ZONE_T[z])]);
+    const sv = simple() && st.vlans.every((v) => !v.net);   // Einsteiger: DHCP und Trennen nach Vorgabe
     const rows = st.vlans.map((v, i) => h("tr", null,
       h("td", null, inp(v, "vid", { num: true, size: 5, id: "vid" + i })),
       h("td", null, inp(v, "name", { size: 10, id: "vname" + i })),
       h("td", null, sel(v, "zone", zones, false, "zone" + i)),
-      h("td", null, inp(v, "dhcp", { size: 9, ph: "100-200", id: "dhcp" + i })),
-      h("td", { class: "c" }, h("input", { type: "checkbox", checked: v.isolate, onchange: (ev) => { v.isolate = ev.target.checked; changed(false); } })),
-      h("td", null, inp(v, "net", { size: 15, ph: T("WIZ236"), id: "vnet" + i })),
+      sv ? null : h("td", null, inp(v, "dhcp", { size: 9, ph: "100-200", id: "dhcp" + i })),
+      sv ? null : h("td", { class: "c" }, h("input", { type: "checkbox", checked: v.isolate, onchange: (ev) => { v.isolate = ev.target.checked; changed(false); } })),
+      sv ? null : h("td", null, inp(v, "net", { size: 15, ph: T("WIZ236"), id: "vnet" + i })),
       h("td", null, btn("✕", () => { st.vlans.splice(i, 1); changed(true); }, "subtle", "vdel" + i))));
+    // Admin-PC im LAN: Netz mit einem Klick in mgmtExtra (sonst sperrt sich aus, wer nicht im MGMT-VLAN hängt)
+    const w = C.normalize(st);
+    const lanBoxes = w.vlans.filter((v) => v.zone === "lan" && v.vid <= 255).map((v) => {
+      const net = v.net || "192.168." + v.vid + ".0/24";
+      const on = st.admin.mgmtExtra.includes(net);
+      return h("label", { class: "chk" }, h("input", { type: "checkbox", checked: on, "data-k": "lanadm" + v.vid,
+        onchange: (ev) => {
+          st.admin.mgmtExtra = st.admin.mgmtExtra.filter((x) => x !== net);
+          if (ev.target.checked) st.admin.mgmtExtra.push(net);
+          changed(true);
+        } }), " ", T("WIZ338", { n: v.name, v: v.vid, net: net }));
+    });
+    const hide = simple() && st.net.mgmtVlan === 10 && st.net.prefix === "192.168.10" && st.net.gw === 1 &&
+      w.net.domain === "internal";
     return [
-      h("p", { class: "lead" }, T("WIZ230")),
-      h("div", { class: "grid3" },
+      h("p", { class: "lead" }, simple() ? T("WIZ340") : T("WIZ230")),
+      hide ? h("p", { class: "hint" }, T("WIZ356")) : h("div", { class: "grid3" },
         field(T("WIZ231"), inp(st.net, "mgmtVlan", { num: true, id: "mgmtVlan" })),
         field(T("WIZ232"), inp(st.net, "prefix", { ph: "192.168.10", id: "prefix" }), T("WIZ233")),
         field(T("WIZ234"), inp(st.net, "gw", { num: true, id: "gw" }), T("WIZ235"))),
       h("div", { class: "grid3" },
         field(T("WIZ237"), inp(st.admin, "user", { id: "user", ph: "netadmin" }), T("WIZ238")),
-        field(T("WIZ239"), exIn, T("WIZ244")),
-        field(T("WIZ245"), inp(st.net, "domain", { id: "domain" }), T("WIZ246"))),
+        field(T("WIZ239"), h("div", null, exIn, lanBoxes.length ? h("div", null, lanBoxes) : null), T("WIZ244")),
+        hide ? null : field(T("WIZ245"), inp(st.net, "domain", { id: "domain" }), T("WIZ246"))),
       h("h3", null, T("WIZ247")),
       h("p", { class: "hint" }, T("WIZ248", { mv: st.net.mgmtVlan })),
       h("table", { class: "tbl" },
-        h("tr", null, [T("WIZ249"), T("WIZ250"), T("WIZ251"), T("WIZ252"), T("WIZ253"), T("WIZ254"), ""].map((x) => h("th", null, x))),
+        h("tr", null, (sv ? [T("WIZ249"), T("WIZ250"), T("WIZ251"), ""] :
+          [T("WIZ249"), T("WIZ250"), T("WIZ251"), T("WIZ252"), T("WIZ253"), T("WIZ254"), ""]).map((x) => h("th", null, x))),
         rows),
       btn(T("WIZ255"), () => {
         const used = new Set(st.vlans.map((v) => +v.vid).concat([+st.net.mgmtVlan, 88]));
@@ -243,19 +369,25 @@
       oninput: (ev) => { d.name = ev.target.value; changed(false); },
       onchange: () => { st.devices.forEach((x) => { if (x.peer === old && old) x.peer = d.name; }); changed(true); } });
     const head = h("div", { class: "dhead" }, h("strong", null, "#" + (i + 1)), nameIn,
-      sel(d, "state", C.STATES.map((s) => [s, T(STATE_T[s])]), true, "dstate" + i),
+      h("select", { "data-k": "dstate" + i, onchange: (ev) => { d.state = ev.target.value; fixIps(d); changed(true); } },
+        C.STATES.map((s) => h("option", { value: s, selected: d.state === s ? "selected" : null }, T(STATE_T[s])))),
       h("span", { class: "grow" }),
-      btn("↑", () => { if (i > 0) { st.devices.splice(i - 1, 0, st.devices.splice(i, 1)[0]); changed(true); } }, "subtle"),
-      btn("↓", () => { if (i < st.devices.length - 1) { st.devices.splice(i + 1, 0, st.devices.splice(i, 1)[0]); changed(true); } }, "subtle"),
-      btn("✕", () => { st.devices.splice(i, 1); changed(true); }, "subtle", "ddel" + i));
+      btn("↑", () => { if (i > 0) { st.devices.splice(i - 1, 0, st.devices.splice(i, 1)[0]); fixIps(); changed(true); } }, "subtle"),
+      btn("↓", () => { if (i < st.devices.length - 1) { st.devices.splice(i + 1, 0, st.devices.splice(i, 1)[0]); fixIps(); changed(true); } }, "subtle"),
+      btn("✕", () => { st.devices.splice(i, 1); fixIps(); changed(true); }, "subtle", "ddel" + i));
     if (d.state === "foreign") return h("div", { class: "dev foreign" }, head, h("p", { class: "hint" }, T("WIZ256")));
     const rs = new Set(d.role.split(",").map((x) => x.trim()).filter((x) => x));
-    const roleBox = h("div", { class: "roles" }, C.ROLES.map((r) => h("label", { class: "chk" },
-      h("input", { type: "checkbox", checked: rs.has(r), "data-k": "role" + i + r, onchange: (ev) => {
-        if (ev.target.checked) rs.add(r); else rs.delete(r);
-        d.role = C.ROLES.filter((x) => rs.has(x)).join(",");
-        changed(true);
-      } }), " ", r)));
+    const role0 = C.ROLES.filter((x) => rs.has(x)).join(",");
+    const roleBox = simple() && ROLE_PRESETS.some(([r]) => r === role0) ?
+      h("select", { "data-k": "drole" + i, onchange: (ev) => { d.role = ev.target.value; fixIps(d); changed(true); } },
+        ROLE_PRESETS.map(([r, t]) => h("option", { value: r, selected: r === role0 ? "selected" : null }, T(t)))) :
+      h("div", { class: "roles" }, C.ROLES.map((r) => h("label", { class: "chk" },
+        h("input", { type: "checkbox", checked: rs.has(r), "data-k": "role" + i + r, onchange: (ev) => {
+          if (ev.target.checked) rs.add(r); else rs.delete(r);
+          d.role = C.ROLES.filter((x) => rs.has(x)).join(",");
+          fixIps(d);
+          changed(true);
+        } }), " ", r)));
     const ipIn = inp(d, "ip", { id: "dip" + i, size: 14 });
     const portsTxt = d.ports.map((p) => p.port + "=" + p.profile).join("\n");
     const portsIn = h("textarea", { rows: Math.max(2, d.ports.length + 1), "data-k": "dports" + i, spellcheck: "false",
@@ -274,18 +406,28 @@
         if (k >= 0) { if (!d.uplinkProfile && d.ports[k].profile !== auto) d.uplinkProfile = d.ports[k].profile; d.ports.splice(k, 1); }
         changed(true);
       } });
-    const peerSel = sel(d, "peer", [["", T("WIZ257")]].concat(names.map((n) => [n, n])), true, "dpeer" + i);
+    const peerSel = h("select", { "data-k": "dpeer" + i, onchange: (ev) => {
+      d.peer = ev.target.value;
+      // Port dort vorschlagen, wenn leer oder an der neuen Gegenstelle schon belegt
+      const w = C.normalize(st), p = w.devices.find((x) => x.name === d.peer);
+      const busy = p && w.devices.some((c) => c.name !== d.name && c.peer === p.name && c.peerPort === d.peerPort);
+      if (p && (!d.peerPort || busy)) d.peerPort = freePort(d.peer, d.name);
+      changed(true);
+    } }, [["", T("WIZ257")]].concat(names.map((n) => [n, n])).map(([v, l]) =>
+      h("option", { value: v, selected: d.peer === v ? "selected" : null }, l)));
+    const sd = simple();
     const body = [
       h("div", { class: "grid4" },
         field(T("WIZ258"), roleBox),
-        field(T("WIZ259"), sel(d, "ring", [[0, "0 – " + T("WIZ260")], [1, "1"], [2, "2"]], false, "dring" + i)),
+        sd ? null : field(T("WIZ259"), sel(d, "ring", [[0, "0 – " + T("WIZ260")], [1, "1"], [2, "2"]], false, "dring" + i)),
         field(T("WIZ261"), h("div", { class: "row" }, ipIn, btn(T("WIZ262"), () => { d.ip = suggestIp(d); changed(true); }, "subtle", "dipsug" + i))),
         field(T("WIZ263"), h("div", { class: "row" }, inp(d, "model", { size: 12, id: "dmodel" + i, ph: "hAP ax³" }), inp(d, "serial", { size: 11, ph: T("WIZ264"), id: "dserial" + i })))),
       h("div", { class: "grid4" },
         field(T("WIZ265"), upIn, T("WIZ266")),
         field(T("WIZ267"), peerSel),
         field(T("WIZ268"), inp(d, "peerPort", { size: 10, id: "dpeerport" + i, ph: "ether2" })),
-        field(T("WIZ269"), inp(d, "uplinkProfile", { size: 12, ph: T("WIZ274", { p: auto }), id: "dupprof" + i }), T("WIZ275"))),
+        sd && !d.uplinkProfile && d.state === "new" ? null :
+          field(T("WIZ269"), inp(d, "uplinkProfile", { size: 12, ph: T("WIZ274", { p: auto }), id: "dupprof" + i }), T("WIZ275"))),
     ];
     if (rs.has("router")) {
       const wn = d.wan;
@@ -295,9 +437,11 @@
         wn.dhcp ? null : field(T("WIZ279"), inp(wn, "gw", { size: 14, id: "dwangw" + i })),
         wn.dhcp ? null : field(T("WIZ280"), inp(wn, "addr", { size: 16, ph: "203.0.113.2/29", id: "dwanaddr" + i }))));
     }
-    body.push(h("div", { class: "grid2" },
-      field(T("WIZ281"), portsIn, T("WIZ282")),
-      field(T("WIZ283"), inp(d, "portDefault", { size: 12, ph: "access:20", id: "dportdef" + i }), T("WIZ284"))));
+    if (!sd || d.ports.length || d.portDefault) {
+      body.push(h("div", { class: "grid2" },
+        field(T("WIZ281"), portsIn, T("WIZ282")),
+        field(T("WIZ283"), inp(d, "portDefault", { size: 12, ph: "access:20", id: "dportdef" + i }), T("WIZ284"))));
+    }
     return h("div", { class: "dev" }, head, body);
   }
 
@@ -321,17 +465,11 @@
 
   function stepDev() {
     return [
-      h("p", { class: "lead" }, T("WIZ285")),
+      h("p", { class: "lead" }, simple() ? T("WIZ347") : T("WIZ285")),
       st.devices.map(deviceCard),
       h("div", { class: "row" },
-        btn(T("WIZ286"), () => {
-          const n = st.devices.length + 1;
-          const d = C.normalize({ devices: [{ name: "dev" + n, role: "switch", ring: 1, state: "new", uplink: "ether1",
-            peer: (C.primary(C.normalize(st)) || {}).name || "" }] }).devices[0];
-          st.devices.push(d);
-          d.ip = suggestIp(d);
-          changed(true);
-        }, "", "dadd"),
+        btn(T("WIZ286"), () => addDevice("switch"), "", "dadd"),
+        btn(T("WIZ355"), () => addDevice("ap"), "", "dadd_ap"),
         btn(T("WIZ287"), () => { st.devices.push(C.normalize({ devices: [{ name: "extern" + (st.devices.length + 1), state: "foreign" }] }).devices[0]); changed(true); }, "subtle")),
       h("h3", null, T("WIZ288")),
       h("pre", { class: "tree", id: "tree" }, tree()),
@@ -340,21 +478,29 @@
 
   function stepWifi() {
     const vl = [[+st.net.mgmtVlan, st.net.mgmtVlan + " MGMT"]].concat(st.vlans.map((v) => [+v.vid, v.vid + " " + v.name]));
+    const sw = simple();   // Einsteiger: Schlüssel, Trennen und alte Geräte nach Vorgabe
     const rows = st.wifi.ssids.map((x, i) => h("tr", null,
-      h("td", null, inp(x, "key", { size: 8, id: "skey" + i })),
+      sw ? null : h("td", null, inp(x, "key", { size: 8, id: "skey" + i })),
       h("td", null, inp(x, "ssid", { size: 16, id: "sname" + i })),
       h("td", null, sel(x, "vlan", vl, false, "svlan" + i)),
       h("td", null, sel(x, "bands", [["2,5", "2,4 + 5 GHz"], ["2", "2,4 GHz"], ["5", "5 GHz"]], false, "sband" + i)),
-      h("td", { class: "c" }, h("input", { type: "checkbox", checked: x.isolation, onchange: (ev) => { x.isolation = ev.target.checked; changed(false); } })),
-      h("td", { class: "c" }, h("input", { type: "checkbox", checked: x.legacy, onchange: (ev) => { x.legacy = ev.target.checked; changed(false); } })),
+      sw ? null : h("td", { class: "c" }, h("input", { type: "checkbox", checked: x.isolation, onchange: (ev) => { x.isolation = ev.target.checked; changed(false); } })),
+      sw ? null : h("td", { class: "c" }, h("input", { type: "checkbox", checked: x.legacy, onchange: (ev) => { x.legacy = ev.target.checked; changed(false); } })),
       h("td", null, btn("✕", () => { st.wifi.ssids.splice(i, 1); changed(true); }, "subtle"))));
     return [
       h("p", { class: "lead" }, T("WIZ292")),
       field(T("WIZ293"), inp(st.wifi, "country", { id: "country" }), T("WIZ294")),
       h("table", { class: "tbl" },
-        h("tr", null, [T("WIZ295"), T("WIZ296"), "VLAN", T("WIZ297"), T("WIZ298"), T("WIZ299"), ""].map((x) => h("th", null, x))),
+        h("tr", null, (sw ? [T("WIZ296"), "VLAN", T("WIZ297"), ""] :
+          [T("WIZ295"), T("WIZ296"), "VLAN", T("WIZ297"), T("WIZ298"), T("WIZ299"), ""]).map((x) => h("th", null, x))),
         rows),
-      btn(T("WIZ300"), () => { st.wifi.ssids.push({ key: "ssid" + (st.wifi.ssids.length + 1), ssid: "", vlan: 20, bands: "2,5", isolation: false, legacy: false }); changed(true); }),
+      btn(T("WIZ300"), () => {
+        const keys = new Set(st.wifi.ssids.map((x) => x.key));
+        let n = st.wifi.ssids.length + 1;
+        while (keys.has("ssid" + n)) n++;
+        st.wifi.ssids.push({ key: "ssid" + n, ssid: "", vlan: 20, bands: "2,5", isolation: false, legacy: false });
+        changed(true);
+      }),
       h("p", { class: "hint" }, T("WIZ301")),
     ];
   }
@@ -383,6 +529,7 @@
   function stepCheck() {
     const w = norm(), e = C.validate(w, D.langs);
     const out = [h("p", { class: "lead", id: "errcount" })];
+    if (notes.length) out.push(h("ul", { class: "notes" }, notes.map((n) => h("li", null, n))));
     if (e.length) {
       out.push(h("ul", { class: "errs", id: "errs" }, e.map(([id, kw, where]) => h("li", null,
         h("a", { href: "#", onclick: (ev) => { ev.preventDefault(); step = where || "start"; render(); } }, T(STEP_T[where] || "WIZ201")),
@@ -391,6 +538,7 @@
     const warn = C.warnings(w);
     if (!e.length) {
       warn.forEach(([id, kw]) => out.push(h("p", { class: "warn" }, T(id, kw).replace(/^- \[ \] /, "").replace(/\*\*/g, ""))));
+      out.push(summary(w));
       const files = C.generate(w, D);
       if (!(preview in files)) preview = "ONBOARDING.md";
       out.push(h("div", { class: "row" },
@@ -405,6 +553,17 @@
       out.push(btn(T("WIZ316"), () => download("wizard.json", C.dumps(w), "application/json"), "", "savejson"));
     }
     return out;
+  }
+
+  // Was entsteht, in Worten (Einsteiger lesen das statt der Dateien)
+  function summary(w) {
+    const li = C.cfmDevices(w).map((d) => h("li", null, T("WIZ350", { name: d.name, roles: roleText(d.role), ip: d.ip }) +
+      (d.peer ? T("WIZ351", { peer: d.peer, port: d.peerPort, up: d.uplink }) : "")));
+    w.wifi.ssids.forEach((x) => li.push(h("li", null, T("WIZ352", { s: x.ssid, v: x.vlan }))));
+    const ex = w.admin.mgmtExtra;
+    return h("div", { id: "summary" }, h("h3", null, T("WIZ349")), h("ul", null, li),
+      ex.length ? h("p", { class: "hint" }, T("WIZ353", { list: ex.join(", "), mv: w.net.mgmtVlan })) :
+        h("p", { class: "warn" }, T("WIZ354", { mv: w.net.mgmtVlan })));
   }
 
   function download(name, data, type) {
@@ -424,27 +583,35 @@
     const app = $("#app");
     app.textContent = "";
     const fn = { start: stepStart, net: stepNet, dev: stepDev, wifi: stepWifi, extra: stepExtra, check: stepCheck }[step];
-    const k = STEPS.indexOf(step);
+    const ex = st.extras || {};
+    const vis = STEPS.filter((s) => s !== "extra" || !simple() || step === "extra" || ex.syslog || ex.notify ||
+      (ex.snmp && ex.snmp.from));
+    const k = vis.indexOf(step);
     app.append(
       h("header", null,
         h("h1", null, T("WIZ200")),
         h("span", { class: "grow" }),
+        h("select", { "data-k": "mode", title: T("WIZ322"), onchange: (ev) => { mode = ev.target.value; store.set(MODEKEY, mode); render(); } },
+          [["simple", T("WIZ320")], ["expert", T("WIZ321")]].map(([v, l]) => h("option", { value: v, selected: v === mode ? "selected" : null }, l))),
         h("select", { "data-k": "ui", onchange: (ev) => { ui = ev.target.value; store.set(UIKEY, ui); render(); } },
           D.langs.map((l) => h("option", { value: l, selected: l === ui ? "selected" : null }, l.toUpperCase())))),
-      h("nav", { class: "steps" }, STEPS.map((s, i) => h("button", {
+      h("nav", { class: "steps" }, vis.map((s, i) => h("button", {
         type: "button", "data-step": s, class: s === step ? "on" : "", onclick: () => { step = s; render(); },
       }, (i + 1) + ". " + T(STEP_T[s]), h("span", { class: "badge" })))),
-      h("main", null, h("h2", null, T(STEP_T[step])), fn()),
+      h("main", null, h("h2", null, T(STEP_T[step])),
+        step === "check" ? null : h("div", { class: "steperrs", id: "steperrs", style: "display:none" },
+          h("strong", null, T("WIZ348")), h("ul", { class: "errs" })),
+        fn()),
       h("footer", null,
-        k > 0 ? btn("← " + T(STEP_T[STEPS[k - 1]]), () => { step = STEPS[k - 1]; render(); }) : h("span"),
+        k > 0 ? btn("← " + T(STEP_T[vis[k - 1]]), () => { step = vis[k - 1]; render(); }) : h("span"),
         h("span", { class: "grow" }),
-        k < STEPS.length - 1 ? btn(T(STEP_T[STEPS[k + 1]]) + " →", () => { step = STEPS[k + 1]; render(); }, "primary", "next") : null));
+        k >= 0 && k < vis.length - 1 ? btn(T(STEP_T[vis[k + 1]]) + " →", () => { step = vis[k + 1]; render(); }, "primary", "next") : null));
     status();
   }
 
   window.cfmWizard = {
     get state() { return st; }, set state(v) { st = C.normalize(v); save(); render(); },
-    go(s) { step = s; render(); }, render: render, loadJson: loadJson, loadExport: loadExport, norm: norm,
+    go(s) { step = s; render(); }, render: render, setMode(m) { mode = m; store.set(MODEKEY, m); render(); }, loadJson: loadJson, loadExport: loadExport, norm: norm,
   };
   render();
 })();

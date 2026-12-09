@@ -161,7 +161,8 @@
     if (!PREFIX_RE.test(n.prefix) || n.prefix.split(".").some((x) => +x > 255)) E("WIZ004", { p: n.prefix }, "net");
     else if (n.prefix === "192.168." + ONB_VLAN) E("WIZ005", { p: n.prefix }, "net");
     if (!(1 <= n.gw && n.gw <= 254)) E("WIZ006", { g: n.gw }, "net");
-    if (!NAME_RE.test(w.admin.user) || ["admin", "cfm"].includes(w.admin.user)) E("WIZ007", { u: w.admin.user }, "net");
+    if (!w.admin.user) E("WIZ016", {}, "net");
+    else if (!NAME_RE.test(w.admin.user) || ["admin", "cfm"].includes(w.admin.user)) E("WIZ007", { u: w.admin.user }, "net");
     for (const x of w.admin.mgmtExtra) if (!CIDR_RE.test(x)) E("WIZ008", { n: x }, "net");
     const seen = new Set();
     for (const v of w.vlans) {
@@ -230,7 +231,8 @@
     for (const x of w.wifi.ssids) {
       if (!/^[a-z][a-z0-9]*$/.test(x.key) || ks.has(x.key)) E("WIZ042", { k: x.key }, "wifi");
       ks.add(x.key);
-      if (!x.ssid || utf8len(x.ssid) > 32 || SSID_BAD.test(x.ssid)) E("WIZ043", { k: x.key, s: x.ssid }, "wifi");
+      if (!x.ssid) E("WIZ017", { k: x.key }, "wifi");
+      else if (utf8len(x.ssid) > 32 || SSID_BAD.test(x.ssid)) E("WIZ043", { k: x.key, s: x.ssid }, "wifi");
       if (!vids.includes(x.vlan) || x.vlan === ONB_VLAN) E("WIZ044", { k: x.key, v: x.vlan }, "wifi");
       if (!["2", "5", "2,5"].includes(x.bands)) E("WIZ045", { k: x.key, b: x.bands }, "wifi");
     }
@@ -734,9 +736,51 @@
     return r;
   }
 
+  // ------------------------------------------------------------ Schnellstart (nur Oberfläche, kein Gegenstück in sitewizard.py)
+  // Einsteigerpfad: aus wenigen Antworten eine vollständige wizard.json mit den Vorgaben des Wizards.
+  // o.layout: "router" = ein Router ist auch Manager, APs direkt daran; "switch" = Switch als Manager, Router und APs
+  // daran (wie tools/chr-lab/wizard-lab.json). o.aps: Anzahl APs; o.guest, o.iot: Netze dazu; o.lanAdmin: Admin-PC im
+  // LAN (mgmtExtra); o.ssid, o.guestSsid, o.iotSsid: Namen der WLANs; o.user, o.site, o.lang.
+  const QS_LAYOUTS = ["router", "switch"];
+  function quickstart(o) {
+    o = o || {};
+    const layout = QS_LAYOUTS.includes(o.layout) ? o.layout : "switch";
+    const aps = Math.max(0, Math.min(20, i_(o.aps, 2)));
+    const ssid = s_(o.ssid);
+    const vlans = [{ vid: 20, name: "LAN", zone: "lan", dhcp: "100-200" }];
+    if (o.iot) vlans.push({ vid: 30, name: "IOT", zone: "iot", dhcp: "100-200", isolate: true });
+    if (o.guest) vlans.push({ vid: 40, name: "GAST", zone: "guest", dhcp: "100-200", isolate: true });
+    const wan = { if: "ether1", dhcp: true };
+    const devices = [];
+    let hub;
+    if (layout === "router") {
+      hub = "rtr1";
+      devices.push({ name: hub, role: "router,manager", ring: 2, ip: "192.168.10.1", state: "new", uplink: "ether2", wan: wan });
+    } else {
+      hub = "cm1";
+      devices.push({ name: hub, role: "switch,manager", ring: 2, ip: "192.168.10.2", state: "new", uplink: "ether1" });
+      devices.push({ name: "rtr1", role: "router", ring: 2, ip: "192.168.10.1", state: "new", uplink: "ether2",
+        peer: hub, peerPort: "ether2", wan: wan });
+    }
+    for (let i = 1; i <= aps; i++) {
+      devices.push({ name: "ap" + i, role: "ap", ring: i === 1 ? 0 : 1, ip: "192.168.10." + (30 + i), state: "new",
+        uplink: "ether1", peer: hub, peerPort: "ether" + (i + 2) });
+    }
+    const ssids = [{ key: "main", ssid: ssid, vlan: 20, bands: "2,5" }];
+    if (o.guest) ssids.push({ key: "guest", ssid: s_(o.guestSsid), vlan: 40, bands: "2,5", isolation: true });
+    if (o.iot) ssids.push({ key: "iot", ssid: s_(o.iotSsid), vlan: 30, bands: "2", legacy: true });
+    return normalize({
+      lang: s_(o.lang) || "de", site: s_(o.site) || "site-a",
+      net: { mgmtVlan: 10, prefix: "192.168.10", gw: 1 },
+      admin: { user: s_(o.user), mgmtExtra: o.lanAdmin ? ["192.168.20.0/24"] : [] },
+      vlans: vlans, devices: devices, wifi: { country: s_(o.country) || "Germany", ssids: ssids },
+    });
+  }
+
   const api = {
-    FORMAT, ONB_VLAN, ROLES, STATES, ZONES, FEATURES, normalize, dumps, validate, warnings, generate, planOrder,
+    FORMAT, ONB_VLAN, ROLES, STATES, ZONES, FEATURES, QS_LAYOUTS, normalize, dumps, validate, warnings, generate, planOrder,
     upstream, ipHint, routerId, linkProfile, primary, cfmDevices, children, fmt, zip, crc32, parseExport, has, roles,
+    quickstart,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.cfmWizardCore = api;

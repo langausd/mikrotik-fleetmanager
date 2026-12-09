@@ -349,9 +349,12 @@ oder als NetBox-Export ([`netbox-export.py`](#netbox-exportpy)). Die Seite läuf
   `cfm/work`, Inventar-Kopf, `templates/STAND.<sprache>.md`, `bootstrap-manager.rsc` je Sprache und die Texte
   `WIZnnn`. Nach Änderungen an einer dieser Quellen `tools/wizard/build.py` und die gebaute Datei mit committen;
   `build.py --check` prüft das (Pre-Commit-Hook, CI).
+* Einsteigerpfad (1.0): Schnellstart auf der Startseite (`quickstart()` in `wizard-core.js`, nur Oberfläche, ohne
+  Gegenstück in Python) und Modus „Einfach“ (Schalter oben rechts, gemerkt im Browser). Wer schon einen Stand im
+  Browser hat, startet mit „Alle Optionen“. Gesetzte Werte bleiben auch im Modus „Einfach“ sichtbar.
 * `wizard-core.js` und `tools/sitewizard.py` (für `new-site.py --from`) sind zwei Fassungen desselben Generators.
   `wizard-test.py` prüft, dass sie aus denselben `wizard.json` byteweise dieselben Dateien erzeugen (in node, sonst
-  Firefox headless), dazu die Bedienung der Seite, das ZIP und das Einlesen von Exporten (Firefox). Im Labor:
+  Firefox oder Chromium headless), dazu die Bedienung der Seite samt Schnellstart, das ZIP und das Einlesen von Exporten (Firefox, sonst Chromium). Im Labor:
   `chr-lab/e2e-wizard.sh`.
 
 ## `upgrade-mirror.py`

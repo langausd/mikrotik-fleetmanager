@@ -2030,6 +2030,8 @@ WIZ012	-	VLAN {v}: Zone {z} unbekannt ({zs})
 WIZ013	-	VLAN {v}: DHCP-Bereich {d} – erwartet a-b mit 1 <= a < b <= 254
 WIZ014	-	VLAN {v}: über 255 braucht ein eigenes Netz (net)
 WIZ015	-	VLAN {v}: Netz {n} – erwartet a.b.c.d/nn
+WIZ016	-	Dein Admin-Benutzer fehlt – ein eigener Name wie netadmin (admin und cfm sind vergeben)
+WIZ017	-	SSID {k}: Name fehlt – so heißt das WLAN, das deine Clients sehen
 WIZ020	-	Gerät {n}: Name fehlt, ungültig (Buchstaben, Ziffern, - und _) oder doppelt
 WIZ021	-	Gerät {n}: Zustand {s} unbekannt
 WIZ022	-	Gerät {n}: Rolle {r} – erlaubt: {rs}, mehrere mit Komma
@@ -2233,3 +2235,40 @@ WIZ315	-	Site als ZIP herunterladen
 WIZ316	-	wizard.json speichern
 WIZ317	-	<p><b>So geht's weiter:</b> Das ZIP im Wurzelverzeichnis des cfm-Repos (bzw. des entpackten Release) auspacken, so dass <code>{site}/</code> neben <code>tools/</code> liegt. Dann <code>{site}/ONBOARDING.md</code> Schritt für Schritt abarbeiten. Mit Python lässt sich die Site jederzeit neu erzeugen: <code>tools/new-site.py --from {site}/wizard.json --force</code>.</p>
 WIZ318	-	Vorschau:
+WIZ320	-	Einfach
+WIZ321	-	Alle Optionen
+WIZ322	-	Einfach blendet Einstellungen aus, die für den Anfang mit der Vorgabe passen. Gesetzte Werte bleiben sichtbar.
+WIZ323	-	Schnellstart – in einer Minute zum fertigen Vorschlag
+WIZ324	-	Für einen neuen Standort mit typischem Aufbau: Du beantwortest ein paar Fragen, der Wizard schlägt Geräte, Adressen, Verkabelung und Netze vor. Danach prüfst du das Ergebnis und passt an, was nicht stimmt.
+WIZ325	-	Aufbau
+WIZ326	-	Ein MikroTik-Router macht alles (Router und Manager), APs direkt daran
+WIZ327	-	Switch als Manager, Router und APs daran
+WIZ328	-	Access Points
+WIZ329	-	Name deines WLANs
+WIZ330	-	Gäste-WLAN (nur Internet, Gäste sehen sich nicht)
+WIZ331	-	IoT-Netz für Smart-Home-Geräte (eigenes WLAN, 2,4 GHz)
+WIZ332	-	Ich verwalte die Geräte vom LAN aus (empfohlen; sonst nur aus dem MGMT-VLAN)
+WIZ333	-	Vorschlag erstellen
+WIZ334	-	Die bisherigen Eingaben durch den Vorschlag ersetzen?
+WIZ335	-	Vorschlag mit {n} Geräten erstellt. Namen, Ports und Seriennummern passt du unter „Geräte“ an, alles bleibt änderbar.
+WIZ336	-	Gast
+WIZ337	-	Hängen an freien Ports des Managers ab ether3; reichen die Ports nicht, kommt ein Switch dazu.
+WIZ338	-	aus {n} (VLAN {v}, {net})
+WIZ339	-	Der Router holt sich das Internet per DHCP an ether1, z.B. hinter einer Fritz!Box. Netze: MGMT-VLAN 10, LAN 20, IoT 30, Gäste 40.
+WIZ340	-	Das MGMT-VLAN ist ein eigenes Netz nur für die Verwaltung: Manager und Geräte sprechen darüber miteinander, Clients sehen es nicht. Für deine Clients legst du hier die Netze (VLANs) an; die Zone bestimmt, was ein Netz darf.
+WIZ341	-	Router
+WIZ342	-	Switch
+WIZ343	-	Access Point (WLAN)
+WIZ344	-	Router + Manager
+WIZ345	-	Switch + Manager
+WIZ346	-	nur Manager (z.B. CHR)
+WIZ347	-	Ein Gerät ist der Manager: Er hält die Konfiguration und richtet die anderen ein. „hängt an“ und „Port dort“ beschreiben das Kabel – an welchem Gerät und Port dieses Gerät steckt. Adressen und freie Ports schlägt der Wizard vor.
+WIZ348	-	Noch offen in diesem Schritt:
+WIZ349	-	Das legt der Wizard an
+WIZ350	-	{name}: {roles}, Adresse {ip}
+WIZ351	-	, Kabel von {up} an {peer} Port {port}
+WIZ352	-	WLAN „{s}“ im VLAN {v}
+WIZ353	-	Verwalten kannst du die Geräte aus dem MGMT-VLAN {mv} und aus {list}.
+WIZ354	-	Achtung: Nach dem ersten Apply lassen die Geräte SSH und Winbox nur noch aus dem MGMT-VLAN {mv} zu. Hängt dein PC woanders, trag sein Netz unter „Netz“ beim Management-Zugang ein, sonst sperrst du dich aus.
+WIZ355	-	AP hinzufügen
+WIZ356	-	MGMT-VLAN 10 mit dem Netz 192.168.10.0/24, Gateway 192.168.10.1, Domain internal – die Vorgaben passen fast immer. Ändern kannst du sie unter „Alle Optionen“ oben rechts.

@@ -1,0 +1,163 @@
+name: "Umfrage 1.0"
+description: "Was soll ein Config-Manager für MikroTik-Flotten können? (ca. 5 Minuten)"
+title: "Umfrage 1.0"
+labels: ["umfrage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Danke fürs Mitmachen. Alle Fragen sind freiwillig. Die Antworten sind öffentlich sichtbar; Kontaktdaten bitte nur angeben, wenn du das möchtest."
+  - type: dropdown
+    id: q1
+    attributes:
+      label: "1. Wie viele MikroTik-Geräte verwaltest du?"
+      options:
+        - "1–4"
+        - "5–10"
+        - "11–20"
+        - "21–50"
+        - "mehr als 50"
+  - type: dropdown
+    id: q2
+    attributes:
+      label: "2. An wie vielen Standorten?"
+      options:
+        - "1"
+        - "2–3"
+        - "4–10"
+        - "mehr als 10"
+  - type: checkboxes
+    id: q3
+    attributes:
+      label: "3. Welche Gerätetypen?"
+      options:
+        - label: "Router (hEX, RB5009, CCR, L009 …)"
+        - label: "Switches (CRS, CSS)"
+        - label: "APs mit `wifi` (ax/be)"
+        - label: "APs mit altem `wireless`"
+        - label: "LTE/5G"
+        - label: "CHR in VMs"
+  - type: input
+    id: q4
+    attributes:
+      label: "4. Kleinstes Gerät in der Flotte"
+  - type: dropdown
+    id: q5
+    attributes:
+      label: "5. RouterOS-Versionen:"
+      options:
+        - "nur aktuelle 7.x"
+        - "ältere 7.x dabei"
+        - "auch noch 6.x"
+  - type: checkboxes
+    id: q6
+    attributes:
+      label: "6. Wie verwaltest du die Geräte heute?"
+      options:
+        - label: "Winbox/WebFig von Hand"
+        - label: "eigene Skripte/.rsc-Dateien"
+        - label: "Ansible o.ä."
+        - label: "Backup-Werkzeug (Oxidized, Unimus …)"
+        - label: "The Dude"
+  - type: input
+    id: q6other
+    attributes:
+      label: "6. …"
+  - type: dropdown
+    id: q7
+    attributes:
+      label: "7. Deine Erfahrung mit RouterOS:"
+      options:
+        - "Einsteiger"
+        - "fortgeschritten"
+        - "Profi (CLI, Skripte)"
+  - type: dropdown
+    id: q8
+    attributes:
+      label: "8. Wo soll der Manager laufen?"
+      options:
+        - "auf einem MikroTik der Flotte"
+        - "als CHR in einer VM"
+        - "egal"
+  - type: checkboxes
+    id: q9
+    attributes:
+      label: "9. Womit möchtest du hauptsächlich arbeiten?"
+      options:
+        - label: "Browser (WebFig bzw. Weboberfläche)"
+        - label: "Winbox"
+        - label: "SSH/CLI"
+        - label: "Dateien im Editor"
+        - label: "Git"
+  - type: checkboxes
+    id: q10
+    attributes:
+      label: "10. Welche Werkzeuge außerhalb der MikroTiks sind für dich in Ordnung?"
+      options:
+        - label: "nur ein Browser"
+        - label: "Python am PC"
+        - label: "Shell/Bash"
+        - label: "Container/Docker"
+        - label: "ein eigener Server"
+  - type: dropdown
+    id: q11
+    attributes:
+      label: "11. Wie lange darf die Ersteinrichtung bis zum ersten verwalteten Gerät dauern?"
+      options:
+        - "unter 30 Minuten"
+        - "etwa 1 Stunde"
+        - "ein halber Tag"
+        - "egal, wenn es danach läuft"
+  - type: textarea
+    id: q12
+    attributes:
+      label: "12. Was hat dich bisher von Config-Management bei MikroTik abgehalten?"
+  - type: checkboxes
+    id: q13
+    attributes:
+      label: "13. Was ist dir wichtig? (beliebig viele; einige gibt es schon, einige sind geplant)"
+      options:
+        - label: "Wizard für einen neuen Standort (Netze, VLANs, WLAN in wenigen Schritten)"
+        - label: "neue Geräte per Knopfdruck aufnehmen (Onboarding-Warteschlange am Manager)"
+        - label: "Branding-Paket: nach Reset landet ein Gerät automatisch wieder im Onboarding"
+        - label: "Netinstall-Station: Neuinstallation in fester RouterOS-Version ohne Handarbeit"
+        - label: "VLANs und Port-Profile zentral pflegen"
+        - label: "WLAN zentral (CAPsMAN, Gastnetz, PPSK)"
+        - label: "WPA2/WPA3-Enterprise"
+        - label: "zentrale Admin-Anmeldung per RADIUS"
+        - label: "IPv6 vollständig (auch mit VRRP, Freigaben je Client)"
+        - label: "Redundanz: VRRP-Router, Backup-Manager"
+        - label: "Standorte per WireGuard koppeln"
+        - label: "RouterOS-Updates zentral und gestaffelt"
+        - label: "Backup vor jeder Änderung, automatischer Rollback"
+        - label: "Handänderungen an Geräten erkennen (Audit)"
+        - label: "Benachrichtigungen (Mail, Telegram o.ä.)"
+        - label: "Home-Assistant-Anbindung"
+        - label: "NetBox-Anbindung"
+        - label: "Git als Arbeitsort mit Review vor dem Release"
+        - label: "Übersicht/Monitoring der Flotte im Browser"
+        - label: "eigene DNS-Einträge zentral"
+        - label: "mehrere Admins mit unterschiedlichen Rechten"
+  - type: textarea
+    id: q14
+    attributes:
+      label: "14. Deine drei wichtigsten aus der Liste:"
+  - type: textarea
+    id: q15
+    attributes:
+      label: "15. Was fehlt in der Liste?"
+  - type: textarea
+    id: q16
+    attributes:
+      label: "16. Was wäre für dich ein Ausschlussgrund?"
+  - type: dropdown
+    id: q17
+    attributes:
+      label: "17. Würdest du eine Vorabversion von 1.0 testen?"
+      options:
+        - "ja, im Labor/CHR"
+        - "ja, auf echten Geräten"
+        - "nein"
+  - type: input
+    id: q18
+    attributes:
+      label: "18. Kontakt"

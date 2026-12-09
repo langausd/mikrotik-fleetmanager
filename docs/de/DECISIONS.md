@@ -4031,4 +4031,4 @@ dort die Zielsprache (DG1.7.3).
 
 Nachtschicht für 1.0 (Plan des Nutzers, Schritt 4): `$cfmOnboardQueue` am Manager, Befehle im Onboarding-Plan des
 Wizards, Halt bei Fehlern, Warnung bei Releases während einer Sitzung (DO2.4, TODO 114). Vorschlag, vom Nutzer zu
-bestätigen; Labor (`e2e-onboard.sh queue`) und Hardware offen.
+bestätigen; Labor `e2e-onboard.sh fresh queue` 48/48 (7.24.5), Hardware offen.

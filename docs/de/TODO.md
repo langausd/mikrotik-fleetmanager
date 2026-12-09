@@ -46,7 +46,7 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   Umlaute im Log, Ablage auf `flash/` als Disk, SNMP SHA256 vor 7.25, Uhr in der Probe. Hardware offen.
 * **Neu 2026-12-06 (Nutzer): 113 – Konfigurations-Wizard für neue Standorte**, *umgesetzt am selben Abend (Branch
   `dev-0.9.1`, Labor `e2e-wizard.sh` 24/24, siehe [DONE.md](DONE.md#erledigte-punkte))*; offen bleibt **114 –
-  Onboarding-Warteschlange am Manager** (*umgesetzt 2026-12-09, Vorschlag DO2.4, Labor offen*). Nächster Schritt für
+  Onboarding-Warteschlange am Manager** (*umgesetzt 2026-12-09, Vorschlag DO2.4, Labor 48/48*). Nächster Schritt für
   113: ein echter Standort mit dem Wizard.
 * **Neu 2026-12-06 (Nutzer): 112 – NetBox-Import legt Kabel zu Geräten außerhalb von cfm an**, wenn der
   LLDP/MNDP-Nachbar eindeutig zu einem Gerät und Interface in NetBox passt; Abgleich erkennt den Alternativ-Modus
@@ -677,7 +677,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     *Umgesetzt 2026-12-09 (Nachtschicht für 1.0, DO2.4, Admin-Guide 7.1):* `$cfmOnboardQueue add|start|stop|skip|clear`
     in `lib/mgr-onboard.rsc` (Befehle, der Wizard schreibt sie ab zwei Geräten in `ONBOARDING.md`), Halt bei Fehler,
     Timeout und Abbruch, `$cfmRelease` warnt während einer Sitzung (`cfm-MGR069`). Offen: Bestätigung der drei
-    Vorschläge durch den Nutzer, Labor `e2e-onboard.sh queue` (CHR, nicht in der Cloud), Hardware.
+    Vorschläge durch den Nutzer, Hardware. Labor `e2e-onboard.sh fresh queue` 48/48 (Nutzer, RouterOS 7.24.5,
+    2026-12-09).
 118. **Befunde der Prüfliste 0.9.0, abends** (Hardware 2026-12-07, erster Standort, 7.25.2; Ursachen in der Nachtschicht
     geklärt, nichts geändert):
     * **Home Assistant: Geräte doppelt, je mit Namen `cfm:dns:<host>` und Klarnamen.** Ursache: Die HACS-Integration

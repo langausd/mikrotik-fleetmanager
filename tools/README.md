@@ -51,7 +51,7 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`home-assistant/cfm_fleet.py`](#home-assistantcfm_fleetpy) | state of all devices (script `cfm-fleet` of the manager) for Home Assistant |
 | [`cert-signer/`](cert-signer/README.md) | signer for device certificates (Let's Encrypt via acme-dns, DS3.6): read CSRs from the manager, sign, trigger the manager |
 | [`chr-lab/`](chr-lab/README.md) | test lab with RouterOS CHR in QEMU (own guide); `fake-ddns.py` = dyndns2 dummy for the DynDNS test |
-| [`branding/`](branding/README.md) | prototype for the cfm branding package: stub, CAPs mode script, cfm on the WebFig login page (plan: [docs/en/NETINSTALL.md](../docs/en/NETINSTALL.md), not built yet) |
+| [`branding/`](branding/README.md) | put the cfm branding package together, ready to build (`build.py`): stub after every reset, "cfm" button on the WebFig login page, logo (plan: [docs/en/NETINSTALL.md](../docs/en/NETINSTALL.md), not on hardware yet) |
 
 **Typical workflow:** `wizard/site-wizard.html` (or `new-site.py`) → adapt the data, `rsc-check.py site/` → `upload-seed.sh … --seed-inventory
 --bootstrap` (first setup, admin guide 6.2). Later with a new framework version: `git pull`,

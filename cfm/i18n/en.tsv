@@ -1225,6 +1225,12 @@ SHW067	-	Dry run from {b}/{src}/, roles {rr} (work/ and inventory stay untouched
 SHW068	-	role={role}: roles comma-separated, e.g. switch,router
 SHW069	-	new
 SHW070	-	yes
+SHW071	-	Model
+SHW072	-	Download
+SHW073	-	Import
+SHW074	-	RAM free
+SHW075	-	cfm files
+SHW076	-	no measurement yet (only after the next apply with this agent)
 SNF000	-	Packet capture
 SNF001	-	Captures (cfm/sniff/, evaluate with tools/pcap-ziele.py):
 SNF002	-	  {name} {size} bytes

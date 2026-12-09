@@ -1225,6 +1225,12 @@ SHW067	-	Probelauf aus {b}/{src}/, Rollen {rr} (work/ und Inventar bleiben unber
 SHW068	-	role={role}: Rollen kommagetrennt, z.B. switch,router
 SHW069	-	neu
 SHW070	-	ja
+SHW071	-	Modell
+SHW072	-	Download
+SHW073	-	Import
+SHW074	-	RAM frei
+SHW075	-	cfm-Dateien
+SHW076	-	noch keine Messung (erst nach dem nächsten Apply mit diesem Agent)
 SNF000	-	Mitschnitt
 SNF001	-	Mitschnitte (cfm/sniff/, auswerten mit tools/pcap-ziele.py):
 SNF002	-	  {name} {size} Byte

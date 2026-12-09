@@ -2887,6 +2887,7 @@ written differently than in the inventory (`host=hap-flur` finds `hAP-Flur`, DM1
 | `$cfmPromote [ring=1\|2]` | release the previous ring's version |
 | `$cfmRollback ver=<N> [all=yes]` | release an old state as a new version (overwrites `work/`) |
 | `$cfmStatus [color=no]` | fleet overview, first line with the framework version (DG1.5); fetches outdated states itself first (DU1.5). As with all tables (`$cfmChannels`, `$cfmLinks`, `$cfmFind`, `$cfmTlsStatus`) the header line is bold; `color=no` leaves out the ANSI escapes, for scripts and logs (DU1.6) |
+| `$cfmPerf [color=no]` | measurements of the last apply per device: duration of download including backup and of the import, free and total RAM, size of the cfm files on the device (compactness on small devices such as hEX and CRS328; `tools/footprint.py` works out the size beforehand) |
 | `$cfmPush [host=<n>\|ring=<r>] [force=yes]` | trigger an immediate pull (adopted devices only, DO2.2) |
 | `$cfmCollect [host=<n>]` | fetch status and export immediately |
 | `$cfmAudit host=<n> [op=report\|mark\|purge] [sel=all\|A1,A3]` | show, mark, remove unmanaged objects |

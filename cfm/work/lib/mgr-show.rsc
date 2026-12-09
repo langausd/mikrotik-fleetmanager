@@ -9,6 +9,8 @@
 #   $cfmDiff [ver=<A>] [to=<B>|work]
 #     Dateien, die sich zwischen zwei Ständen unterscheiden (Standard: letztes Release -> work/, also
 #     "was ändert das nächste Release"), betroffene Geräte, für Datendateien die geänderten Zeilen
+#   $cfmPerf [color=no]
+#     je Gerät Messwerte des letzten Applys (Agent, Plan 1.0): Download+Sicherung, Import, freier RAM, cfm-Dateien
 # ============================================================
 
 :global cfmShow do={
@@ -476,4 +478,25 @@
   :global cfmPutLines; $cfmPutLines $pc
   :if ($show = "yes" and [:typeof [:find $pc {%APL072%}]] = "nil") do={ :put ({%SHW052 host=$host%}) }
   :return ""
+}
+
+# ---------- Messwerte des letzten Applys je Gerät (Kompaktheit auf kleinen Geräten, Plan 1.0) ----------
+:global cfmPerf do={
+  :global cfmLower; :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmPad; :global cfmHead; :global cfmEnrolled
+  :local b [$cfmMB]
+  :local inv [$cfmInvLoad]
+  :local nw 10
+  :foreach n,x in=$inv do={ :if ([:len $n] >= $nw) do={ :set nw ([:len $n] + 1) } }
+  :put [$cfmHead ({({{%MGR050%};$nw});({{%SHW071%};22});({{%SHW072%};10});({{%SHW073%};10});({{%SHW074%};16});({{%SHW075%};0})}) color=$color]
+  :foreach name,d in=$inv do={
+    :if ([$cfmEnrolled $d]) do={
+      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
+      :local p ($s->"perf")
+      :local m [:tostr ($s->"rb")]; :if ([:len $m] = 0) do={ :set m [:tostr ($s->"model")] }
+      :if ([:typeof $p] = "array") do={
+        :local ms do={ :local x [:tonum $1]; :return (($x / 1000) . "." . (($x % 1000) / 100) . " s") }
+        :put ([$cfmPad $name $nw] . [$cfmPad [:pick $m 0 21] 22] . [$cfmPad [$ms ($p->"dl")] 10] . [$cfmPad [$ms ($p->"imp")] 10] . [$cfmPad (([:tonum ($p->"mf")] / 1048576) . "/" . ([:tonum ($p->"mt")] / 1048576) . " MB") 16] . ([:tonum ($p->"fb")] / 1024) . " KB")
+      } else={ :put ([$cfmPad $name $nw] . [$cfmPad [:pick $m 0 21] 22] . {%SHW076%}) }
+    }
+  }
 }

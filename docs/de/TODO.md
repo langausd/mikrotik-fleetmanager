@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 120). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 121). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -707,3 +707,22 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     (`and=5`) startete still einen 2,4-GHz-Scan – RouterOS reicht unbekannte Parameter als lokale Variablen durch,
     eine allgemeine Prüfung ist nicht billig. Soll: Ohne `band=` eine Zeile „Band 2,4 GHz (Standard); 5/6 GHz:
     `band=5|6`“ vor dem Scan. Klein, nach Gelegenheit; Verhalten sonst richtig (Nutzer).
+121. **Wizard: Befunde aus dem ersten Hardware-Test, Weg „Laufender Gerätepark“** (2026-12-08/09, erster Standort,
+    vier Geräte, Nachfolger von 113). Geräte, Seriennummern, MGMT, VLANs, Ports, Prüfliste gut. Zu ändern:
+    1. *Onboarding-Plan:* Ein Primary-Manager im Zustand „Bestand“ bekommt den Bootstrap **mit Reset** – braucht einen
+       Weg „Manager übernehmen“ ohne Reset; „MGMT getaggt am Uplink“ nicht annehmen, wenn der Manager selbst Router ist.
+    2. *VLANs der Vorlage beim Import:* nicht still neben den gefundenen VLANs stehen lassen, sondern anbieten, ein
+       gefundenes VLAN als LAN/GAST/IoT … der Vorlage zu übernehmen (sonst SSIDs, Policy und `trunk-ap` auf Vorlagen-VLANs).
+       MGMT-VLAN am Namen erkennen (`mgmt`/`management`, ohne Groß/klein).
+    3. *Uplink-Angabe überschreibt erkannte Ports:* „→ Bestandsnetz“ setzte einen erkannten `access`-Port auf `trunk`.
+    4. *Ports:* häufigsten Typ je Gerät als `portDefault` vorschlagen statt jeden Port auszuschreiben; bekannte Portnamen
+       als Auswahl in Port-Feldern.
+    5. *Uplinks aus LLDP:* optional `/ip/neighbor/print detail file=…` je Gerät einlesen und Uplink/Gegenstelle vorbelegen.
+       *Sammeldatei (Nutzer, 9.12.):* Mit SSH zu allen Geräten in Sekunden statt Export und Download je Gerät –
+       `for d in <MGMT-IPs>; do echo "### cfm-device $d"; ssh <user>@$d /export terse; ssh <user>@$d /ip/neighbor/print
+       terse; done > gesamt.rsc`. Der Wizard nimmt eine solche Datei an (je Gerät an der Kopfzeile von `/export` bzw.
+       der Trennzeile teilen, `terse` = Schlüssel=Wert, parsebar); Admin-Guide 6.11 nennt die Schleife, der bisherige Weg
+       (Dateien über WebFig/Winbox) bleibt für Geräte ohne SSH.
+    6. *Vorbelegung:* Rolle `switch` zusätzlich am Router-Manager, Ring 0 am Manager (sinnvoll: Manager zuletzt).
+    7. *SSID-Schlüssel* (Vault `psk.<key>`) abfragen statt `ssid3`/`ssid4`.
+    Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.

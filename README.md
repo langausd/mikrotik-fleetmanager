@@ -2,6 +2,9 @@
 
 *[Deutsch](README_de.md)*
 
+> **New here?** The [quick start](docs/en/QUICKSTART.md) gets you from zero to a first managed fleet in about an hour.
+> Tell us what you need from a tool like this: [short survey](docs/en/SURVEY.md) (5 minutes).
+
 *`mikrotik-fleetmanager` is the whole project: **cfm** ("config manager"), the configuration management on the
 MikroTik devices themselves, plus tools and interfaces (`tools/`: editor, NetBox, Home Assistant, certificates, CHR
 lab). `cfm:<key>` on an object means "config-managed".*
@@ -135,6 +138,8 @@ On the manager (`cfm/` or `flash/cfm/`): `work/`, `meta/`, `archive/v<N>/`, `liv
 Roles can be combined (`"switch,manager"`, `"router,manager"`, `"switch,capsman"`).
 
 ## Quick start
+
+The easiest way, with the configuration wizard, is in the [quick start](docs/en/QUICKSTART.md); below is the way without the wizard.
 
 1. **Create your own data:** `tools/new-site.py site --lang en --name cm1 --user <admin> --mgmt-extra <admin-pc>/32`
    creates the private overlay `site/` (ignored by Git, same structure as `cfm/work` plus `meta/`), with `STAND.md`

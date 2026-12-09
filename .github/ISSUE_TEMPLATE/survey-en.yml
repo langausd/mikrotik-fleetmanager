@@ -1,0 +1,163 @@
+name: "Survey 1.0"
+description: "What should a config manager for MikroTik fleets do? (about 5 minutes)"
+title: "Survey 1.0"
+labels: ["umfrage"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for taking part. All questions are optional. Answers are public; only add contact details if you want to."
+  - type: dropdown
+    id: q1
+    attributes:
+      label: "1. How many MikroTik devices do you manage?"
+      options:
+        - "1–4"
+        - "5–10"
+        - "11–20"
+        - "21–50"
+        - "more than 50"
+  - type: dropdown
+    id: q2
+    attributes:
+      label: "2. At how many sites?"
+      options:
+        - "1"
+        - "2–3"
+        - "4–10"
+        - "more than 10"
+  - type: checkboxes
+    id: q3
+    attributes:
+      label: "3. Which device types?"
+      options:
+        - label: "Routers (hEX, RB5009, CCR, L009 …)"
+        - label: "Switches (CRS, CSS)"
+        - label: "APs with `wifi` (ax/be)"
+        - label: "APs with legacy `wireless`"
+        - label: "LTE/5G"
+        - label: "CHR in VMs"
+  - type: input
+    id: q4
+    attributes:
+      label: "4. Smallest device in the fleet"
+  - type: dropdown
+    id: q5
+    attributes:
+      label: "5. RouterOS versions:"
+      options:
+        - "current 7.x only"
+        - "older 7.x too"
+        - "still 6.x"
+  - type: checkboxes
+    id: q6
+    attributes:
+      label: "6. How do you manage the devices today?"
+      options:
+        - label: "Winbox/WebFig by hand"
+        - label: "own scripts/.rsc files"
+        - label: "Ansible or similar"
+        - label: "backup tool (Oxidized, Unimus …)"
+        - label: "The Dude"
+  - type: input
+    id: q6other
+    attributes:
+      label: "6. …"
+  - type: dropdown
+    id: q7
+    attributes:
+      label: "7. Your RouterOS experience:"
+      options:
+        - "beginner"
+        - "intermediate"
+        - "expert (CLI, scripting)"
+  - type: dropdown
+    id: q8
+    attributes:
+      label: "8. Where should the manager run?"
+      options:
+        - "on a MikroTik of the fleet"
+        - "as CHR in a VM"
+        - "don't care"
+  - type: checkboxes
+    id: q9
+    attributes:
+      label: "9. What do you mainly want to work with?"
+      options:
+        - label: "browser (WebFig or web UI)"
+        - label: "Winbox"
+        - label: "SSH/CLI"
+        - label: "files in an editor"
+        - label: "Git"
+  - type: checkboxes
+    id: q10
+    attributes:
+      label: "10. Which tools outside the MikroTiks are fine for you?"
+      options:
+        - label: "a browser only"
+        - label: "Python on a PC"
+        - label: "shell/bash"
+        - label: "containers/Docker"
+        - label: "a dedicated server"
+  - type: dropdown
+    id: q11
+    attributes:
+      label: "11. How long may the initial setup take until the first managed device?"
+      options:
+        - "under 30 minutes"
+        - "about 1 hour"
+        - "half a day"
+        - "don't care if it runs afterwards"
+  - type: textarea
+    id: q12
+    attributes:
+      label: "12. What has kept you from config management on MikroTik so far?"
+  - type: checkboxes
+    id: q13
+    attributes:
+      label: "13. What matters to you? (tick any; some exist already, some are planned)"
+      options:
+        - label: "wizard for a new site (networks, VLANs, Wi-Fi in a few steps)"
+        - label: "adopt new devices at the push of a button (onboarding queue on the manager)"
+        - label: "branding package: after a reset a device returns to onboarding on its own"
+        - label: "netinstall station: reinstall with a fixed RouterOS version, hands-off"
+        - label: "manage VLANs and port profiles centrally"
+        - label: "central Wi-Fi (CAPsMAN, guest network, PPSK)"
+        - label: "WPA2/WPA3 Enterprise"
+        - label: "central admin login via RADIUS"
+        - label: "full IPv6 (including VRRP, per-client rules)"
+        - label: "redundancy: VRRP routers, backup manager"
+        - label: "link sites via WireGuard"
+        - label: "central, staged RouterOS updates"
+        - label: "backup before every change, automatic rollback"
+        - label: "detect manual changes on devices (audit)"
+        - label: "notifications (mail, Telegram or similar)"
+        - label: "Home Assistant integration"
+        - label: "NetBox integration"
+        - label: "Git as workspace with review before release"
+        - label: "fleet overview/monitoring in the browser"
+        - label: "own DNS records, managed centrally"
+        - label: "several admins with different permissions"
+  - type: textarea
+    id: q14
+    attributes:
+      label: "14. Your top three from the list:"
+  - type: textarea
+    id: q15
+    attributes:
+      label: "15. What is missing from the list?"
+  - type: textarea
+    id: q16
+    attributes:
+      label: "16. What would rule it out for you?"
+  - type: dropdown
+    id: q17
+    attributes:
+      label: "17. Would you test a 1.0 pre-release?"
+      options:
+        - "yes, in a lab/CHR"
+        - "yes, on real devices"
+        - "no"
+  - type: input
+    id: q18
+    attributes:
+      label: "18. Contact"

@@ -1344,6 +1344,18 @@ TFM012	-	keine Regel - immer hochladen
 TFM013	-	ja
 TFM014	-	nein
 TFM015	-	feature-module.py <site-verzeichnis> <lib-verzeichnis> [--all] – nicht gebrauchte Feature-Module (--all: alle mit Bedarf und Grund)
+TFP000	-	Werkzeug footprint.py
+TFP001	-	footprint.py [<site-verzeichnis>] [--lang de|en] [--budget BYTE] [--warn BYTE] [--files] – cfm-Dateien je Gerät und ihre Größe
+TFP002	-	Gerät
+TFP003	-	Rollen
+TFP004	-	Dateien
+TFP005	-	Summe
+TFP006	-	größte Datei
+TFP007	-	{host}: {n} Byte über dem Budget von {max} Byte
+TFP008	-	{f}: {n} Byte, mehr als die {max} Byte, die /file get liest
+TFP009	-	{f}: {n} Byte, nur noch {rest} Byte bis zur Grenze
+TFP010	-	Warnung:
+TFP011	-	Fehler:
 TGS000	-	Werkzeug cfm-git-sync
 TGS001	-	{v} fehlt (Konfiguration {c})
 TGS002	-	kein Manager erreichbar: {e}

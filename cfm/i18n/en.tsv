@@ -1344,6 +1344,18 @@ TFM012	-	no rule - always upload
 TFM013	-	yes
 TFM014	-	no
 TFM015	-	feature-module.py <site-dir> <lib-dir> [--all] – feature modules not needed (--all: all with need and reason)
+TFP000	-	Tool footprint.py
+TFP001	-	footprint.py [<site-dir>] [--lang de|en] [--budget BYTES] [--warn BYTES] [--files] – cfm files per device and their size
+TFP002	-	Device
+TFP003	-	Roles
+TFP004	-	Files
+TFP005	-	Total
+TFP006	-	largest file
+TFP007	-	{host}: {n} bytes, over the budget of {max} bytes
+TFP008	-	{f}: {n} bytes, more than the {max} bytes /file get reads
+TFP009	-	{f}: {n} bytes, only {rest} bytes left to the limit
+TFP010	-	Warning:
+TFP011	-	Error:
 TGS000	-	tool cfm-git-sync
 TGS001	-	{v} missing (configuration {c})
 TGS002	-	no manager reachable: {e}

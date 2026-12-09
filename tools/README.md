@@ -26,6 +26,7 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`new-site.py`](#new-sitepy) | create a new site (overlay) from the example data, or from a `wizard.json` |
 | [`rsc-check.py`](#rsc-checkpy) | find RouterOS pitfalls in `.rsc` files, without a device |
 | [`feature-module.py`](#feature-modulepy) | which feature modules a site needs (used by `upload-seed.sh`) |
+| [`footprint.py`](#footprintpy) | how much cfm ends up on each device, `/file get` limit per file, budget per device |
 | [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` before every commit, warning on open translations |
 | [`release-check.py`](#release-checkpy) | before a push or release: no site data in the public part of the repo |
 | [`i18n.py`](#i18npy) | message texts per language: replace markers in the code with texts, check tables, message catalog |
@@ -113,6 +114,21 @@ tools/feature-module.py site cfm/work/lib --all     # per module yes/no and the 
 The data is not executed, only searched for the keys. In case of doubt (value set via `:set`, unknown module) a
 module counts as needed. Tests: `tools/feature-module-test.py`, `tools/upload-seed-test.py` (against a simulated SFTP
 server, both in the GitHub Action).
+
+## `footprint.py`
+
+Works out, for each device in the inventory, which files it gets from the manager (rules as in `$cfmMfWant` in
+`lib/mgr-mf.rsc`, feature modules only if the site uses them) and how large they are once the message texts are
+filled in. This keeps cfm manageable on small devices such as the hEX or CRS328:
+
+```bash
+tools/footprint.py site --files            # per device total, largest file and all files
+tools/footprint.py --budget 200000         # example data, error above 200,000 bytes per device
+```
+
+A file above 60,000 bytes is an error (`/file get` no longer reads it, `$cfmRelease` rejects it); from `--warn`
+(default 52,000) on there is a warning. Without a site, the example data with all feature modules is used.
+Tests: `tools/footprint-test.py` (GitHub Action, which also checks both languages).
 
 ## `pull-site.sh`
 

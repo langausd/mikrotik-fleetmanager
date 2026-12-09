@@ -182,10 +182,10 @@
   "netinstall": {
    "files": {"de": "docs/de/NETINSTALL.md", "en": "docs/en/NETINSTALL.md"},
    "sections": {
-    "/1": {"de": "5b1e403f80bdd29d", "en": "801d46fec2034f02"},
+    "/1": {"de": "4faae291ff09cd68", "en": "95df9a9b46401edb"},
     "1": {"de": "9a4a5e1d762ed74d", "en": "51d205a1e5649117"},
     "2": {"de": "ceedab63186d3f42", "en": "8d09a1432e430de6"},
-    "2.1": {"de": "2ce4b0365a67883e", "en": "a662158f677204c5"},
+    "2.1": {"de": "26812a7ba15fdb76", "en": "e6ec9621ebd2900f"},
     "2.2": {"de": "47eb2e76d828f712", "en": "bf1b9b836c39dae2"},
     "2.3": {"de": "a6153eb05362c158", "en": "7050075cc9e9a714"},
     "2.4": {"de": "1e889009a923055f", "en": "f70c075550b2e6cb"},
@@ -212,7 +212,7 @@
   "tools-readme": {
    "files": {"en": "tools/README.md", "de": "tools/README_de.md"},
    "sections": {
-    "/1": {"en": "13fc3663bf8b9f1b", "de": "b35e3ae5b6a311f5"},
+    "/1": {"en": "378ad492a0a5e3bd", "de": "06d3a1e404efa8b0"},
     "/1/1": {"en": "9472e363f5f4aebc", "de": "cf493e5455a149e2"},
     "/1/2": {"en": "84cb42858bac17f5", "de": "ea90193a74acb973"},
     "/1/3": {"en": "d945ccd26859965d", "de": "7a646bdb7ad5f379"},
@@ -241,6 +241,15 @@
     "/1/26": {"en": "383bf11cf2ef6158", "de": "e46f419f62a957a2"},
     "/1/27": {"en": "6884bf6511fe6a14", "de": "191207abab76aaf4"},
     "/1/28": {"en": "4798de40cd02f144", "de": "8da918ca8a34adf9"}
+   }
+  },
+  "branding": {
+   "files": {"en": "tools/branding/README.md", "de": "tools/branding/README_de.md"},
+   "sections": {
+    "/1": {"en": "a521a4b4380a85b3", "de": "81e1b4838e6d9a7d"},
+    "/1/1": {"en": "6fa8f597e9bb59fa", "de": "90ac33145e75cd49"},
+    "/1/2": {"en": "618150e775ddafd0", "de": "03e47f22639fe7d8"},
+    "/1/3": {"en": "2fa280b7c3a72889", "de": "143e9a7698013b63"}
    }
   }
  }

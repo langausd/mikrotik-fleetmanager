@@ -26,6 +26,8 @@ jobs:
         run: python3 tools/rsc-check.py
       - name: Feature-Module je Site (DG4.6)
         run: python3 tools/feature-module-test.py -v
+      - name: Branding-Paket zusammenstellen (tools/branding/build.py, Login-Seite im Browser)
+        run: python3 tools/branding/build-test.py -v
       - name: wifi-sign.py (WLAN-Schild als PDF)
         run: |
           sudo apt-get install -y -q python3-segno python3-cairo

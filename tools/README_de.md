@@ -50,7 +50,7 @@ unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst d
 | [`home-assistant/cfm_fleet.py`](#home-assistantcfm_fleetpy) | Zustand aller Geräte (Skript `cfm-fleet` des Managers) für Home Assistant |
 | [`cert-signer/`](cert-signer/README.md) | Signer für Gerätezertifikate (Let's Encrypt per acme-dns, DS3.6): CSRs vom Manager lesen, signieren, Manager anstoßen |
 | [`chr-lab/`](chr-lab/README_de.md) | Testlabor mit RouterOS-CHR in QEMU (eigene Anleitung); `fake-ddns.py` = dyndns2-Attrappe für den DynDNS-Test |
-| [`branding/`](branding/README.md) | Prototyp für das cfm-Branding-Paket: Stub, CAPs-Mode-Skript, cfm auf der WebFig-Login-Seite (Plan: [docs/de/NETINSTALL.md](../docs/de/NETINSTALL.md), noch nicht gebaut) |
+| [`branding/`](branding/README_de.md) | cfm-Branding-Paket baufertig zusammenstellen (`build.py`): Stub nach jedem Reset, Knopf „cfm“ auf der WebFig-Login-Seite, Logo (Plan: [docs/de/NETINSTALL.md](../docs/de/NETINSTALL.md), noch nicht auf Hardware) |
 
 **Typischer Ablauf:** `wizard/site-wizard.html` (oder `new-site.py`) → Daten anpassen, `rsc-check.py site/` → `upload-seed.sh … --seed-inventory
 --bootstrap` (erstes Aufsetzen, Admin-Guide 6.2). Später bei einem neuen Framework-Stand: `git pull`,

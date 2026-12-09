@@ -667,6 +667,24 @@ def _code(lines, ind=""):
     return [ind + "```", *(ind + x for x in lines), ind + "```"]
 
 
+def queue_devs(w):
+    """Warteschlange am Manager (TODO 114, DO2.4): neue Geräte, deren Gegenstelle cfm vorher im Plan aufnimmt."""
+    placed, q = {primary(w)["name"]}, []
+    for d in plan_order(w):
+        if d["state"] == "new" and d["peer"] in placed:
+            q.append(d)
+        placed.add(d["name"])
+    return q
+
+
+def gen_queue_csv(w):
+    """onboarding-queue.csv für $cfmOnboardQueue add file= (Seriennummern und Passwörter ergänzt der Admin)."""
+    L = ["name;sw;port;serial;ip;role;ring;pw"]
+    for d in queue_devs(w):
+        L.append(";".join([d["name"], d["peer"], d["peerPort"], d["serial"], d["ip"], d["role"], str(d["ring"]), ""]))
+    return "\n".join(L) + "\n"
+
+
 def gen_plan(w, tpl):
     lg = w["lang"]
     t = tpl["texts"][lg]
@@ -730,14 +748,9 @@ def gen_plan(w, tpl):
     # 4. Geräte
     sec += 1
     L += [T("WIZ120", n=sec), ""]
-    # Warteschlange am Manager (TODO 114, DO2.4): neue Geräte, deren Gegenstelle cfm vorher aufnimmt
-    placed, q = {mgr["name"]}, []
-    for d in order:
-        if d["state"] == "new" and d["peer"] in placed:
-            q.append("$cfmOnboardQueue add name=" + d["name"] + " sw=" + d["peer"] + " port=" + d["peerPort"])
-        placed.add(d["name"])
+    q = ["$cfmOnboardQueue add name=" + d["name"] + " sw=" + d["peer"] + " port=" + d["peerPort"] for d in queue_devs(w)]
     if len(q) > 1:
-        L += [T("WIZ146"), *_code(q + ["$cfmOnboardQueue start"]), ""]
+        L += [T("WIZ146"), *_code(q + ["$cfmOnboardQueue start"]), T("WIZ147"), ""]
     placed = {mgr["name"]}
     for i, d in enumerate(order, 1):
         L += [T("WIZ121", n=sec, i=i, name=d["name"], role=d["role"], ring=d["ring"], ip=d["ip"]), ""]
@@ -819,5 +832,7 @@ def generate(w, tpl):
     f["bootstrap-manager.rsc"] = gen_bootstrap(w, tpl)
     f["STAND.md"] = gen_stand(w, tpl)
     f["ONBOARDING.md"] = gen_plan(w, tpl)
+    if len(queue_devs(w)) > 1:
+        f["onboarding-queue.csv"] = gen_queue_csv(w)
     f["wizard.json"] = dumps(w)
     return f

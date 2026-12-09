@@ -281,6 +281,11 @@
     :global cfmOnbQDone; $cfmOnbQDone nm=[:tostr ($s->"name")] msg=({%ONB070 st=$st%})
     :return "timeout"
   }
+  # Port neu umschalten, solange das Werksgerät im Onboarding-VLAN erreichbar sein muss: Ein Apply des Switches (z.B.
+  # nach einem Release) setzt ihn auf sein Profil zurück (Nutzer 2026-12-09, DO2.4). wait schaltet selbst.
+  :if ([:tostr ($s->"man")] != "1" and ($st ~ "^(probe|eval|pending|devmode)\$" or ($st = "push" and [:len [:tostr ($s->"tp")]] = 0))) do={
+    $cfmOnbPort sw=($s->"sw") port=($s->"port") on="yes"
+  }
   :local ov [$cfmOnbVid]
   :local onet [$cfmNet $ov]
   :local gw [:tostr ($onet->"gw")]
@@ -557,7 +562,96 @@
   $cfmOnbQNext
 }
 
-# $cfmOnboardQueue [add name= sw= port= | add name= manual=yes [sw= port=] | start | stop | skip | clear]
+# CSV als Quelle (Nutzer 2026-12-09): $cfmOnboardQueue add file=<datei>. Kopfzeile mit Spaltennamen (name, sw, port,
+# manual, serial, ip, role, ring, pw; Reihenfolge frei), Trenner ; oder ,; Zeilen mit # bleiben aus. Erst alle Zeilen
+# prüfen, dann registrieren (mit serial) und eintragen - bei einem Fehler bleibt alles, wie es war. Mit Passwörtern
+# wird die Datei danach gelöscht. $1 Dateiname (wie in /file oder unter der Manager-Ablage)
+:global cfmOnbQCsv do={
+  :global cfmRead; :global cfmFileEx; :global cfmMB; :global cfmOnboardQueue; :global cfmRegister; :global cfmInvLoad
+  :global cfmHostName; :global cfmVaultGet; :global cfmJson; :global cfmOnbQSplit; :global cfmLower
+  :local fn [:tostr $1]
+  :if (![$cfmFileEx $fn]) do={ :set fn ([$cfmMB] . "/" . $fn) }
+  :if (![$cfmFileEx $fn]) do={ :error ({%ONB123 f=$1%}) }
+  # Feld ohne Leerzeichen und Anführungszeichen am Rand
+  :local trim do={
+    :local x [:tostr $1]
+    :while ([:len $x] > 0 and ([:pick $x 0] = " " or [:pick $x 0] = "\"")) do={ :set x [:pick $x 1 [:len $x]] }
+    :while ([:len $x] > 0 and ([:pick $x ([:len $x] - 1)] = " " or [:pick $x ([:len $x] - 1)] = "\"")) do={ :set x [:pick $x 0 ([:len $x] - 1)] }
+    :return $x
+  }
+  :local rows ({})
+  :local t ([$cfmRead $fn] . "\n")
+  :while ([:len $t] > 0) do={
+    :local n [:find $t "\n"]
+    :local ln [:pick $t 0 $n]
+    :set t [:pick $t ($n + 1) [:len $t]]
+    :if ([:len $ln] > 0 and [:pick $ln ([:len $ln] - 1)] = "\r") do={ :set ln [:pick $ln 0 ([:len $ln] - 1)] }
+    :if ([:len [$trim $ln]] > 0 and [:pick [$trim $ln] 0] != "#") do={ :set ($rows->[:len $rows]) $ln }
+  }
+  :if ([:len $rows] < 2) do={ :error ({%ONB124 f=$fn%}) }
+  :local sep ","
+  :if ([:typeof [:find ($rows->0) ";"]] = "num") do={ :set sep ";" }
+  # Zeilen in Felder, Spalten über die Kopfzeile
+  :local tab ({})
+  :foreach r in=$rows do={
+    :local f ({})
+    :local x ($r . $sep)
+    :while ([:len $x] > 0) do={
+      :local p [:find $x $sep]
+      :set ($f->[:len $f]) [$trim [:pick $x 0 $p]]
+      :set x [:pick $x ($p + 1) [:len $x]]
+    }
+    :set ($tab->[:len $tab]) $f
+  }
+  :local col ({})
+  :foreach i,c in=($tab->0) do={ :set ($col->[$cfmLower $c]) $i }
+  :if ([:typeof ($col->"name")] != "num" or (([:typeof ($col->"sw")] != "num" or [:typeof ($col->"port")] != "num") and [:typeof ($col->"manual")] != "num")) do={ :error {%ONB126%} }
+  :local inv [$cfmInvLoad]
+  :local q [$cfmJson ([$cfmMB] . "/meta/onbqueue.dat")]
+  :local seen ({})
+  :foreach x in=($q->"q") do={ :set ($seen->([$cfmOnbQSplit $x]->"name")) 1 }
+  :local dv ({})
+  :local haspw false
+  # 1. prüfen
+  :foreach i,f in=$tab do={
+    :if ($i > 0) do={
+      :local d ({})
+      :foreach k in=({"name";"sw";"port";"manual";"serial";"ip";"role";"ring";"pw"}) do={
+        :local v ""
+        :if ([:typeof ($col->$k)] = "num") do={ :set v [:tostr ($f->($col->$k))] }
+        :set ($d->$k) $v
+      }
+      :local e ""
+      :local nm [$cfmHostName ($d->"name") $inv]
+      :set ($d->"name") $nm
+      :local ser ($d->"serial")
+      :if ([:len $ser] = 0) do={ :set ser [:tostr ($inv->$nm->"serial")] }
+      :if ([:len ($d->"ip")] = 0) do={ :set ($d->"ip") [:tostr ($inv->$nm->"ip")] }
+      :if ([:len ($d->"pw")] > 0) do={ :set haspw true }
+      :if ([:len $nm] = 0) do={ :set e {%ONB127%} }
+      :if ([:len $e] = 0 and [:len $ser] = 0) do={ :set e ({%ONB102 name=$nm%}) }
+      :if ([:len $e] = 0 and [:len ($d->"ip")] = 0) do={ :set e ({%ONB102 name=$nm%}) }
+      :if ([:len $e] = 0 and [:len [$cfmVaultGet ("mac." . $ser)]] > 0) do={ :set e ({%ONB103 name=$nm%}) }
+      :if ([:len $e] = 0 and ($d->"manual") != "yes" and ([:len ($d->"sw")] = 0 or [:len ($d->"port")] = 0)) do={ :set e {%ONB112%} }
+      :if ([:len $e] = 0 and (($nm . ($d->"sw") . ($d->"port")) ~ " ")) do={ :set e {%ONB121%} }
+      :if ([:len $e] = 0 and [:typeof ($seen->$nm)] = "num") do={ :set e ({%ONB104 name=$nm%}) }
+      :if ([:len $e] > 0) do={ :error ({%ONB125 f=$1 i=($i + 1) e=$e%}) }
+      :set ($seen->$nm) 1
+      :set ($dv->[:len $dv]) $d
+    }
+  }
+  # 2. registrieren (wo eine Seriennummer steht) und eintragen
+  :foreach d in=$dv do={
+    :if ([:len ($d->"serial")] > 0) do={
+      $cfmRegister name=($d->"name") serial=($d->"serial") ip=($d->"ip") role=($d->"role") ring=($d->"ring") pw=($d->"pw")
+    }
+    $cfmOnboardQueue add name=($d->"name") sw=($d->"sw") port=($d->"port") manual=($d->"manual")
+  }
+  :if ($haspw) do={ /file/remove $fn; :put ({%ONB128 f=$fn%}) }
+  :put ({%ONB129 n=[:len $dv] f=$fn%})
+}
+
+# $cfmOnboardQueue [add name= sw= port= | add name= manual=yes [sw= port=] | add file=<csv> | start | stop | skip | clear]
 # ohne Argument: Liste und Zustand
 :global cfmOnboardQueue do={
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmOnbQNext; :global cfmOnbQSplit; :global cfmOnbWhere
@@ -572,6 +666,7 @@
   :if ([:len [:tostr ($ses->"state")]] > 0) do={ :set cur [:tostr ($ses->"name")]; :if ([:len $cur] = 0) do={ :set cur "?" } }
   :local hd ""
   :if ([:len $l] > 0) do={ :set hd ([$cfmOnbQSplit ($l->0)]->"name") }
+  :if ($cmd = "add" and [:len $file] > 0) do={ :global cfmOnbQCsv; $cfmOnbQCsv $file; :return "" }
   :if ($cmd = "add") do={
     :local nm [$cfmHostName $name]
     :local d ([$cfmInvLoad]->$nm)

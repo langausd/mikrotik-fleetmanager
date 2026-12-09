@@ -675,10 +675,12 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     Warteschlange (Datei aus dem Plan oder Befehle), Verhalten bei Fehler/Timeout (anhalten oder überspringen),
     Zusammenspiel mit Releases während der Sitzung (DO1.6).
     *Umgesetzt 2026-12-09 (Nachtschicht für 1.0, DO2.4, Admin-Guide 7.1):* `$cfmOnboardQueue add|start|stop|skip|clear`
-    in `lib/mgr-onboard.rsc` (Befehle, der Wizard schreibt sie ab zwei Geräten in `ONBOARDING.md`), Halt bei Fehler,
-    Timeout und Abbruch, `$cfmRelease` warnt während einer Sitzung (`cfm-MGR069`). Offen: Bestätigung der drei
-    Vorschläge durch den Nutzer, Hardware. Labor `e2e-onboard.sh fresh queue` 48/48 (Nutzer, RouterOS 7.24.5,
-    2026-12-09).
+    in `lib/mgr-onboard.rsc` (Befehle oder CSV per `add file=`, Nutzer 9.12.; der Wizard schreibt ab zwei Geräten
+    beides: Befehle in `ONBOARDING.md`, Liste als `onboarding-queue.csv`), Halt bei Fehler,
+    Timeout und Abbruch, der Tick schaltet den Port neu um, solange das Werksgerät erreichbar sein muss (Releases
+    während der Sitzung, Nutzer 9.12.). Labor `e2e-onboard.sh
+    fresh queue` 48/48 (Nutzer, RouterOS 7.24.5, 2026-12-09, vor CSV und Neu-Umschalten); offen: Labor mit beidem,
+    Hardware.
 118. **Befunde der Prüfliste 0.9.0, abends** (Hardware 2026-12-07, erster Standort, 7.25.2; Ursachen in der Nachtschicht
     geklärt, nichts geändert):
     * **Home Assistant: Geräte doppelt, je mit Namen `cfm:dns:<host>` und Klarnamen.** Ursache: Die HACS-Integration

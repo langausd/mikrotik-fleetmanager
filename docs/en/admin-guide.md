@@ -1096,8 +1096,8 @@ end of this section).
    progress, `$cfmOnboardAbort` aborts.
 
 Depending on the update this takes 5–15 minutes. Keep in mind:
-* only **one** device at a time, and **do not release** during a session (an apply on the switch would reset the
-  port too early);
+* only **one** device at a time. Releasing during a session is fine: if the switch's apply resets the port, the
+  onboarding tick switches it again within a minute as long as the factory device has to be reachable;
 * **target port with a trunk profile** (`trunk`, `trunk-ap`): after the bootstrap the device talks MGMT tagged. A port
   with an access profile does not carry the MGMT VLAN, so the device would be unreachable afterwards; on top of that
   its BPDU guard already blocks a router's factory bridge (RSTP). `$cfmOnboard` checks the port on the switch and
@@ -1156,6 +1156,17 @@ Plug in and power on the devices in factory state; they may be plugged in before
 onboarding VLAN when it is their turn.
 * `$cfmOnboardQueue` shows the list and the state (running, stopped, stopped after an error); `$cfmOnboardStatus`
   names the number of open devices.
+* **With a list:** `$cfmOnboardQueue add file=<file>` reads a CSV uploaded to the manager beforehand (WebFig > Files
+  or SFTP). Header line with column names in any order: `name`, `sw`, `port` (or `manual` with `yes`), optionally
+  `serial`, `ip`, `role`, `ring`, `pw`; separator `;` or `,`, lines with `#` do not count. If a serial number is
+  given, the manager registers the device as well (`$cfmRegister`). It checks all lines first: if one is wrong, it
+  names it and adds nothing. If the file contains passwords, it deletes it afterwards. The wizard puts the list into
+  the ZIP as `onboarding-queue.csv`; you add serial numbers and passwords:
+```text
+name;sw;port;serial;ip;role;ring;pw
+sw2;sw1;sfp1;HG2345678;192.168.10.22;switch;1;…
+ap3;sw2;ether5;HG1234567;192.168.10.33;ap;1;…
+```
 * `add` only accepts registered devices that are not adopted yet. With `manual=yes` (switch without cfm, see below)
   the session waits until you switch the port by hand – for a queue that should run on its own, better do those by
   hand before or after.
@@ -1164,10 +1175,8 @@ onboarding VLAN when it is their turn.
 * **An error, a timeout or `$cfmOnboardAbort`** stop the queue (log `cfm-ONB118`, `notify`), because the following
   devices often hang off the failed one. The same if starting a session already fails (peer not adopted yet, target
   port without MGMT tagged). Fix the cause, then `start` (the same device again) or `skip` and `start`.
-* **Releases:** the switch's apply resets an onboarding port. `$cfmRelease` therefore warns during a session
-  (`cfm-MGR069`) but does not block. For a release in the middle of a long queue: `$cfmOnboardQueue stop`, wait for
-  the running session to end, release, `$cfmOnboardQueue start`. Each device gets the state that is the latest when
-  its session starts.
+* **Releases** during the queue are fine (see above). Each device gets the state that is the latest when its session
+  starts.
 * A session started by hand (`$cfmOnboard`) takes precedence; the queue continues after it ends.
 
 ### 7.2 Manual: bootstrap file

@@ -12,8 +12,8 @@
 #          cm1/ether3 "von Hand" um und zurück, cfm darf den Port nicht anfassen
 #   devmode = Werksgerät im device-mode home (fetch und scheduler gesperrt, TODO 101): das Onboarding wartet im
 #          Zustand devmode; der Test gibt frei (mode=advanced, "Strom aus" = VM hart neu starten), danach läuft es durch
-#   queue = über die Warteschlange (TODO 114, DO2.4): ob1 an cm1/ether3, danach ob2 (registriert, ohne Gerät) an
-#          cm1/ether2. Nach ob1 startet ob2 von selbst; der Test bricht ob2 ab, die Warteschlange hält an
+#   queue = über die Warteschlange (TODO 114, DO2.4): ob1 an cm1/ether3, danach ob2 (aus einer CSV registriert, ohne
+#          Gerät) an cm1/ether2. Nach ob1 startet ob2 von selbst; der Test bricht ob2 ab, die Warteschlange hält an
 # ------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -105,10 +105,20 @@ else
   r 1 "$mgvlan"'; /interface/bridge/vlan/set $v tagged=([/interface/bridge/vlan/get $v tagged], "ether2")' >/dev/null
   if [ $q = 1 ]; then
     mgr '$cfmOnboardQueue add name=ob9 sw=cm1 port=ether2' | grep -q "$(txr ONB102 name=ob9)" && ok "Warteschlange: nicht registriertes Gerät abgelehnt" || bad "Warteschlange: ob9 nicht abgelehnt"
-    mgr '$cfmRegister name=ob2 serial="LABQ2" role=switch ring=0 ip=192.168.10.24' >/dev/null
     mgr '$cfmOnboardQueue add name=OB1 sw=cm1 port=ether3' | grep -q "$(txr ONB105 n=1 name=ob1 w=cm1/ether3)" && ok "Warteschlange: ob1 eingetragen (Name wie im Inventar)" || bad "Warteschlange: add ob1"
     mgr '$cfmOnboardQueue add name=ob1 sw=cm1 port=ether3' | grep -q "$(txr ONB104 name=ob1)" && ok "Warteschlange: doppelt abgelehnt" || bad "Warteschlange: doppelter Eintrag"
-    mgr '$cfmOnboardQueue add name=ob2 sw=cm1 port=ether2' | grep -q "$(txr ONB105 n=2 name=ob2)" && ok "Warteschlange: ob2 eingetragen" || bad "Warteschlange: add ob2"
+    # ob2 aus einer CSV (Nutzer 2026-12-09): ; als Trenner, Anführungszeichen, Kommentar, CRLF, Passwort -> Datei gelöscht.
+    # Erst eine kaputte Datei: Zeile 3 ohne Port -> nichts eingetragen, nichts registriert
+    printf 'name;sw;port;serial;ip;role;ring;pw\r\n# Kommentar\r\n"ob2";cm1;ether2;LABQ2;192.168.10.24;switch;0;geheim\r\nob3;cm1;;LABQ3;192.168.10.25;ap;0;\r\n' > "$LAB/q.csv"
+    echo "put $LAB/q.csv q.csv" | put 1
+    mgr '$cfmOnboardQueue add file=q.csv' | grep -q "$(txr ONB125 f=q.csv i=3)" && mgr ':global cfmInvLoad; :put [:typeof ([$cfmInvLoad]->"ob2")]' | tail -1 | grep -qx nothing && ok "CSV: fehlerhafte Zeile 3, nichts eingetragen oder registriert" || bad "CSV: Fehler in Zeile 3 nicht gemeldet"
+    printf 'name;sw;port;serial;ip;role;ring;pw\r\n# Kommentar\r\n"ob2";cm1;ether2;LABQ2;192.168.10.24;switch;0;geheim\r\n' > "$LAB/q.csv"
+    echo "put $LAB/q.csv q.csv" | put 1
+    out=$(mgr '$cfmOnboardQueue add file=q.csv')
+    echo "$out" | grep -q "$(txr ONB129 n=1 f=q.csv)" && echo "$out" | grep -q "$(txr ONB128 f=q.csv)" && ok "CSV: ob2 registriert und eingetragen, Datei mit Passwort gelöscht" || { bad "CSV: add file"; echo "$out" | tail -3; }
+    expect 1 '[:len [/file/find where name="q.csv"]] = 0' "CSV: q.csv gelöscht"
+    mgr ':global cfmInvLoad; :put ([$cfmInvLoad]->"ob2"->"serial")' | tail -1 | grep -qx LABQ2 && ok "CSV: ob2 im Inventar mit Seriennummer" || bad "CSV: ob2 nicht registriert"
+    mgr '$cfmOnboardQueue' | grep -q "2\. ob2  cm1/ether2" && ok "Warteschlange: ob2 an zweiter Stelle" || bad "Warteschlange: ob2 fehlt"
     mgr '$cfmOnboardQueue' | grep -q "$(txr ONB113 st="$(tx ONB115)")" && ok "Warteschlange: angehalten bis start" || bad "Warteschlange: Übersicht"
     mgr '$cfmOnboardQueue start' | grep -q "$(txr ONB063)" && ok "Warteschlange gestartet, Onboarding-Port aktiv" || bad "cfmOnboardQueue start"
     mgr '$cfmOnboardQueue' | grep -q "1\. ob1  cm1/ether3$(txr ONB120)" && ok "Warteschlange: ob1 in Arbeit" || bad "Warteschlange: ob1 nicht in Arbeit"

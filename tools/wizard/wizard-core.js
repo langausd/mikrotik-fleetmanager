@@ -457,6 +457,23 @@
 
   const code = (lines, ind) => [(ind || "") + "```"].concat(lines.map((x) => (ind || "") + x), [(ind || "") + "```"]);
 
+  // Warteschlange am Manager (TODO 114, DO2.4): neue Geräte, deren Gegenstelle cfm vorher im Plan aufnimmt
+  function queueDevs(w) {
+    const placed = new Set([primary(w).name]), q = [];
+    for (const d of planOrder(w)) {
+      if (d.state === "new" && placed.has(d.peer)) q.push(d);
+      placed.add(d.name);
+    }
+    return q;
+  }
+
+  // onboarding-queue.csv für $cfmOnboardQueue add file= (Seriennummern und Passwörter ergänzt der Admin)
+  function genQueueCsv(w) {
+    const L = ["name;sw;port;serial;ip;role;ring;pw"];
+    for (const d of queueDevs(w)) L.push([d.name, d.peer, d.peerPort, d.serial, d.ip, d.role, String(d.ring), ""].join(";"));
+    return L.join("\n") + "\n";
+  }
+
   function genPlan(w, tpl) {
     const lg = w.lang, t = tpl.texts[lg], T = (mid, kw) => fmt(t[mid], kw || {});
     const mgr = primary(w), m = byName(w), mv = w.net.mgmtVlan, order = planOrder(w);
@@ -498,13 +515,8 @@
 
     sec += 1;
     L.push(T("WIZ120", { n: sec }), "");
-    // Warteschlange am Manager (TODO 114, DO2.4): neue Geräte, deren Gegenstelle cfm vorher aufnimmt
-    const qp = new Set([mgr.name]), q = [];
-    for (const d of order) {
-      if (d.state === "new" && qp.has(d.peer)) q.push("$cfmOnboardQueue add name=" + d.name + " sw=" + d.peer + " port=" + d.peerPort);
-      qp.add(d.name);
-    }
-    if (q.length > 1) L = L.concat([T("WIZ146")], code(q.concat(["$cfmOnboardQueue start"])), [""]);
+    const q = queueDevs(w).map((d) => "$cfmOnboardQueue add name=" + d.name + " sw=" + d.peer + " port=" + d.peerPort);
+    if (q.length > 1) L = L.concat([T("WIZ146")], code(q.concat(["$cfmOnboardQueue start"])), [T("WIZ147"), ""]);
     const placed = new Set([mgr.name]);
     order.forEach((d, i0) => {
       const i = i0 + 1;
@@ -582,6 +594,7 @@
     f["bootstrap-manager.rsc"] = genBootstrap(w, tpl);
     f["STAND.md"] = genStand(w, tpl);
     f["ONBOARDING.md"] = genPlan(w, tpl);
+    if (queueDevs(w).length > 1) f["onboarding-queue.csv"] = genQueueCsv(w);
     f["wizard.json"] = dumps(w);
     return f;
   }

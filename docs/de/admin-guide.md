@@ -1131,8 +1131,8 @@ Voraussetzung: Router und Switches bis zum Zielport sind bereits aufgenommen (so
    Profil. Den Fortschritt zeigt `$cfmOnboardStatus`, abbrechen geht mit `$cfmOnboardAbort`.
 
 Das dauert je nach Update 5–15 Minuten. Zu beachten:
-* immer nur **ein** Gerät gleichzeitig, und während einer Sitzung **nicht releasen**
-  (ein Apply auf dem Switch würde den Port vorzeitig zurücksetzen);
+* immer nur **ein** Gerät gleichzeitig. Releasen während einer Sitzung geht: Setzt der Apply des Switches den Port
+  zurück, schaltet ihn der Onboarding-Tick binnen einer Minute wieder um, solange das Werksgerät erreichbar sein muss;
 * **Zielport mit Trunk-Profil** (`trunk`, `trunk-ap`): Nach dem Bootstrap spricht das Gerät MGMT getaggt. Ein Port
   mit Access-Profil führt das MGMT-VLAN nicht, das Gerät wäre danach unerreichbar; dazu sperrt sein BPDU-Guard schon
   die Werks-Bridge eines Routers (RSTP). `$cfmOnboard` prüft den Port am Switch und lehnt ihn dann ab („führt das
@@ -1193,6 +1193,17 @@ Die Geräte im Werkszustand anschließen und einschalten; sie dürfen schon vorh
 Onboarding-VLAN erst, wenn sie dran sind.
 * `$cfmOnboardQueue` zeigt die Liste und den Zustand (läuft, angehalten, angehalten nach Fehler); `$cfmOnboardStatus`
   nennt die Zahl offener Geräte.
+* **Mit Liste:** `$cfmOnboardQueue add file=<datei>` liest eine CSV, die vorher auf den Manager geladen wurde (WebFig >
+  Files oder SFTP). Kopfzeile mit Spaltennamen in beliebiger Reihenfolge: `name`, `sw`, `port` (oder `manual` mit
+  `yes`), optional `serial`, `ip`, `role`, `ring`, `pw`; Trenner `;` oder `,`, Zeilen mit `#` zählen nicht. Steht eine
+  Seriennummer da, registriert der Manager das Gerät gleich mit (`$cfmRegister`). Er prüft erst alle Zeilen: Ist eine
+  fehlerhaft, nennt er sie und trägt nichts ein. Enthält die Datei Passwörter, löscht er sie danach. Der Wizard legt
+  die Liste als `onboarding-queue.csv` ins ZIP, Seriennummern und Passwörter ergänzt du:
+```text
+name;sw;port;serial;ip;role;ring;pw
+sw2;sw1;sfp1;HG2345678;192.168.10.22;switch;1;…
+ap3;sw2;ether5;HG1234567;192.168.10.33;ap;1;…
+```
 * `add` nimmt nur registrierte, noch nicht aufgenommene Geräte an. Mit `manual=yes` (Switch ohne cfm, siehe unten)
   wartet die Sitzung, bis du den Port von Hand schaltest – für eine Warteschlange, die allein durchlaufen soll, besser
   von Hand vorher oder nachher.
@@ -1202,10 +1213,8 @@ Onboarding-VLAN erst, wenn sie dran sind.
   Folgegeräte oft an dem gescheiterten hängen. Ebenso, wenn schon der Start einer Sitzung scheitert (Gegenstelle noch
   nicht aufgenommen, Zielport ohne MGMT getaggt). Ursache beheben, dann `start` (dasselbe Gerät noch einmal) oder
   `skip` und `start`.
-* **Releases:** Der Apply des Switches setzt einen Onboarding-Port zurück. `$cfmRelease` warnt deshalb während einer
-  Sitzung (`cfm-MGR069`), sperrt aber nicht. Für ein Release mitten in einer langen Warteschlange: `$cfmOnboardQueue
-  stop`, das Ende der laufenden Sitzung abwarten, releasen, `$cfmOnboardQueue start`. Jedes Gerät bekommt den Stand,
-  der beim Start seiner Sitzung der neueste ist.
+* **Releases** während der Warteschlange gehen (siehe oben). Jedes Gerät bekommt den Stand, der beim Start seiner
+  Sitzung der neueste ist.
 * Eine von Hand gestartete Sitzung (`$cfmOnboard`) hat Vorrang; die Warteschlange macht nach ihrem Ende weiter.
 
 ### 7.2 Manuell: Bootstrap-Datei

@@ -5,13 +5,15 @@
 #   vm3 = neues Gerät "ob1" an cm1/ether3 (Stern-Topologie aus lab.sh)
 # Der Werkszustand wird auf dem frischen CHR simuliert: 192.168.88.1 auf ether2,
 # admin ohne Passwort (echte Geräte: Aufkleber-Passwort per $cfmRegister pw=...).
-#   ./e2e-onboard.sh [fresh] [dhcp] [manual] [devmode]
+#   ./e2e-onboard.sh [fresh] [dhcp] [manual] [devmode] [queue]
 #   dhcp = Werksgerät im CAPs-Modus: DHCP-Client auf dem Uplink statt 192.168.88.1, wie ein hAP,
 #          der per PoE an ether1 hängt (dessen normale Werks-Config dort eine WAN-Firewall hat)
 #   manual = Switch gilt als nicht verwaltet ($cfmOnboard manual=yes, TODO 31): der Test schaltet
 #          cm1/ether3 "von Hand" um und zurück, cfm darf den Port nicht anfassen
 #   devmode = Werksgerät im device-mode home (fetch und scheduler gesperrt, TODO 101): das Onboarding wartet im
 #          Zustand devmode; der Test gibt frei (mode=advanced, "Strom aus" = VM hart neu starten), danach läuft es durch
+#   queue = über die Warteschlange (TODO 114, DO2.4): ob1 an cm1/ether3, danach ob2 (registriert, ohne Gerät) an
+#          cm1/ether2. Nach ob1 startet ob2 von selbst; der Test bricht ob2 ab, die Warteschlange hält an
 # ------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -40,8 +42,8 @@ devmode() { (timeout 20 ./lab.sh ssh 3 "/system/device-mode/update mode=$1" >/de
   kill -9 "$(cat "$LAB/vm3.pid")" 2>/dev/null; sleep 2; ./lab.sh start 3 >/dev/null; waitssh 3; }
 stat() { mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$1"'/status.dat"]->"'"$2"'")]' | tail -1; }
 
-fresh=0; mode=static; man=0; dm=0
-for a in "$@"; do case $a in fresh) fresh=1;; dhcp) mode=dhcp;; manual) man=1;; devmode) dm=1;; esac; done
+fresh=0; mode=static; man=0; dm=0; q=0
+for a in "$@"; do case $a in fresh) fresh=1;; dhcp) mode=dhcp;; manual) man=1;; devmode) dm=1;; queue) q=1;; esac; done
 if [ $fresh = 1 ]; then
   step "VMs neu aufsetzen"
   ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 3
@@ -101,7 +103,18 @@ else
   out=$(mgr '$cfmOnboard sw=cm1 port=ether2 name=ob1')
   echo "$out" | grep -q "$(txr ONB101 sw=cm1 port=ether2)" && mgr '$cfmOnboardStatus' | grep -q "$(txr ONB064)" && expect 1 '[/interface/bridge/port/get [find interface=ether2] pvid] != 88' "Onboarding an Port ohne MGMT getaggt abgelehnt, Port unverändert" || { bad "Zielport ohne MGMT nicht abgelehnt"; echo "$out" | tail -2; }
   r 1 "$mgvlan"'; /interface/bridge/vlan/set $v tagged=([/interface/bridge/vlan/get $v tagged], "ether2")' >/dev/null
-  mgr '$cfmOnboard sw=cm1 port=ether3 name=ob1' | grep -q "$(txr ONB063)" && ok "Onboarding-Port aktiv" || bad "cfmOnboard"
+  if [ $q = 1 ]; then
+    mgr '$cfmOnboardQueue add name=ob9 sw=cm1 port=ether2' | grep -q "$(txr ONB102 name=ob9)" && ok "Warteschlange: nicht registriertes Gerät abgelehnt" || bad "Warteschlange: ob9 nicht abgelehnt"
+    mgr '$cfmRegister name=ob2 serial="LABQ2" role=switch ring=0 ip=192.168.10.24' >/dev/null
+    mgr '$cfmOnboardQueue add name=OB1 sw=cm1 port=ether3' | grep -q "$(txr ONB105 n=1 name=ob1 w=cm1/ether3)" && ok "Warteschlange: ob1 eingetragen (Name wie im Inventar)" || bad "Warteschlange: add ob1"
+    mgr '$cfmOnboardQueue add name=ob1 sw=cm1 port=ether3' | grep -q "$(txr ONB104 name=ob1)" && ok "Warteschlange: doppelt abgelehnt" || bad "Warteschlange: doppelter Eintrag"
+    mgr '$cfmOnboardQueue add name=ob2 sw=cm1 port=ether2' | grep -q "$(txr ONB105 n=2 name=ob2)" && ok "Warteschlange: ob2 eingetragen" || bad "Warteschlange: add ob2"
+    mgr '$cfmOnboardQueue' | grep -q "$(txr ONB113 st="$(tx ONB115)")" && ok "Warteschlange: angehalten bis start" || bad "Warteschlange: Übersicht"
+    mgr '$cfmOnboardQueue start' | grep -q "$(txr ONB063)" && ok "Warteschlange gestartet, Onboarding-Port aktiv" || bad "cfmOnboardQueue start"
+    mgr '$cfmOnboardQueue' | grep -q "1\. ob1  cm1/ether3$(txr ONB120)" && ok "Warteschlange: ob1 in Arbeit" || bad "Warteschlange: ob1 nicht in Arbeit"
+  else
+    mgr '$cfmOnboard sw=cm1 port=ether3 name=ob1' | grep -q "$(txr ONB063)" && ok "Onboarding-Port aktiv" || bad "cfmOnboard"
+  fi
 fi
 expect 1 '[/interface/bridge/port/get [find interface=ether3] pvid] = 88' "cm1/ether3: PVID = Onboarding-VLAN"
 
@@ -120,6 +133,8 @@ for _ in $(seq 1 90); do
   fi
   [ $man = 1 ] && r 1 ':put [:len [/system/scheduler/find where name=cfm-onboard-revert]]' | tail -1 | grep -qx 1 && fs=1
   echo "$st" | grep -q "$(txr ONB064)" && break
+  # Warteschlange: nach ob1 läuft gleich die Sitzung für ob2
+  [ $q = 1 ] && echo "$st" | grep -q "$(txr ONB065 s=cm1/ether2)" && break
   sleep 15
 done
 [ $dm = 1 ] && [ $dmw = 0 ] && bad "Onboarding hat device-mode home nicht erkannt"
@@ -144,6 +159,19 @@ fi
 for _ in $(seq 1 24); do [ "$(stat ob1 res)" = ok ] && break; sleep 5; done
 [ "$(stat ob1 res)" = ok ] && ok "ob1 meldet Apply ok (v$(stat ob1 v))" || bad "ob1 Status: $(stat ob1 res)"
 [ $mode = dhcp ] && expect 1 '[:len [/ip/dhcp-server/lease/find where server=dhcp88 and mac-address="52:54:00:00:03:02"]] = 1' "cm1: ob1 hat seine Adresse per DHCP im Onboarding-VLAN bekommen (CAPs-Modus)"
+if [ $q = 1 ]; then
+  step "4q. Warteschlange: ob2 von selbst gestartet, Abbruch hält an"
+  mgr ':put [:len [/log/find where message~"^cfm-ONB119 .*ob2"]]' | tail -1 | grep -qx 1 && ok "Warteschlange: ob2 nach ob1 gestartet (Log)" || bad "Warteschlange: ob2 nicht gestartet"
+  expect 1 '[/interface/bridge/port/get [find interface=ether2] pvid] = 88' "cm1/ether2: PVID = Onboarding-VLAN (ob2)"
+  mgr '$cfmOnboardQueue skip' | grep -q "$(txr ONB109 name=ob2)" && ok "Warteschlange: skip während der Sitzung abgelehnt" || bad "Warteschlange: skip nicht abgelehnt"
+  mgr '$cfmOnboardAbort' >/dev/null
+  mgr '$cfmOnboardQueue' | grep -q "$(txr ONB116 err="$(tx ONB097)")" && ok "Warteschlange: nach Abbruch angehalten" || bad "Warteschlange: $(mgr '$cfmOnboardQueue' | grep -v '^ ' | tail -1)"
+  mgr ':put [:len [/log/find where message~"^cfm-ONB118 .*ob2"]]' | tail -1 | grep -qx 1 && ok "Warteschlange: Halt im Log (ONB118)" || bad "Warteschlange: kein ONB118"
+  mgr '$cfmOnboardQueue skip' | grep -q "$(txr ONB110 name=ob2)" && mgr '$cfmOnboardQueue' | grep -q "$(txr ONB106)" && ok "Warteschlange: skip nimmt ob2 heraus, leer" || bad "Warteschlange: skip"
+  mgr '$cfmOnboardStatus' | grep -q "$(txr ONB064)" && ok "keine Sitzung mehr" || bad "Sitzung läuft noch"
+  for _ in $(seq 1 24); do r 1 ':put [/interface/bridge/port/get [find interface=ether2] pvid]' | tail -1 | grep -qx 1 && break; sleep 5; done
+  expect 1 '[/interface/bridge/port/get [find interface=ether2] pvid] = 1' "cm1/ether2: PVID wieder 1"
+fi
 
 step "5. Port zurück auf sein Profil, Gerät vollständig aufgenommen"
 if [ $man = 1 ]; then

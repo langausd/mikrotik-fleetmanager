@@ -219,7 +219,8 @@ The easiest way, with the configuration wizard, is in the [quick start](docs/en/
 Then everything runs in the onboarding tick (every minute): probe by `*.auto.rsc` with the sticker password → check
 serial number → RouterOS update from the internet (the onboarding VLAN reaches only MikroTik's update servers) →
 device-specific bootstrap by `reset-configuration no-defaults run-after-reset` → `$cfmEnroll` → first apply → the
-port falls back to its normal profile. State: `$cfmOnboardStatus`, abort: `$cfmOnboardAbort`.
+port falls back to its normal profile. State: `$cfmOnboardStatus`, abort: `$cfmOnboardAbort`. Several devices
+one after the other: `$cfmOnboardQueue` (admin guide 7.1).
 
 * Only one session runs at a time (all factory devices have `192.168.88.1`).
 * A fail-safe timer on the switch resets the port at the latest after `onboard.timeout` + 10 min.

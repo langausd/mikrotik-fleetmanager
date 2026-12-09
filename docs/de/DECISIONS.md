@@ -1135,6 +1135,35 @@ Zyklen und fehlende Gegenstellen meldet der Wizard vor dem Download.
 Internetzugang für das RouterOS-Update beim Onboarding stellen (6.4). Die Warteschlange am Manager ändert
 `mgr-onboard.rsc` und braucht eigene Tests – der Plan hilft schon ohne sie.
 
+#### <a id="do2.4"></a>DO2.4 · Onboarding-Warteschlange am Manager
+
+*2026-12-09 · Nachtschicht (TODO 114), Vorschlag – Bestätigung durch den Nutzer offen*
+
+**Frage:** Wie arbeitet der Manager mehrere registrierte Geräte nacheinander ab – Format, Verhalten bei Fehlern,
+Zusammenspiel mit Releases (offen aus DO2.3)?
+
+**Optionen (gewählt fett):** Format: **Befehle am Manager (`$cfmOnboardQueue add …`), der Wizard schreibt sie in
+`ONBOARDING.md`** · eigene Datei aus dem Plan (`queue.rsc`/JSON zum Hochladen); Fehler/Timeout: **anhalten** ·
+überspringen · wählbar; Releases: **warnen, nicht sperren; `stop` zwischen zwei Geräten** · `$cfmRelease` sperren ·
+nichts tun
+
+**Umsetzung:** `meta/onbqueue.dat` hält Zustand (`run`/`stop`/`halt`), Fehlertext und die Liste; ein Eintrag ist Text
+`<name> <sw> <port> <manual>` (mit Leerzeichen, damit `:deserialize` nichts umdeutet). `add` nimmt nur registrierte,
+noch nicht aufgenommene Geräte (Name wie im Inventar, ohne Leerzeichen). Das Ende einer Sitzung im Onboarding-Tick
+(Erfolg, Fehler, Timeout) und `$cfmOnboardAbort` rufen `$cfmOnbQDone`: War es der Kopf der Liste, fliegt er bei Erfolg
+heraus und die nächste Sitzung startet sofort über `$cfmOnboard` (dieselben Prüfungen wie von Hand), sonst hält die
+Warteschlange an (Log `cfm-ONB118`, `notify`). Scheitert der Start (Gegenstelle nicht erreichbar, Port ohne MGMT
+getaggt), hält sie ebenso an. Eine von Hand gestartete Sitzung hält nichts an; danach geht es mit dem Kopf weiter.
+Der Onboarding-Tick bleibt unverändert, solange keine Sitzung läuft (Scheduler prüft nur `onboard.dat`).
+`$cfmRelease` warnt während einer Sitzung (`cfm-MGR069`). Der Wizard schreibt die Befehle ab zwei neuen Geräten, deren
+Gegenstelle vorher im Plan aufgenommen wird; Bestandsgeräte und Geräte hinter Switches ohne cfm bleiben von Hand.
+
+**Begründung:** Befehle passen zu den übrigen Schritten in `ONBOARDING.md`, brauchen keinen Upload und lassen sich
+von Hand ergänzen. Anhalten statt überspringen, weil Folgegeräte im Baum oft am gescheiterten Gerät hängen und dann
+ohnehin scheitern würden. Ein Release sperren hätte automatische Releases (Git-Sync) aufgehalten; der Apply auf dem
+Switch setzt den Port zurück, und im Zustand `wait` stellt der Tick ihn jede Minute wieder um – zwischen zwei Geräten
+ist ein Release unkritisch.
+
 ### <a id="do3"></a>DO3 · Manager aufsetzen
 
 #### <a id="do3.1"></a>DO3.1 · Manager-Bootstrap auf leerer Config
@@ -3997,3 +4026,9 @@ Reapply) und auf GitHub als Pre-Release veröffentlicht (DG1.6). `dev-0.9.1` dan
 entsteht auf `main`. Die Labor-Skripte nennen ihre Prüfungen in 0.9.1 noch deutsch (bekannter Fehler, Übersetzung
 danach, TODO 119); `tools/i18n.py` und die Build-Skripte antworten in `CFM_LANG` bzw. der Locale, `--lang` bleibt
 dort die Zielsprache (DG1.7.3).
+
+### Onboarding-Warteschlange (2026-12-09)
+
+Nachtschicht für 1.0 (Plan des Nutzers, Schritt 4): `$cfmOnboardQueue` am Manager, Befehle im Onboarding-Plan des
+Wizards, Halt bei Fehlern, Warnung bei Releases während einer Sitzung (DO2.4, TODO 114). Vorschlag, vom Nutzer zu
+bestätigen; Labor (`e2e-onboard.sh queue`) und Hardware offen.

@@ -789,6 +789,7 @@ MGR065	-	Push -> {name} ERROR {o}
 MGR066	-	{job} already running
 MGR067	-	 (texts not inserted: file from the source tree instead of tools/upload-seed.sh or the release archive)
 MGR068	L	Manager storage is under cfm/ in RAM (flash/ as disk, before 0.9.1) - it is lost on reboot: move it to flash/cfm (Admin Guide 14)
+MGR069	L	onboarding is running ({ses}): an apply on the switch resets the onboarding port. Better: $cfmOnboardQueue stop, wait for the session to end ($cfmOnboardStatus), then release
 MON000	-	Web UI monitor
 MON001	-	Login expired - please log in again.
 MON002	-	Error: {err}
@@ -1039,6 +1040,27 @@ ONB098	-	ERROR: {fail}
 ONB099	-	successful: {nm}
 ONB100	L	onboarding {nm}: update check failed ({up}) - continuing with RouterOS {ver}
 ONB101	L	{sw}/{port} does not carry MGMT VLAN {mv} tagged (access profile?) - the device would be unreachable after the bootstrap, and BPDU guard blocks its factory bridge. Pick a target port with a trunk profile (e.g. trunk, trunk-ap)
+ONB102	-	{name}: not registered – first $cfmRegister name=<n> serial=<s> ip=<ip> …
+ONB103	-	{name} is already adopted – nothing to do
+ONB104	-	{name} is already in the queue
+ONB105	-	queue: {n}. {name} at {w}
+ONB106	-	onboarding queue empty – add devices with $cfmOnboardQueue add name=<n> sw=<switch> port=<port>, then $cfmOnboardQueue start
+ONB107	-	session {ses} is still running – the queue continues after it ends
+ONB108	-	queue stopped – a running session finishes; continue with $cfmOnboardQueue start
+ONB109	-	{name} is in progress right now – first $cfmOnboardAbort
+ONB110	-	{name} removed from the queue
+ONB111	-	onboarding queue cleared
+ONB112	L	usage: $cfmOnboardQueue [add name=<n> sw=<switch> port=<port> | add name=<n> manual=yes [sw=.. port=..] | start | stop | skip | clear]
+ONB113	-	onboarding queue: {st}
+ONB114	-	running
+ONB115	-	stopped
+ONB116	-	stopped after an error: {err}
+ONB117	L	onboarding queue done
+ONB118	L	onboarding queue stopped at {name}: {err} – $cfmOnboardQueue shows the state, start tries again, skip leaves the device out
+ONB119	L	onboarding queue: {name} starts ({w})
+ONB120	-	  <- in progress
+ONB121	L	name, switch and port without spaces
+ONB122	-	queue: {n} device(s) open – $cfmOnboardQueue
 ROS000	-	RouterOS updates
 ROS001	-	no NPK signature
 ROS002	L	Download {fn} attempt {n} failed ({fe}) - next attempt in {w} s
@@ -2073,6 +2095,7 @@ WIZ140	-	Router: afterwards provides gateway {gw}, DNS and NTP in the MGMT VLAN;
 WIZ141	-	CAPsMAN: right after the first apply `$cfmSecretPush host={name}`, so the SSIDs get their passphrases (6.6).
 WIZ142	-	Backup manager: afterwards check `managers` in `global.rsc` and release (6.4).
 WIZ145	-	- [ ] Outside of cfm (peer only, left untouched): {list}.
+WIZ146	-	Faster with the queue on the manager (Admin Guide 7.1): first register every new device (step 1 below), then run\nthe commands here. The manager enables one port after the other and only continues once the previous device reports\n“ok”. Existing devices and devices behind switches without cfm stay manual (as below). If a device fails or its peer is\nnot there yet, the queue stops: `$cfmOnboardQueue` shows the state, `start` continues.
 WIZ150	-	## {n}. Afterwards
 WIZ151	-	- [ ] `$cfmStatus`: all devices "ok"; `$cfmLinks` compares the cabling with `links` from the host files.
 WIZ152	-	- [ ] More functions as needed, each with its chapter in the admin guide:

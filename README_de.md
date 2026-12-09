@@ -226,7 +226,8 @@ Danach läuft alles im Onboarding-Tick (jede Minute):
 Probe per `*.auto.rsc` mit dem Aufkleber-Passwort → Seriennummer prüfen → RouterOS-Update aus dem
 Internet (das Onboarding-VLAN erreicht nur die MikroTik-Update-Server) → gerätespezifischer Bootstrap
 per `reset-configuration no-defaults run-after-reset` → `$cfmEnroll` → erster Apply → der Port fällt
-auf sein normales Profil zurück. Stand: `$cfmOnboardStatus`, Abbruch: `$cfmOnboardAbort`.
+auf sein normales Profil zurück. Stand: `$cfmOnboardStatus`, Abbruch: `$cfmOnboardAbort`. Mehrere Geräte
+nacheinander: `$cfmOnboardQueue` (Admin-Guide 7.1).
 
 * Es läuft immer nur eine Sitzung gleichzeitig (alle Werksgeräte haben `192.168.88.1`).
 * Ein Fail-safe-Timer auf dem Switch setzt den Port spätestens nach `onboard.timeout` + 10 min zurück.

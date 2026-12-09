@@ -1178,6 +1178,36 @@ $cfmOnboard manual=yes name=ap3 sw=core port=ether7     # sw/port nur als Notiz
    „Port jetzt von Hand zurueck auf sein Profil stellen“ – cfm fasst den Port nie an, es gibt
    auch keinen Fail-safe-Timer.
 
+**Mehrere Geräte nacheinander: Warteschlange** (TODO 114, DO2.4). Der Manager nimmt registrierte Geräte der Reihe
+nach auf und schaltet den nächsten Port erst, wenn das vorige Gerät mit dem ersten Apply „ok“ gemeldet hat. So kann
+ein Gerät am Port eines Switches hängen, der selbst erst in derselben Warteschlange aufgenommen wird. Reihenfolge und
+Ports stehen im Onboarding-Plan des Wizards (`ONBOARDING.md`, 6.11), sobald er zwei solche Geräte hat.
+```
+$cfmRegister name=sw2 serial=HG2345678 role=switch ring=1 ip=192.168.10.22 pw="…"
+$cfmRegister name=ap3 serial=HG1234567 role=ap ring=1 ip=192.168.10.33 pw="…"
+$cfmOnboardQueue add name=sw2 sw=sw1 port=sfp1
+$cfmOnboardQueue add name=ap3 sw=sw2 port=ether5
+$cfmOnboardQueue start
+```
+Die Geräte im Werkszustand anschließen und einschalten; sie dürfen schon vorher stecken, ihr Port führt das
+Onboarding-VLAN erst, wenn sie dran sind.
+* `$cfmOnboardQueue` zeigt die Liste und den Zustand (läuft, angehalten, angehalten nach Fehler); `$cfmOnboardStatus`
+  nennt die Zahl offener Geräte.
+* `add` nimmt nur registrierte, noch nicht aufgenommene Geräte an. Mit `manual=yes` (Switch ohne cfm, siehe unten)
+  wartet die Sitzung, bis du den Port von Hand schaltest – für eine Warteschlange, die allein durchlaufen soll, besser
+  von Hand vorher oder nachher.
+* `start` startet bzw. setzt fort, `stop` hält nach dem laufenden Gerät an, `skip` nimmt das erste Gerät heraus (nicht
+  während seiner Sitzung), `clear` leert die Liste.
+* **Fehler, Timeout oder `$cfmOnboardAbort`** halten die Warteschlange an (Log `cfm-ONB118`, `notify`), weil
+  Folgegeräte oft an dem gescheiterten hängen. Ebenso, wenn schon der Start einer Sitzung scheitert (Gegenstelle noch
+  nicht aufgenommen, Zielport ohne MGMT getaggt). Ursache beheben, dann `start` (dasselbe Gerät noch einmal) oder
+  `skip` und `start`.
+* **Releases:** Der Apply des Switches setzt einen Onboarding-Port zurück. `$cfmRelease` warnt deshalb während einer
+  Sitzung (`cfm-MGR069`), sperrt aber nicht. Für ein Release mitten in einer langen Warteschlange: `$cfmOnboardQueue
+  stop`, das Ende der laufenden Sitzung abwarten, releasen, `$cfmOnboardQueue start`. Jedes Gerät bekommt den Stand,
+  der beim Start seiner Sitzung der neueste ist.
+* Eine von Hand gestartete Sitzung (`$cfmOnboard`) hat Vorrang; die Warteschlange macht nach ihrem Ende weiter.
+
 ### 7.2 Manuell: Bootstrap-Datei
 
 Für Sonderfälle oder wenn das Onboarding-VLAN (noch) nicht zur Verfügung steht:

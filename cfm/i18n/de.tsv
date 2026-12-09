@@ -789,6 +789,7 @@ MGR065	-	Push -> {name} FEHLER {o}
 MGR066	-	{job} läuft bereits
 MGR067	-	 (Texte nicht eingesetzt: Datei aus dem Quellbaum statt aus tools/upload-seed.sh bzw. dem Release-Archiv)
 MGR068	L	Manager-Ablage liegt unter cfm/ im RAM (flash/ als disk, vor 0.9.1) - nach einem Neustart ist sie weg: nach flash/cfm umziehen (Admin-Guide 14)
+MGR069	L	Onboarding läuft ({ses}): Ein Apply auf dem Switch setzt den Onboarding-Port zurück. Besser: $cfmOnboardQueue stop, Ende der Sitzung abwarten ($cfmOnboardStatus), dann releasen
 MON000	-	Web-Oberfläche Monitor
 MON001	-	Anmeldung abgelaufen - bitte neu anmelden.
 MON002	-	Fehler: {err}
@@ -1039,6 +1040,27 @@ ONB098	-	FEHLER: {fail}
 ONB099	-	erfolgreich: {nm}
 ONB100	L	Onboarding {nm}: Update-Prüfung gescheitert ({up}) - weiter mit RouterOS {ver}
 ONB101	L	{sw}/{port} führt das MGMT-VLAN {mv} nicht getaggt (Access-Profil?) - das Gerät wäre nach dem Bootstrap nicht erreichbar, und BPDU-Guard sperrt seine Werks-Bridge. Zielport mit Trunk-Profil wählen (z.B. trunk, trunk-ap)
+ONB102	-	{name}: nicht registriert – erst $cfmRegister name=<n> serial=<s> ip=<ip> …
+ONB103	-	{name} ist schon aufgenommen – nichts zu tun
+ONB104	-	{name} steht schon in der Warteschlange
+ONB105	-	Warteschlange: {n}. {name} an {w}
+ONB106	-	Onboarding-Warteschlange leer – Geräte mit $cfmOnboardQueue add name=<n> sw=<switch> port=<port> eintragen, dann $cfmOnboardQueue start
+ONB107	-	Sitzung {ses} läuft noch – die Warteschlange macht nach deren Ende weiter
+ONB108	-	Warteschlange angehalten – eine laufende Sitzung läuft zu Ende; weiter mit $cfmOnboardQueue start
+ONB109	-	{name} ist gerade in Arbeit – erst $cfmOnboardAbort
+ONB110	-	{name} aus der Warteschlange genommen
+ONB111	-	Onboarding-Warteschlange geleert
+ONB112	L	Aufruf: $cfmOnboardQueue [add name=<n> sw=<switch> port=<port> | add name=<n> manual=yes [sw=.. port=..] | start | stop | skip | clear]
+ONB113	-	Onboarding-Warteschlange: {st}
+ONB114	-	läuft
+ONB115	-	angehalten
+ONB116	-	angehalten nach Fehler: {err}
+ONB117	L	Onboarding-Warteschlange abgearbeitet
+ONB118	L	Onboarding-Warteschlange angehalten bei {name}: {err} – $cfmOnboardQueue zeigt den Stand, start versucht es erneut, skip lässt das Gerät aus
+ONB119	L	Onboarding-Warteschlange: {name} startet ({w})
+ONB120	-	  <- in Arbeit
+ONB121	L	Name, Switch und Port ohne Leerzeichen
+ONB122	-	Warteschlange: {n} Gerät(e) offen – $cfmOnboardQueue
 ROS000	-	RouterOS-Updates
 ROS001	-	keine NPK-Kennung
 ROS002	L	Download {fn} Versuch {n} fehlgeschlagen ({fe}) - neuer Versuch in {w} s
@@ -2073,6 +2095,7 @@ WIZ140	-	Router: stellt danach Gateway {gw}, DNS und NTP im MGMT-VLAN; vorher di
 WIZ141	-	CAPsMAN: nach dem ersten Apply gleich `$cfmSecretPush host={name}`, damit die SSIDs ihre Passphrasen bekommen (6.6).
 WIZ142	-	Backup-Manager: danach `managers` in `global.rsc` prüfen und releasen (6.4).
 WIZ145	-	- [ ] Außerhalb von cfm (nur Gegenstelle, wird nicht angefasst): {list}.
+WIZ146	-	Schneller mit der Warteschlange am Manager (Admin-Guide 7.1): erst jedes neue Gerät registrieren (Schritt 1 unten),\ndann die Befehle hier. Der Manager schaltet einen Port nach dem anderen frei und macht erst weiter, wenn das vorige Gerät\n„ok“ meldet. Bestandsgeräte und Geräte hinter Switches ohne cfm bleiben von Hand (wie unten). Scheitert ein Gerät oder\nfehlt seine Gegenstelle noch, hält die Warteschlange an: `$cfmOnboardQueue` zeigt den Stand, `start` macht weiter.
 WIZ150	-	## {n}. Danach
 WIZ151	-	- [ ] `$cfmStatus`: alle Geräte „ok“; `$cfmLinks` vergleicht die Verkabelung mit `links` aus den Hostfiles.
 WIZ152	-	- [ ] Weitere Funktionen nach Bedarf, jeweils mit Kapitel im Admin-Guide:

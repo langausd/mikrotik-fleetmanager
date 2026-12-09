@@ -1141,6 +1141,35 @@ $cfmOnboard manual=yes name=ap3 sw=core port=ether7     # sw/port only as a note
    zurueck auf sein Profil stellen" (now set the port back to its profile by hand) – cfm never touches the port, and
    there is no fail-safe timer either.
 
+**Several devices one after the other: queue** (TODO 114, DO2.4). The manager adopts registered devices in order and
+only switches the next port once the previous device has reported "ok" with its first apply. So a device can hang off
+a port of a switch that is itself adopted earlier in the same queue. Order and ports are in the wizard's onboarding
+plan (`ONBOARDING.md`, 6.11) as soon as it has two such devices.
+```
+$cfmRegister name=sw2 serial=HG2345678 role=switch ring=1 ip=192.168.10.22 pw="…"
+$cfmRegister name=ap3 serial=HG1234567 role=ap ring=1 ip=192.168.10.33 pw="…"
+$cfmOnboardQueue add name=sw2 sw=sw1 port=sfp1
+$cfmOnboardQueue add name=ap3 sw=sw2 port=ether5
+$cfmOnboardQueue start
+```
+Plug in and power on the devices in factory state; they may be plugged in beforehand, their port only carries the
+onboarding VLAN when it is their turn.
+* `$cfmOnboardQueue` shows the list and the state (running, stopped, stopped after an error); `$cfmOnboardStatus`
+  names the number of open devices.
+* `add` only accepts registered devices that are not adopted yet. With `manual=yes` (switch without cfm, see below)
+  the session waits until you switch the port by hand – for a queue that should run on its own, better do those by
+  hand before or after.
+* `start` starts or resumes, `stop` stops after the running device, `skip` removes the first device (not during its
+  session), `clear` empties the list.
+* **An error, a timeout or `$cfmOnboardAbort`** stop the queue (log `cfm-ONB118`, `notify`), because the following
+  devices often hang off the failed one. The same if starting a session already fails (peer not adopted yet, target
+  port without MGMT tagged). Fix the cause, then `start` (the same device again) or `skip` and `start`.
+* **Releases:** the switch's apply resets an onboarding port. `$cfmRelease` therefore warns during a session
+  (`cfm-MGR069`) but does not block. For a release in the middle of a long queue: `$cfmOnboardQueue stop`, wait for
+  the running session to end, release, `$cfmOnboardQueue start`. Each device gets the state that is the latest when
+  its session starts.
+* A session started by hand (`$cfmOnboard`) takes precedence; the queue continues after it ends.
+
 ### 7.2 Manual: bootstrap file
 
 For special cases or if the onboarding VLAN is not available (yet):

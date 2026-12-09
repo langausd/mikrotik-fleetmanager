@@ -498,6 +498,13 @@
 
     sec += 1;
     L.push(T("WIZ120", { n: sec }), "");
+    // Warteschlange am Manager (TODO 114, DO2.4): neue Geräte, deren Gegenstelle cfm vorher aufnimmt
+    const qp = new Set([mgr.name]), q = [];
+    for (const d of order) {
+      if (d.state === "new" && qp.has(d.peer)) q.push("$cfmOnboardQueue add name=" + d.name + " sw=" + d.peer + " port=" + d.peerPort);
+      qp.add(d.name);
+    }
+    if (q.length > 1) L = L.concat([T("WIZ146")], code(q.concat(["$cfmOnboardQueue start"])), [""]);
     const placed = new Set([mgr.name]);
     order.forEach((d, i0) => {
       const i = i0 + 1;

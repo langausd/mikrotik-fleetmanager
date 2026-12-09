@@ -1,6 +1,7 @@
 # ============================================================
 # cfm lib/mgr-onboard.rsc – Manager-Funktionen: Onboarding per Push in die Werks-Config
-#   $cfmRegister, $cfmOnboard, $cfmOnboardStatus, $cfmOnboardAbort, $cfmPending, $cfmApprove
+#   $cfmRegister, $cfmOnboard, $cfmOnboardStatus, $cfmOnboardAbort, $cfmPending, $cfmApprove,
+#   $cfmOnboardQueue (Warteschlange, TODO 114, DO2.4)
 #   Ablauf je Minute: $cfmOnbTick (aus $cfmOnbTickRun, Scheduler cfm-mgr-onb-tick, DM2.2)
 #   (Übersicht aller Befehle: lib/mgr-core.rsc)
 # ============================================================
@@ -190,9 +191,13 @@
 :global cfmOnboardStatus do={
   :global cfmJson; :global cfmMB; :global cfmOnbWhere
   :local s [$cfmJson ([$cfmMB] . "/meta/onboard.dat")]
-  :if ([:len [:tostr ($s->"state")]] = 0) do={ :put {%ONB064%}; :return "" }
-  :put ({%ONB065 s=[$cfmOnbWhere $s] state=($s->"state") name=[:tostr ($s->"name")] msg=[:tostr ($s->"msg")]%})
-  :return ($s->"state")
+  :local q [$cfmJson ([$cfmMB] . "/meta/onbqueue.dat")]
+  :if ([:len [:tostr ($s->"state")]] = 0) do={ :put {%ONB064%} } else={
+    :put ({%ONB065 s=[$cfmOnbWhere $s] state=($s->"state") name=[:tostr ($s->"name")] msg=[:tostr ($s->"msg")]%})
+  }
+  # Warteschlange (TODO 114): nur ein Hinweis, die Liste zeigt $cfmOnboardQueue
+  :if ([:len ($q->"q")] > 0) do={ :put ({%ONB122 n=[:len ($q->"q")]%}) }
+  :return [:tostr ($s->"state")]
 }
 
 # Sitzung beenden: Fail-safe weg, Port per erzwungenem Apply zurück auf sein Profil.
@@ -215,8 +220,10 @@
 
 :global cfmOnboardAbort do={
   :global cfmOnboardEnd; :global cfmJson; :global cfmMB
-  :local man ([:tostr ([$cfmJson ([$cfmMB] . "/meta/onboard.dat")]->"man")] = "1")
-  $cfmOnboardEnd msg={%ONB097%}
+  :local s [$cfmJson ([$cfmMB] . "/meta/onboard.dat")]
+  :local man ([:tostr ($s->"man")] = "1")
+  :if (![$cfmOnboardEnd msg={%ONB097%}]) do={ :put {%ONB064%}; :return "" }
+  :global cfmOnbQDone; $cfmOnbQDone nm=[:tostr ($s->"name")] msg={%ONB097%}
   :if ($man) do={ :put {%ONB068%} } else={
     :put {%ONB069%}
   }
@@ -271,6 +278,7 @@
   :if (($now - [:tonum ($s->"t0")]) > $to) do={
     :set cfmOnbBusy; $cfmOnboardEnd msg=({%ONB070 st=$st%})
     :global cfmNotify; $cfmNotify ev="onboard" host=[:tostr ($s->"name")] st="once" msg=({%ONB071 st=$st%})
+    :global cfmOnbQDone; $cfmOnbQDone nm=[:tostr ($s->"name")] msg=({%ONB070 st=$st%})
     :return "timeout"
   }
   :local ov [$cfmOnbVid]
@@ -450,6 +458,7 @@
       :set cfmOnbBusy
       $cfmOnboardEnd msg=({%ONB099 nm=$nm%})
       $cfmHook ev="onboard" host=$nm
+      :global cfmOnbQDone; $cfmOnbQDone nm=[:tostr ($s->"name")] res="ok"
       :return "done"
     }
     :if ([:tostr ($sd->"res")] ~ "^failed") do={ :set fail ({%ONB090 nm=$nm res=($sd->"res")%}) }
@@ -461,9 +470,170 @@
     :global cfmAsc; :log warning ({%ONB092 fail=[$cfmAsc $fail]%})
     $cfmOnboardEnd msg=({%ONB098 fail=$fail%})
     :global cfmNotify; $cfmNotify ev="onboard" host=[:tostr ($s->"name")] st="once" msg=({%ONB092 fail=$fail%})
+    :global cfmOnbQDone; $cfmOnbQDone nm=[:tostr ($s->"name")] msg=$fail
     :return "fail"
   }
   :set ($s->"state") $st
   $cfmWrite $f [:serialize to=json $s]
   :return $st
+}
+
+# ---------- Onboarding-Warteschlange (TODO 114, DO2.4) ----------
+# Der Manager nimmt registrierte Geräte nacheinander auf: Er startet die nächste Sitzung ($cfmOnboard) erst, wenn die
+# vorige mit dem ersten Apply „ok“ gemeldet hat (Ende im Tick, $cfmOnbQDone). Scheitert ein Gerät (Fehler, Timeout,
+# $cfmOnboardAbort), hält die Warteschlange an: Folgegeräte hängen oft an ihm. start versucht es erneut, skip lässt
+# das Gerät aus. Reihenfolge und Ports kommen aus dem Onboarding-Plan des Wizards (ONBOARDING.md, DO2.3).
+# meta/onbqueue.dat: {"st"="run"|"stop"|"halt";"err"=<Text>;"q"={"<name> <sw|-> <port|-> <0|1>";…}}
+# Einträge als Text mit Leerzeichen: :deserialize deutet ihn nicht um (ROUTEROS-QUIRKS).
+
+# Eintrag zerlegen: $1 -> {"name";"sw";"port";"man"} (passt zu $cfmOnbWhere)
+:global cfmOnbQSplit do={
+  :local r ({})
+  :local t ([:tostr $1] . " ")
+  :while ([:len $t] > 0) do={
+    :local p [:find $t " "]
+    :local x [:pick $t 0 $p]
+    :if ($x = "-") do={ :set x "" }
+    :set ($r->[:len $r]) $x
+    :set t [:pick $t ($p + 1) [:len $t]]
+  }
+  :return ({"name"=[:tostr ($r->0)];"sw"=[:tostr ($r->1)];"port"=[:tostr ($r->2)];"man"=[:tostr ($r->3)]})
+}
+
+# Warteschlange anhalten: Grund ins Log und an notify
+:global cfmOnbQHalt do={
+  :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmAsc; :global cfmNotify
+  :local f ([$cfmMB] . "/meta/onbqueue.dat")
+  :local q [$cfmJson $f]
+  :set ($q->"st") "halt"
+  :set ($q->"err") [:tostr $msg]
+  $cfmWrite $f [:serialize to=json $q]
+  :log warning ({%ONB118 name=$nm err=[$cfmAsc $msg]%})
+  $cfmNotify ev="onboard" host=$nm st="once" msg=({%ONB118 name=$nm err=$msg%})
+}
+
+# Nächstes Gerät starten (Kopf der Liste), nur wenn die Warteschlange läuft und keine Sitzung aktiv ist
+:global cfmOnbQNext do={
+  :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmOnboard; :global cfmOnbQSplit; :global cfmOnbQHalt
+  :global cfmOnbWhere
+  :local f ([$cfmMB] . "/meta/onbqueue.dat")
+  :local q [$cfmJson $f]
+  :if ([:tostr ($q->"st")] != "run") do={ :return "" }
+  :if ([:len [:tostr ([$cfmJson ([$cfmMB] . "/meta/onboard.dat")]->"state")]] > 0) do={ :return "" }
+  :if ([:len ($q->"q")] = 0) do={
+    $cfmWrite $f "{}"
+    :log info {%ONB117%}
+    :return ""
+  }
+  :local e [$cfmOnbQSplit (($q->"q")->0)]
+  :local ee ""
+  :onerror x in={
+    :if (($e->"man") = "1") do={
+      $cfmOnboard manual="yes" name=($e->"name") sw=($e->"sw") port=($e->"port")
+    } else={
+      $cfmOnboard name=($e->"name") sw=($e->"sw") port=($e->"port")
+    }
+  } do={ :set ee $x }
+  :if ([:len $ee] > 0) do={ $cfmOnbQHalt nm=($e->"name") msg=$ee; :return "" }
+  :log info ({%ONB119 name=($e->"name") w=[$cfmOnbWhere $e]%})
+  :return ($e->"name")
+}
+
+# Ende einer Sitzung (aus dem Tick bzw. $cfmOnboardAbort): nm = Gerät der Sitzung, res="ok" bei Erfolg, sonst msg.
+# War es der Kopf der Liste: bei Erfolg raus und weiter, sonst anhalten. Eine fremde Sitzung (von Hand gestartet)
+# hält nichts an, danach geht es mit dem Kopf weiter.
+:global cfmOnbQDone do={
+  :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmOnbQNext; :global cfmOnbQSplit; :global cfmOnbQHalt
+  :local f ([$cfmMB] . "/meta/onbqueue.dat")
+  :local q [$cfmJson $f]
+  :if ([:tostr ($q->"st")] != "run" or [:len ($q->"q")] = 0) do={ :return "" }
+  :if (([$cfmOnbQSplit (($q->"q")->0)]->"name") = [:tostr $nm]) do={
+    :if ([:tostr $res] != "ok") do={ $cfmOnbQHalt nm=$nm msg=$msg; :return "" }
+    :local nq ({})
+    :foreach i,x in=($q->"q") do={ :if ($i > 0) do={ :set ($nq->[:len $nq]) $x } }
+    :set ($q->"q") $nq
+    $cfmWrite $f [:serialize to=json $q]
+  }
+  $cfmOnbQNext
+}
+
+# $cfmOnboardQueue [add name= sw= port= | add name= manual=yes [sw= port=] | start | stop | skip | clear]
+# ohne Argument: Liste und Zustand
+:global cfmOnboardQueue do={
+  :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmOnbQNext; :global cfmOnbQSplit; :global cfmOnbWhere
+  :global cfmHostName; :global cfmInvLoad; :global cfmVaultGet
+  :local f ([$cfmMB] . "/meta/onbqueue.dat")
+  :local q [$cfmJson $f]
+  :local l ($q->"q")
+  :if ([:typeof $l] != "array") do={ :set l ({}) }
+  :local cmd [:tostr $1]
+  :local ses [$cfmJson ([$cfmMB] . "/meta/onboard.dat")]
+  :local cur ""
+  :if ([:len [:tostr ($ses->"state")]] > 0) do={ :set cur [:tostr ($ses->"name")]; :if ([:len $cur] = 0) do={ :set cur "?" } }
+  :local hd ""
+  :if ([:len $l] > 0) do={ :set hd ([$cfmOnbQSplit ($l->0)]->"name") }
+  :if ($cmd = "add") do={
+    :local nm [$cfmHostName $name]
+    :local d ([$cfmInvLoad]->$nm)
+    :if ([:typeof $d] != "array" or [:len [:tostr ($d->"serial")]] = 0) do={ :error ({%ONB102 name=$name%}) }
+    :if ([:len [$cfmVaultGet ("mac." . ($d->"serial"))]] > 0) do={ :error ({%ONB103 name=$nm%}) }
+    :local man "0"
+    :local s2 [$cfmHostName $sw]
+    :if ($manual = "yes") do={ :set man "1" } else={
+      :if ([:len $s2] = 0 or [:len $port] = 0) do={ :error {%ONB112%} }
+    }
+    :if (($nm . $s2 . [:tostr $port]) ~ " ") do={ :error {%ONB121%} }
+    :foreach x in=$l do={ :if (([$cfmOnbQSplit $x]->"name") = $nm) do={ :error ({%ONB104 name=$nm%}) } }
+    :local sv $s2
+    :local pv [:tostr $port]
+    :if ([:len $sv] = 0) do={ :set sv "-" }
+    :if ([:len $pv] = 0) do={ :set pv "-" }
+    :local e ($nm . " " . $sv . " " . $pv . " " . $man)
+    :set ($l->[:len $l]) $e
+    :set ($q->"q") $l
+    :if ([:len [:tostr ($q->"st")]] = 0) do={ :set ($q->"st") "stop" }
+    $cfmWrite $f [:serialize to=json $q]
+    :put ({%ONB105 n=[:len $l] name=$nm w=[$cfmOnbWhere [$cfmOnbQSplit $e]]%})
+    :return ""
+  }
+  :if ($cmd = "start") do={
+    :if ([:len $l] = 0) do={ :error {%ONB106%} }
+    :set ($q->"st") "run"
+    :set ($q->"err")
+    $cfmWrite $f [:serialize to=json $q]
+    :if ([:len $cur] > 0) do={ :put ({%ONB107 ses=$cur%}); :return "" }
+    :local r [$cfmOnbQNext]
+    :if ([:len $r] = 0) do={ :put ({%ONB116 err=[:tostr ([$cfmJson $f]->"err")]%}) }
+    :return ""
+  }
+  :if ($cmd = "stop") do={
+    :if ([:len $l] > 0) do={ :set ($q->"st") "stop"; $cfmWrite $f [:serialize to=json $q] }
+    :put {%ONB108%}
+    :return ""
+  }
+  :if ($cmd = "skip") do={
+    :if ([:len $l] = 0) do={ :error {%ONB106%} }
+    :if ($cur = $hd) do={ :error ({%ONB109 name=$hd%}) }
+    :local nq ({})
+    :foreach i,x in=$l do={ :if ($i > 0) do={ :set ($nq->[:len $nq]) $x } }
+    :set ($q->"q") $nq
+    $cfmWrite $f [:serialize to=json $q]
+    :put ({%ONB110 name=$hd%})
+    :return ""
+  }
+  :if ($cmd = "clear") do={ $cfmWrite $f "{}"; :put {%ONB111%}; :return "" }
+  :if ([:len $cmd] > 0) do={ :error {%ONB112%} }
+  :if ([:len $l] = 0) do={ :put {%ONB106%}; :return "" }
+  :local st [:tostr ($q->"st")]
+  :local sx {%ONB115%}
+  :if ($st = "run") do={ :set sx {%ONB114%} }
+  :if ($st = "halt") do={ :set sx ({%ONB116 err=[:tostr ($q->"err")]%}) }
+  :put ({%ONB113 st=$sx%})
+  :foreach i,x in=$l do={
+    :local e [$cfmOnbQSplit $x]
+    :local a ""
+    :if (($e->"name") = $cur) do={ :set a {%ONB120%} }
+    :put ("  " . ($i + 1) . ". " . ($e->"name") . "  " . [$cfmOnbWhere $e] . $a)
+  }
+  :return [:len $l]
 }

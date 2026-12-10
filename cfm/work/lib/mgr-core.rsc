@@ -7,7 +7,7 @@
 #   mgr-vault    Vault, Secrets und Secret-Push, Identitätsprüfung, Geräteschlüssel ($cfmRekey)
 #   mgr-check    inhaltliche Prüfung von work/ ($cfmCheck)
 #   mgr-checkw   WLAN-Teil der Prüfung ($cfmCheckWifi, lädt $cfmCheck aus demselben Stand nach)
-#   mgr-show     effektive Konfiguration ($cfmShow), Probelauf ($cfmPlan), Unterschiede zweier Stände ($cfmDiff)
+#   mgr-show     effektive Konfiguration ($cfmShow), Probelauf ($cfmPlan), Unterschiede zweier Stände ($cfmDiff), Messwerte je Gerät ($cfmPerf)
 #   mgr-enroll   Geräte aufnehmen, Bootstrap-Datei, Manager-Schlüssel verteilen
 #   mgr-onboard  Onboarding per Push in die Werks-Config
 #   mgr-ros      RouterOS-Pakete und -Updates ($cfmUpgrade)

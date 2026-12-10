@@ -26,6 +26,7 @@ unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst d
 | [`new-site.py`](#new-sitepy) | eine neue Site (Overlay) aus den Beispieldaten anlegen, oder aus einer `wizard.json` |
 | [`rsc-check.py`](#rsc-checkpy) | RouterOS-Fallen in `.rsc`-Dateien finden, ohne Gerät |
 | [`feature-module.py`](#feature-modulepy) | welche Feature-Module eine Site braucht (nutzt `upload-seed.sh`) |
+| [`footprint.py`](#footprintpy) | wie viel cfm auf jedem Gerät landet, Grenze von `/file get` je Datei, Budget je Gerät |
 | [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` vor jedem Commit, Warnung bei offenen Übersetzungen |
 | [`release-check.py`](#release-checkpy) | vor Push oder Release: keine Standortdaten im öffentlichen Teil des Repos |
 | [`i18n.py`](#i18npy) | Meldungstexte je Sprache: Marker im Code durch Texte ersetzen, Tabellen prüfen, Meldungskatalog |
@@ -50,7 +51,7 @@ unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst d
 | [`home-assistant/cfm_fleet.py`](#home-assistantcfm_fleetpy) | Zustand aller Geräte (Skript `cfm-fleet` des Managers) für Home Assistant |
 | [`cert-signer/`](cert-signer/README.md) | Signer für Gerätezertifikate (Let's Encrypt per acme-dns, DS3.6): CSRs vom Manager lesen, signieren, Manager anstoßen |
 | [`chr-lab/`](chr-lab/README_de.md) | Testlabor mit RouterOS-CHR in QEMU (eigene Anleitung); `fake-ddns.py` = dyndns2-Attrappe für den DynDNS-Test |
-| [`branding/`](branding/README.md) | Prototyp für das cfm-Branding-Paket: Stub, CAPs-Mode-Skript, cfm auf der WebFig-Login-Seite (Plan: [docs/de/NETINSTALL.md](../docs/de/NETINSTALL.md), noch nicht gebaut) |
+| [`branding/`](branding/README_de.md) | cfm-Branding-Paket baufertig zusammenstellen (`build.py`): Stub nach jedem Reset, Knopf „cfm“ auf der WebFig-Login-Seite, Logo (Plan: [docs/de/NETINSTALL.md](../docs/de/NETINSTALL.md), noch nicht auf Hardware) |
 
 **Typischer Ablauf:** `wizard/site-wizard.html` (oder `new-site.py`) → Daten anpassen, `rsc-check.py site/` → `upload-seed.sh … --seed-inventory
 --bootstrap` (erstes Aufsetzen, Admin-Guide 6.2). Später bei einem neuen Framework-Stand: `git pull`,
@@ -116,6 +117,21 @@ tools/feature-module.py site cfm/work/lib --all     # je Modul ja/nein und der G
 Die Daten werden nicht ausgeführt, nur nach den Schlüsseln durchsucht. Im Zweifel (Wert per `:set`
 gesetzt, unbekanntes Modul) gilt ein Modul als gebraucht. Tests: `tools/feature-module-test.py`,
 `tools/upload-seed-test.py` (gegen einen nachgebauten SFTP-Server, beide in der GitHub Action).
+
+## `footprint.py`
+
+Rechnet für jedes Gerät des Inventars nach, welche Dateien es vom Manager bekommt (Regeln wie `$cfmMfWant` in
+`lib/mgr-mf.rsc`, Feature-Module nur, wenn die Site sie nutzt) und wie groß sie nach dem Einsetzen der Meldungstexte
+sind. Damit bleibt cfm auch auf kleinen Geräten wie hEX oder CRS328 überschaubar:
+
+```bash
+tools/footprint.py site --files            # je Gerät Summe, größte Datei und alle Dateien
+tools/footprint.py --budget 200000         # Beispieldaten, Fehler über 200 000 Byte je Gerät
+```
+
+Eine Datei über 60 000 Byte ist ein Fehler (`/file get` liest sie nicht mehr, `$cfmRelease` weist sie ab), ab
+`--warn` (Standard 52 000) gibt es eine Warnung. Ohne Site gelten die Beispieldaten mit allen Feature-Modulen.
+Tests: `tools/footprint-test.py` (GitHub Action, dort auch die Prüfung beider Sprachen).
 
 ## `pull-site.sh`
 

@@ -1819,6 +1819,14 @@ TRL020	-	matches: {t}
 TRL021	-	enter general values (not site-specific) in tools/release-check.allow.
 TRL022	-	no matches
 TRL023	-	output language (de, en; otherwise CFM_LANG or locale)
+TSU000	-	Tool survey.py
+TSU001	-	Results of the survey on 1.0
+TSU002	-	{n} responses.
+TSU003	-	Answer
+TSU004	-	Votes
+TSU005	-	survey.py [--github [--repo owner/name]] [answer.md …] [--lang de|en] [--contacts] [-o report.md] – evaluate the answers to the survey on 1.0
+TSU006	-	{f}: not readable ({e})
+TSU007	-	could not fetch issues of {repo}: {e}
 TUM000	-	tool upgrade-mirror.py
 TUM001	-	temporary mirror for the built-in RouterOS update (TODO 38, DV1.5); details in the head of tools/upgrade-mirror.py and in tools/README.md.
 TUM002	-	  {r}: no NPK signature, discarded

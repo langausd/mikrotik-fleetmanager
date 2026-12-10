@@ -307,6 +307,8 @@ const fs = require("fs");
   const p = await b.newPage({ locale: "de-DE" });
   const errs = [];
   p.on("pageerror", (e) => errs.push(String(e)));
+  // volle Ansicht (Rollen als Kästchen), auch mit dem Modus „Einfach“ des Einsteigerpfads
+  await p.addInitScript(() => { try { localStorage.setItem("cfm-wizard-mode", "expert"); } catch (e) { /* egal */ } });
   await p.goto("file://" + process.argv[2]);
   const t = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
   const r = await p.evaluate(async (t) => {

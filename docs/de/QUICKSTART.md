@@ -27,8 +27,12 @@ Schreib dir auf:
 * **Welches Gerät was macht:** Router, Switch, AP, Manager. Rollen lassen sich kombinieren, z.B. ein Router, der
   auch Manager ist.
 * **Von wo du administrierst.** Nach dem ersten Apply lassen alle Geräte SSH und Winbox nur noch aus dem MGMT-Netz
-  und aus den Adressen in `mgmtExtra` zu. Hängt dein PC woanders, gehört seine Adresse dorthin, sonst sperrst du
-  dich aus.
+  und aus den Wegen zu, die du im Wizard wählst. Kann dein PC kein VLAN-Tagging, nimm einen davon, sonst sperrst du
+  dich aus:
+  * **Management-Port** am Manager: ein Port führt das MGMT-VLAN ohne Tagging, der PC steckt dort mit fester Adresse
+    (z.B. `192.168.10.240/24`, im MGMT-VLAN gibt es kein DHCP). Am einfachsten für den Anfang.
+  * **Aus dem LAN:** nur die Adresse deines PCs (fest eingestellt) oder bequemer das ganze LAN.
+  * **WireGuard** zusätzlich für unterwegs; einrichten nach dem Onboarding, der Plan nennt die Schritte.
 
 VLAN 88 (`192.168.88.0/24`) ist für das Aufnehmen neuer Geräte reserviert. Benutze es nicht anderweitig.
 
@@ -58,8 +62,9 @@ Reihenfolge. Die Schritte 3 bis 5 hier fassen ihn nur zusammen.
 
 ## 3. Manager einrichten (15 Minuten)
 
-1. Den Manager an einen Port hängen, der das MGMT-VLAN getaggt führt, und per SSH-Key erreichbar machen
-   (`/user ssh-keys import`), denn das Upload-Skript kann kein Passwort abfragen.
+1. Den Manager per SSH-Key erreichbar machen (`/user ssh-keys import`), denn das Upload-Skript kann kein Passwort
+   abfragen. Neu im Werkszustand erreichst du ihn unter `192.168.88.1`. Nach dem Bootstrap spricht er nur noch über
+   das MGMT-VLAN: getaggt an seinem Uplink oder ohne Tagging am Management-Port, wenn du ihn im Wizard gewählt hast.
 2. Daten hochladen:
    ```bash
    tools/upload-seed.sh admin@<ip-des-managers> --overlay site-<name> --seed-inventory --bootstrap

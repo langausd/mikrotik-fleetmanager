@@ -27,7 +27,12 @@ Write down:
 * **What each device does:** router, switch, AP, manager. Roles can be combined, e.g. a router that is also the
   manager.
 * **Where you administer from.** After the first apply, all devices accept SSH and Winbox only from the MGMT network
-  and from the addresses in `mgmtExtra`. If your PC sits elsewhere, put its address there or you lock yourself out.
+  and through the ways you choose in the wizard. If your PC cannot do VLAN tagging, pick one of them or you lock
+  yourself out:
+  * **Management port** on the manager: one port carries the MGMT VLAN untagged, the PC plugs in there with a fixed
+    address (e.g. `192.168.10.240/24`, there is no DHCP in the MGMT VLAN). Easiest for a start.
+  * **From the LAN:** only your PC's address (set fixed) or, more conveniently, the whole LAN.
+  * **WireGuard** additionally for remote access; set it up after onboarding, the plan lists the steps.
 
 VLAN 88 (`192.168.88.0/24`) is reserved for adopting new devices. Do not use it for anything else.
 
@@ -56,8 +61,9 @@ summarise it.
 
 ## 3. Set up the manager (15 minutes)
 
-1. Connect the manager to a port that carries the MGMT VLAN tagged and make it reachable with an SSH key
-   (`/user ssh-keys import`), since the upload script cannot ask for a password.
+1. Make the manager reachable with an SSH key (`/user ssh-keys import`), as the upload script cannot ask for a
+   password. In factory state you reach it at `192.168.88.1`. After the bootstrap it only talks via the MGMT VLAN:
+   tagged on its uplink, or untagged on the management port if you chose one in the wizard.
 2. Upload the data:
    ```bash
    tools/upload-seed.sh admin@<manager-ip> --overlay site-<name> --seed-inventory --bootstrap

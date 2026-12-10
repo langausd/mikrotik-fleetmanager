@@ -2032,6 +2032,7 @@ WIZ014	-	VLAN {v}: über 255 braucht ein eigenes Netz (net)
 WIZ015	-	VLAN {v}: Netz {n} – erwartet a.b.c.d/nn
 WIZ016	-	Dein Admin-Benutzer fehlt – ein eigener Name wie netadmin (admin und cfm sind vergeben)
 WIZ017	-	SSID {k}: Name fehlt – so heißt das WLAN, das deine Clients sehen
+WIZ018	-	WireGuard-Fernzugang braucht einen cfm-Router (Rolle router) – Häkchen entfernen oder einen Router planen
 WIZ020	-	Gerät {n}: Name fehlt, ungültig (Buchstaben, Ziffern, - und _) oder doppelt
 WIZ021	-	Gerät {n}: Zustand {s} unbekannt
 WIZ022	-	Gerät {n}: Rolle {r} – erlaubt: {rs}, mehrere mit Komma
@@ -2105,6 +2106,8 @@ WIZ142	-	Backup-Manager: danach `managers` in `global.rsc` prüfen und releasen 
 WIZ145	-	- [ ] Außerhalb von cfm (nur Gegenstelle, wird nicht angefasst): {list}.
 WIZ146	-	Schneller mit der Warteschlange am Manager (Admin-Guide 7.1): erst jedes neue Gerät registrieren (Schritt 1 unten),\ndann die Befehle hier. Der Manager schaltet einen Port nach dem anderen frei und macht erst weiter, wenn das vorige Gerät\n„ok“ meldet. Bestandsgeräte und Geräte hinter Switches ohne cfm bleiben von Hand (wie unten). Scheitert ein Gerät oder\nfehlt seine Gegenstelle noch, hält die Warteschlange an: `$cfmOnboardQueue` zeigt den Stand, `start` macht weiter.
 WIZ147	-	Oder mit Liste: `onboarding-queue.csv` (liegt neben dieser Datei) um Seriennummern und Aufkleber-Passwörter ergänzen,\nauf den Manager laden (WebFig > Files) und `$cfmOnboardQueue add file=onboarding-queue.csv` – registriert und trägt alle in\neinem Schritt ein, die Datei mit Passwörtern löscht der Manager danach. Dann `$cfmOnboardQueue start`.
+WIZ148	-	- [ ] Management-Port: dein PC an `{dev}` Port `{port}` – dort liegt das MGMT-VLAN {mv} ohne Tagging. Am PC eine\n  feste Adresse {ip}/24 mit Gateway {gw} eintragen (im MGMT-VLAN gibt es kein DHCP). Der Port gilt ab dem ersten\n  Apply von {dev}; bis dahin erreichst du das Gerät wie bisher (Werks-Config 192.168.88.1).
+WIZ149	-	- [ ] WireGuard-Fernzugang (Admin-Guide 8.8): am PC `tools/wg-client-setup.sh genkey`, den Public Key als Peer in\n  `wireguard.rsc` eintragen (z.B. `"laptop"={{"pubkey"="…";"addr"=2}}`), `$cfmRelease`. Am Internet-Router UDP 13231 an\n  die WAN-Adresse von {r} weiterleiten, dann `tools/wg-client-setup.sh connect …` (Befehl im Admin-Guide).
 WIZ150	-	## {n}. Danach
 WIZ151	-	- [ ] `$cfmStatus`: alle Geräte „ok“; `$cfmLinks` vergleicht die Verkabelung mit `links` aus den Hostfiles.
 WIZ152	-	- [ ] Weitere Funktionen nach Bedarf, jeweils mit Kapitel im Admin-Guide:
@@ -2247,12 +2250,11 @@ WIZ328	-	Access Points
 WIZ329	-	Name deines WLANs
 WIZ330	-	Gäste-WLAN (nur Internet, Gäste sehen sich nicht)
 WIZ331	-	IoT-Netz für Smart-Home-Geräte (eigenes WLAN, 2,4 GHz)
-WIZ332	-	Ich verwalte die Geräte vom LAN aus (empfohlen; sonst nur aus dem MGMT-VLAN)
 WIZ333	-	Vorschlag erstellen
 WIZ334	-	Die bisherigen Eingaben durch den Vorschlag ersetzen?
 WIZ335	-	Vorschlag mit {n} Geräten erstellt. Namen, Ports und Seriennummern passt du unter „Geräte“ an, alles bleibt änderbar.
 WIZ336	-	Gast
-WIZ337	-	Hängen an freien Ports des Managers ab ether3; reichen die Ports nicht, kommt ein Switch dazu.
+WIZ337	-	Hängen an freien Ports des Managers ab ether3 (mit Management-Port ab ether4); reichen die Ports nicht, kommt ein Switch dazu.
 WIZ338	-	aus {n} (VLAN {v}, {net})
 WIZ339	-	Der Router holt sich das Internet per DHCP an ether1, z.B. hinter einer Fritz!Box. Netze: MGMT-VLAN 10, LAN 20, IoT 30, Gäste 40.
 WIZ340	-	Das MGMT-VLAN ist ein eigenes Netz nur für die Verwaltung: Manager und Geräte sprechen darüber miteinander, Clients sehen es nicht. Für deine Clients legst du hier die Netze (VLANs) an; die Zone bestimmt, was ein Netz darf.
@@ -2269,6 +2271,24 @@ WIZ350	-	{name}: {roles}, Adresse {ip}
 WIZ351	-	, Kabel von {up} an {peer} Port {port}
 WIZ352	-	WLAN „{s}“ im VLAN {v}
 WIZ353	-	Verwalten kannst du die Geräte aus dem MGMT-VLAN {mv} und aus {list}.
-WIZ354	-	Achtung: Nach dem ersten Apply lassen die Geräte SSH und Winbox nur noch aus dem MGMT-VLAN {mv} zu. Hängt dein PC woanders, trag sein Netz unter „Netz“ beim Management-Zugang ein, sonst sperrst du dich aus.
+WIZ354	-	Achtung: Du hast keinen Weg für deinen PC gewählt (Management-Port, LAN oder WireGuard). Nach dem ersten Apply lassen die Geräte SSH und Winbox nur noch aus dem MGMT-VLAN {mv} zu. Kann dein PC kein VLAN-Tagging, wähle unter „Netz“ einen Weg, sonst sperrst du dich aus.
 WIZ355	-	AP hinzufügen
 WIZ356	-	MGMT-VLAN 10 mit dem Netz 192.168.10.0/24, Gateway 192.168.10.1, Domain internal – die Vorgaben passen fast immer. Ändern kannst du sie unter „Alle Optionen“ oben rechts.
+WIZ357	-	Bitte wähle zuerst, wie du die Geräte verwaltest – davon hängt ab, ob du dich nach dem ersten Apply aussperrst.
+WIZ358	-	Wie verwaltest du die Geräte?
+WIZ359	-	– bitte wählen –
+WIZ360	-	Über einen eigenen Management-Port am Manager (empfohlen, wenn du VLANs nicht kennst)
+WIZ361	-	Von meinem PC im LAN (nur seine Adresse)
+WIZ362	-	Von allen Geräten im LAN (bequem, weniger streng)
+WIZ363	-	Nur aus dem MGMT-VLAN (mein PC kann VLAN-Tagging)
+WIZ364	-	Ein Port am Manager führt das MGMT-VLAN ohne Tagging: PC einstecken, am PC die feste Adresse {ip}/24 eintragen (dort gibt es kein DHCP). Der Onboarding-Plan nennt Port und Adresse.
+WIZ365	-	Die Adresse deines PCs im LAN, z.B. 192.168.20.50. Sie darf sich nicht ändern: am PC fest einstellen (außerhalb des DHCP-Bereichs 100–200) oder später als feste Lease.
+WIZ366	-	Jedes Gerät im LAN darf sich bei SSH und Winbox anmelden (das Passwort bleibt nötig). Strenger ist „nur mein PC“.
+WIZ367	-	Dein PC braucht eine VLAN-Schnittstelle für das MGMT-VLAN (z.B. unter Linux mit nmcli). Ohne sie sperrst du dich nach dem ersten Apply aus.
+WIZ368	-	Adresse deines PCs
+WIZ369	-	Zusätzlich WireGuard-Fernzugang (auch von unterwegs; braucht WireGuard am PC und eine Portweiterleitung am Internet-Router)
+WIZ370	-	Wie erreichst du die Geräte?
+WIZ371	-	Management-Port {port} an {dev} (MGMT-VLAN ohne Tagging, für deinen PC)
+WIZ372	-	Management-Port: {dev} Port {port} – PC mit fester Adresse {ip}/24.
+WIZ373	-	WireGuard-Fernzugang über {r} – einrichten nach dem Onboarding, die Schritte stehen im Onboarding-Plan.
+WIZ374	-	Nach dem ersten Apply lassen die Geräte SSH und Winbox nur noch über die Wege zu, die du hier wählst. Ohne VLAN-Kenntnisse am einfachsten: der Management-Port.

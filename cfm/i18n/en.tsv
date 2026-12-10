@@ -2032,6 +2032,7 @@ WIZ014	-	VLAN {v}: above 255 needs its own network (net)
 WIZ015	-	VLAN {v}: network {n} – expected a.b.c.d/nn
 WIZ016	-	Your admin user is missing – a name of your own like netadmin (admin and cfm are taken)
 WIZ017	-	SSID {k}: name missing – this is the Wi-Fi name your clients see
+WIZ018	-	WireGuard remote access needs a cfm router (role router) – untick it or plan a router
 WIZ020	-	Device {n}: name missing, invalid (letters, digits, - and _) or duplicate
 WIZ021	-	Device {n}: state {s} unknown
 WIZ022	-	Device {n}: role {r} – allowed: {rs}, several separated by commas
@@ -2105,6 +2106,8 @@ WIZ142	-	Backup manager: afterwards check `managers` in `global.rsc` and release
 WIZ145	-	- [ ] Outside of cfm (peer only, left untouched): {list}.
 WIZ146	-	Faster with the queue on the manager (Admin Guide 7.1): first register every new device (step 1 below), then run\nthe commands here. The manager enables one port after the other and only continues once the previous device reports\n“ok”. Existing devices and devices behind switches without cfm stay manual (as below). If a device fails or its peer is\nnot there yet, the queue stops: `$cfmOnboardQueue` shows the state, `start` continues.
 WIZ147	-	Or with a list: complete `onboarding-queue.csv` (next to this file) with serial numbers and sticker passwords, upload it\nto the manager (WebFig > Files) and `$cfmOnboardQueue add file=onboarding-queue.csv` – registers and adds all in one step,\nthe manager deletes the file with passwords afterwards. Then `$cfmOnboardQueue start`.
+WIZ148	-	- [ ] Management port: your PC on `{dev}` port `{port}` – it carries the MGMT VLAN {mv} untagged. Give the PC a\n  fixed address {ip}/24 with gateway {gw} (there is no DHCP in the MGMT VLAN). The port works from the first apply of\n  {dev}; until then you reach the device as before (factory config 192.168.88.1).
+WIZ149	-	- [ ] WireGuard remote access (admin guide 8.8): on the PC `tools/wg-client-setup.sh genkey`, add the public key as a\n  peer in `wireguard.rsc` (e.g. `"laptop"={{"pubkey"="…";"addr"=2}}`), `$cfmRelease`. On the internet router forward UDP\n  13231 to the WAN address of {r}, then `tools/wg-client-setup.sh connect …` (command in the admin guide).
 WIZ150	-	## {n}. Afterwards
 WIZ151	-	- [ ] `$cfmStatus`: all devices "ok"; `$cfmLinks` compares the cabling with `links` from the host files.
 WIZ152	-	- [ ] More functions as needed, each with its chapter in the admin guide:
@@ -2247,12 +2250,11 @@ WIZ328	-	Access points
 WIZ329	-	Name of your Wi-Fi
 WIZ330	-	Guest Wi-Fi (internet only, guests cannot see each other)
 WIZ331	-	IoT network for smart home devices (own Wi-Fi, 2.4 GHz)
-WIZ332	-	I manage the devices from the LAN (recommended; otherwise only from the MGMT VLAN)
 WIZ333	-	Create proposal
 WIZ334	-	Replace your current entries with the proposal?
 WIZ335	-	Proposal with {n} devices created. Adjust names, ports and serial numbers under “Devices”; everything stays editable.
 WIZ336	-	Guest
-WIZ337	-	Connected to free ports of the manager from ether3 on; if there are not enough ports, add a switch.
+WIZ337	-	Connected to free ports of the manager from ether3 on (with a management port from ether4); if there are not enough ports, add a switch.
 WIZ338	-	from {n} (VLAN {v}, {net})
 WIZ339	-	The router gets internet via DHCP on ether1, e.g. behind your ISP router. Networks: MGMT VLAN 10, LAN 20, IoT 30, guests 40.
 WIZ340	-	The MGMT VLAN is a network for management only: the manager and the devices talk over it, clients do not see it. Here you add the networks (VLANs) for your clients; the zone decides what a network may do.
@@ -2269,6 +2271,24 @@ WIZ350	-	{name}: {roles}, address {ip}
 WIZ351	-	, cable from {up} to {peer} port {port}
 WIZ352	-	Wi-Fi “{s}” in VLAN {v}
 WIZ353	-	You can manage the devices from the MGMT VLAN {mv} and from {list}.
-WIZ354	-	Caution: after the first apply the devices allow SSH and Winbox only from the MGMT VLAN {mv}. If your PC is elsewhere, add its network under “Network” as management access, or you lock yourself out.
+WIZ354	-	Caution: you have not chosen a way for your PC (management port, LAN or WireGuard). After the first apply the devices allow SSH and Winbox only from the MGMT VLAN {mv}. If your PC cannot do VLAN tagging, choose a way under “Network”, or you lock yourself out.
 WIZ355	-	Add AP
 WIZ356	-	MGMT VLAN 10 with network 192.168.10.0/24, gateway 192.168.10.1, domain internal – the defaults almost always fit. Change them under “All options” at the top right.
+WIZ357	-	Please choose first how you manage the devices – it decides whether you lock yourself out after the first apply.
+WIZ358	-	How do you manage the devices?
+WIZ359	-	– please choose –
+WIZ360	-	Through a dedicated management port on the manager (recommended if you do not know VLANs)
+WIZ361	-	From my PC in the LAN (only its address)
+WIZ362	-	From all devices in the LAN (convenient, less strict)
+WIZ363	-	Only from the MGMT VLAN (my PC can do VLAN tagging)
+WIZ364	-	A port on the manager carries the MGMT VLAN untagged: plug in the PC and give it the fixed address {ip}/24 (there is no DHCP there). The onboarding plan names port and address.
+WIZ365	-	The address of your PC in the LAN, e.g. 192.168.20.50. It must not change: set it fixed on the PC (outside the DHCP range 100–200) or later as a fixed lease.
+WIZ366	-	Every device in the LAN may log in via SSH and Winbox (the password is still needed). Stricter is “only my PC”.
+WIZ367	-	Your PC needs a VLAN interface for the MGMT VLAN (e.g. with nmcli on Linux). Without it you lock yourself out after the first apply.
+WIZ368	-	Address of your PC
+WIZ369	-	Additionally WireGuard remote access (also on the road; needs WireGuard on the PC and a port forward on the internet router)
+WIZ370	-	How do you reach the devices?
+WIZ371	-	Management port {port} on {dev} (MGMT VLAN untagged, for your PC)
+WIZ372	-	Management port: {dev} port {port} – PC with fixed address {ip}/24.
+WIZ373	-	WireGuard remote access via {r} – set it up after onboarding, the steps are in the onboarding plan.
+WIZ374	-	After the first apply the devices allow SSH and Winbox only through the ways you choose here. Easiest without VLAN knowledge: the management port.

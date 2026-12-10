@@ -13,7 +13,7 @@
     ["switch,manager", "WIZ345"], ["manager", "WIZ346"]];
   // Fehler-ID -> Feld (data-k), damit das Feld rot umrandet wird
   const FIELD = { WIZ001: "site", WIZ003: "mgmtVlan", WIZ004: "prefix", WIZ005: "prefix", WIZ007: "user", WIZ016: "user",
-    WIZ008: "mgmtExtra", WIZ040: "country", WIZ046: "syslog", WIZ047: "notify", WIZ048: "snmpfrom" };
+    WIZ008: "mgmtExtra", WIZ018: "wg", WIZ040: "country", WIZ046: "syslog", WIZ047: "notify", WIZ048: "snmpfrom" };
   const DEVF = { WIZ020: "dname", WIZ023: "dring", WIZ024: "dip", WIZ025: "dip", WIZ026: "dip", WIZ027: "duplink",
     WIZ028: "dpeer", WIZ029: "dpeerport", WIZ032: "dwanif", WIZ033: "dwangw", WIZ034: "dports" };
   const VLF = { WIZ010: "vid", WIZ011: "vname", WIZ013: "dhcp", WIZ014: "vnet", WIZ015: "vnet" };
@@ -38,7 +38,11 @@
   let notes = [];      // Meldungen der letzten Einlese-Aktion
   let preview = "ONBOARDING.md";
   // Antworten des Schnellstarts (nur in dieser Sitzung)
-  const qs = { layout: "switch", aps: 2, user: "", ssid: "", guest: true, iot: false, lanAdmin: true };
+  // access: wie der Einsteiger verwaltet – bewusst ohne Vorgabe, er wählt selbst (Nutzer 2026-12-10)
+  const qs = { layout: "switch", aps: 2, user: "", ssid: "", guest: true, iot: false, access: "", pcIp: "", wg: false };
+  let qsNote = "";
+  const ACCESS_T = { port: ["WIZ360", "WIZ364"], lanpc: ["WIZ361", "WIZ365"], lan: ["WIZ362", "WIZ366"],
+    mgmt: ["WIZ363", "WIZ367"] };
 
   function today() {
     if (window.CFM_WIZ_TODAY) return window.CFM_WIZ_TODAY;
@@ -265,6 +269,13 @@
   // Schnellstart (Einsteigerpfad): aus wenigen Antworten eine vollständige Site
   function quickstart() {
     const same = (x) => { const n = C.normalize(x); n.site = ""; n.lang = ""; return C.dumps(n); };
+    const pc = String(qs.pcIp).trim();
+    if (!qs.access || (qs.access === "lanpc" && !/^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/.test(pc))) {
+      qsNote = T(qs.access ? "WIZ365" : "WIZ357");
+      render();
+      return;
+    }
+    qsNote = "";
     if (same(st) !== same(fresh()) && !window.confirm(T("WIZ334"))) return;
     const name = String(qs.ssid).trim();
     st = C.quickstart(Object.assign({}, qs, { site: st.site, lang: st.lang,
@@ -289,7 +300,13 @@
           field(T("WIZ237"), inp(qs, "user", { id: "qsuser", ph: "netadmin" }), T("WIZ238")),
           field(T("WIZ329"), inp(qs, "ssid", { id: "qsssid" }))),
         h("div", { class: "field" }, chk(qs, "guest", T("WIZ330"), false, "qsguest"), h("br"),
-          chk(qs, "iot", T("WIZ331"), false, "qsiot"), h("br"), chk(qs, "lanAdmin", T("WIZ332"), false, "qslan")),
+          chk(qs, "iot", T("WIZ331"), false, "qsiot")),
+        h("div", { class: "grid2" },
+          field(T("WIZ358"), sel(qs, "access", [["", T("WIZ359")]].concat(C.QS_ACCESS.map((a) => [a, T(ACCESS_T[a][0])])),
+            true, "qsaccess"), qs.access ? T(ACCESS_T[qs.access][1], { ip: "192.168.10.240" }) : T("WIZ374")),
+          qs.access === "lanpc" ? field(T("WIZ368"), inp(qs, "pcIp", { id: "qspcip", ph: "192.168.20.50" })) : h("span")),
+        h("div", { class: "field" }, chk(qs, "wg", T("WIZ369"), false, "qswg")),
+        qsNote && (!qs.access || qs.access === "lanpc") ? h("p", { class: "warn", id: "qsnote" }, qsNote) : null,
         h("p", { class: "hint" }, T("WIZ339")),
         btn(T("WIZ333"), quickstart, "primary", "qsgo")),
       h("h3", null, T("WIZ215")),
@@ -334,6 +351,18 @@
           changed(true);
         } }), " ", T("WIZ338", { n: v.name, v: v.vid, net: net }));
     });
+    // Management-Port am Primary-Manager (access:<MGMT-VLAN>) für einen PC ohne VLAN-Tagging
+    const mgr = C.primary(w), mprof = "access:" + w.net.mgmtVlan;
+    const mp = C.mgmtPorts(w)[0];
+    const mgrRaw = mgr ? st.devices[w.devices.indexOf(mgr)] : null;
+    const portBox = mgr ? h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!mp, "data-k": "mgmtport",
+      onchange: (ev) => {
+        st.devices.forEach((d) => { d.ports = (d.ports || []).filter((x) => x.profile !== mprof); });
+        if (ev.target.checked) mgrRaw.ports.push({ port: freePort(mgr.name), profile: mprof });
+        changed(true);
+      } }), " ", T("WIZ371", { port: mp ? mp[1] : freePort(mgr.name), dev: mp ? mp[0].name : mgr.name })) : null;
+    const wgBox = h("label", { class: "chk" }, h("input", { type: "checkbox", checked: !!st.admin.wg, "data-k": "wg",
+      onchange: (ev) => { st.admin.wg = ev.target.checked; changed(true); } }), " ", T("WIZ369"));
     const hide = simple() && st.net.mgmtVlan === 10 && st.net.prefix === "192.168.10" && st.net.gw === 1 &&
       w.net.domain === "internal";
     return [
@@ -344,8 +373,14 @@
         field(T("WIZ234"), inp(st.net, "gw", { num: true, id: "gw" }), T("WIZ235"))),
       h("div", { class: "grid3" },
         field(T("WIZ237"), inp(st.admin, "user", { id: "user", ph: "netadmin" }), T("WIZ238")),
-        field(T("WIZ239"), h("div", null, exIn, lanBoxes.length ? h("div", null, lanBoxes) : null), T("WIZ244")),
         hide ? null : field(T("WIZ245"), inp(st.net, "domain", { id: "domain" }), T("WIZ246"))),
+      h("h3", null, T("WIZ370")),
+      h("p", { class: "hint" }, T("WIZ374")),
+      h("div", { class: "access" },
+        portBox, portBox ? h("div", { class: "hint" }, T("WIZ364", { ip: w.net.prefix + ".240" })) : null,
+        lanBoxes.length ? h("div", null, lanBoxes) : null,
+        field(T("WIZ239"), exIn, T("WIZ244")),
+        wgBox),
       h("h3", null, T("WIZ247")),
       h("p", { class: "hint" }, T("WIZ248", { mv: st.net.mgmtVlan })),
       h("table", { class: "tbl" },
@@ -560,10 +595,12 @@
     const li = C.cfmDevices(w).map((d) => h("li", null, T("WIZ350", { name: d.name, roles: roleText(d.role), ip: d.ip }) +
       (d.peer ? T("WIZ351", { peer: d.peer, port: d.peerPort, up: d.uplink }) : "")));
     w.wifi.ssids.forEach((x) => li.push(h("li", null, T("WIZ352", { s: x.ssid, v: x.vlan }))));
-    const ex = w.admin.mgmtExtra;
+    const ex = w.admin.mgmtExtra, mps = C.mgmtPorts(w), acc = [];
+    mps.forEach(([d, p]) => acc.push(h("p", { class: "hint" }, T("WIZ372", { dev: d.name, port: p, ip: w.net.prefix + ".240" }))));
+    if (ex.length) acc.push(h("p", { class: "hint" }, T("WIZ353", { list: ex.join(", "), mv: w.net.mgmtVlan })));
+    if (w.admin.wg && C.routers(w).length) acc.push(h("p", { class: "hint" }, T("WIZ373", { r: C.routers(w)[0].name })));
     return h("div", { id: "summary" }, h("h3", null, T("WIZ349")), h("ul", null, li),
-      ex.length ? h("p", { class: "hint" }, T("WIZ353", { list: ex.join(", "), mv: w.net.mgmtVlan })) :
-        h("p", { class: "warn" }, T("WIZ354", { mv: w.net.mgmtVlan })));
+      acc.length ? acc : h("p", { class: "warn" }, T("WIZ354", { mv: w.net.mgmtVlan })));
   }
 
   function download(name, data, type) {

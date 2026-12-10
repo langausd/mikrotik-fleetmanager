@@ -119,9 +119,10 @@ const out = cs.map((w) => {
   return { norm: n, errors: e.map((x) => x[0]), files: f, zip: z };
 });
 const qs = [];
-for (const layout of C.QS_LAYOUTS) for (const aps of [0, 1, 4]) for (const extra of [false, true]) {
-  const w = C.quickstart({ layout, aps, guest: extra, iot: extra, lanAdmin: extra, user: "netadmin", ssid: "Heim",
-    guestSsid: "Heim-Gast", iotSsid: "Heim-IoT", site: "site-qs", lang: extra ? "en" : "de" });
+for (const layout of C.QS_LAYOUTS) for (const aps of [0, 1, 4]) for (const access of C.QS_ACCESS) {
+  const extra = access === "port" || access === "lan";
+  const w = C.quickstart({ layout, aps, guest: extra, iot: extra, access, pcIp: "192.168.20.50", wg: access !== "mgmt",
+    user: "netadmin", ssid: "Heim", guestSsid: "Heim-Gast", iotSsid: "Heim-IoT", site: "site-qs", lang: extra ? "en" : "de" });
   w.date = "2026-12-10";
   const e = C.validate(w, D.langs);
   qs.push({ norm: w, errors: e.map((x) => x[0]), files: e.length ? {} : C.generate(w, D) });
@@ -168,7 +169,7 @@ class ParityNode(unittest.TestCase, ParityMixin):
             res = json.loads(r.stdout)
             self.check_parity(res["parity"])
             # Schnellstart: keine Fehler, Python prüft und erzeugt dasselbe
-            self.assertEqual(len(res["qs"]), 12)
+            self.assertEqual(len(res["qs"]), 24)
             for q in res["qs"]:
                 w = q["norm"]
                 with self.subTest(layout=w["devices"][0]["role"], n=len(w["devices"]), lang=w["lang"]):
@@ -176,6 +177,10 @@ class ParityNode(unittest.TestCase, ParityMixin):
                     self.assertEqual(sw.normalize(w), w)
                     self.assertEqual(sw.validate(w), [])
                     self.assertEqual(q["files"], py_files(w))
+                    plan = q["files"]["ONBOARDING.md"]
+                    self.assertEqual("ort `ether3` –" in plan, any(p["profile"] == "access:10" for d in w["devices"]
+                                                                  for p in d["ports"]))
+                    self.assertEqual("wg-client-setup.sh genkey" in plan, w["admin"]["wg"])
             # ohne Antworten: die zwei Pflichtfragen, sonst nichts
             self.assertEqual(res["emptyErrors"], ["WIZ016", "WIZ017"])
 
@@ -280,6 +285,9 @@ window.cfmWizardOnDownload=(name,data)=>{dl[name]=typeof data==='string'?btoa(un
  await setv('qsuser','netadmin'); await setv('qsssid','Heim'); await tick('qsiot',true);
  dl={};
  await click('qsgo'); await sl(100);
+ rep('qs_note', (document.getElementById('qsnote')||{}).textContent||'');
+ await setv('qsaccess','port'); await tick('qswg',true);
+ await click('qsgo'); await sl(100);
  rep('qs_errcount', document.getElementById('errcount').textContent);
  rep('qs_summary', document.getElementById('summary').textContent);
  rep('qs_state', W.norm());
@@ -287,6 +295,7 @@ window.cfmWizardOnDownload=(name,data)=>{dl[name]=typeof data==='string'?btoa(un
  rep('qs_dl', dl);
  // Felder mit Fehler: rot markiert und im Kasten des Schritts
  W.go('net'); await sl(50);
+ rep('qs_mgmtport', el('mgmtport').checked);
  await setv('user','');
  rep('qs_bad', [...document.querySelectorAll('.bad')].map(e=>e.dataset.k));
  rep('qs_steperrs', document.getElementById('steperrs').textContent);
@@ -397,15 +406,20 @@ class Browser(unittest.TestCase, ParityMixin):
         w = sw.normalize(r["qs_state"])
         self.assertEqual(sw.validate(w), [])
         self.assertEqual(w["site"], "site-qs")
+        self.assertIn("wie du die Geräte verwaltest", r["qs_note"])
         self.assertEqual([(d["name"], d["role"], d["ip"], d["peer"], d["peerPort"]) for d in w["devices"]],
                          [("rtr1", "router,manager", "192.168.10.1", "", ""),
-                          ("ap1", "ap", "192.168.10.31", "rtr1", "ether3"),
-                          ("ap2", "ap", "192.168.10.32", "rtr1", "ether4"),
-                          ("ap3", "ap", "192.168.10.33", "rtr1", "ether5")])
+                          ("ap1", "ap", "192.168.10.31", "rtr1", "ether4"),
+                          ("ap2", "ap", "192.168.10.32", "rtr1", "ether5"),
+                          ("ap3", "ap", "192.168.10.33", "rtr1", "ether6")])
+        self.assertEqual(w["devices"][0]["ports"], [{"port": "ether3", "profile": "access:10"}])
+        self.assertTrue(w["admin"]["wg"])
+        self.assertTrue(r["qs_mgmtport"])
         self.assertEqual([(x["key"], x["ssid"], x["vlan"]) for x in w["wifi"]["ssids"]],
                          [("main", "Heim", 20), ("guest", "Heim-Gast", 40), ("iot", "Heim-IoT", 30)])
-        self.assertEqual(w["admin"]["mgmtExtra"], ["192.168.20.0/24"])
+        self.assertEqual(w["admin"]["mgmtExtra"], [])
         self.assertIn("rtr1: Router + Manager, Adresse 192.168.10.1", r["qs_summary"])
+        self.assertIn("Management-Port: rtr1 Port ether3", r["qs_summary"])
         z = unzip(r["qs_dl"]["site-qs.zip"])
         self.assertEqual(z, {"site-qs/" + k: v for k, v in py_files(w).items()})
         self.assertIn("user", r["qs_bad"])

@@ -1,6 +1,6 @@
 # Erledigt
 
-Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 119).
+Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 122).
 Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
@@ -10,6 +10,9 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-10:** DNS zum anderen Standort über das LAN-LAN-VPN der Internet-Router (122, DR4.3.2): `sites` →
+  `"via"="wan"` mit DNS-Weiterleitung und DNS-Freigabe am WAN, solange der Standort keinen `pubkey` hat. Overlays beider
+  Standorte vorbereitet, Release beim Nutzer.
 * **Am 2026-12-07/08 (Branch `dev-0.9.1`, ab 8.12. `main`):** eigene DNS-Einträge zentral (117, DN3.3), Anmeldung
   im cfm-Editor (116), `on-backup` nach einem Master-Ausflug noch einmal (110, DR1.5.1); Befunde 118 geklärt. Am 8.12.
   Release `0.9.0` als GitHub-Pre-Release (106, Prüfliste am ersten Standort 6.–8.12.), `dev-0.9.1` in `main`
@@ -1191,6 +1194,16 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     `match-subdomain` fehlt im `get`, wenn aus → `$cfmSame`), `e2e.sh` 14s (Router immer, andere Geräte nur mit
     eigenem DNS-Server), `e2e-onboard.sh` 9. Sperren nur über `adlists` (NXDOMAIN in `records` verworfen, Nutzer
     7.12.). Offen: Umzug der Einträge am ersten Standort (im selben Release aus den `post.rsc` löschen).
+122. ~~**DNS zum anderen Standort über das VPN des Internet-Routers**~~ – *erledigt 2026-12-10 (DR4.3.2, Labor),
+    Hardware offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).*
+    (Nutzer 2026-12-10): Zwischen zwei Standorten mit LAN-LAN-VPN der Fritz!Boxen und vorbereiteter Standortkopplung
+    (ohne `pubkey`) lösten Namen des anderen Standorts nicht auf, auch `dig @<Resolver-VIP> <name>` blieb ohne Antwort.
+    Ursache: Das LAN des Internet-Routers ist das WAN der cfm-Router, die Input-Firewall nahm DNS am `WAN` nur aus dem
+    WAN-Netz an; ohne `pubkey` fehlte außerdem die DNS-Weiterleitung. *Umgesetzt:* `"via"="wan"` je Standort
+    (`roles/router.rsc` Freigabe udp/tcp 53 aus `nets` am `WAN`, `lib/router.site.rsc` Weiterleitung, `$cfmCheck`
+    CHK233/CHK234, `$cfmShow` SHW071 ohne Routen-Vorschlag), Vorlage `wireguard.rsc`, Admin-Guide 8.17, Quirk zur
+    Reihenfolge von `FWD`-Einträgen. *Labor:* `e2e-vrrp.sh` 5d **221/221** (RouterOS 7.25.2; Anfrage vom Internet-Router
+    aus dem Standort-Netz beantwortet, aus einem anderen Netz nicht; mit `pubkey` keine Freigabe mehr, Hinweis CHK234).
 
 ## Frühere Fassungen
 

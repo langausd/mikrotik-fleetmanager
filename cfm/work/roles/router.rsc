@@ -370,6 +370,16 @@ $cfmSet m="/system/ntp/server" p=({"enabled"="yes"})
   :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"in-interface-list"="WAN";"src-address"=$wanNet;"protocol"="udp";"dst-port"="53,67,123"})
   :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"in-interface-list"="WAN";"src-address"=$wanNet;"protocol"="tcp";"dst-port"="53"})
 }
+# Standort über den Internet-Router (DR4.3.2: sites via=wan, ohne pubkey): DNS aus seinen Netzen kommt über das WAN
+:if ($siteOn) do={
+  :foreach sn,sd in=($cfmWg->"sites") do={
+    :if ([:len [:tostr ($sd->"pubkey")]] = 0 and [:tostr ($sd->"via")] = "wan") do={
+      :foreach n in=($sd->"nets") do={
+        :foreach pr in={"udp";"tcp"} do={ :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"in-interface-list"="WAN";"src-address"=[:tostr $n];"protocol"=$pr;"dst-port"="53"}) }
+      }
+    }
+  }
+}
 :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"dst-address"="127.0.0.1"})
 # DNS-Selbstbedienung (DN3.2): WebFig/REST des Gateways aus den Zonen in dns.rsc self.zones (Dienst www, base)
 :if ([:len ($cfmDns->"self"->"zones")] > 0) do={

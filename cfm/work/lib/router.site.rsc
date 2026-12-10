@@ -13,7 +13,9 @@
 #  * DNS-Weiterleitung seiner Domain an seinen Resolver ("domain" -> "dns", FWD mit match-subdomain)
 #  Ohne pubkey (Gegenstelle noch nicht eingerichtet) ist der Standort nur vorbereitet: Interface, Schlüssel, Zone
 #  und Portfreigabe ja, Routen und DNS-Weiterleitung nein - sonst endete Verkehr zu seinen Netzen im Tunnel ohne
-#  Peer, auch wenn sie bis zur Umstellung anders erreichbar sind (z.B. über ein VPN des Internet-Routers, DR4.3.1)
+#  Peer, auch wenn sie bis zur Umstellung anders erreichbar sind (z.B. über ein VPN des Internet-Routers, DR4.3.1).
+#  Mit "via"="wan" (DR4.3.2) läuft der Standort bis dahin über den Internet-Router: DNS-Weiterleitung ja (normale
+#  Route, also über den Internet-Router), DNS aus seinen Netzen am WAN offen (Firewall in router.rsc), keine Warnung
 # Alle Router eines Standorts haben denselben privaten Schlüssel (Vault wg.site, Secret-Push; öffentlich
 # "wgsitepub" im Manifest). Weicht ein Interface ab, fordert die Rolle den Secret-Push an (sv=0, wie DR4.2).
 # Von der Rolle: cfmCtx->"wgV" = VLAN des WAN bei VRRP (leer = Einzelrouter), "mv" = MGMT-VLAN, "up" = Upstream
@@ -70,7 +72,7 @@
     }
     $cfmEnsure m="/interface/wireguard/peers" k=("wgp:site:" . $sn) n=({"interface"=$ifn;"public-key"=$pk}) p=$pp
   } else={
-    :if ([:len $pk] = 0) do={ $cfmWarn ({%XST003 sn=$sn%}) }
+    :if ([:len $pk] = 0 and [:tostr ($sd->"via")] != "wan") do={ $cfmWarn ({%XST003 sn=$sn%}) }
   }
   # Routen zu den Netzen des Standorts; bei VRRP Rückfall über die MGMT-VIP (Distanz 10), solange der Tunnel hier aus ist.
   # Nur mit pubkey (DR4.3.1): vorher hat der Tunnel keine Gegenstelle
@@ -83,7 +85,10 @@
       }
       :set i ($i + 1)
     }
-    # Namen des Standorts: seine Domain samt Subdomains an seinen Resolver durch den Tunnel
+  }
+  # Namen des Standorts: seine Domain samt Subdomains an seinen Resolver - durch den Tunnel (pubkey) oder ohne
+  # pubkey mit via=wan über den Internet-Router (DR4.3.2)
+  :if ([:len $pk] > 0 or [:tostr ($sd->"via")] = "wan") do={
     :local dom [:tostr ($sd->"domain")]
     :local dns [:tostr ($sd->"dns")]
     :if ([:len $dom] > 0 and [:len $dns] > 0) do={

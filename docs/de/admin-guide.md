@@ -2233,6 +2233,12 @@ darf). `mgmt`↔`mgmt` bewusst nicht (Entscheidung 2026-11-11); Router↔Router 
    Netzen (z.B. ein VPN des Internet-Routers, 8.13) bleibt bis Schritt 3 unberührt. Das erste Release erzeugt `wg.site` und zeigt `wgsitepub` in
    `$cfmShow host=<router>` (bzw. `meta/vault.dat`). Wie bei `wg.admin` braucht es nach einem Framework-Update zwei
    Releases (das erste bringt die Manager-Bibliothek mit), danach `$cfmSecretPush`.
+   **Läuft der Weg bis dahin über ein VPN des Internet-Routers** (z.B. LAN-LAN-VPN der Fritz!Boxen), an beiden
+   Standorten `"via"="wan"` dazu (DR4.3.2): Dann leiten die Router `domain` schon jetzt an `dns` weiter (über ihre
+   Standardroute, also den Internet-Router) und nehmen DNS (Port 53) aus `nets` auch am WAN an – sonst verwerfen sie
+   Anfragen des anderen Standorts, weil das LAN des Internet-Routers ihr WAN ist. Ohne Warnung; `$cfmShow` nennt den
+   Zustand und lässt den Routen-Vorschlag aus Schritt 4 weg. Ab dem `pubkey` (Schritt 3) wirkt `via` nicht mehr
+   (Hinweis in `$cfmCheck`) und kann weg.
 3. Den `wgsitepub` der Gegenseite als `pubkey` eintragen → Release. Beide Seiten gleich: Der Tunnel steht, sobald
    beide Peers ihre Endpoints aufgelöst haben (`cfm-wgsite` alle 2 min; `/interface/wireguard/peers/print` zeigt
    `last-handshake`). Ab jetzt routen die Router die Netze der Gegenseite durch den Tunnel. Lief der Weg bisher über

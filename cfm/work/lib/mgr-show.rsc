@@ -174,10 +174,12 @@
         :local sp2 [:tostr ($sd->"port")]; :if ([:len $sp2] = 0) do={ :set sp2 "13232" }
         :local t ({%SHW026 sn=[$cfmPad $sn 8] sn2=$sn sn3=$sn sp2=$sp2 endpoint=[:tostr ($sd->"endpoint")] nets=[:tostr ($sd->"nets")]%})
         :if ([:len [:tostr ($sd->"domain")]] > 0) do={ :set t ($t . {%SHW062 d=[:tostr ($sd->"domain")] dns=[:tostr ($sd->"dns")]%}) }
-        :if ([:len [:tostr ($sd->"pubkey")]] = 0) do={ :set t ({%SHW027 t=$t%}) }
+        :local viaWan ([:len [:tostr ($sd->"pubkey")]] = 0 and [:tostr ($sd->"via")] = "wan")
+        :if ([:len [:tostr ($sd->"pubkey")]] = 0) do={ :if ($viaWan) do={ :set t ({%SHW071 t=$t%}) } else={ :set t ({%SHW027 t=$t%}) } }
         :put $t
-        # Clients, deren Gateway der Internet-Router ist, brauchen dort Routen zu den Netzen des Standorts (Vorschlag)
-        :put ({%SHW028 nets=[:tostr ($sd->"nets")] me=$me sp2=$sp2 me2=$me%})
+        # Clients, deren Gateway der Internet-Router ist, brauchen dort Routen zu den Netzen des Standorts (Vorschlag);
+        # nicht bei via=wan (DR4.3.2): Dort führt der Internet-Router die Netze noch selbst
+        :if (!$viaWan) do={ :put ({%SHW028 nets=[:tostr ($sd->"nets")] me=$me sp2=$sp2 me2=$me%}) }
       }
     }
   }
@@ -487,7 +489,7 @@
   :local inv [$cfmInvLoad]
   :local nw 10
   :foreach n,x in=$inv do={ :if ([:len $n] >= $nw) do={ :set nw ([:len $n] + 1) } }
-  :put [$cfmHead ({({{%MGR050%};$nw});({{%SHW071%};22});({{%SHW072%};10});({{%SHW073%};10});({{%SHW074%};16});({{%SHW075%};0})}) color=$color]
+  :put [$cfmHead ({({{%MGR050%};$nw});({{%SHW072%};22});({{%SHW073%};10});({{%SHW074%};10});({{%SHW075%};16});({{%SHW076%};0})}) color=$color]
   :foreach name,d in=$inv do={
     :if ([$cfmEnrolled $d]) do={
       :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
@@ -496,7 +498,7 @@
       :if ([:typeof $p] = "array") do={
         :local ms do={ :local x [:tonum $1]; :return (($x / 1000) . "." . (($x % 1000) / 100) . " s") }
         :put ([$cfmPad $name $nw] . [$cfmPad [:pick $m 0 21] 22] . [$cfmPad [$ms ($p->"dl")] 10] . [$cfmPad [$ms ($p->"imp")] 10] . [$cfmPad (([:tonum ($p->"mf")] / 1048576) . "/" . ([:tonum ($p->"mt")] / 1048576) . " MB") 16] . ([:tonum ($p->"fb")] / 1024) . " KB")
-      } else={ :put ([$cfmPad $name $nw] . [$cfmPad [:pick $m 0 21] 22] . {%SHW076%}) }
+      } else={ :put ([$cfmPad $name $nw] . [$cfmPad [:pick $m 0 21] 22] . {%SHW077%}) }
     }
   }
 }

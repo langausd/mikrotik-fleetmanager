@@ -163,7 +163,7 @@ CHK005	L	wireguard.rsc: peer {k}: addr {ad} doppelt vergeben ({ad2})
 CHK006	-	wireguard.rsc: sites {sn}: 
 CHK007	L	{sw}Name nur aus Kleinbuchstaben, Ziffern und "-" (wird Zone und Interface wg-site-<Name>)
 CHK008	L	{sw}Name ist schon eine Zone in vlans.rsc
-CHK009	L	{sw}unbekannter Schlüssel {k} (pubkey, endpoint, port, nets, domain, dns)
+CHK009	L	{sw}unbekannter Schlüssel {k} (pubkey, endpoint, port, nets, domain, dns, via)
 CHK010	L	{sw}pubkey fehlt - nur vorbereitet (Schlüssel, Zone, Port), ohne Routen und DNS-Weiterleitung, bis der Schlüssel des anderen Standorts eingetragen ist (DR4.3.1)
 CHK011	L	{sw}nets fehlt (Netze des Standorts, z.B. {{"192.168.20.0/24"}})
 CHK012	L	{sw}nets: {n} ist kein Netz (a.b.c.d/nn)
@@ -387,6 +387,8 @@ CHK229	L	{dn}{name}: CNAME und weitere Einträge für denselben Namen - ein CNAM
 CHK230	L	{dn}{name} steht auch in {f} - dort entfernen (im selben Release), sonst scheitert der Apply mit "entry already exists"
 CHK231	-	dns.rsc records
 CHK232	L	{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists
+CHK233	L	{sw}via {via} unbekannt - nur "wan" (Standort über den Internet-Router, DR4.3.2)
+CHK234	L	{sw}via=wan wirkt mit pubkey nicht mehr (Tunnel statt Internet-Router) - Eintrag entfernen
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
 CHW002	L	wifi.rsc: SSID-Schlüssel cap ist reserviert (Datapath cfm-cap der APs, DW1.3)
@@ -1257,12 +1259,13 @@ SHW067	-	Probelauf aus {b}/{src}/, Rollen {rr} (work/ und Inventar bleiben unber
 SHW068	-	role={role}: Rollen kommagetrennt, z.B. switch,router
 SHW069	-	neu
 SHW070	-	ja
-SHW071	-	Modell
-SHW072	-	Download
-SHW073	-	Import
-SHW074	-	RAM frei
-SHW075	-	cfm-Dateien
-SHW076	-	noch keine Messung (erst nach dem nächsten Apply mit diesem Agent)
+SHW071	-	{t} - ohne pubkey über den Internet-Router (via=wan): DNS-Weiterleitung, kein Tunnel (DR4.3.2)
+SHW072	-	Modell
+SHW073	-	Download
+SHW074	-	Import
+SHW075	-	RAM frei
+SHW076	-	cfm-Dateien
+SHW077	-	noch keine Messung (erst nach dem nächsten Apply mit diesem Agent)
 SNF000	-	Mitschnitt
 SNF001	-	Mitschnitte (cfm/sniff/, auswerten mit tools/pcap-ziele.py):
 SNF002	-	  {name} {size} Byte

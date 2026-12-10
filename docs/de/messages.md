@@ -140,7 +140,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK005` | `wireguard.rsc: peer {k}: addr {ad} doppelt vergeben ({ad2})` |
 | `cfm-CHK007` | `{sw}Name nur aus Kleinbuchstaben, Ziffern und "-" (wird Zone und Interface wg-site-<Name>)` |
 | `cfm-CHK008` | `{sw}Name ist schon eine Zone in vlans.rsc` |
-| `cfm-CHK009` | `{sw}unbekannter Schlüssel {k} (pubkey, endpoint, port, nets, domain, dns)` |
+| `cfm-CHK009` | `{sw}unbekannter Schlüssel {k} (pubkey, endpoint, port, nets, domain, dns, via)` |
 | `cfm-CHK010` | `{sw}pubkey fehlt - nur vorbereitet (Schlüssel, Zone, Port), ohne Routen und DNS-Weiterleitung, bis der Schlüssel des anderen Standorts eingetragen ist (DR4.3.1)` |
 | `cfm-CHK011` | `{sw}nets fehlt (Netze des Standorts, z.B. {{"192.168.20.0/24"}})` |
 | `cfm-CHK012` | `{sw}nets: {n} ist kein Netz (a.b.c.d/nn)` |
@@ -332,6 +332,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK229` | `{dn}{name}: CNAME und weitere Einträge für denselben Namen - ein CNAME steht allein` |
 | `cfm-CHK230` | `{dn}{name} steht auch in {f} - dort entfernen (im selben Release), sonst scheitert der Apply mit "entry already exists"` |
 | `cfm-CHK232` | `{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists` |
+| `cfm-CHK233` | `{sw}via {via} unbekannt - nur "wan" (Standort über den Internet-Router, DR4.3.2)` |
+| `cfm-CHK234` | `{sw}via=wan wirkt mit pubkey nicht mehr (Tunnel statt Internet-Router) - Eintrag entfernen` |
 
 <a id="chw"></a>
 ## CHW – Prüfung der WLAN-Daten ($cfmCheck)

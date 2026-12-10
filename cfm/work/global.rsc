@@ -122,9 +122,8 @@
 #             prefix = festes Präfix (z.B. "2001:db8:5::/48", Länge 16-64); leer = per DHCPv6-PD vom Upstream
 #             (Hostfile des Routers wan.dhcp6="yes"). ula = ein /48 aus fd00::/8 für stabile interne Adressen
 #             (einmal zufällig wählen, z.B. fd12:3456:789a::/48); der Router kündigt seine ULA je VLAN als DNS-Server
-#             an. Clients per SLAAC, kein NAT; die Firewall folgt der policy (Zonen, "*", "wan", mtupdate und
-#             Freigabelisten über Hostnamen/Domains; IPv4-Adressen darin gelten nur für IPv4, DR5.2).
-#             Mit VRRP macht nur der Router mit routerId 1 IPv6.
+#             an. Clients per SLAAC, kein NAT; die Firewall folgt der policy (Zonen, "*", "wan"), Freigabelisten
+#             und mtupdate bleiben für IPv6 zu. Mit VRRP macht nur der Router mit routerId 1 IPv6.
 #  netbox     Abgleich aus NetBox heraus (DT2.3, TODO 55): {"from"={"192.168.10.60/32"}} = Adresse des NetBox-Containers.
 #             Die Manager bekommen den User cfm-netbox (Gruppe ssh,read; nur Key aus authorized_keys.cfm-netbox; nur
 #             von from) und das Skript cfm-netbox-run, das $cfmNetbox startet. Das Custom Script in NetBox

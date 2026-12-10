@@ -769,7 +769,7 @@
     let hub;
     if (layout === "router") {
       hub = "rtr1";
-      devices.push({ name: hub, role: "router,manager", ring: 2, ip: "192.168.10.1", state: "new", uplink: "ether2", wan: wan });
+      devices.push({ name: hub, role: "router,switch,manager", ring: 2, ip: "192.168.10.1", state: "new", uplink: "ether2", wan: wan });
     } else {
       hub = "cm1";
       devices.push({ name: hub, role: "switch,manager", ring: 2, ip: "192.168.10.2", state: "new", uplink: "ether1" });

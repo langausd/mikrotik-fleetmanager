@@ -408,7 +408,7 @@ class Browser(unittest.TestCase, ParityMixin):
         self.assertEqual(w["site"], "site-qs")
         self.assertIn("wie du die Geräte verwaltest", r["qs_note"])
         self.assertEqual([(d["name"], d["role"], d["ip"], d["peer"], d["peerPort"]) for d in w["devices"]],
-                         [("rtr1", "router,manager", "192.168.10.1", "", ""),
+                         [("rtr1", "router,switch,manager", "192.168.10.1", "", ""),
                           ("ap1", "ap", "192.168.10.31", "rtr1", "ether4"),
                           ("ap2", "ap", "192.168.10.32", "rtr1", "ether5"),
                           ("ap3", "ap", "192.168.10.33", "rtr1", "ether6")])

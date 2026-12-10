@@ -2295,3 +2295,4 @@ WIZ371	-	Management port {port} on {dev} (MGMT VLAN untagged, for your PC)
 WIZ372	-	Management port: {dev} port {port} – PC with fixed address {ip}/24.
 WIZ373	-	WireGuard remote access via {r} – set it up after onboarding, the steps are in the onboarding plan.
 WIZ374	-	After the first apply the devices allow SSH and Winbox only through the ways you choose here. Easiest without VLAN knowledge: the management port.
+WIZ375	-	Key: short name for the SSID's passphrase, lowercase letters and digits, e.g. guest. On the manager you set it with $cfmSecret key=psk.<key>.

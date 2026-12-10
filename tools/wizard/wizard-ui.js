@@ -9,7 +9,7 @@
   const STATE_T = { new: "WIZ240", reset: "WIZ241", keep: "WIZ242", foreign: "WIZ243" };
   const ZONE_T = { lan: "WIZ225", iot: "WIZ226", guest: "WIZ227", mgmt: "WIZ228" };
   // Einsteigerpfad: Rollen als Auswahl statt sechs Kästchen (andere Kombinationen nur unter „Alle Optionen“)
-  const ROLE_PRESETS = [["router", "WIZ341"], ["switch", "WIZ342"], ["ap", "WIZ343"], ["router,manager", "WIZ344"],
+  const ROLE_PRESETS = [["router", "WIZ341"], ["switch", "WIZ342"], ["ap", "WIZ343"], ["router,switch,manager", "WIZ344"],
     ["switch,manager", "WIZ345"], ["manager", "WIZ346"]];
   // Fehler-ID -> Feld (data-k), damit das Feld rot umrandet wird
   const FIELD = { WIZ001: "site", WIZ003: "mgmtVlan", WIZ004: "prefix", WIZ005: "prefix", WIZ007: "user", WIZ016: "user",
@@ -515,7 +515,7 @@
     const vl = [[+st.net.mgmtVlan, st.net.mgmtVlan + " MGMT"]].concat(st.vlans.map((v) => [+v.vid, v.vid + " " + v.name]));
     const sw = simple();   // Einsteiger: Schlüssel, Trennen und alte Geräte nach Vorgabe
     const rows = st.wifi.ssids.map((x, i) => h("tr", null,
-      sw ? null : h("td", null, inp(x, "key", { size: 8, id: "skey" + i })),
+      h("td", null, inp(x, "key", { size: 8, id: "skey" + i, ph: T("WIZ336").toLowerCase() })),
       h("td", null, inp(x, "ssid", { size: 16, id: "sname" + i })),
       h("td", null, sel(x, "vlan", vl, false, "svlan" + i)),
       h("td", null, sel(x, "bands", [["2,5", "2,4 + 5 GHz"], ["2", "2,4 GHz"], ["5", "5 GHz"]], false, "sband" + i)),
@@ -526,16 +526,15 @@
       h("p", { class: "lead" }, T("WIZ292")),
       field(T("WIZ293"), inp(st.wifi, "country", { id: "country" }), T("WIZ294")),
       h("table", { class: "tbl" },
-        h("tr", null, (sw ? [T("WIZ296"), "VLAN", T("WIZ297"), ""] :
+        h("tr", null, (sw ? [T("WIZ295"), T("WIZ296"), "VLAN", T("WIZ297"), ""] :
           [T("WIZ295"), T("WIZ296"), "VLAN", T("WIZ297"), T("WIZ298"), T("WIZ299"), ""]).map((x) => h("th", null, x))),
         rows),
+      // Schlüssel abfragen statt ssid3/ssid4 vorzubelegen (TODO 121.7): er steht später in $cfmSecret key=psk.<schlüssel>
       btn(T("WIZ300"), () => {
-        const keys = new Set(st.wifi.ssids.map((x) => x.key));
-        let n = st.wifi.ssids.length + 1;
-        while (keys.has("ssid" + n)) n++;
-        st.wifi.ssids.push({ key: "ssid" + n, ssid: "", vlan: 20, bands: "2,5", isolation: false, legacy: false });
+        st.wifi.ssids.push({ key: "", ssid: "", vlan: 20, bands: "2,5", isolation: false, legacy: false });
         changed(true);
       }),
+      h("p", { class: "hint" }, T("WIZ375")),
       h("p", { class: "hint" }, T("WIZ301")),
     ];
   }

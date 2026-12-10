@@ -94,6 +94,38 @@ AUT015	L	tick notify
 AUT016	L	tick ende
 AUT017	L	tick: {e}
 AUT018	L	onb-tick: {e}
+BRB000	-	Werkzeug branding/build.py
+BRB001	-	{f}: nicht lesbar ({e})
+BRB002	-	{f}: genau eine Zeile mit einem öffentlichen Schlüssel erwartet (ssh-ed25519 oder ssh-rsa, Kommentar ohne Leer- und Sonderzeichen)
+BRB003	-	index2.html: Pflichtelemente der Login-Seite fehlen: {x} (MikroTiks Standard-index2.html aus dem Branding Maker nehmen)
+BRB004	-	index2.html: {x} fehlt
+BRB005	-	index2.html: cfm.js muss nach assets/script.js stehen
+BRB006	-	nicht ersetzte Platzhalter in: {x}
+BRB007	-	rsc-check meldet Fehler im Stub:\n{x}
+BRB008	-	branding/build.py --key <onboard.pub> [--index2 <index2.html>] [--lang de|en] [--out <ordner>] – Branding-Paket baufertig zusammenstellen
+BRB009	-	Fehler:
+BRB010	-	cfm-Branding-Paket: Dateien für den Branding Maker
+BRB011	-	Im mikrotik.com-Konto „Branding maker“ öffnen, die Felder so füllen, MAKE drücken und das .dpk herunterladen. Installieren wie ein Paket: Datei aufs Gerät, Neustart. Erst an einem Ersatzgerät prüfen (docs/de/NETINSTALL.md, offene Fragen O1, O7, O8).
+BRB012	-	Feld im Branding Maker
+BRB013	-	Datei bzw. Wert
+BRB014	-	MikroTiks Standard-index2.html mit dem Ausschnitt aus `webfig/index2.fragment.html` (oder dieses Skript mit `--index2` noch einmal laufen lassen)
+BRB015	-	dazu `webfig/cfm.js` und `webfig/cfm.css` als weitere Dateien (gleicher Pfad, keine Ordner)
+BRB016	-	Optionen
+BRB017	-	an
+BRB018	-	an (vorläufig, siehe O8: sonst fiele ein Gerät im cfm-Betrieb bei der Installation auf den Stub zurück)
+BRB019	-	Danach
+BRB020	-	Nach einem Reset meldet sich das Gerät als `cfm-new` im Onboarding-VLAN 88 (DHCP und 192.168.88.1). Aufnahme am Manager mit `$cfmRegister` (ohne `pw=`, sobald der Manager den Onboarding-Schlüssel nutzt, TODO 79) und `$cfmOnboard`. Auf der WebFig-Login-Seite startet der Knopf „cfm“ Editor, Monitor bzw. cfm-DNS.
+BRB021	-	Branding-Paket zusammengestellt: {out}
+BRD000	-	Branding-Paket (Stub, Login-Seite)
+BRD001	-	cfm: Anmeldung an der REST-API fehlgeschlagen.
+BRD002	-	cfm: {message}
+BRD003	-	Keine cfm-Werkzeuge auf diesem Gerät: Framework hochladen und releasen (DT3.2).
+BRD004	-	cfm: Anmeldung fehlgeschlagen ({x}).
+BRD005	-	cfm-Editor, cfm-Monitor oder cfm-DNS auf diesem Gerät starten
+BRD010	L	Stub: Onboarding-Schlüssel nicht importiert: {e}
+BRD011	-	cfm: Geraet im Onboarding-Zustand (Branding-Stub). Aufnahme am Manager mit $cfmRegister und $cfmOnboard.
+BRD012	L	Stub: Onboarding-Zustand hergestellt (DHCP in VLAN 88, 192.168.88.1, Schlüssel für admin)
+BRD013	L	Stub (CAP-Modus): Onboarding-Zustand hergestellt (DHCP in VLAN 88, 192.168.88.1, Schlüssel für admin, CAP an)
 BST000	-	Bootstrap
 BST002	L	inventory.rsc nicht lesbar: {e}
 BST003	L	myname "{myname}" steht nicht im Inventar ({invf}). Bekannt:{known}
@@ -1043,6 +1075,34 @@ ONB098	-	FEHLER: {fail}
 ONB099	-	erfolgreich: {nm}
 ONB100	L	Onboarding {nm}: Update-Prüfung gescheitert ({up}) - weiter mit RouterOS {ver}
 ONB101	L	{sw}/{port} führt das MGMT-VLAN {mv} nicht getaggt (Access-Profil?) - das Gerät wäre nach dem Bootstrap nicht erreichbar, und BPDU-Guard sperrt seine Werks-Bridge. Zielport mit Trunk-Profil wählen (z.B. trunk, trunk-ap)
+ONB102	-	{name}: nicht registriert – erst $cfmRegister name=<n> serial=<s> ip=<ip> …
+ONB103	-	{name} ist schon aufgenommen – nichts zu tun
+ONB104	-	{name} steht schon in der Warteschlange
+ONB105	-	Warteschlange: {n}. {name} an {w}
+ONB106	-	Onboarding-Warteschlange leer – Geräte mit $cfmOnboardQueue add name=<n> sw=<switch> port=<port> eintragen, dann $cfmOnboardQueue start
+ONB107	-	Sitzung {ses} läuft noch – die Warteschlange macht nach deren Ende weiter
+ONB108	-	Warteschlange angehalten – eine laufende Sitzung läuft zu Ende; weiter mit $cfmOnboardQueue start
+ONB109	-	{name} ist gerade in Arbeit – erst $cfmOnboardAbort
+ONB110	-	{name} aus der Warteschlange genommen
+ONB111	-	Onboarding-Warteschlange geleert
+ONB112	L	Aufruf: $cfmOnboardQueue [add name=<n> sw=<switch> port=<port> | add name=<n> manual=yes [sw=.. port=..] | add file=<csv> | start | stop | skip | clear]
+ONB113	-	Onboarding-Warteschlange: {st}
+ONB114	-	läuft
+ONB115	-	angehalten
+ONB116	-	angehalten nach Fehler: {err}
+ONB117	L	Onboarding-Warteschlange abgearbeitet
+ONB118	L	Onboarding-Warteschlange angehalten bei {name}: {err} – $cfmOnboardQueue zeigt den Stand, start versucht es erneut, skip lässt das Gerät aus
+ONB119	L	Onboarding-Warteschlange: {name} startet ({w})
+ONB120	-	  <- in Arbeit
+ONB121	L	Name, Switch und Port ohne Leerzeichen
+ONB122	-	Warteschlange: {n} Gerät(e) offen – $cfmOnboardQueue
+ONB123	L	Datei {f} nicht gefunden (hochladen, z.B. per WebFig > Files)
+ONB124	L	{f}: keine Einträge (Kopfzeile und mindestens eine Zeile)
+ONB125	L	{f}, Zeile {i} (Leer- und #-Zeilen nicht gezählt): {e} - nichts eingetragen
+ONB126	L	CSV-Kopfzeile braucht die Spalten name sowie sw und port (oder manual); dazu optional serial, ip, role, ring, pw
+ONB127	-	Name fehlt
+ONB128	-	{f} enthielt Passwörter und ist gelöscht
+ONB129	-	{n} Gerät(e) aus {f} in der Warteschlange – weiter mit $cfmOnboardQueue start
 ROS000	-	RouterOS-Updates
 ROS001	-	keine NPK-Kennung
 ROS002	L	Download {fn} Versuch {n} fehlgeschlagen ({fe}) - neuer Versuch in {w} s
@@ -1230,6 +1290,12 @@ SHW068	-	role={role}: Rollen kommagetrennt, z.B. switch,router
 SHW069	-	neu
 SHW070	-	ja
 SHW071	-	{t} - ohne pubkey über den Internet-Router (via=wan): DNS-Weiterleitung, kein Tunnel (DR4.3.2)
+SHW072	-	Modell
+SHW073	-	Download
+SHW074	-	Import
+SHW075	-	RAM frei
+SHW076	-	cfm-Dateien
+SHW077	-	noch keine Messung (erst nach dem nächsten Apply mit diesem Agent)
 SNF000	-	Mitschnitt
 SNF001	-	Mitschnitte (cfm/sniff/, auswerten mit tools/pcap-ziele.py):
 SNF002	-	  {name} {size} Byte
@@ -1349,6 +1415,18 @@ TFM012	-	keine Regel - immer hochladen
 TFM013	-	ja
 TFM014	-	nein
 TFM015	-	feature-module.py <site-verzeichnis> <lib-verzeichnis> [--all] – nicht gebrauchte Feature-Module (--all: alle mit Bedarf und Grund)
+TFP000	-	Werkzeug footprint.py
+TFP001	-	footprint.py [<site-verzeichnis>] [--lang de|en] [--budget BYTE] [--warn BYTE] [--files] – cfm-Dateien je Gerät und ihre Größe
+TFP002	-	Gerät
+TFP003	-	Rollen
+TFP004	-	Dateien
+TFP005	-	Summe
+TFP006	-	größte Datei
+TFP007	-	{host}: {n} Byte über dem Budget von {max} Byte
+TFP008	-	{f}: {n} Byte, mehr als die {max} Byte, die /file get liest
+TFP009	-	{f}: {n} Byte, nur noch {rest} Byte bis zur Grenze
+TFP010	-	Warnung:
+TFP011	-	Fehler:
 TGS000	-	Werkzeug cfm-git-sync
 TGS001	-	{v} fehlt (Konfiguration {c})
 TGS002	-	kein Manager erreichbar: {e}
@@ -2007,6 +2085,9 @@ WIZ012	-	VLAN {v}: Zone {z} unbekannt ({zs})
 WIZ013	-	VLAN {v}: DHCP-Bereich {d} – erwartet a-b mit 1 <= a < b <= 254
 WIZ014	-	VLAN {v}: über 255 braucht ein eigenes Netz (net)
 WIZ015	-	VLAN {v}: Netz {n} – erwartet a.b.c.d/nn
+WIZ016	-	Dein Admin-Benutzer fehlt – ein eigener Name wie netadmin (admin und cfm sind vergeben)
+WIZ017	-	SSID {k}: Name fehlt – so heißt das WLAN, das deine Clients sehen
+WIZ018	-	WireGuard-Fernzugang braucht einen cfm-Router (Rolle router) – Häkchen entfernen oder einen Router planen
 WIZ020	-	Gerät {n}: Name fehlt, ungültig (Buchstaben, Ziffern, - und _) oder doppelt
 WIZ021	-	Gerät {n}: Zustand {s} unbekannt
 WIZ022	-	Gerät {n}: Rolle {r} – erlaubt: {rs}, mehrere mit Komma
@@ -2040,7 +2121,7 @@ WIZ050	-	# Kopf ausgefüllt vom cfm-Wizard für {s} am {d}
 WIZ051	-	leer – ohne Eintrag erreichst du die Geräte nur aus dem MGMT-VLAN
 WIZ052	-	Mit dem cfm-Wizard angelegt (`wizard.json`, Onboarding-Plan in `ONBOARDING.md`)
 WIZ100	-	# Onboarding-Plan – Site {site}
-WIZ101	-	> Erzeugt vom cfm-Wizard am {date} aus `wizard.json`. Reihenfolge nach Admin-Guide 6.4: Router zuerst, dann vom\n> Manager nach außen; ein Gerät steht nie vor seiner Gegenstelle. Immer nur **ein** Onboarding gleichzeitig und\n> währenddessen nicht releasen (7.1). Erledigtes abhaken, Erfahrungen ins Logbuch der `STAND.md`.
+WIZ101	-	> Erzeugt vom cfm-Wizard am {date} aus `wizard.json`. Reihenfolge nach Admin-Guide 6.4: Router zuerst, dann vom\n> Manager nach außen; ein Gerät steht nie vor seiner Gegenstelle. Immer nur **ein** Onboarding gleichzeitig (7.1). Erledigtes abhaken, Erfahrungen ins Logbuch der `STAND.md`.
 WIZ102	-	## {n}. Vorbereitung
 WIZ103	-	- [ ] Site prüfen: `tools/rsc-check.py {site}` (ohne Python: `$cfmCheck` nach dem Upload).
 WIZ104	-	- [ ] Weg zum Manager ({path}): Das MGMT-VLAN {mv} kommt getaggt am Port `{uplink}` des Managers an.
@@ -2078,6 +2159,10 @@ WIZ140	-	Router: stellt danach Gateway {gw}, DNS und NTP im MGMT-VLAN; vorher di
 WIZ141	-	CAPsMAN: nach dem ersten Apply gleich `$cfmSecretPush host={name}`, damit die SSIDs ihre Passphrasen bekommen (6.6).
 WIZ142	-	Backup-Manager: danach `managers` in `global.rsc` prüfen und releasen (6.4).
 WIZ145	-	- [ ] Außerhalb von cfm (nur Gegenstelle, wird nicht angefasst): {list}.
+WIZ146	-	Schneller mit der Warteschlange am Manager (Admin-Guide 7.1): erst jedes neue Gerät registrieren (Schritt 1 unten),\ndann die Befehle hier. Der Manager schaltet einen Port nach dem anderen frei und macht erst weiter, wenn das vorige Gerät\n„ok“ meldet. Bestandsgeräte und Geräte hinter Switches ohne cfm bleiben von Hand (wie unten). Scheitert ein Gerät oder\nfehlt seine Gegenstelle noch, hält die Warteschlange an: `$cfmOnboardQueue` zeigt den Stand, `start` macht weiter.
+WIZ147	-	Oder mit Liste: `onboarding-queue.csv` (liegt neben dieser Datei) um Seriennummern und Aufkleber-Passwörter ergänzen,\nauf den Manager laden (WebFig > Files) und `$cfmOnboardQueue add file=onboarding-queue.csv` – registriert und trägt alle in\neinem Schritt ein, die Datei mit Passwörtern löscht der Manager danach. Dann `$cfmOnboardQueue start`.
+WIZ148	-	- [ ] Management-Port: dein PC an `{dev}` Port `{port}` – dort liegt das MGMT-VLAN {mv} ohne Tagging. Am PC eine\n  feste Adresse {ip}/24 mit Gateway {gw} eintragen (im MGMT-VLAN gibt es kein DHCP). Der Port gilt ab dem ersten\n  Apply von {dev}; bis dahin erreichst du das Gerät wie bisher (Werks-Config 192.168.88.1).
+WIZ149	-	- [ ] WireGuard-Fernzugang (Admin-Guide 8.8): am PC `tools/wg-client-setup.sh genkey`, den Public Key als Peer in\n  `wireguard.rsc` eintragen (z.B. `"laptop"={{"pubkey"="…";"addr"=2}}`), `$cfmRelease`. Am Internet-Router UDP 13231 an\n  die WAN-Adresse von {r} weiterleiten, dann `tools/wg-client-setup.sh connect …` (Befehl im Admin-Guide).
 WIZ150	-	## {n}. Danach
 WIZ151	-	- [ ] `$cfmStatus`: alle Geräte „ok“; `$cfmLinks` vergleicht die Verkabelung mit `links` aus den Hostfiles.
 WIZ152	-	- [ ] Weitere Funktionen nach Bedarf, jeweils mit Kapitel im Admin-Guide:
@@ -2223,3 +2308,58 @@ WIZ315	-	Site als ZIP herunterladen
 WIZ316	-	wizard.json speichern
 WIZ317	-	<p><b>So geht's weiter:</b> Das ZIP im Wurzelverzeichnis des cfm-Repos (bzw. des entpackten Release) auspacken, so dass <code>{site}/</code> neben <code>tools/</code> liegt. Dann <code>{site}/ONBOARDING.md</code> Schritt für Schritt abarbeiten. Mit Python lässt sich die Site jederzeit neu erzeugen: <code>tools/new-site.py --from {site}/wizard.json --force</code>.</p>
 WIZ318	-	Vorschau:
+WIZ320	-	Einfach
+WIZ321	-	Alle Optionen
+WIZ322	-	Einfach blendet Einstellungen aus, die für den Anfang mit der Vorgabe passen. Gesetzte Werte bleiben sichtbar.
+WIZ323	-	Schnellstart – in einer Minute zum fertigen Vorschlag
+WIZ324	-	Für einen neuen Standort mit typischem Aufbau: Du beantwortest ein paar Fragen, der Wizard schlägt Geräte, Adressen, Verkabelung und Netze vor. Danach prüfst du das Ergebnis und passt an, was nicht stimmt.
+WIZ325	-	Aufbau
+WIZ326	-	Ein MikroTik-Router macht alles (Router und Manager), APs direkt daran
+WIZ327	-	Switch als Manager, Router und APs daran
+WIZ328	-	Access Points
+WIZ329	-	Name deines WLANs
+WIZ330	-	Gäste-WLAN (nur Internet, Gäste sehen sich nicht)
+WIZ331	-	IoT-Netz für Smart-Home-Geräte (eigenes WLAN, 2,4 GHz)
+WIZ333	-	Vorschlag erstellen
+WIZ334	-	Die bisherigen Eingaben durch den Vorschlag ersetzen?
+WIZ335	-	Vorschlag mit {n} Geräten erstellt. Namen, Ports und Seriennummern passt du unter „Geräte“ an, alles bleibt änderbar.
+WIZ336	-	Gast
+WIZ337	-	Hängen an freien Ports des Managers ab ether3 (mit Management-Port ab ether4); reichen die Ports nicht, kommt ein Switch dazu.
+WIZ338	-	aus {n} (VLAN {v}, {net})
+WIZ339	-	Der Router holt sich das Internet per DHCP an ether1, z.B. hinter einer Fritz!Box. Netze: MGMT-VLAN 10, LAN 20, IoT 30, Gäste 40.
+WIZ340	-	Das MGMT-VLAN ist ein eigenes Netz nur für die Verwaltung: Manager und Geräte sprechen darüber miteinander, Clients sehen es nicht. Für deine Clients legst du hier die Netze (VLANs) an; die Zone bestimmt, was ein Netz darf.
+WIZ341	-	Router
+WIZ342	-	Switch
+WIZ343	-	Access Point (WLAN)
+WIZ344	-	Router + Manager
+WIZ345	-	Switch + Manager
+WIZ346	-	nur Manager (z.B. CHR)
+WIZ347	-	Ein Gerät ist der Manager: Er hält die Konfiguration und richtet die anderen ein. „hängt an“ und „Port dort“ beschreiben das Kabel – an welchem Gerät und Port dieses Gerät steckt. Adressen und freie Ports schlägt der Wizard vor.
+WIZ348	-	Noch offen in diesem Schritt:
+WIZ349	-	Das legt der Wizard an
+WIZ350	-	{name}: {roles}, Adresse {ip}
+WIZ351	-	, Kabel von {up} an {peer} Port {port}
+WIZ352	-	WLAN „{s}“ im VLAN {v}
+WIZ353	-	Verwalten kannst du die Geräte aus dem MGMT-VLAN {mv} und aus {list}.
+WIZ354	-	Achtung: Du hast keinen Weg für deinen PC gewählt (Management-Port, LAN oder WireGuard). Nach dem ersten Apply lassen die Geräte SSH und Winbox nur noch aus dem MGMT-VLAN {mv} zu. Kann dein PC kein VLAN-Tagging, wähle unter „Netz“ einen Weg, sonst sperrst du dich aus.
+WIZ355	-	AP hinzufügen
+WIZ356	-	MGMT-VLAN 10 mit dem Netz 192.168.10.0/24, Gateway 192.168.10.1, Domain internal – die Vorgaben passen fast immer. Ändern kannst du sie unter „Alle Optionen“ oben rechts.
+WIZ357	-	Bitte wähle zuerst, wie du die Geräte verwaltest – davon hängt ab, ob du dich nach dem ersten Apply aussperrst.
+WIZ358	-	Wie verwaltest du die Geräte?
+WIZ359	-	– bitte wählen –
+WIZ360	-	Über einen eigenen Management-Port am Manager (empfohlen, wenn du VLANs nicht kennst)
+WIZ361	-	Von meinem PC im LAN (nur seine Adresse)
+WIZ362	-	Von allen Geräten im LAN (bequem, weniger streng)
+WIZ363	-	Nur aus dem MGMT-VLAN (mein PC kann VLAN-Tagging)
+WIZ364	-	Ein Port am Manager führt das MGMT-VLAN ohne Tagging: PC einstecken, am PC die feste Adresse {ip}/24 eintragen (dort gibt es kein DHCP). Der Onboarding-Plan nennt Port und Adresse.
+WIZ365	-	Die Adresse deines PCs im LAN, z.B. 192.168.20.50. Sie darf sich nicht ändern: am PC fest einstellen (außerhalb des DHCP-Bereichs 100–200) oder später als feste Lease.
+WIZ366	-	Jedes Gerät im LAN darf sich bei SSH und Winbox anmelden (das Passwort bleibt nötig). Strenger ist „nur mein PC“.
+WIZ367	-	Dein PC braucht eine VLAN-Schnittstelle für das MGMT-VLAN (z.B. unter Linux mit nmcli). Ohne sie sperrst du dich nach dem ersten Apply aus.
+WIZ368	-	Adresse deines PCs
+WIZ369	-	Zusätzlich WireGuard-Fernzugang (auch von unterwegs; braucht WireGuard am PC und eine Portweiterleitung am Internet-Router)
+WIZ370	-	Wie erreichst du die Geräte?
+WIZ371	-	Management-Port {port} an {dev} (MGMT-VLAN ohne Tagging, für deinen PC)
+WIZ372	-	Management-Port: {dev} Port {port} – PC mit fester Adresse {ip}/24.
+WIZ373	-	WireGuard-Fernzugang über {r} – einrichten nach dem Onboarding, die Schritte stehen im Onboarding-Plan.
+WIZ374	-	Nach dem ersten Apply lassen die Geräte SSH und Winbox nur noch über die Wege zu, die du hier wählst. Ohne VLAN-Kenntnisse am einfachsten: der Management-Port.
+WIZ375	-	Schlüssel: kurzer Name für die Passphrase der SSID, Kleinbuchstaben und Ziffern, z.B. gast. Am Manager setzt du sie mit $cfmSecret key=psk.<schlüssel>.

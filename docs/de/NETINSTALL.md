@@ -2,8 +2,10 @@
 
 *English: [../en/NETINSTALL.md](../en/NETINSTALL.md)*
 
-Stand 2026-11-11, entschieden vom Nutzer in der Fragerunde zur Nacht auf den 11.11. Noch nicht umgesetzt; Prototypen
-liegen in [`tools/branding/`](../../tools/branding/README.md). Hintergrund: [TODO.md](TODO.md) „Onboarding: weitere Wege“,
+Stand 2026-11-11, entschieden vom Nutzer in der Fragerunde zur Nacht auf den 11.11. *2026-12-09 (Plan 1.0):* Das Paket
+stellt `tools/branding/build.py` baufertig zusammen (Stub mit Schlüssel, Login-Seite mit Knopf „cfm“, Logo, Anleitung
+je Feld; Tests auch im Browser). Offen: O3 auf der Manager-Seite, Bau im Branding Maker und alles auf Hardware. Dateien
+liegen in [`tools/branding/`](../../tools/branding/README_de.md). Hintergrund: [TODO.md](TODO.md) „Onboarding: weitere Wege“,
 [DECISIONS.md](DECISIONS.md) DO1.1 (Push in die Werks-Config), DO1.8, DT3.3.
 
 ## 1. Ziel
@@ -26,10 +28,10 @@ installierbar (prüfen: ein Paket je Architektur ist **nicht** nötig – offene
 |---|---|---|
 | Router name `cfm` | – | Plattformname/Identity bis zum Onboarding (`cfm-new` setzt der Stub) |
 | Default configuration | `cfm-stub.rsc` | der **cfm-Stub**: läuft nach jedem Reset (Abschnitt 2.2) |
-| CAPs mode script | `caps-mode.rsc` | derselbe Stub, wenn der Reset-Taster das Gerät in den CAP-Modus setzt (PoE-Geräte, DO1.6) |
+| CAPs mode script | `caps-mode.rsc` (erzeugt aus `cfm-stub.rsc`) | derselbe Stub, wenn der Reset-Taster das Gerät in den CAP-Modus setzt (PoE-Geräte, DO1.6) |
 | WebFig login page | `webfig/index2.html`, `webfig/cfm.js`, `webfig/cfm.css` | Login plus Knopf „cfm“ (Abschnitt 2.4) |
-| Skin | `skins/cfm-dns.json` | WebFig-Skin für die Gruppe `cfm-dns` (nur Logout und die REST-Anmeldung nötig) |
-| Logo, ASCII-Logo, Manual URL | `logo/` | `mikrotik_logo.png` → cfm-Logo, Konsolen-Banner, Link auf den Admin-Guide |
+| Skin | `skins/cfm-dns.json` (noch nicht erzeugt) | WebFig-Skin für die Gruppe `cfm-dns` (nur Logout und die REST-Anmeldung nötig) |
+| Logo, ASCII-Logo, Manual URL | `logo/cfm-logo.png`, `logo/ascii-logo.txt` | `mikrotik_logo.png` → cfm-Logo, Konsolen-Banner, Link auf den Admin-Guide |
 | Optionen | – | „Hide Default configuration prompt“, „Hide default caps-mode-script“ (7.15+), „Do not run script on install“ **aus** (der Stub soll gleich laufen) – *für Bestandsgeräte vermutlich falsch, siehe O8* |
 
 Nutzungsbedingungen des Branding Makers vor dem ersten Bau lesen (O2).

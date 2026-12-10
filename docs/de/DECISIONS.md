@@ -1135,6 +1135,42 @@ Zyklen und fehlende Gegenstellen meldet der Wizard vor dem Download.
 Internetzugang für das RouterOS-Update beim Onboarding stellen (6.4). Die Warteschlange am Manager ändert
 `mgr-onboard.rsc` und braucht eigene Tests – der Plan hilft schon ohne sie.
 
+#### <a id="do2.4"></a>DO2.4 · Onboarding-Warteschlange am Manager
+
+*2026-12-09 · Nachtschicht (TODO 114); Nutzer am selben Abend: CSV als Quelle, Port neu umschalten statt Warnung*
+
+**Frage:** Wie arbeitet der Manager mehrere registrierte Geräte nacheinander ab – Format, Verhalten bei Fehlern,
+Zusammenspiel mit Releases (offen aus DO2.3)?
+
+**Optionen (gewählt fett):** Format: **Befehle am Manager (`$cfmOnboardQueue add …`), dazu optional eine hochgeladene
+CSV (`add file=`, Nutzer: „sonst bei mehr als 3 Geräten sehr umständlich“); der Wizard schreibt beides** · nur
+Befehle · nur Datei; Fehler/Timeout: **anhalten** ·
+überspringen · wählbar; Releases: **der Tick schaltet den Port in jedem Zustand neu um, in dem das Werksgerät erreichbar sein
+muss; keine Warnung** (Nutzer 2026-12-09) · warnen · `$cfmRelease` sperren
+
+**Umsetzung:** `meta/onbqueue.dat` hält Zustand (`run`/`stop`/`halt`), Fehlertext und die Liste; ein Eintrag ist Text
+`<name> <sw> <port> <manual>` (mit Leerzeichen, damit `:deserialize` nichts umdeutet). `add` nimmt nur registrierte,
+noch nicht aufgenommene Geräte (Name wie im Inventar, ohne Leerzeichen). Das Ende einer Sitzung im Onboarding-Tick
+(Erfolg, Fehler, Timeout) und `$cfmOnboardAbort` rufen `$cfmOnbQDone`: War es der Kopf der Liste, fliegt er bei Erfolg
+heraus und die nächste Sitzung startet sofort über `$cfmOnboard` (dieselben Prüfungen wie von Hand), sonst hält die
+Warteschlange an (Log `cfm-ONB118`, `notify`). Scheitert der Start (Gegenstelle nicht erreichbar, Port ohne MGMT
+getaggt), hält sie ebenso an. Eine von Hand gestartete Sitzung hält nichts an; danach geht es mit dem Kopf weiter.
+Der Onboarding-Tick bleibt unverändert, solange keine Sitzung läuft (Scheduler prüft nur `onboard.dat`).
+Der Tick schaltet den Port in `wait`, `probe`, `eval`, `pending`, `devmode` und `push` vor dem Upload jede Minute neu
+um (eine SSH-Verbindung zum Switch je Minute); ein Release während der Sitzung kostet so höchstens eine Minute.
+Danach (Bootstrap, Enroll) spricht das Gerät MGMT getaggt, der zurückgesetzte Trunk-Port trägt es. Der Wizard schreibt die Befehle ab zwei neuen Geräten, deren
+Gegenstelle vorher im Plan aufgenommen wird; Bestandsgeräte und Geräte hinter Switches ohne cfm bleiben von Hand.
+CSV: Kopfzeile mit Spaltennamen (`name`, `sw`, `port`/`manual`, optional `serial`, `ip`, `role`, `ring`, `pw`), Trenner
+`;` (Excel deutsch) oder `,`; erst alle Zeilen prüfen, dann registrieren (mit `serial`) und eintragen – ein Fehler
+lässt alles unverändert. Eine Datei mit Passwörtern löscht der Manager danach (sie stünden sonst im Klartext in
+`/file`); `tools/upload-seed.sh` lädt CSV-Listen nie hoch, sie landen also nicht in `work/` und damit in keinem
+Release. Der Wizard legt `onboarding-queue.csv` mit den Geräten der Warteschlange ins ZIP.
+
+**Begründung:** Befehle passen zu den übrigen Schritten in `ONBOARDING.md`, brauchen keinen Upload und lassen sich
+von Hand ergänzen. Anhalten statt überspringen, weil Folgegeräte im Baum oft am gescheiterten Gerät hängen und dann
+ohnehin scheitern würden. Ein Release sperren hätte automatische Releases (Git-Sync) aufgehalten; bisher brach ein
+Release in `probe`/`eval` die Sitzung nach dem Timeout ab, mit dem Neu-Umschalten nicht mehr, die Warnung entfällt.
+
 ### <a id="do3"></a>DO3 · Manager aufsetzen
 
 #### <a id="do3.1"></a>DO3.1 · Manager-Bootstrap auf leerer Config
@@ -4027,8 +4063,21 @@ entsteht auf `main`. Die Labor-Skripte nennen ihre Prüfungen in 0.9.1 noch deut
 danach, TODO 119); `tools/i18n.py` und die Build-Skripte antworten in `CFM_LANG` bzw. der Locale, `--lang` bleibt
 dort die Zielsprache (DG1.7.3).
 
+### Onboarding-Warteschlange (2026-12-09)
+
+Nachtschicht für 1.0 (Plan des Nutzers, Schritt 4): `$cfmOnboardQueue` am Manager, Befehle im Onboarding-Plan des
+Wizards, Halt bei Fehlern (DO2.4, TODO 114). Nutzer abends: zusätzlich CSV als Quelle (`add file=`), und der Tick
+schaltet den Port neu um, statt bei Releases zu warnen; Labor `e2e-onboard.sh fresh queue` 52/52 (7.24.5, 10.12.), Hardware offen.
+
 ### DNS zwischen Standorten über den Internet-Router (2026-12-10)
 
 Nutzer: Namen des anderen Standorts lösten über das LAN-LAN-VPN der Fritz!Boxen nicht auf; Ursache im Framework
 beheben und gleich umsetzen. `sites` → `"via"="wan"`: DNS-Weiterleitung und DNS-Freigabe am WAN, solange der Standort
 keinen `pubkey` hat (DR4.3.2, TODO 122).
+
+### Onboarding-Adresse eines Managers mit MGMT-IP .1 (2026-12-10)
+
+Labor des Nutzers mit dem Wizard-Schnellstart „Router + Manager“: Der Manager nimmt im Onboarding-VLAN den Host-Anteil
+seiner MGMT-IP; bei .1 (Router-Manager als Gateway) ist das die Werks-IP 192.168.88.1, die `$cfmOnboard` bei neuen
+Geräten anpingt – das Onboarding fand nur sich selbst. Jetzt: Host-Anteil .1 → keine eigene Adresse, wenn die Rolle
+router im VLAN schon eine hat (Gateway .250 bzw. .250+routerId), sonst .249. Die alte Adresse räumt der nächste Apply ab.

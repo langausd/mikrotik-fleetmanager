@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 122). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 123). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,9 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-09 (Nutzer, Plan 1.0): 123 – Kompaktheit auf kleinen Geräten (hEX, CRS328):** `tools/footprint.py`
+  rechnet die cfm-Dateien je Gerät nach (Grenze von `/file get`, Budget), der Agent misst je Apply Dauer, RAM und
+  Größe, `$cfmPerf` zeigt sie. Offen: Labor (`e2e.sh`) und Messung auf hEX und CRS328, danach Budget festlegen.
 * **Neu 2026-12-10 (Nutzer, Befund zwischen den Standorten): 122 – DNS zum anderen Standort über das VPN des
   Internet-Routers**, *umgesetzt am selben Tag (DR4.3.2, `sites` → `"via"="wan"`, Labor `e2e-vrrp.sh` 221/221), Overlays
   beider Standorte vorbereitet (ohne Release), Hardware offen, siehe [DONE.md](DONE.md#erledigte-punkte)*.
@@ -49,7 +52,8 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   Umlaute im Log, Ablage auf `flash/` als Disk, SNMP SHA256 vor 7.25, Uhr in der Probe. Hardware offen.
 * **Neu 2026-12-06 (Nutzer): 113 – Konfigurations-Wizard für neue Standorte**, *umgesetzt am selben Abend (Branch
   `dev-0.9.1`, Labor `e2e-wizard.sh` 24/24, siehe [DONE.md](DONE.md#erledigte-punkte))*; offen bleibt **114 –
-  Onboarding-Warteschlange am Manager** (später). Nächster Schritt für 113: ein echter Standort mit dem Wizard.
+  Onboarding-Warteschlange am Manager** (*umgesetzt 2026-12-09, DO2.4, Labor 52/52*). Nächster Schritt für
+  113: ein echter Standort mit dem Wizard.
 * **Neu 2026-12-06 (Nutzer): 112 – NetBox-Import legt Kabel zu Geräten außerhalb von cfm an**, wenn der
   LLDP/MNDP-Nachbar eindeutig zu einem Gerät und Interface in NetBox passt; Abgleich erkennt den Alternativ-Modus
   eines umschaltbaren Ports. *Einfache Teile im Abgleich umgesetzt 2026-12-08 (0.9.1), Import für 0.9.2.*
@@ -541,6 +545,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     Standorts mit VETH im Onboarding-VLAN, Paketquelle aus dem Spiegel-Cache; Test mit einem Ersatzgerät (hAP ax²).
     Vor dem Rollout auf Bestandsgeräte klären, ob die Installation des Pakets die Default-Config ausführt
     („Do not run script on install“, NETINSTALL.md O8).
+    *2026-12-09 (Plan 1.0, Nachtschicht):* `tools/branding/build.py` stellt das Paket baufertig zusammen (Stub mit
+    Schlüssel und Texten, CAPs-Mode-Skript daraus erzeugt, Login-Seite aus MikroTiks `index2.html` mit Knopf „cfm“,
+    Logo, ASCII-Logo, Anleitung je Feld), Tests auch im Browser. Offen: O3 (Manager-Seite), Bau im Branding Maker, Hardware.
 80. **DynDNS per Anbieter-API** (`wireguard.rsc` `self.ddns.type="api"`, DR4.4): Schalter und Prüfung sind da, der
     Anbieter (Cloudflare, deSEC, Hetzner …) ist noch offen – bis dahin `dyndns2` (die meisten Anbieter, auch deSEC)
     oder `cloud`. Dazu aus 15 offen: Hardware-Test der Standortkopplung an beiden Standorten (Admin-Guide 8.17),
@@ -678,6 +685,12 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     vorige Gerät „ok“ meldet – Reihenfolge und Ports aus dem Onboarding-Plan des Wizards (DO2.3). Zu klären: Format der
     Warteschlange (Datei aus dem Plan oder Befehle), Verhalten bei Fehler/Timeout (anhalten oder überspringen),
     Zusammenspiel mit Releases während der Sitzung (DO1.6).
+    *Umgesetzt 2026-12-09 (Nachtschicht für 1.0, DO2.4, Admin-Guide 7.1):* `$cfmOnboardQueue add|start|stop|skip|clear`
+    in `lib/mgr-onboard.rsc` (Befehle oder CSV per `add file=`, Nutzer 9.12.; der Wizard schreibt ab zwei Geräten
+    beides: Befehle in `ONBOARDING.md`, Liste als `onboarding-queue.csv`), Halt bei Fehler,
+    Timeout und Abbruch, der Tick schaltet den Port neu um, solange das Werksgerät erreichbar sein muss (Releases
+    während der Sitzung, Nutzer 9.12.). Labor `e2e-onboard.sh
+    fresh queue` 52/52 (Nutzer, RouterOS 7.24.5, 2026-12-10, mit CSV und Neu-Umschalten); offen: Hardware.
 118. **Befunde der Prüfliste 0.9.0, abends** (Hardware 2026-12-07, erster Standort, 7.25.2; Ursachen in der Nachtschicht
     geklärt, nichts geändert):
     * **Home Assistant: Geräte doppelt, je mit Namen `cfm:dns:<host>` und Klarnamen.** Ursache: Die HACS-Integration
@@ -716,7 +729,5 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     getaggtes MGMT am Uplink, VLANs der Vorlage zuordnen, MGMT am Namen, erkannte Profile an Kabel-Ports bleiben,
     `portDefault`-Vorschlag, Portnamen zur Auswahl, Uplinks aus LLDP/MNDP, Sammeldatei. **Offen:** am zweiten Durchlauf
     auf Hardware prüfen (Sammeldatei aus der SSH-Schleife, Bootstrap mit `apply="no"` auf einem laufenden Manager).
-    6. und 7. in PR 5 (Einsteigerpfad):
-    6. *Vorbelegung:* Rolle `switch` zusätzlich am Router-Manager, Ring 0 am Manager (sinnvoll: Manager zuletzt).
-    7. *SSID-Schlüssel* (Vault `psk.<key>`) abfragen statt `ssid3`/`ssid4`.
+    6. (Vorbelegung Rolle/Ring) und 7. (SSID-Schlüssel abfragen) erledigt mit PR 5 (Einsteigerpfad).
     Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.

@@ -2,8 +2,10 @@
 
 *Deutsch: [../de/NETINSTALL.md](../de/NETINSTALL.md)*
 
-State 2026-11-11, decided by the user in the round of questions for the night to 11.11. Not yet implemented;
-prototypes are in [`tools/branding/`](../../tools/branding/README.md). Background: [TODO.md](../de/TODO.md)
+State 2026-11-11, decided by the user in the round of questions for the night to 11.11. *2026-12-09 (plan 1.0):*
+`tools/branding/build.py` puts the package together, ready to build (stub with key, login page with "cfm" button, logo,
+instructions per field; tests also in the browser). Open: O3 on the manager side, building in the Branding Maker and
+everything on hardware. Files are in [`tools/branding/`](../../tools/branding/README.md). Background: [TODO.md](../de/TODO.md)
 "Onboarding: further ways", [DECISIONS.md](../de/DECISIONS.md) DO1.1 (push into the factory config), DO1.8, DT3.3;
 both German.
 
@@ -28,10 +30,10 @@ Content:
 |---|---|---|
 | Router name `cfm` | – | platform name/identity until onboarding (the stub sets `cfm-new`) |
 | Default configuration | `cfm-stub.rsc` | the **cfm stub**: runs after every reset (section 2.2) |
-| CAPs mode script | `caps-mode.rsc` | the same stub if the reset button puts the device into CAP mode (PoE devices, DO1.6) |
+| CAPs mode script | `caps-mode.rsc` (generated from `cfm-stub.rsc`) | the same stub if the reset button puts the device into CAP mode (PoE devices, DO1.6) |
 | WebFig login page | `webfig/index2.html`, `webfig/cfm.js`, `webfig/cfm.css` | login plus button "cfm" (section 2.4) |
-| Skin | `skins/cfm-dns.json` | WebFig skin for the group `cfm-dns` (only logout and the REST login needed) |
-| Logo, ASCII logo, manual URL | `logo/` | `mikrotik_logo.png` → cfm logo, console banner, link to the admin guide |
+| Skin | `skins/cfm-dns.json` (not created yet) | WebFig skin for the group `cfm-dns` (only logout and the REST login needed) |
+| Logo, ASCII logo, manual URL | `logo/cfm-logo.png`, `logo/ascii-logo.txt` | `mikrotik_logo.png` → cfm logo, console banner, link to the admin guide |
 | Options | – | "Hide Default configuration prompt", "Hide default caps-mode-script" (7.15+), "Do not run script on install" **off** (the stub should run right away) – *probably wrong for existing devices, see O8* |
 
 Read the terms of use of the Branding Maker before the first build (O2).

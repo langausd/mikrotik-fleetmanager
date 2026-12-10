@@ -94,6 +94,38 @@ AUT015	L	tick notify
 AUT016	L	tick end
 AUT017	L	tick: {e}
 AUT018	L	onb-tick: {e}
+BRB000	-	Tool branding/build.py
+BRB001	-	{f}: not readable ({e})
+BRB002	-	{f}: expected exactly one line with a public key (ssh-ed25519 or ssh-rsa, comment without spaces or special characters)
+BRB003	-	index2.html: required elements of the login page are missing: {x} (use MikroTik's default index2.html from the Branding Maker)
+BRB004	-	index2.html: {x} is missing
+BRB005	-	index2.html: cfm.js must come after assets/script.js
+BRB006	-	placeholders not replaced in: {x}
+BRB007	-	rsc-check reports errors in the stub:\n{x}
+BRB008	-	branding/build.py --key <onboard.pub> [--index2 <index2.html>] [--lang de|en] [--out <dir>] – put the branding package together, ready to build
+BRB009	-	Error:
+BRB010	-	cfm branding package: files for the Branding Maker
+BRB011	-	Open the "Branding maker" in your mikrotik.com account, fill in the fields like this, press MAKE and download the .dpk. Install it like a package: file onto the device, reboot. Check it on a spare device first (docs/en/NETINSTALL.md, open questions O1, O7, O8).
+BRB012	-	Field in the Branding Maker
+BRB013	-	File or value
+BRB014	-	MikroTik's default index2.html with the snippet from `webfig/index2.fragment.html` (or run this script again with `--index2`)
+BRB015	-	plus `webfig/cfm.js` and `webfig/cfm.css` as additional files (same path, no folders)
+BRB016	-	Options
+BRB017	-	on
+BRB018	-	on (for now, see O8: otherwise a device in cfm operation would fall back to the stub on installation)
+BRB019	-	Afterwards
+BRB020	-	After a reset the device shows up as `cfm-new` in onboarding VLAN 88 (DHCP and 192.168.88.1). Adopt it on the manager with `$cfmRegister` (without `pw=` once the manager uses the onboarding key, TODO 79) and `$cfmOnboard`. On the WebFig login page the "cfm" button starts the editor, monitor or cfm-DNS.
+BRB021	-	Branding package put together: {out}
+BRD000	-	Branding package (stub, login page)
+BRD001	-	cfm: login to the REST API failed.
+BRD002	-	cfm: {message}
+BRD003	-	No cfm tools on this device: upload the framework and release (DT3.2).
+BRD004	-	cfm: login failed ({x}).
+BRD005	-	Start cfm-Editor, cfm-Monitor or cfm-DNS on this device
+BRD010	L	Stub: onboarding key not imported: {e}
+BRD011	-	cfm: device in onboarding state (branding stub). Adopt it on the manager with $cfmRegister and $cfmOnboard.
+BRD012	L	Stub: onboarding state set up (DHCP in VLAN 88, 192.168.88.1, key for admin)
+BRD013	L	Stub (CAP mode): onboarding state set up (DHCP in VLAN 88, 192.168.88.1, key for admin, CAP on)
 BST000	-	Bootstrap
 BST002	L	inventory.rsc not readable: {e}
 BST003	L	myname "{myname}" is not in the inventory ({invf}). Known:{known}
@@ -1043,6 +1075,34 @@ ONB098	-	ERROR: {fail}
 ONB099	-	successful: {nm}
 ONB100	L	onboarding {nm}: update check failed ({up}) - continuing with RouterOS {ver}
 ONB101	L	{sw}/{port} does not carry MGMT VLAN {mv} tagged (access profile?) - the device would be unreachable after the bootstrap, and BPDU guard blocks its factory bridge. Pick a target port with a trunk profile (e.g. trunk, trunk-ap)
+ONB102	-	{name}: not registered – first $cfmRegister name=<n> serial=<s> ip=<ip> …
+ONB103	-	{name} is already adopted – nothing to do
+ONB104	-	{name} is already in the queue
+ONB105	-	queue: {n}. {name} at {w}
+ONB106	-	onboarding queue empty – add devices with $cfmOnboardQueue add name=<n> sw=<switch> port=<port>, then $cfmOnboardQueue start
+ONB107	-	session {ses} is still running – the queue continues after it ends
+ONB108	-	queue stopped – a running session finishes; continue with $cfmOnboardQueue start
+ONB109	-	{name} is in progress right now – first $cfmOnboardAbort
+ONB110	-	{name} removed from the queue
+ONB111	-	onboarding queue cleared
+ONB112	L	usage: $cfmOnboardQueue [add name=<n> sw=<switch> port=<port> | add name=<n> manual=yes [sw=.. port=..] | add file=<csv> | start | stop | skip | clear]
+ONB113	-	onboarding queue: {st}
+ONB114	-	running
+ONB115	-	stopped
+ONB116	-	stopped after an error: {err}
+ONB117	L	onboarding queue done
+ONB118	L	onboarding queue stopped at {name}: {err} – $cfmOnboardQueue shows the state, start tries again, skip leaves the device out
+ONB119	L	onboarding queue: {name} starts ({w})
+ONB120	-	  <- in progress
+ONB121	L	name, switch and port without spaces
+ONB122	-	queue: {n} device(s) open – $cfmOnboardQueue
+ONB123	L	file {f} not found (upload it, e.g. via WebFig > Files)
+ONB124	L	{f}: no entries (header line and at least one line)
+ONB125	L	{f}, line {i} (blank and # lines not counted): {e} - nothing added
+ONB126	L	CSV header needs the columns name plus sw and port (or manual); optionally serial, ip, role, ring, pw
+ONB127	-	name missing
+ONB128	-	{f} contained passwords and has been deleted
+ONB129	-	{n} device(s) from {f} in the queue – continue with $cfmOnboardQueue start
 ROS000	-	RouterOS updates
 ROS001	-	no NPK signature
 ROS002	L	Download {fn} attempt {n} failed ({fe}) - next attempt in {w} s
@@ -1230,6 +1290,12 @@ SHW068	-	role={role}: roles comma-separated, e.g. switch,router
 SHW069	-	new
 SHW070	-	yes
 SHW071	-	{t} - without pubkey through the internet router (via=wan): DNS forwarding, no tunnel (DR4.3.2)
+SHW072	-	Model
+SHW073	-	Download
+SHW074	-	Import
+SHW075	-	RAM free
+SHW076	-	cfm files
+SHW077	-	no measurement yet (only after the next apply with this agent)
 SNF000	-	Packet capture
 SNF001	-	Captures (cfm/sniff/, evaluate with tools/pcap-ziele.py):
 SNF002	-	  {name} {size} bytes
@@ -1349,6 +1415,18 @@ TFM012	-	no rule - always upload
 TFM013	-	yes
 TFM014	-	no
 TFM015	-	feature-module.py <site-dir> <lib-dir> [--all] – feature modules not needed (--all: all with need and reason)
+TFP000	-	Tool footprint.py
+TFP001	-	footprint.py [<site-dir>] [--lang de|en] [--budget BYTES] [--warn BYTES] [--files] – cfm files per device and their size
+TFP002	-	Device
+TFP003	-	Roles
+TFP004	-	Files
+TFP005	-	Total
+TFP006	-	largest file
+TFP007	-	{host}: {n} bytes, over the budget of {max} bytes
+TFP008	-	{f}: {n} bytes, more than the {max} bytes /file get reads
+TFP009	-	{f}: {n} bytes, only {rest} bytes left to the limit
+TFP010	-	Warning:
+TFP011	-	Error:
 TGS000	-	tool cfm-git-sync
 TGS001	-	{v} missing (configuration {c})
 TGS002	-	no manager reachable: {e}
@@ -2007,6 +2085,9 @@ WIZ012	-	VLAN {v}: zone {z} unknown ({zs})
 WIZ013	-	VLAN {v}: DHCP range {d} – expected a-b with 1 <= a < b <= 254
 WIZ014	-	VLAN {v}: above 255 needs its own network (net)
 WIZ015	-	VLAN {v}: network {n} – expected a.b.c.d/nn
+WIZ016	-	Your admin user is missing – a name of your own like netadmin (admin and cfm are taken)
+WIZ017	-	SSID {k}: name missing – this is the Wi-Fi name your clients see
+WIZ018	-	WireGuard remote access needs a cfm router (role router) – untick it or plan a router
 WIZ020	-	Device {n}: name missing, invalid (letters, digits, - and _) or duplicate
 WIZ021	-	Device {n}: state {s} unknown
 WIZ022	-	Device {n}: role {r} – allowed: {rs}, several separated by commas
@@ -2040,7 +2121,7 @@ WIZ050	-	# Header filled in by the cfm wizard for {s} on {d}
 WIZ051	-	empty – without an entry you reach the devices only from the MGMT VLAN
 WIZ052	-	Created with the cfm wizard (`wizard.json`, onboarding plan in `ONBOARDING.md`)
 WIZ100	-	# Onboarding plan – site {site}
-WIZ101	-	> Generated by the cfm wizard on {date} from `wizard.json`. Order as in admin guide 6.4: routers first, then from the\n> manager outwards; a device never comes before its peer. Only **one** onboarding at a time, and no release\n> meanwhile (7.1). Tick off what is done, note experiences in the log of `STAND.md`.
+WIZ101	-	> Generated by the cfm wizard on {date} from `wizard.json`. Order as in admin guide 6.4: routers first, then from the\n> manager outwards; a device never comes before its peer. Only **one** onboarding at a time (7.1). Tick off what is done, note experiences in the log of `STAND.md`.
 WIZ102	-	## {n}. Preparation
 WIZ103	-	- [ ] Check the site: `tools/rsc-check.py {site}` (without Python: `$cfmCheck` after the upload).
 WIZ104	-	- [ ] Path to the manager ({path}): the MGMT VLAN {mv} arrives tagged at port `{uplink}` of the manager.
@@ -2078,6 +2159,10 @@ WIZ140	-	Router: afterwards provides gateway {gw}, DNS and NTP in the MGMT VLAN;
 WIZ141	-	CAPsMAN: right after the first apply `$cfmSecretPush host={name}`, so the SSIDs get their passphrases (6.6).
 WIZ142	-	Backup manager: afterwards check `managers` in `global.rsc` and release (6.4).
 WIZ145	-	- [ ] Outside of cfm (peer only, left untouched): {list}.
+WIZ146	-	Faster with the queue on the manager (Admin Guide 7.1): first register every new device (step 1 below), then run\nthe commands here. The manager enables one port after the other and only continues once the previous device reports\n“ok”. Existing devices and devices behind switches without cfm stay manual (as below). If a device fails or its peer is\nnot there yet, the queue stops: `$cfmOnboardQueue` shows the state, `start` continues.
+WIZ147	-	Or with a list: complete `onboarding-queue.csv` (next to this file) with serial numbers and sticker passwords, upload it\nto the manager (WebFig > Files) and `$cfmOnboardQueue add file=onboarding-queue.csv` – registers and adds all in one step,\nthe manager deletes the file with passwords afterwards. Then `$cfmOnboardQueue start`.
+WIZ148	-	- [ ] Management port: your PC on `{dev}` port `{port}` – it carries the MGMT VLAN {mv} untagged. Give the PC a\n  fixed address {ip}/24 with gateway {gw} (there is no DHCP in the MGMT VLAN). The port works from the first apply of\n  {dev}; until then you reach the device as before (factory config 192.168.88.1).
+WIZ149	-	- [ ] WireGuard remote access (admin guide 8.8): on the PC `tools/wg-client-setup.sh genkey`, add the public key as a\n  peer in `wireguard.rsc` (e.g. `"laptop"={{"pubkey"="…";"addr"=2}}`), `$cfmRelease`. On the internet router forward UDP\n  13231 to the WAN address of {r}, then `tools/wg-client-setup.sh connect …` (command in the admin guide).
 WIZ150	-	## {n}. Afterwards
 WIZ151	-	- [ ] `$cfmStatus`: all devices "ok"; `$cfmLinks` compares the cabling with `links` from the host files.
 WIZ152	-	- [ ] More functions as needed, each with its chapter in the admin guide:
@@ -2223,3 +2308,58 @@ WIZ315	-	Download site as ZIP
 WIZ316	-	Save wizard.json
 WIZ317	-	<p><b>Next steps:</b> Unpack the ZIP in the root directory of the cfm repo (or the unpacked release), so that <code>{site}/</code> sits next to <code>tools/</code>. Then work through <code>{site}/ONBOARDING.md</code> step by step. With Python the site can be regenerated at any time: <code>tools/new-site.py --from {site}/wizard.json --force</code>.</p>
 WIZ318	-	Preview:
+WIZ320	-	Simple
+WIZ321	-	All options
+WIZ322	-	Simple hides settings whose defaults fit for a start. Values you have set stay visible.
+WIZ323	-	Quick start – a complete proposal in one minute
+WIZ324	-	For a new site with a typical layout: answer a few questions, the wizard proposes devices, addresses, cabling and networks. Then check the result and adjust whatever does not fit.
+WIZ325	-	Layout
+WIZ326	-	One MikroTik router does everything (router and manager), APs directly on it
+WIZ327	-	Switch as manager, router and APs on it
+WIZ328	-	Access points
+WIZ329	-	Name of your Wi-Fi
+WIZ330	-	Guest Wi-Fi (internet only, guests cannot see each other)
+WIZ331	-	IoT network for smart home devices (own Wi-Fi, 2.4 GHz)
+WIZ333	-	Create proposal
+WIZ334	-	Replace your current entries with the proposal?
+WIZ335	-	Proposal with {n} devices created. Adjust names, ports and serial numbers under “Devices”; everything stays editable.
+WIZ336	-	Guest
+WIZ337	-	Connected to free ports of the manager from ether3 on (with a management port from ether4); if there are not enough ports, add a switch.
+WIZ338	-	from {n} (VLAN {v}, {net})
+WIZ339	-	The router gets internet via DHCP on ether1, e.g. behind your ISP router. Networks: MGMT VLAN 10, LAN 20, IoT 30, guests 40.
+WIZ340	-	The MGMT VLAN is a network for management only: the manager and the devices talk over it, clients do not see it. Here you add the networks (VLANs) for your clients; the zone decides what a network may do.
+WIZ341	-	Router
+WIZ342	-	Switch
+WIZ343	-	Access point (Wi-Fi)
+WIZ344	-	Router + manager
+WIZ345	-	Switch + manager
+WIZ346	-	manager only (e.g. CHR)
+WIZ347	-	One device is the manager: it holds the configuration and sets up the others. “connected to” and “Port there” describe the cable – which device and port this device is plugged into. The wizard proposes addresses and free ports.
+WIZ348	-	Still open in this step:
+WIZ349	-	What the wizard creates
+WIZ350	-	{name}: {roles}, address {ip}
+WIZ351	-	, cable from {up} to {peer} port {port}
+WIZ352	-	Wi-Fi “{s}” in VLAN {v}
+WIZ353	-	You can manage the devices from the MGMT VLAN {mv} and from {list}.
+WIZ354	-	Caution: you have not chosen a way for your PC (management port, LAN or WireGuard). After the first apply the devices allow SSH and Winbox only from the MGMT VLAN {mv}. If your PC cannot do VLAN tagging, choose a way under “Network”, or you lock yourself out.
+WIZ355	-	Add AP
+WIZ356	-	MGMT VLAN 10 with network 192.168.10.0/24, gateway 192.168.10.1, domain internal – the defaults almost always fit. Change them under “All options” at the top right.
+WIZ357	-	Please choose first how you manage the devices – it decides whether you lock yourself out after the first apply.
+WIZ358	-	How do you manage the devices?
+WIZ359	-	– please choose –
+WIZ360	-	Through a dedicated management port on the manager (recommended if you do not know VLANs)
+WIZ361	-	From my PC in the LAN (only its address)
+WIZ362	-	From all devices in the LAN (convenient, less strict)
+WIZ363	-	Only from the MGMT VLAN (my PC can do VLAN tagging)
+WIZ364	-	A port on the manager carries the MGMT VLAN untagged: plug in the PC and give it the fixed address {ip}/24 (there is no DHCP there). The onboarding plan names port and address.
+WIZ365	-	The address of your PC in the LAN, e.g. 192.168.20.50. It must not change: set it fixed on the PC (outside the DHCP range 100–200) or later as a fixed lease.
+WIZ366	-	Every device in the LAN may log in via SSH and Winbox (the password is still needed). Stricter is “only my PC”.
+WIZ367	-	Your PC needs a VLAN interface for the MGMT VLAN (e.g. with nmcli on Linux). Without it you lock yourself out after the first apply.
+WIZ368	-	Address of your PC
+WIZ369	-	Additionally WireGuard remote access (also on the road; needs WireGuard on the PC and a port forward on the internet router)
+WIZ370	-	How do you reach the devices?
+WIZ371	-	Management port {port} on {dev} (MGMT VLAN untagged, for your PC)
+WIZ372	-	Management port: {dev} port {port} – PC with fixed address {ip}/24.
+WIZ373	-	WireGuard remote access via {r} – set it up after onboarding, the steps are in the onboarding plan.
+WIZ374	-	After the first apply the devices allow SSH and Winbox only through the ways you choose here. Easiest without VLAN knowledge: the management port.
+WIZ375	-	Key: short name for the SSID's passphrase, lowercase letters and digits, e.g. guest. On the manager you set it with $cfmSecret key=psk.<key>.

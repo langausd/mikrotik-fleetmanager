@@ -26,6 +26,7 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`new-site.py`](#new-sitepy) | create a new site (overlay) from the example data, or from a `wizard.json` |
 | [`rsc-check.py`](#rsc-checkpy) | find RouterOS pitfalls in `.rsc` files, without a device |
 | [`feature-module.py`](#feature-modulepy) | which feature modules a site needs (used by `upload-seed.sh`) |
+| [`footprint.py`](#footprintpy) | how much cfm ends up on each device, `/file get` limit per file, budget per device |
 | [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` before every commit, warning on open translations |
 | [`release-check.py`](#release-checkpy) | before a push or release: no site data in the public part of the repo |
 | [`i18n.py`](#i18npy) | message texts per language: replace markers in the code with texts, check tables, message catalog |
@@ -50,7 +51,7 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`home-assistant/cfm_fleet.py`](#home-assistantcfm_fleetpy) | state of all devices (script `cfm-fleet` of the manager) for Home Assistant |
 | [`cert-signer/`](cert-signer/README.md) | signer for device certificates (Let's Encrypt via acme-dns, DS3.6): read CSRs from the manager, sign, trigger the manager |
 | [`chr-lab/`](chr-lab/README.md) | test lab with RouterOS CHR in QEMU (own guide); `fake-ddns.py` = dyndns2 dummy for the DynDNS test |
-| [`branding/`](branding/README.md) | prototype for the cfm branding package: stub, CAPs mode script, cfm on the WebFig login page (plan: [docs/en/NETINSTALL.md](../docs/en/NETINSTALL.md), not built yet) |
+| [`branding/`](branding/README.md) | put the cfm branding package together, ready to build (`build.py`): stub after every reset, "cfm" button on the WebFig login page, logo (plan: [docs/en/NETINSTALL.md](../docs/en/NETINSTALL.md), not on hardware yet) |
 
 **Typical workflow:** `wizard/site-wizard.html` (or `new-site.py`) → adapt the data, `rsc-check.py site/` → `upload-seed.sh … --seed-inventory
 --bootstrap` (first setup, admin guide 6.2). Later with a new framework version: `git pull`,
@@ -113,6 +114,21 @@ tools/feature-module.py site cfm/work/lib --all     # per module yes/no and the 
 The data is not executed, only searched for the keys. In case of doubt (value set via `:set`, unknown module) a
 module counts as needed. Tests: `tools/feature-module-test.py`, `tools/upload-seed-test.py` (against a simulated SFTP
 server, both in the GitHub Action).
+
+## `footprint.py`
+
+Works out, for each device in the inventory, which files it gets from the manager (rules as in `$cfmMfWant` in
+`lib/mgr-mf.rsc`, feature modules only if the site uses them) and how large they are once the message texts are
+filled in. This keeps cfm manageable on small devices such as the hEX or CRS328:
+
+```bash
+tools/footprint.py site --files            # per device total, largest file and all files
+tools/footprint.py --budget 200000         # example data, error above 200,000 bytes per device
+```
+
+A file above 60,000 bytes is an error (`/file get` no longer reads it, `$cfmRelease` rejects it); from `--warn`
+(default 52,000) on there is a warning. Without a site, the example data with all feature modules is used.
+Tests: `tools/footprint-test.py` (GitHub Action, which also checks both languages).
 
 ## `pull-site.sh`
 
@@ -343,9 +359,12 @@ as a NetBox export ([`netbox-export.py`](#netbox-exportpy)). The page runs witho
   `cfm/work`, inventory header, `templates/STAND.<lang>.md`, `bootstrap-manager.rsc` per language and the texts
   `WIZnnn`. After changes to one of these sources run `tools/wizard/build.py` and commit the built file as well;
   `build.py --check` verifies this (pre-commit hook, CI).
+* Beginner path (1.0): quick start on the start page (`quickstart()` in `wizard-core.js`, UI only, no Python
+  counterpart) and the "Simple" mode (switch at the top right, remembered in the browser). Anyone who already has a
+  state in the browser starts with "All options". Values you have set stay visible in "Simple" mode as well.
 * `wizard-core.js` and `tools/sitewizard.py` (for `new-site.py --from`) are two versions of the same generator.
   `wizard-test.py` checks that they produce byte-identical files from the same `wizard.json` (in node, otherwise
-  Firefox headless), plus the operation of the page, the ZIP and reading exports (Firefox). In the lab:
+  Firefox or Chromium headless), plus the operation of the page including the quick start, the ZIP and reading exports (Firefox, otherwise Chromium). In the lab:
   `chr-lab/e2e-wizard.sh`.
 
 ## `upgrade-mirror.py`

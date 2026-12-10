@@ -131,6 +131,9 @@ expect 2 '[/user/get [find name=netadmin] disabled] = false' "sw1: User netadmin
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 3; done
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "zweiter Apply ohne Änderungen (idempotent)" || bad "Idempotenz: $(stat sw1 stats)"
+# Messwerte des Applys (Plan 1.0, Kompaktheit): Dauer, RAM, Größe der cfm-Dateien je Gerät
+out=$(mgr '$cfmPerf color=no' | grep "^sw1 ")
+printf '%s' "$out" | grep -qE '[0-9]+\.[0-9] s +[0-9]+\.[0-9] s +[0-9]+/[0-9]+ MB +[1-9][0-9]+ KB$' && ok "\$cfmPerf: Dauer, RAM und cfm-Dateien von sw1" || bad "\$cfmPerf sw1: $out"
 # Platzhalter im Inventar (wie noch nicht aufgenommene Geräte eines Standorts, TODO 28): bleibt bis
 # nach Schritt 13 stehen, damit Release, Trust, Spiegel, Secret-Push und Upgrade ihn überspringen müssen
 mgr '$cfmRegister name=ph1 serial=SERIAL-PH1 ip=192.168.10.98 role=switch ring=0' >/dev/null

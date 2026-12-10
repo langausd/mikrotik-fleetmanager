@@ -1113,8 +1113,8 @@ end of this section).
    progress, `$cfmOnboardAbort` aborts.
 
 Depending on the update this takes 5–15 minutes. Keep in mind:
-* only **one** device at a time, and **do not release** during a session (an apply on the switch would reset the
-  port too early);
+* only **one** device at a time. Releasing during a session is fine: if the switch's apply resets the port, the
+  onboarding tick switches it again within a minute as long as the factory device has to be reachable;
 * **target port with a trunk profile** (`trunk`, `trunk-ap`): after the bootstrap the device talks MGMT tagged. A port
   with an access profile does not carry the MGMT VLAN, so the device would be unreachable afterwards; on top of that
   its BPDU guard already blocks a router's factory bridge (RSTP). `$cfmOnboard` checks the port on the switch and
@@ -1157,6 +1157,44 @@ $cfmOnboard manual=yes name=ap3 sw=core port=ether7     # sw/port only as a note
 3. After the end (success, error, timeout or `$cfmOnboardAbort`) the manager's log says "Port jetzt von Hand
    zurueck auf sein Profil stellen" (now set the port back to its profile by hand) – cfm never touches the port, and
    there is no fail-safe timer either.
+
+**Several devices one after the other: queue** (TODO 114, DO2.4). The manager adopts registered devices in order and
+only switches the next port once the previous device has reported "ok" with its first apply. So a device can hang off
+a port of a switch that is itself adopted earlier in the same queue. Order and ports are in the wizard's onboarding
+plan (`ONBOARDING.md`, 6.11) as soon as it has two such devices.
+```
+$cfmRegister name=sw2 serial=HG2345678 role=switch ring=1 ip=192.168.10.22 pw="…"
+$cfmRegister name=ap3 serial=HG1234567 role=ap ring=1 ip=192.168.10.33 pw="…"
+$cfmOnboardQueue add name=sw2 sw=sw1 port=sfp1
+$cfmOnboardQueue add name=ap3 sw=sw2 port=ether5
+$cfmOnboardQueue start
+```
+Plug in and power on the devices in factory state; they may be plugged in beforehand, their port only carries the
+onboarding VLAN when it is their turn.
+* `$cfmOnboardQueue` shows the list and the state (running, stopped, stopped after an error); `$cfmOnboardStatus`
+  names the number of open devices.
+* **With a list:** `$cfmOnboardQueue add file=<file>` reads a CSV uploaded to the manager beforehand (WebFig > Files
+  or SFTP). Header line with column names in any order: `name`, `sw`, `port` (or `manual` with `yes`), optionally
+  `serial`, `ip`, `role`, `ring`, `pw`; separator `;` or `,`, lines with `#` do not count. If a serial number is
+  given, the manager registers the device as well (`$cfmRegister`). It checks all lines first: if one is wrong, it
+  names it and adds nothing. If the file contains passwords, it deletes it afterwards. The wizard puts the list into
+  the ZIP as `onboarding-queue.csv`; you add serial numbers and passwords:
+```text
+name;sw;port;serial;ip;role;ring;pw
+sw2;sw1;sfp1;HG2345678;192.168.10.22;switch;1;…
+ap3;sw2;ether5;HG1234567;192.168.10.33;ap;1;…
+```
+* `add` only accepts registered devices that are not adopted yet. With `manual=yes` (switch without cfm, see below)
+  the session waits until you switch the port by hand – for a queue that should run on its own, better do those by
+  hand before or after.
+* `start` starts or resumes, `stop` stops after the running device, `skip` removes the first device (not during its
+  session), `clear` empties the list.
+* **An error, a timeout or `$cfmOnboardAbort`** stop the queue (log `cfm-ONB118`, `notify`), because the following
+  devices often hang off the failed one. The same if starting a session already fails (peer not adopted yet, target
+  port without MGMT tagged). Fix the cause, then `start` (the same device again) or `skip` and `start`.
+* **Releases** during the queue are fine (see above). Each device gets the state that is the latest when its session
+  starts.
+* A session started by hand (`$cfmOnboard`) takes precedence; the queue continues after it ends.
 
 ### 7.2 Manual: bootstrap file
 
@@ -2910,6 +2948,7 @@ written differently than in the inventory (`host=hap-flur` finds `hAP-Flur`, DM1
 | `$cfmPromote [ring=1\|2]` | release the previous ring's version |
 | `$cfmRollback ver=<N> [all=yes]` | release an old state as a new version (overwrites `work/`) |
 | `$cfmStatus [color=no]` | fleet overview, first line with the framework version (DG1.5); fetches outdated states itself first (DU1.5). As with all tables (`$cfmChannels`, `$cfmLinks`, `$cfmFind`, `$cfmTlsStatus`) the header line is bold; `color=no` leaves out the ANSI escapes, for scripts and logs (DU1.6) |
+| `$cfmPerf [color=no]` | measurements of the last apply per device: duration of download including backup and of the import, free and total RAM, size of the cfm files on the device (compactness on small devices such as hEX and CRS328; `tools/footprint.py` works out the size beforehand) |
 | `$cfmPush [host=<n>\|ring=<r>] [force=yes]` | trigger an immediate pull (adopted devices only, DO2.2) |
 | `$cfmCollect [host=<n>]` | fetch status and export immediately |
 | `$cfmAudit host=<n> [op=report\|mark\|purge] [sel=all\|A1,A3]` | show, mark, remove unmanaged objects |

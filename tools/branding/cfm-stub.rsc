@@ -4,8 +4,10 @@
 # Grenze von RouterOS: 2 Minuten Laufzeit. Kein WLAN, keine Firewall (das Onboarding-VLAN ist isoliert); Stufe 2 des
 # Pushs (DO1.5) ersetzt alles durch den gerätespezifischen Bootstrap (reset-configuration no-defaults=yes überspringt
 # diesen Stub, run-after-reset führt den Bootstrap aus).
-# Vor dem Bau: @ONBKEY@ durch den öffentlichen Onboarding-Schlüssel ersetzen (ssh-ed25519 AAAA... cfm-onboard),
-# siehe docs/de/NETINSTALL.md, offene Frage O3. Werks-Passwort bleibt ($defconfPassword), wird nicht gebraucht.
+# Quelle: tools/branding/build.py setzt den öffentlichen Onboarding-Schlüssel für @ONBKEY@ und die Texte der Sprache ein
+# und erzeugt daraus beide Skripte: Default-Config ohne den Block @CAPS-START@…@CAPS-END@, CAPs-Mode-Skript ohne den
+# Block @DEFAULT-START@…@DEFAULT-END@.
+# Werks-Passwort bleibt ($defconfPassword), wird nicht gebraucht.
 :delay 5s
 /system/identity/set name="cfm-new"
 # alle Ethernet-Ports in eine Bridge (wie die Werks-Config); ohne VLAN-Filter: VLAN 88 kommt am Onboarding-Port untagged an
@@ -21,10 +23,16 @@
 :onerror e in={ /file/remove [find where name="cfm-onboard.pub"] } do={}
 /file/add name=cfm-onboard.pub contents="@ONBKEY@"
 :delay 1s
-:onerror e in={ /user/ssh-keys/import public-key-file=cfm-onboard.pub user=admin } do={ :log warning ("cfm-stub: Schluessel nicht importiert: " . $e) }
-# nur SSH (und Winbox fuer den Notfall vor Ort); Rest aus
+:onerror e in={ /user/ssh-keys/import public-key-file=cfm-onboard.pub user=admin } do={ :log warning ({%BRD010 e=$e%}) }
+# nur SSH (und Winbox für den Notfall vor Ort); Rest aus
 /ip/service/set [find where name="ssh"] disabled=no
 /ip/service/set [find where name!="ssh" and name!="winbox"] disabled=yes
 :onerror e in={ /ip/ssh/set known-hosts-validation=no } do={}
-/system/note/set show-at-login=yes note="cfm: Geraet im Onboarding-Zustand (Branding-Stub). Aufnahme: \$cfmRegister + \$cfmOnboard am Manager."
-:log info "cfm-stub: Onboarding-Zustand hergestellt (DHCP in VLAN 88, 192.168.88.1, Schluessel fuer admin)"
+/system/note/set show-at-login=yes note={%BRD011%}
+# @CAPS-START@ CAP-Modus (Reset-Taster ~10 s bei PoE-Geräten): Radios dürfen als CAP an bleiben, der Bootstrap räumt sie ab
+:onerror e in={ /interface/wifi/cap/set enabled=yes discovery-interfaces=bridge } do={}
+:log info {%BRD013%}
+# @CAPS-END@
+# @DEFAULT-START@ nur in der Default-Config
+:log info {%BRD012%}
+# @DEFAULT-END@

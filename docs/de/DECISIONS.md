@@ -1829,6 +1829,28 @@ VLAN-Interface von cfm gilt damit als verwaltet; der Standardeintrag `all` bleib
 Idempotenz, Entfernen). Erster Lauf: RA-Einträge ohne Schlüssel (jeder Apply „geaendert: comment“, nicht idempotent),
 SLAAC wartete nur 60 s auf das nächste RA (Intervall 200–600 s) – behoben. Hardware: offen (TEST-STATUS).
 
+#### <a id="dr5.2"></a>DR5.2 · Freigabelisten und mtupdate für IPv6
+
+*2026-12-10 · TODO 13, Entwurf (PR), Labor offen*
+
+**Frage:** Mit DR5.1 erreicht eine Zone, die nur Freigaben hat (`iot = *allow:iot-cloud`), über IPv6 nichts. Die
+Clients versuchen IPv6 zuerst und fallen erst nach einem Timeout auf IPv4 zurück; Cloud-Geräte verbinden sich zäh.
+
+**Optionen (gewählt fett):** **eigene IPv6-Adressliste je Freigabeliste mit gleichem Namen: Hostnamen als Eintrag
+(RouterOS löst sie per AAAA auf), `*.domain` über den FWD-Eintrag aus DR2.8, IPv4-Adressen entfallen; Regeln wie für
+IPv4, ohne NAT** · weiter zu lassen (DR5.1) · IPv6 in solchen Zonen ganz abschalten (kein RA)
+
+**Begründung:** RouterOS trennt die Adresslisten von IPv4 und IPv6, auch bei gleichem Namen, und füllt eine
+IPv6-Liste aus einem Hostnamen mit den AAAA-Antworten (Handbuch 7.26, Address lists). Der gleiche Name hält die
+Regeln lesbar und lässt den FWD-Eintrag (`address-list=`) beide Listen füllen. Eine Liste nur aus IPv4-Adressen
+bekommt keine IPv6-Regel. `mtupdate` geht genauso (Liste `cfm-mtupdate` mit den `mtHosts`). Freigaben je Client
+(DR2.9) bleiben für IPv4: Ein SLAAC-Client hat keine feste Adresse, nur die MAC wäre zu schwach. Die GC kennt dafür
+`/ipv6/firewall/address-list`.
+
+**Labor:** `e2e.sh` 14r prüft Liste und Regel (Hostname `cloud.example.com` in der IPv6-Liste, Regel `iot` →
+`cfm-allow-iot-cloud`, keine Regel für die Liste nur aus IPv4-Adressen, `mtupdate`-Liste) und das Entfernen. Offen:
+ob der FWD-Eintrag AAAA-Antworten in die IPv6-Liste schreibt (Handbuch sagt es nicht ausdrücklich).
+
 ## <a id="dn"></a>DN · Netzdienste
 
 ### <a id="dn1"></a>DN1 · DHCP und Namen

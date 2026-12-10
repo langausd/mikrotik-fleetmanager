@@ -1804,6 +1804,35 @@ Schlüssel muss trotzdem vorher entstehen, weil die Gegenseite ihn braucht (erst
 Schalter: Der `pubkey` markiert ohnehin den Moment, ab dem der Tunnel stehen kann; zurück geht es mit leerem
 `pubkey`. Warnung in `$cfmCheck` und `$cfmShow` sagt es dazu. Labor: `e2e-vrrp.sh` 5d (erst ohne, dann mit `pubkey`).
 
+##### <a id="dr4.3.2"></a>DR4.3.2 · Standort über den Internet-Router (`via`)
+
+*2026-12-10 · TODO 122, Befund an einem Standort*
+
+**Frage:** Zwei Standorte sind über das LAN-LAN-VPN ihrer Internet-Router gekoppelt (DR3.2.1), die Standortkopplung
+ist nur vorbereitet (DR4.3.1). Namen des anderen Standorts lösen nicht auf, selbst eine Anfrage direkt an dessen
+Resolver (`dig @<VIP> <name>`) bleibt unbeantwortet. Ursache: Das LAN des Internet-Routers ist zugleich das WAN der
+cfm-Router (DR3.1). Die Anfrage kommt über `WAN` mit einer Quelle außerhalb des WAN-Netzes, die Input-Firewall nimmt
+DNS dort nur aus dem WAN-Netz an und verwirft sie. `asymRouting` hilft nur beim weitergeleiteten Verkehr. Außerdem
+fehlt ohne `pubkey` die DNS-Weiterleitung der Domain.
+
+**Optionen (gewählt fett):** **Schlüssel `"via"="wan"` je Standort in `sites`: solange `pubkey` leer ist, DNS-Weiterleitung
+von `domain` an `dns` über die normale Route (also den Internet-Router) und DNS (udp/tcp 53) aus `nets` am `WAN` offen,
+ohne Warnung; mit `pubkey` ohne Wirkung (Hinweis in `$cfmCheck`)** · DNS am `WAN` aus allen `asymRouting`-Netzen des
+WAN-VLANs (deckt nur eine Seite ab, die Weiterleitung fehlte weiter; erster Vorschlag) · DNS-Weiterleitung von Hand
+in `dns.rsc` `forward` und eigene Regel in `local-input` je Router (Sofortlösung ohne Release, bleibt möglich).
+
+**Begründung:** Der Nutzer wollte die Ursache im Framework beheben, nicht nur am Standort (2026-12-10). Ein Schlüssel
+am Standort beschreibt beide Seiten der Kopplung (Weiterleitung und Freigabe) an einer Stelle, wie DR4.3.1 schaltet
+erst der `pubkey` auf den Tunnel um – die Umstellung braucht weiter nur eine Änderung. Freigegeben wird nur DNS,
+nicht NTP/DHCP wie für das WAN-Netz, und nur aus den `nets` des Standorts; ICMP ist im Input ohnehin offen. Antworten
+der Router gehen über ihre Standardroute an den Internet-Router zurück (Verkehr an den Router selbst, kein
+asymmetrischer Weg). `$cfmShow` nennt den Zustand und lässt den Vorschlag für Routen am Internet-Router weg – dort
+führt dessen VPN die Netze. Eine Domain des einen Standorts unter der des anderen (`b.example` unter `example`) ist
+unkritisch: Eigene A-Einträge der Router gehen einer weitergeleiteten Oberdomain vor (Labor 7.25.2,
+[ROUTEROS-QUIRKS](ROUTEROS-QUIRKS.md)). Prüfung: `via` nur `wan` (Fehler), `via` mit `pubkey` (Warnung); CHK010 entfällt
+mit `via=wan`. Labor: `e2e-vrrp.sh` 5d (Weiterleitung und Freigabe ohne `pubkey`, Anfrage vom Internet-Router aus
+dem Standort-Netz beantwortet, aus einem anderen Netz nicht; mit `pubkey` keine Freigabe mehr, Hinweis in der Prüfung).
+
 #### <a id="dr4.4"></a>DR4.4 · DynDNS-Client auf den Routern
 
 *2026-11-11 · TODO 15*
@@ -4039,3 +4068,9 @@ dort die Zielsprache (DG1.7.3).
 Nachtschicht für 1.0 (Plan des Nutzers, Schritt 4): `$cfmOnboardQueue` am Manager, Befehle im Onboarding-Plan des
 Wizards, Halt bei Fehlern (DO2.4, TODO 114). Nutzer abends: zusätzlich CSV als Quelle (`add file=`), und der Tick
 schaltet den Port neu um, statt bei Releases zu warnen; Labor `e2e-onboard.sh fresh queue` 52/52 (7.24.5, 10.12.), Hardware offen.
+
+### DNS zwischen Standorten über den Internet-Router (2026-12-10)
+
+Nutzer: Namen des anderen Standorts lösten über das LAN-LAN-VPN der Fritz!Boxen nicht auf; Ursache im Framework
+beheben und gleich umsetzen. `sites` → `"via"="wan"`: DNS-Weiterleitung und DNS-Freigabe am WAN, solange der Standort
+keinen `pubkey` hat (DR4.3.2, TODO 122).

@@ -4038,4 +4038,4 @@ dort die Zielsprache (DG1.7.3).
 
 Nachtschicht für 1.0 (Plan des Nutzers, Schritt 4): `$cfmOnboardQueue` am Manager, Befehle im Onboarding-Plan des
 Wizards, Halt bei Fehlern (DO2.4, TODO 114). Nutzer abends: zusätzlich CSV als Quelle (`add file=`), und der Tick
-schaltet den Port neu um, statt bei Releases zu warnen; Labor `e2e-onboard.sh fresh queue` 48/48 (7.24.5), Hardware offen.
+schaltet den Port neu um, statt bei Releases zu warnen; Labor `e2e-onboard.sh fresh queue` 52/52 (7.24.5, 10.12.), Hardware offen.

@@ -154,6 +154,8 @@ BST027	-	  $cfmSecret key=user.<admin> value=...   $cfmSecret key=psk.main value
 BST028	-	  $cfmBootstrap  -> cfm/cfm-bootstrap.rsc für neue Geräte
 BST030	L	Seed fehlt: {b}/work/ hochladen (tools/upload-seed.sh)
 BST031	-	WARNUNG: {b}/work/hosts/{f}.rsc fehlt - dieses Gerät bekommt keine Ports/Parameter
+BST032	L	Bridge heißt {br}: vor dem Bootstrap ohne Reset in bridge umbenennen (Admin-Guide 7.3)
+BST033	-	  Ohne ersten Apply: nach den Secrets $cfmPlan host={n} prüfen, dann $cfmPush host={n} force=yes und $cfmAudit host={n}
 CHK000	-	Prüfung der Site-Daten ($cfmCheck)
 CHK001	L	wireguard.rsc: peers vorhanden, aber net fehlt
 CHK002	L	wireguard.rsc: net {vn} überlappt mit VLAN {vid}
@@ -2176,6 +2178,21 @@ WIZ168	-	IPv6 (8.24)
 WIZ169	-	Home Assistant: Clients je AP, SSID und Ports schalten, Gerätezustand (6.7–6.10)
 WIZ170	-	WLAN-Kanäle planen (8.19), Steering (8.16)
 WIZ171	-	Freigaben für Cloud-Geräte (8.18), DNS-Sperren (8.14)
+WIZ180	-	- [ ] Der Manager ist selbst Router: Er legt das MGMT-VLAN {mv} mit dem Gateway {gw} selbst an und reicht es an `{uplink}`\n  getaggt an die Geräte dahinter weiter – vorher muss nichts getaggt ankommen. Bis dahin über seine heutige Adresse.
+WIZ181	-	2. Im Terminal des Geräts `/import bootstrap-manager.rsc`: **ohne Reset** (`clean` und `apply` stehen auf "no") – legt User\n   `cfm`, den Schlüssel, das MGMT-VLAN-Interface mit {ip}/24 an und nimmt den Manager auf, ohne seine Config\n   anzuwenden. Die Bridge muss `bridge` heißen (vorher umbenennen, 7.3). Am Ende steht im Log `{bst025}`.
+WIZ182	-	Danach den Manager {name} selbst (Bestand, Admin-Guide 7.3): ersten Apply prüfen, anwenden, Reste ansehen. Der Uplink\nmuss das Profil behalten, das die Gegenseite heute liefert.
+WIZ183	-	{f}: MGMT-VLAN {v} am Namen „{n}“ erkannt und übernommen{p}
+WIZ184	-	{n}: portDefault {p} vorgeschlagen ({k} Ports), abweichende Ports einzeln
+WIZ185	-	Nachbarn (LLDP/MNDP): Uplink und Gegenstelle vorbelegt für {list} – bitte prüfen
+WIZ186	-	{f}: Sammeldatei mit {n} Geräten
+WIZ187	-	Gefundene VLANs zuordnen
+WIZ188	-	Ein gefundenes VLAN kann ein VLAN der Vorlage ersetzen: Es behält VLAN-ID und Namen, übernimmt Zone, DHCP und Isolation, und SSIDs, Ports und Policy zeigen dann darauf.
+WIZ189	-	bleibt eigenes VLAN
+WIZ190	-	als MGMT-VLAN (statt {v})
+WIZ191	-	als {n} der Vorlage (statt {v})
+WIZ192	-	Zuordnen
+WIZ193	-	{n} VLANs zugeordnet
+WIZ194	-	{n}: Ports ohne VLAN-Profil ({list}) – kein portDefault vorgeschlagen, sonst änderte er sie
 WIZ200	-	cfm – Konfigurations-Wizard
 WIZ201	-	Start
 WIZ202	-	Netz
@@ -2193,7 +2210,7 @@ WIZ216	-	Neu aufbauen
 WIZ217	-	Alle Geräte sind neu oder du kennst ihre Daten: Netz, Geräte und Verkabelung im Dialog eingeben.
 WIZ218	-	Los geht's
 WIZ219	-	Laufender Gerätepark
-WIZ220	-	Auf jedem Gerät <code>/export terse file=&lt;name&gt;</code>, die Dateien über Winbox oder WebFig (Files) herunterladen und hier auswählen (mehrere auf einmal). Übernommen werden Name, Modell, Seriennummer, MGMT-IP, Port-Profile und VLANs; Uplink und Gegenstelle wählst du danach.
+WIZ220	-	Auf jedem Gerät <code>/export terse file=&lt;name&gt;</code>, die Dateien über Winbox oder WebFig (Files) herunterladen und hier auswählen (mehrere auf einmal). Schneller mit SSH: eine Sammeldatei aller Geräte samt Nachbarn (Admin-Guide 6.11). Übernommen werden Name, Modell, Seriennummer, MGMT-IP, Port-Profile und VLANs, mit Nachbarn auch Uplink und Gegenstelle.
 WIZ221	-	NetBox oder gespeicherte Sitzung
 WIZ222	-	Eine <code>wizard.json</code> von früher, oder den NetBox-Export: Custom Script <i>cfm-Export</i> in NetBox oder <code>tools/netbox-export.py</code> (Admin-Guide 6.1). Geräte, Kabel, Port-Profile und VLANs kommen dann aus NetBox.
 WIZ223	-	Der Stand wird in diesem Browser gespeichert und ist beim nächsten Öffnen wieder da. „wizard.json speichern“ im letzten Schritt sichert ihn als Datei.

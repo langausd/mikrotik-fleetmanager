@@ -1061,10 +1061,26 @@ aus dem entpackten Release). Der Stand bleibt im Browser gespeichert; nichts ver
 1. **Start:** Name der Site (`site-<name>`) und ihre Sprache. Woher die Geräte kommen:
    * *Neu aufbauen* – alles im Dialog.
    * *Laufender Gerätepark* – auf jedem Gerät `/export terse file=<name>`, die Dateien herunterladen und auswählen
-     (mehrere auf einmal). Der Wizard übernimmt Identity, Modell, Seriennummer, MGMT-Adresse, ein Profil je
-     Bridge-Port (`trunk` bei getaggten VLANs, `hybrid:<pvid>` mit eigener PVID, sonst `access:<pvid>`) und die
-     VLANs; das Gerät steht danach auf „Bestand“. Ein Port, hinter dem ein Switch hängen kann, braucht `vport:<vid>`
-     statt `access:<vid>` – das sieht der Export nicht, bitte von Hand ändern (7.3).
+     (mehrere auf einmal). Schneller mit SSH: eine **Sammeldatei** aller Geräte samt Nachbarn in Sekunden,
+     ```
+     for d in 10.0.99.1 10.0.99.21 10.0.99.31; do echo "### cfm-device $d"; ssh admin@$d /export terse
+       ssh admin@$d /ip/neighbor/print terse; done > gesamt.rsc
+     ```
+     (MGMT-Adressen und User anpassen; der Wizard teilt die Datei an den Trennzeilen, ohne sie an der Kopfzeile von
+     `/export`). Der Wizard übernimmt Identity, Modell, Seriennummer, MGMT-Adresse, ein Profil je Bridge-Port (`trunk`
+     bei getaggten VLANs, `hybrid:<pvid>` mit eigener PVID, sonst `access:<pvid>`) und die VLANs samt Netz; das Gerät
+     steht danach auf „Bestand“. Haben mindestens zwei Ports dasselbe Profil und kein Bridge-Port keines, schlägt er
+     das häufigste als `portDefault` vor und nennt nur die übrigen. Ein VLAN-Interface namens `mgmt`/`management`
+     (ohne Groß/klein) wird das MGMT-VLAN, wenn das eingestellte auf dem Gerät fehlt. Gefundene VLANs lassen sich
+     einem VLAN der Vorlage zuordnen (LAN, GAST …: ID und Name bleiben, Zone, DHCP und Isolation kommen aus der
+     Vorlage, SSIDs und Profile zeigen danach darauf). Mit den Nachbarn (LLDP/MNDP) belegt er Uplink und Gegenstelle
+     vor, sobald ein Router oder der Manager feststeht – von dort aus nach außen, nur bei Geräten ohne Gegenstelle;
+     Portnamen aus Export und Nachbarn stehen in den Port-Feldern zur Auswahl. Ein erkanntes Profil am Uplink oder am
+     Port dort bleibt als Uplink-Profil erhalten. Ein Port, hinter dem ein Switch hängen kann, braucht `vport:<vid>`
+     statt `access:<vid>` – das sieht der Export nicht, bitte von Hand ändern (7.3). Steht der Primary-Manager auf
+     „Bestand“, übernimmt ihn der Plan **ohne Reset**: `bootstrap-manager.rsc` mit `clean="no"` und `apply="no"`
+     (die Bridge muss `bridge` heißen), nach den Secrets `$cfmPlan`, `$cfmPush … force=yes` und `$cfmAudit` wie
+     bei jedem Bestandsgerät. Ist der Manager selbst Router, legt er das MGMT-VLAN an, statt es getaggt zu erwarten.
    * *NetBox oder gespeicherte Sitzung* – eine `wizard.json` von früher oder den NetBox-Export: Custom Script
      *cfm-Export* in NetBox (`tools/netbox/README.md`) oder `tools/netbox-export.py --netbox … --token-file …
      --site <slug> -o wizard.json`. Geräte mit `cfm_role`, Port-Profile, Kabel (als Uplink und Gegenstelle), VLANs

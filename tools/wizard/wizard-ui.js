@@ -72,6 +72,7 @@
 
   function save() { store.set(KEY, JSON.stringify(st)); }
   function changed(full) {
+    if (full) neighbors();
     save();
     if (full) render(); else status();
   }
@@ -103,6 +104,7 @@
   const errors = () => C.validate(norm(), D.langs);
 
   function status() {
+    portLists();
     const e = errors(), per = {};
     e.forEach((x) => { per[x[2]] = (per[x[2]] || 0) + 1; });
     document.querySelectorAll("nav.steps button").forEach((b) => {
@@ -134,11 +136,38 @@
     notes = [T(j.source === "netbox" ? "WIZ271" : "WIZ272", { f: name, n: st.devices.length, v: st.vlans.length })];
     changed(true);
   }
-  // /export terse: Gerät anlegen oder ergänzen (Zustand Bestand), fehlende VLANs dazu
+  // Laufender Gerätepark (TODO 121): was die Exporte zeigen und die Site nicht speichert – Portnamen und Nachbarn je
+  // Gerät, die gefundenen VLANs (zum Zuordnen). Bleibt im Browser, bis eine neue Datei es überschreibt.
+  const FKEY = "cfm-wizard-found";
+  let found;
+  try { found = JSON.parse(store.get(FKEY) || "null"); } catch (e) { found = null; }
+  found = Object.assign({ ports: {}, nb: {}, vlans: [], done: [] }, found || {});
+  const fmap = {};     // Auswahl im Kasten „Gefundene VLANs zuordnen“
+  // /export terse oder Sammeldatei: Geräte anlegen oder ergänzen (Zustand Bestand), fehlende VLANs dazu
   function loadExport(name, text) {
-    const n = C.normalize(st).net;
+    const parts = C.splitBundle(text);
+    if (parts.length > 1) notes.push(T("WIZ186", { f: name, n: parts.length }));
+    for (const p of parts) importOne(parts.length > 1 ? name + " " + p.label : name, p.label, p.text);
+    changed(true);
+  }
+  // Uplinks aus den Nachbarn (auch später, sobald Router oder Manager feststehen), dann Kabel-Ports (121.3, 121.5)
+  function neighbors() {
+    const n = found.done.length, set = C.applyNeighbors(st, found.nb, found.done);
+    if (set.length) notes.push(T("WIZ185", { list: set.join(", ") }));
+    if (found.done.length !== n || set.length) store.set(FKEY, JSON.stringify(found));
+    C.absorbLinks(st);
+  }
+  function importOne(name, label, text) {
+    let n = C.normalize(st).net;
     const r = C.parseExport(text, n.mgmtVlan, n.prefix);
-    if (!r.name) r.name = name.replace(/\.[^.]*$/, "").replace(/[^A-Za-z0-9_-]/g, "-");
+    // MGMT am Namen erkannt und das eingestellte MGMT-VLAN gibt es hier nicht: das gefundene übernehmen (121.2)
+    if (r.mgmt && r.mgmt.vid !== n.mgmtVlan && !r.vlans.some((v) => v.vid === n.mgmtVlan)) {
+      C.mapVlans(st, [[r.mgmt, "mgmt"]]);
+      notes.push(T("WIZ183", { f: name, v: r.mgmt.vid, n: r.mgmt.name, p: r.mgmt.net ? " (" + r.mgmt.net + ")" : "" }));
+      n = C.normalize(st).net;
+    }
+    const byIp = label && st.devices.find((x) => x.ip === label);
+    if (!r.name) r.name = byIp ? byIp.name : (label ? "dev-" + label : name.replace(/\.[^.]*$/, "")).replace(/[^A-Za-z0-9_-]/g, "-");
     let d = st.devices.find((x) => x.name.toLowerCase() === r.name.toLowerCase());
     if (!d) {
       d = C.normalize({ devices: [{ name: r.name, role: r.role, ring: 1, state: "keep" }] }).devices[0];
@@ -147,16 +176,86 @@
     if (r.model) d.model = r.model;
     if (r.serial) d.serial = r.serial;
     if (r.ip) d.ip = r.ip;
-    const own = new Set([d.uplink]);
-    d.ports = r.ports.filter((p) => !own.has(p.port));
+    // Kabel-Ports behalten ihr Profil (absorbLinks macht daraus das Uplink-Profil, 121.3); die übrigen ggf. über
+    // portDefault (121.4)
+    const link = new Set([d.uplink].concat(st.devices.filter((c) => c.peer === d.name).map((c) => c.peerPort)));
+    const rest = r.ports.filter((p) => !link.has(p.port));
+    const sug = !d.portDefault && C.suggestPortDefault(rest, r.bare);
+    if (sug) {
+      d.portDefault = sug.def;
+      notes.push(T("WIZ184", { n: d.name, p: sug.def, k: sug.n }));
+    } else if (r.bare.length && rest.length > 1) notes.push(T("WIZ194", { n: d.name, list: r.bare.join(", ") }));
+    d.ports = r.ports.filter((p) => link.has(p.port) || p.profile !== d.portDefault);
     let nv = 0;
     for (const v of r.vlans) {
-      if (v.vid === n.mgmtVlan || v.vid === C.ONB_VLAN || st.vlans.some((x) => +x.vid === v.vid)) continue;
-      st.vlans.push({ vid: v.vid, name: v.name, zone: "lan", net: "", gw: 1, dhcp: "", isolate: false });
+      const same = st.vlans.find((x) => +x.vid === v.vid);
+      if (same && v.net && !same.net) Object.assign(same, { net: v.net, gw: v.gw });
+      if (v.vid === n.mgmtVlan || v.vid === C.ONB_VLAN || same) continue;
+      st.vlans.push({ vid: v.vid, name: v.name, zone: "lan", net: v.net, gw: v.gw, dhcp: "", isolate: false });
+      if (!found.vlans.includes(v.vid)) found.vlans.push(v.vid);
       nv++;
     }
-    notes.push(T("WIZ273", { f: name, n: r.name, p: r.ports.length, v: nv, i: r.ip || "-" }));
-    changed(true);
+    const nb = C.parseNeighbors(text);
+    found.nb[d.name] = nb;
+    found.ports[d.name] = r.ifaces.concat(nb.map((x) => x.port).filter((p) => !r.ifaces.includes(p) && !r.vifs.includes(p) &&
+      !/^(vlan|bridge)/i.test(p))).filter((p, i, a) => a.indexOf(p) === i);
+    store.set(FKEY, JSON.stringify(found));
+    notes.push(T("WIZ273", { f: name, n: d.name, p: r.ports.length, v: nv, i: r.ip || "-" }));
+  }
+
+  // Gefundene VLANs einem VLAN der Vorlage oder MGMT zuordnen (TODO 121.2); Vorschlag am Namen
+  function foundBox() {
+    const w = C.normalize(st), fv = new Set(found.vlans);
+    const mine = w.vlans.filter((v) => fv.has(v.vid)), tpl = w.vlans.filter((v) => !fv.has(v.vid));
+    if (!mine.length || !tpl.length && !mine.some((v) => /mgmt|management/i.test(v.name))) return null;
+    const KW = { lan: /^(lan|daten|data|office|b(ue|ü)ro|intern)/i, guest: /(gast|gäst|gaest|guest)/i, iot: /iot/i };
+    const taken = new Set(Object.values(fmap).map(String));
+    for (const v of mine) {
+      if (v.vid in fmap) continue;
+      let g = /mgmt|management/i.test(v.name) ? "mgmt" : "";
+      if (!g) {
+        const t = tpl.find((x) => !taken.has(String(x.vid)) && (x.name.toLowerCase() === v.name.toLowerCase() ||
+          (KW[x.zone] && KW[x.zone].test(v.name))));
+        if (t) g = String(t.vid);
+      }
+      fmap[v.vid] = g;
+      if (g) taken.add(g);
+    }
+    const opts = [["", T("WIZ189")], ["mgmt", T("WIZ190", { v: w.net.mgmtVlan })]]
+      .concat(tpl.map((t) => [String(t.vid), T("WIZ191", { n: t.name, v: t.vid })]));
+    return h("div", { class: "card", id: "foundvlans" }, h("h4", null, T("WIZ187")), h("p", { class: "hint" }, T("WIZ188")),
+      h("table", { class: "tbl" }, mine.map((v) => h("tr", null, h("td", null, v.vid + " " + v.name),
+        h("td", null, sel(fmap, String(v.vid), opts, false, "fmap" + v.vid))))),
+      btn(T("WIZ192"), () => {
+        const maps = [], seen = new Set();
+        for (const v of mine) {
+          const to = String(fmap[v.vid] || "");
+          if (!to || seen.has(to)) continue;
+          seen.add(to);
+          maps.push([v, to === "mgmt" ? "mgmt" : +to]);
+        }
+        C.mapVlans(st, maps);
+        found.vlans = found.vlans.filter((x) => !maps.some(([v]) => v.vid === x));
+        maps.forEach(([v]) => { delete fmap[v.vid]; });
+        store.set(FKEY, JSON.stringify(found));
+        notes = [T("WIZ193", { n: maps.length })];
+        changed(true);
+      }, "primary", "fmapgo"));
+  }
+
+  // bekannte Portnamen als Auswahl an Uplink und Port dort (TODO 121.4)
+  function portLists() {
+    st.devices.forEach((d, i) => {
+      for (const [k, dev] of [["duplink" + i, d.name], ["dpeerport" + i, d.peer]]) {
+        const el = document.querySelector('[data-k="' + k + '"]'), list = found.ports[dev];
+        if (!el || !list || !list.length) continue;
+        const id = "pl-" + dev;
+        let dl = document.getElementById(id);
+        if (!dl) { dl = h("datalist", { id: id }); document.body.append(dl); }
+        if (dl.childElementCount !== list.length) { dl.textContent = ""; list.forEach((p) => dl.append(h("option", { value: p }))); }
+        el.setAttribute("list", id);
+      }
+    });
   }
 
   // ------------------------------------------------------------ Vorschläge
@@ -193,6 +292,7 @@
           h("input", { type: "file", accept: ".json", "data-k": "json",
             onchange: (ev) => readFiles(ev.target.files, loadJson) }))),
       notes.length ? h("ul", { class: "notes" }, notes.map((n) => h("li", null, n))) : null,
+      foundBox(),
       h("p", { class: "hint" }, T("WIZ223")),
       btn(T("WIZ224"), () => { if (window.confirm(T("WIZ229"))) { st = fresh(); notes = []; store.del(KEY); changed(true); } }, "subtle"),
     ];

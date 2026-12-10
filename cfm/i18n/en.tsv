@@ -122,6 +122,8 @@ BST027	-	  $cfmSecret key=user.<admin> value=...   $cfmSecret key=psk.main value
 BST028	-	  $cfmBootstrap  -> cfm/cfm-bootstrap.rsc for new devices
 BST030	L	Seed missing: upload {b}/work/ (tools/upload-seed.sh)
 BST031	-	WARNING: {b}/work/hosts/{f}.rsc missing - this device gets no ports/parameters
+BST032	L	Bridge is named {br}: rename it to bridge before a bootstrap without reset (admin guide 7.3)
+BST033	-	  Without a first apply: after the secrets check $cfmPlan host={n}, then $cfmPush host={n} force=yes and $cfmAudit host={n}
 CHK000	-	Check of the site data ($cfmCheck)
 CHK001	L	wireguard.rsc: peers present, but net is missing
 CHK002	L	wireguard.rsc: net {vn} overlaps with VLAN {vid}
@@ -2091,6 +2093,21 @@ WIZ168	-	IPv6 (8.24)
 WIZ169	-	Home Assistant: clients per AP, switching SSIDs and ports, device state (6.7–6.10)
 WIZ170	-	Planning Wi-Fi channels (8.19), steering (8.16)
 WIZ171	-	Releases for cloud devices (8.18), DNS blocks (8.14)
+WIZ180	-	- [ ] The manager is a router itself: it creates the MGMT VLAN {mv} with the gateway {gw} and passes it on tagged at\n  `{uplink}` to the devices behind it – nothing has to arrive tagged beforehand. Until then use its current address.
+WIZ181	-	2. In the terminal of the device `/import bootstrap-manager.rsc`: **without reset** (`clean` and `apply` are "no") –\n   creates user `cfm`, the key, the MGMT VLAN interface with {ip}/24 and enrolls the manager without applying its\n   config. The bridge has to be named `bridge` (rename it first, 7.3). At the end the log shows `{bst025}`.
+WIZ182	-	Then the manager {name} itself (existing device, admin guide 7.3): check the first apply, apply, look at leftovers. The\nuplink has to keep the profile the other side delivers today.
+WIZ183	-	{f}: MGMT VLAN {v} recognised by its name “{n}” and taken over{p}
+WIZ184	-	{n}: portDefault {p} suggested ({k} ports), differing ports listed individually
+WIZ185	-	Neighbours (LLDP/MNDP): uplink and peer prefilled for {list} – please check
+WIZ186	-	{f}: bundle file with {n} devices
+WIZ187	-	Map found VLANs
+WIZ188	-	A found VLAN can replace a VLAN of the template: it keeps its VLAN ID and name, takes over zone, DHCP and isolation, and SSIDs, ports and policy then point to it.
+WIZ189	-	stays a VLAN of its own
+WIZ190	-	as MGMT VLAN (instead of {v})
+WIZ191	-	as {n} of the template (instead of {v})
+WIZ192	-	Map
+WIZ193	-	{n} VLANs mapped
+WIZ194	-	{n}: ports without VLAN profile ({list}) – no portDefault suggested, it would change them
 WIZ200	-	cfm – configuration wizard
 WIZ201	-	Start
 WIZ202	-	Network
@@ -2108,7 +2125,7 @@ WIZ216	-	Build from scratch
 WIZ217	-	All devices are new or you know their data: enter network, devices and cabling in the dialog.
 WIZ218	-	Let's go
 WIZ219	-	Running device fleet
-WIZ220	-	On each device <code>/export terse file=&lt;name&gt;</code>, download the files via Winbox or WebFig (Files) and select them here (several at once). Taken over are name, model, serial number, MGMT IP, port profiles and VLANs; you choose uplink and peer afterwards.
+WIZ220	-	On each device <code>/export terse file=&lt;name&gt;</code>, download the files via Winbox or WebFig (Files) and select them here (several at once). Faster with SSH: one bundle file of all devices including neighbours (admin guide 6.11). Taken over are name, model, serial number, MGMT IP, port profiles and VLANs, with neighbours also uplink and peer.
 WIZ221	-	NetBox or saved session
 WIZ222	-	A <code>wizard.json</code> from earlier, or the NetBox export: custom script <i>cfm-Export</i> in NetBox or <code>tools/netbox-export.py</code> (admin guide 6.1). Devices, cables, port profiles and VLANs then come from NetBox.
 WIZ223	-	The state is saved in this browser and is back the next time you open the page. "Save wizard.json" in the last step keeps it as a file.

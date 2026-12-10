@@ -118,6 +118,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-BST024` | `Bootstrap fehlgeschlagen: {err}` |
 | `cfm-BST025` | `Primary-Manager bereit` |
 | `cfm-BST030` | `Seed fehlt: {b}/work/ hochladen (tools/upload-seed.sh)` |
+| `cfm-BST032` | `Bridge heißt {br}: vor dem Bootstrap ohne Reset in bridge umbenennen (Admin-Guide 7.3)` |
 
 <a id="chk"></a>
 ## CHK – Prüfung der Site-Daten ($cfmCheck)

@@ -619,6 +619,10 @@ def gen_bootstrap(w, tpl):
     for key, val in (("myname", _q(mgr["name"])), ("ip", _q(mgr["ip"] + "/24")), ("uplink", _q(mgr["uplink"])),
                      ("mv", str(w["net"]["mgmtVlan"])), ("gw", _q(gw_ip(w))), ("role", _q(mgr["role"]))):
         b = _sub1(b, r'^(:local ' + key + r' )(?:"[^"]*"|\d+)', lambda m, val=val: m.group(1) + val)
+    if mgr["state"] == "keep":
+        # laufender Manager (Bestand): ohne Reset und ohne ersten Apply übernehmen (TODO 121.1)
+        for key in ("clean", "apply"):
+            b = _sub1(b, r'^(:local ' + key + r' )"[^"]*"', lambda m: m.group(1) + '"no"')
     return fmt(t["WIZ050"], {"s": w["site"], "d": w["date"]}) + "\n" + b
 
 
@@ -704,6 +708,11 @@ def gen_plan(w, tpl):
         L.append(T("WIZ145", list=", ".join(fr)))
     for mid, kw in warnings(w):
         L.append(T(mid, **kw))
+    if has(mgr, "router"):
+        # Manager ist selbst Router (TODO 121.1): MGMT kommt nicht getaggt an, er stellt es samt Gateway selbst
+        L[L.index(T("WIZ104", mv=mv, uplink=mgr["uplink"], path=path))] = T("WIZ180", mv=mv, gw=gw_ip(w),
+                                                                            uplink=mgr["uplink"])
+        L.remove(T("WIZ105", gw=gw_ip(w)))
     L.append("")
 
     # 2. Primary-Manager
@@ -712,7 +721,10 @@ def gen_plan(w, tpl):
     L.append(T("WIZ111"))
     L += _code(["tools/upload-seed.sh admin@<ip> --overlay " + w["site"] + " --seed-inventory --bootstrap"], "   ")
     L.append(T("WIZ112"))
-    L.append(T("WIZ113", bst025=tpl["bst025"][lg]))
+    if mgr["state"] == "keep":
+        L.append(T("WIZ181", ip=mgr["ip"], bst025=tpl["bst025"][lg]))
+    else:
+        L.append(T("WIZ113", bst025=tpl["bst025"][lg]))
     L.append(T("WIZ114", name=mgr["name"]))
     L.append("")
 
@@ -726,6 +738,10 @@ def gen_plan(w, tpl):
         cmds += ['$cfmSecret key=snmp.auth value="…"', '$cfmSecret key=snmp.priv value="…"']
     L += _code(cmds)
     L += ["", T("WIZ117"), ""]
+    if mgr["state"] == "keep":
+        n = mgr["name"]
+        L += [T("WIZ182", name=n), *_code(["$cfmPlan host=" + n, "$cfmPush host=" + n + " force=yes",
+                                            "$cfmAudit host=" + n]), ""]
 
     # 4. Geräte
     sec += 1

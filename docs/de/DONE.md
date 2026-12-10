@@ -10,6 +10,10 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-10:** Wizard, Weg „Laufender Gerätepark“ (121.1–121.5): Manager im Bestand ohne Reset
+  (`bootstrap-manager.rsc` `apply="no"`, MGMT-Interface über die VLAN-ID, Bridge-Name geprüft), Router-Manager ohne
+  getaggtes MGMT am Uplink, gefundene VLANs der Vorlage zuordnen, MGMT am Namen, Netze der VLANs, erkannte Profile an
+  Kabel-Ports bleiben, `portDefault`-Vorschlag, Portnamen zur Auswahl, Uplinks aus LLDP/MNDP, Sammeldatei per SSH.
 * **Am 2026-12-10:** DNS zum anderen Standort über das LAN-LAN-VPN der Internet-Router (122, DR4.3.2): `sites` →
   `"via"="wan"` mit DNS-Weiterleitung und DNS-Freigabe am WAN, solange der Standort keinen `pubkey` hat. Overlays beider
   Standorte vorbereitet, Release beim Nutzer.
@@ -1206,6 +1210,25 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     aus dem Standort-Netz beantwortet, aus einem anderen Netz nicht; mit `pubkey` keine Freigabe mehr, Hinweis CHK234).
 
 ## Frühere Fassungen
+
+### 121 · Wizard: Befunde aus dem ersten Hardware-Test, Laufender Gerätepark (Stand bis 2026-12-10)
+
+121. **Wizard: Befunde aus dem ersten Hardware-Test, Weg „Laufender Gerätepark“** (2026-12-08/09, erster Standort,
+    vier Geräte, Nachfolger von 113). Geräte, Seriennummern, MGMT, VLANs, Ports, Prüfliste gut. Zu ändern:
+    1. *Onboarding-Plan:* Ein Primary-Manager im Zustand „Bestand“ bekommt den Bootstrap **mit Reset** – braucht einen
+       Weg „Manager übernehmen“ ohne Reset; „MGMT getaggt am Uplink“ nicht annehmen, wenn der Manager selbst Router ist.
+    2. *VLANs der Vorlage beim Import:* nicht still neben den gefundenen VLANs stehen lassen, sondern anbieten, ein
+       gefundenes VLAN als LAN/GAST/IoT … der Vorlage zu übernehmen (sonst SSIDs, Policy und `trunk-ap` auf Vorlagen-VLANs).
+       MGMT-VLAN am Namen erkennen (`mgmt`/`management`, ohne Groß/klein).
+    3. *Uplink-Angabe überschreibt erkannte Ports:* „→ Bestandsnetz“ setzte einen erkannten `access`-Port auf `trunk`.
+    4. *Ports:* häufigsten Typ je Gerät als `portDefault` vorschlagen statt jeden Port auszuschreiben; bekannte Portnamen
+       als Auswahl in Port-Feldern.
+    5. *Uplinks aus LLDP:* optional `/ip/neighbor/print detail file=…` je Gerät einlesen und Uplink/Gegenstelle vorbelegen.
+       *Sammeldatei (Nutzer, 9.12.):* Mit SSH zu allen Geräten in Sekunden statt Export und Download je Gerät –
+       `for d in <MGMT-IPs>; do echo "### cfm-device $d"; ssh <user>@$d /export terse; ssh <user>@$d /ip/neighbor/print
+       terse; done > gesamt.rsc`. Der Wizard nimmt eine solche Datei an (je Gerät an der Kopfzeile von `/export` bzw.
+       der Trennzeile teilen, `terse` = Schlüssel=Wert, parsebar); Admin-Guide 6.11 nennt die Schleife, der bisherige Weg
+       (Dateien über WebFig/Winbox) bleibt für Geräte ohne SSH.
 
 ### 74 · Hardware-Test WLAN nach den Fixes vom 2026-11-04 – Rest (Stand bis 2026-11-28)
 

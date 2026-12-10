@@ -48,7 +48,7 @@
         domain: s_(net.domain) || "internal",
         tz: s_(net.tz) || "Europe/Berlin",
       },
-      admin: { user: s_(adm.user), mgmtExtra: a_(adm.mgmtExtra).map(s_).filter((x) => x) },
+      admin: { user: s_(adm.user), mgmtExtra: a_(adm.mgmtExtra).map(s_).filter((x) => x), wg: b_(adm.wg) },
       vlans: [],
       devices: [],
       wifi: { country: s_(wifi.country) || "Germany", ssids: [] },
@@ -161,7 +161,9 @@
     if (!PREFIX_RE.test(n.prefix) || n.prefix.split(".").some((x) => +x > 255)) E("WIZ004", { p: n.prefix }, "net");
     else if (n.prefix === "192.168." + ONB_VLAN) E("WIZ005", { p: n.prefix }, "net");
     if (!(1 <= n.gw && n.gw <= 254)) E("WIZ006", { g: n.gw }, "net");
-    if (!NAME_RE.test(w.admin.user) || ["admin", "cfm"].includes(w.admin.user)) E("WIZ007", { u: w.admin.user }, "net");
+    if (!w.admin.user) E("WIZ016", {}, "net");
+    else if (!NAME_RE.test(w.admin.user) || ["admin", "cfm"].includes(w.admin.user)) E("WIZ007", { u: w.admin.user }, "net");
+    if (w.admin.wg && !routers(w).length) E("WIZ018", {}, "net");
     for (const x of w.admin.mgmtExtra) if (!CIDR_RE.test(x)) E("WIZ008", { n: x }, "net");
     const seen = new Set();
     for (const v of w.vlans) {
@@ -230,7 +232,8 @@
     for (const x of w.wifi.ssids) {
       if (!/^[a-z][a-z0-9]*$/.test(x.key) || ks.has(x.key)) E("WIZ042", { k: x.key }, "wifi");
       ks.add(x.key);
-      if (!x.ssid || utf8len(x.ssid) > 32 || SSID_BAD.test(x.ssid)) E("WIZ043", { k: x.key, s: x.ssid }, "wifi");
+      if (!x.ssid) E("WIZ017", { k: x.key }, "wifi");
+      else if (utf8len(x.ssid) > 32 || SSID_BAD.test(x.ssid)) E("WIZ043", { k: x.key, s: x.ssid }, "wifi");
       if (!vids.includes(x.vlan) || x.vlan === ONB_VLAN) E("WIZ044", { k: x.key, v: x.vlan }, "wifi");
       if (!["2", "5", "2,5"].includes(x.bands)) E("WIZ045", { k: x.key, b: x.bands }, "wifi");
     }
@@ -474,6 +477,12 @@
     return L.join("\n") + "\n";
   }
 
+  // Management-Ports ohne VLAN-Tagging (Profil access:<MGMT-VLAN>) als [Gerät, Port] (wie sitewizard.mgmt_ports)
+  function mgmtPorts(w) {
+    const prof = "access:" + w.net.mgmtVlan, out = [];
+    for (const d of cfmDevices(w)) for (const p of d.ports) if (p.profile === prof) out.push([d, p.port]);
+    return out;
+  }
   function genPlan(w, tpl) {
     const lg = w.lang, t = tpl.texts[lg], T = (mid, kw) => fmt(t[mid], kw || {});
     const mgr = primary(w), m = byName(w), mv = w.net.mgmtVlan, order = planOrder(w);
@@ -486,6 +495,7 @@
     const up = upstream(w, mgr);
     const path = [T("WIZ109")].concat(up.slice().reverse().map((p) => p.name), [mgr.name]).join(" → ");
     L.push(T("WIZ104", { mv: mv, uplink: mgr.uplink, path: path }));
+    for (const [d, p] of mgmtPorts(w)) L.push(T("WIZ148", { dev: d.name, port: p, mv: mv, ip: w.net.prefix + ".240", gw: gwIp(w) }));
     L.push(routers(w).length ? T("WIZ105", { gw: gwIp(w) }) : T("WIZ106", { gw: gwIp(w) }));
     const old = order.filter((d) => d.state === "reset" || d.state === "keep").map((d) => d.name);
     if (mgr.state === "reset" || mgr.state === "keep") old.unshift(mgr.name);
@@ -573,9 +583,11 @@
     });
 
     sec += 1;
-    L.push(T("WIZ150", { n: sec }), "", T("WIZ151"), T("WIZ152"));
+    L.push(T("WIZ150", { n: sec }), "", T("WIZ151"));
+    if (w.admin.wg) L.push(T("WIZ149", { r: routers(w)[0].name }));
+    L.push(T("WIZ152"));
     for (const f of FEATURES) {
-      if (f === "WIZ162" && w.extras.notify) continue;
+      if ((f === "WIZ162" && w.extras.notify) || (f === "WIZ160" && w.admin.wg)) continue;
       L.push("  - " + T(f));
     }
     return L.join("\n") + "\n";
@@ -734,9 +746,59 @@
     return r;
   }
 
+  // ------------------------------------------------------------ Schnellstart (nur Oberfläche, kein Gegenstück in sitewizard.py)
+  // Einsteigerpfad: aus wenigen Antworten eine vollständige wizard.json mit den Vorgaben des Wizards.
+  // o.layout: "router" = ein Router ist auch Manager, APs direkt daran; "switch" = Switch als Manager, Router und APs
+  // daran (wie tools/chr-lab/wizard-lab.json). o.aps: Anzahl APs; o.guest, o.iot: Netze dazu; o.ssid, o.guestSsid,
+  // o.iotSsid: Namen der WLANs; o.user, o.site, o.lang. Verwalten (o.access): "port" = Management-Port ether3 am
+  // Manager (access:<MGMT-VLAN>, PC ohne VLAN-Tagging), "lanpc" = nur der PC o.pcIp im LAN, "lan" = ganzes LAN,
+  // "mgmt" = nur aus dem MGMT-VLAN (PC kann Tagging); o.wg = zusätzlich WireGuard-Fernzugang.
+  const QS_LAYOUTS = ["router", "switch"];
+  const QS_ACCESS = ["port", "lanpc", "lan", "mgmt"];
+  function quickstart(o) {
+    o = o || {};
+    const layout = QS_LAYOUTS.includes(o.layout) ? o.layout : "switch";
+    const aps = Math.max(0, Math.min(20, i_(o.aps, 2)));
+    const ssid = s_(o.ssid);
+    const vlans = [{ vid: 20, name: "LAN", zone: "lan", dhcp: "100-200" }];
+    if (o.iot) vlans.push({ vid: 30, name: "IOT", zone: "iot", dhcp: "100-200", isolate: true });
+    if (o.guest) vlans.push({ vid: 40, name: "GAST", zone: "guest", dhcp: "100-200", isolate: true });
+    const wan = { if: "ether1", dhcp: true };
+    const devices = [];
+    const port = o.access === "port";
+    let hub;
+    if (layout === "router") {
+      hub = "rtr1";
+      devices.push({ name: hub, role: "router,switch,manager", ring: 2, ip: "192.168.10.1", state: "new", uplink: "ether2", wan: wan });
+    } else {
+      hub = "cm1";
+      devices.push({ name: hub, role: "switch,manager", ring: 2, ip: "192.168.10.2", state: "new", uplink: "ether1" });
+      devices.push({ name: "rtr1", role: "router", ring: 2, ip: "192.168.10.1", state: "new", uplink: "ether2",
+        peer: hub, peerPort: "ether2", wan: wan });
+    }
+    if (port) devices[0].ports = [{ port: "ether3", profile: "access:10" }];
+    for (let i = 1; i <= aps; i++) {
+      devices.push({ name: "ap" + i, role: "ap", ring: i === 1 ? 0 : 1, ip: "192.168.10." + (30 + i), state: "new",
+        uplink: "ether1", peer: hub, peerPort: "ether" + (i + (port ? 3 : 2)) });
+    }
+    let extra = [];
+    if (o.access === "lan") extra = ["192.168.20.0/24"];
+    else if (o.access === "lanpc" && s_(o.pcIp)) extra = [s_(o.pcIp).includes("/") ? s_(o.pcIp) : s_(o.pcIp) + "/32"];
+    const ssids = [{ key: "main", ssid: ssid, vlan: 20, bands: "2,5" }];
+    if (o.guest) ssids.push({ key: "guest", ssid: s_(o.guestSsid), vlan: 40, bands: "2,5", isolation: true });
+    if (o.iot) ssids.push({ key: "iot", ssid: s_(o.iotSsid), vlan: 30, bands: "2", legacy: true });
+    return normalize({
+      lang: s_(o.lang) || "de", site: s_(o.site) || "site-a",
+      net: { mgmtVlan: 10, prefix: "192.168.10", gw: 1 },
+      admin: { user: s_(o.user), mgmtExtra: extra, wg: !!o.wg },
+      vlans: vlans, devices: devices, wifi: { country: s_(o.country) || "Germany", ssids: ssids },
+    });
+  }
+
   const api = {
-    FORMAT, ONB_VLAN, ROLES, STATES, ZONES, FEATURES, normalize, dumps, validate, warnings, generate, planOrder,
+    FORMAT, ONB_VLAN, ROLES, STATES, ZONES, FEATURES, QS_LAYOUTS, QS_ACCESS, normalize, dumps, validate, warnings, generate, planOrder,
     upstream, ipHint, routerId, linkProfile, primary, cfmDevices, children, fmt, zip, crc32, parseExport, has, roles,
+    quickstart, mgmtPorts, routers,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.cfmWizardCore = api;

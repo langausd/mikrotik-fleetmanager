@@ -81,6 +81,7 @@ def normalize(w):
         "admin": {
             "user": _s(adm.get("user")),
             "mgmtExtra": [_s(x) for x in (adm.get("mgmtExtra") or []) if _s(x)],
+            "wg": _b(adm.get("wg")),
         },
         "vlans": [],
         "devices": [],
@@ -252,8 +253,12 @@ def validate(w):
         e.append(("WIZ005", {"p": n["prefix"]}))
     if not (1 <= n["gw"] <= 254):
         e.append(("WIZ006", {"g": n["gw"]}))
-    if not NAME_RE.match(w["admin"]["user"]) or w["admin"]["user"] in ("admin", "cfm"):
+    if not w["admin"]["user"]:
+        e.append(("WIZ016", {}))
+    elif not NAME_RE.match(w["admin"]["user"]) or w["admin"]["user"] in ("admin", "cfm"):
         e.append(("WIZ007", {"u": w["admin"]["user"]}))
+    if w["admin"]["wg"] and not routers(w):
+        e.append(("WIZ018", {}))
     for x in w["admin"]["mgmtExtra"]:
         if not CIDR_RE.match(x):
             e.append(("WIZ008", {"n": x}))
@@ -354,7 +359,9 @@ def validate(w):
         if not re.match(r"^[a-z][a-z0-9]*$", x["key"]) or x["key"] in ks:
             e.append(("WIZ042", {"k": x["key"]}))
         ks.add(x["key"])
-        if not x["ssid"] or len(x["ssid"].encode("utf-8")) > 32 or SSID_BAD.search(x["ssid"]):
+        if not x["ssid"]:
+            e.append(("WIZ017", {"k": x["key"]}))
+        elif len(x["ssid"].encode("utf-8")) > 32 or SSID_BAD.search(x["ssid"]):
             e.append(("WIZ043", {"k": x["key"], "s": x["ssid"]}))
         if x["vlan"] not in vids or x["vlan"] == ONB_VLAN:
             e.append(("WIZ044", {"k": x["key"], "v": x["vlan"]}))
@@ -667,6 +674,12 @@ def _code(lines, ind=""):
     return [ind + "```", *(ind + x for x in lines), ind + "```"]
 
 
+def mgmt_ports(w):
+    """Management-Ports ohne VLAN-Tagging (Profil access:<MGMT-VLAN>) als (Gerät, Port), für den Admin-PC."""
+    prof = "access:" + str(w["net"]["mgmtVlan"])
+    return [(d, p["port"]) for d in cfm_devices(w) for p in d["ports"] if p["profile"] == prof]
+
+
 def queue_devs(w):
     """Warteschlange am Manager (TODO 114, DO2.4): neue Geräte, deren Gegenstelle cfm vorher im Plan aufnimmt."""
     placed, q = {primary(w)["name"]}, []
@@ -708,6 +721,8 @@ def gen_plan(w, tpl):
     else:
         path = T("WIZ109") + " → " + mgr["name"]
     L.append(T("WIZ104", mv=mv, uplink=mgr["uplink"], path=path))
+    for d, p in mgmt_ports(w):
+        L.append(T("WIZ148", dev=d["name"], port=p, mv=mv, ip=w["net"]["prefix"] + ".240", gw=gw_ip(w)))
     if routers(w):
         L.append(T("WIZ105", gw=gw_ip(w)))
     else:
@@ -807,9 +822,12 @@ def gen_plan(w, tpl):
 
     # 5. Danach
     sec += 1
-    L += [T("WIZ150", n=sec), "", T("WIZ151"), T("WIZ152")]
+    L += [T("WIZ150", n=sec), "", T("WIZ151")]
+    if w["admin"]["wg"]:
+        L.append(T("WIZ149", r=routers(w)[0]["name"]))
+    L.append(T("WIZ152"))
     for f in FEATURES:
-        if f == "WIZ162" and w["extras"]["notify"]:
+        if (f == "WIZ162" and w["extras"]["notify"]) or (f == "WIZ160" and w["admin"]["wg"]):
             continue
         L.append("  - " + T(f))
     return "\n".join(L) + "\n"

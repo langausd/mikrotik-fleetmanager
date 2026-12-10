@@ -85,6 +85,22 @@ class Validate(unittest.TestCase):
         w["devices"][1]["ports"][0]["port"] = "ether1"
         self.assertIn("WIZ034", ids(w))
 
+    def test_missing_answers(self):
+        w = w_()
+        w["admin"]["user"] = ""
+        w["wifi"]["ssids"][0]["ssid"] = ""
+        self.assertIn("WIZ016", ids(w))
+        self.assertIn("WIZ017", ids(w))
+        self.assertNotIn("WIZ007", ids(w))
+        self.assertNotIn("WIZ043", ids(w))
+
+    def test_wg_needs_router(self):
+        w = w_()
+        w["admin"]["wg"] = True
+        self.assertNotIn("WIZ018", ids(w))
+        w["devices"] = [d for d in w["devices"] if "router" not in d.get("role", "")]
+        self.assertIn("WIZ018", ids(w))
+
     def test_ssid_chars(self):
         w = w_()
         w["wifi"]["ssids"][0]["ssid"] = 'a"b'

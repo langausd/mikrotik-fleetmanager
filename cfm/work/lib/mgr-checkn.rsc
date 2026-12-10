@@ -37,7 +37,8 @@
   }
   # Standortkopplung (DR4.3): Name = Zonenname (klein, keine vorhandene Zone), Netze gültig und fremd, Port je
   # Standort eindeutig (auch gegen listenPort), Endpoint als Name:Port oder IP:Port, domain nur mit dns in den Netzen;
-  # ohne pubkey nur eine Warnung (Gegenstelle noch nicht eingerichtet)
+  # ohne pubkey nur eine Warnung (Gegenstelle noch nicht eingerichtet), mit via=wan keine (DR4.3.2: über den
+  # Internet-Router); via nur "wan", mit pubkey ohne Wirkung (Hinweis: Eintrag aufräumen)
   :local sPorts ({})
   :local lp [:tostr ($cfmWg->"listenPort")]
   :if ([:len ($cfmWg->"peers")] > 0 and [:len $lp] > 0) do={ :set ($sPorts->$lp) "listenPort" }
@@ -46,8 +47,14 @@
     :local sw ({%CHK006 sn=$sn%})
     :if (!($sn ~ "^[a-z0-9]([a-z0-9-]*[a-z0-9])?\$")) do={ :set ($err->[:len $err]) ({%CHK007 sw=$sw%}) }
     :if ([:typeof ($z->$sn)] != "nothing" or $sn = "wan" or $sn = "mtupdate") do={ :set ($err->[:len $err]) ({%CHK008 sw=$sw%}) }
-    :foreach k,v in=$sd do={ :if (!($k ~ "^(pubkey|endpoint|port|nets|domain|dns)\$")) do={ :set ($warn->[:len $warn]) ({%CHK009 sw=$sw k=$k%}) } }
-    :if ([:len [:tostr ($sd->"pubkey")]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK010 sw=$sw%}) }
+    :foreach k,v in=$sd do={ :if (!($k ~ "^(pubkey|endpoint|port|nets|domain|dns|via)\$")) do={ :set ($warn->[:len $warn]) ({%CHK009 sw=$sw k=$k%}) } }
+    :local via [:tostr ($sd->"via")]
+    :if ([:len $via] > 0 and $via != "wan") do={ :set ($err->[:len $err]) ({%CHK233 sw=$sw via=$via%}) }
+    :if ([:len [:tostr ($sd->"pubkey")]] = 0) do={
+      :if ($via != "wan") do={ :set ($warn->[:len $warn]) ({%CHK010 sw=$sw%}) }
+    } else={
+      :if ($via = "wan") do={ :set ($warn->[:len $warn]) ({%CHK234 sw=$sw%}) }
+    }
     :if ([:len ($sd->"nets")] = 0) do={ :set ($err->[:len $err]) ({%CHK011 sw=$sw%}) }
     :foreach n in=($sd->"nets") do={
       :if (![$cidrOk $n]) do={ :set ($err->[:len $err]) ({%CHK012 sw=$sw n=$n%}) } else={

@@ -596,21 +596,10 @@ class MainTest(unittest.TestCase):
             with open(ziel) as f:
                 self.assertEqual(json.load(f), json.loads(json.dumps(plan_basis())))
 
-    def test_alte_optionen_mit_warnung(self):
-        # deutsche Optionen vor cfm 0.9.0 gehen bis 1.0.0, mit Warnung (DG1.7.2)
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            out = nb.old_options(["--plan", "p", "--plan-speichern=z.json", "--unsicher", "--ist", "--istx"])
-        self.assertEqual(out, ["--plan", "p", "--save-plan=z.json", "--insecure", "--live", "--istx"])
-        self.assertIn("--plan-speichern heißt jetzt --save-plan", err.getvalue())
-        self.assertEqual(err.getvalue().count("Warnung"), 3)
-        with tempfile.TemporaryDirectory() as d:
-            pf, ziel = os.path.join(d, "plan.json"), os.path.join(d, "neu.json")
-            with open(pf, "w") as f:
-                json.dump(plan_basis(), f)
-            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                self.assertEqual(nb.main(["--plan", pf, "--plan-speichern", ziel]), 0)
-            self.assertTrue(os.path.exists(ziel))
+    def test_alte_optionen_entfallen(self):
+        # deutsche Optionen vor cfm 0.9.0 gingen bis 1.0.0 mit Warnung (DG1.7.2), seit 1.0.0 nicht mehr
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            nb.main(["--plan", "p", "--plan-speichern", "z.json"])
 
     def test_main(self):
         with tempfile.TemporaryDirectory() as d:
@@ -665,22 +654,10 @@ class Englisch(unittest.TestCase):
 
 
 class AlteNamen(unittest.TestCase):
-    def test_weiterleitung(self):
-        """0.9.1: netbox-abgleich.py/-uebernahme.py leiten bis 1.0.0 weiter (Aufruf mit Warnung, Laden ohne)"""
-        import subprocess
-        import sys
-        for alt, neu in (("netbox-abgleich.py", "netbox-compare.py"), ("netbox-uebernahme.py", "netbox-adopt.py")):
-            r = subprocess.run([sys.executable, os.path.join(HERE, alt), "--help"], capture_output=True, text=True)
-            self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertIn("heißt jetzt " + neu, r.stderr)
-            self.assertIn("usage:", r.stdout)
-        spec = importlib.util.spec_from_file_location("nbalt", os.path.join(HERE, "netbox-abgleich.py"))
-        m = importlib.util.module_from_spec(spec)
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            spec.loader.exec_module(m)
-        self.assertEqual(err.getvalue(), "")
-        self.assertTrue(callable(m.plan_from_netbox) and callable(m.abgleich))
+    def test_entfallen(self):
+        """1.0.0: netbox-abgleich.py/-uebernahme.py (Weiterleitungen seit 0.9.1) gibt es nicht mehr"""
+        for alt in ("netbox-abgleich.py", "netbox-uebernahme.py"):
+            self.assertFalse(os.path.exists(os.path.join(HERE, alt)))
 
 
 if __name__ == "__main__":

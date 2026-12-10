@@ -29,8 +29,6 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _ab = os.path.join(HERE, "netbox-compare.py")
-if not os.path.exists(_ab):
-    _ab = os.path.join(HERE, "netbox-abgleich.py")
 _spec = importlib.util.spec_from_file_location("nbabgleich", _ab)
 ab = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ab)

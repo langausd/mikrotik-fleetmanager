@@ -2477,10 +2477,10 @@ Primary-Manager (SSH); auf den Geräten selbst ändert keines etwas.
 
 Die Optionen sind seit cfm 0.9.0 englisch (DG1.7.2): `--write`, `--live`, `--adopt-plan`, `--overwrite`,
 `--read-only`, `--insecure`, `--save-plan`, `--all`, `--type-yaml`, `--vrf-net`, `--diff-file`. Die alten deutschen
-(`--schreiben`, `--ist`, `--plan-uebernehmen` …) gehen bis 1.0.0 weiter, mit einer Warnung – Timer und Skripte, die
-sie nutzen, dann umstellen. Seit 0.9.1 sind auch die Namen englisch: `netbox-compare.py` (bis 0.9.0
-`netbox-abgleich.py`) und `netbox-adopt.py` (`netbox-uebernahme.py`); die alten Dateien leiten bis 1.0.0 mit Warnung
-weiter, auch für das Custom Script mit altem Pfad in `/etc/cfm-netbox.json`. Die Ist-Felder heißen `cfm_live_*` (bis
+(`--schreiben`, `--ist`, `--plan-uebernehmen` …) gingen bis 0.9.x mit Warnung, seit 1.0.0 nicht mehr. Seit 0.9.1
+sind auch die Namen englisch: `netbox-compare.py` (bis 0.9.0 `netbox-abgleich.py`) und `netbox-adopt.py`
+(`netbox-uebernahme.py`); die alten Dateien gibt es seit 1.0.0 nicht mehr – Timer, Skripte und `"tool"` in
+`/etc/cfm-netbox.json` auf die neuen Namen umstellen. Die Ist-Felder heißen `cfm_live_*` (bis
 0.9.0 `cfm_ist_*`), `--json` liefert englische Schlüssel (`area`, `kind`, `object`, `text`).
 
 **Einführung an einem Standort**, Schritt für Schritt (so am zweiten Standort gegen NetBox 4.6 gelaufen, TEST-STATUS):

@@ -2396,10 +2396,10 @@ to the primary manager (SSH); none of them changes anything on the devices thems
 
 The options are English since cfm 0.9.0 (DG1.7.2): `--write`, `--live`, `--adopt-plan`, `--overwrite`,
 `--read-only`, `--insecure`, `--save-plan`, `--all`, `--type-yaml`, `--vrf-net`, `--diff-file`. The old German ones
-(`--schreiben`, `--ist`, `--plan-uebernehmen` …) keep working until 1.0.0, with a warning – switch timers and scripts
-that use them. Since 0.9.1 the names are English too: `netbox-compare.py` (up to 0.9.0 `netbox-abgleich.py`) and
-`netbox-adopt.py` (`netbox-uebernahme.py`); the old files forward until 1.0.0 with a warning, also for the custom
-script with the old path in `/etc/cfm-netbox.json`. The actual-state fields are named `cfm_live_*` (up to 0.9.0
+(`--schreiben`, `--ist`, `--plan-uebernehmen` …) worked with a warning up to 0.9.x, no longer since 1.0.0. Since 0.9.1
+the names are English too: `netbox-compare.py` (up to 0.9.0 `netbox-abgleich.py`) and `netbox-adopt.py`
+(`netbox-uebernahme.py`); the old files are gone since 1.0.0 – switch timers, scripts and `"tool"` in
+`/etc/cfm-netbox.json` to the new names. The actual-state fields are named `cfm_live_*` (up to 0.9.0
 `cfm_ist_*`), `--json` returns English keys (`area`, `kind`, `object`, `text`).
 
 **Introduction at a site**, step by step (run this way at the second site against NetBox 4.6, TEST-STATUS):

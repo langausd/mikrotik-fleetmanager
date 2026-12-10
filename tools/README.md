@@ -465,7 +465,7 @@ in the cfm-Editor (DT3.4.1).
 
 Compares the planning in NetBox with cfm and the devices (TODO 55, DT2.3, admin guide 8.21). NetBox is the planning
 state, cfm stays in charge: the tool changes nothing, neither in NetBox nor in the site data, it only reports. Up to
-0.9.0 it was named `netbox-abgleich.py`; the old name forwards with a warning until 1.0.0.
+0.9.0 it was named `netbox-abgleich.py` (forwarding up to 0.9.x, removed in 1.0.0).
 
 ```bash
 NETBOX_TOKEN=… tools/netbox-compare.py --netbox https://netbox.example --site <slug> --manager admin@192.168.10.2
@@ -619,7 +619,7 @@ Proxmox: `tools/pve/`.
 
 ## `netbox-adopt.py`
 
-Up to 0.9.0 `netbox-uebernahme.py` (forwards with a warning until 1.0.0). Opposite direction to `netbox-import.py`
+Up to 0.9.0 `netbox-uebernahme.py` (forwarding up to 0.9.x, removed in 1.0.0). Opposite direction to `netbox-import.py`
 (TODO 55, DT2.5, admin guide 8.21): plan from NetBox as a unified diff against a site overlay –
 `ports`/`portDefault`/`links` of the hostfiles, leases with DNS names and MAC, new VLANs as a comment, LAGs as `bonds`
 in the hostfile or as an MLAG bond in `mlag.rsc`, tunnels `wg-site-*` as a comment in `wireguard.rsc` (DT2.9).

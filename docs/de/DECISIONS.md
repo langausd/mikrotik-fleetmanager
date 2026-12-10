@@ -1860,7 +1860,7 @@ SLAAC wartete nur 60 s auf das nächste RA (Intervall 200–600 s) – behoben. 
 
 #### <a id="dr5.2"></a>DR5.2 · Freigabelisten und mtupdate für IPv6
 
-*2026-12-10 · TODO 13, Entwurf (PR), Labor offen*
+*2026-12-10 · TODO 13*
 
 **Frage:** Mit DR5.1 erreicht eine Zone, die nur Freigaben hat (`iot = *allow:iot-cloud`), über IPv6 nichts. Die
 Clients versuchen IPv6 zuerst und fallen erst nach einem Timeout auf IPv4 zurück; Cloud-Geräte verbinden sich zäh.
@@ -1877,7 +1877,8 @@ bekommt keine IPv6-Regel. `mtupdate` geht genauso (Liste `cfm-mtupdate` mit den 
 `/ipv6/firewall/address-list`.
 
 **Labor:** `e2e.sh` 14r prüft Liste und Regel (Hostname `cloud.example.com` in der IPv6-Liste, Regel `iot` →
-`cfm-allow-iot-cloud`, keine Regel für die Liste nur aus IPv4-Adressen, `mtupdate`-Liste) und das Entfernen. Offen:
+`cfm-allow-iot-cloud`, keine Regel für die Liste nur aus IPv4-Adressen, `mtupdate`-Liste) und das Entfernen;
+bestanden 10.12.2026 (7.24.5, `e2e.sh fresh` 652/653, das ✘ nur wegen `git archive`). Hardware offen. Offen:
 ob der FWD-Eintrag AAAA-Antworten in die IPv6-Liste schreibt (Handbuch sagt es nicht ausdrücklich).
 
 ## <a id="dn"></a>DN · Netzdienste

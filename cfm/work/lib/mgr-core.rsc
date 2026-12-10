@@ -70,6 +70,7 @@
 #   $cfmOnboard sw=<switch> port=<port> [name=<n>]   Port temporär ins Onboarding-VLAN
 #   $cfmOnboard manual=yes [name=<n>] [sw=.. port=..]  Switch nicht verwaltet: Port schaltet der Admin
 #   $cfmOnboardStatus | $cfmOnboardAbort | $cfmPending | $cfmApprove serial=.. name=.. ip=..
+#   $cfmOnboardQueue [add name=<n> sw=.. port=.. | add file=<csv> | start | stop | skip | clear]   mehrere Geräte nacheinander
 # Automatisch: $cfmTick (Scheduler cfm-mgr-tick, Intervall global.rsc "mgrTick", Default 10m),
 # $cfmOnbTickRun (Scheduler cfm-mgr-onb-tick, fest 1m, nur fürs Onboarding), $cfmFollow (Scheduler
 # cfm-mgr-follow, 30 s, nur nach einem Push an einen CAPsMAN, bis er gemeldet hat); der Tick holt beendete

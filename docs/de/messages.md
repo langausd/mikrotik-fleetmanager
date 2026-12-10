@@ -569,6 +569,15 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-ONB094` | `Onboarding-Port {sw}/{port} aktiv` |
 | `cfm-ONB100` | `Onboarding {nm}: Update-Prüfung gescheitert ({up}) - weiter mit RouterOS {ver}` |
 | `cfm-ONB101` | `{sw}/{port} führt das MGMT-VLAN {mv} nicht getaggt (Access-Profil?) - das Gerät wäre nach dem Bootstrap nicht erreichbar, und BPDU-Guard sperrt seine Werks-Bridge. Zielport mit Trunk-Profil wählen (z.B. trunk, trunk-ap)` |
+| `cfm-ONB112` | `Aufruf: $cfmOnboardQueue [add name=<n> sw=<switch> port=<port> \| add name=<n> manual=yes [sw=.. port=..] \| add file=<csv> \| start \| stop \| skip \| clear]` |
+| `cfm-ONB117` | `Onboarding-Warteschlange abgearbeitet` |
+| `cfm-ONB118` | `Onboarding-Warteschlange angehalten bei {name}: {err} – $cfmOnboardQueue zeigt den Stand, start versucht es erneut, skip lässt das Gerät aus` |
+| `cfm-ONB119` | `Onboarding-Warteschlange: {name} startet ({w})` |
+| `cfm-ONB121` | `Name, Switch und Port ohne Leerzeichen` |
+| `cfm-ONB123` | `Datei {f} nicht gefunden (hochladen, z.B. per WebFig > Files)` |
+| `cfm-ONB124` | `{f}: keine Einträge (Kopfzeile und mindestens eine Zeile)` |
+| `cfm-ONB125` | `{f}, Zeile {i} (Leer- und #-Zeilen nicht gezählt): {e} - nichts eingetragen` |
+| `cfm-ONB126` | `CSV-Kopfzeile braucht die Spalten name sowie sw und port (oder manual); dazu optional serial, ip, role, ring, pw` |
 
 <a id="ros"></a>
 ## ROS – RouterOS-Updates

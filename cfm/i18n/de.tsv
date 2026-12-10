@@ -1073,6 +1073,34 @@ ONB098	-	FEHLER: {fail}
 ONB099	-	erfolgreich: {nm}
 ONB100	L	Onboarding {nm}: Update-Prüfung gescheitert ({up}) - weiter mit RouterOS {ver}
 ONB101	L	{sw}/{port} führt das MGMT-VLAN {mv} nicht getaggt (Access-Profil?) - das Gerät wäre nach dem Bootstrap nicht erreichbar, und BPDU-Guard sperrt seine Werks-Bridge. Zielport mit Trunk-Profil wählen (z.B. trunk, trunk-ap)
+ONB102	-	{name}: nicht registriert – erst $cfmRegister name=<n> serial=<s> ip=<ip> …
+ONB103	-	{name} ist schon aufgenommen – nichts zu tun
+ONB104	-	{name} steht schon in der Warteschlange
+ONB105	-	Warteschlange: {n}. {name} an {w}
+ONB106	-	Onboarding-Warteschlange leer – Geräte mit $cfmOnboardQueue add name=<n> sw=<switch> port=<port> eintragen, dann $cfmOnboardQueue start
+ONB107	-	Sitzung {ses} läuft noch – die Warteschlange macht nach deren Ende weiter
+ONB108	-	Warteschlange angehalten – eine laufende Sitzung läuft zu Ende; weiter mit $cfmOnboardQueue start
+ONB109	-	{name} ist gerade in Arbeit – erst $cfmOnboardAbort
+ONB110	-	{name} aus der Warteschlange genommen
+ONB111	-	Onboarding-Warteschlange geleert
+ONB112	L	Aufruf: $cfmOnboardQueue [add name=<n> sw=<switch> port=<port> | add name=<n> manual=yes [sw=.. port=..] | add file=<csv> | start | stop | skip | clear]
+ONB113	-	Onboarding-Warteschlange: {st}
+ONB114	-	läuft
+ONB115	-	angehalten
+ONB116	-	angehalten nach Fehler: {err}
+ONB117	L	Onboarding-Warteschlange abgearbeitet
+ONB118	L	Onboarding-Warteschlange angehalten bei {name}: {err} – $cfmOnboardQueue zeigt den Stand, start versucht es erneut, skip lässt das Gerät aus
+ONB119	L	Onboarding-Warteschlange: {name} startet ({w})
+ONB120	-	  <- in Arbeit
+ONB121	L	Name, Switch und Port ohne Leerzeichen
+ONB122	-	Warteschlange: {n} Gerät(e) offen – $cfmOnboardQueue
+ONB123	L	Datei {f} nicht gefunden (hochladen, z.B. per WebFig > Files)
+ONB124	L	{f}: keine Einträge (Kopfzeile und mindestens eine Zeile)
+ONB125	L	{f}, Zeile {i} (Leer- und #-Zeilen nicht gezählt): {e} - nichts eingetragen
+ONB126	L	CSV-Kopfzeile braucht die Spalten name sowie sw und port (oder manual); dazu optional serial, ip, role, ring, pw
+ONB127	-	Name fehlt
+ONB128	-	{f} enthielt Passwörter und ist gelöscht
+ONB129	-	{n} Gerät(e) aus {f} in der Warteschlange – weiter mit $cfmOnboardQueue start
 ROS000	-	RouterOS-Updates
 ROS001	-	keine NPK-Kennung
 ROS002	L	Download {fn} Versuch {n} fehlgeschlagen ({fe}) - neuer Versuch in {w} s
@@ -2088,7 +2116,7 @@ WIZ050	-	# Kopf ausgefüllt vom cfm-Wizard für {s} am {d}
 WIZ051	-	leer – ohne Eintrag erreichst du die Geräte nur aus dem MGMT-VLAN
 WIZ052	-	Mit dem cfm-Wizard angelegt (`wizard.json`, Onboarding-Plan in `ONBOARDING.md`)
 WIZ100	-	# Onboarding-Plan – Site {site}
-WIZ101	-	> Erzeugt vom cfm-Wizard am {date} aus `wizard.json`. Reihenfolge nach Admin-Guide 6.4: Router zuerst, dann vom\n> Manager nach außen; ein Gerät steht nie vor seiner Gegenstelle. Immer nur **ein** Onboarding gleichzeitig und\n> währenddessen nicht releasen (7.1). Erledigtes abhaken, Erfahrungen ins Logbuch der `STAND.md`.
+WIZ101	-	> Erzeugt vom cfm-Wizard am {date} aus `wizard.json`. Reihenfolge nach Admin-Guide 6.4: Router zuerst, dann vom\n> Manager nach außen; ein Gerät steht nie vor seiner Gegenstelle. Immer nur **ein** Onboarding gleichzeitig (7.1). Erledigtes abhaken, Erfahrungen ins Logbuch der `STAND.md`.
 WIZ102	-	## {n}. Vorbereitung
 WIZ103	-	- [ ] Site prüfen: `tools/rsc-check.py {site}` (ohne Python: `$cfmCheck` nach dem Upload).
 WIZ104	-	- [ ] Weg zum Manager ({path}): Das MGMT-VLAN {mv} kommt getaggt am Port `{uplink}` des Managers an.
@@ -2126,6 +2154,8 @@ WIZ140	-	Router: stellt danach Gateway {gw}, DNS und NTP im MGMT-VLAN; vorher di
 WIZ141	-	CAPsMAN: nach dem ersten Apply gleich `$cfmSecretPush host={name}`, damit die SSIDs ihre Passphrasen bekommen (6.6).
 WIZ142	-	Backup-Manager: danach `managers` in `global.rsc` prüfen und releasen (6.4).
 WIZ145	-	- [ ] Außerhalb von cfm (nur Gegenstelle, wird nicht angefasst): {list}.
+WIZ146	-	Schneller mit der Warteschlange am Manager (Admin-Guide 7.1): erst jedes neue Gerät registrieren (Schritt 1 unten),\ndann die Befehle hier. Der Manager schaltet einen Port nach dem anderen frei und macht erst weiter, wenn das vorige Gerät\n„ok“ meldet. Bestandsgeräte und Geräte hinter Switches ohne cfm bleiben von Hand (wie unten). Scheitert ein Gerät oder\nfehlt seine Gegenstelle noch, hält die Warteschlange an: `$cfmOnboardQueue` zeigt den Stand, `start` macht weiter.
+WIZ147	-	Oder mit Liste: `onboarding-queue.csv` (liegt neben dieser Datei) um Seriennummern und Aufkleber-Passwörter ergänzen,\nauf den Manager laden (WebFig > Files) und `$cfmOnboardQueue add file=onboarding-queue.csv` – registriert und trägt alle in\neinem Schritt ein, die Datei mit Passwörtern löscht der Manager danach. Dann `$cfmOnboardQueue start`.
 WIZ150	-	## {n}. Danach
 WIZ151	-	- [ ] `$cfmStatus`: alle Geräte „ok“; `$cfmLinks` vergleicht die Verkabelung mit `links` aus den Hostfiles.
 WIZ152	-	- [ ] Weitere Funktionen nach Bedarf, jeweils mit Kapitel im Admin-Guide:

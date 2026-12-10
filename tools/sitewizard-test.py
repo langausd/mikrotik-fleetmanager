@@ -165,6 +165,25 @@ class Generate(unittest.TestCase):
         self.assertIn("$cfmOnboard manual=yes name=sw1 sw=isp-gw port=lan1", plan)
         self.assertIn("$cfmOnboard sw=sw1 port=sfp1 name=rtr1", plan)
 
+    def test_onboard_queue(self):
+        # TODO 114: Warteschlange nur für neue Geräte, deren Gegenstelle vorher aufgenommen ist, ab zwei Geräten
+        w = w_()
+        w["devices"][1]["state"] = "new"       # sw1 hängt an isp-gw (außerhalb von cfm): von Hand
+        plan = sw.generate(w, self.tpl)["ONBOARDING.md"]
+        q = [x for x in plan.splitlines() if x.startswith("$cfmOnboardQueue")]
+        self.assertEqual(q, ["$cfmOnboardQueue add name=rtr1 sw=sw1 port=sfp1",
+                             "$cfmOnboardQueue add name=ap1 sw=cm1 port=ether2", "$cfmOnboardQueue start"])
+        self.assertLess(plan.index("$cfmOnboardQueue start"), plan.index("### 4.1 "))
+        csv = sw.generate(w, self.tpl)["onboarding-queue.csv"].splitlines()
+        self.assertEqual(csv[0], "name;sw;port;serial;ip;role;ring;pw")
+        self.assertEqual([x.split(";")[:3] for x in csv[1:]], [["rtr1", "sw1", "sfp1"], ["ap1", "cm1", "ether2"]])
+        for d in w["devices"]:
+            if d["name"] == "ap1":
+                d["state"] = "keep"           # nur noch rtr1: ein Gerät braucht keine Warteschlange
+        f = sw.generate(w, self.tpl)
+        self.assertNotIn("$cfmOnboardQueue", f["ONBOARDING.md"])
+        self.assertNotIn("onboarding-queue.csv", f)
+
     def test_wizard_json_roundtrip(self):
         w = w_()
         f = sw.generate(w, self.tpl)

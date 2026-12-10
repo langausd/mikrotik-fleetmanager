@@ -2150,6 +2150,12 @@ and in `global.rsc` the policy: `"b"="lan,iot"` (what B reaches here) and `"lan"
    networks (e.g. a VPN of the internet router, 8.13) stays untouched until step 3. The first release creates `wg.site`
    and shows `wgsitepub` in `$cfmShow host=<router>` (or `meta/vault.dat`). As with `wg.admin`, after a framework
    update it takes two releases (the first brings the manager library), then `$cfmSecretPush`.
+   **If the path runs via a VPN of the internet router until then** (e.g. the LAN-to-LAN VPN of the Fritz!Boxes), add
+   `"via"="wan"` at both sites (DR4.3.2): the routers then already forward `domain` to `dns` (via their default route,
+   i.e. the internet router) and accept DNS (port 53) from `nets` on the WAN too – otherwise they drop queries from the
+   other site, because the internet router's LAN is their WAN. No warning; `$cfmShow` names the state and leaves out
+   the route suggestion of step 4. From the `pubkey` on (step 3) `via` has no effect any more (note in `$cfmCheck`) and
+   can go.
 3. Enter the other side's `wgsitepub` as `pubkey` → release. Same on both sides: the tunnel is up as soon as both peers
    have resolved their endpoints (`cfm-wgsite` every 2 min; `/interface/wireguard/peers/print` shows
    `last-handshake`). From now on the routers route the other side's networks through the tunnel. If the path used to

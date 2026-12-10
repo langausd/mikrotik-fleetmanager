@@ -547,6 +547,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **Eigene DNS-Einträge** (DN3.3, TODO 117, 2026-12-07, Labor `e2e-vrrp.sh` 14, `e2e.sh` 14s): Einträge am ersten
   Standort aus den `post.rsc` nach `records` umziehen, im selben Release. Erwartet: `$cfmCheck` ohne Doppel-Meldung,
   Apply ohne Fehler, die Namen lösen auf allen Routern auf.
+* **Standort über den Internet-Router** (DR4.3.2, TODO 122, 2026-12-10, Labor `e2e-vrrp.sh` 5d): an beiden Standorten
+  `"via"="wan"` in `sites` (ohne `pubkey`, LAN-LAN-VPN der Fritz!Boxen) → Release. Erwartet: `dig @<Resolver-VIP>
+  <name>` aus dem anderen Standort wird beantwortet, ein Client mit dem eigenen Router als DNS löst Namen beider
+  Standorte auf (auch eigene Namen unter der Domain des anderen); `$cfmShow` nennt „über den Internet-Router“, kein
+  CHK010 mehr.
 * **IPv6-Grundgerüst** (DR5.1, 2026-12-03, Labor `e2e.sh` 14r): am Router eines Standorts mit DHCPv6-PD von der
   Fritz!Box (Präfix kommt an, je VLAN ein /64, Default-Route über den DHCPv6-Client), ULA und ein VLAN mit `"ipv6"="yes"`:
   Clients (Windows, Android, iOS, Linux) bekommen per SLAAC eine Adresse und die ULA des Routers als DNS-Server,

@@ -29,6 +29,9 @@
 #   nets      Netze des Standorts, die über den Tunnel erreichbar sind (allowed-address und Routen)
 #   domain    DNS-Namen des Standorts (dessen global.rsc domain) samt Subdomains an dessen Resolver "dns"
 #             (eine Adresse in nets, z.B. dessen LAN-Gateway/VIP) weiterleiten
+#   via       "wan" = solange pubkey leer ist, ist der Standort über den Internet-Router erreichbar (z.B. dessen
+#             LAN-LAN-VPN, DR4.3.2): DNS-Weiterleitung von domain an dns über die normale Route, DNS (Port 53) aus
+#             nets am WAN offen, ohne Warnung; Tunnel und Routen wie ohne via erst mit pubkey (via dann entfernen)
 # Bei VRRP hält der Master des WAN-VLANs den Tunnel; Backups routen über die MGMT-VIP (Distanz 10). Clients,
 # die den Internet-Router als Gateway nutzen, brauchen dort Routen zu nets ($cfmShow nennt sie).
 #

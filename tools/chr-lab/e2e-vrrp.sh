@@ -258,16 +258,16 @@ r 4 '/ip/address/add address=192.168.77.1/24 interface=wgs' >/dev/null
 spub=$(r 4 ':put ("K=" . [/interface/wireguard/get [find name=wgs] public-key])' | grep -o 'K=.*' | cut -d= -f2-)
 rm -f "$LAB/ddns.jsonl"; python3 ./fake-ddns.py $((LABPORT+92)) "$LAB/ddns.jsonl" "lab:geheim" & dpid=$!
 # erst vorbereitet ohne pubkey (DR4.3.1, wie am Standort: der Schlüssel der Gegenseite kommt mit deren erstem Release)
-wgsite() { printf ':global cfmWg {"listenPort"=13231;"net"="192.168.250.0/24";"peers"={"adm"={"pubkey"="%s";"addr"=2}};"self"={"name"="lab";"ddns"={"type"="dyndns2";"url"="http://10.0.2.2:%s/nic/update";"name"="lab.dyn.example";"ipUrl"="http://10.0.2.2:%s/ip";"interval"="1m"}};"sites"={"site2"={"pubkey"="%s";"endpoint"="site2.lab:13232";"nets"={"192.168.77.0/24"};"domain"="site2.lab";"dns"="192.168.77.1"}}}\n' "$cpub" $((LABPORT+92)) $((LABPORT+92)) "$1" > "$LAB/wg-site.rsc"
+wgsite() { printf ':global cfmWg {"listenPort"=13231;"net"="192.168.250.0/24";"peers"={"adm"={"pubkey"="%s";"addr"=2}};"self"={"name"="lab";"ddns"={"type"="dyndns2";"url"="http://10.0.2.2:%s/nic/update";"name"="lab.dyn.example";"ipUrl"="http://10.0.2.2:%s/ip";"interval"="1m"}};"sites"={"site2"={"pubkey"="%s";"endpoint"="site2.lab:13232";"nets"={"192.168.77.0/24"};"domain"="site2.lab";"dns"="192.168.77.1"%s}}}\n' "$cpub" $((LABPORT+92)) $((LABPORT+92)) "$1" "${2:+;\"via\"=\"$2\"}" > "$LAB/wg-site.rsc"
   echo "put $LAB/wg-site.rsc cfm/work/wireguard.rsc" | put 1; }
 wgsite ""
 for n in r1 r2 cm1; do mgr ':local f [/file/find name="cfm/work/hosts/'$n'.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmG->\"policy\"->\"site2\") \"lan,iot\"; :set (\$cfmG->\"policy\"->\"lan\") \"iot,guest,wan,site2\"\n")' >/dev/null; done
 # Prüfung: Standort als Zone in der Policy, Warnung ohne Zugang im Vault; Fehlerfälle
 out=$(mgr ':global cfmCheck; :local c [$cfmCheck]; :put ("E=" . [:len ($c->"err")]); :foreach e in=($c->"err") do={ :put ("ERR " . $e) }; :foreach e in=($c->"warn") do={ :put ("W " . $e) }')
 echo "$out" | grep -q "^E=0" && echo "$out" | grep -q "W cfm-CHK031 " && ok "Prüfung: Zone site2 in der Policy ok, Hinweis auf ddns.auth" || { bad "Prüfung Standortkopplung"; echo "$out" | head -6; }
-out=$(mgr ':global e2eW5d [/file/get [/file/find name="cfm/work/wireguard.rsc"] contents]; :global cfmCheck; /file/set [/file/find name="cfm/work/wireguard.rsc"] contents=($e2eW5d . ":set (\$cfmWg->\"sites\"->\"Lan\") {\"nets\"={\"192.168.20.0/24\";\"x\"};\"port\"=13231;\"endpoint\"=\"a b:x\";\"domain\"=\"q.example\"}\n:set (\$cfmWg->\"self\"->\"ddns\"->\"type\") \"ftp\"\n"); :local c [$cfmCheck]; :foreach e in=($c->"err") do={ :put ("ERR " . $e) }; :foreach e in=($c->"warn") do={ :put ("W " . $e) }')
-n=0; for m in "$(txr CHK007 sw='.*sites Lan: ')" "$(txr CHK013 sw='.*sites Lan: ' n=192.168.20.0/24 vid=20)" "$(txr CHK012 sw='.*sites Lan: ' n=x)" "$(txr CHK016 sw='.*sites Lan: ' sp=13231 sp2=listenPort)" "$(txr CHK018 sw='.*sites Lan: ' ep='a b:x')" "$(txr CHK022 sw='.*sites Lan: ')" "W cfm-CHK010 .*Lan" "$(txr CHK028 dw='.*self.ddns: ' dt=ftp)"; do echo "$out" | grep -q "$m" && n=$((n+1)); done
-[ $n = 8 ] && ok "Prüfung: Standort-Name, Netze, Port, Endpoint, domain ohne dns, pubkey, ddns type (8 Meldungen)" || { bad "Prüfung Standort-Fehlerfälle: $n/8"; echo "$out" | grep -E "Lan|ddns" | head -8; }
+out=$(mgr ':global e2eW5d [/file/get [/file/find name="cfm/work/wireguard.rsc"] contents]; :global cfmCheck; /file/set [/file/find name="cfm/work/wireguard.rsc"] contents=($e2eW5d . ":set (\$cfmWg->\"sites\"->\"Lan\") {\"nets\"={\"192.168.20.0/24\";\"x\"};\"port\"=13231;\"endpoint\"=\"a b:x\";\"domain\"=\"q.example\";\"via\"=\"fritz\"}\n:set (\$cfmWg->\"self\"->\"ddns\"->\"type\") \"ftp\"\n"); :local c [$cfmCheck]; :foreach e in=($c->"err") do={ :put ("ERR " . $e) }; :foreach e in=($c->"warn") do={ :put ("W " . $e) }')
+n=0; for m in "$(txr CHK007 sw='.*sites Lan: ')" "$(txr CHK013 sw='.*sites Lan: ' n=192.168.20.0/24 vid=20)" "$(txr CHK012 sw='.*sites Lan: ' n=x)" "$(txr CHK016 sw='.*sites Lan: ' sp=13231 sp2=listenPort)" "$(txr CHK018 sw='.*sites Lan: ' ep='a b:x')" "$(txr CHK022 sw='.*sites Lan: ')" "W cfm-CHK010 .*Lan" "$(txr CHK028 dw='.*self.ddns: ' dt=ftp)" "$(txr CHK233 sw='.*sites Lan: ' via=fritz)"; do echo "$out" | grep -q "$m" && n=$((n+1)); done
+[ $n = 9 ] && ok "Prüfung: Standort-Name, Netze, Port, Endpoint, domain ohne dns, pubkey, ddns type, via (9 Meldungen)" || { bad "Prüfung Standort-Fehlerfälle: $n/9"; echo "$out" | grep -E "Lan|ddns" | head -9; }
 mgr ':global e2eW5d; /file/set [/file/find name="cfm/work/wireguard.rsc"] contents=$e2eW5d' >/dev/null
 mgr '$cfmSecret key=ddns.auth value="lab:geheim"' >/dev/null
 mgr '$cfmRelease all=yes' >/dev/null
@@ -284,12 +284,31 @@ expect 5 '[:len [/ip/route/find where comment~"^cfm:rt:site:"]] = 0' "sw1 (eigen
 # Probelauf (TODO 111): Router meldet XST003, $cfmCheck schon CHK010 - die Ausgabe zeigt es einmal, mit Umlauten
 out=$(mgr '$cfmPlan host=r1')
 echo "$out" | grep -q "# Plan r1" && [ "$(echo "$out" | grep -c "cfm-CHK010")" = 1 ] && echo "$out" | grep -q "$(txr CHK010 sw='.*')" && ! echo "$out" | grep -q "cfm-XST003" && expect 1 '[:typeof [:find [/file/get [/file/find name="cfm/state/r1/plan.txt"] contents] "cfm-XST003"]] = "num"' "\$cfmPlan: Router-Warnung XST003 im Plan, in der Ausgabe nur CHK010 vom Manager (mit Umlauten)" || { bad "\$cfmPlan: Dublette XST003/CHK010"; echo "$out" | grep -E "CHK010|XST003|Plan r1" | head -4; }
-# jetzt mit dem Schlüssel der Gegenstelle
-wgsite "$spub"
+# über den Internet-Router (DR4.3.2, via=wan): DNS-Weiterleitung und DNS aus den Netzen des Standorts am WAN,
+# weiter ohne Tunnel und Routen, ohne Warnung. Anfrage vom Internet-Router mit Quelle im Standort-Netz (src-nat)
+wgsite "" wan
 out=$(mgr ':global cfmCheck; :local c [$cfmCheck]; :put ("E=" . [:len ($c->"err")]); :foreach e in=($c->"warn") do={ :put ("W " . $e) }')
-echo "$out" | grep -q "^E=0" && echo "$out" | grep -q "W cfm-CHK040 .*VLAN 20.*192.168.77.0/24.*site2" && ok "Prüfung: asymRouting-Netz = Netz eines Standorts mit pubkey -> Warnung (DR3.2.1)" || { bad "Prüfung asymRouting gegen sites"; echo "$out" | grep -i "asym\|^E=" | head -4; }
+echo "$out" | grep -q "^E=0" && ! echo "$out" | grep -q "W cfm-CHK010 " && ok "Prüfung: via=wan ohne pubkey ohne Warnung CHK010 (DR4.3.2)" || { bad "Prüfung via=wan"; echo "$out" | grep -E "^E=|CHK010|CHK23" | head -4; }
 mgr '$cfmRelease all=yes' >/dev/null
 for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 5 $n || bad "$n: v5 nicht angewendet ($(stat $n res))"; done
+for i in 2 3 1; do
+  expect $i '[/ip/dns/static/get [find where comment="cfm:dnssite:site2"] forward-to] = "192.168.77.1" and [:len [/ip/route/find where comment~"^cfm:rt[sb]:site2"]] = 0 and [:len [/interface/wireguard/peers/find where comment~"^cfm:wgp:site:"]] = 0 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and chain=input and in-interface-list="WAN" and src-address="192.168.77.0/24" and dst-port="53" and action=accept]] = 2' "vm$i: via=wan - DNS-Weiterleitung site2.lab und DNS aus 192.168.77.0/24 am WAN (udp+tcp), weiter ohne Peer und Routen (DR4.3.2)"
+done
+out=$(mgr '$cfmShow host=r1')
+echo "$out" | grep -q "$(txr SHW071 t='.*site2.*')" && ! echo "$out" | grep -q "192.168.77.0/24 -> " && ok "\$cfmShow: site2 über den Internet-Router, kein Routen-Vorschlag" || { bad "\$cfmShow via=wan"; echo "$out" | grep -A1 "site2" | head -4; }
+dn=$(r 2 ':put [/ip/dns/static/get [:pick [find where comment~"^cfm:" and type="A"] 0] name]' | tail -1)
+wandnsq() { r 4 "/ip/firewall/nat/remove [find comment=lab-dns]; /ip/firewall/nat/add chain=srcnat dst-address=192.168.20.2 protocol=udp dst-port=53 action=src-nat to-addresses=$1 comment=lab-dns; :do { :put (\"R=\" . [:resolve domain-name=$dn server=192.168.20.2]) } on-error={ :put R=err }" | grep -o 'R=.*' | tail -1; }
+a=$(wandnsq 192.168.98.9); b=$(wandnsq 192.168.77.9)
+[ -n "$dn" ] && ! echo "$a" | grep -q "^R=[0-9]" && [ "${b#R=}" != err ] && [ -n "${b#R=}" ] && ok "DNS über den Internet-Router: $dn aus 192.168.77.9 beantwortet, aus 192.168.98.9 (kein Standort-Netz) nicht" || bad "DNS über den Internet-Router: $dn aus .98.9 $a, aus .77.9 $b"
+r 4 '/ip/firewall/nat/remove [find comment=lab-dns]' >/dev/null
+# jetzt mit dem Schlüssel der Gegenstelle; via=wan bleibt stehen -> ohne Wirkung, Hinweis in der Prüfung
+wgsite "$spub" wan
+out=$(mgr ':global cfmCheck; :local c [$cfmCheck]; :put ("E=" . [:len ($c->"err")]); :foreach e in=($c->"warn") do={ :put ("W " . $e) }')
+echo "$out" | grep -q "^E=0" && echo "$out" | grep -q "W cfm-CHK040 .*VLAN 20.*192.168.77.0/24.*site2" && ok "Prüfung: asymRouting-Netz = Netz eines Standorts mit pubkey -> Warnung (DR3.2.1)" || { bad "Prüfung asymRouting gegen sites"; echo "$out" | grep -i "asym\|^E=" | head -4; }
+echo "$out" | grep -q "$(txr CHK234 sw='.*site2: ')" && ok "Prüfung: via=wan mit pubkey -> Hinweis (DR4.3.2)" || { bad "Prüfung via=wan mit pubkey"; echo "$out" | grep -E "site2" | head -4; }
+mgr '$cfmRelease all=yes' >/dev/null
+for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 6 $n || bad "$n: v6 nicht angewendet ($(stat $n res))"; done
+for i in 2 3 1; do expect $i '[:len [/ip/firewall/filter/find where comment~"^cfm:fw" and src-address="192.168.77.0/24"]] = 0' "vm$i: mit pubkey keine DNS-Freigabe am WAN mehr für 192.168.77.0/24 (DR4.3.2)"; done
 for i in 2 3 1; do
   expect $i '[:len [/ip/firewall/raw/find where comment~"^cfm:raw:" and dst-address="192.168.77.0/24"]] = 0 and [:len [/ip/firewall/raw/find where comment~"^cfm:raw:" and dst-address="192.168.99.0/24"]] = 1 and [:len [/ip/firewall/raw/find where comment~"^cfm:raw:"]] = 2' "vm$i: notrack für 192.168.77.0/24 entfällt mit dem Tunnel, Internet und 192.168.99.0/24 bleiben (DR3.2.1)"
 done
@@ -374,7 +393,7 @@ done
 step "11. asymRouting wieder aus (DR3.2): raw-Regel verschwindet"
 mgr ':local f [/file/find name="cfm/work/vlans.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmVlans->\"20\"->\"asymRouting\") \"\"\n")' >/dev/null
 mgr '$cfmRelease all=yes' >/dev/null
-for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac; agentwait $vm 6 $n || bad "$n: v6 nicht angewendet"; done
+for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac; agentwait $vm 7 $n || bad "$n: v7 nicht angewendet"; done
 for i in 2 3 1; do expect $i '[:len [/ip/firewall/raw/find where comment~"^cfm:"]] = 0' "vm$i: notrack-Regel entfernt"; done
 [ "$(asymtcp)" = err ] && ok "Ohne asymRouting wieder: TCP über die VIP ins Internet verworfen (bisheriges Verhalten)" || bad "Nach dem Abschalten geht TCP über die VIP noch"
 [ "$(asymtcp 192.168.99.1)" = err ] && ok "Ohne asymRouting wieder: TCP über die VIP zu 192.168.99.1 verworfen" || bad "Nach dem Abschalten geht TCP zu 192.168.99.1 noch"
@@ -384,7 +403,7 @@ printf ':global cfmWg {"listenPort"=13231;"net"="192.168.250.0/24";"peers"={"adm
 echo "put $LAB/wg-off.rsc cfm/work/wireguard.rsc" | put 1
 for n in r1 r2 cm1; do mgr ':local f [/file/find name="cfm/work/hosts/'$n'.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmG->\"policy\"->\"site2\"); :set (\$cfmG->\"policy\"->\"lan\") \"iot,guest,wan\"\n")' >/dev/null; done
 mgr '$cfmRelease all=yes' >/dev/null
-for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 7 $n || bad "$n: v7 nicht angewendet ($(stat $n res))"; done
+for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 8 $n || bad "$n: v8 nicht angewendet ($(stat $n res))"; done
 for i in 2 3 1; do expect $i '[:len [/interface/wireguard/find where name~"^wg-site-"]] = 0 and [:len [/interface/wireguard/peers/find where comment~"^cfm:wgp:site:"]] = 0 and [:len [/ip/route/find where comment~"^cfm:rt[sb]:"]] = 0 and [:len [/interface/list/find where name="Z-site2"]] = 0 and [:len [/ip/dns/static/find where comment~"^cfm:dnssite:"]] = 0 and [:len [/system/script/find where name~"^cfm-(wgsite|ddns)\$"]] = 0 and [:len [/system/scheduler/find where name~"^cfm-(wgsite|ddns)\$"]] = 0 and [:len [/interface/wireguard/find where name="wg-admin"]] = 1' "vm$i: Standortkopplung und DynDNS abgebaut, wg-admin bleibt"; done
 expect 5 '[:len [/ip/route/find where comment~"^cfm:rt:site:"]] = 0' "sw1: Route zum Standort entfernt"
 
@@ -393,7 +412,7 @@ step "13. Feste Lease: Adresse an eine andere MAC unter neuem Namen (Hardware 20
 mgr ':local f [/file/find name="cfm/work/leases.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmLeases->\"20\") {\"labpc2\"={\"mac\"=\"02:00:00:00:20:43\";\"ip\"=42}}\n")' >/dev/null
 mgr '$cfmRelease all=yes' >/dev/null
 for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
-  agentwait $vm 8 $n && [ "$(stat $n res)" = ok ] && ok "$n: v8 angewendet (ok)" || bad "$n: v8 nicht angewendet ($(stat $n res))"
+  agentwait $vm 9 $n && [ "$(stat $n res)" = ok ] && ok "$n: v9 angewendet (ok)" || bad "$n: v9 nicht angewendet ($(stat $n res))"
 done
 for i in 2 3 1; do expect $i '[:len [/ip/dhcp-server/lease/find where comment="cfm:lease:20:labpc2" and mac-address="02:00:00:00:20:43" and address="192.168.20.42"]] = 1 and [:len [/ip/dhcp-server/lease/find where comment="cfm:lease:20:labpc"]] = 0' "vm$i: Lease labpc2 mit neuer MAC auf .42, labpc entfernt"; done
 r 2 ':put [:len [/log/find where message~"^cfm-RTR006 "]]' | tail -1 | grep -qE "^[1-9]" && ok "r1: Log nennt die entfernte Lease (RTR006)" || bad "r1: keine Log-Zeile RTR006"

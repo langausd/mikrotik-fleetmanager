@@ -88,6 +88,11 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 * **Own DNS records** (DN3.3, TODO 117, 2026-12-07, lab `e2e-vrrp.sh` 14, `e2e.sh` 14s): move the entries at the first
   site from the `post.rsc` files to `records`, in the same release. Expected: `$cfmCheck` without a duplicate report,
   apply without errors, the names resolve on all routers.
+* **Site through the internet router** (DR4.3.2, TODO 122, 2026-12-10, lab `e2e-vrrp.sh` 5d): at both sites
+  `"via"="wan"` in `sites` (without `pubkey`, LAN-to-LAN VPN of the Fritz!Boxes) → release. Expected: `dig
+  @<resolver VIP> <name>` from the other site is answered, a client with its own router as DNS resolves names of both
+  sites (also own names below the other site's domain); `$cfmShow` says "through the internet router", no CHK010
+  any more.
 * **IPv6 basics** (DR5.1, 2026-12-03, lab `e2e.sh` 14r): on the router of a site with DHCPv6-PD from the Fritz!Box
   (prefix arrives, one /64 per VLAN, default route via the DHCPv6 client), ULA and a VLAN with `"ipv6"="yes"`: clients
   (Windows, Android, iOS, Linux) get an address via SLAAC and the ULA of the router as DNS server, reach the internet

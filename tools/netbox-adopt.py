@@ -39,10 +39,7 @@ import sys
 import urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# netbox-compare.py (bis 0.9.0 netbox-abgleich.py: Kopie mit altem Stand daneben geht auch)
 _ab = os.path.join(HERE, "netbox-compare.py")
-if not os.path.exists(_ab):
-    _ab = os.path.join(HERE, "netbox-abgleich.py")
 _spec = importlib.util.spec_from_file_location("nbabgleich", _ab)
 ab = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ab)
@@ -849,7 +846,7 @@ def unified(files):
 
 
 def main(argv=None):
-    argv = ab.old_options(argv)
+    argv = list(sys.argv[1:] if argv is None else argv)
     set_lang(next((argv[i + 1] for i, x in enumerate(argv[:-1]) if x == "--lang"), None))
     ab.set_lang(LANG)
     ap = argparse.ArgumentParser(description=T("TNA041"))

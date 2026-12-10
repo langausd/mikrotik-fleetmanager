@@ -1674,8 +1674,6 @@ TNC072	-	nur in NetBox (an {d})
 TNC073	-	{a} Abweichungen, {h} Hinweise
 TNC074	-	Keine Abweichungen.
 TNC075	-	NetBox-Abgleich: Site {s} <-> cfm {v}
-TNC076	-	Warnung: {o} heißt jetzt {n} (die alte Schreibweise geht bis cfm 1.0.0)
-TNC077	-	Warnung: {o} heißt jetzt {n} (der alte Name geht bis cfm 1.0.0)
 TNC078	-	NetBox-Planung mit cfm abgleichen (TODO 55)
 TNC079	-	URL der NetBox
 TNC080	-	Slug der NetBox-Site

@@ -17,7 +17,7 @@ Zu TODO 62/97: Bekommt ein Client Wechselvorschläge, und kann er sie überhaupt
   tools/wlan-btm.py mitschnitt.pcap --mac 02:00:00:00:00:AA [--mac …] [--all] [--probe]
 
 --mac   Client(s), mehrfach; ohne: alle Clients, die einen (Re)Association Request schicken
---alle  jeden Management-Frame der Clients zeigen (sonst Probe Requests nur zusammengefasst)
+--all   jeden Management-Frame der Clients zeigen (sonst Probe Requests nur zusammengefasst)
 --probe Fähigkeiten auch aus Probe Requests ohne --mac (zufällige MACs der Handys erscheinen dann einzeln)
 
 Linktypen: 105 (802.11), 127 (Radiotap, mit Signal), 1 (Ethernet mit TZSP, UDP 37008). Nur Standardbibliothek.
@@ -388,7 +388,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0] if LANG == "de" else T("TWB038"))
     ap.add_argument("pcap")
     ap.add_argument("--mac", action="append", default=[])
-    ap.add_argument("--all", "--alle", dest="alle", action="store_true")  # --alle: vor 0.9.0
+    ap.add_argument("--all", dest="alle", action="store_true")
     ap.add_argument("--probe", action="store_true")
     ap.add_argument("--lang", help=T("TWB037"))
     a = ap.parse_args()

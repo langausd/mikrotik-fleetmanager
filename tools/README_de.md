@@ -469,7 +469,7 @@ Dasselbe Schild ohne Python: Knopf „WLAN-Schild“ im cfm-Editor (DT3.4.1).
 
 Vergleicht die Planung in NetBox mit cfm und den Geräten (TODO 55, DT2.3, Admin-Guide 8.21). NetBox ist der
 Planungsstand, cfm bleibt führend: Das Tool ändert nichts, weder in NetBox noch in den Site-Daten, es berichtet nur.
-Bis 0.9.0 hieß es `netbox-abgleich.py`; der alte Name leitet bis 1.0.0 mit Warnung weiter.
+Bis 0.9.0 hieß es `netbox-abgleich.py` (Weiterleitung bis 0.9.x, seit 1.0.0 entfernt).
 
 ```bash
 NETBOX_TOKEN=… tools/netbox-compare.py --netbox https://netbox.example --site <slug> --manager admin@192.168.10.2
@@ -620,7 +620,7 @@ Ausgabe: `LEASE ok vlan=… name=… mac=… ip=…`, `RELEASE v<N>` bzw. `RELEA
 
 ## `netbox-adopt.py`
 
-Bis 0.9.0 `netbox-uebernahme.py` (leitet bis 1.0.0 mit Warnung weiter). Gegenrichtung zu `netbox-import.py` (TODO 55,
+Bis 0.9.0 `netbox-uebernahme.py` (Weiterleitung bis 0.9.x, seit 1.0.0 entfernt). Gegenrichtung zu `netbox-import.py` (TODO 55,
 DT2.5, Admin-Guide 8.21): Plan aus NetBox als unified diff gegen ein
 Site-Overlay – `ports`/`portDefault`/`links` der Hostfiles, Leases mit DNS-Namen und MAC, neue VLANs als Kommentar,
 LAGs als `bonds` im Hostfile bzw. als MLAG-Bond in `mlag.rsc`, Tunnel `wg-site-*` als Kommentar in `wireguard.rsc` (DT2.9).

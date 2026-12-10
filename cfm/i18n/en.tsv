@@ -1674,8 +1674,6 @@ TNC072	-	only in NetBox (on {d})
 TNC073	-	{a} deviations, {h} notes
 TNC074	-	No deviations.
 TNC075	-	NetBox comparison: site {s} <-> cfm {v}
-TNC076	-	Warning: {o} is now {n} (the old spelling works until cfm 1.0.0)
-TNC077	-	Warning: {o} is now {n} (the old name works until cfm 1.0.0)
 TNC078	-	compare the planning in NetBox with cfm (TODO 55)
 TNC079	-	URL of the NetBox
 TNC080	-	slug of the NetBox site

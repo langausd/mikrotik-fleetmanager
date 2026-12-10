@@ -291,7 +291,8 @@ Schreibweisen. Englisch wurden: Webhook-`ev`/`key` `silent`/`license`, alle Schl
 `cfm_fleet.py` liest alte Manager mit, offene Meldungen in `notify.dat` zieht der Manager still um),
 `state/topology.*` statt `netzplan.*` samt CSV-Kopf, WLAN-Plan `wide`, Lease-Protokoll `RESULT ok|error:`,
 `LEASE exists|removed`, `RELEASE no` (Gründe aus der Tabelle; beide Werkzeuge lesen auch das alte Protokoll),
-Optionen der NetBox- und Entwicklerwerkzeuge (alte deutsche als Alias, NetBox bis 1.0.0 mit Warnung).
+Optionen der NetBox- und Entwicklerwerkzeuge (alte deutsche als Alias, NetBox bis 1.0.0 mit Warnung; *seit 1.0.0
+entfernt, Nutzer 2026-12-10*).
 Bewusst geblieben: `portSwitch` `normal`/`alt` (englisch lesbar, in Hostfiles und Skriptnamen), Beispielnamen der
 Vorlage (Daten des Nutzers, keine Schlüssel).
 
@@ -336,6 +337,13 @@ weiter).
 TGS, TLC, TRC, TRL, TFM, TDS. Doku: `tools/README.md` englisch, deutsch `tools/README_de.md` (wie `chr-lab/`);
 `docs/en/` um ROUTEROS-QUIRKS, RADIUS, NETINSTALL und TEST-STATUS ergänzt – TEST-STATUS englisch nur mit Überblick,
 Geräten und „Offen auf Hardware“ (Nutzer), die Verlaufsabschnitte verweisen auf die deutsche Fassung.
+
+*Nachtrag 2026-12-10 (Nutzer, Plan 1.0):* 0.9.1 erscheint noch eigens vor 1.0.0. Mit 1.0.0 entfallen die Aliase wie
+angekündigt: `netbox-abgleich.py`/`netbox-uebernahme.py`, die deutschen Optionen der NetBox-Werkzeuge (`old_options`,
+TNC076/TNC077) und die stillen Aliase `--alle` (`feature-module.py`, `wlan-btm.py`), `--regeln` (`rsc-check.py`),
+`--seit`/`--nur-baum` (`release-check.py`). Später wäre das ein Breaking Change mit neuer MAJOR-Version (DG1.6).
+Bleiben, weil sie alte Daten lesen statt alte Aufrufe anzunehmen: `cfm_fleet.py` liest alte Manager, die Lease-Werkzeuge
+das alte Protokoll, der Manager räumt `netzplan.*` weg, der erste `--live`-Lauf benennt `cfm_ist_*` um.
 
 #### <a id="dg1.8"></a>DG1.8 · Gepflegt für Dritte; Name `cfm` im Code, `mikrotik-fleetmanager` als Repo
 

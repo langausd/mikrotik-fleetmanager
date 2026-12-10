@@ -1819,6 +1819,14 @@ TRL020	-	Treffer: {t}
 TRL021	-	Allgemeine Werte (kein Standortbezug) in tools/release-check.allow eintragen.
 TRL022	-	keine Treffer
 TRL023	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TSU000	-	Werkzeug survey.py
+TSU001	-	Auswertung der Umfrage zu 1.0
+TSU002	-	{n} Antworten.
+TSU003	-	Antwort
+TSU004	-	Stimmen
+TSU005	-	survey.py [--github [--repo besitzer/name]] [antwort.md …] [--lang de|en] [--contacts] [-o bericht.md] – Antworten auf die Umfrage zu 1.0 auswerten
+TSU006	-	{f}: nicht lesbar ({e})
+TSU007	-	Issues von {repo} nicht abrufbar: {e}
 TUM000	-	Werkzeug upgrade-mirror.py
 TUM001	-	Befristeter Spiegel für das eingebaute RouterOS-Update (TODO 38, DV1.5); Einzelheiten im Kopf von tools/upgrade-mirror.py und in tools/README_de.md.
 TUM002	-	  {r}: keine NPK-Kennung, verworfen

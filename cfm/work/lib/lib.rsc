@@ -50,7 +50,7 @@
   "/interface/vrrp";"/interface/wireguard";"/interface/wireguard/peers";"/interface/list";"/interface/list/member";
   "/ip/address";"/routing/table";"/ip/route";"/ip/pool";"/ip/dhcp-server";"/ip/dhcp-server/network";
   "/ip/dhcp-server/lease";"/ip/dhcp-client";"/ipv6/dhcp-client";"/ipv6/address";"/ipv6/nd";"/ipv6/route";
-  "/interface/bridge/filter";"/ip/firewall/address-list";"/ip/firewall/filter";"/ip/firewall/mangle";"/ip/firewall/nat";"/ip/firewall/raw";"/ipv6/firewall/filter";"/ip/dns/forwarders";"/ip/dns/adlist";"/ip/dns/static";
+  "/interface/bridge/filter";"/ip/firewall/address-list";"/ip/firewall/filter";"/ip/firewall/mangle";"/ip/firewall/nat";"/ip/firewall/raw";"/ipv6/firewall/address-list";"/ipv6/firewall/filter";"/ip/dns/forwarders";"/ip/dns/adlist";"/ip/dns/static";
   "/queue/type";"/queue/simple";
   "/interface/wifi/channel";"/interface/wifi/security";"/interface/wifi/security/multi-passphrase";
   "/interface/wifi/datapath";

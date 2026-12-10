@@ -295,8 +295,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
 
 13. **IPv6 – Rest** (*Grundgerüst umgesetzt 2026-12-03, DR5.1, Admin-Guide 8.24, Labor `e2e.sh` 14r*: Präfix fest oder
     per DHCPv6-PD, ULA, SLAAC mit DNS im RA, Firewall nach Zonen). Offen: Hardware (TEST-STATUS); IPv6 mit VRRP
-    (Umschalten von RA und Firewall-Zustand, PD je Router); Freigabelisten und Freigaben je Client für IPv6 (DR2.8,
-    DR2.9); isolierte VLANs (DP3.1); feste Adressen/DNS-Namen für IPv6; IPv6 auf den Management-Adressen der Geräte.
+    (Umschalten von RA und Firewall-Zustand, PD je Router); Freigaben je Client für IPv6 (DR2.9;
+    Freigabelisten und `mtupdate`: DR5.2, Labor grün 10.12.); isolierte VLANs (DP3.1); feste Adressen/DNS-Namen für IPv6; IPv6 auf den Management-Adressen der Geräte.
 14. **Zentrale Admin-Anmeldung per RADIUS** (User Manager auf dem Manager; Grundlage: [RADIUS.md](RADIUS.md), Schritt 5).
 16. **WPA2/WPA3-Enterprise** (externer RADIUS oder User Manager) – Rest von „WLAN-Ausbau“ (umgesetzt: DW2.2);
     Für 65b reicht der RADIUS-Teil ([RADIUS.md](RADIUS.md), Schritt 5: danach WPA-Enterprise mit denselben

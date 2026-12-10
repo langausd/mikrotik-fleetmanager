@@ -35,6 +35,8 @@ jobs:
         run: python3 tools/branding/build-test.py -v
       - name: wifi-sign.py (WLAN-Schild als PDF)
         run: |
+          # Paketindex des Runner-Images kann veraltet sein ("Unable to locate package")
+          sudo apt-get update -q
           sudo apt-get install -y -q python3-segno python3-cairo
           /usr/bin/python3 tools/wifi-sign-test.py -v
       - name: QR-Encoder des WLAN-Schilds im cfm-Editor (gjs erzeugt, libzbar dekodiert)

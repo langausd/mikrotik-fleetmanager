@@ -2748,15 +2748,17 @@ filtert IPv6 wie IPv4 nach der `policy`. Kein NAT, kein DHCPv6-Server.
 
 **Firewall:** Block `fw6r` vor `fw6` der Rolle `base`. Input: DNS und NTP aus allen Zonen, alles aus den
 `mgmtAccess`-Zonen, mit DHCPv6-PD die Antworten am WAN (`udp/546` von `fe80::/10`). Forward: Antworten, ICMPv6, dann
-die `policy` soweit sie ohne IPv4-Adressen auskommt – `"*"` (alles), `"wan"` (ins Internet) und Zonen. Freigabelisten
-(`allow:…`, auch mit Domains) und `mtupdate` gelten nur für IPv4; eine Zone, die nur Freigaben hat (z.B. `iot`),
-erreicht über IPv6 nichts. Danach `local-forward` (eigene Regeln) und Drop mit Log `cfm-drop6f`.
+die `policy` – `"*"` (alles), `"wan"` (ins Internet), Zonen, `mtupdate` und Freigabelisten (`allow:…`, DR5.2). Eine
+Freigabeliste bekommt dazu eine eigene IPv6-Adressliste gleichen Namens: Hostnamen löst RouterOS dort per AAAA auf,
+Einträge `*.domain` füllt der DNS des Routers mit seinen Antworten. IPv4-Adressen und -Netze in einer Liste gelten nur
+für IPv4; eine Liste nur aus IPv4-Adressen bekommt keine IPv6-Regel (die Zone erreicht deren Ziele über IPv6 nicht).
+Danach `local-forward` (eigene Regeln) und Drop mit Log `cfm-drop6f`.
 
 **Grenzen des Grundgerüsts:** Mit VRRP (`routerId`) macht nur der Router mit `routerId` 1 IPv6, ohne Umschalten:
 Fällt er aus, haben die Clients kein IPv6 mehr, IPv4 läuft weiter (`$cfmCheck` warnt). Isolierte VLANs (`isolate`)
 können kein IPv6 (der Filter kennt nur IPv4). Mit nur DHCPv6-PD und ohne ULA kündigt das RA keinen DNS-Server an (die
 Adresse aus dem Pool kann wechseln); die Clients fragen dann per IPv4. Feste Leases, DNS-Namen und Freigaben je
-Client gibt es nur für IPv4.
+Client (DR2.9: Adresse und MAC der Lease) gibt es nur für IPv4.
 
 ## 9. Sicherheitsnetze und Notfälle
 

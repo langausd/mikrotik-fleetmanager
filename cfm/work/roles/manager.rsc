@@ -180,14 +180,18 @@ $cfmEnsure m="/user/group" k="grp:dev" n=({"name"="cfm-dev"}) p=({"name"="cfm-de
   }
 }
 
-# --- Onboarding-VLAN (vlans.rsc: onboard="yes"): Adresse = Host-Anteil der MGMT-IP,
+# --- Onboarding-VLAN (vlans.rsc: onboard="yes"): Adresse = Host-Anteil der MGMT-IP, außer .1 - das ist die
+#     Werks-IP neuer Geräte, die $cfmOnboard dort sucht (Manager mit MGMT-IP .1, z.B. router,manager als Gateway):
+#     dann .249, und keine eigene, wenn die Rolle router im VLAN schon eine Adresse hat (Labor 2026-12-10)
 #     DHCP nur auf dem Primary (für Werksgeräte mit DHCP-Client, z.B. APs im CAPs-Modus)
 :global cfmVlans; :global cfmNet
 :foreach vid,v in=$cfmVlans do={
   :if ([:tostr ($v->"onboard")] = "yes") do={
     :local nn [$cfmNet $vid]
     :local ifn ("vlan" . $vid)
-    :local oip (($nn->"addr") | ([:toip ($cfmMf->"ip")] & 0.0.0.255))
+    :local hp ([:toip ($cfmMf->"ip")] & 0.0.0.255)
+    :local oip (($nn->"addr") | $hp)
+    :if ($hp = 0.0.0.1) do={ :set oip (($nn->"addr") + 249) }
     :local oad ([:tostr $oip] . "/" . ($nn->"pfx"))
     $cfmEnsure m="/interface/vlan" k=("vlan:" . $vid) n=[$cfmVlanKey $vid] p=({"name"=$ifn;"interface"="bridge";"vlan-id"=[:tonum $vid]}) x=($v->"name")
     # Legt die Rolle router hier dieselbe Adresse an (ip:<VID>: .250+routerId bzw. das Gateway), gehört sie
@@ -198,6 +202,7 @@ $cfmEnsure m="/user/group" k="grp:dev" n=({"name"="cfm-dev"}) p=({"name"="cfm-de
       :set rad ([:tostr ($nn->"gw")] . "/" . ($nn->"pfx"))
       :if ([:len [:tostr ($cfmHost->"routerId")]] > 0) do={ :set rad ([:tostr (($nn->"addr") + 250 + [:tonum ($cfmHost->"routerId")])] . "/" . ($nn->"pfx")) }
     }
+    :if ($hp = 0.0.0.1 and [:len $rad] > 0) do={ :set oad $rad }
     :if ($rad != $oad) do={
       $cfmEnsure m="/ip/address" k=("obip:" . $vid) n=({"interface"=$ifn;"address"=$oad}) p=({"address"=$oad;"interface"=$ifn})
     }

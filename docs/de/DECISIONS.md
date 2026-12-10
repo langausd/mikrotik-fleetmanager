@@ -4074,3 +4074,10 @@ schaltet den Port neu um, statt bei Releases zu warnen; Labor `e2e-onboard.sh fr
 Nutzer: Namen des anderen Standorts lösten über das LAN-LAN-VPN der Fritz!Boxen nicht auf; Ursache im Framework
 beheben und gleich umsetzen. `sites` → `"via"="wan"`: DNS-Weiterleitung und DNS-Freigabe am WAN, solange der Standort
 keinen `pubkey` hat (DR4.3.2, TODO 122).
+
+### Onboarding-Adresse eines Managers mit MGMT-IP .1 (2026-12-10)
+
+Labor des Nutzers mit dem Wizard-Schnellstart „Router + Manager“: Der Manager nimmt im Onboarding-VLAN den Host-Anteil
+seiner MGMT-IP; bei .1 (Router-Manager als Gateway) ist das die Werks-IP 192.168.88.1, die `$cfmOnboard` bei neuen
+Geräten anpingt – das Onboarding fand nur sich selbst. Jetzt: Host-Anteil .1 → keine eigene Adresse, wenn die Rolle
+router im VLAN schon eine hat (Gateway .250 bzw. .250+routerId), sonst .249. Die alte Adresse räumt der nächste Apply ab.

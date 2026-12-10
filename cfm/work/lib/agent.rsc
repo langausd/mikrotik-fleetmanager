@@ -576,6 +576,8 @@
   :local applied false
   :if ($need) do={
     :log info ({%APL028 v=$v role=($mf->"role")%})
+    # Messung für $cfmPerf (Kompaktheit auf kleinen Geräten, Plan 1.0): Dauer von Download+Sicherung und Import in ms
+    :local pt0 [:tonsec [:timestamp]]
     $cfmGetFiles mf=$mf d=$cfmDl mgr=$mgr
     # Sicherung + Watchdog
     /system/backup/save name=($dir . "/pre") password=$key encryption=aes-sha256
@@ -584,7 +586,9 @@
     /system/scheduler/remove [find where name="cfm-watchdog"]
     /system/scheduler/add name="cfm-watchdog" interval=($mf->"watchdog") comment="cfm-sys:watchdog" on-event=":global cfmArg \"wd\"; /system script run cfm-agent"
     # Anwenden
+    :local pt1 [:tonsec [:timestamp]]
     :local aerr [$cfmImportAll mf=$mf d=$cfmDl]
+    :local pt2 [:tonsec [:timestamp]]
     :if ([:len $aerr] > 0) do={
       :log error ({%APL029 v=$v aerr=$aerr%})
       :set ($st->"bad") $v
@@ -606,6 +610,10 @@
     # Reapply sie als fehlerhaft, und $cfmStatus und die Meldung apply:<Gerät> blieben bei "bad"
     :if ([:tostr ($st->"bad")] = [:tostr $v]) do={ :set ($st->"bad") }
     :set ($st->"stats") $cfmStat
+    # perf: dl/imp = ms, mf/mt = freier/gesamter RAM nach dem Import (Byte), fb = Byte der geladenen cfm-Dateien
+    :local fb 0
+    :onerror e in={ :foreach f in=[/file/find where name~("^" . $cfmDl . "/") and type!="directory"] do={ :set fb ($fb + [:tonum [/file/get $f size]]) } } do={}
+    :set ($st->"perf") ({"dl"=(($pt1 - $pt0) / 1000000);"imp"=(($pt2 - $pt1) / 1000000);"mf"=[/system/resource/get free-memory];"mt"=[/system/resource/get total-memory];"fb"=$fb})
     # effektiver adminUser-Wert (inkl. Hostfile-Ausnahme), danach richtet sich der Secret-Push
     :global cfmAU
     :set ($st->"au") [:tostr $cfmAU]

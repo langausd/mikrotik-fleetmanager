@@ -94,6 +94,38 @@ AUT015	L	tick notify
 AUT016	L	tick ende
 AUT017	L	tick: {e}
 AUT018	L	onb-tick: {e}
+BRB000	-	Werkzeug branding/build.py
+BRB001	-	{f}: nicht lesbar ({e})
+BRB002	-	{f}: genau eine Zeile mit einem öffentlichen Schlüssel erwartet (ssh-ed25519 oder ssh-rsa, Kommentar ohne Leer- und Sonderzeichen)
+BRB003	-	index2.html: Pflichtelemente der Login-Seite fehlen: {x} (MikroTiks Standard-index2.html aus dem Branding Maker nehmen)
+BRB004	-	index2.html: {x} fehlt
+BRB005	-	index2.html: cfm.js muss nach assets/script.js stehen
+BRB006	-	nicht ersetzte Platzhalter in: {x}
+BRB007	-	rsc-check meldet Fehler im Stub:\n{x}
+BRB008	-	branding/build.py --key <onboard.pub> [--index2 <index2.html>] [--lang de|en] [--out <ordner>] – Branding-Paket baufertig zusammenstellen
+BRB009	-	Fehler:
+BRB010	-	cfm-Branding-Paket: Dateien für den Branding Maker
+BRB011	-	Im mikrotik.com-Konto „Branding maker“ öffnen, die Felder so füllen, MAKE drücken und das .dpk herunterladen. Installieren wie ein Paket: Datei aufs Gerät, Neustart. Erst an einem Ersatzgerät prüfen (docs/de/NETINSTALL.md, offene Fragen O1, O7, O8).
+BRB012	-	Feld im Branding Maker
+BRB013	-	Datei bzw. Wert
+BRB014	-	MikroTiks Standard-index2.html mit dem Ausschnitt aus `webfig/index2.fragment.html` (oder dieses Skript mit `--index2` noch einmal laufen lassen)
+BRB015	-	dazu `webfig/cfm.js` und `webfig/cfm.css` als weitere Dateien (gleicher Pfad, keine Ordner)
+BRB016	-	Optionen
+BRB017	-	an
+BRB018	-	an (vorläufig, siehe O8: sonst fiele ein Gerät im cfm-Betrieb bei der Installation auf den Stub zurück)
+BRB019	-	Danach
+BRB020	-	Nach einem Reset meldet sich das Gerät als `cfm-new` im Onboarding-VLAN 88 (DHCP und 192.168.88.1). Aufnahme am Manager mit `$cfmRegister` (ohne `pw=`, sobald der Manager den Onboarding-Schlüssel nutzt, TODO 79) und `$cfmOnboard`. Auf der WebFig-Login-Seite startet der Knopf „cfm“ Editor, Monitor bzw. cfm-DNS.
+BRB021	-	Branding-Paket zusammengestellt: {out}
+BRD000	-	Branding-Paket (Stub, Login-Seite)
+BRD001	-	cfm: Anmeldung an der REST-API fehlgeschlagen.
+BRD002	-	cfm: {message}
+BRD003	-	Keine cfm-Werkzeuge auf diesem Gerät: Framework hochladen und releasen (DT3.2).
+BRD004	-	cfm: Anmeldung fehlgeschlagen ({x}).
+BRD005	-	cfm-Editor, cfm-Monitor oder cfm-DNS auf diesem Gerät starten
+BRD010	L	Stub: Onboarding-Schlüssel nicht importiert: {e}
+BRD011	-	cfm: Geraet im Onboarding-Zustand (Branding-Stub). Aufnahme am Manager mit $cfmRegister und $cfmOnboard.
+BRD012	L	Stub: Onboarding-Zustand hergestellt (DHCP in VLAN 88, 192.168.88.1, Schlüssel für admin)
+BRD013	L	Stub (CAP-Modus): Onboarding-Zustand hergestellt (DHCP in VLAN 88, 192.168.88.1, Schlüssel für admin, CAP an)
 BST000	-	Bootstrap
 BST002	L	inventory.rsc nicht lesbar: {e}
 BST003	L	myname "{myname}" steht nicht im Inventar ({invf}). Bekannt:{known}
@@ -1228,6 +1260,12 @@ SHW068	-	role={role}: Rollen kommagetrennt, z.B. switch,router
 SHW069	-	neu
 SHW070	-	ja
 SHW071	-	{t} - ohne pubkey über den Internet-Router (via=wan): DNS-Weiterleitung, kein Tunnel (DR4.3.2)
+SHW072	-	Modell
+SHW073	-	Download
+SHW074	-	Import
+SHW075	-	RAM frei
+SHW076	-	cfm-Dateien
+SHW077	-	noch keine Messung (erst nach dem nächsten Apply mit diesem Agent)
 SNF000	-	Mitschnitt
 SNF001	-	Mitschnitte (cfm/sniff/, auswerten mit tools/pcap-ziele.py):
 SNF002	-	  {name} {size} Byte
@@ -1347,6 +1385,18 @@ TFM012	-	keine Regel - immer hochladen
 TFM013	-	ja
 TFM014	-	nein
 TFM015	-	feature-module.py <site-verzeichnis> <lib-verzeichnis> [--all] – nicht gebrauchte Feature-Module (--all: alle mit Bedarf und Grund)
+TFP000	-	Werkzeug footprint.py
+TFP001	-	footprint.py [<site-verzeichnis>] [--lang de|en] [--budget BYTE] [--warn BYTE] [--files] – cfm-Dateien je Gerät und ihre Größe
+TFP002	-	Gerät
+TFP003	-	Rollen
+TFP004	-	Dateien
+TFP005	-	Summe
+TFP006	-	größte Datei
+TFP007	-	{host}: {n} Byte über dem Budget von {max} Byte
+TFP008	-	{f}: {n} Byte, mehr als die {max} Byte, die /file get liest
+TFP009	-	{f}: {n} Byte, nur noch {rest} Byte bis zur Grenze
+TFP010	-	Warnung:
+TFP011	-	Fehler:
 TGS000	-	Werkzeug cfm-git-sync
 TGS001	-	{v} fehlt (Konfiguration {c})
 TGS002	-	kein Manager erreichbar: {e}

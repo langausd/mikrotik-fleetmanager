@@ -2987,6 +2987,7 @@ Inventarname.
 | `$cfmPromote [ring=1\|2]` | Version des vorigen Rings freigeben |
 | `$cfmRollback ver=<N> [all=yes]` | alten Stand als neue Version freigeben (überschreibt `work/`) |
 | `$cfmStatus [color=no]` | Flottenübersicht, erste Zeile mit der Version des Frameworks (DG1.5); holt veraltete Stände vorher selbst ab (DU1.5). Wie bei allen Tabellen (`$cfmChannels`, `$cfmLinks`, `$cfmFind`, `$cfmTlsStatus`) ist die Kopfzeile fett; `color=no` lässt die ANSI-Escapes weg, für Skripte und Logs (DU1.6) |
+| `$cfmPerf [color=no]` | Messwerte des letzten Applys je Gerät: Dauer von Download samt Sicherung und Import, freier und gesamter RAM, Größe der cfm-Dateien auf dem Gerät (Kompaktheit auf kleinen Geräten wie hEX und CRS328; `tools/footprint.py` rechnet die Größe vorab nach) |
 | `$cfmPush [host=<n>\|ring=<r>] [force=yes]` | sofortigen Pull auslösen (nur aufgenommene Geräte, DO2.2) |
 | `$cfmCollect [host=<n>]` | Status und Export sofort abholen |
 | `$cfmAudit host=<n> [op=report\|mark\|purge] [sel=all\|A1,A3]` | unverwaltete Objekte anzeigen, markieren, entfernen |

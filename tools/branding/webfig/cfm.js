@@ -1,4 +1,4 @@
-// cfm auf der WebFig-Login-Seite (DT3.3, Prototyp): wird vom Branding-Paket als weitere Datei der Login-Seite
+// cfm auf der WebFig-Login-Seite (DT3.3): wird vom Branding-Paket als weitere Datei der Login-Seite
 // ausgeliefert (gleicher Pfad wie index2.html) und von index2.html eingebunden (siehe index2.fragment.html).
 // Knopf „cfm“ neben dem Login: nimmt Benutzer/Passwort aus dem Login-Formular (#name, #password), meldet sich per XHR an
 // der REST-API derselben Adresse an (wie das Lade-Lesezeichen, DT3.1.1/DT3.2), lädt web/cfm-editor.js, cfm-monitor.js
@@ -7,9 +7,9 @@
 // #error-Feld der Seite, Menü in einem eigenen Kasten unter dem Formular.
 (() => {
   const APPS = [
-    { file: 'cfm-editor.js', title: 'cfm-Editor', note: 'Site-Daten bearbeiten, Probelauf, Release', where: 'nur auf dem Manager' },
-    { file: 'cfm-monitor.js', title: 'cfm-Monitor', note: 'WLAN-Clients live, Gerätesuche', where: 'auf dem Manager und dem CAPsMAN' },
-    { file: 'cfm-dns.js', title: 'cfm-DNS', note: 'Gesperrte Namen, Freischaltung anfragen', where: 'auf den Routern' },
+    { file: 'cfm-editor.js', title: 'cfm-Editor', note: {%LDR001%}, where: {%LDR002%} },
+    { file: 'cfm-monitor.js', title: 'cfm-Monitor', note: {%LDR003%}, where: {%LDR004%} },
+    { file: 'cfm-dns.js', title: 'cfm-DNS', note: {%LDR005%}, where: {%LDR006%} },
   ];
   const DIRS = ['cfm/dl/web/', 'flash/cfm/dl/web/', 'cfm/work/web/', 'flash/cfm/work/web/'];
   const $ = (id) => document.getElementById(id);
@@ -53,23 +53,23 @@
   }
   async function start(f) {
     const src = (await rest('POST', '/file/get', { '.id': f['.id'], 'value-name': 'contents' })).ret || '';
-    if (src.length < 100) throw new Error(f.name + ' ist leer oder unvollständig');
+    if (src.length < 100) throw new Error({%LDR014 name=f.name%});
     // Die Login-Seite bleibt das Dokument; die Werkzeuge bauen ihre Oberfläche selbst (position:fixed)
     new Function(src)();
   }
   async function menu() {
     let ident = '';
-    try { ident = (await rest('GET', '/system/identity')).name; } catch (e) { restOk(false); err('cfm: Anmeldung an der REST-API fehlgeschlagen.'); return; }
+    try { ident = (await rest('GET', '/system/identity')).name; } catch (e) { restOk(false); err({%BRD001%}); return; }
     const found = await Promise.all(APPS.map((a) => find(a.file)));
     const box = $('cfmbox') || el('div', { id: 'cfmbox' });
-    box.replaceChildren(el('b', {}, 'cfm – ' + ident));
+    box.replaceChildren(el('b', {}, {%LDR017 ident=ident%}));
     APPS.forEach((a, i) => box.append(found[i]
-      ? el('button', { type: 'button', class: 'cfm prim', onclick: () => start(found[i]).catch((e) => err('cfm: ' + e.message)) }, a.title, el('br'), el('small', {}, a.note))
-      : el('button', { type: 'button', class: 'cfm', disabled: '', title: a.where }, a.title, el('br'), el('small', {}, 'nicht auf diesem Gerät (' + a.where + ')'))));
-    if (!found.some(Boolean)) box.append(el('small', {}, 'Keine cfm-Werkzeuge auf diesem Gerät (Framework hochladen und releasen, DT3.2).'));
+      ? el('button', { type: 'button', class: 'cfm prim', onclick: () => start(found[i]).catch((e) => err({%BRD002 message=e.message%})) }, a.title, el('br'), el('small', {}, a.note))
+      : el('button', { type: 'button', class: 'cfm', disabled: '', title: a.where }, a.title, el('br'), el('small', {}, {%LDR016 where=a.where%}))));
+    if (!found.some(Boolean)) box.append(el('small', {}, {%BRD003%}));
     ($('login') || document.body).after(box);
     const n = found.filter(Boolean);
-    if (n.length === 1) start(n[0]).catch((e) => err('cfm: ' + e.message));
+    if (n.length === 1) start(n[0]).catch((e) => err({%BRD002 message=e.message%}));
   }
   async function go(ev) {
     ev.preventDefault();
@@ -77,17 +77,17 @@
     if (!restOk()) {
       const u = ($('name') || {}).value || '', p = ($('password') || {}).value || '';
       const st = await xhrLogin(u, p);
-      if (st !== 200) { err('cfm: Anmeldung fehlgeschlagen (' + (st || 'keine Verbindung') + ').'); return; }
+      if (st !== 200) { err({%BRD004 x=(st || {%LDR100%})%}); return; }
       restOk(true);
       try { sessionStorage.setItem('cfmRestUser', u); } catch (e) { /* ohne Merker fragt cfm-DNS selbst */ }
     }
-    menu().catch((e) => err('cfm: ' + e.message));
+    menu().catch((e) => err({%BRD002 message=e.message%}));
   }
   function init() {
     const form = $('login');
     if (!form || $('cfmbtn')) return;
     // Knopf hinter den Login-Knopf der Seite; type=button, damit er das Formular nicht abschickt
-    form.append(el('button', { id: 'cfmbtn', type: 'button', class: 'cfm', onclick: go, title: 'cfm-Editor, cfm-Monitor oder cfm-DNS auf diesem Gerät starten' }, 'cfm'));
+    form.append(el('button', { id: 'cfmbtn', type: 'button', class: 'cfm', onclick: go, title: {%BRD005%} }, 'cfm'));
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();

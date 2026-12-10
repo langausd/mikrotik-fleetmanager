@@ -94,6 +94,38 @@ AUT015	L	tick notify
 AUT016	L	tick end
 AUT017	L	tick: {e}
 AUT018	L	onb-tick: {e}
+BRB000	-	Tool branding/build.py
+BRB001	-	{f}: not readable ({e})
+BRB002	-	{f}: expected exactly one line with a public key (ssh-ed25519 or ssh-rsa, comment without spaces or special characters)
+BRB003	-	index2.html: required elements of the login page are missing: {x} (use MikroTik's default index2.html from the Branding Maker)
+BRB004	-	index2.html: {x} is missing
+BRB005	-	index2.html: cfm.js must come after assets/script.js
+BRB006	-	placeholders not replaced in: {x}
+BRB007	-	rsc-check reports errors in the stub:\n{x}
+BRB008	-	branding/build.py --key <onboard.pub> [--index2 <index2.html>] [--lang de|en] [--out <dir>] – put the branding package together, ready to build
+BRB009	-	Error:
+BRB010	-	cfm branding package: files for the Branding Maker
+BRB011	-	Open the "Branding maker" in your mikrotik.com account, fill in the fields like this, press MAKE and download the .dpk. Install it like a package: file onto the device, reboot. Check it on a spare device first (docs/en/NETINSTALL.md, open questions O1, O7, O8).
+BRB012	-	Field in the Branding Maker
+BRB013	-	File or value
+BRB014	-	MikroTik's default index2.html with the snippet from `webfig/index2.fragment.html` (or run this script again with `--index2`)
+BRB015	-	plus `webfig/cfm.js` and `webfig/cfm.css` as additional files (same path, no folders)
+BRB016	-	Options
+BRB017	-	on
+BRB018	-	on (for now, see O8: otherwise a device in cfm operation would fall back to the stub on installation)
+BRB019	-	Afterwards
+BRB020	-	After a reset the device shows up as `cfm-new` in onboarding VLAN 88 (DHCP and 192.168.88.1). Adopt it on the manager with `$cfmRegister` (without `pw=` once the manager uses the onboarding key, TODO 79) and `$cfmOnboard`. On the WebFig login page the "cfm" button starts the editor, monitor or cfm-DNS.
+BRB021	-	Branding package put together: {out}
+BRD000	-	Branding package (stub, login page)
+BRD001	-	cfm: login to the REST API failed.
+BRD002	-	cfm: {message}
+BRD003	-	No cfm tools on this device: upload the framework and release (DT3.2).
+BRD004	-	cfm: login failed ({x}).
+BRD005	-	Start cfm-Editor, cfm-Monitor or cfm-DNS on this device
+BRD010	L	Stub: onboarding key not imported: {e}
+BRD011	-	cfm: device in onboarding state (branding stub). Adopt it on the manager with $cfmRegister and $cfmOnboard.
+BRD012	L	Stub: onboarding state set up (DHCP in VLAN 88, 192.168.88.1, key for admin)
+BRD013	L	Stub (CAP mode): onboarding state set up (DHCP in VLAN 88, 192.168.88.1, key for admin, CAP on)
 BST000	-	Bootstrap
 BST002	L	inventory.rsc not readable: {e}
 BST003	L	myname "{myname}" is not in the inventory ({invf}). Known:{known}
@@ -1228,6 +1260,12 @@ SHW068	-	role={role}: roles comma-separated, e.g. switch,router
 SHW069	-	new
 SHW070	-	yes
 SHW071	-	{t} - without pubkey through the internet router (via=wan): DNS forwarding, no tunnel (DR4.3.2)
+SHW072	-	Model
+SHW073	-	Download
+SHW074	-	Import
+SHW075	-	RAM free
+SHW076	-	cfm files
+SHW077	-	no measurement yet (only after the next apply with this agent)
 SNF000	-	Packet capture
 SNF001	-	Captures (cfm/sniff/, evaluate with tools/pcap-ziele.py):
 SNF002	-	  {name} {size} bytes
@@ -1347,6 +1385,18 @@ TFM012	-	no rule - always upload
 TFM013	-	yes
 TFM014	-	no
 TFM015	-	feature-module.py <site-dir> <lib-dir> [--all] – feature modules not needed (--all: all with need and reason)
+TFP000	-	Tool footprint.py
+TFP001	-	footprint.py [<site-dir>] [--lang de|en] [--budget BYTES] [--warn BYTES] [--files] – cfm files per device and their size
+TFP002	-	Device
+TFP003	-	Roles
+TFP004	-	Files
+TFP005	-	Total
+TFP006	-	largest file
+TFP007	-	{host}: {n} bytes, over the budget of {max} bytes
+TFP008	-	{f}: {n} bytes, more than the {max} bytes /file get reads
+TFP009	-	{f}: {n} bytes, only {rest} bytes left to the limit
+TFP010	-	Warning:
+TFP011	-	Error:
 TGS000	-	tool cfm-git-sync
 TGS001	-	{v} missing (configuration {c})
 TGS002	-	no manager reachable: {e}

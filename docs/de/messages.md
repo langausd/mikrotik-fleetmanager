@@ -2,7 +2,7 @@
 
 Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der Feature-Module (`cfm/work/lib/*.de.tsv`), nicht von Hand ändern. Jede Meldung beginnt mit ihrer ID `cfm-XXXnnn` (DG1.7.2). Werte für Auswertungen stehen direkt nach der ID mit Doppelpunkt (`cfm-WIF033:3 …`), `{name}` steht für einen eingesetzten Wert. Im Log stehen Umlaute als ae/oe/ue/ss (der Remote-Syslog von RouterOS kann kein UTF-8), in Ausgaben der Befehle wie hier. Die ID bleibt in allen Sprachen gleich: die englische Fassung steht in [../en/messages.md](../en/messages.md).
 
-[APL](#apl) · [AUT](#aut) · [BST](#bst) · [CHK](#chk) · [CHW](#chw) · [DNS](#dns) · [LEA](#lea) · [MGR](#mgr) · [NBX](#nbx) · [NET](#net) · [NTF](#ntf) · [ONB](#onb) · [ROS](#ros) · [RTR](#rtr) · [SEC](#sec) · [SHW](#shw) · [SNF](#snf) · [SYS](#sys) · [TLS](#tls) · [WIF](#wif) · [XFB](#xfb) · [XBD](#xbd) · [XIS](#xis) · [XPS](#xps) · [XSN](#xsn) · [XSK](#xsk) · [XTL](#xtl) · [XRP](#xrp) · [XSS](#xss) · [XDD](#xdd) · [XDN](#xdn) · [XDQ](#xdq) · [XIP](#xip) · [XST](#xst) · [XWG](#xwg)
+[APL](#apl) · [AUT](#aut) · [BRD](#brd) · [BST](#bst) · [CHK](#chk) · [CHW](#chw) · [DNS](#dns) · [LEA](#lea) · [MGR](#mgr) · [NBX](#nbx) · [NET](#net) · [NTF](#ntf) · [ONB](#onb) · [ROS](#ros) · [RTR](#rtr) · [SEC](#sec) · [SHW](#shw) · [SNF](#snf) · [SYS](#sys) · [TLS](#tls) · [WIF](#wif) · [XFB](#xfb) · [XBD](#xbd) · [XIS](#xis) · [XPS](#xps) · [XSN](#xsn) · [XSK](#xsk) · [XTL](#xtl) · [XRP](#xrp) · [XSS](#xss) · [XDD](#xdd) · [XDN](#xdn) · [XDQ](#xdq) · [XIP](#xip) · [XST](#xst) · [XWG](#xwg)
 
 <a id="apl"></a>
 ## APL – Apply und Agent auf dem Gerät
@@ -91,6 +91,15 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-AUT016` | `tick ende` |
 | `cfm-AUT017` | `tick: {e}` |
 | `cfm-AUT018` | `onb-tick: {e}` |
+
+<a id="brd"></a>
+## BRD – Branding-Paket (Stub, Login-Seite)
+
+| ID | Meldung |
+|---|---|
+| `cfm-BRD010` | `Stub: Onboarding-Schlüssel nicht importiert: {e}` |
+| `cfm-BRD012` | `Stub: Onboarding-Zustand hergestellt (DHCP in VLAN 88, 192.168.88.1, Schlüssel für admin)` |
+| `cfm-BRD013` | `Stub (CAP-Modus): Onboarding-Zustand hergestellt (DHCP in VLAN 88, 192.168.88.1, Schlüssel für admin, CAP an)` |
 
 <a id="bst"></a>
 ## BST – Bootstrap

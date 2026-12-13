@@ -88,6 +88,9 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 * **Own DNS records** (DN3.3, TODO 117, 2026-12-07, lab `e2e-vrrp.sh` 14, `e2e.sh` 14s): move the entries at the first
   site from the `post.rsc` files to `records`, in the same release. Expected: `$cfmCheck` without a duplicate report,
   apply without errors, the names resolve on all routers.
+* **Channel scan: radio at the SRD limit** (DW3.9.4, TODO 124, 2026-12-13, lab `e2e.sh`): `$cfmWifiScan band=5
+  data=yes` on the measurements of the first site. Expected: line "counted as measured up to 23" for the cAP ax,
+  proposal without 5745 for it (DFS channel with 23 dBm).
 * **Site through the internet router** (DR4.3.2, TODO 122, 2026-12-10, lab `e2e-vrrp.sh` 5d): at both sites
   `"via"="wan"` in `sites` (without `pubkey`, LAN-to-LAN VPN of the Fritz!Boxes) → release. Expected: `dig
   @<resolver VIP> <name>` from the other site is answered, a client with its own router as DNS resolves names of both

@@ -160,13 +160,22 @@
       :if ($cap < 999) do={ :set pl0 ({%SCN005 pl0=$pl0 cap=$cap%}) }
       # an der Grenze gemessen: ob das Radio auf 5470-5725 (30 dBm) mehr kann, verrät RouterOS nicht (keine
       # Höchstleistung des Geräts) - angenommen ja; ein schwächeres Radio (hAP ax²: 18 dBm überall) per txPower begrenzen
-      :if ($cap = 999 and $bd = "5" and [:typeof $mf] = "num") do={ :if ([$tab $mf] < 30) do={ :set pl0 ({%SCN006 pl0=$pl0%}) } }
+      # Unter einer Grenze von 23 gemessen (SRD 5725-5850: 14 EIRP) zählt der Abstand bis 23 wie gemessen: 23 dBm EIRP
+      # schafft jedes 5-GHz-Radio (schwächere per txPower), ungewiss ist nur der Teil darüber (TODO 124, Hardware
+      # 2026-12-13: sonst schlägt 5745 mit 14 dBm einen DFS-Kanal mit 23)
+      :local p23 false
+      :if ($cap = 999 and $bd = "5" and [:typeof $mf] = "num") do={
+        :if ([$tab $mf] < 23) do={ :set p23 true; :set pl0 ({%SCN052 pl0=$pl0%}) } else={
+          :if ([$tab $mf] < 30) do={ :set pl0 ({%SCN006 pl0=$pl0%}) }
+        }
+      }
       # gemessene (bewiesene) Leistung: Verlust darunter 3 je dB, nur angenommene Reserve darüber 1 je dB - sonst
       # schöbe jede Messung an der 23-dBm-Grenze alle APs auf DFS (7 dB x 3 = 21 > DFS 20, Labor 2026-11-20).
       # Ohne Messung zählt alles voll (wie bisher)
       :local pv 999
       :if ([:typeof $mt] = "num" and [:typeof $mf] = "num") do={ :set pv ($mt + $mg) }
       :if ($cap < 999) do={ :set pv $cap }
+      :if ($p23 and $pv < 23) do={ :set pv 23 }
       :if ([:len $pl0] > 0) do={ :set pwl ($pwl . "\n  " . $ap . " " . $pl0) }
       :local cl ({})
       :local pmax 0

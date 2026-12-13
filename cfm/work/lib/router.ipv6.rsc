@@ -11,11 +11,12 @@
 #          "ipv6"="<1-4 Hex-Ziffern>" (eigene Subnetz-ID). Router-Adresse ::1, Clients per SLAAC.
 #  Firewall (Block fw6r, vor fw6 der Rolle base): input DNS/NTP aus den Zonen, DHCPv6-Antworten am WAN,
 #          mgmtAccess-Zonen; forward wie die IPv4-Policy, soweit sie ohne IPv4-Adressen auskommt (Zonen, "*",
-#          "wan"); Freigabelisten und mtupdate bleiben für IPv6 zu. Kein NAT.
+#          "wan"), Freigabelisten und mtupdate über eigene IPv6-Adresslisten (Hostnamen löst RouterOS per AAAA auf,
+#          "*.domain" füllt der FWD-Eintrag aus router.rsc; IPv4-Adressen entfallen). Kein NAT.
 #  VRRP:   Nur der Router mit routerId 1 macht IPv6 (ohne Umschalten; die übrigen bekommen nichts), $cfmCheck warnt.
 # ============================================================
 :global cfmG; :global cfmVlans; :global cfmHost; :global cfmCtx
-:global cfmEnsure; :global cfmBlock; :global cfmLog; :global cfmTarget
+:global cfmEnsure; :global cfmBlock; :global cfmLog; :global cfmTarget; :global cfmAllowEntry
 
 # "<Präfix>/<Länge>" + Subnetz-ID (Hex-Ziffern) -> "<Adresse>::1/64"
 :local adr6 do={
@@ -73,6 +74,27 @@
     }
   }
 
+  # --- Adresslisten IPv6: Freigabelisten (DR2.4, DP3.1, DR2.8) und mtupdate. Hostnamen löst RouterOS in der
+  #     IPv6-Liste per AAAA auf, Einträge "*.domain" füllt der FWD-Eintrag aus router.rsc (gleicher Listenname),
+  #     IPv4-Adressen/-Netze entfallen. al6 = Listen mit mindestens einem IPv6-tauglichen Eintrag
+  :local al6 ({})
+  :foreach ln,lst in=($cfmG->"allow") do={
+    :set ($al6->$ln) ({})
+    :foreach h in=$lst do={
+      :local ae [$cfmAllowEntry $ln $h]
+      :local hh [:tostr ($ae->"h")]
+      :if (!($hh ~ "^[0-9./]+\$")) do={
+        :if ([:len ($ae->"w")] = 0) do={
+          $cfmEnsure m="/ipv6/firewall/address-list" k=("al6:allow:" . $ln . ":" . $h) p=({"list"=($ae->"l");"address"=$hh})
+        }
+        :set ($al6->$ln->($ae->"l")) ({"p"=($ae->"p");"d"=($ae->"d")})
+      }
+    }
+  }
+  :foreach h in=($cfmG->"onboard"->"mtHosts") do={
+    $cfmEnsure m="/ipv6/firewall/address-list" k=("al6:mt:" . $h) p=({"list"="cfm-mtupdate";"address"=$h})
+  }
+
   # --- Firewall IPv6 (Block fw6r, vor fw6 der Rolle base) ---
   :local r ({})
   :if ($pd) do={
@@ -92,6 +114,14 @@
         :local t ([$cfmTarget $t0]->"t")
         :if ($t = "*") do={ :set ($r->[:len $r]) ({"chain"="forward";"action"="accept";"in-interface-list"=("Z-" . $from)}) }
         :if ($t = "wan") do={ :set ($r->[:len $r]) ({"chain"="forward";"action"="accept";"in-interface-list"=("Z-" . $from);"out-interface-list"="WAN"}) }
+        :if ($t = "mtupdate") do={ :set ($r->[:len $r]) ({"chain"="forward";"action"="accept";"in-interface-list"=("Z-" . $from);"out-interface-list"="WAN";"dst-address-list"="cfm-mtupdate"}) }
+        :if ([:pick $t 0 6] = "allow:") do={
+          :foreach gl,gp in=($al6->[:pick $t 6 [:len $t]]) do={
+            :local fr ({"chain"="forward";"action"="accept";"in-interface-list"=("Z-" . $from);"dst-address-list"=$gl})
+            :if ([:len ($gp->"p")] > 0) do={ :set ($fr->"protocol") ($gp->"p"); :set ($fr->"dst-port") ($gp->"d") }
+            :set ($r->[:len $r]) $fr
+          }
+        }
         :if (($zones->$t) = 1) do={ :set ($r->[:len $r]) ({"chain"="forward";"action"="accept";"in-interface-list"=("Z-" . $from);"out-interface-list"=("Z-" . $t)}) }
       }
     }

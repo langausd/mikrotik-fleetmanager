@@ -1206,6 +1206,8 @@ SCN048	-	  {name}: Scan-Fehler {e}
 SCN049	-	, bei {nr}
 SCN050	-	  {k} ({t}): Kanal {bk} ({mhz} MHz)\n
 SCN051	-	 (Grenze {x})
+SCN052	-	{pl0} - bis 23 gerechnet wie gemessen (schafft jedes Radio), darüber Reserve bis 30 angenommen, zählt 1 je dB (sonst txPower)
+SCN053	-	Band 2,4 GHz (Standard); 5/6 GHz: band=5|6
 SEC000	-	Vault und Secrets
 SEC001	L	Aufruf: $cfmSecret key=<user.NAME|psk.SSIDKEY|vaultpw|wg.admin|wg.site|ddns.auth> value=<geheim>
 SEC002	-	Vault: {key} gesetzt (Vault-Version {ver}). Verteilung folgt automatisch.

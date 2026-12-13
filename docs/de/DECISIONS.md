@@ -1894,6 +1894,29 @@ VLAN-Interface von cfm gilt damit als verwaltet; der Standardeintrag `all` bleib
 Idempotenz, Entfernen). Erster Lauf: RA-Einträge ohne Schlüssel (jeder Apply „geaendert: comment“, nicht idempotent),
 SLAAC wartete nur 60 s auf das nächste RA (Intervall 200–600 s) – behoben. Hardware: offen (TEST-STATUS).
 
+#### <a id="dr5.2"></a>DR5.2 · Freigabelisten und mtupdate für IPv6
+
+*2026-12-10 · TODO 13*
+
+**Frage:** Mit DR5.1 erreicht eine Zone, die nur Freigaben hat (`iot = *allow:iot-cloud`), über IPv6 nichts. Die
+Clients versuchen IPv6 zuerst und fallen erst nach einem Timeout auf IPv4 zurück; Cloud-Geräte verbinden sich zäh.
+
+**Optionen (gewählt fett):** **eigene IPv6-Adressliste je Freigabeliste mit gleichem Namen: Hostnamen als Eintrag
+(RouterOS löst sie per AAAA auf), `*.domain` über den FWD-Eintrag aus DR2.8, IPv4-Adressen entfallen; Regeln wie für
+IPv4, ohne NAT** · weiter zu lassen (DR5.1) · IPv6 in solchen Zonen ganz abschalten (kein RA)
+
+**Begründung:** RouterOS trennt die Adresslisten von IPv4 und IPv6, auch bei gleichem Namen, und füllt eine
+IPv6-Liste aus einem Hostnamen mit den AAAA-Antworten (Handbuch 7.26, Address lists). Der gleiche Name hält die
+Regeln lesbar und lässt den FWD-Eintrag (`address-list=`) beide Listen füllen. Eine Liste nur aus IPv4-Adressen
+bekommt keine IPv6-Regel. `mtupdate` geht genauso (Liste `cfm-mtupdate` mit den `mtHosts`). Freigaben je Client
+(DR2.9) bleiben für IPv4: Ein SLAAC-Client hat keine feste Adresse, nur die MAC wäre zu schwach. Die GC kennt dafür
+`/ipv6/firewall/address-list`.
+
+**Labor:** `e2e.sh` 14r prüft Liste und Regel (Hostname `cloud.example.com` in der IPv6-Liste, Regel `iot` →
+`cfm-allow-iot-cloud`, keine Regel für die Liste nur aus IPv4-Adressen, `mtupdate`-Liste) und das Entfernen;
+bestanden 10.12.2026 (7.24.5, `e2e.sh fresh` 652/653, das ✘ nur wegen `git archive`). Hardware offen. Offen:
+ob der FWD-Eintrag AAAA-Antworten in die IPv6-Liste schreibt (Handbuch sagt es nicht ausdrücklich).
+
 ## <a id="dn"></a>DN · Netzdienste
 
 ### <a id="dn1"></a>DN1 · DHCP und Namen
@@ -2499,7 +2522,7 @@ Abdeckung ein Vorteil.
 *2026-11-17/18 · Nutzer (TODO 93; Anlass: Kanalplanung an einem Standort mit drei APs, die sich hören)*
 
 **Status:** korrigiert durch DW3.9.1 (Kanal vor dem Scan), DW3.9.2 (Leistung als EIRP, Suche ab dem laufenden Plan,
-freies Spektrum) und DW3.9.3 (CAC abwarten, Messpunkt ohne Netze); `skipDfs` heißt seit DW3.10 `dfs` und gilt je AP.
+freies Spektrum), DW3.9.3 (CAC abwarten, Messpunkt ohne Netze) und DW3.9.4 (SRD-Grenze bis 23 dBm wie gemessen); `skipDfs` heißt seit DW3.10 `dfs` und gilt je AP.
 
 **Frage:** `$cfmWifiScan` schlug nur für 2,4 GHz vor. Bei 5/6 GHz entscheiden Primärkanal **und** Breite, ob sich
 Blöcke überlappen; dazu kommen DFS (CAC im lokalen Fallback), unterschiedliche EIRP-Grenzen je Teilband und fremde
@@ -2615,6 +2638,27 @@ stärkste Signal. Ein Hinweis nennt das. Die Messdatei bleibt, wie gemessen. (4)
 Die Nachbarn liegen räumlich nah, ihre fremden Netze sind die beste Schätzung. Ob ein eigenes Radio auf DFS auch
 außerhalb der CAC beim Scan nichts liefert, klärt der nächste Hardware-Lauf: Mit dem Abwarten vor dem Scan ist die
 CAC als Ursache ausgeschlossen.
+
+##### <a id="dw3.9.4"></a>DW3.9.4 · Kanalvorschlag: Radio an der SRD-Grenze zählt bis 23 dBm wie gemessen
+
+*2026-12-13 · Hardware am ersten Standort (fünf APs, 7.25.2, TODO 124), Nutzer*
+
+**Frage:** Ein cAP ax auf 5745 (149) sendete 8 dBm am Anschluss, mit 6 dB Antennengewinn 14 dBm EIRP – die Grenze
+von 5725–5850 (SRD). Ein Client im Nebenraum sah das Radio gar nicht. `$cfmWifiScan band=5 all=yes` ließ den AP in
+beiden Vorschlägen auf 5745: Weil er an der Grenze gemessen war, zählte der ganze Abstand bis 30 dBm als
+angenommene Reserve (1 je dB, DW3.9.2) – 5745 kostete 16, 5260/80 (23 dBm, DFS) 7 + DFS 20 = 27.
+
+**Entscheidung:** Misst ein 5-GHz-Radio an einer Grenze unter 23 dBm (heute nur 5725–5850), zählt der Abstand bis
+23 dBm wie gemessen (3 je dB), nur der Teil darüber als Reserve (1 je dB). Die Leistungszeile sagt es („bis 23
+gerechnet wie gemessen …“). Im Beispiel kostet 5745 dann 34, 5260 27. Für Radios an der 23-dBm-Grenze (5180) ändert
+sich nichts; der DFS-Malus bleibt 20.
+
+**Verworfen:** Den DFS-Malus senken (er schützt APs mit Fallback vor 60 s Stille nach jedem Start, DW3.9.2 hat ihn mit
+Absicht gegen 7 dB Reserve abgewogen) · 5725–5850 aus dem Vorschlag streichen (für APs, die leise senden sollen,
+bleibt der Block sinnvoll, Admin-Guide 8.19).
+
+**Begründung:** 23 dBm EIRP schafft jedes 5-GHz-Radio, das für 36–48 zugelassen ist. Ungewiss ist nur, ob es auf
+100–140 mehr kann. Ein schwächeres Radio (hAP ax²) begrenzt wie bisher `txPower`.
 
 #### <a id="dw3.10"></a>DW3.10 · DFS als höchste erlaubte Wartezeit, je AP
 
@@ -4081,3 +4125,9 @@ Labor des Nutzers mit dem Wizard-Schnellstart „Router + Manager“: Der Manage
 seiner MGMT-IP; bei .1 (Router-Manager als Gateway) ist das die Werks-IP 192.168.88.1, die `$cfmOnboard` bei neuen
 Geräten anpingt – das Onboarding fand nur sich selbst. Jetzt: Host-Anteil .1 → keine eigene Adresse, wenn die Rolle
 router im VLAN schon eine hat (Gateway .250 bzw. .250+routerId), sonst .249. Die alte Adresse räumt der nächste Apply ab.
+
+### Kanal-Scan: Radio an der SRD-Grenze, Band-Hinweis (2026-12-13)
+
+Entscheidung: DW3.9.4 (Radio an der SRD-Grenze zählt bis 23 dBm wie gemessen). Anlass: Am ersten Standort sah ein
+Client den cAP auf 5745 nicht, der Scan hielt den Kanal trotzdem (TODO 124). Dazu TODO 120: `$cfmWifiScan` ohne
+`band=` nennt den Standard 2,4 GHz. Der Nutzer wählte die Punkte, Umsetzung und Labor in der Nacht unbeaufsichtigt.

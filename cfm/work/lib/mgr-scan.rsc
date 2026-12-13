@@ -97,7 +97,8 @@
   :local f ($b . "/state/wifiscan.json")
   :local inv [$cfmInvLoad]
   :local bd [:tostr $band]
-  :if ([:len $bd] = 0) do={ :set bd "2" }
+  # ohne band=: 2,4 GHz, mit Hinweis (TODO 120: ein Tippfehler wie and=5 startete still einen 2,4-GHz-Scan)
+  :if ([:len $bd] = 0) do={ :set bd "2"; :if ($data != "yes") do={ :put {%SCN053%} } }
   :local dur [:tostr $duration]
   :if ([:len $dur] = 0) do={ :set dur "10s" }
   :local sc ({})

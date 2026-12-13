@@ -1,6 +1,6 @@
 # Erledigt
 
-Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 122).
+Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 124).
 Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
@@ -10,6 +10,9 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-13 (Nachtschicht):** Kanal-Scan bewertet ein Radio an der SRD-Grenze bis 23 dBm wie gemessen (124,
+  DW3.9.4), `$cfmWifiScan` ohne `band=` nennt den Standard 2,4 GHz (120). Anlass: cAP ax am ersten Standort auf 5745
+  mit 14 dBm EIRP, für einen Client im Nebenraum unsichtbar.
 * **Am 2026-12-10:** DNS zum anderen Standort über das LAN-LAN-VPN der Internet-Router (122, DR4.3.2): `sites` →
   `"via"="wan"` mit DNS-Weiterleitung und DNS-Freigabe am WAN, solange der Standort keinen `pubkey` hat. Overlays beider
   Standorte vorbereitet, Release beim Nutzer.
@@ -1204,6 +1207,22 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     CHK233/CHK234, `$cfmShow` SHW071 ohne Routen-Vorschlag), Vorlage `wireguard.rsc`, Admin-Guide 8.17, Quirk zur
     Reihenfolge von `FWD`-Einträgen. *Labor:* `e2e-vrrp.sh` 5d **221/221** (RouterOS 7.25.2; Anfrage vom Internet-Router
     aus dem Standort-Netz beantwortet, aus einem anderen Netz nicht; mit `pubkey` keine Freigabe mehr, Hinweis CHK234).
+120. ~~**`$cfmWifiScan` ohne `band=`: Hinweis auf den Standard**~~ – *erledigt 2026-12-13 (Labor `e2e.sh`, SCN053).*
+    (Hardware 2026-12-08, erster Standort): Ein Tippfehler (`and=5`) startete still einen 2,4-GHz-Scan – RouterOS reicht unbekannte Parameter als lokale Variablen durch,
+    eine allgemeine Prüfung ist nicht billig. Soll: Ohne `band=` eine Zeile „Band 2,4 GHz (Standard); 5/6 GHz:
+    `band=5|6`“ vor dem Scan. Klein, nach Gelegenheit; Verhalten sonst richtig (Nutzer).
+124. ~~**`$cfmWifiScan` 5 GHz: Leistungsabstand bis 23 dBm nicht als „angenommene Reserve“ zählen**~~ – *erledigt
+    2026-12-13 (DW3.9.4, Labor), Hardware offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).*
+    (Hardware 2026-12-13, erster Standort, `band=5 all=yes`): Ein Radio, das an der Grenze seines Kanals misst (cAP ax auf 5745: 8+6=14 dBm
+    EIRP), bekommt den ganzen Abstand bis 30 dBm nur als Reserve mit 100 je dB (`la` in `mgr-scan5.rsc`). Ein
+    DFS-Kanal kostet einen AP mit Fallback pauschal 2000. Folge: 5745 (1600) schlägt 5260/80 (700 + 2000), obwohl
+    9 dB mehr EIRP (14 → 23) sicher sind, die schafft jedes Radio. Soll: Nur der Teil oberhalb von 23 dBm ist
+    ungewiss (100 je dB), bis 23 gilt 300 je dB wie gemessen. Damit läge 5260 bei 2700 gegen 3400. Prüfen, ob der
+    DFS-Malus von 2000 (= 20 dB) gegenüber der Leistung zu hoch ist. Labor: Fall „Radio an der SRD-Grenze“; Hardware:
+    `$cfmWifiScan band=5 data=yes` auf den Daten vom 13.12. (`state/wifiscan.json`) neu bewerten.
+    *Umgesetzt:* `lib/mgr-scan5.rsc` – misst ein Radio unter 23 dBm EIRP, zählt der Abstand bis 23 mit 300 je dB, erst
+    darüber Reserve mit 100 je dB (Zeile SCN052); DFS-Malus bleibt 2000. *Labor:* `e2e.sh` (AP auf 5745 mit 8+6 dBm
+    gegen 5180-Nachbarn → Vorschlag „wide“ auf 5260–5320/80), de und en je **657/657** (RouterOS 7.25.2).
 
 ## Frühere Fassungen
 

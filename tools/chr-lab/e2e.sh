@@ -595,6 +595,8 @@ mgr '$cfmChannels' | grep -q "$(txr NET012)" && ok "Kanalbericht (Labor ohne Rad
 out=$(mgr '$cfmWifiScan')
 echo "$out" | grep -q "$(txr "SCN036|SCN037")" && ! echo "$out" | grep -q "^$(txr 'SCN015|SCN045')" && ok "WLAN-Scan ohne Messdaten: kein Vorschlag" || { bad "WLAN-Scan ohne Messdaten"; echo "$out" | tail -3; }
 expect 1 '[:len [/file/find where name="cfm/state/wifiscan.json"]] = 0' "WLAN-Scan ohne Netze schreibt keine Messdatei"
+echo "$out" | grep -q "^$(txr SCN053)\$" && ok "WLAN-Scan ohne band=: Hinweis auf 2,4 GHz als Standard (TODO 120)" || { bad "Hinweis band= fehlt"; echo "$out" | head -3; }
+mgr '$cfmWifiScan band=5' | grep -q "^$(txr SCN053)\$" && bad "Hinweis band= trotz band=5" || ok "WLAN-Scan band=5: kein Hinweis auf den Standard"
 # JSON als Funktionsargument nur in runden Klammern (sonst Syntaxfehler, siehe lib.rsc)
 mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"2\",\"t\":\"e2e\",\"own\":{},\"aps\":{\"apA\":[[\"m00:00:00:00:00:01\",\"X\",2412,-40]],\"apB\":[[\"m00:00:00:00:00:02\",\"Y\",2462,-45]]}}")' | grep -i "error" 
 out=$(mgr '$cfmWifiScan data=yes')
@@ -676,6 +678,14 @@ ka=$(echo "$out" | grep "^$(txr "SCN013|SCN014|SCN044")" | grep -o "$KOSTEN [0-9
 [ -n "$ka" ] && [ -n "$kb" ] && [ "$kb" -le "$ka" ] && ok "WLAN-Scan 5 GHz: fünf APs, breit ($kb) nicht schlechter als der laufende Plan ($ka)" || { bad "Suche schlechter als Aktuell ($kb > $ka)"; echo "$out" | tail -8; }
 echo "$out" | grep -A1 "^$(txr 'SCN015|SCN045' md='robust.*' cs='robust.*')" | grep -q "$(txr SCN017 fo="[0-9]*" ind="0")" && ! echo "$out" | grep "^$(txr "SCN015|SCN045" md="robust.*" cs="robust.*")" | grep -q "$(txr SCN016)" && ok "WLAN-Scan 5 GHz robust: fünf APs ohne Überlappung eigener APs" || { bad "robust fünf APs"; echo "$out" | grep -A1 "^$(txr 'SCN015|SCN045' md='robust.*' cs='robust.*')"; }
 nd=$(echo "$out" | grep "^$(txr 'SCN015|SCN045')" | grep -o "=55[0-9]0/" | wc -l); [ "$nd" -le 6 ] && ok "WLAN-Scan 5 GHz: nicht alle APs auf DFS ($nd von 10 Pins in breit/robust)" || { bad "zu viel DFS ($nd)"; echo "$out" | grep "^$(txr 'SCN015|SCN045')"; }
+# Radio an der SRD-Grenze (TODO 124, Hardware 13.12.): apA misst auf 5745 8+6=14 dBm (Grenze 14), hört apB/apC auf
+# 5180 mit -58. Bis 23 dBm zählt der Abstand wie gemessen - apA geht auf 52-64 (DFS, 23 dBm) statt auf 5745 zu bleiben
+mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eW . ":set (\$cfmWifi->\"channels\"->\"5\"->\"freq\") \"5180,5200,5220,5240,5260,5280,5300,5320,5745,5765,5785,5805\"\n")' >/dev/null
+mgr ':global cfmWrite; $cfmWrite "cfm/state/wifiscan.json" ("{\"band\":\"5\",\"t\":\"e2e\",\"own\":{\"m00:00:00:00:0A:01\":\"apA\",\"m00:00:00:00:0B:01\":\"apB\",\"m00:00:00:00:0C:01\":\"apC\"},\"pw\":{\"apA\":{\"ch\":\"5745/ax/Ceee\",\"f\":5745,\"tx\":8,\"g\":6},\"apB\":{\"ch\":\"5180/ax/Ceee\",\"f\":5180,\"tx\":15,\"g\":8},\"apC\":{\"ch\":\"5180/ax/Ceee\",\"f\":5180,\"tx\":15,\"g\":8}},\"aps\":{\"apA\":[[\"m00:00:00:00:0B:01\",\"E\",5180,-58],[\"m00:00:00:00:0C:01\",\"E\",5180,-58],[\"mAA:00:00:00:00:01\",\"X\",5220,-72]],\"apB\":[[\"m00:00:00:00:0A:01\",\"E\",5745,-65]],\"apC\":[[\"m00:00:00:00:0A:01\",\"E\",5745,-65]]}}")' | grep -i "error"
+out=$(mgr '$cfmWifiScan data=yes')
+echo "$out" | grep -q "^  $(txr SCN052 pl0="apA 5745: 8+6=14 dBm$(txr SCN051 x=14)")\$" && ok "WLAN-Scan 5 GHz: Radio an der SRD-Grenze - bis 23 dBm wie gemessen (TODO 124)" || { bad "Leistungszeile SRD-Grenze"; echo "$out" | grep -A4 "^$(txr SCN011 pwl=)"; }
+echo "$out" | grep -Eq "^$(txe "SCN015|SCN045" md="wide   " r="[0-9]+" s=" apA=5[23][0-9]0/80 .*" cs="wide   " bc="[0-9]+")" && ok "WLAN-Scan 5 GHz: apA verlässt 5745 (14 dBm) für 52-64 (23 dBm, DFS)" || { bad "apA bleibt auf SRD"; echo "$out" | tail -7; }
+mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=$e2eW' >/dev/null
 # DFS beim Scan (TODO 104, DW3.9.3): Klasse je Kanal (0 ohne, 1 DFS, 2 Wetterradar), Reihenfolge ohne DFS zuerst;
 # ein Radio ohne Interface (CHR) wartet nicht; ein Messpunkt mit 0 Netzen rechnet mit den fremden Netzen seiner Nachbarn
 out=$(mgr ':global cfmScanDfs; :local o ""; :foreach c in={"5180/ax/Ceee";"5500/ax/Ceee/D";"5620/ax/Ce";"5660/ax/Ce";"5240/ax/eeeC";"5260/ax";"5975/ax";"2412/ax"} do={ :set o ($o . [$cfmScanDfs $c]) }; :put ("DFS=" . $o)')

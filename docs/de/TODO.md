@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 123). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 124). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -719,10 +719,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     und ~400 `expect`, dazu vrrp, mlag, onboard, wizard); die geprüften Meldungen folgen schon der Sprache. Soll: Texte
     in die Tabellen (eigener Bereich), Ausgabe nach `CFM_LANG`; danach voller Laborlauf deutsch und englisch. Alle
     übrigen Werkzeuge sind seit 0.9.1 zweisprachig.
-120. **`$cfmWifiScan` ohne `band=`: Hinweis auf den Standard** (Hardware 2026-12-08, erster Standort): Ein Tippfehler
-    (`and=5`) startete still einen 2,4-GHz-Scan – RouterOS reicht unbekannte Parameter als lokale Variablen durch,
-    eine allgemeine Prüfung ist nicht billig. Soll: Ohne `band=` eine Zeile „Band 2,4 GHz (Standard); 5/6 GHz:
-    `band=5|6`“ vor dem Scan. Klein, nach Gelegenheit; Verhalten sonst richtig (Nutzer).
 121. **Wizard: Befunde aus dem ersten Hardware-Test, Weg „Laufender Gerätepark“** (2026-12-08/09, erster Standort,
     vier Geräte, Nachfolger von 113). Geräte, Seriennummern, MGMT, VLANs, Ports, Prüfliste gut. Zu ändern:
     1. *Onboarding-Plan:* Ein Primary-Manager im Zustand „Bestand“ bekommt den Bootstrap **mit Reset** – braucht einen

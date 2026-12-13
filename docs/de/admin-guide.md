@@ -1569,7 +1569,7 @@ $cfmLinks export=yes       # zusätzlich topology.dot (Graphviz) und topology.cs
   APs am selben Switch denselben Kanal nutzen. Die Kanäle wählt der CAPsMAN aus den Pools in `wifi.rsc` (Neuwahl `reselect`),
   feste Kanäle je AP über `radios`.
 * `$cfmWifiScan [host=<ap>] [band=2|5|6] [duration=10s] [data=yes] [all=yes]` lässt alle APs nacheinander auf ihren Radios
-  des Bands scannen (DW3.2). Ein Radio unter CAPsMAN-Kontrolle lehnt den Scan am AP ab; cfm scannt
+  des Bands scannen (DW3.2); ohne `band=` 2,4 GHz, das sagt eine Zeile vor dem Scan. Ein Radio unter CAPsMAN-Kontrolle lehnt den Scan am AP ab; cfm scannt
   deshalb auf dem CAPsMAN am Interface `<AP>-<Band>g` (DW3.3), Radios ohne CAPsMAN direkt am AP.
   Funkt der CAPsMAN selbst mit (`capsmanRadios`), scannt er über sein Interface `<Name>-<Band>g`
   mit und steht im Vorschlag; ohne dieses Interface (Radios aus) bleibt er draußen.
@@ -1663,8 +1663,10 @@ fremdes Netz mit Gewicht 1 (Gewicht wie bei 2,4 GHz: `w(s) = s + 95`), die Ausga
    immer. Liegt sie an der Grenze, verrät RouterOS nicht, ob das Radio auf 5470–5725 mehr kann (es meldet keine
    Höchstleistung) – angenommen ja, aber nur mit 1 je dB („Reserve bis 30 angenommen, zählt 1 je dB“): 7 dB Reserve
    wiegen den DFS-Malus (20) nicht auf, ein an 5180 gemessener AP bleibt ohne weiteren Grund auf 36–48. Mit voller
-   Gewichtung (7 × 3 = 21) schob das Labor alle fünf APs eines Plans auf DFS. Ein AP ohne Messung zählt voll (wie
-   bisher). Ein schwächeres Radio (hAP ax²:
+   Gewichtung (7 × 3 = 21) schob das Labor alle fünf APs eines Plans auf DFS. Misst ein Radio an einer Grenze unter
+   23 dBm (5725–5850: 14), zählt der Abstand bis 23 wie gemessen, erst der Teil darüber als Reserve („bis 23 gerechnet
+   wie gemessen …“, DW3.9.4): 23 dBm schafft jedes Radio, sonst bliebe ein AP auf 5745 mit 9 dB weniger, weil DFS mehr
+   kostet. Ein AP ohne Messung zählt voll (wie bisher). Ein schwächeres Radio (hAP ax²:
    18 dBm am Anschluss auf allen 5-GHz-Kanälen) dann mit `txPower` auf seinen Höchstwert begrenzen. Ohne `g` (ältere
    Messung, 6-GHz-Radios melden keinen) gilt `tx` allein – das unterschätzt Radios mit Antennengewinn. Bis DW3.9.2
    rechnete der Vorschlag `tx` als EIRP: 5745–5825 kostete dadurch fast nichts (Hardware 2026-11-19: „robust“ schlug
@@ -2360,6 +2362,9 @@ Die Grenzen setzt RouterOS selbst (`country`). `$cfmCheck` lehnt Blöcke über 5
   Vorschlag nur, wenn es dabei schon unter einer Grenze gemessen wurde; sonst nimmt er Reserve an, wertet sie aber
   nur mit 1 je dB („Reserve bis 30 angenommen, zählt 1 je dB“). Belegt ist sie erst mit einer Messung auf dem
   Teilband (z.B. 24 + 6 = 30 auf 5500). Für Radios, die weniger können, `txPower` auf den Höchstwert setzen.
+* Ein AP auf 149–165 misst dort an der Grenze von 14 dBm. Bis 23 dBm rechnet der Vorschlag das wie gemessen (DW3.9.4),
+  er schlägt also einen Block mit 23 oder 30 dBm vor, auch mit DFS. An einem Standort (13.12.) sah ein Client im
+  Nebenraum einen cAP auf 5745 (8 dBm am Anschluss) gar nicht, auf 5260/80 (16 dBm) mit 70 %.
 
 #### DFS: Wartezeit und Radar
 

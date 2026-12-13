@@ -1514,7 +1514,7 @@ $cfmLinks export=yes       # additionally topology.dot (Graphviz) and topology.c
   on 5500), and warns when two APs on the same switch use the same channel. The CAPsMAN picks the channels from the
   pools in `wifi.rsc` (new choice: `reselect`), fixed channels per AP via `radios`.
 * `$cfmWifiScan [host=<ap>] [band=2|5|6] [duration=10s] [data=yes] [all=yes]` has all APs scan one after the other on
-  their radios of the band (DW3.2). A radio under CAPsMAN control refuses the scan on the AP; cfm therefore scans on the
+  their radios of the band (DW3.2); without `band=` 2.4 GHz, which a line before the scan says. A radio under CAPsMAN control refuses the scan on the AP; cfm therefore scans on the
   CAPsMAN on the interface `<AP>-<band>g` (DW3.3), radios without CAPsMAN directly on the AP.
   If the CAPsMAN has radios of its own (`capsmanRadios`), it scans along via its interface `<name>-<band>g` and is part
   of the proposal; without this interface (radios off) it is left out.
@@ -1601,8 +1601,10 @@ network with weight 1 (weight as for 2.4 GHz: `w(s) = s + 95`); the output round
    RouterOS does not reveal whether the radio can do more on 5470–5725 (it reports no maximum power) – assumed yes, but
    only at 1 per dB ("headroom up to 30 assumed, counts 1 per dB"): 7 dB of
    headroom do not outweigh the DFS penalty (20), so an AP measured on 5180 stays on 36–48 without another reason. With
-   full weighting (7 × 3 = 21), the lab pushed all five APs of a plan onto DFS. An AP without a measurement counts in
-   full (as before). Then limit a weaker radio (hAP ax²: 18 dBm at the connector on all 5 GHz channels) to its maximum
+   full weighting (7 × 3 = 21), the lab pushed all five APs of a plan onto DFS. If a radio is measured at a limit
+   below 23 dBm (5725–5850: 14), the gap up to 23 counts as measured and only the part above it as headroom ("counted
+   as measured up to 23 …", DW3.9.4): every radio reaches 23 dBm; otherwise an AP would stay on 5745 with 9 dB less
+   because DFS costs more. An AP without a measurement counts in full (as before). Then limit a weaker radio (hAP ax²: 18 dBm at the connector on all 5 GHz channels) to its maximum
    with `txPower`. Without `g` (older measurement; 6 GHz radios report none), `tx` alone applies – that underestimates
    radios with antenna gain. Until DW3.9.2, the proposal took `tx` as EIRP: 5745–5825 therefore cost almost nothing
    (hardware 2026-11-19: "robust" proposed 5825/20 instead of 5180/80, 9 dB less power). The output line "Power before
@@ -2276,6 +2278,9 @@ RouterOS sets the limits itself (`country`). `$cfmCheck` rejects blocks above 57
   the proposal if it was already measured below a limit; otherwise the proposal assumes headroom, but weights it only
   at 1 per dB ("headroom up to 30 assumed, counts 1 per dB"). It is proven only by a measurement in the sub-band (e.g.
   24 + 6 = 30 on 5500). For radios that can do less, set `txPower` to their maximum.
+* An AP on 149–165 is measured there at the limit of 14 dBm. Up to 23 dBm the proposal counts this as measured
+  (DW3.9.4), so it proposes a block with 23 or 30 dBm, DFS included. At one site (13.12.) a client in the next room did
+  not see a cAP on 5745 (8 dBm at the connector) at all, but did on 5260/80 (16 dBm) with 70 %.
 
 #### DFS: waiting time and radar
 

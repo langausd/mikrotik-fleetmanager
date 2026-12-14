@@ -1027,10 +1027,27 @@ file, because the API does not deliver files over 4 KB (ROUTEROS-QUIRKS). Only t
 1. **Start:** name of the site (`site-<name>`) and its language. Where the devices come from:
    * *Build from scratch* – everything in the dialog.
    * *Running device fleet* – on each device `/export terse file=<name>`, download the files and select them
-     (several at once). The wizard takes over identity, model, serial number, MGMT address, a profile per bridge
-     port (`trunk` with tagged VLANs, `hybrid:<pvid>` with its own PVID, otherwise `access:<pvid>`) and the VLANs;
-     the device is then set to "existing". A port that may have a switch behind it needs `vport:<vid>` instead of
-     `access:<vid>` – the export does not show this, please change it by hand (7.3).
+     (several at once). Faster with SSH: one **bundle file** of all devices including neighbours in seconds,
+     ```
+     for d in 10.0.99.1 10.0.99.21 10.0.99.31; do echo "### cfm-device $d"; ssh admin@$d /export terse
+       ssh admin@$d /ip/neighbor/print terse; done > gesamt.rsc
+     ```
+     (adjust MGMT addresses and user; the wizard splits the file at the separator lines, without them at the header
+     line of `/export`). The wizard takes over identity, model, serial number, MGMT address, a profile per bridge
+     port (`trunk` with tagged VLANs, `hybrid:<pvid>` with its own PVID, otherwise `access:<pvid>`) and the VLANs
+     with their network; the device is then set to "existing". If at least two ports share a profile and no bridge
+     port is without one, it suggests the most frequent one as `portDefault` and lists only the others. A VLAN
+     interface named `mgmt`/`management` (any case) becomes the MGMT VLAN if the configured one is missing on the
+     device. Found VLANs can be mapped to a VLAN of the template (LAN, GUEST …: ID and name stay, zone, DHCP and
+     isolation come from the template, SSIDs and profiles then point to it). With the neighbours (LLDP/MNDP) it
+     prefills uplink and peer as soon as a router or the manager is set – from there outwards, only for devices
+     without a peer; port names from export and neighbours are offered in the port fields. A recognised profile at
+     the uplink or at the port on the other side is kept as the uplink profile. A port that may have a switch behind
+     it needs `vport:<vid>` instead of `access:<vid>` – the export does not show this, please change it by hand
+     (7.3). If the primary manager is "existing", the plan takes it over **without reset**: `bootstrap-manager.rsc`
+     with `clean="no"` and `apply="no"` (the bridge has to be named `bridge`), after the secrets `$cfmPlan`,
+     `$cfmPush … force=yes` and `$cfmAudit` as for any existing device. If the manager is a router itself, it creates
+     the MGMT VLAN instead of expecting it tagged.
    * *NetBox or saved session* – a `wizard.json` from earlier or the NetBox export: custom script *cfm-Export* in
      NetBox (`tools/netbox/README.md`) or `tools/netbox-export.py --netbox … --token-file … --site <slug> -o
      wizard.json`. Devices with `cfm_role`, port profiles, cables (as uplink and peer), VLANs and the MGMT network

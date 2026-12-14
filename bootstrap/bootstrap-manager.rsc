@@ -19,6 +19,8 @@
 :local role "manager"            ;# ggf. "switch,manager" oder "router,manager"
 :local clean "yes"               ;# "yes" = vorher auf leere Config zurücksetzen (empfohlen),
                                  ;# "no" = auf der vorhandenen Config aufbauen (Reste: $cfmAudit)
+:local apply "yes"               ;# "no" = ohne ersten Apply (laufendes Gerät übernehmen, 7.3): danach
+                                 ;# $cfmPlan host=<myname>, $cfmPush host=<myname> force=yes
 :local post ""                   ;# optional: Befehle direkt nach dem Reset (zusätzlicher Zugang)
 # -------------------
 :local b "cfm"
@@ -74,11 +76,19 @@
 # MGMT erreichbar machen (wie bei jedem Gerät): in Stufe 2 und im Bootstrap
 :local mgmt do={
   :local br "bridge"
-  :if ([:len [/interface/bridge/find where name=$br]] = 0) do={ /interface/bridge/add name=$br protocol-mode=rstp vlan-filtering=no }
+  :if ([:len [/interface/bridge/find where name=$br]] = 0) do={
+    # laufendes Gerät (clean=no): eine Bridge mit anderem Namen erst umbenennen (7.3), sonst entstünde eine zweite
+    :foreach x in=[/interface/bridge/find] do={ :local bn [/interface/bridge/get $x name]; :error ({%BST032 br=$bn%}) }
+    /interface/bridge/add name=$br protocol-mode=rstp vlan-filtering=no
+  }
   :if ([:len [/interface/bridge/port/find where interface=$uplink]] = 0) do={ /interface/bridge/port/add bridge=$br interface=$uplink }
+  # MGMT-Interface über die VLAN-ID suchen: ein vorhandenes (z.B. "MGMT") benennt cfm später selbst um (DP1.3)
   :local vif ("vlan" . $mv)
-  :if ([:len [/interface/vlan/find where name=$vif]] = 0) do={ /interface/vlan/add name=$vif interface=$br vlan-id=$mv }
-  :if ([:len [/interface/bridge/vlan/find where vlan-ids=$mv]] = 0) do={ /interface/bridge/vlan/add bridge=$br vlan-ids=$mv tagged=($br . "," . $uplink) }
+  :local vi [/interface/vlan/find where interface=$br and vlan-id=$mv]
+  :if ([:len $vi] = 0) do={ /interface/vlan/add name=$vif interface=$br vlan-id=$mv } else={ :set vif [/interface/vlan/get [:pick $vi 0] name] }
+  :local hv 0
+  :foreach e in=[/interface/bridge/vlan/find where bridge=$br] do={ :foreach v in=[/interface/bridge/vlan/get $e vlan-ids] do={ :if ([:tostr $v] = [:tostr $mv]) do={ :set hv 1 } } }
+  :if ($hv = 0) do={ /interface/bridge/vlan/add bridge=$br vlan-ids=$mv tagged=($br . "," . $uplink) }
   :if ([:len [/ip/address/find where interface=$vif]] = 0) do={ /ip/address/add address=$ip interface=$vif }
   # Ist der Manager selbst das Gateway (Rolle router,manager), zeigte die Route auf ihn selbst
   :if ($gw != [:pick $ip 0 [:find $ip "/"]] and [:len [/ip/route/find where dst-address="0.0.0.0/0" and gateway=$gw]] = 0) do={ /ip/route/add dst-address=0.0.0.0/0 gateway=$gw }
@@ -209,7 +219,8 @@
     /system/script/run cfm-mgr
     :global cfmRelease; :global cfmEnroll
     $cfmRelease msg=" initial"
-    $cfmEnroll name=$myname ip=[:pick $ip 0 [:find $ip "/"]] role=$role ring=2
+    :local na ""; :if ($apply = "no") do={ :set na "yes" }
+    $cfmEnroll name=$myname ip=[:pick $ip 0 [:find $ip "/"]] role=$role ring=2 noapply=$na
   } do={
     :log error ({%BST023 err=$err%})
     :error ({%BST024 err=$err%})
@@ -218,4 +229,5 @@
   :put {%BST026%}
   :put {%BST027%}
   :put {%BST028%}
+  :if ($apply = "no") do={ :put ({%BST033 n=$myname%}) }
 }

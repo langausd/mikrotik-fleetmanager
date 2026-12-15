@@ -4165,3 +4165,11 @@ Nutzer: Der Kandidat für 0.9.1 (`a0f4f4f`, Labor 14./15.12. grün) geht auf den
 Hardware-Prüfung, Fixes für Befunde und Doku, Tag und GitHub-Release auf diesem Branch. `main` entwickelt sofort an
 1.0 weiter (`1.0.0-dev`). Ablauf künftiger Releases entsprechend: [RELEASE.md](RELEASE.md) (Release-Branch statt
 `dev-<nächste>`).
+
+### Review für 1.0 (2026-12-15)
+
+Nutzer: 1.0 schlank und ohne Altlasten; offensichtliche Fixes direkt, alles andere nach Rückfrage, große Themen als
+TODO. Entschieden: Watchdog neben einem laufenden Apply setzt einmal aus (DG2.3.1, Rollback bei hängendem Apply nach
+bis zum doppelten Intervall, im Admin-Guide dokumentiert); Apply und Manager-Befehle setzen erst ihren Merker, dann
+prüfen sie (`cfmApplyBusy`/`cfmMgrData`); 1.0 setzt 0.9.1 voraus, der Übergang 0.9.0 → 0.9.1 entfällt
+(RAM-Ablage, `cfm_ist_*`); die Werkzeug-Fixes an `cfm-lease` kommen auch in 0.9.1. Als TODO: 125–127.

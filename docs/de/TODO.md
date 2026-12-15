@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 124). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 127). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -30,6 +30,12 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
   BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
   offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+* **Neu 2026-12-15 (Review für 1.0, Nutzer: offensichtliche Fixes direkt, Rest nach Rückfrage):** *umgesetzt auf
+  main:* `cfm-lease.sh` ohne Passwort in der Prozessliste, `cfm-lease` mit zwei Aufrufen zugleich (auch 0.9.1,
+  Werkzeuge), Watchdog neben einem laufenden Apply (DG2.3.1), Merker zwischen Apply und Manager-Befehlen (setzen, dann
+  prüfen), Bootstrap mit `flash/` als Disk, Übergänge vor 0.9.0 und von 0.9.0 → 0.9.1 entfernt (1.0 setzt 0.9.1
+  voraus). Labor offen. Größere Themen für Folgesitzungen: 125 (Kern-Dateien schlanker), 126 (SSH-Host-Keys statt
+  Prüfung aus), 127 (Home Assistant über api-ssl).
 * **Neu 2026-12-09 (Nutzer, Plan 1.0): 123 – Kompaktheit auf kleinen Geräten (hEX, CRS328):** `tools/footprint.py`
   rechnet die cfm-Dateien je Gerät nach (Grenze von `/file get`, Budget), der Agent misst je Apply Dauer, RAM und
   Größe, `$cfmPerf` zeigt sie. Offen: Labor (`e2e.sh`) und Messung auf hEX und CRS328, danach Budget festlegen.
@@ -727,3 +733,20 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     auf Hardware prüfen (Sammeldatei aus der SSH-Schleife, Bootstrap mit `apply="no"` auf einem laufenden Manager).
     6. (Vorbelegung Rolle/Ring) und 7. (SSID-Schlüssel abfragen) erledigt mit PR 5 (Einsteigerpfad).
     Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.
+125. **Kern-Dateien schlanker** (Review für 1.0, 2026-12-15, Folgesitzung; zu 123): Die größten Dateien unter `work/`
+    liegen gebaut bei rund 50 KB – `mgr-check.rsc` 50,7 KB, `mgr-core.rsc` 50,4 KB (de), `agent.rsc` 47,6 KB –, die
+    Grenze von `/file get` und `$cfmRelease` ist 60 KB (`rsc-check` meldet ab 50 KB). Jede neue Funktion dort frisst den
+    Rest. Vorschlag: selten genutzte Teile als Feature-Module (DG4.6) bzw. eigene `lib/mgr-*.rsc` auslagern (z.B.
+    Archiv und Rollback aus `mgr-core`, Audit und Probelauf aus `agent`), lange Kommentarblöcke nach `docs/` (Kommentare
+    zählen mit und gehen auf jedes Gerät). Ziel: unter 45 KB je Datei. Messen mit `tools/footprint.py`, danach Labor.
+126. **SSH-Host-Keys selbst pflegen statt Prüfung aus** (Review für 1.0, 2026-12-15, Folgesitzung; DS1.5): Bootstrap
+    und Rolle `base` setzen `known-hosts-validation=no`. Echtheit sichern bisher signierte Manifeste (DS1.2) und die
+    Challenge-Response vor dem Secret-Push (DS1.4); ein Angreifer im MGMT-Netz kann sich aber als Manager ausgeben
+    (Downloads scheitern dann nur an der Signatur) oder als Gerät (`ssh-exec` des Managers ohne Secrets). Verworfene
+    Variante aus DS1.5 neu bewerten: Keys der Manager im Manifest, Geräte-Keys beim Enroll in `known-hosts`, Prüfung an.
+    Vorher klären: Verhalten nach Reset/Neuinstallation (Prüfung steht dann auf `yes`), Backup-Manager, Onboarding.
+127. **Home Assistant über api-ssl** (Review für 1.0, 2026-12-15, Folgesitzung): `cfm_ssid.py`, `cfm_fleet.py` und
+    `cfm_port.py` sprechen nur die API auf 8728 im Klartext; das Passwort des Users `homeassistant` geht beim
+    `/login` unverschlüsselt durchs Netz. api-ssl gibt es mit den Zertifikaten aus DS3.6 schon (`tls.services`).
+    Vorschlag: Option `"ssl": true` (Port 8729, Zertifikat gegen die System-CAs bzw. eine angegebene CA prüfen), in der
+    Anleitung als Standard, sobald ein Standort `tls` hat; ohne `tls` ein Hinweis in `$cfmCheck`.

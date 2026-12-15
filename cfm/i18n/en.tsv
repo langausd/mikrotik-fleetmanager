@@ -1498,6 +1498,7 @@ TIN041	-	unknown command {c}
 TLC000	-	tool cfm-lease.sh
 TLC001	-	invalid characters in the arguments
 TLC002	-	CFM_LEASE_PW missing (password of the user)
+TLC003	-	answer belongs to another call (two calls at the same time) – try again later
 TLN000	-	tool lower-names.sh
 TLN001	-	manager modules reloaded (cfm-mgr)
 TLN002	-	WARNING: cfm-mgr not started
@@ -1527,6 +1528,7 @@ TLP014	-	error: {e}
 TLP015	-	hook: CTID missing (var_post_install of the community scripts)
 TLP016	-	guest {v} not on this node
 TLP017	-	cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – register leases of the Proxmox guests with the cfm manager (TODO 72); help in the head of the file and in tools/pve/README.md
+TLP018	-	{v}: answer belongs to another call (two calls at the same time), the next run tries again
 TLS000	-	TLS certificates
 TLS009	-	tls.signer is empty (global.rsc) - nothing to fetch
 TLS010	-	TLS {name}: nothing from the signer ({e})

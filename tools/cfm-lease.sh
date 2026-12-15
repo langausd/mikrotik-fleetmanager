@@ -11,8 +11,10 @@ _cfm_text() {
   case "$1" in
     de:TLC001) printf '%s' 'unzulässige Zeichen in den Argumenten';;
     de:TLC002) printf '%s' 'CFM_LEASE_PW fehlt (Passwort des Users)';;
+    de:TLC003) printf '%s' 'Antwort gehört zu einem anderen Aufruf (zwei Aufrufe gleichzeitig) – später noch einmal';;
     en:TLC001) printf '%s' 'invalid characters in the arguments';;
     en:TLC002) printf '%s' 'CFM_LEASE_PW missing (password of the user)';;
+    en:TLC003) printf '%s' 'answer belongs to another call (two calls at the same time) – try again later';;
     *) printf '%s' "${1#*:}";;
   esac
 }
@@ -62,4 +64,10 @@ else
 fi
 out=$(printf '%s\n' "$out" | tr -d '\r')
 printf '%s\n' "$out"
-grep -q "^RESULT ok" <<<"$out"
+grep -q "^RESULT ok" <<<"$out" || exit 1
+# Zwei Aufrufe zugleich teilen sich am Manager die Übergabe (cfmLeaseArg): add/del nur gelten lassen, wenn die
+# Antwort den angefragten Namen trägt
+n=$(sed -n 's/.*\bname=\([^ ]*\).*/\1/p' <<<"$args")
+case "$1" in add|del)
+  [ -z "$n" ] || grep -Eq "^LEASE [a-z]+ .*name=$n( |$)" <<<"$out" || { echo "RESULT error: $(T TLC003)"; exit 1; } ;;
+esac

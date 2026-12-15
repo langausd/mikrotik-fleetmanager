@@ -1498,6 +1498,7 @@ TIN041	-	unbekannter Befehl {c}
 TLC000	-	Werkzeug cfm-lease.sh
 TLC001	-	unzulässige Zeichen in den Argumenten
 TLC002	-	CFM_LEASE_PW fehlt (Passwort des Users)
+TLC003	-	Antwort gehört zu einem anderen Aufruf (zwei Aufrufe gleichzeitig) – später noch einmal
 TLN000	-	Werkzeug lower-names.sh
 TLN001	-	Manager-Module neu geladen (cfm-mgr)
 TLN002	-	WARNUNG: cfm-mgr nicht gestartet
@@ -1527,6 +1528,7 @@ TLP014	-	Fehler: {e}
 TLP015	-	hook: CTID fehlt (var_post_install der Community Scripts)
 TLP016	-	Gast {v} nicht auf diesem Knoten
 TLP017	-	cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – Leases der Proxmox-Gäste beim cfm-Manager eintragen (TODO 72); Hilfe im Kopf der Datei und in tools/pve/README.md
+TLP018	-	{v}: Antwort gehört zu einem anderen Aufruf (zwei Aufrufe gleichzeitig), nächster Lauf versucht es wieder
 TLS000	-	TLS-Zertifikate
 TLS009	-	tls.signer ist leer (global.rsc) - nichts zu holen
 TLS010	-	TLS {name}: nichts vom Signer ({e})

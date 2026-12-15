@@ -123,12 +123,8 @@ def _tools_lang(*mods):
 
 
 def tool_pfad(cfg):
-    """netbox-compare.py aus der Konfiguration; ohne Eintrag /opt/cfm/netbox-compare.py, liegt dort nur der Name vor
-    0.9.1 (netbox-abgleich.py), dieser."""
-    if cfg.get("tool"):
-        return cfg["tool"]
-    neu = "/opt/cfm/netbox-compare.py"
-    return neu if os.path.exists(neu) or not os.path.exists("/opt/cfm/netbox-abgleich.py") else "/opt/cfm/netbox-abgleich.py"
+    """netbox-compare.py aus der Konfiguration, ohne Eintrag /opt/cfm/netbox-compare.py."""
+    return cfg.get("tool") or "/opt/cfm/netbox-compare.py"
 
 
 def lade_tool(path, name="cfm_netbox_abgleich"):

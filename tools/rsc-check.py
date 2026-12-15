@@ -377,7 +377,7 @@ def main(argv=None):
                                  epilog=T("TRC018"))
     ap.add_argument("pfade", nargs="*", help=T("TRC019"))
     ap.add_argument("--staged", action="store_true", help=T("TRC020"))
-    ap.add_argument("--rules", "--regeln", dest="regeln", action="store_true", help=T("TRC021"))
+    ap.add_argument("--rules", dest="regeln", action="store_true", help=T("TRC021"))
     ap.add_argument("--lang", help=T("TRC025"))
     a = ap.parse_args(argv)
     if a.regeln:

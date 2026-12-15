@@ -169,8 +169,8 @@ def seit_standard():
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--since", "--seit", dest="seit", help=T("TRL009"))
-    ap.add_argument("--tree-only", "--nur-baum", dest="nur_baum", action="store_true", help=T("TRL010"))
+    ap.add_argument("--since", dest="seit", help=T("TRL009"))
+    ap.add_argument("--tree-only", dest="nur_baum", action="store_true", help=T("TRL010"))
     ap.add_argument("--overlay", action="append", type=pathlib.Path, help=T("TRL011"))
     ap.add_argument("--release", action="store_true", help=T("TRL012"))
     ap.add_argument("--lang", help=T("TRL023"))

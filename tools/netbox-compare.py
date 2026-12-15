@@ -118,8 +118,6 @@ _I18N = {
         'TNC073': '{a} Abweichungen, {h} Hinweise',
         'TNC074': 'Keine Abweichungen.',
         'TNC075': 'NetBox-Abgleich: Site {s} <-> cfm {v}',
-        'TNC076': 'Warnung: {o} heißt jetzt {n} (die alte Schreibweise geht bis cfm 1.0.0)',
-        'TNC077': 'Warnung: {o} heißt jetzt {n} (der alte Name geht bis cfm 1.0.0)',
         'TNC078': 'NetBox-Planung mit cfm abgleichen (TODO 55)',
         'TNC079': 'URL der NetBox',
         'TNC080': 'Slug der NetBox-Site',
@@ -219,8 +217,6 @@ _I18N = {
         'TNC073': '{a} deviations, {h} notes',
         'TNC074': 'No deviations.',
         'TNC075': 'NetBox comparison: site {s} <-> cfm {v}',
-        'TNC076': 'Warning: {o} is now {n} (the old spelling works until cfm 1.0.0)',
-        'TNC077': 'Warning: {o} is now {n} (the old name works until cfm 1.0.0)',
         'TNC078': 'compare the planning in NetBox with cfm (TODO 55)',
         'TNC079': 'URL of the NetBox',
         'TNC080': 'slug of the NetBox site',
@@ -1136,32 +1132,8 @@ def bericht(items, kopf):
     return "\n".join(out) + "\n"
 
 
-# Optionen bis cfm 0.9.0 (deutsch, DG1.7.2) -> englisch; gehen bis 1.0.0 mit Warnung
-OLD_OPTS = {"--unsicher": "--insecure", "--lesend": "--read-only", "--plan-speichern": "--save-plan", "--alle": "--all",
-            "--schreiben": "--write", "--typ-yaml": "--type-yaml", "--vrf-netz": "--vrf-net", "--ist": "--live",
-            "--plan-uebernehmen": "--adopt-plan", "--ueberschreiben": "--overwrite", "--diff-datei": "--diff-file"}
-
-
-def renamed(old, new):
-    """Warnung der Weiterleitung unter dem alten Dateinamen (netbox-abgleich.py, netbox-uebernahme.py)."""
-    print(T("TNC077", o=old, n=new), file=sys.stderr)
-
-
-def old_options(argv):
-    """Deutsche Optionen (vor 0.9.0) in die englischen umsetzen, je eine Warnung nach stderr."""
-    argv = list(sys.argv[1:] if argv is None else argv)
-    out = []
-    for x in argv:
-        k, eq, v = x.partition("=")
-        if k in OLD_OPTS:
-            print(T("TNC076", o=k, n=OLD_OPTS[k]), file=sys.stderr)
-            x = OLD_OPTS[k] + eq + v
-        out.append(x)
-    return out
-
-
 def main(argv=None):
-    argv = old_options(argv)
+    argv = list(sys.argv[1:] if argv is None else argv)
     set_lang(next((argv[i + 1] for i, x in enumerate(argv[:-1]) if x == "--lang"), None))
     ap = argparse.ArgumentParser(description=T("TNC078"))
     ap.add_argument("--netbox", help=T("TNC079"))

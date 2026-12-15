@@ -210,7 +210,7 @@ def main(argv):
     b = bedarf(site)
     for m in module(lib):
         gebraucht, grund = b.get(m, (True, T("TFM012")))
-        if "--all" in argv or "--alle" in argv:  # --alle: Schreibweise vor 0.9.0
+        if "--all" in argv:
             print(f"{T('TFM013') if gebraucht else T('TFM014'):4} lib/{m}.rsc ({grund})")
         elif not gebraucht:
             print(f"lib/{m}.rsc")

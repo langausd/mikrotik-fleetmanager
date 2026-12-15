@@ -21,3 +21,6 @@ __pycache__/
 
 # Release-Archive (tools/release-build.py)
 dist/
+
+# Claude Code: lokale Einstellungen und Laufzeitdateien je Rechner (enthalten Standortdaten) – nie ins Repo
+.claude/

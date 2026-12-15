@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import tempfile
 import unittest
 
@@ -31,7 +32,8 @@ tags: cfm
 
 
 class Fake:
-    def __init__(self, guests, cfgs, answer="LEASE ok vlan=30 name=x mac=y ip=z\nRELEASE v9\nRESULT ok\n"):
+    # {name}: Name aus dem Aufruf (der Sweep lässt nur Antworten mit dem angefragten Namen gelten)
+    def __init__(self, guests, cfgs, answer="LEASE ok vlan=30 name={name} mac=y ip=z\nRELEASE v9\nRESULT ok\n"):
         self.guests, self.cfgs, self.answer, self.calls = guests, cfgs, answer, []
 
     def __call__(self, cmd, inp=None):
@@ -48,7 +50,8 @@ class Fake:
         if cmd[0] == "pct" and cmd[1] == "set":
             return 0, "", ""
         if cmd[0] == "ssh":
-            return 0, self.answer.replace("\n", "\r\n"), ""
+            m = re.search(r"\bname=(\S+?)[\s\"]", cmd[-1])
+            return 0, self.answer.replace("{name}", m.group(1) if m else "").replace("\n", "\r\n"), ""
         raise AssertionError(cmd)
 
 
@@ -120,7 +123,7 @@ class T(unittest.TestCase):
 
     def test_manager_vor_090(self):
         # Manager mit altem Stand antwortet deutsch (ERGEBNIS …) - eingetragen und Zustand gemerkt
-        f = Fake([("qemu", "101")], {"101": VM}, answer="LEASE ok vlan=30 name=x mac=y ip=z\nRELEASE v9\nERGEBNIS ok\n")
+        f = Fake([("qemu", "101")], {"101": VM}, answer="LEASE ok vlan=30 name={name} mac=y ip=z\nRELEASE v9\nERGEBNIS ok\n")
         rc, out = self.run_main(f, ["sweep"])
         self.assertEqual(rc, 0, out)
         self.assertIn("101: ERGEBNIS ok", out)
@@ -132,6 +135,20 @@ class T(unittest.TestCase):
         f.answer = "ERGEBNIS fehler: Lease alt gibt es nicht\n"
         rc, out = self.run_main(f, ["sweep"])
         self.assertFalse(os.path.exists(os.path.join(self.d, "105.done")))
+
+    def test_antwort_eines_anderen_aufrufs(self):
+        # zwei Aufrufe zugleich: Der Manager antwortet zu einem anderen Namen -> nicht als eingetragen merken
+        f = Fake([("qemu", "101")], {"101": VM}, answer="LEASE ok vlan=30 name=db-02 mac=y ip=z\nRELEASE v9\nRESULT ok\n")
+        rc, out = self.run_main(f, ["sweep"])
+        self.assertEqual(rc, 1, out)
+        self.assertIn(P.T("TLP018", v="web-01-lab"), out)
+        self.assertFalse(os.path.exists(os.path.join(self.d, "101.done")))
+        # Sweep einer gelöschten Lease: "gibt es nicht" zu einem anderen Namen zählt nicht
+        with open(os.path.join(self.d, "105.done"), "w") as fh:
+            fh.write("add name=alt vlan=30 mac=02:00:00:AA:BB:05\n")
+        f.answer = "RESULT error: lease db-02 does not exist\n"
+        rc, out = self.run_main(f, ["sweep"])
+        self.assertTrue(os.path.exists(os.path.join(self.d, "105.done")))
 
     def test_hook_setzt_tag(self):
         f = Fake([("lxc", "102")], {"102": CT})

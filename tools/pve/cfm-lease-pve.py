@@ -48,6 +48,7 @@ _I18N = {
         'TLP015': 'hook: CTID fehlt (var_post_install der Community Scripts)',
         'TLP016': 'Gast {v} nicht auf diesem Knoten',
         'TLP017': 'cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – Leases der Proxmox-Gäste beim cfm-Manager eintragen (TODO 72); Hilfe im Kopf der Datei und in tools/pve/README.md',
+        'TLP018': '{v}: Antwort gehört zu einem anderen Aufruf (zwei Aufrufe gleichzeitig), nächster Lauf versucht es wieder',
     },
     'en': {
         'TLP001': 'error: pvesh {k}: {e}',
@@ -67,6 +68,7 @@ _I18N = {
         'TLP015': 'hook: CTID missing (var_post_install of the community scripts)',
         'TLP016': 'guest {v} not on this node',
         'TLP017': 'cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – register leases of the Proxmox guests with the cfm manager (TODO 72); help in the head of the file and in tools/pve/README.md',
+        'TLP018': '{v}: answer belongs to another call (two calls at the same time), the next run tries again',
     },
 }
 import os as _i18n_os  # noqa: E402
@@ -250,7 +252,8 @@ def sweep_gone(c, probe=False):
         for l in lines:
             if l.startswith(SHOW):
                 print("%s: %s" % (vmid, l))
-        gibts_nicht = any(re.search(GONE, l) for l in lines)
+        n = re.escape(a["name"])
+        gibts_nicht = any(re.search(GONE % (n, n), l) for l in lines)
         if good or gibts_nicht:
             os.remove(sf)
         else:
@@ -289,7 +292,7 @@ def plan_guest(c, kind, vmid, cfg):
 # Zeilen des Managers (mgr-lease.rsc): Schlüsselwörter englisch seit cfm 0.9.0, davor deutsch (ERGEBNIS …)
 SHOW = ("LEASE", "RELEASE", "RESULT", "ERGEBNIS", "Warning", "Warnung", "Note", "Hinweis")
 # Lease am Manager schon weg (LEA024 de/en, vor 0.9.0 ohne ID)
-GONE = r"(cfm-LEA024 )?(Lease \S+ gibt es nicht|lease \S+ does not exist)"
+GONE = r"(cfm-LEA024 )?(Lease %s gibt es nicht|lease %s does not exist)"
 
 
 def state_file(c, vmid):
@@ -306,6 +309,13 @@ def remote(c, args):
     rc, so, se = run(ssh)
     lines = [l.rstrip("\r") for l in (so + se).splitlines() if l.strip()]
     ok = any(l.startswith(("RESULT ok", "ERGEBNIS ok")) for l in lines)
+    # Zwei Aufrufe zugleich teilen sich am Manager die Übergabe (cfmLeaseArg): Antwort nur gelten lassen, wenn
+    # sie den angefragten Namen trägt
+    m = re.search(r"\bname=(\S+)", args)
+    if ok and m and not any(l.startswith("LEASE ") and re.search(r"\bname=%s(\s|$)" % re.escape(m.group(1)), l)
+                            for l in lines):
+        ok = False
+        lines.append("RESULT error: " + T("TLP018", v=m.group(1)))
     return ok, lines
 
 

@@ -11,8 +11,10 @@ _cfm_text() {
   case "$1" in
     de:TLC001) printf '%s' 'unzulässige Zeichen in den Argumenten';;
     de:TLC002) printf '%s' 'CFM_LEASE_PW fehlt (Passwort des Users)';;
+    de:TLC003) printf '%s' 'Antwort gehört zu einem anderen Aufruf (zwei Aufrufe gleichzeitig) – später noch einmal';;
     en:TLC001) printf '%s' 'invalid characters in the arguments';;
     en:TLC002) printf '%s' 'CFM_LEASE_PW missing (password of the user)';;
+    en:TLC003) printf '%s' 'answer belongs to another call (two calls at the same time) – try again later';;
     *) printf '%s' "${1#*:}";;
   esac
 }
@@ -49,10 +51,12 @@ cmd=":global cfmLeaseArg \"$args\"; /system script run cfm-lease"
 if [ $rest = 1 ]; then
   [ -n "${CFM_LEASE_PW:-}" ] || { echo "RESULT error: $(T TLC002)"; exit 2; }
   user=${dest%@*}; host=${dest#*@}; [ -n "$port" ] && host="$host:$port"
-  opt=(-sS --max-time 120 -u "$user:$CFM_LEASE_PW" -H "content-type: application/json")
+  # Zugangsdaten per curl-Konfiguration auf stdin, nicht als Argument (sonst in der Prozessliste sichtbar)
+  pw=${CFM_LEASE_PW//\\/\\\\}; pw=${pw//\"/\\\"}; u=${user//\\/\\\\}; u=${u//\"/\\\"}
+  opt=(-sS --max-time 120 -K - -H "content-type: application/json")
   [ -n "$ca" ] && opt+=(--cacert "$ca"); [ $ins = 1 ] && opt+=(-k)
   body=$(python3 -c 'import json,sys; print(json.dumps({"script": sys.argv[1], "as-string": ""}))' "$cmd")
-  out=$(curl "${opt[@]}" -d "$body" "https://$host/rest/execute" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("ret", d.get("message", d)) if isinstance(d, dict) else d)')
+  out=$(printf 'user = "%s:%s"\n' "$u" "$pw" | curl "${opt[@]}" -d "$body" "https://$host/rest/execute" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("ret", d.get("message", d)) if isinstance(d, dict) else d)')
 else
   opt=(-o BatchMode=yes -o ConnectTimeout=10)
   [ -n "$key" ] && opt+=(-i "$key"); [ -n "$port" ] && opt+=(-p "$port")
@@ -60,4 +64,10 @@ else
 fi
 out=$(printf '%s\n' "$out" | tr -d '\r')
 printf '%s\n' "$out"
-grep -Eq "^(RESULT|ERGEBNIS) ok" <<<"$out"
+grep -Eq "^(RESULT|ERGEBNIS) ok" <<<"$out" || exit 1
+# Zwei Aufrufe zugleich teilen sich am Manager die Übergabe (cfmLeaseArg): add/del nur gelten lassen, wenn die
+# Antwort den angefragten Namen trägt
+n=$(sed -n 's/.*\bname=\([^ ]*\).*/\1/p' <<<"$args")
+case "$1" in add|del)
+  [ -z "$n" ] || grep -Eq "^LEASE [a-z]+ .*name=$n( |$)" <<<"$out" || { echo "RESULT error: $(T TLC003)"; exit 1; } ;;
+esac

@@ -264,7 +264,7 @@ irgendetwas ausgerollt wird.
 | `mgrTick` | Intervall des allgemeinen Manager-Ticks (Status, Ring-Aufstieg, Secret-Sync, Updates, Netzplan, Hook, Vault-Backup). Onboarding hat einen eigenen, festen 1m-Tick, unabhängig davon; die beiden sperren sich gegenseitig (DM2.2) | `10m` |
 | `ringSoak` | Wartezeit Ring 0→1 und 1→2; `"manual"` = nur per `$cfmPromote` | `{"30m";"2h"}` |
 | `archiveKeep` | so viele Versionen bleiben im Archiv (plus alle, die Ringe oder Geräte nutzen) | `5` |
-| `pkgPath` | Ablage der RouterOS-Pakete für `$cfmUpgrade`, leer = `<cfm>/pkg` | leer |
+| `pkgPath` | Ablage der RouterOS-Pakete für `$cfmUpgrade`, leer = `<cfm>/pkg`; bei kleinem Flash auf USB/NVMe, z.B. `"usb1/cfm-pkg"` (ca. 20 MB je Architektur und Version) | leer |
 | `mgmtAccess`, `mgmtExtra` | Zonen bzw. Netze mit Management-Zugriff | `mgmt` / `{}` |
 | `policy` | Zonen-Matrix: `von = Ziele` mit Zonen, `wan` (Internet), `*` (alles), `mtupdate` (nur MikroTik-Update-Server), `allow:<Liste>` (nur die Ziele der Liste). **NAT nur mit Kennzeichen:** `*wan` = masquerade, `wan@<Adresse>` = feste NAT-Adresse (bei VRRP wandert sie mit dem Master); gilt auch für `mtupdate` und `allow:…`. `wan` ohne Kennzeichen wird geroutet, der Upstream braucht eine Route zurück. Zonen ohne `*`/`wan`: DNS an externe Server wird auf den Router umgeleitet | |
 | `allow` | Freigabelisten: `{"name"={"host.example.com";"203.0.113.10";"198.51.100.0/24"}}`; nur bestimmte Ports mit `":tcp/443,8883"` bzw. `":udp/123"` am Eintrag (DP3.1), z.B. `"cloud.example.com:tcp/443"` – je Port-Kombination eine eigene Adressliste `cfm-allow-<Liste>-tcp443` mit eigener Regel, Einträge ohne Ports gelten wie bisher für alle. **`"*.domain.example[:tcp/443]"`** (DR2.8): die Domain samt Subdomains – kein Adresslisten-Eintrag, sondern ein statischer DNS-Eintrag (FWD, `match-subdomain`, `address-list`): jede Antwort des Router-DNS an einen Client landet für ihre TTL plus 30 min in der Adressliste. Für Geräte, deren Cloud-Adressen wechseln; die Zone muss den Router als DNS nutzen (DNS-Umleitung gibt es für Zonen ohne Internet), DoH-Clients umgehen es. Freigaben nur für einzelne Geräte: `leases.rsc` `allow` (DR2.9); Liste erstellen: 8.18 | `{}` |
@@ -502,7 +502,9 @@ Admin-Fernzugang auf dem Router (siehe 8.8), Peers zählen als Zone `mgmt`; Stan
 * **`self`** (DR4.4, optional): `"name"` (Kurzname des Standorts) und `"ddns"` = `{"type"="dyndns2";"url"=
   "https://update.dedyn.io/nic/update";"name"="s1.example";"ipUrl"=…;"interval"="5m"}`. `type` `dyndns2` =
   Update-URL des Anbieters (hostname/myip, HTTP-Basic; Zugang `$cfmSecret key=ddns.auth value="user:passwort"`),
-  `cloud` = MikroTik-Cloud (`<SN>.sn.mynetname.net` je Gerät), `api` = vorgemerkt (TODO 80).
+  `cloud` = MikroTik-Cloud (`<SN>.sn.mynetname.net` je Gerät), `api` = vorgemerkt (TODO 80). `ipUrl` liefert die
+  eigene öffentliche Adresse als Text (Standard `https://api.ipify.org`), `interval` ist das Prüfintervall (Standard
+  `5m`); gesendet wird nur bei neuer Adresse, sonst einmal täglich. Bei VRRP aktualisiert nur der Master des WAN-VLANs.
 
 ### 4.6 `leases.rsc`
 

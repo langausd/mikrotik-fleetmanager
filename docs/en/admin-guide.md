@@ -257,7 +257,7 @@ All files are RouterOS scripts with arrays. Tip: `$cfmRelease` finds syntax erro
 | `mgrTick` | interval of the general manager tick (status, ring promotion, secret sync, updates, network map, hook, vault backup). Onboarding has its own fixed 1m tick, independent of it; the two lock each other out (DM2.2) | `10m` |
 | `ringSoak` | soak time ring 0→1 and 1→2; `"manual"` = only via `$cfmPromote` | `{"30m";"2h"}` |
 | `archiveKeep` | this many versions stay in the archive (plus all that rings or devices use) | `5` |
-| `pkgPath` | storage for the RouterOS packages for `$cfmUpgrade`, empty = `<cfm>/pkg` | empty |
+| `pkgPath` | storage for the RouterOS packages for `$cfmUpgrade`, empty = `<cfm>/pkg`; with small flash on USB/NVMe, e.g. `"usb1/cfm-pkg"` (about 20 MB per architecture and version) | empty |
 | `mgmtAccess`, `mgmtExtra` | zones or networks with management access | `mgmt` / `{}` |
 | `policy` | zone matrix: `from = targets` with zones, `wan` (internet), `*` (everything), `mtupdate` (only MikroTik's update servers), `allow:<list>` (only the targets of the list). **NAT only when marked:** `*wan` = masquerade, `wan@<address>` = fixed NAT address (with VRRP it moves with the master); also applies to `mtupdate` and `allow:…`. `wan` without a mark is routed, the upstream needs a route back. Zones without `*`/`wan`: DNS to external servers is redirected to the router | |
 | `allow` | allow lists: `{"name"={"host.example.com";"203.0.113.10";"198.51.100.0/24"}}`; only certain ports with `":tcp/443,8883"` or `":udp/123"` on the entry (DP3.1), e.g. `"cloud.example.com:tcp/443"` – each port combination gets its own address list `cfm-allow-<list>-tcp443` with its own rule, entries without ports apply to all ports as before. **`"*.domain.example[:tcp/443]"`** (DR2.8): the domain including subdomains – not an address list entry but a static DNS entry (FWD, `match-subdomain`, `address-list`): every answer of the router's DNS to a client lands in the address list for its TTL plus 30 min. For devices whose cloud addresses change; the zone must use the router as DNS (DNS redirection exists for zones without internet), DoH clients bypass it. Allow rules for single devices only: `leases.rsc` `allow` (DR2.9); building a list: 8.18 | `{}` |
@@ -497,7 +497,9 @@ Remote admin access on the router (see 8.8), peers count as zone `mgmt`; site-to
 * **`self`** (DR4.4, optional): `"name"` (short name of the site) and `"ddns"` = `{"type"="dyndns2";"url"=
   "https://update.dedyn.io/nic/update";"name"="s1.example";"ipUrl"=…;"interval"="5m"}`. `type` `dyndns2` = the
   provider's update URL (hostname/myip, HTTP basic; credentials `$cfmSecret key=ddns.auth value="user:password"`),
-  `cloud` = MikroTik cloud (`<SN>.sn.mynetname.net` per device), `api` = planned (TODO 80).
+  `cloud` = MikroTik cloud (`<SN>.sn.mynetname.net` per device), `api` = planned (TODO 80). `ipUrl` returns the own
+  public address as text (default `https://api.ipify.org`), `interval` is the check interval (default `5m`); an update
+  is sent only for a new address, otherwise once a day. With VRRP only the master of the WAN VLAN updates.
 
 ### 4.6 `leases.rsc`
 

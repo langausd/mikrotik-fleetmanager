@@ -405,6 +405,11 @@ Datei, dass die Token-Folge von `rsc-check.py` gleich bleibt; sonst bleibt die D
 bricht ab. Beispieldaten: lib + roles 786 → 530 KB, Switch 188 → 130 KB, `mgr-core.rsc` 48,6 → 28,1 KB,
 `agent.rsc` 47,2 → 28,2 KB (de). Labor: wie jeder Upload über `upload-seed.sh`.
 
+*Nachtrag (Nutzer, am selben Tag):* Lange Kommentare im Framework-Code gekürzt (mit Kommentaren jede Datei unter
+50 KB), Wissen daraus nach ROUTEROS-QUIRKS. Die Config-Vorlagen (`cfm/work/*.rsc`) tragen statt der Erläuterungen nur
+noch einen Kopf mit Verweis auf den Admin-Guide (4.1–4.8) und die Fallen beim Bearbeiten (Vault, leeres Array,
+Kommentare im Array); sie gehen als Site-Daten auf jedes Gerät. Beispieldaten: Switch 188 → 103 KB.
+
 ### <a id="dg2"></a>DG2 · Release und Verteilung
 
 #### <a id="dg2.1"></a>DG2.1 · Verteilung: Pull mit Push-Trigger

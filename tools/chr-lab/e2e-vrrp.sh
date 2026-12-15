@@ -437,7 +437,7 @@ wf dns.rsc ':global cfmDns ({})\n'
 v=$(rel); for n in r1; do agentwait 2 "$v" r1 && [ "$(stat r1 res)" = ok ] && ok "r1: v$v mit post-Eintrag ok" || bad "r1: v$v $(stat r1 res)"; done
 expect 2 '[:len [/ip/dns/static/find where name="mosq.'"$dom"'" and comment="cfm:post:dns:mosq"]] = 1' "r1: mosq aus post.rsc"
 wf hosts/r1.post.rsc '# leer\n'
-wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"musik\"=\"nas\";\"wild.example\"={\"a\"=\"192.168.20.7\";\"sub\"=\"yes\";\"ttl\"=\"1h\"}}}\n'
+wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"wiki\"=\"nas\";\"wild.example\"={\"a\"=\"192.168.20.7\";\"sub\"=\"yes\";\"ttl\"=\"1h\"}}}\n'
 ck=$(mgr '$cfmCheck'); echo "$ck" | grep -q "^Prüfung: 0 Fehler\|^Check: 0 errors" && ok "\$cfmCheck: records ohne Fehler" || bad "\$cfmCheck: $(echo "$ck" | grep -m2 'CHK2[23]')"
 v=$(rel)
 for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
@@ -445,16 +445,16 @@ for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
 done
 expect 2 '[:len [/ip/dns/static/find where name="mosq.'"$dom"'"]] = 1 and [:len [/ip/dns/static/find where name="mosq.'"$dom"'" and comment~"^cfm:dnsrec:"]] = 1' "r1: mosq übernommen (ein Eintrag, jetzt dnsrec)"
 for i in 2 3 1; do
-  expect $i '[:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="A" and address=192.168.20.5]] = 1 and [:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="AAAA"]] = 1 and [/ip/dns/static/get [find where name="musik.'"$dom"'"] cname] = "nas.'"$dom"'" and [/ip/dns/static/get [find where name="wild.example"] match-subdomain] and [/ip/dns/static/get [find where name="wild.example"] ttl] = 1h' "vm$i: A, AAAA, CNAME, Name samt Subdomains"
+  expect $i '[:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="A" and address=192.168.20.5]] = 1 and [:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="AAAA"]] = 1 and [/ip/dns/static/get [find where name="wiki.'"$dom"'"] cname] = "nas.'"$dom"'" and [/ip/dns/static/get [find where name="wild.example"] match-subdomain] and [/ip/dns/static/get [find where name="wild.example"] ttl] = 1h' "vm$i: A, AAAA, CNAME, Name samt Subdomains"
 done
-r 2 ':put ("R=" . [:resolve "musik.'"$dom"'"] . "/" . [:resolve "x.wild.example"])' | grep -q "R=192.168.20.5/192.168.20.7" && ok "r1 löst musik (CNAME) und eine Subdomain von wild auf" || bad "r1: $(r 2 ':put [:resolve "musik.'"$dom"'"]' | tail -1)"
+r 2 ':put ("R=" . [:resolve "wiki.'"$dom"'"] . "/" . [:resolve "x.wild.example"])' | grep -q "R=192.168.20.5/192.168.20.7" && ok "r1 löst wiki (CNAME) und eine Subdomain von wild auf" || bad "r1: $(r 2 ':put [:resolve "wiki.'"$dom"'"]' | tail -1)"
 # c) idempotent: zweiter Apply ohne Änderungen (ttl/match-subdomain kommen anders zurück, vgl. cache-size am Standort)
 for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 t0=$(stat r1 t); mgr '$cfmPush host=r1 force=yes' >/dev/null
 for _ in $(seq 1 45); do [ "$(stat r1 t)" != "$t0" ] && break; sleep 4; done
 r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get [:pick $l ([:len $l] - 1)] message]' | tail -1 | grep -q "add=0;rem=0;set=0" && ok "r1: erneuter Apply ohne Änderungen" || bad "r1: erneuter Apply: $(r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get [:pick $l ([:len $l] - 1)] message]' | tail -1)"
 # d) Eintrag fällt weg -> GC räumt ihn ab
-wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"musik\"=\"nas\"}}\n'
+wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"wiki\"=\"nas\"}}\n'
 v=$(rel); agentwait 2 "$v" r1 && agentwait 3 "$v" r2 >/dev/null
 for i in 2 3; do expect $i '[:len [/ip/dns/static/find where name="wild.example"]] = 0 and [:len [/ip/dns/static/find where name="nas.'"$dom"'"]] = 2' "vm$i: entfernter Eintrag abgeräumt, Rest bleibt"; done
 

@@ -44,7 +44,7 @@ BUNDLE = """### cfm-device 10.0.99.1
 /ip address add address=10.0.100.1/24 interface=daten network=10.0.100.0
 /ip address add address=192.168.110.1/24 interface=gaeste network=192.168.110.0
 /system identity set name=rtr1
- 0 interface=ether2,bridge address=10.0.99.21 address4=10.0.99.21 mac-address=48:A9:8A:00:00:02 identity=sw1 \
+ 0 interface=ether2,bridge address=10.0.99.21 address4=10.0.99.21 mac-address=02:00:00:00:00:02 identity=sw1 \
 platform=MikroTik version=7.20.4 (stable) system-description=MikroTik RouterOS 7.20.4 (stable) CRS328-24P-4S+ \
 board=CRS328-24P-4S+ interface-name=bridge/ether24 system-caps=bridge,router discovered-by=cdp,lldp,mndp
  1 interface=MGMT address=10.0.99.21 identity=sw1 platform=MikroTik interface-name=MGMT discovered-by=mndp
@@ -90,7 +90,7 @@ PLAIN2 = """# 2026-12-08 21:00:00 by RouterOS 7.20.4
 """
 # Nachbarn im Format "print detail" (eingerückte Folgezeilen, Werte mit Leerzeichen in Anführungszeichen)
 DETAIL = """Flags: X - disabled
- 0   interface=sfp-sfpplus1,bridge address=10.0.99.5 mac-address=48:A9:8A:00:00:05 identity="core sw" platform=MikroTik
+ 0   interface=sfp-sfpplus1,bridge address=10.0.99.5 mac-address=02:00:00:00:00:05 identity="core sw" platform=MikroTik
      version="7.20.4 (stable)" interface-name=bridge/sfp-sfpplus2 discovered-by=lldp
 """
 

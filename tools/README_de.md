@@ -409,11 +409,11 @@ welche Namen und Ports das Gerät anspricht. Das Skript liest dazu einen Mitschn
 
 ```bash
 tools/pcap-ziele.py mitschnitt.eth --leases site/leases.rsc        # welche Geräte sind drin?
-tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --list waschmaschine
+tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --list iot-geraet
 ```
 
 Je Gerät siehst du die DNS-Anfragen, die Verbindungen ins Internet (Port, Adresse, Name aus DNS,
-TLS oder HTTP) und im LAN, am Ende einen Vorschlag wie `"waschmaschine"={"api.example.com:tcp/443"}`.
+TLS oder HTTP) und im LAN, am Ende einen Vorschlag wie `"iot-geraet"={"api.example.com:tcp/443"}`.
 Prüfe ihn: Einträge mit einer IP statt eines Namens können sich ändern. Liest pcap (auch das „modifizierte“ der Fritz!Box) und pcapng, auch abgebrochene `.part`-Dateien, ohne
 Fremdpakete. Verschlüsseltes QUIC (`udp/443`) zeigt nur die Adresse, den Namen dann aus den DNS-Anfragen.
 

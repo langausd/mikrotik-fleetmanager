@@ -6,6 +6,7 @@
 # (lib/, roles/), tools/pull-site.sh holt die Site-Daten als Sicherung ins Overlay (DT2.2).
 #   tools/upload-seed.sh admin@192.168.10.2 [--port 22] [--overlay DIR] [--base cfm] [--site]
 #                        [--seed-inventory [--force]] [--bootstrap DATEI] [--all-features] [--lang de|en]
+#                        [--keep-comments]
 # --lang:   language of the framework texts on the devices (DG1.7.2). The code contains only message IDs; this
 #           script builds the language variant in its staging directory (tools/i18n.py). Order: --lang, the
 #           environment variable CFM_LANG, the file "lang" in the overlay (one line: de or en, tools/new-site.py
@@ -38,6 +39,9 @@
 # Vor dem Upload prüft tools/rsc-check.py alle hochzuladenden .rsc (auch die Bootstrap-Datei); bei einem
 #            Fehler (z.B. Kommentar in einem Array-Literal) bricht das Skript ab, ohne etwas hochzuladen.
 # --no-check: diese Prüfung überspringen.
+# --keep-comments: Kommentare im Framework-Code behalten. Ohne die Option entfernt tools/rsc-strip.py in lib/ und
+#            roles/ Kommentare und Einrückung (DG1.9, rund ein Drittel weniger auf jedem Gerät); die Zeilennummern
+#            bleiben, Site-Daten behalten ihre Kommentare. Mit Kommentaren zum Debuggen direkt auf einem Gerät.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 # Output language (DG1.7.2): CFM_LANG, otherwise the locale; once the site language is known, that one
@@ -45,6 +49,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 [ $# -ge 1 ] || { t TOL001 >&2; exit 1; }
 dest=$1; shift
 port=22; overlay=""; base=cfm; seed_inventory=""; bootstrap=""; force=""; site=""; all_features=""; no_check=""; lang=""
+keep_comments=""
 while [ $# -gt 0 ]; do case $1 in
   --port) port=$2; shift 2;; --overlay) overlay=$2; shift 2;; --base) base=$2; shift 2;;
   --seed-inventory) seed_inventory=1; site=1; shift;;
@@ -52,6 +57,7 @@ while [ $# -gt 0 ]; do case $1 in
   --force) force=1; shift;;
   --all-features) all_features=1; shift;;
   --no-check) no_check=1; shift;;
+  --keep-comments) keep_comments=1; shift;;
   --lang) lang=$2; shift 2;;
   # --bootstrap ohne Pfad: Datei aus dem Overlay nehmen (erst nach dem Parsen auflösbar)
   --bootstrap) if [ $# -ge 2 ] && [ -f "$2" ]; then bootstrap=$2; shift 2; else bootstrap="-"; shift; fi;;
@@ -241,6 +247,11 @@ if [ -z "$no_check" ]; then
     t TUP025 >&2
     exit 1
   fi
+fi
+# Framework-Code ohne Kommentare (DG1.9): Zeilennummern bleiben, rsc-strip.py prüft, dass der Code gleich bleibt.
+# Nach rsc-check: dessen Ausnahmen stehen in Kommentaren, und die Größengrenze gilt auch mit Kommentaren.
+if [ -z "$keep_comments" ]; then
+  python3 "$root/tools/rsc-strip.py" "$stage/work" || { t TUP042 >&2; exit 1; }
 fi
 # Verzeichnisse in einem Batch anlegen (idempotent). Für ein schon vorhandenes Verzeichnis meldet
 # der SFTP-Server von RouterOS 'remote mkdir "…": Unknown status' (mit CR am Zeilenende) statt

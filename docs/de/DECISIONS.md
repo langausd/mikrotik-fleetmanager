@@ -381,6 +381,30 @@ zwar um, aber Verweise in Mails und Notizen veralten) · Kurzform `mfm` passend 
 Stellen in 182 Dateien, 242 Befehle, auf jedem Gerät die Schlüssel `cfm:<key>` des Reconcilers – ein vermeidbarer
 Bruch an jeder Site, DG1.8) · `cfm` als „config fleet manager“ lesen (ergibt keinen Sinn, Nutzer).
 
+#### <a id="dg1.9"></a>DG1.9 · Framework-Code ohne Kommentare auf den Geräten
+
+*2026-12-15 · Nutzer (Review für 1.0, TODO 125)*
+
+**Frage:** Ein Drittel des Framework-Codes sind Kommentare (245 von 768 KB), und sie gehen auf jedes Gerät. Die
+größten Dateien liegen gebaut bei rund 50 KB, die Grenze von `/file get` ist 60 KB. Auslagern in weitere Dateien
+oder Kommentare beim Upload entfernen?
+
+**Entscheidung:** `tools/upload-seed.sh` entfernt nach `rsc-check` in `lib/` und `roles/` Kommentare und
+Einrückung (`tools/rsc-strip.py`), standardmäßig; `--keep-comments` lädt sie mit hoch, etwa zum Debuggen direkt auf
+einem größeren Router. Kommentarzeilen werden zu Leerzeilen, damit die Zeilennummern in Fehlermeldungen von
+RouterOS zur Quelle passen. Die Dateien müssen auch mit Kommentaren unter 60 KB bleiben (`rsc-check`,
+`footprint.py` messen mit Kommentaren). Site-Daten behalten ihre Kommentare (Doku des Nutzers, der Manager ist ihre
+Quelle, `pull-site.sh` holt sie zurück).
+
+**Verworfen:** Dateien weiter aufteilen (TODO 125, mehr Ladecode, die Kommentare blieben auf den Geräten) ·
+Kommentarzeilen ganz löschen (spart nur 3 KB mehr, die Zeilennummern passten nicht mehr) · schon im Release-Archiv
+entfernen (das Archiv ist auch zum Lesen da).
+
+**Umsetzung:** `rsc-strip.py` lässt Strings über mehrere Zeilen und Fortsetzungszeilen unverändert und prüft je
+Datei, dass die Token-Folge von `rsc-check.py` gleich bleibt; sonst bleibt die Datei, wie sie ist, und der Upload
+bricht ab. Beispieldaten: lib + roles 786 → 530 KB, Switch 188 → 130 KB, `mgr-core.rsc` 48,6 → 28,1 KB,
+`agent.rsc` 47,2 → 28,2 KB (de). Labor: wie jeder Upload über `upload-seed.sh`.
+
 ### <a id="dg2"></a>DG2 · Release und Verteilung
 
 #### <a id="dg2.1"></a>DG2.1 · Verteilung: Pull mit Push-Trigger
@@ -4175,3 +4199,7 @@ TODO. Entschieden: Watchdog neben einem laufenden Apply setzt einmal aus (DG2.3.
 bis zum doppelten Intervall, im Admin-Guide dokumentiert); Apply und Manager-Befehle setzen erst ihren Merker, dann
 prüfen sie (`cfmApplyBusy`/`cfmMgrData`); 1.0 setzt 0.9.1 voraus, der Übergang 0.9.0 → 0.9.1 entfällt
 (RAM-Ablage, `cfm_ist_*`); die Werkzeug-Fixes an `cfm-lease` kommen auch in 0.9.1. Als TODO: 125–127.
+Nachmittags (Nutzer): Kommentare im Framework-Code gehen nicht mehr auf die Geräte (DG1.9, `--keep-comments` behält
+sie; erledigt damit TODO 125), auch mit Kommentaren bleibt jede Datei unter 60 KB; ausufernde Kommentare kürzen, die
+Erläuterungen in den Config-Dateien durch Verweise auf den Admin-Guide ersetzen; `cfm-reprov-alle` heißt
+`cfm-reprov-all`.

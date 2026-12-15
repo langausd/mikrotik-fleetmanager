@@ -1340,7 +1340,10 @@ Das lokale Overlay (`site-…/`) ist Sicherung und Referenz: `tools/pull-site.sh
 `datei~`, `--dry-run` zeigt nur die Unterschiede). `tools/upload-seed.sh` lädt ohne `--site` nur den
 Framework-Code (`lib/`, `roles/`) hoch; `--site` ersetzt die Site-Daten auf dem Manager und nennt
 vorher, welche Dateien dort anders sind. Vorher prüft es alles mit `tools/rsc-check.py` und bricht bei einem
-Fehler ab (`--no-check` überspringt das).
+Fehler ab (`--no-check` überspringt das). Danach entfernt es im Framework-Code Kommentare und Einrückung (DG1.9,
+rund ein Drittel weniger auf jedem Gerät); die Zeilennummern in Fehlermeldungen von RouterOS passen weiter zur Quelle
+im Repo. Zum Debuggen direkt auf einem Gerät lädt `--keep-comments` den Code mit Kommentaren hoch. Site-Daten
+behalten ihre Kommentare immer.
 
 **Geänderte Manager-Bibliothek (`lib/mgr-*.rsc`):** `/system script run cfm-mgr` lädt erst die Skripte `cfm-mgr-*`,
 die der Manager zuletzt selbst angewendet hat, dann jedes Modul aus `work/lib/`, das davon abweicht oder neu ist

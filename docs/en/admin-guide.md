@@ -1297,7 +1297,10 @@ The local overlay (`site-…/`) is backup and reference: `tools/pull-site.sh adm
 site data and inventory from the manager (changed local versions stay as `file~`, `--dry-run` only shows the
 differences). Without `--site`, `tools/upload-seed.sh` uploads only the framework code (`lib/`, `roles/`); `--site`
 replaces the site data on the manager and first lists which files differ there. Before that it checks everything with
-`tools/rsc-check.py` and aborts on an error (`--no-check` skips this).
+`tools/rsc-check.py` and aborts on an error (`--no-check` skips this). Then it removes comments and indentation from
+the framework code (DG1.9, about a third less on every device); line numbers in RouterOS errors still match the source
+in the repo. To debug directly on a device, `--keep-comments` uploads the code with comments. Site data always keeps
+its comments.
 
 **Changed manager library (`lib/mgr-*.rsc`):** `/system script run cfm-mgr` first loads the scripts `cfm-mgr-*` that
 the manager last applied itself, then every module from `work/lib/` that differs from them or is new (DM1.4). After

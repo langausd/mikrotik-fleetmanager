@@ -27,6 +27,7 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`rsc-check.py`](#rsc-checkpy) | find RouterOS pitfalls in `.rsc` files, without a device |
 | [`feature-module.py`](#feature-modulepy) | which feature modules a site needs (used by `upload-seed.sh`) |
 | [`footprint.py`](#footprintpy) | how much cfm ends up on each device, `/file get` limit per file, budget per device |
+| [`rsc-strip.py`](#rsc-strippy) | remove comments from the framework code before the upload (used by `upload-seed.sh`) |
 | [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` before every commit, warning on open translations |
 | [`release-check.py`](#release-checkpy) | before a push or release: no site data in the public part of the repo |
 | [`i18n.py`](#i18npy) | message texts per language: replace markers in the code with texts, check tables, message catalog |
@@ -88,6 +89,9 @@ tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootst
   `--all-features` uploads all (test lab).
 * Before the upload `rsc-check.py` checks everything that goes over (including the bootstrap file). On an error, e.g.
   a comment in an array literal, the script aborts without uploading anything; `--no-check` skips the check.
+* After the check `rsc-strip.py` removes comments and indentation from `lib/` and `roles/` (DG1.9): about a third
+  less on every device, line numbers stay. Site data keeps its comments. `--keep-comments` uploads the framework code
+  with comments, e.g. to debug directly on a larger router.
 * Language (DG1.7.2): instead of texts the code contains only markers (`i18n.py`); the script inserts the texts of
   one language when uploading. Which one: `--lang de|en`, otherwise `CFM_LANG`, otherwise the file `lang` in the
   overlay (created by `new-site.py`), otherwise abort. From a release archive its language applies (`release-lang`),
@@ -119,7 +123,8 @@ server, both in the GitHub Action).
 
 Works out, for each device in the inventory, which files it gets from the manager (rules as in `$cfmMfWant` in
 `lib/mgr-mf.rsc`, feature modules only if the site uses them) and how large they are once the message texts are
-filled in. This keeps cfm manageable on small devices such as the hEX or CRS328:
+filled in. Totals count as `upload-seed.sh` uploads: `lib/` and `roles/` without comments (`--keep-comments`: with
+them). This keeps cfm manageable on small devices such as the hEX or CRS328:
 
 ```bash
 tools/footprint.py site --files            # per device total, largest file and all files
@@ -127,8 +132,22 @@ tools/footprint.py --budget 200000         # example data, error above 200,000 b
 ```
 
 A file above 60,000 bytes is an error (`/file get` no longer reads it, `$cfmRelease` rejects it); from `--warn`
-(default 52,000) on there is a warning. Without a site, the example data with all feature modules is used.
+(default 52,000) on there is a warning. Both are measured with comments, so an upload with `--keep-comments` fits too. Without a site, the example data with all feature modules is used.
 Tests: `tools/footprint-test.py` (GitHub Action, which also checks both languages).
+
+## `rsc-strip.py`
+
+Removes comments and indentation from `lib/*.rsc` and `roles/*.rsc` below a `work` directory, in place (DG1.9).
+`upload-seed.sh` calls it on its staging directory after `rsc-check.py` (whose exceptions are comments);
+`--keep-comments` skips it. Comment lines become empty lines, so RouterOS errors ("line 123") still match the source;
+strings spanning lines and continuation lines stay as they are. Safety net: if the token sequence of `rsc-check.py`
+would change, the file stays unchanged and the tool exits with 1 (`upload-seed.sh` then uploads nothing).
+
+```bash
+tools/rsc-strip.py /tmp/stage/work     # what upload-seed.sh does
+```
+
+Tests: `tools/rsc-strip-test.py` (GitHub Action; checks all framework files in both languages).
 
 ## `pull-site.sh`
 

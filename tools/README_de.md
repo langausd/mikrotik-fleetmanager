@@ -27,6 +27,7 @@ unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst d
 | [`rsc-check.py`](#rsc-checkpy) | RouterOS-Fallen in `.rsc`-Dateien finden, ohne Gerät |
 | [`feature-module.py`](#feature-modulepy) | welche Feature-Module eine Site braucht (nutzt `upload-seed.sh`) |
 | [`footprint.py`](#footprintpy) | wie viel cfm auf jedem Gerät landet, Grenze von `/file get` je Datei, Budget je Gerät |
+| [`rsc-strip.py`](#rsc-strippy) | Kommentare aus dem Framework-Code entfernen, bevor er hochgeht (nutzt `upload-seed.sh`) |
 | [`git-hooks/pre-commit`](#git-hookspre-commit) | `rsc-check.py` vor jedem Commit, Warnung bei offenen Übersetzungen |
 | [`release-check.py`](#release-checkpy) | vor Push oder Release: keine Standortdaten im öffentlichen Teil des Repos |
 | [`i18n.py`](#i18npy) | Meldungstexte je Sprache: Marker im Code durch Texte ersetzen, Tabellen prüfen, Meldungskatalog |
@@ -91,6 +92,9 @@ tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootst
 * Vor dem Upload prüft `rsc-check.py` alles, was hinübergeht (auch die Bootstrap-Datei). Bei einem Fehler,
   z.B. einem Kommentar in einem Array-Literal, bricht das Skript ab, ohne etwas hochzuladen;
   `--no-check` überspringt die Prüfung.
+* Nach der Prüfung entfernt `rsc-strip.py` in `lib/` und `roles/` Kommentare und Einrückung (DG1.9): rund ein Drittel
+  weniger auf jedem Gerät, die Zeilennummern bleiben. Site-Daten behalten ihre Kommentare. `--keep-comments` lädt den
+  Framework-Code mit Kommentaren hoch, z.B. zum Debuggen direkt auf einem größeren Router.
 * Sprache (DG1.7.2): Der Code enthält statt Texten nur Marker (`i18n.py`); das Skript setzt beim Hochladen die
   Texte einer Sprache ein. Welche: `--lang de|en`, sonst `CFM_LANG`, sonst die Datei `lang` im Overlay (legt
   `new-site.py` an), sonst Abbruch. Aus einem Release-Archiv gilt dessen Sprache (`release-lang`), eine andere
@@ -122,7 +126,8 @@ gesetzt, unbekanntes Modul) gilt ein Modul als gebraucht. Tests: `tools/feature-
 
 Rechnet für jedes Gerät des Inventars nach, welche Dateien es vom Manager bekommt (Regeln wie `$cfmMfWant` in
 `lib/mgr-mf.rsc`, Feature-Module nur, wenn die Site sie nutzt) und wie groß sie nach dem Einsetzen der Meldungstexte
-sind. Damit bleibt cfm auch auf kleinen Geräten wie hEX oder CRS328 überschaubar:
+sind. Die Summen zählen wie `upload-seed.sh` hochlädt: `lib/` und `roles/` ohne Kommentare (`--keep-comments`: mit).
+Damit bleibt cfm auch auf kleinen Geräten wie hEX oder CRS328 überschaubar:
 
 ```bash
 tools/footprint.py site --files            # je Gerät Summe, größte Datei und alle Dateien
@@ -130,8 +135,24 @@ tools/footprint.py --budget 200000         # Beispieldaten, Fehler über 200 000
 ```
 
 Eine Datei über 60 000 Byte ist ein Fehler (`/file get` liest sie nicht mehr, `$cfmRelease` weist sie ab), ab
-`--warn` (Standard 52 000) gibt es eine Warnung. Ohne Site gelten die Beispieldaten mit allen Feature-Modulen.
+`--warn` (Standard 52 000) gibt es eine Warnung. Beides gilt mit Kommentaren, damit auch ein Upload mit
+`--keep-comments` passt. Ohne Site gelten die Beispieldaten mit allen Feature-Modulen.
 Tests: `tools/footprint-test.py` (GitHub Action, dort auch die Prüfung beider Sprachen).
+
+## `rsc-strip.py`
+
+Entfernt Kommentare und Einrückung aus `lib/*.rsc` und `roles/*.rsc` unterhalb eines `work`-Verzeichnisses, an Ort
+und Stelle (DG1.9). `upload-seed.sh` ruft es im Staging nach `rsc-check.py` auf (dessen Ausnahmen sind Kommentare);
+`--keep-comments` lässt es weg. Kommentarzeilen werden zu Leerzeilen, Fehlermeldungen von RouterOS („line 123“)
+passen also weiter zur Quelle; Strings über mehrere Zeilen und Fortsetzungszeilen bleiben, wie sie sind.
+Sicherheitsnetz: Würde sich die Token-Folge von `rsc-check.py` ändern, bleibt die Datei unverändert und das Werkzeug
+endet mit 1 (`upload-seed.sh` lädt dann nichts hoch).
+
+```bash
+tools/rsc-strip.py /tmp/stage/work     # was upload-seed.sh tut
+```
+
+Tests: `tools/rsc-strip-test.py` (GitHub Action; prüft alle Framework-Dateien in beiden Sprachen).
 
 ## `pull-site.sh`
 

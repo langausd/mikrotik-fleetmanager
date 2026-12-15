@@ -94,5 +94,24 @@ class Pruefung(unittest.TestCase):
             self.assertEqual(fp.main(["/gibt/es/nicht"]), 2)
 
 
+
+class Kommentare(unittest.TestCase):
+    def test_summe_wie_hochgeladen(self):
+        # DG1.9: upload-seed.sh entfernt die Kommentare in lib/ und roles/; die Grenze gilt mit Kommentaren
+        _rc, ohne = laufen()
+        _rc, mit = laufen("--keep-comments")
+
+        def summe(out):
+            return float(re.search(r"^sw1 .*?(\d+\.\d) K", out, re.M).group(1))
+        self.assertLess(summe(ohne), summe(mit) * 0.8)
+        self.assertIn("ohne Kommentare", ohne)
+
+    def test_grenze_mit_kommentaren(self):
+        g = fp.groesse(str(ROOT / "cfm/work/lib/agent.rsc"), "lib/agent.rsc", fp.i18n.load_table("de"), {})
+        self.assertGreater(g[0], g[1])
+        g = fp.groesse(str(ROOT / "cfm/work/global.rsc"), "global.rsc", fp.i18n.load_table("de"), {})
+        self.assertEqual(g[0], g[1])
+
+
 if __name__ == "__main__":
     unittest.main()

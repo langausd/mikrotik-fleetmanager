@@ -1417,7 +1417,7 @@ TFM013	-	yes
 TFM014	-	no
 TFM015	-	feature-module.py <site-dir> <lib-dir> [--all] – feature modules not needed (--all: all with need and reason)
 TFP000	-	Tool footprint.py
-TFP001	-	footprint.py [<site-dir>] [--lang de|en] [--budget BYTES] [--warn BYTES] [--files] – cfm files per device and their size
+TFP001	-	footprint.py [<site-dir>] [--lang de|en] [--budget BYTES] [--warn BYTES] [--files] [--keep-comments] – cfm files per device and their size
 TFP002	-	Device
 TFP003	-	Roles
 TFP004	-	Files
@@ -1428,6 +1428,8 @@ TFP008	-	{f}: {n} bytes, more than the {max} bytes /file get reads
 TFP009	-	{f}: {n} bytes, only {rest} bytes left to the limit
 TFP010	-	Warning:
 TFP011	-	Error:
+TFP012	-	Sizes with comments (--keep-comments); the 60 KB limit always applies with comments
+TFP013	-	Sizes as uploaded: lib/ and roles/ without comments (DG1.9; --keep-comments: with); the 60 KB limit always applies with comments
 TGS000	-	tool cfm-git-sync
 TGS001	-	{v} missing (configuration {c})
 TGS002	-	no manager reachable: {e}
@@ -1902,6 +1904,10 @@ TRL020	-	matches: {t}
 TRL021	-	enter general values (not site-specific) in tools/release-check.allow.
 TRL022	-	no matches
 TRL023	-	output language (de, en; otherwise CFM_LANG or locale)
+TRS000	-	tool rsc-strip.py
+TRS001	-	rsc-strip.py <work-dir> … – remove comments and indentation from lib/*.rsc and roles/*.rsc (line numbers stay; upload-seed.sh without --keep-comments)
+TRS002	-	{f}: removing the comments would change the code – file left unchanged (bug in rsc-strip.py, please report)
+TRS003	-	Comments removed: {n} files in lib/ and roles/, {a} KB -> {b} KB
 TSU000	-	Tool survey.py
 TSU001	-	Results of the survey on 1.0
 TSU002	-	{n} responses.
@@ -1963,6 +1969,7 @@ TUP038	-	loader of the manager not determined (ssh) - next step on the manager:
 TUP039	-	  with cfmMgrFromWork in cfm-mgr (DM1.4): {h}
 TUP040	-	  without (loader from before DM1.4): {h}
 TUP041	-	(initial setup: upload the bootstrap with --bootstrap, then /import bootstrap-manager.rsc)
+TUP042	-	rsc-strip.py could not process all files - nothing uploaded; with --keep-comments the upload keeps the comments
 TWB000	-	tool wlan-btm.py
 TWB001	-	not a MAC: {s}
 TWB002	-	yes

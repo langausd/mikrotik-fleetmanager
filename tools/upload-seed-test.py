@@ -124,6 +124,26 @@ class UploadSeed(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(self.mgr, "cfm/work/lib/lib.rsc")))
         self.assertTrue(os.path.isfile(os.path.join(self.mgr, "cfm/work/roles/router.rsc")))
 
+    def read(self, rel):
+        with open(os.path.join(self.mgr, "cfm/work", rel), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_ohne_kommentare(self):
+        # DG1.9: Framework-Code ohne Kommentare und Einrückung, Zeilen wie in der Quelle; Site-Daten unverändert
+        out = self.upload("--site")
+        self.assertIn("Kommentare entfernt:", out)
+        quelle = (ROOT / "cfm/work/lib/agent.rsc").read_text(encoding="utf-8")
+        agent = self.read("lib/agent.rsc")
+        self.assertEqual(agent.count("\n"), quelle.count("\n"))
+        self.assertFalse([z for z in agent.splitlines() if z.startswith(("#", " "))])
+        self.assertTrue(self.read("roles/base.rsc").startswith("\n"))
+        self.assertEqual(self.read("global.rsc"), (ROOT / "cfm/work/global.rsc").read_text(encoding="utf-8"))
+
+    def test_keep_comments(self):
+        out = self.upload("--site", "--keep-comments")
+        self.assertNotIn("Kommentare entfernt:", out)
+        self.assertIn("\n# ", self.read("lib/agent.rsc"))
+
     def test_version_mit_git_stand(self):
         # TODO 106: $cfmVersion bekommt den Git-Stand, die Datei im Repo bleibt unverändert
         out = self.upload("--site")

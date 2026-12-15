@@ -3,15 +3,17 @@
 
 Rechnet für jedes Gerät des Inventars nach, welche Dateien es vom Manager bekommt (Regeln wie $cfmMfWant in
 cfm/work/lib/mgr-mf.rsc, Feature-Module nur, wenn die Site sie nutzt, wie tools/feature-module.py) und wie groß sie
-nach dem Einsetzen der Meldungstexte sind (tools/i18n.py, Sprache der Site bzw. --lang).
+nach dem Einsetzen der Meldungstexte sind (tools/i18n.py, Sprache der Site bzw. --lang). Die Summen zählen wie
+tools/upload-seed.sh: lib/ und roles/ ohne Kommentare (tools/rsc-strip.py, DG1.9), mit --keep-comments mit.
 
 Geprüft wird:
   * jede Datei gegen die Grenze von RouterOS: /file get liest nur ~60 KB (ROUTEROS-QUIRKS, $cfmRelease weist
-    größere ab). Über 60 000 Byte ist ein Fehler, ab --warn (Standard 52 000) eine Warnung;
+    größere ab). Über 60 000 Byte ist ein Fehler, ab --warn (Standard 52 000) eine Warnung – immer mit
+    Kommentaren gemessen, damit auch ein Upload mit --keep-comments passt;
   * die Summe je Gerät gegen --budget (Byte, Standard aus): darüber ein Fehler.
 
 Aufruf:
-  tools/footprint.py [<site-verzeichnis>] [--lang de|en] [--budget N] [--warn N] [--files]
+  tools/footprint.py [<site-verzeichnis>] [--lang de|en] [--budget N] [--warn N] [--files] [--keep-comments]
     ohne Site: die Beispieldaten aus cfm/work und cfm/meta
     --files: zusätzlich je Gerät die Dateien mit Größe
 
@@ -26,6 +28,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import i18n  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("rsc_strip", os.path.join(HERE, "rsc-strip.py"))
+rsc_strip = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(rsc_strip)
 
 WORK = os.path.join(ROOT, "cfm", "work")
 META = os.path.join(ROOT, "cfm", "meta")
@@ -114,11 +120,17 @@ def want(name, role, fx, ungenutzt):
 
 
 def groesse(pfad, rel, tab, cache):
+    """(Byte mit Kommentaren, Byte wie hochgeladen ohne Kommentare); nur lib/ und roles/ verlieren sie"""
     if rel not in cache:
         with open(pfad, encoding="utf-8") as fh:
             src = fh.read()
         kind = "js" if rel.endswith(".js") else "rsc"
-        cache[rel] = len(i18n.expand(src, tab, kind).encode("utf-8"))
+        txt = i18n.expand(src, tab, kind)
+        mit = len(txt.encode("utf-8"))
+        ohne = mit
+        if kind == "rsc" and rel.split("/")[0] in rsc_strip.DIRS:
+            ohne = len(rsc_strip.strip(txt).encode("utf-8"))
+        cache[rel] = (mit, ohne)
     return cache[rel]
 
 
@@ -158,6 +170,7 @@ def main(argv):
         b = fm.bedarf(site)
         ungenutzt = {f"lib/{m}.rsc" for m, (geb, _g) in b.items() if not geb}
     fx = index(site)
+    k = 0 if "--keep-comments" in argv else 1
     cache, fehler, warnungen = {}, [], set()
     print(f"{T('TFP002'):<12} {T('TFP003'):<24} {T('TFP004'):>7} {T('TFP005'):>9}  {T('TFP006')}")
     for name, role in inventar(site):
@@ -166,19 +179,20 @@ def main(argv):
             p = quelle(site, rel)
             if p:
                 dateien.append((rel, groesse(p, rel, tab, cache)))
-        summe = sum(g for _r, g in dateien)
-        gr = max(dateien, key=lambda x: x[1]) if dateien else ("-", 0)
-        print(f"{name:<12} {role:<24} {len(dateien):>7} {summe / 1024:>7.1f} K  {gr[0]} ({gr[1] / 1024:.1f} K)")
+        summe = sum(g[k] for _r, g in dateien)
+        gr = max(dateien, key=lambda x: x[1][k]) if dateien else ("-", (0, 0))
+        print(f"{name:<12} {role:<24} {len(dateien):>7} {summe / 1024:>7.1f} K  {gr[0]} ({gr[1][k] / 1024:.1f} K)")
         if "--files" in argv:
             for rel, g in dateien:
-                print(f"{'':<12} {rel:<40} {g:>8}")
+                print(f"{'':<12} {rel:<40} {g[k]:>8}")
         if budget and summe > budget:
             fehler.append(T("TFP007", host=name, n=summe, max=budget))
-        for rel, g in dateien:
+        for rel, (g, _o) in dateien:
             if g > GRENZE:
                 fehler.append(T("TFP008", f=rel, n=g, max=GRENZE))
             elif g >= warn:
                 warnungen.add(T("TFP009", f=rel, n=g, rest=GRENZE - g))
+    print(T("TFP013" if k else "TFP012"))
     for w in sorted(warnungen):
         print(T("TFP010") + " " + w)
     for f in sorted(set(fehler)):

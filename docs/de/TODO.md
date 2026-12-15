@@ -34,8 +34,9 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   main:* `cfm-lease.sh` ohne Passwort in der Prozessliste, `cfm-lease` mit zwei Aufrufen zugleich (auch 0.9.1,
   Werkzeuge), Watchdog neben einem laufenden Apply (DG2.3.1), Merker zwischen Apply und Manager-Befehlen (setzen, dann
   prüfen), Bootstrap mit `flash/` als Disk, Übergänge vor 0.9.0 und von 0.9.0 → 0.9.1 entfernt (1.0 setzt 0.9.1
-  voraus). Labor offen. Größere Themen für Folgesitzungen: 125 (Kern-Dateien schlanker), 126 (SSH-Host-Keys statt
-  Prüfung aus), 127 (Home Assistant über api-ssl).
+  voraus). Labor offen. Größere Themen für Folgesitzungen: 126 (SSH-Host-Keys statt Prüfung aus), 127 (Home Assistant über
+  api-ssl); 125 (Kern-Dateien schlanker) *am selben Tag anders gelöst: Kommentare gehen nicht mehr auf die Geräte
+  (DG1.9), siehe [DONE.md](DONE.md#erledigte-punkte)*.
 * **Neu 2026-12-09 (Nutzer, Plan 1.0): 123 – Kompaktheit auf kleinen Geräten (hEX, CRS328):** `tools/footprint.py`
   rechnet die cfm-Dateien je Gerät nach (Grenze von `/file get`, Budget), der Agent misst je Apply Dauer, RAM und
   Größe, `$cfmPerf` zeigt sie. Offen: Labor (`e2e.sh`) und Messung auf hEX und CRS328, danach Budget festlegen.
@@ -733,12 +734,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     auf Hardware prüfen (Sammeldatei aus der SSH-Schleife, Bootstrap mit `apply="no"` auf einem laufenden Manager).
     6. (Vorbelegung Rolle/Ring) und 7. (SSID-Schlüssel abfragen) erledigt mit PR 5 (Einsteigerpfad).
     Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.
-125. **Kern-Dateien schlanker** (Review für 1.0, 2026-12-15, Folgesitzung; zu 123): Die größten Dateien unter `work/`
-    liegen gebaut bei rund 50 KB – `mgr-check.rsc` 50,7 KB, `mgr-core.rsc` 50,4 KB (de), `agent.rsc` 47,6 KB –, die
-    Grenze von `/file get` und `$cfmRelease` ist 60 KB (`rsc-check` meldet ab 50 KB). Jede neue Funktion dort frisst den
-    Rest. Vorschlag: selten genutzte Teile als Feature-Module (DG4.6) bzw. eigene `lib/mgr-*.rsc` auslagern (z.B.
-    Archiv und Rollback aus `mgr-core`, Audit und Probelauf aus `agent`), lange Kommentarblöcke nach `docs/` (Kommentare
-    zählen mit und gehen auf jedes Gerät). Ziel: unter 45 KB je Datei. Messen mit `tools/footprint.py`, danach Labor.
 126. **SSH-Host-Keys selbst pflegen statt Prüfung aus** (Review für 1.0, 2026-12-15, Folgesitzung; DS1.5): Bootstrap
     und Rolle `base` setzen `known-hosts-validation=no`. Echtheit sichern bisher signierte Manifeste (DS1.2) und die
     Challenge-Response vor dem Secret-Push (DS1.4); ein Angreifer im MGMT-Netz kann sich aber als Manager ausgeben

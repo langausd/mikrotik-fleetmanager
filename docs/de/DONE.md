@@ -1227,6 +1227,16 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     *Umgesetzt:* `lib/mgr-scan5.rsc` – misst ein Radio unter 23 dBm EIRP, zählt der Abstand bis 23 mit 300 je dB, erst
     darüber Reserve mit 100 je dB (Zeile SCN052); DFS-Malus bleibt 2000. *Labor:* `e2e.sh` (AP auf 5745 mit 8+6 dBm
     gegen 5180-Nachbarn → Vorschlag „wide“ auf 5260–5320/80), de und en je **657/657** (RouterOS 7.25.2).
+125. ~~**Kern-Dateien schlanker**~~ – *erledigt 2026-12-15 anders als vorgeschlagen (DG1.9, Nutzer)* (Review für 1.0, 2026-12-15, Folgesitzung; zu 123): Die größten Dateien unter `work/`
+    liegen gebaut bei rund 50 KB – `mgr-check.rsc` 50,7 KB, `mgr-core.rsc` 50,4 KB (de), `agent.rsc` 47,6 KB –, die
+    Grenze von `/file get` und `$cfmRelease` ist 60 KB (`rsc-check` meldet ab 50 KB). Jede neue Funktion dort frisst den
+    Rest. Vorschlag: selten genutzte Teile als Feature-Module (DG4.6) bzw. eigene `lib/mgr-*.rsc` auslagern (z.B.
+    Archiv und Rollback aus `mgr-core`, Audit und Probelauf aus `agent`), lange Kommentarblöcke nach `docs/` (Kommentare
+    zählen mit und gehen auf jedes Gerät). Ziel: unter 45 KB je Datei. Messen mit `tools/footprint.py`, danach Labor.
+    *Umgesetzt:* `tools/upload-seed.sh` entfernt nach `rsc-check` in `lib/` und `roles/` Kommentare und Einrückung
+    (`tools/rsc-strip.py`, Kommentarzeilen werden leer, die Zeilennummern bleiben; `--keep-comments` behält sie).
+    Beispieldaten (de): lib + roles 786 → 530 KB, `mgr-core.rsc` 48,6 → 28,1 KB, `agent.rsc` 47,2 → 28,2 KB,
+    Switch 188 → 130 KB. Mit Kommentaren gilt weiter die Grenze von 60 KB (`rsc-check`, `footprint.py`).
 
 ## Frühere Fassungen
 

@@ -512,8 +512,7 @@
   # verbundenen CAP, die eingeschaltet entstehen. dont-require-permissions: der API-User aus capsmanApi
   # (Gruppe read,api,test) darf die Skripte starten, ohne selbst schreiben zu dürfen. :global
   # cfmSsid<key> ("on"/"off") gilt für die Konsole, HA liest Interfaces und Datei
-  # (tools/home-assistant/cfm_ssid.py). Übergang von den dynamischen Interfaces vor DW4.2: Gibt es noch
-  # welche, provisioniert das erste Schalten die CAP-Radios einmal neu (~3 s ohne WLAN, früher jedes Mal).
+  # (tools/home-assistant/cfm_ssid.py).
   # Die Skripte selbst stehen als Rumpf in lib/capsman.ssid.rsc und lib/capsman.ssidcheck.rsc (DG4.6); hier
   # kommen nur die Werte als Locals davor und der Aufruf dahinter.
   :global cfmSsidSw; :global cfmSsidState; :global cfmDir; :global cfmWifi; :global cfmDry; :global cfmLog

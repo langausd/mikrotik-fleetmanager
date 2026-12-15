@@ -9,8 +9,6 @@
 # und den Apply.
 # ============================================================
 :local ssidsw do={
-  # Übergang von den dynamischen Interfaces vor DW4.2: die CAP-Radios einmal neu provisionieren
-  :if ([:len [/interface/wifi/find where dynamic and configuration~"^cfm-"]] > 0) do={ /interface/wifi/radio/provision [find where !local]; :delay 8s }
   :local dis "no"
   :if ($st = "off") do={ :set dis "yes" }
   :foreach i in=[/interface/wifi/find where !dynamic and (configuration=("cfm-" . $k) or configuration~("^cfm-" . $k . "-[0-9]+g"))] do={ /interface/wifi/set $i disabled=$dis }

@@ -14,7 +14,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ## Überblick
 
 * **Labor:** Mit RouterOS 7.25.2 (seit 2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
-  alle vier Tests fehlerfrei – zuletzt am 2026-12-07/08 (Branch `dev-0.9.1`) alle vier mit 7.25.2 und Gesamttest und Onboarding mit 7.24.5
+  alle vier Tests fehlerfrei – zuletzt am 2026-12-14/15 der Release-Kandidat 0.9.1 (`a0f4f4f`): alle Skripte mit 7.25.2,
+  der Gesamttest auch englisch, dazu Gesamttest, VRRP und Onboarding mit 7.24.5; davor am 2026-12-07/08 (Branch `dev-0.9.1`) alle vier mit 7.25.2 und Gesamttest und Onboarding mit 7.24.5
   (ein seltener Fehlschlag im Probelauf unter 7.25.2, Ursache gefunden und behoben, Bestätigung 2026-12-08 alle grün), am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
   Onboarding (14/15/18), VRRP (184) und MLAG (72); am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
   Standortkopplung (184, dazu `asymRouting` mit Netzen DR3.2.1 und Standort ohne `pubkey` DR4.3.1), am Vormittag
@@ -75,7 +76,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **7.24.5:** alle Skripte grün – 2026-10-02 `e2e.sh` 169, Onboarding 14/15/18, `e2e-vrrp.sh` 79; 2026-10-20 (Code-
   Review) `e2e.sh` 323, `e2e-vrrp.sh` 118, Onboarding 14/15/18, `e2e-mlag.sh` 72; 2026-10-20 abends `e2e.sh` 328,
   `e2e-vrrp.sh` 120, Onboarding 14/15/18, `e2e-mlag.sh` 72; 2026-12-07/08 (Branch `dev-0.9.1`, `b5cc88d`) `e2e.sh`
-  651/651, Onboarding 34/31/34 (Einzelheiten unter 7.25).
+  651/651, Onboarding 34/31/34 (Einzelheiten unter 7.25); 2026-12-14/15 (Release-Kandidat 0.9.1, `a0f4f4f`) `e2e.sh`
+  658/658, `e2e-vrrp.sh` 221/221, Onboarding 34/34.
 * **7.25rc1 (2026-10-12):** alle Skripte grün – `e2e.sh` 292, Onboarding 14/15/18, `e2e-vrrp.sh` 79. Abends mit
   DP2.1, DP2.2 und DP3.1: `e2e.sh` 294, `e2e-mlag.sh` grün. Befunde und Changelog-Punkte: TODO 48.
 * **7.25rc2 (2026-10-13):** alle Skripte grün – `e2e.sh` 298 (mit DU3.2), Onboarding 14/15/18, `e2e-vrrp.sh` 79,
@@ -282,6 +284,14 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   ohne Fehler (ROUTEROS-QUIRKS).
   **Bestätigung 2026-12-08, Stand `00ec889`:** 7.25.2: `e2e.sh fresh` **653/653**, `e2e-vrrp.sh` **210/210**,
   `e2e-onboard.sh` **33/33**; 7.24.5: `e2e.sh fresh` **651/651**.
+  **Release-Kandidat 0.9.1, 2026-12-14/15, Stand `a0f4f4f`** (`main` mit PR #6 und #9, aus einem Klon des Commits
+  außerhalb von Nextcloud, nacheinander, alles ohne ✘): 7.25.2: `e2e-wizard.sh fresh` **24/24**, `e2e-onboard.sh fresh`
+  **33/33**, `dhcp` **30/30**, `manual` **33/33**, `devmode` **39/39**, `queue` **51/51**, `e2e-vrrp.sh` **221/221**,
+  `e2e-mlag.sh` **78/78**, `e2e.sh fresh` **660/660**, mit `CFM_LANG=en` **660/660**; 7.24.5: `e2e.sh fresh`
+  **658/658**, `e2e-vrrp.sh` **221/221**, `e2e-onboard.sh fresh` **34/34**. Die Zahlen hängen zum Teil an der
+  RouterOS-Version (z.B. `e2e-onboard.sh` Schritt 7: SNMP mit SHA256 ab 7.25 eine Prüfung, darunter zwei). Tool-Tests
+  in deutscher und englischer Locale grün; die JS- und Browser-Fälle von Wizard und Editor (17) liefen ohne `node`
+  nicht (CI).
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

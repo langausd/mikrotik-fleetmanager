@@ -274,15 +274,24 @@
 :global cfmLoadData do={
   :global cfmMB; :global cfmRings; :global cfmApplyBusy
   # Nicht mitten in einen Apply des Agents auf diesem Gerät importieren: beide nutzen cfmG und die
-  # Bibliothek global, der Apply verlöre die Werte aus dem Hostfile (Labor 2026-10-11). Warten,
-  # solange er läuft (Sperre gesetzt und Job vorhanden), höchstens 120 s
+  # Bibliothek global, der Apply verlöre die Werte aus dem Hostfile (Labor 2026-10-11). Gegenrichtung: Ein
+  # Apply, der jetzt startet, wartet, solange cfmMgrData jünger als 30 s ist. Beide Seiten setzen erst ihren
+  # Merker und prüfen dann den anderen (sonst liefen zwei, die fast zugleich starten, beide los); sieht dieser
+  # Befehl den Apply, nimmt er seinen Merker zurück und wartet, solange der läuft (Sperre gesetzt und Job
+  # vorhanden), höchstens 120 s. hold=yes: nicht freigeben, der Aufrufer importiert danach noch Hostfiles und
+  # frischt den Zeitstempel selbst auf ($cfmCheck, $cfmShow)
+  :global cfmMgrData
   :local aw 0
-  :while ($cfmApplyBusy = true and [:len [/system/script/job/find where script="cfm-agent"]] > 0 and $aw < 120) do={ :delay 1s; :set aw ($aw + 1) }
+  :local go false
+  :while (!$go) do={
+    :set cfmMgrData ([:tonsec [:timestamp]] / 1000000000)
+    :if ($cfmApplyBusy = true and [:len [/system/script/job/find where script="cfm-agent"]] > 0 and $aw < 120) do={
+      :set cfmMgrData 0
+      :delay 1s
+      :set aw ($aw + 1)
+    } else={ :set go true }
+  }
   :if ($aw >= 120) do={ :log warning {%MGR002%} }
-  # Gegenrichtung: Ein Apply, der jetzt startet, wartet, solange cfmMgrData jünger als 30 s ist (der
-  # Agent liest dieselben globalen Variablen). hold=yes: nicht freigeben, der Aufrufer importiert
-  # danach noch Hostfiles und frischt den Zeitstempel selbst auf ($cfmCheck, $cfmShow)
-  :global cfmMgrData; :set cfmMgrData ([:tonsec [:timestamp]] / 1000000000)
   :local b [$cfmMB]
   :local v $ver
   :if ([:len [:tostr $v]] = 0) do={ :set v ([$cfmRings]->"latest") }

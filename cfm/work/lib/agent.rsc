@@ -296,13 +296,14 @@
 # $cfmShow, $cfmLoadData), setzt einen Zeitstempel; der Apply wartet, solange er jünger als 30 s ist
 # (höchstens 120 s). Sonst bekäme der Apply z.B. das Hostfile eines anderen Geräts in cfmHost.
 :global cfmImportAll do={
+  # erst den eigenen Merker setzen, dann auf einen laufenden Manager-Befehl warten ($cfmLoadData weicht dann aus)
   :global cfmMgrData
+  :global cfmApplyBusy; :set cfmApplyBusy true
   :local mw 0
   :while ([:typeof $cfmMgrData] = "num" and $cfmMgrData > 0 and (([:tonsec [:timestamp]] / 1000000000) - $cfmMgrData) < 30 and $mw < 120) do={ :delay 1s; :set mw ($mw + 1) }
   :if ($mw >= 120) do={ :log warning {%APL008%} } else={
     :if ($mw > 0) do={ :log info ({%APL009 mw=$mw%}) }
   }
-  :global cfmApplyBusy; :set cfmApplyBusy true
   :global cfmHost; :set cfmHost ({})
   # optionale Datendatei (DN1.1): ohne sie keine alten Werte aus einem früheren Lauf behalten
   :global cfmLeases; :set cfmLeases ({})

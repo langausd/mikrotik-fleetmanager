@@ -411,6 +411,25 @@ Bruch an jeder Site, DG1.8) · `cfm` als „config fleet manager“ lesen (ergib
 
 **Umsetzung:** Ring 0 → 1 → 2. Promotion automatisch nach Erfolg + Soak-Zeit oder manuell (`$cfmPromote`). Pro Gerät: Backup vor Apply, Watchdog-Rollback per `/system backup load`, Version wird als `bad` gemerkt.
 
+#### <a id="dg2.3.1"></a>DG2.3.1 · Watchdog neben einem laufenden Apply
+
+*2026-12-15 · Nutzer (Review für 1.0)*
+
+**Frage:** Der Watchdog startet vor dem Import und läuft als einziger Lauf ohne die Sperre gegen parallele Läufe.
+Dauert ein Apply länger als das Intervall (langsame Geräte, große Konfiguration), lief er mitten im Apply: Ist der
+Manager in dem Moment nicht erreichbar, lädt er das Backup, während der Apply noch schreibt, und beide schreiben
+`state.json`.
+
+**Entscheidung:** Läuft noch ein Apply, setzt der Watchdog einmal aus (`cfmWdSkip`, Meldung `cfm-APL074`); beim
+nächsten Feuern des Schedulers, ein Intervall später, handelt er in jedem Fall.
+
+**Verworfen:** so lassen · Watchdog erst nach dem Import starten (ein hängender Import bliebe ohne Rollback) · nur als
+TODO
+
+**Begründung:** Ein langsamer, aber gesunder Apply wird nicht mehr mittendrin zurückgerollt. Ein hängender Apply wird
+weiter zurückgerollt, aber erst nach bis zu doppelt so langer Zeit (Standard 10 statt 5 min). Das steht im
+Admin-Guide beim Ablauf des Agents, bei `watchdog` und in der Fehlertabelle (Nutzer).
+
 #### <a id="dg2.4"></a>DG2.4 · Archiv und Release-Prüfung
 
 *2026-09-12 · technisch, nicht abgefragt · alt D27*

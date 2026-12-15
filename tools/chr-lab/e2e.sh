@@ -1157,6 +1157,14 @@ for _ in $(seq 1 45); do [ "$(stat sw1 bad)" = "$rv" ] && break; sleep 4; done
 expect 2 '[:len [/ip/address/find where address="192.168.10.21/24" and !disabled]] = 1 and [:len [/system/scheduler/find where name="cfm-watchdog"]] = 0' "sw1: MGMT-Adresse wieder an, kein Watchdog mehr"
 rv=$(mgr '/file/remove [find name="cfm/work/hosts/sw1.post.rsc"]; $cfmRelease msg=" Watchdog-Test zurück"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 2 "$rv" sw1 && [ "$(stat sw1 res)" = ok ] && ok "sw1 hat v$rv ohne post.rsc angewendet" || bad "sw1 Apply v$rv: $(stat sw1 res)"
+# Watchdog neben einem laufenden Agent (DG2.3.1): einmal aussetzen (APL074), beim nächsten Mal handeln. Ein Lauf
+# hängt in cfmFetch, solange cfmMirBusy gesetzt ist (Wartestelle für den Spiegel des Backup-Managers)
+r 2 ':global cfmMirBusy; :set cfmMirBusy 1; :execute script="/system script run cfm-agent"' >/dev/null; sleep 3
+r 2 ':global cfmArg "wd"; /system script run cfm-agent' >/dev/null
+expect 2 '[:len [/log/find where message~"^cfm-APL074 "]] = 1 and [:len [/system/script/job/find where script="cfm-agent"]] = 1' "Watchdog neben laufendem Agent: einmal ausgesetzt (APL074), der Agent läuft weiter"
+r 2 ':global cfmMirBusy; :set cfmMirBusy' >/dev/null
+r 2 ':global cfmArg "wd"; /system script run cfm-agent' >/dev/null
+expect 2 '[:len [/log/find where message~"^cfm-APL074 "]] = 1 and [:len [/system/scheduler/find where name="cfm-watchdog"]] = 0' "Watchdog beim zweiten Mal ohne Aussetzen"
 
 step "14e. Admin-SSH-Keys je User (DS3.3)"
 # Datei eines unbekannten Users gewarnt, kaputte Zeile ein Fehler

@@ -391,13 +391,24 @@
 # Nur ein Lauf gleichzeitig, geprüft über die Job-Liste: gilt unabhängig davon, aus welcher
 # Sitzung (Scheduler, Push per SSH) der Lauf kam. Ein übersprungener Lauf, z.B. ein Push
 # während eines Applys, wird nach 30 s nachgeholt; ein erzwungener bleibt dabei erzwungen.
-:if ([:len [/system/script/job/find where script="cfm-agent"]] > 1 and $arg != "wd") do={
-  :log info {%APL012%}
-  :put {%APL013%}
-  :if ([:len [/system/scheduler/find where name="cfm-agent-retry"]] = 0) do={
-    :local ev "/system/scheduler/remove [find where name=cfm-agent-retry]; /system script run cfm-agent"
-    :if ($arg = "force") do={ :set ev (":global cfmArg \"force\"; " . $ev) }
-    /system/scheduler/add name=cfm-agent-retry interval=30s comment="cfm-sys:retry" on-event=$ev
+# Der Watchdog läuft auch neben einem Apply. Dauert der Apply länger als das Intervall, setzt der Watchdog
+# einmal aus (cfmWdSkip); der Scheduler feuert nach einem weiteren Intervall wieder, dann handelt er in jedem
+# Fall. Ein hängender Apply wird so nach höchstens dem doppelten Intervall zurückgerollt.
+:global cfmWdSkip
+:local wdWait false
+:if ($arg = "wd") do={
+  :if ([:len [/system/script/job/find where script="cfm-agent"]] > 1 and $cfmWdSkip != true) do={ :set wdWait true }
+  :set cfmWdSkip $wdWait
+}
+:if ($wdWait or ([:len [/system/script/job/find where script="cfm-agent"]] > 1 and $arg != "wd")) do={
+  :if ($wdWait) do={ :log warning {%APL074%} } else={
+    :log info {%APL012%}
+    :put {%APL013%}
+    :if ([:len [/system/scheduler/find where name="cfm-agent-retry"]] = 0) do={
+      :local ev "/system/scheduler/remove [find where name=cfm-agent-retry]; /system script run cfm-agent"
+      :if ($arg = "force") do={ :set ev (":global cfmArg \"force\"; " . $ev) }
+      /system/scheduler/add name=cfm-agent-retry interval=30s comment="cfm-sys:retry" on-event=$ev
+    }
   }
 } else={
 :onerror err in={

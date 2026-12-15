@@ -90,7 +90,10 @@ sofort bei einem Push vom Manager:
    nicht schon mit diesem Hash in `cfm/dl/` liegen (DG4.4): Jeder SFTP-Abruf dauert mindestens 1 s.
 3. Bibliothek, Daten, Hostfile und Rollen importieren; verwaiste Objekte entfernen.
 4. Erreichbarkeit des Managers bestätigen. Sonst rollt der Watchdog nach 5 Minuten (`watchdog`)
-   per `/system backup load` zurück.
+   per `/system backup load` zurück. Läuft der Apply dann noch (langsames Gerät, große Konfiguration), setzt der
+   Watchdog einmal aus (`cfm-APL074` im Log) und prüft ein Intervall später erneut, dann in jedem Fall: Hängt ein
+   Apply, kommt der Rollback also erst nach bis zu doppelt so langer Zeit, beim Standard nach 10 statt 5 Minuten
+   (DG2.3.1).
 5. Steht im Manifest ein RouterOS-Auftrag (`$cfmUpgrade`): Pakete vom Manager laden und sofort
    oder im Wartungsfenster neu starten.
 6. Status und Export nach `cfm/out/` legen. Der Manager holt beides in seinem Tick ab (`mgrTick`,
@@ -257,7 +260,7 @@ irgendetwas ausgerollt wird.
 | `snmp` | SNMPv3 nur lesend für LibreNMS (8.12): `{"from"={"192.168.10.31"};"user"="librenms";"auth"="SHA256";"contact"=…;"location"=…}`. Ohne `from` bleibt `/snmp` unangetastet | `{}` |
 | `logMemory` | Topics der Log-Regel `info` → RAM-Puffer (beginnt mit `info`). Der Standard lässt `system,info` weg: Konfig-Änderungen (bei Skripten samt Quelltext) und Anmeldungen verdrängten sonst nach jedem Framework-Update die Hälfte des Puffers (DU3.2). `"info"` = RouterOS-Standard, z.B. sobald ein Syslog-Server mitschreibt; Syslog (`syslog`) bekommt immer alles | `info,!system` |
 | `wifiDebug` | WLAN-Debug-Log für Messungen (DU3.5): `{"<Gerät>"=<Zeilen>}`, z.B. `{"cm1"=50000}` am CAPsMAN – RAM-Puffer `cfmwdebug` (1000–100000 Zeilen) mit `wireless,debug`: Anmeldungen, Abweisungen der access-list, Abbrüche, 802.11v. Lesen: `/log/print where buffer=cfmwdebug`. Ersetzt den Handeintrag früherer Messungen (ein Release lässt ihn stehen). Leeren und releasen schaltet ihn ab, die Rolle entfernt Regel und Puffer. `$cfmCheck`: Name wie im Inventar, Hinweis, solange er an ist | `{}` (aus) |
-| `interval` / `reapply` / `watchdog` | Agent-Takt / täglicher Voll-Apply / Rollback-Timeout | `15m` / `1d` / `5m` |
+| `interval` / `reapply` / `watchdog` | Agent-Takt / täglicher Voll-Apply / Rollback-Timeout (läuft der Apply noch: bis zum Doppelten, DG2.3.1) | `15m` / `1d` / `5m` |
 | `mgrTick` | Intervall des allgemeinen Manager-Ticks (Status, Ring-Aufstieg, Secret-Sync, Updates, Netzplan, Hook, Vault-Backup). Onboarding hat einen eigenen, festen 1m-Tick, unabhängig davon; die beiden sperren sich gegenseitig (DM2.2) | `10m` |
 | `ringSoak` | Wartezeit Ring 0→1 und 1→2; `"manual"` = nur per `$cfmPromote` | `{"30m";"2h"}` |
 | `archiveKeep` | so viele Versionen bleiben im Archiv (plus alle, die Ringe oder Geräte nutzen) | `5` |
@@ -2784,7 +2787,7 @@ Client (DR2.9: Adresse und MAC der Lease) gibt es nur für IPv4.
 | Situation | Automatisch | Deine Aufgabe |
 |---|---|---|
 | Fehler in einem Template | Gerät bricht ab, rollt per Backup zurück, meldet `failed …` und merkt die Version als `bad` | Fehler beheben, neu releasen (die neue Version ist nicht `bad`) |
-| Gerät nach dem Apply unerreichbar | Watchdog rollt nach 5 min zurück, Ergebnis `rollback-watchdog` | Ursache (Ports/VLANs) im Hostfile beheben |
+| Gerät nach dem Apply unerreichbar | Watchdog rollt nach 5 min zurück (läuft der Apply noch oder hängt er: nach bis zu 10 min, `cfm-APL074`), Ergebnis `rollback-watchdog` | Ursache (Ports/VLANs) im Hostfile beheben |
 | Fehlerhafte Version schon in Ring 0 | Ringe 1 und 2 bekommen sie nicht | reparieren oder `$cfmRollback ver=<N>` |
 | Zurück auf einen alten Stand | – | `$cfmRollback ver=<N> [all=yes]`. **Achtung:** überschreibt `work/` mit dem alten Stand |
 | Primary-Manager fällt aus | Geräte laufen mit ihrem Stand weiter; der Backup hält ihre SFTP-User gesperrt bereit (DS2.5), weist ihre SSH-Versuche ohne Log-Eintrag ab (DS2.5.1) und liefert erst nach der Beförderung aus; ist der Primary zugleich CAPsMAN, senden die APs im lokalen Fallback weiter (ohne FT zwischen den APs) | bei längerem Ausfall auf cm2 `$cfmPromoteManager` (schaltet die SFTP-User frei und hebt die SSH-Sperre auf, die Geräte ziehen sofort von cm2), dann `managers` tauschen und releasen |

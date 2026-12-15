@@ -95,7 +95,7 @@ class Bedarf(unittest.TestCase):
         self.schreiben("dns.rsc", "# leer\n:global cfmDns ({})\n")
         self.assertEqual(self.genutzt(), [])
         # eigene Einträge (DN3.3): Modul der Rolle base, router.dns wegen des nicht leeren cfmDns
-        self.schreiben("dns.rsc", ':global cfmDns {"records"={"nas"="192.168.10.5";"musik"="nas"}}\n')
+        self.schreiben("dns.rsc", ':global cfmDns {"records"={"nas"="192.168.10.5";"wiki"="nas"}}\n')
         self.assertEqual(self.genutzt(), ["base.dnsrec", "router.dns"])
         self.schreiben("dns.rsc", ':global cfmDns {"records"=({});"cache"="8M"}\n')
         self.assertEqual(self.genutzt(), ["router.dns"])

@@ -579,7 +579,7 @@ a query log per client. Without entries (`:global cfmDns ({})`) the previous beh
   "forward"={"standort2.example"="192.168.20.2";"vpn.example"={"10.8.0.1";"10.8.0.2"}};
   "log"={"memory"=20000;"syslog"="no"};
   "self"={"zones"={"lan"};"deny"={"tracker.example"};"hours"=2};
-  "records"={"mosquitto"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"musik"="nas"}
+  "records"={"iot-hub"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"wiki"="nas"}
 }
 ```
 
@@ -649,16 +649,16 @@ fixed address, an alias, a name including subdomains – are listed here once in
 
 ```
 "records"={
-  "mosquitto"="192.168.10.60";                            # A
+  "iot-hub"="192.168.10.60";                            # A
   "nas"={"192.168.10.5";"fd00:10::5"};                    # A and AAAA (list: one entry per value)
-  "musik"="nas";                                          # CNAME to nas.<domain>
+  "wiki"="nas";                                          # CNAME to nas.<domain>
   "dev.example"={"a"="192.168.10.7";"sub"="yes";"ttl"="1h"}  # long form
 }
 ```
 
 * The type follows from the value: IPv4 address → A, IPv6 address → AAAA, otherwise CNAME. A CNAME stands alone,
   without further entries of the same name.
-* Names and CNAME targets without a dot get the domain from `global.rsc` (`mosquitto` → `mosquitto.<domain>`); with a
+* Names and CNAME targets without a dot get the domain from `global.rsc` (`iot-hub` → `iot-hub.<domain>`); with a
   dot they stay as they are.
 * Long form: `a`, `aaaa`, `cname` (value or list), `sub="yes"` also applies to all subdomains (`match-subdomain`),
   `ttl` as a time (default `1d`).

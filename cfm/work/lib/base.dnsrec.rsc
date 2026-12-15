@@ -3,9 +3,9 @@
 # base lädt es auf Routern und auf jedem Gerät mit eigenem DNS-Server (/ip/dns allow-remote-requests, z.B. ein Käfig
 # aus post.rsc - dort ab dem Apply nach dem Einschalten). Typ aus dem Wert: IPv4 -> A, IPv6 -> AAAA, sonst CNAME.
 # Namen und CNAME-Ziele ohne Punkt bekommen die Domain aus global.rsc (wie die Namen aus leases.rsc, DN1.1).
-#   "mosquitto"="192.168.10.60"               A
+#   "iot-hub"="192.168.10.60"               A
 #   "nas"={"192.168.10.5";"fd00:10::5"}       A und AAAA (Liste: je Wert ein Eintrag)
-#   "musik"="nas"                             CNAME auf nas.<domain>
+#   "wiki"="nas"                             CNAME auf nas.<domain>
 #   "dev.example"={"a"="192.168.10.7";"sub"="yes";"ttl"="1h"}   lange Form: a/aaaa/cname (Wert oder Liste),
 #                                             sub = samt Subdomains (match-subdomain), ttl (Standard 1d)
 # RouterOS lehnt doppelte Einträge ab ("entry already exists"): Ein Name, den schon leases.rsc, ein Gerät oder eine

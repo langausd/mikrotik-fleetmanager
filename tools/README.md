@@ -402,11 +402,11 @@ talks to. The script reads a capture for that.
 
 ```bash
 tools/pcap-ziele.py mitschnitt.eth --leases site/leases.rsc        # which devices are in it?
-tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --list waschmaschine
+tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --list iot-geraet
 ```
 
 Per device you see the DNS queries, the connections to the internet (port, address, name from DNS, TLS or HTTP) and
-in the LAN, at the end a proposal like `"waschmaschine"={"api.example.com:tcp/443"}`. Check it: entries with an IP
+in the LAN, at the end a proposal like `"iot-geraet"={"api.example.com:tcp/443"}`. Check it: entries with an IP
 instead of a name can change. Reads pcap (also the "modified" one of the Fritz!Box) and pcapng, also aborted `.part`
 files, without third-party packages. Encrypted QUIC (`udp/443`) shows only the address, the name then from the DNS
 queries.

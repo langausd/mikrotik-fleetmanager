@@ -18,7 +18,7 @@
 #                           schalten eine gesperrte Domain für hours (Standard 2) selbst frei - außer deny
 #                           (samt Subdomains); Meldung an notify.url. Anmeldung mit user (Standard "dns",
 #                           Passwort: $cfmSecret key=user.dns value=...). Braucht log.memory
-#  "records"={"mosquitto"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"musik"="nas"}   eigene Einträge
+#  "records"={"iot-hub"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"wiki"="nas"}   eigene Einträge
 #                           (DN3.3) auf allen Routern und Geräten mit eigenem DNS-Server: IPv4 -> A, IPv6 -> AAAA,
 #                           sonst CNAME; Namen ohne Punkt + Domain. Lang: "x.example"={"a"="192.168.10.7";"sub"="yes";
 #                           "ttl"="1h"} (sub = samt Subdomains). Ein Name aus leases.rsc, dem Inventar oder einer

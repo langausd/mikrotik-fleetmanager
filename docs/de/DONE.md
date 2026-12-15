@@ -1139,7 +1139,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 115. ~~**Befunde der Hardware-Prüfung 0.9.0**~~ – *erledigt 2026-12-07 nachts (Nachtschicht, Branch `dev-0.9.1`;
     Labor `e2e-onboard.sh`, `e2e-vrrp.sh`; Release-Notes 0.9.1 „Behoben“):* sechs Fehler aus der Prüfliste am ersten
     Standort (Framework 0.9.0-dev `5307d00`, RouterOS 7.23.1/7.25.2), drei davon als bekannte Fehler in 0.9.0:
-    * **Lease an andere MAC** (v135, 7.12. 00:04): `leases.rsc` `alt` .114 → `neu` .114 mit neuer MAC – zwei der
+    * **Lease an andere MAC** (7.12. 00:04): `leases.rsc` `alt` .114 → `neu` .114 mit neuer MAC – zwei der
       VRRP-Router `already have static lease with this IP address`, Rollback mit Neustart. `roles/router.rsc` entfernt
       eine cfm-Lease mit derselben Adresse und anderer MAC vor dem Anlegen (`cfm-RTR006`); gleiche MAC übernimmt
       `$cfmEnsure` wie bisher. Labor: `e2e-vrrp.sh` Schritt 13.
@@ -1194,7 +1194,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 117. ~~**Eigene DNS-Einträge zentral**~~ – *erledigt 2026-12-07 (DN3.3, Labor), Umzug am ersten Standort offen
     ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).*
     (Nutzer 2026-12-07, für 0.9.1, DN3.3): Anlass waren die `/ip/dns/static`-Einträge
-    je Router in einer `post.rsc` (erster Standort, drei Router; v135 mit einem neuen Namen dreimal von Hand). Soll:
+    je Router in einer `post.rsc` (erster Standort, drei Router; ein neuer Name dreimal von Hand). Soll:
     eine Liste in `dns.rsc` für alle möglichen DNS-Server, A, AAAA und CNAME. *Umgesetzt 2026-12-07:* `records`,
     Modul `lib/base.dnsrec.rsc`, Prüfung `$cfmCheckDnsRec`, Admin-Guide 4.8. *Labor bestanden 2026-12-07:*
     `e2e-vrrp.sh` 14 (210/210, dabei zwei Befunde behoben: `0.0.0.0`/`::` nimmt RouterOS nicht an → CHK232;

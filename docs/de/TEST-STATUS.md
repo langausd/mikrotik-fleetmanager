@@ -284,8 +284,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   ohne Fehler (ROUTEROS-QUIRKS).
   **Bestätigung 2026-12-08, Stand `00ec889`:** 7.25.2: `e2e.sh fresh` **653/653**, `e2e-vrrp.sh` **210/210**,
   `e2e-onboard.sh` **33/33**; 7.24.5: `e2e.sh fresh` **651/651**.
-  **Release-Kandidat 0.9.1, 2026-12-14/15, Stand `a0f4f4f`** (`main` mit PR #6 und #9, aus einem Klon des Commits
-  außerhalb von Nextcloud, nacheinander, alles ohne ✘): 7.25.2: `e2e-wizard.sh fresh` **24/24**, `e2e-onboard.sh fresh`
+  **Release-Kandidat 0.9.1, 2026-12-14/15, Stand `a0f4f4f`** (`main` mit PR #6 und #9, aus einem eigenen Klon des
+  Commits, nacheinander, alles ohne ✘): 7.25.2: `e2e-wizard.sh fresh` **24/24**, `e2e-onboard.sh fresh`
   **33/33**, `dhcp` **30/30**, `manual` **33/33**, `devmode` **39/39**, `queue` **51/51**, `e2e-vrrp.sh` **221/221**,
   `e2e-mlag.sh` **78/78**, `e2e.sh fresh` **660/660**, mit `CFM_LANG=en` **660/660**; 7.24.5: `e2e.sh fresh`
   **658/658**, `e2e-vrrp.sh` **221/221**, `e2e-onboard.sh fresh` **34/34**. Die Zahlen hängen zum Teil an der

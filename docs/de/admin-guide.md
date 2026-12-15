@@ -586,7 +586,7 @@ Die Router fragen `wan.dns` aus dem Hostfile und beantworten selbst nur die Name
   "forward"={"standort2.example"="192.168.20.2";"vpn.example"={"10.8.0.1";"10.8.0.2"}};
   "log"={"memory"=20000;"syslog"="no"};
   "self"={"zones"={"lan"};"deny"={"tracker.example"};"hours"=2};
-  "records"={"mosquitto"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"musik"="nas"}
+  "records"={"iot-hub"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"wiki"="nas"}
 }
 ```
 
@@ -655,16 +655,16 @@ Routers. cfm legt sie auf allen Routern an und auf jedem anderen Gerät, das sel
 
 ```
 "records"={
-  "mosquitto"="192.168.10.60";                            # A
+  "iot-hub"="192.168.10.60";                            # A
   "nas"={"192.168.10.5";"fd00:10::5"};                    # A und AAAA (Liste: je Wert ein Eintrag)
-  "musik"="nas";                                          # CNAME auf nas.<domain>
+  "wiki"="nas";                                          # CNAME auf nas.<domain>
   "dev.example"={"a"="192.168.10.7";"sub"="yes";"ttl"="1h"}  # lange Form
 }
 ```
 
 * Der Typ folgt aus dem Wert: IPv4-Adresse → A, IPv6-Adresse → AAAA, sonst CNAME. Ein CNAME steht allein, ohne
   weitere Einträge desselben Namens.
-* Namen und CNAME-Ziele ohne Punkt bekommen die Domain aus `global.rsc` (`mosquitto` → `mosquitto.<domain>`), mit
+* Namen und CNAME-Ziele ohne Punkt bekommen die Domain aus `global.rsc` (`iot-hub` → `iot-hub.<domain>`), mit
   Punkt bleiben sie, wie sie sind.
 * Lange Form: `a`, `aaaa`, `cname` (Wert oder Liste), `sub="yes"` gilt auch für alle Subdomains
   (`match-subdomain`), `ttl` als Zeit (Standard `1d`).

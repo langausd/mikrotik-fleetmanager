@@ -344,6 +344,8 @@ TNC076/TNC077) und die stillen Aliase `--alle` (`feature-module.py`, `wlan-btm.p
 `--seit`/`--nur-baum` (`release-check.py`). Später wäre das ein Breaking Change mit neuer MAJOR-Version (DG1.6).
 Bleiben, weil sie alte Daten lesen statt alte Aufrufe anzunehmen: `cfm_fleet.py` liest alte Manager, die Lease-Werkzeuge
 das alte Protokoll, der Manager räumt `netzplan.*` weg, der erste `--live`-Lauf benennt `cfm_ist_*` um.
+*Nachtrag 2026-12-15 (Nutzer, Review für 1.0):* Auch diese entfallen, 1.0 setzt 0.9.1 voraus (Chronik „Review für
+1.0“, Release-Notes 1.0 „Umstellung nötig“).
 
 #### <a id="dg1.8"></a>DG1.8 · Gepflegt für Dritte; Name `cfm` im Code, `mikrotik-fleetmanager` als Repo
 

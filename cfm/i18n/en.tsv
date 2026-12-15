@@ -73,7 +73,6 @@ APL069	L	CAP connected again - second apply after slaves-static
 APL070	L	:{v} v{v} applied {st}
 APL071	-	... ({n} characters)
 APL072	-	# Target objects
-APL073	L	storage moved to {dir} ({n} files taken over) - it was in RAM and got lost on every reboot
 APL074	L	Watchdog - apply still running, skipped once: next check after another interval, then rollback even if the apply hangs
 APL900	-	Warning: 
 AUT000	-	Manager automation
@@ -825,7 +824,6 @@ MGR064	-	newest
 MGR065	-	Push -> {name} ERROR {o}
 MGR066	-	{job} already running
 MGR067	-	 (texts not inserted: file from the source tree instead of tools/upload-seed.sh or the release archive)
-MGR068	L	Manager storage is under cfm/ in RAM (flash/ as disk, before 0.9.1) - it is lost on reboot: move it to flash/cfm (Admin Guide 14)
 MON000	-	Web UI monitor
 MON001	-	Login expired - please log in again.
 MON002	-	Error: {err}
@@ -1738,7 +1736,6 @@ TNI022	-	role
 TNI023	-	NetBox before 3.7 without VPN module: tunnels not created
 TNI024	-	cfm site coupling (WireGuard)
 TNI025	-	tunnel {t} on {n} {i}
-TNI026	-	custom field {o} exists next to {n} - please delete the old one by hand
 TNI027	-	site {s} missing in NetBox - run the initial import first
 TNI028	-	device {n}: serial number in NetBox {nb}, on the device {d} (plan stays)
 TNI029	-	live {n}: {f}

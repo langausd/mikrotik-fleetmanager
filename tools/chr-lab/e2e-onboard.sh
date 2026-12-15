@@ -200,20 +200,15 @@ expect 1 '[:len [/system/scheduler/find where name=cfm-onboard-revert]] = 0' "cm
 waitssh 3 && expect 3 '[/system/identity/get name] = "ob1"' "ob1: Identity gesetzt, per SSH erreichbar" || bad "ob1 nicht per SSH erreichbar"
 expect 3 '[/interface/bridge/get bridge vlan-filtering]' "ob1: VLAN-Filtering aktiv"
 
-step "6. Ablage im RAM -> flash/ (RouterOS meldet flash/ als disk, Hardware 2026-12-07)"
-# CHR hat kein flash/: eine tmpfs-Disk mit dem Namen flash zeigt sich wie beim hEX als Typ disk. Der Agent zieht beim
-# nächsten Lauf um: Zustand mit, alte Ablage leer, der Manager liest den Status aus flash/cfm/out
-r 3 ':put [:len [/file/find where name="cfm/state.json"]]' | tail -1 | grep -qx 1 && ok "ob1: Ablage bisher unter cfm/" || bad "ob1: kein cfm/state.json"
+step "6. Ablage unter flash/, wenn RouterOS flash/ als disk meldet (Hardware 2026-12-07)"
+# CHR hat kein flash/: eine tmpfs-Disk mit dem Namen flash zeigt sich wie beim hEX als Typ disk. Der Agent legt Zustand
+# und Sicherung dann unter flash/cfm ab, der Manager liest den Status aus flash/cfm/out (seit 1.0 ohne Umzug aus cfm/)
 v0=$(stat ob1 v)
 r 3 '/disk/add type=tmpfs tmpfs-max-size=30M slot=flash; :delay 2s; :put [/file/get flash type]' | tail -1 | grep -qx disk && ok "ob1: flash/ als disk (tmpfs)" || bad "ob1: tmpfs-Disk flash fehlt"
 t0=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
 for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t0" ] && break; sleep 4; done
-expect 3 '[:len [/file/find where name="flash/cfm/state.json"]] = 1 and [:len [/file/find where name="cfm/state.json"]] = 0 and [:len [/file/find where name="flash/cfm/pre.backup"]] = 1' "ob1: Zustand und Sicherung unter flash/cfm, cfm/ geleert"
-r 3 ':put [:len [/log/find where message~"^cfm-APL073 "]]' | tail -1 | grep -qx 1 && ok "ob1: Umzug im Log (APL073)" || bad "ob1: keine Log-Zeile APL073"
-[ "$(stat ob1 res)" = ok ] && [ "$(stat ob1 v)" = "$v0" ] && [ "$(stat ob1 t)" != "$t0" ] && ok "Manager liest den neuen Status aus flash/cfm/out (v$v0 ok)" || bad "Status nach dem Umzug: $(stat ob1 res) v$(stat ob1 v)"
-t1=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
-for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t1" ] && break; sleep 4; done
-r 3 ':put [:len [/log/find where message~"^cfm-APL073 "]]' | tail -1 | grep -qx 1 && [ "$(stat ob1 res)" = ok ] && ok "ob1: zweiter Lauf ohne erneuten Umzug" || bad "ob1: zweiter Lauf nach dem Umzug ($(stat ob1 res))"
+expect 3 '[:len [/file/find where name="flash/cfm/state.json"]] = 1 and [:len [/file/find where name="flash/cfm/pre.backup"]] = 1' "ob1: Zustand und Sicherung unter flash/cfm"
+[ "$(stat ob1 res)" = ok ] && [ "$(stat ob1 v)" = "$v0" ] && [ "$(stat ob1 t)" != "$t0" ] && ok "Manager liest den Status aus flash/cfm/out (v$v0 ok)" || bad "Status aus flash/cfm/out: $(stat ob1 res) v$(stat ob1 v)"
 
 step "7. SNMP mit SHA256 nur ab RouterOS 7.25 (Hardware 2026-12-07: Apply-Fehler und Rollback auf 7.23.1)"
 mgr ':local f [/file/find name="cfm/work/hosts/cm1.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmG->\"snmp\") {\"from\"={\"10.0.2.2\"};\"contact\"=\"lab\"}\n")' >/dev/null
@@ -233,14 +228,11 @@ step "8. Umlaute aus Werten im Log, Manager-Ablage bei flash/ als disk (TODO 115
 # Nicht-ASCII in der Eingabe)
 r 3 ':global cfmWarn; :local v "f\C3\BCr Gr\C3\B6\C3\9Fe \E2\80\93 ok"; $cfmWarn ("cfm-TST115 " . $v)' >/dev/null
 expect 3 '[:len [/log/find where message="cfm-TST115 fuer Groesse - ok"]] = 1' "ob1: \$cfmWarn schreibt Umlaute aus Werten in ASCII"
-# Manager: flash/ als disk -> flash/cfm; Altbestand unter cfm/ bleibt dort und warnt (MGR068). cfmMBv ist je Sitzung
-# gespeichert (globale Variable): vor jeder Probe zurücksetzen. Kein Agent-Lauf auf cm1, solange die tmpfs-Disk da ist.
+# Manager: flash/ als disk -> flash/cfm. cfmMBv ist je Sitzung gespeichert (globale Variable): vor jeder Probe
+# zurücksetzen. Kein Agent-Lauf auf cm1, solange die tmpfs-Disk da ist.
 mb() { mgr ':global cfmMBv; :set cfmMBv 0; :global cfmMB; :put ("MB=" . [$cfmMB])' | grep -o 'MB=[a-z/]*' | tail -1; }
 r 1 '/disk/add type=tmpfs tmpfs-max-size=10M slot=flash; :delay 2s' >/dev/null
-[ "$(mb)" = "MB=cfm" ] && ok "cm1: Altbestand unter cfm/ bleibt bei flash/ als disk" || bad "cm1: Ablage $(mb) statt cfm"
-expect 1 '[:len [/log/find where message~"^cfm-MGR068 "]] > 0' "cm1: Warnung MGR068 (Ablage im RAM)"
-r 1 '/file/add name=flash/cfm/meta/inventory.rsc contents=""; :delay 1s' >/dev/null
-[ "$(mb)" = "MB=flash/cfm" ] && ok "cm1: Manager mit Ablage unter flash/cfm nimmt sie (flash/ als disk)" || bad "cm1: Ablage $(mb) statt flash/cfm"
+[ "$(mb)" = "MB=flash/cfm" ] && ok "cm1: Ablage flash/cfm bei flash/ als disk" || bad "cm1: Ablage $(mb) statt flash/cfm"
 r 1 '/disk/remove [find slot=flash]; :delay 2s' >/dev/null
 [ "$(mb)" = "MB=cfm" ] && [ "$(mgr '$cfmStatus' | sed 's/\x1b\[[0-9;]*m//g' | grep -c '^ob1 ')" = 1 ] && ok "cm1: ohne flash/ wieder cfm/, \$cfmStatus ok" || bad "cm1: nach dem Entfernen $(mb)"
 

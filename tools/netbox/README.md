@@ -70,7 +70,7 @@ Ein anderer Ort für die Einstellungen geht über die Umgebungsvariable `CFM_NET
 ## Ist-Felder als Job: „cfm-Ist“ (DT2.8)
 
 Dieselbe Datei bringt ein zweites Skript mit: *cfm-Ist* hält die Ist-Felder aktuell wie `netbox-import.py --live`
-(`cfm_live_ros`, `cfm_live_seen` am Gerät, `cfm_live_neighbor` am Interface – bis 0.9.0 `cfm_ist_*`, beim ersten Lauf umbenannt –, eine leere Seriennummer), aber über das ORM –
+(`cfm_live_ros`, `cfm_live_seen` am Gerät, `cfm_live_neighbor` am Interface, eine leere Seriennummer), aber über das ORM –
 ohne API-Token. Soll und Ist holt es wie der Abgleich als `cfm-netbox`. Den Plan (Ports, Kabel, Adressen …) ändert
 es nie; eine abweichende Seriennummer steht nur im Log. Fehlen die Custom Fields, legt es sie an.
 

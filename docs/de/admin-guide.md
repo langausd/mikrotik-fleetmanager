@@ -2503,8 +2503,7 @@ Die Optionen sind seit cfm 0.9.0 englisch (DG1.7.2): `--write`, `--live`, `--ado
 (`--schreiben`, `--ist`, `--plan-uebernehmen` …) gingen bis 0.9.x mit Warnung, seit 1.0.0 nicht mehr. Seit 0.9.1
 sind auch die Namen englisch: `netbox-compare.py` (bis 0.9.0 `netbox-abgleich.py`) und `netbox-adopt.py`
 (`netbox-uebernahme.py`); die alten Dateien gibt es seit 1.0.0 nicht mehr – Timer, Skripte und `"tool"` in
-`/etc/cfm-netbox.json` auf die neuen Namen umstellen. Die Ist-Felder heißen `cfm_live_*` (bis
-0.9.0 `cfm_ist_*`), `--json` liefert englische Schlüssel (`area`, `kind`, `object`, `text`).
+`/etc/cfm-netbox.json` auf die neuen Namen umstellen. Die Ist-Felder heißen `cfm_live_*`, `--json` liefert englische Schlüssel (`area`, `kind`, `object`, `text`).
 
 **Einführung an einem Standort**, Schritt für Schritt (so am zweiten Standort gegen NetBox 4.6 gelaufen, TEST-STATUS):
 
@@ -2621,7 +2620,7 @@ tools/netbox-import.py … --live --adopt-plan                                  
 ```
 
 * Ist-Felder (eigene Custom Fields, nur cfm schreibt sie): `cfm_live_ros` (RouterOS) und `cfm_live_seen` (letzte
-  Statusmeldung, UTC) am Gerät, `cfm_live_neighbor` (LLDP/MNDP: `<Gerät>:<Port>`) am Interface (bis 0.9.0 `cfm_ist_*`: der erste Lauf von `--live` bzw. *cfm-Ist* benennt sie um, die Werte bleiben); eine leere Seriennummer
+  Statusmeldung, UTC) am Gerät, `cfm_live_neighbor` (LLDP/MNDP: `<Gerät>:<Port>`) am Interface; eine leere Seriennummer
   wird gefüllt, eine abweichende nur gemeldet. Geschrieben wird nur, was sich geändert hat.
 * Neue Objekte (Gerät, Port, Kabel, Adresse …) zeigt der Lauf wie der Probelauf mit `+`; `--adopt-plan` legt sie
   an und füllt leere Plan-Felder. Abweichende Plan-Werte (z.B. ein anderes `cfm_port`) bleiben in NetBox stehen und
@@ -3086,10 +3085,7 @@ Inventarname.
 ## 14. Dateien und Objekte
 
 **Auf dem Manager** (`cfm/`, auf Geräten mit `flash/` – RouterOS meldet es je nach Version als Verzeichnis oder als
-Disk – `flash/cfm/`; den Seed dann mit `tools/upload-seed.sh … --base flash/cfm` hochladen). Ein Manager, der bis 0.9.0
-auf einem Gerät mit `flash/` als Disk eingerichtet wurde, liegt unter `cfm/` im RAM und ist nach einem Neustart leer;
-er bleibt dort und meldet `cfm-MGR068`. Umziehen: Manager neu aufsetzen (Seed mit `--base flash/cfm`, Bootstrap), die
-Geräte neu aufnehmen – sie holen über den beim Enroll gespeicherten Pfad.
+Disk – `flash/cfm/`; den Seed dann mit `tools/upload-seed.sh … --base flash/cfm` hochladen).
 
 | Pfad | Inhalt |
 |---|---|
@@ -3124,8 +3120,7 @@ es mit dem API-User aus `capsmanApi`, DU4.5).
 `cfm-agent` (Takt) und `cfm-agent-boot` (20 s nach jedem Neustart), Geräteschlüssel als `/ppp secret` `cfm:key`, Dateien `cfm/state.json`, `cfm/out/`,
 `cfm/dl/` (auf Manager und CAPsMAN mit `web/` für das Lesezeichen „cfm“, DT3.2; auf Routern `web/cfm-dns.js`), `cfm/pre.backup`, mit `hosts/<name>.post.rsc` `cfm/post.json` (deren cfm-Objekte, für
 den Probelauf), beim Probelauf `cfm/pl/` und `cfm/out/plan.txt` – auf Geräten mit `flash/` (Verzeichnis oder Disk,
-z.B. hEX) alles unter `flash/cfm/`, sonst läge es im RAM und wäre nach einem Neustart weg; ein Agent bis 0.9.0 legte
-es dort unter `cfm/` ab, der erste Lauf ab 0.9.1 zieht um (`cfm-APL073`); Firewall-Blöcke
+z.B. hEX) alles unter `flash/cfm/`, sonst läge es im RAM und wäre nach einem Neustart weg; Firewall-Blöcke
 `cfm:fwb…` (Nicht-Router) und `cfm:fw6…` (IPv6); Interface-Liste `DISC` (Nachbarsuche); Bonds
 `cfm:bond:<name>` (Peer-Bond eines MLAG-Paars `peer-<Paar>`); mit isolierten VLANs die Interface-Liste
 `cfm-iso` und der Bridge-Filter-Block `cfm:iso…`; mit `syslog` die Log-Aktion `cfmremote` samt Regeln, mit

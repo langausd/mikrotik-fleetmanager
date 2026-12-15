@@ -73,7 +73,6 @@ APL069	L	CAP wieder verbunden - zweiter Apply nach slaves-static
 APL070	L	:{v} v{v} angewendet {st}
 APL071	-	... ({n} Zeichen)
 APL072	-	# Soll-Objekte
-APL073	L	Ablage nach {dir} umgezogen ({n} Dateien übernommen) - bisher im RAM, ging bei jedem Neustart verloren
 APL074	L	Watchdog - Apply läuft noch, einmal ausgesetzt: nächste Prüfung nach einem weiteren Intervall, dann auch bei hängendem Apply Rollback
 APL900	-	Warnung: 
 AUT000	-	Automatik des Managers
@@ -825,7 +824,6 @@ MGR064	-	neueste
 MGR065	-	Push -> {name} FEHLER {o}
 MGR066	-	{job} läuft bereits
 MGR067	-	 (Texte nicht eingesetzt: Datei aus dem Quellbaum statt aus tools/upload-seed.sh bzw. dem Release-Archiv)
-MGR068	L	Manager-Ablage liegt unter cfm/ im RAM (flash/ als disk, vor 0.9.1) - nach einem Neustart ist sie weg: nach flash/cfm umziehen (Admin-Guide 14)
 MON000	-	Web-Oberfläche Monitor
 MON001	-	Anmeldung abgelaufen - bitte neu anmelden.
 MON002	-	Fehler: {err}
@@ -1738,7 +1736,6 @@ TNI022	-	Rolle
 TNI023	-	NetBox vor 3.7 ohne VPN-Modul: Tunnel nicht angelegt
 TNI024	-	cfm-Standortkopplung (WireGuard)
 TNI025	-	Tunnel {t} an {n} {i}
-TNI026	-	Custom Field {o} gibt es neben {n} - das alte bitte von Hand löschen
 TNI027	-	Site {s} fehlt in NetBox - erst den Start-Import
 TNI028	-	Gerät {n}: Seriennummer in NetBox {nb}, am Gerät {d} (Plan bleibt)
 TNI029	-	Ist {n}: {f}

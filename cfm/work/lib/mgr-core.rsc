@@ -95,16 +95,6 @@
   # flash/ meldet RouterOS je nach Version als "directory" oder "disk" (Hardware 2026-12-07); beides ist der
   # Flash, cfm/ daneben liegt im RAM. Gleiche Regel in cfmBkSsh (lib.rsc) und roles/manager.rsc.
   :onerror e in={ :if ([/file/get "flash" type] ~ "^(directory|disk)\$") do={ :set r "flash/cfm" } } do={}
-  # Altbestand (vor 0.9.1 bei flash/ als "disk"): Ablage noch unter cfm/ im RAM. Dort bleiben - die Geräte holen
-  # über den beim Enroll gespeicherten Pfad -, aber laut warnen: nach einem Neustart ist alles weg (Admin-Guide 14)
-  :if ($r != "cfm") do={
-    :onerror e in={
-      :if ([:len [/file/find where name="cfm/meta/inventory.rsc"]] > 0 and [:len [/file/find where name=($r . "/meta/inventory.rsc")]] = 0) do={
-        :set r "cfm"
-        :log warning {%MGR068%}
-      }
-    } do={}
-  }
   :set cfmMBv $r
   :return $r
 }
@@ -814,7 +804,7 @@
         :local sd ($b . "/state/" . [$cfmLower $name])
         :local old [$cfmJson ($sd . "/status.dat")]
         :local got ""
-        # flash/ zuerst: Nach dem Umzug aus der RAM-Ablage (APL073) gilt nur noch flash/cfm
+        # flash/ zuerst (Geräte mit Flash-Verzeichnis), sonst cfm/
         :foreach p in={"flash/cfm/out";"cfm/out"} do={
           :if ($got = "") do={
             :onerror e in={ /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $p . "/status.json") user="cfm" dst-path=($sd . "/status.dat") as-value; :set got $p } do={}

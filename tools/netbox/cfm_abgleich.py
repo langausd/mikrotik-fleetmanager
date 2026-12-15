@@ -341,16 +341,9 @@ def ist_aenderungen(devs, soll):
 
 
 def _ist_cf_anlegen(imp_mod):  # pragma: no cover - braucht NetBox
-    """Custom Fields cfm_live_* anlegen, falls sie fehlen (NetBox 4: object_types, 3.7: content_types); die Namen bis
-    0.9.0 (cfm_ist_*) vorher umbenennen - CustomField.save() zieht die Werte an den Objekten mit."""
+    """Custom Fields cfm_live_* anlegen, falls sie fehlen (NetBox 4: object_types, 3.7: content_types)."""
     from django.contrib.contenttypes.models import ContentType
     from extras.models import CustomField
-    label = {n: lb for n, lb, _ in imp_mod.IST_CF}
-    for alt, neu in imp_mod.IST_CF_ALT.items():
-        cf = CustomField.objects.filter(name=alt).first()
-        if cf and not CustomField.objects.filter(name=neu).exists():
-            cf.name, cf.label = neu, label[neu]
-            cf.save()
     for name, label, ot in imp_mod.IST_CF:
         cf, neu = CustomField.objects.get_or_create(name=name, defaults={"label": label, "type": "text"})
         if neu:

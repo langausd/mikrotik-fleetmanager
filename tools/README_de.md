@@ -522,7 +522,7 @@ tools/netbox-import.py … --write                                              
   Rundlauf Import → Abgleich ohne Abweichung).
 * Netze, die mehrere Standorte nutzen: `--vrf <name> --vrf-net <cidr>` (mehrfach) legt sie samt Adressen in eine VRF
   (DT2.6); ohne die Option bleibt ein Prefix einer anderen Site unberührt.
-* Regelmäßig (DT2.4): `--live` pflegt nur Ist-Felder (`cfm_live_ros`, `cfm_live_seen`, `cfm_live_neighbor`; bis 0.9.0 `cfm_ist_*`, der erste Lauf benennt sie um, die Werte bleiben; leere
+* Regelmäßig (DT2.4): `--live` pflegt nur Ist-Felder (`cfm_live_ros`, `cfm_live_seen`, `cfm_live_neighbor`; leere
   Seriennummer), zeigt neue Objekte und die Abweichungen des Plans; `--live --adopt-plan` legt Neues an und füllt
   leere Plan-Felder; `--overwrite` (mit `--write` bzw. `--live --adopt-plan`) ersetzt auch abweichende
   Plan-Werte durch die aus cfm (DT2.9, Zeilen `≠`). `--read-only --key … --known-hosts …` wie beim Abgleich (User

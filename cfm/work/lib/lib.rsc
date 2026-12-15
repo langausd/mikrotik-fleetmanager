@@ -484,8 +484,6 @@
   :if (![$cfmHas "manager-backup"]) do={ :return $r }
   :local mb "cfm"
   :onerror e in={ :if ([/file/get "flash" type] ~ "^(directory|disk)\$") do={ :set mb "flash/cfm" } } do={}
-  # Altbestand mit Ablage im RAM (flash/ als "disk", vor 0.9.1): wie $cfmMB dort bleiben
-  :if ($mb != "cfm") do={ :onerror e in={ :if ([:len [/file/find where name="cfm/meta/inventory.rsc"]] > 0 and [:len [/file/find where name=($mb . "/meta/inventory.rsc")]] = 0) do={ :set mb "cfm" } } do={} }
   :local prom false
   :onerror e in={ :if ([:len [/file/get ($mb . "/meta/PROMOTED") name]] > 0) do={ :set prom true } } do={}
   :if ($prom) do={ :return $r }

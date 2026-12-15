@@ -17,7 +17,7 @@ Aufruf (aus dem Wurzelverzeichnis des Repos):
 Optionen wie netbox-compare.py: --state, --manager, --port, --base, --ver, --vlan-group, --ca, --insecure.
 Regelmäßiges Update (TODO 55, DT2.4):
   tools/netbox-import.py --site <slug> --manager … --netbox … --token-file <f> --live
-      pflegt nur Ist-Felder (Custom Fields cfm_live_ros, cfm_live_seen am Gerät, cfm_live_neighbor am Interface; bis 0.9.0 cfm_ist_*, --live benennt sie um; leere
+      pflegt nur Ist-Felder (Custom Fields cfm_live_ros, cfm_live_seen am Gerät, cfm_live_neighbor am Interface; leere
       Seriennummer), zeigt neue Objekte (wie der Probelauf) und die Abweichungen des Plans (wie netbox-compare.py);
       Plan-Felder bleiben, wie sie sind. Für einen Timer oder ein geplantes Custom Script.
   … --live --adopt-plan    legt die neuen Objekte zusätzlich an und füllt leere Plan-Felder (wie --write);
@@ -83,7 +83,6 @@ _I18N = {
         'TNI023': 'NetBox vor 3.7 ohne VPN-Modul: Tunnel nicht angelegt',
         'TNI024': 'cfm-Standortkopplung (WireGuard)',
         'TNI025': 'Tunnel {t} an {n} {i}',
-        'TNI026': 'Custom Field {o} gibt es neben {n} - das alte bitte von Hand löschen',
         'TNI027': 'Site {s} fehlt in NetBox - erst den Start-Import',
         'TNI028': 'Gerät {n}: Seriennummer in NetBox {nb}, am Gerät {d} (Plan bleibt)',
         'TNI029': 'Ist {n}: {f}',
@@ -160,7 +159,6 @@ _I18N = {
         'TNI023': 'NetBox before 3.7 without VPN module: tunnels not created',
         'TNI024': 'cfm site coupling (WireGuard)',
         'TNI025': 'tunnel {t} on {n} {i}',
-        'TNI026': 'custom field {o} exists next to {n} - please delete the old one by hand',
         'TNI027': 'site {s} missing in NetBox - run the initial import first',
         'TNI028': 'device {n}: serial number in NetBox {nb}, on the device {d} (plan stays)',
         'TNI029': 'live {n}: {f}',
@@ -239,8 +237,6 @@ CF = [("cfm_role", "cfm-Rollen", "dcim.device"), ("cfm_port_default", "cfm-Portp
 # Ist-Felder (--live): nur von cfm geschrieben, nie Plan; seit 0.9.1 englisch (DG1.7.2)
 IST_CF = [("cfm_live_ros", "cfm live: RouterOS", "dcim.device"), ("cfm_live_seen", "cfm live: last seen", "dcim.device"),
           ("cfm_live_neighbor", "cfm live: neighbor (LLDP/MNDP)", "dcim.interface")]
-# Namen bis 0.9.0 -> neue: umbenennen, NetBox zieht die Werte an den Objekten mit
-IST_CF_ALT = {"cfm_ist_ros": "cfm_live_ros", "cfm_ist_seen": "cfm_live_seen", "cfm_ist_nachbar": "cfm_live_neighbor"}
 ROLLEN = [("router", "Router"), ("switch", "Switch"), ("capsman", "Access Point"), ("ap", "Access Point"),
           ("cap", "Access Point"), ("manager", "Manager")]
 
@@ -851,29 +847,10 @@ def ist_soll(ist):
     return r
 
 
-def ist_cf_migrieren(imp):
-    """Custom Fields cfm_ist_* (bis 0.9.0) in cfm_live_* umbenennen (0.9.1). NetBox benennt dabei die Werte an den
-    Objekten mit um. Gibt es beide Namen schon, bleibt das alte Feld stehen (Hinweis). -> Anzahl umbenannter Felder"""
-    label = {n: lb for n, lb, _ in IST_CF}
-    n = 0
-    for alt, neu in sorted(IST_CF_ALT.items()):
-        o = imp.one("extras/custom-fields", name=alt)
-        if not o:
-            continue
-        if imp.one("extras/custom-fields", name=neu):
-            imp.log("!", T("TNI026", o=alt, n=neu))
-            continue
-        n += 1
-        imp.log("~", "Custom Field %s -> %s" % (alt, neu))
-        if imp.schreiben:
-            imp.nb.patch("extras/custom-fields", o["id"], {"name": neu, "label": label[neu]})
-    return n
-
-
 def ist_update(imp, ist):
     """Ist-Felder in NetBox nachziehen (schreibt nur bei Änderung). -> Anzahl geänderter Objekte"""
     v4 = imp.ver >= (4, 0)
-    n_ch = ist_cf_migrieren(imp)
+    n_ch = 0
     for name, label, ot in IST_CF:
         imp.get_or_create("extras/custom-fields", {"name": name},
                           {"name": name, "label": label, "type": "text",

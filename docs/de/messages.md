@@ -68,7 +68,6 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-APL065` | `audit {op} {ref} {m}{sum}` |
 | `cfm-APL069` | `CAP wieder verbunden - zweiter Apply nach slaves-static` |
 | `cfm-APL070` | `:{v} v{v} angewendet {st}` |
-| `cfm-APL073` | `Ablage nach {dir} umgezogen ({n} Dateien übernommen) - bisher im RAM, ging bei jedem Neustart verloren` |
 | `cfm-APL074` | `Watchdog - Apply läuft noch, einmal ausgesetzt: nächste Prüfung nach einem weiteren Intervall, dann auch bei hängendem Apply Rollback` |
 
 <a id="aut"></a>
@@ -486,7 +485,6 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-MGR060` | `mgr-tick läuft trotz Onboarding-Tick (60 s gewartet)` |
 | `cfm-MGR061` | `mgr-tick übersprungen (Vorlauf hängt)` |
 | `cfm-MGR062` | `mgr-onb-tick übersprungen (Vorlauf hängt)` |
-| `cfm-MGR068` | `Manager-Ablage liegt unter cfm/ im RAM (flash/ als disk, vor 0.9.1) - nach einem Neustart ist sie weg: nach flash/cfm umziehen (Admin-Guide 14)` |
 
 <a id="nbx"></a>
 ## NBX – NetBox

@@ -520,8 +520,8 @@ tools/netbox-import.py … --write                                              
   round trip import → comparison without deviation).
 * Networks used by several sites: `--vrf <name> --vrf-net <cidr>` (several times) puts them including addresses into a
   VRF (DT2.6); without the option a prefix of another site stays untouched.
-* Regularly (DT2.4): `--live` maintains only live fields (`cfm_live_ros`, `cfm_live_seen`, `cfm_live_neighbor`; up to
-  0.9.0 `cfm_ist_*`, the first run renames them, the values stay; empty serial number), shows new objects and the
+* Regularly (DT2.4): `--live` maintains only live fields (`cfm_live_ros`, `cfm_live_seen`, `cfm_live_neighbor`;
+  empty serial number), shows new objects and the
   deviations of the plan; `--live --adopt-plan` creates new objects and fills empty plan fields; `--overwrite` (with
   `--write` or `--live --adopt-plan`) also replaces differing plan values with those from cfm (DT2.9, lines `≠`).
   `--read-only --key … --known-hosts …` as with the comparison (user `cfm-netbox`). Exit code 1 on deviations.

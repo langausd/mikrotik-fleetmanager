@@ -4,7 +4,7 @@
 #       Links aus den Nachbartabellen der Geräte (Status-Feld nb), Abgleich mit der Baseline
 #       (meta/links.dat; accept=yes friert den aktuellen Stand ein) und mit den Angaben "links"
 #       in work/hosts/<name>.rsc. Schreibt state/topology.md (Mermaid + Tabelle), mit
-#       export=yes zusätzlich state/topology.dot (Graphviz) und state/topology.csv (bis 0.9.0 netzplan.*, DG1.7.2).
+#       export=yes zusätzlich state/topology.dot (Graphviz) und state/topology.csv.
 #   $cfmChannels   Kanäle der APs (Status-Feld radios); Warnung, wenn zwei APs am selben Switch
 #                  denselben Kanal nutzen (Näherung für "benachbart")
 #   (Kanal-Scan der APs mit Pin-Vorschlag, $cfmWifiScan: lib/mgr-scan.rsc)
@@ -190,8 +190,6 @@
   # nur schreiben, wenn sich der Inhalt geändert hat (die Git-Sicherung reagiert auf Änderungen)
   :local sig [:convert $body transform=md5 to=hex]
   :local mf ($b . "/state/topology.md")
-  # Dateien vor 0.9.0 (deutscher Name) einmal entfernen
-  :foreach f in=[/file/find where name~("^" . $b . "/state/netzplan\\.(md|dot|csv)\$")] do={ /file/remove $f }
   :if ($quiet != "yes" or !([$cfmRead $mf] ~ $sig)) do={
     :local bld {%NET004%}
     :if ($hasBl) do={ :set bld [:pick [:tostr ($bj->"date")] 1 99] }

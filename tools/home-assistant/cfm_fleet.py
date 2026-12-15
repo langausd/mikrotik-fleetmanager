@@ -20,9 +20,7 @@ Ausgabe (eine Zeile JSON, für einen command_line-Sensor mit json_attributes):
   {"count": <offene Meldungen>, "updated": "<ISO 8601>", "manager": "<Name>", "source": "<Adresse>",
    "devices": {"ap1": {"silent": false, "ring": 1, "intended": 42, "live": 42, "apply": "ok", "ros": "7.25.2", …}, …},
    "messages": [{"key": "apply:ap1", "text": "…", "since": "<ISO 8601>"}, …]}
-Zeiten sind die Uhr des Managers (Unixzeit, wie $cfmStatus), hier als ISO 8601 in UTC. Die Schlüssel sind seit
-cfm 0.9.0 englisch (DG1.7.2); Manager mit älterem Stand (geraete, stumm, soll, ist …) liest das Skript ebenso und
-gibt auch dann die englischen Namen aus.
+Zeiten sind die Uhr des Managers (Unixzeit, wie $cfmStatus), hier als ISO 8601 in UTC.
 
 Exit-Code 0 bei Erfolg, sonst 1 mit Meldung auf stderr (Home Assistant protokolliert sie).
 """
@@ -119,28 +117,17 @@ def read_fleet(api):
         raise ApiError(T("THA018", e=e))
 
 
-# Schlüssel der Manager vor cfm 0.9.0 -> englisch (DG1.7.2)
-OLD_DEV = {"stumm": "silent", "seit": "since", "soll": "intended", "ist": "live", "rosNeu": "rosNew", "lizenz": "license"}
-OLD_KEY = {"stumm": "silent", "lizenz": "license"}
-
-
-def new_key(k):
-    p, sep, rest = str(k).partition(":")
-    return OLD_KEY.get(p, p) + sep + rest
-
-
 def output(fleet, source):
     dev = {}
-    for n, g in (fleet.get("devices") or fleet.get("geraete") or {}).items():
-        g = {OLD_DEV.get(k, k): v for k, v in g.items()}
+    for n, g in (fleet.get("devices") or {}).items():
+        g = dict(g)
         if "since" in g:
             g["since"] = iso(g["since"])
         dev[n] = g
     msgs = []
-    for m in fleet.get("messages") or fleet.get("meldungen") or []:
+    for m in fleet.get("messages") or []:
         m = dict(m)
-        m["since"] = iso(m.pop("since", m.pop("seit", None)))
-        m["key"] = new_key(m.get("key", ""))
+        m["since"] = iso(m.get("since"))
         msgs.append(m)
     return {"count": len(msgs), "updated": iso(fleet.get("t")), "manager": fleet.get("manager"), "source": source,
             "devices": dev, "messages": msgs}

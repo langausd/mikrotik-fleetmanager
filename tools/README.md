@@ -617,7 +617,7 @@ CFM_LEASE_PW=… tools/cfm-lease.sh -r -c ca.pem cfm-lease@manager.example.net l
 ```
 
 Output: `LEASE ok vlan=… name=… mac=… ip=…`, `RELEASE v<N>` or `RELEASE no (<reason>)`, possibly `CNAME …`, at the end
-`RESULT ok` (exit code 0) or `RESULT error: …` (1); a manager before cfm 0.9.0 writes `ERGEBNIS`, which works too. For
+`RESULT ok` (exit code 0) or `RESULT error: …` (1). For
 Proxmox: `tools/pve/`.
 
 ## `netbox-adopt.py`

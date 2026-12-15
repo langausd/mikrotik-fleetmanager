@@ -312,7 +312,7 @@ when it occurs and once when it is fine again. HA forwards it, e.g. to the phone
 |---|---|
 | `site` | site (e.g. `Home`) |
 | `host` | affected device (empty for the test message) |
-| `ev` | `apply`, `silent`, `wlan`, `update`, `license` (`silent`/`license` before cfm 0.9.0 `stumm`/`lizenz`), `ros`, `onboard`, `primary`, `primary-tick` (from the backup manager: primary gone or stuck), `dnsreq` (from a router: a client unblocked a domain by DNS self-service, DN3.2), `port` (from the device with the port: switched, section 8), `test` |
+| `ev` | `apply`, `silent`, `wlan`, `update`, `license`, `ros`, `onboard`, `primary`, `primary-tick` (from the backup manager: primary gone or stuck), `dnsreq` (from a router: a client unblocked a domain by DNS self-service, DN3.2), `port` (from the device with the port: switched, section 8), `test` |
 | `state` | `on` = occurred, `off` = fine again or done (for `ros`: all devices have the version, or it is superseded), `once` = one-off (onboarding, test, `dnsreq`); for `port` the new state `normal` or `alt` |
 | `msg` | description without site and device, starts with the ID of the message (`cfm-NTF015 …`, admin guide 2.8) |
 | `text` | finished text: `<site>: <host> - <msg>` |
@@ -492,8 +492,7 @@ manager, `source` = address it was read from, `devices` = devices, `messages` = 
 | `license` | only for the manager as CHR: `ok` or the warning about the license |
 
 `messages` are the same states as the messages from section 7 (`key` as there), also without a webhook set up.
-The keys are English since cfm 0.9.0 (before: `anzahl`, `geraete`, `stumm`, `soll`, `ist` …, DG1.7.2);
-`cfm_fleet.py` also reads managers with an older state and always prints the English names. Times are the manager's clock, in UTC. Errors go to stderr with `cfm_fleet:` (e.g. "kein
+The keys are English (DG1.7.2). Times are the manager's clock, in UTC. Errors go to stderr with `cfm_fleet:` (e.g. "kein
 Skript cfm-fleet", no script: manager state without TODO 99 or backup manager). Options: `--config`, `--timeout`.
 
 ### 9.3 `configuration.yaml`

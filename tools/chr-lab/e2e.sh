@@ -1250,12 +1250,6 @@ grep '"ev": "apply", "state": "on"' "$NL" | grep -q '"level": "error"' && grep '
 grep '"ev": "apply", "state": "on"' "$NL" | grep -q '"msg": "'"$(txr NTF092 p='failed e2e')"'"' && grep '"ev": "silent", "state": "on"' "$NL" | grep -q '"msg": "'"$(txr NTF015 sn='6[0-9]')"'"' && ok "Texte: Apply-Fehler, silent seit 60 min" || bad "Meldungstexte: $(grep '"state": "on"' "$NL" | cut -c1-200 | head -2)"
 setst >/dev/null; sleep 2
 [ "$(grep -c "$ON" "$NL")" = 4 ] && ok "kein zweites Mal, solange der Zustand bleibt" || bad "Wiederholung: $(grep -c "$ON" "$NL") Meldungen"
-# Übergang auf 0.9.0 (DG1.7.2): offene Meldung mit dem alten Schlüssel stumm:sw1 in notify.dat - wird still als
-# silent:sw1 übernommen, weder "off" für den alten noch ein zweites "on"
-o0=$(grep -c "$OFF" "$NL")
-mgr ':global cfmJson; :global cfmWrite; :local j [$cfmJson "cfm/meta/notify.dat"]; :local a ($j->"act"); :set ($a->"stumm:sw1") ($a->"silent:sw1"); :set ($a->"silent:sw1"); :set ($j->"act") $a; $cfmWrite "cfm/meta/notify.dat" [:serialize to=json $j]' >/dev/null
-setst >/dev/null; sleep 2
-[ "$(grep -c "$ON" "$NL")" = 4 ] && [ "$(grep -c "$OFF" "$NL")" = "$o0" ] && ok "Übergang 0.9.0: offene Meldung stumm:sw1 still als silent:sw1 übernommen" || bad "Übergang stumm -> silent: $(grep -c "$ON" "$NL") on, $(( $(grep -c "$OFF" "$NL") - o0 )) off"
 rest >/dev/null
 nwait "$OFF" 4 && grep '"ev": "apply", "state": "off"' "$NL" | grep -q '"msg": "'"$(txr NTF096 m="$(txr NTF092 p='failed e2e')")"'"' && ok "vier Meldungen \"wieder ok\"" || { bad "Meldungen wieder ok: $(grep -c "$OFF" "$NL")"; }
 [ "$(grep "$OFF" "$NL" | grep -c '"level": "warning"')" = 4 ] && ok "\"wieder ok\" mit level warning" || bad "level von wieder ok"

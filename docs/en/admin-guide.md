@@ -1833,8 +1833,7 @@ open notifications are kept in `meta/notify.dat`.
 | `dnsreq` | only from a **router** with DNS self-service (DN3.2, 8.14), directly and immediately, not via the manager tick: a client has unblocked a domain (`result` `allowed`), extended it (`extended`) or was rejected because of `self.deny` (`denied`); `"state":"once"`, `level` `action`, plus `domain`, `client`, `result`, `until` (expiry, Unix time), `key` `dnsreq:<domain>`. Not repeated: if it does not arrive, only the router's log says `cfm-XDQ002 DNS unblock: notification not delivered: …` |
 | `ros` | new RouterOS version in the channel `rosChannel` (asked once a day at `upgrade.mikrotik.com`) while an adopted device is older (`"on"`, open in `meta/notify.dat` `roso`). `"off"` as soon as no device is older any more (checked in every tick, so shortly after the last `$cfmUpgrade`), or `"off"` with "superseded by …" if a newer version arrives before all are updated – then the `"on"` of the new one only after that. Devices left out on purpose keep the notification open: tick it off at the receiver (TODO 64) |
 
-The event names (`ev`) are fixed values for receivers, the same in every language; before cfm 0.9.0, `silent` and
-`license` were `stumm` and `lizenz` (DG1.7.2).
+The event names (`ev`) are fixed values for receivers, the same in every language (DG1.7.2).
 In addition, every notification carries `level`, `device` and `message` for simple receivers: `level` is `error`
 (`apply`, `onboard`, `silent`, `primary`, `primary-tick`), `warning` (`wlan`, `bpdu`, `tls` and every "ok again"),
 `action` (admin intervention needed: `update`, `license`, `ros`) or `info` (test notification); `device` is the affected
@@ -2615,8 +2614,7 @@ primary manager enters it in `work/leases.rsc`, checks it and issues a release.
 
 The lines `LEASE …`, `RELEASE …`, `CNAME …` and `RESULT …` are a protocol that `tools/cfm-lease.sh` and the Proxmox
 sweep evaluate: keywords (`ok`, `exists`, `removed`, `no`, `error`) are fixed English, reasons and errors are in the
-language of the build. Up to cfm 0.9.0 they were German (`ERGEBNIS ok`/`fehler`, `vorhanden`, `entfernt`, `nein`);
-both tools still understand both forms.
+language of the build.
 
 **Setup.**
 

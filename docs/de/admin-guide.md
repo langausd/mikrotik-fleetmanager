@@ -1904,8 +1904,7 @@ wenn der Zustand wieder in Ordnung ist (`"off"`); offene Meldungen stehen in `me
 | `dnsreq` | nur von einem **Router** mit DNS-Selbstbedienung (DN3.2, 8.14), direkt und sofort, nicht über den Manager-Tick: ein Client hat eine Domain freigeschaltet (`result` `allowed`), verlängert (`extended`) oder wurde wegen `self.deny` abgewiesen (`denied`); `"state":"once"`, `level` `action`, dazu `domain`, `client`, `result`, `until` (Ablauf, Unixzeit), `key` `dnsreq:<Domain>`. Ohne Wiederholung: Kommt sie nicht an, steht nur im Log des Routers `cfm-XDQ002 DNS-Freischaltung: Meldung nicht zugestellt: …` |
 | `ros` | neue RouterOS-Version im Kanal `rosChannel` (einmal am Tag bei `upgrade.mikrotik.com` gefragt), wenn ein aufgenommenes Gerät älter ist (`"on"`, offen in `meta/notify.dat` `roso`). `"off"`, sobald kein Gerät mehr älter ist (in jedem Tick geprüft, also kurz nach dem letzten `$cfmUpgrade`), oder `"off"` mit „überholt durch …“, wenn eine neuere Version kommt, bevor alle aktualisiert sind – dann erst danach das `"on"` der neuen. Absichtlich ausgelassene Geräte halten die Meldung offen: beim Empfänger abhaken (TODO 64) |
 
-Die Namen in `ev` sind feste Werte für Empfänger, in jeder Sprache gleich; vor cfm 0.9.0 hießen `silent` und
-`license` `stumm` und `lizenz` (DG1.7.2).
+Die Namen in `ev` sind feste Werte für Empfänger, in jeder Sprache gleich (DG1.7.2).
 Zusätzlich trägt jede Meldung `level`, `device` und `message` für einfache Empfänger: `level` ist
 `error` (`apply`, `onboard`, `silent`, `primary`, `primary-tick`), `warning` (`wlan`, `bpdu`, `tls` und jedes „wieder ok“), `action`
 (Admin-Eingriff nötig: `update`, `license`, `ros`) oder `info` (Probemeldung); `device` ist das
@@ -2693,8 +2692,7 @@ Ein Skript am Primary-Manager trägt sie in `work/leases.rsc` ein, prüft und gi
 
 Die Zeilen `LEASE …`, `RELEASE …`, `CNAME …` und `RESULT …` sind ein Protokoll, das `tools/cfm-lease.sh` und der
 Proxmox-Sweep auswerten: Schlüsselwörter (`ok`, `exists`, `removed`, `no`, `error`) fest englisch, Gründe und Fehler in
-der Sprache des Builds. Bis cfm 0.9.0 waren sie deutsch (`ERGEBNIS ok`/`fehler`, `vorhanden`, `entfernt`, `nein`);
-beide Werkzeuge verstehen noch beide Formen.
+der Sprache des Builds.
 
 **Einrichten.**
 

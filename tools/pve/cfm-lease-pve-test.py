@@ -118,21 +118,6 @@ class T(unittest.TestCase):
         self.assertIn("101: RESULT error: name web-01-lab already taken", out)
         self.assertFalse(os.path.exists(os.path.join(self.d, "101.done")))
 
-    def test_manager_vor_090(self):
-        # Manager mit altem Stand antwortet deutsch (ERGEBNIS …) - eingetragen und Zustand gemerkt
-        f = Fake([("qemu", "101")], {"101": VM}, answer="LEASE ok vlan=30 name=x mac=y ip=z\nRELEASE v9\nERGEBNIS ok\n")
-        rc, out = self.run_main(f, ["sweep"])
-        self.assertEqual(rc, 0, out)
-        self.assertIn("101: ERGEBNIS ok", out)
-        self.assertTrue(os.path.exists(os.path.join(self.d, "101.done")))
-        # Sweep: Lease am alten Manager schon weg
-        os.remove(os.path.join(self.d, "101.done"))
-        with open(os.path.join(self.d, "105.done"), "w") as fh:
-            fh.write("add name=alt vlan=30 mac=02:00:00:AA:BB:05\n")
-        f.answer = "ERGEBNIS fehler: Lease alt gibt es nicht\n"
-        rc, out = self.run_main(f, ["sweep"])
-        self.assertFalse(os.path.exists(os.path.join(self.d, "105.done")))
-
     def test_hook_setzt_tag(self):
         f = Fake([("lxc", "102")], {"102": CT})
         rc, out = self.run_main(f, ["hook"], env={"CTID": "102", "HN": "db1"})

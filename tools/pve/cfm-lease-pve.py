@@ -286,10 +286,10 @@ def plan_guest(c, kind, vmid, cfg):
     return a, ""
 
 
-# Zeilen des Managers (mgr-lease.rsc): Schlüsselwörter englisch seit cfm 0.9.0, davor deutsch (ERGEBNIS …)
-SHOW = ("LEASE", "RELEASE", "RESULT", "ERGEBNIS", "Warning", "Warnung", "Note", "Hinweis")
-# Lease am Manager schon weg (LEA024 de/en, vor 0.9.0 ohne ID)
-GONE = r"(cfm-LEA024 )?(Lease \S+ gibt es nicht|lease \S+ does not exist)"
+# Zeilen des Managers (mgr-lease.rsc): Schlüsselwörter englisch, Warnungen und Hinweise in der Sprache des Builds
+SHOW = ("LEASE", "RELEASE", "RESULT", "Warning", "Warnung", "Note", "Hinweis")
+# Lease am Manager schon weg (LEA024 de/en; die Zeile RESULT trägt keine Meldungs-ID)
+GONE = r"(Lease \S+ gibt es nicht|lease \S+ does not exist)"
 
 
 def state_file(c, vmid):
@@ -305,7 +305,7 @@ def remote(c, args):
            "-o", "StrictHostKeyChecking=accept-new", "-o", "UserKnownHostsFile=%s" % c["KNOWN_HOSTS"], c["MANAGER"], cmd]
     rc, so, se = run(ssh)
     lines = [l.rstrip("\r") for l in (so + se).splitlines() if l.strip()]
-    ok = any(l.startswith(("RESULT ok", "ERGEBNIS ok")) for l in lines)
+    ok = any(l.startswith("RESULT ok") for l in lines)
     return ok, lines
 
 

@@ -14,7 +14,7 @@
 #   $cfmCheckLease                          Prüfung von global.rsc lease (aus $cfmCheck)
 # Ausgabe für Werkzeuge: je eine Zeile "LEASE <ok|exists|removed> vlan=… name=… mac=… ip=…",
 # "RELEASE v<N>" bzw. "RELEASE no (<Grund>)", "CNAME …" und am Ende "RESULT ok" oder "RESULT error: …".
-# Schlüsselwörter fest englisch, Gründe in der Sprache des Builds (bis 0.9.0 ERGEBNIS/fehler/vorhanden/entfernt/nein).
+# Schlüsselwörter fest englisch, Gründe in der Sprache des Builds.
 # leases.rsc wird als Text bearbeitet (Kommentare und Reihenfolge bleiben): Eintrag im Block des VLANs als neue
 # letzte Zeile, ohne passenden Block als Zeile ":set ($cfmLeases->…)" am Ende. Das Ergebnis wird vor dem Schreiben
 # geladen und geprüft.

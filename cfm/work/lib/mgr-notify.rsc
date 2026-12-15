@@ -234,21 +234,12 @@
 :global cfmFleet do={
   :global cfmJStr; :global cfmJson; :global cfmVerGe; :global cfmFleetX; :global cfmFleetM
   :local sc [/system/script/find where name="cfm-fleet"]
-  # since je Meldung: aus dem letzten Stand (nach einem Neustart des Managers aus dem Skript; vor 0.9.0 deutsch)
+  # since je Meldung: aus dem letzten Stand (nach einem Neustart des Managers aus dem Skript)
   :if ([:typeof $cfmFleetM] != "array") do={
     :set cfmFleetM ({})
     :local o ({})
     :if ([:len $sc] > 0) do={ :onerror e in={ :set o [:deserialize from=json [/system/script/get $sc source]] } do={} }
-    :local om ($o->"messages")
-    :if ([:typeof $om] != "array") do={ :set om ($o->"meldungen") }
-    :foreach m in=$om do={
-      :local k [:tostr ($m->"key")]
-      :if ($k ~ "^stumm:") do={ :set k ("silent:" . [:pick $k 6 [:len $k]]) }
-      :if ($k ~ "^lizenz:") do={ :set k ("license:" . [:pick $k 7 [:len $k]]) }
-      :local s [:tonum ($m->"since")]
-      :if ([:typeof $s] != "num") do={ :set s [:tonum ($m->"seit")] }
-      :set ($cfmFleetM->$k) $s
-    }
+    :foreach m in=($o->"messages") do={ :set ($cfmFleetM->[:tostr ($m->"key")]) [:tonum ($m->"since")] }
   }
   :local rosv [:tostr ([$cfmJson ($b . "/meta/notify.dat")]->"rosv")]
   :if ([:len $rosv] > 1) do={ :set rosv [:pick $rosv 1 [:len $rosv]] } else={ :set rosv "" }
@@ -380,19 +371,6 @@
   # Wechsel gegen meta/notify.dat melden
   :local f ($b . "/meta/notify.dat")
   :local nj [$cfmJson $f]
-  # Übergang auf 0.9.0 (DG1.7.2): offene Meldungen mit deutschem Schlüssel umbenennen - sonst gingen ein "off"
-  # für stumm:/lizenz: und ein "on" für silent:/license: raus. Gespeichert mit der nächsten Änderung, bis dahin
-  # in jedem Tick
-  :local a0 ($nj->"act")
-  :if ([:typeof $a0] = "array") do={
-    :local mv ({})
-    :foreach k,a in=$a0 do={
-      :if ($k ~ "^stumm:") do={ :set ($mv->$k) ("silent:" . [:pick $k 6 [:len $k]]) }
-      :if ($k ~ "^lizenz:") do={ :set ($mv->$k) ("license:" . [:pick $k 7 [:len $k]]) }
-    }
-    :foreach k,nk in=$mv do={ :set ($a0->$nk) ($a0->$k); :set ($a0->$k) }
-    :set ($nj->"act") $a0
-  }
   :local sr [$cfmNotifySync cur=$cur a0=($nj->"act") now=$now]
   :local n ($sr->"n")
   :local down ($sr->"down")

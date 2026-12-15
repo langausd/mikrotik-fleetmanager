@@ -321,7 +321,7 @@ z.B. aufs Handy weiter.
 |---|---|
 | `site` | Standort (z.B. `Haus`) |
 | `host` | betroffenes Gerät (leer bei der Probemeldung) |
-| `ev` | `apply`, `silent`, `wlan`, `update`, `license` (`silent`/`license` vor cfm 0.9.0 `stumm`/`lizenz`), `ros`, `onboard`, `primary`, `primary-tick` (vom Backup-Manager: Primary weg bzw. hängt), `dnsreq` (von einem Router: Client hat per DNS-Selbstbedienung eine Domain freigeschaltet, DN3.2), `port` (vom Gerät mit dem Port: umgeschaltet, Abschnitt 8), `test` |
+| `ev` | `apply`, `silent`, `wlan`, `update`, `license`, `ros`, `onboard`, `primary`, `primary-tick` (vom Backup-Manager: Primary weg bzw. hängt), `dnsreq` (von einem Router: Client hat per DNS-Selbstbedienung eine Domain freigeschaltet, DN3.2), `port` (vom Gerät mit dem Port: umgeschaltet, Abschnitt 8), `test` |
 | `state` | `on` = eingetreten, `off` = wieder in Ordnung bzw. erledigt (bei `ros`: alle Geräte haben die Version, oder sie ist überholt), `once` = einmalig (Onboarding, Probe, `dnsreq`); bei `port` der neue Zustand `normal` oder `alt` |
 | `msg` | Beschreibung ohne Standort und Gerät, beginnt mit der ID der Meldung (`cfm-NTF015 …`, Admin-Guide 2.8) |
 | `text` | fertiger Text: `<site>: <host> - <msg>` |
@@ -503,8 +503,7 @@ Ausgabe, eine Zeile JSON (hier umbrochen):
 Oben: `count` = Zahl der offenen Meldungen, `updated` = Zeitpunkt des Stands, `manager` = Name des schreibenden
 Managers, `source` = Adresse, von der gelesen wurde, `devices` = Geräte, `messages` = offene Meldungen. `messages`
 sind dieselben Zustände wie die Meldungen aus Abschnitt 7 (`key` wie dort), auch ohne eingerichteten Webhook.
-Die Schlüssel sind seit cfm 0.9.0 englisch (vorher `anzahl`, `geraete`, `stumm`, `soll`, `ist` …, DG1.7.2);
-`cfm_fleet.py` liest auch Manager mit älterem Stand und gibt immer die englischen Namen aus. Zeiten sind die Uhr des Managers, in UTC. Fehler nach stderr mit `cfm_fleet:` (z.B.
+Die Schlüssel sind englisch (DG1.7.2). Zeiten sind die Uhr des Managers, in UTC. Fehler nach stderr mit `cfm_fleet:` (z.B.
 „kein Skript cfm-fleet“: Manager-Stand ohne TODO 99 oder Backup-Manager). Optionen: `--config`, `--timeout`.
 
 ### 9.3 `configuration.yaml`

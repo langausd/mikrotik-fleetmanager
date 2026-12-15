@@ -24,7 +24,8 @@
 :local post ""                   ;# optional: Befehle direkt nach dem Reset (zusätzlicher Zugang)
 # -------------------
 :local b "cfm"
-:if ([:len [/file/find where name="flash" and type="directory"]] > 0) do={ :set b "flash/cfm" }
+# flash/ meldet RouterOS je nach Version als "directory" oder "disk" (hEX 7.25.2): beides ist der Flash, wie $cfmMB
+:onerror e in={ :if ([/file/get "flash" type] ~ "^(directory|disk)\$") do={ :set b "flash/cfm" } } do={}
 :if ([:len [/file/find where name=($b . "/work/lib/mgr-core.rsc")]] = 0) do={ :error ({%BST030 b=$b%}) }
 # myname gegen das mitgelieferte Inventar prüfen: Ein Tippfehler - auch nur in der
 # Groß-/Kleinschreibung - legt beim Selbst-Enroll einen zweiten Eintrag an, und das Hostfile

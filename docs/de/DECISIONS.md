@@ -2799,7 +2799,7 @@ noch nicht (TODO 48).
 
 **Begründung:** Neuprovisionieren bei vorhandenen festen Interfaces (offene Frage aus DW4.2/TODO 58, Hardware 2026-10-26): RouterOS löscht sie und legt sie neu an – gleiche Namen, neue Nummern, keine Reste, Konfigurationen nach den aktuellen Regeln. Sie entstehen eingeschaltet, eine ausgeschaltete SSID sendet also bis zum nächsten `cfm-ssid-check` (bis zu 10 min); deshalb startet das Skript ihn gleich. Slaves werden nach Namen verglichen, also in der Folge aus `slave-configurations` (bis 9 Slaves je Radio). Die Liste im Skript stammt vom letzten Apply; ein zweiter Lauf provisioniert dieselben APs noch einmal. Labor (CHR ohne Radios): `e2e.sh` Schritt 14 (Skript mit leerer Liste); Erkennung auf Hardware mit echten und verfälschten Regeln geprüft.
 
-#### <a id="dw4.3.1"></a>DW4.3.1 · Alle Radios neu provisionieren (`cfm-reprov-alle`)
+#### <a id="dw4.3.1"></a>DW4.3.1 · Alle Radios neu provisionieren (`cfm-reprov-all`)
 
 *2026-11-29 · Nutzer, Vorbereitung MLO-Test am zweiten Standort*
 
@@ -2811,7 +2811,9 @@ provisioniert** · nur Doku (Befehl von Hand)
 
 **Entscheidung:** Der Apply schreibt neben `cfm-reprov` das Skript `cfm-reprov-alle` (gleicher Rumpf
 `capsman.reprov`): alle CAPs, die gerade Radios am CAPsMAN haben, nacheinander, mit `capsmanRadios` zuletzt die
-eigenen Radios, jeweils danach `cfm-ssid-check`. `$cfmCheck` nennt es im MLO-Hinweis.
+eigenen Radios, jeweils danach `cfm-ssid-check`. `$cfmCheck` nennt es im MLO-Hinweis. *Nachtrag 2026-12-15
+(Nutzer, vor 1.0, DG1.6):* heißt seit 1.0 `cfm-reprov-all` (letzter deutscher Name, den Nutzer aufrufen); der erste
+Apply mit 1.0 legt es neu an, `$cfmPrune` entfernt `cfm-reprov-alle`.
 
 **Begründung:** MLO schaltet man selten um; eigene Erkennung dafür wäre Code für einen Sonderfall (Nutzer). Ein
 „force“ deckt auch andere Änderungen ab, die die Prüfung nicht sieht. Die eigenen Radios nur mit `capsmanRadios`,

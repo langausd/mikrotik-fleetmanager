@@ -410,7 +410,7 @@ CHW015	L	wifi.rsc: SSID {k}: mlo = enabled oder disabled
 CHW016	L	wifi.rsc: SSID {k}: MLO nur zusammen mit der Master-SSID {mmk} (RouterOS: multi-link-mode master oder all)
 CHW017	L	wifi.rsc: SSID {k}: MLO nur im VLAN der Master-SSID ({mlv}) - es gibt ein mld-datapath je CAP, der Verkehr landete dort
 CHW018	L	wifi.rsc: MLO auf Band {b} nur an{on}, nicht an{off} - RouterOS nimmt je Regel nur die Master-SSID oder alle (DW2.3.1)
-CHW019	L	wifi.rsc: MLO an der Master-SSID {mmk} - FT am MLD erst ab RouterOS 7.25 (vorher mieden FT-Clients die Wi-Fi-7-APs); nach dem Umschalten am CAPsMAN cfm-reprov-alle (cfm-reprov sieht multi-link-mode nicht); die eigenen Radios des CAPsMAN (capsmanRadios) bleiben ohne MLO (TODO 48)
+CHW019	L	wifi.rsc: MLO an der Master-SSID {mmk} - FT am MLD erst ab RouterOS 7.25 (vorher mieden FT-Clients die Wi-Fi-7-APs); nach dem Umschalten am CAPsMAN cfm-reprov-all (cfm-reprov sieht multi-link-mode nicht); die eigenen Radios des CAPsMAN (capsmanRadios) bleiben ohne MLO (TODO 48)
 CHW020	L	wifi.rsc: ppsk nennt unbekannte SSID {k}
 CHW021	L	wifi.rsc: PPSK auf SSID {k} braucht sec=wpa2-psk (Multi-Passphrase gibt es nicht mit WPA3)
 CHW022	L	wifi.rsc: PPSK {k}.{e}: VLAN {vv} fehlt in vlans.rsc

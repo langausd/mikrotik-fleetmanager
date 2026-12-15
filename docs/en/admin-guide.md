@@ -392,7 +392,7 @@ reports an error that refers to this section.
   MLO. With an entry, the AP gets a channel object of its own on these bands (`cfm-<band>g-<AP>`,
   `band=<band>ghz-be`) and a rule of its own with `supported-bands=<band>ghz-be`; be is backward compatible
   (a/n/ac/ax). An AP without a be radio does not match this rule and gets the normal one (ax). Afterwards reprovision
-  existing CAP radios with `cfm-reprov-alle` (6.8). Better keep 2.4 GHz with WPA2 SSIDs (IoT, PPSK) on ax until this
+  existing CAP radios with `cfm-reprov-all` (6.8). Better keep 2.4 GHz with WPA2 SSIDs (IoT, PPSK) on ax until this
   has been tested. `$cfmCheck`: error if the band is not in `channels` or the value is not text, warning for a band
   that is `off` or an AP without a role.
 * `mlo`: Wi-Fi 7 multi-link, default `"disabled"` (DW2.3). Up to RouterOS 7.24 an MLD did not offer FT, so clients
@@ -403,7 +403,7 @@ reports an error that refers to this section.
   the global `mlo` applies (`master` = only the master SSID, `all`/`auto` = all). Per provisioning rule, RouterOS
   can put either only the master SSID (`multi-link-mode=master`) or all SSIDs of the rule (`all`) into the MLD;
   `$cfmCheck` reports an error if another SSID has MLO without the master SSID, is in a different VLAN, or if only
-  some SSIDs on a band have MLO, and a hint as soon as MLO is on. After switching, run `cfm-reprov-alle` on the
+  some SSIDs on a band have MLO, and a hint as soon as MLO is on. After switching, run `cfm-reprov-all` on the
   CAPsMAN (reprovision all radios, 6.8; `cfm-reprov` does not see `multi-link-mode`). For a test: start with only
   the master SSID. Real MLO needs `be` on the Wi-Fi 7 APs.
   The CAPsMAN's own radios (`capsmanRadios`) stay without MLO for now (DW2.3.2): with MLO they were attached to the
@@ -745,7 +745,7 @@ In the hostfile you may also override central data selectively, e.g.
 | `base` (always) | identity; bridge with VLAN filtering; ports by profile; bridge VLAN table; MGMT VLAN, IP, route, DNS, NTP; IP services only from MGMT, `mgmtExtra` and the WireGuard subnet; SSH hardening; time zone, syslog (`syslogFormat`), read-only SNMPv3 for LibreNMS (`snmp`, DU4.3), RAM log without `system,info` (`logMemory`, DU3.2); admin users (disabled until the secret push); disabling the factory user `admin`; minimal firewall (non-routers) and IPv6 input firewall (all devices); neighbor discovery (LLDP) on all bridge ports; firmware auto-upgrade (if the RouterBOARD firmware does not match the RouterOS version, the agent flashes it and reboots once); personal admin SSH keys from `authorized_keys.<user>` (optional); bonds from the hostfile (DP2.1), MLAG from `mlag.rsc` (DP2.2); filters of isolated VLANs on the client ports (DP3.1); switchable ports (`portSwitch`, scripts `cfm-port-<name>-…`, DP1.4); certificate for `www-ssl`/`api-ssl` (`tls`, DS3.6, 8.20); read-only user for the API (`capsmanApi`, group `cfm-api`) on CAPsMAN, managers and devices with `portSwitch` (6.7, 6.10); agent |
 | `switch` | IGMP snooping, DHCP snooping (trunks, bonds and MLAG peer = trusted; deliberately lean, `base` takes care of the ports) |
 | `ap` | CAP of the CAPsMAN (address and name from the manifest, DW1.5); renews the CAPsMAN certificates after a move or with a foreign CAPsMAN; local fallback: every radio carries a copy of the `master` SSID (`capsman-or-local`, PSK via secret push, DW1.6); local datapaths `cfm-cap` (virtual APs), `cfm-<master>` (radios) and `cfm-mld` (MLO with Wi-Fi 7); wireless interfaces of isolated VLANs in the list `cfm-iso` (DP3.1); other SSIDs with `fallback="yes"` also in fallback (local virtual APs of their own, `fb-<key>-<radio>`, switched by the script `cfm-fallback` every 10 s, which also reconciles `cfm-iso` on every cycle, DW1.12/DW1.12.2); disables `slaves-static` and cleans up its leftovers (TODO 85); band off per AP (`radios` `"off"`, DW3.7); warning for `wifi-qcom-ac` |
-| `capsman` | complete CAPsMAN configuration from `wifi.rsc` including PPSK, channel pools, pinning and channel reselection; service in the MGMT VLAN – enabled only once the PSK of the `master` SSID is set (DW1.5). Exactly one device; without one, the primary manager takes over; with hostfile `capsmanRadios="yes"` also its own radios (DW1.7); provisioning with fixed interfaces (DW4.2); switching scripts for SSIDs with `switch` (DW4.1, 6.8); scripts `cfm-reprov` (outdated CAPs) and `cfm-reprov-alle` (all radios) for reprovisioning (DW4.3, DW4.3.1); Wi-Fi 7 per AP and band (`be`, DW3.11) and MLO per SSID (DW2.3.1; the CAPsMAN's own radios without it for now, DW2.3.2); wireless debug log (`wifiDebug`, DU3.5) |
+| `capsman` | complete CAPsMAN configuration from `wifi.rsc` including PPSK, channel pools, pinning and channel reselection; service in the MGMT VLAN – enabled only once the PSK of the `master` SSID is set (DW1.5). Exactly one device; without one, the primary manager takes over; with hostfile `capsmanRadios="yes"` also its own radios (DW1.7); provisioning with fixed interfaces (DW4.2); switching scripts for SSIDs with `switch` (DW4.1, 6.8); scripts `cfm-reprov` (outdated CAPs) and `cfm-reprov-all` (all radios) for reprovisioning (DW4.3, DW4.3.1); Wi-Fi 7 per AP and band (`be`, DW3.11) and MLO per SSID (DW2.3.1; the CAPsMAN's own radios without it for now, DW2.3.2); wireless debug log (`wifiDebug`, DU3.5) |
 | `router` | VLAN interfaces and addresses; VRRP (optional) with DHCP only on the master, the VRRP interfaces in the zone lists; zone lists; firewall as an ordered block with the chains `local-input`/`local-forward` for rules of your own (DNS, DHCP and NTP of the routers from all zones, with a WAN in a cfm VLAN also from its network, DR3.1); DNS (upstream, ad lists, exceptions, forwarding and query log from `dns.rsc`, DN3.1; self-service with user, script `cfm-dnsreq` and WebFig access from `self.zones`, DN3.2); NTP server for all zones (its own time from `wan`: `ntp`, otherwise `dns`, otherwise pool.ntp.org, DN2.1); NAT only for marked policy targets; `notrack` for traffic to the internet with `asymRouting` (DR3.2); allow lists (`allow`); static DHCP leases from `leases.rsc` and DNS names `<name>.<domain>` for leases and adopted devices (DN1.1); DNS redirection for zones without internet; address list of the update servers; on switches with L3 hardware offloading (CRS3xx/5xx) it disables routing in the switch chip (otherwise that would bypass the firewall, and VRRP would not work); WireGuard remote access for admins from `wireguard.rsc` (optional, 8.8) |
 | `manager` | manager functions (scripts `cfm-mgr` and `cfm-mgr-<module>`, loaded after startup by `cfm-mgr-boot`, DM2.1.1); SFTP group of the devices; address and DHCP in the onboarding VLAN; CAPsMAN only as long as no device has the role `capsman`; schedulers `cfm-mgr-tick` (every `mgrTick`) and `cfm-mgr-onb-tick` (onboarding, every minute), which never work at the same time (DM2.2); on the primary, depending on `global.rsc`, the users `cfm-cert` (`tls`, script `cfm-cert-pull`, 8.20), `cfm-netbox` (`netbox`, script `cfm-netbox-run`, 8.21) and `cfm-lease` (`lease`, script `cfm-lease`, 8.22), and on the primary the fleet state in the script `cfm-fleet` (DU4.5, 6.10) |
 | `manager-backup` | like `manager`, but without CAPsMAN; mirrors the primary, releases locked; the devices' SFTP users are prepared but locked (devices only pull from here after `$cfmPromoteManager`, DS2.5); until then it rejects SSH from device addresses with a TCP reset, so that a failure of the primary does not cause a `login failure` per agent run (list `cfm-bkssh`, DS2.5.1) |
@@ -966,9 +966,9 @@ switching state right away: newly provisioned fixed interfaces are created switc
 switched-off SSID.
 
 **Reprovision all (DW4.3.1):** some things the check does not see, above all switching MLO (`multi-link-mode` of the
-rules; `cfm-reprov` then reports "no outdated CAPs"). For this use `/system/script/run cfm-reprov-alle`: all
+rules; `cfm-reprov` then reports "no outdated CAPs"). For this use `/system/script/run cfm-reprov-all`: all
 CAPs currently connected to the CAPsMAN, one after another as above, with `capsmanRadios` finally also its own
-radios. In the log: `cfm-XRP005:<n> reprov-alle: … CAPs … reprovisioned`.
+radios. In the log: `cfm-XRP005:<n> reprov-all: … CAPs … reprovisioned`.
 
 In HA: **instructions in [home-assistant.md](home-assistant.md)**, a `command_line`
 switch with the helper script `tools/home-assistant/cfm_ssid.py` (Python standard library only). It starts the
@@ -3043,7 +3043,7 @@ with its scheduler, with fallback SSIDs the local virtual APs `fb-<key>-<radio>`
 On the CAPsMAN fixed wireless interfaces per radio of the APs (`<identity>-<band>g` including virtual APs, provisioning
 `create-enabled`, DW4.2; they remain after an AP is removed), with switchable SSIDs (DW4.1) scripts
 `cfm-ssid-<key>-on/-off` and `cfm-ssid-check` with scheduler, state in `cfm/ssid-<key>.txt`; with its own radios
-(`capsmanRadios`, DW1.7) the marker `cfm/wifi-local.txt`; always the scripts `cfm-reprov` and `cfm-reprov-alle` (DW4.3,
+(`capsmanRadios`, DW1.7) the marker `cfm/wifi-local.txt`; always the scripts `cfm-reprov` and `cfm-reprov-all` (DW4.3,
 DW4.3.1). With `snmp` (TODO 54) the community `cfm:snmp:<user>`. On routers with `dns.rsc` (DN3.1) the ad lists, the
 forwarder `cfm-upstream`, `FWD` entries `cfm:dnsallow:`/`cfm:dnsfwd:`, the log action `cfmdns` with its rules; with
 `self` (DN3.2) group `cfm-dns`, user `dns`, script and scheduler `cfm-dnsreq` as well as the unblocks

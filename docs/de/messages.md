@@ -359,7 +359,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHW016` | `wifi.rsc: SSID {k}: MLO nur zusammen mit der Master-SSID {mmk} (RouterOS: multi-link-mode master oder all)` |
 | `cfm-CHW017` | `wifi.rsc: SSID {k}: MLO nur im VLAN der Master-SSID ({mlv}) - es gibt ein mld-datapath je CAP, der Verkehr landete dort` |
 | `cfm-CHW018` | `wifi.rsc: MLO auf Band {b} nur an{on}, nicht an{off} - RouterOS nimmt je Regel nur die Master-SSID oder alle (DW2.3.1)` |
-| `cfm-CHW019` | `wifi.rsc: MLO an der Master-SSID {mmk} - FT am MLD erst ab RouterOS 7.25 (vorher mieden FT-Clients die Wi-Fi-7-APs); nach dem Umschalten am CAPsMAN cfm-reprov-alle (cfm-reprov sieht multi-link-mode nicht); die eigenen Radios des CAPsMAN (capsmanRadios) bleiben ohne MLO (TODO 48)` |
+| `cfm-CHW019` | `wifi.rsc: MLO an der Master-SSID {mmk} - FT am MLD erst ab RouterOS 7.25 (vorher mieden FT-Clients die Wi-Fi-7-APs); nach dem Umschalten am CAPsMAN cfm-reprov-all (cfm-reprov sieht multi-link-mode nicht); die eigenen Radios des CAPsMAN (capsmanRadios) bleiben ohne MLO (TODO 48)` |
 | `cfm-CHW020` | `wifi.rsc: ppsk nennt unbekannte SSID {k}` |
 | `cfm-CHW021` | `wifi.rsc: PPSK auf SSID {k} braucht sec=wpa2-psk (Multi-Passphrase gibt es nicht mit WPA3)` |
 | `cfm-CHW022` | `wifi.rsc: PPSK {k}.{e}: VLAN {vv} fehlt in vlans.rsc` |
@@ -810,7 +810,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-XRP001` | `reprov: keine veralteten CAPs` |
 | `cfm-XRP002` | `reprov: {a} neu provisioniert` |
 | `cfm-XRP003` | `reprov: eigene Radios neu provisioniert` |
-| `cfm-XRP005` | `:{n} reprov-alle: {l} CAPs{t} neu provisioniert` |
+| `cfm-XRP005` | `:{n} reprov-all: {l} CAPs{t} neu provisioniert` |
 
 <a id="xss"></a>
 ## XSS – Feature-Modul `lib/capsman.ssid.rsc`

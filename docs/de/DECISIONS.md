@@ -4131,3 +4131,10 @@ router im VLAN schon eine hat (Gateway .250 bzw. .250+routerId), sonst .249. Die
 Entscheidung: DW3.9.4 (Radio an der SRD-Grenze zählt bis 23 dBm wie gemessen). Anlass: Am ersten Standort sah ein
 Client den cAP auf 5745 nicht, der Scan hielt den Kanal trotzdem (TODO 124). Dazu TODO 120: `$cfmWifiScan` ohne
 `band=` nennt den Standard 2,4 GHz. Der Nutzer wählte die Punkte, Umsetzung und Labor in der Nacht unbeaufsichtigt.
+
+### Release-Branch für 0.9.1, `main` auf 1.0 (2026-12-15)
+
+Nutzer: Der Kandidat für 0.9.1 (`a0f4f4f`, Labor 14./15.12. grün) geht auf den Branch `v0.9.1-dev`; dort nur noch die
+Hardware-Prüfung, Fixes für Befunde und Doku, Tag und GitHub-Release auf diesem Branch. `main` entwickelt sofort an
+1.0 weiter (`1.0.0-dev`). Ablauf künftiger Releases entsprechend: [RELEASE.md](RELEASE.md) (Release-Branch statt
+`dev-<nächste>`).

@@ -18,9 +18,12 @@ den Vorschlag in der alten Fassung zeigt `git show v0.9.0:docs/de/RELEASE.md`.
   `upload-seed.sh` hängt den Git-Stand an, `$cfmStatus` zeigt ihn.
 * **Breaking Changes** auch in `0.x` nur, wenn unvermeidbar, sonst Übergang mit Warnung; immer mit Hinweis unter
   „Umstellung nötig“ in den Notes (DG1.8).
-* **Während der Hardware-Prüfung** bleibt `main` auf dem Kandidaten. Neues kommt auf einen Branch `dev-<nächste>`.
-  Befunde der Prüfung: Ein blockierender Befund wird auf `main` behoben, danach beginnt die Prüfung dafür neu
-  (DT1.3). Alle anderen Befunde gehen in die nächste Version, mit TODO-Nummer und als „Bekannte Fehler“ in die Notes.
+* **Release-Branch** (seit 0.9.1, Nutzer 2026-12-15): Steht der Kandidat (Labor grün), zweigt von ihm der Branch
+  `vX.Y.Z-dev` ab, z.B. `v0.9.1-dev`. Dort kommen nur noch Fixes für Befunde der Hardware-Prüfung und Doku hin;
+  getaggt wird auf diesem Branch. `main` geht sofort mit der nächsten Version weiter (`-dev` in `mgr-version.rsc`).
+  Ein blockierender Befund wird auf dem Release-Branch behoben, danach beginnt die Prüfung dafür neu (DT1.3); der Fix
+  geht per Merge nach `main`. Alle anderen Befunde gehen in die nächste Version, mit TODO-Nummer und als „Bekannte
+  Fehler“ in die Notes. *Bis 0.9.0 blieb `main` auf dem Kandidaten, Neues kam auf einen Branch `dev-<nächste>`.*
 * **Push** nur nach der Standortdaten-Prüfung (unten), das Repo ist öffentlich.
 
 ## 1. Während der Entwicklung
@@ -59,6 +62,8 @@ den Vorschlag in der alten Fassung zeigt `git show v0.9.0:docs/de/RELEASE.md`.
 
 ## 3. Am Release-Tag
 
+Schritte 1–7 auf dem Release-Branch `vX.Y.Z-dev`.
+
 1. `-dev` in `cfm/work/lib/mgr-version.rsc` entfernen.
 2. Notes fertig: die Zeile „Entwurf …“ löschen, „Getestet“ mit den letzten Zahlen.
 3. `tools/release-check.py --release` und die Tool-Tests noch einmal.
@@ -66,7 +71,7 @@ den Vorschlag in der alten Fassung zeigt `git show v0.9.0:docs/de/RELEASE.md`.
 5. Annotierter Tag: `git tag -a vX.Y.Z -m "cfm X.Y.Z (Pre-Release) – <Satz>, Release-Notes: docs/release-notes/X.Y.Z.md"`.
 6. Archive bauen: `tools/release-build.py --ref vX.Y.Z` → `dist/cfm-X.Y.Z-de.tar.gz`, `dist/cfm-X.Y.Z-en.tar.gz`,
    `dist/SHA256SUMS` (`dist/` ist nicht getrackt).
-7. Standortdaten-Prüfung der Historie, dann pushen: `git push origin main vX.Y.Z`.
+7. Standortdaten-Prüfung der Historie, dann pushen: `git push origin main vX.Y.Z-dev vX.Y.Z`.
 8. Text für GitHub aus `docs/release-notes/X.Y.Z.md`: die Titelzeile weglassen. Relative Links werden absolut auf
    den Tag (`<URL aus gh repo view>/blob/vX.Y.Z/…`). Ganz oben steht der Link zur deutschen Fassung, ebenfalls absolut.
 9. Release anlegen und prüfen:
@@ -76,11 +81,13 @@ den Vorschlag in der alten Fassung zeigt `git show v0.9.0:docs/de/RELEASE.md`.
    gh release view vX.Y.Z --json isPrerelease,assets,url
    ```
    Ab `1.0.0` ohne `--prerelease`.
-10. Nächste Version mit `-dev` in `mgr-version.rsc` und dazu den Entwurf der nächsten Notes anlegen, committen.
+10. `main` trägt die nächste Version mit `-dev` schon seit dem Abzweig; dort den Entwurf der nächsten Notes anlegen,
+    falls er fehlt, committen.
 
 ## 4. Danach
 
-* [ ] Branch `dev-<nächste>` in `main` zurückführen, alte Worktrees und Branches entfernen.
+* [ ] Release-Branch `vX.Y.Z-dev` in `main` mergen; in `mgr-version.rsc` bleibt die Version von `main`. Danach den
+  Branch löschen (der Tag bleibt), alte Worktrees und Branches entfernen.
 * [ ] DECISIONS: Eintrag „Release X.Y.Z“ in der Chronik. DONE: Verlauf. TODO: Punkt bzw. Übersicht zum Release
   schließen.
 * [ ] Standorte aus dem Archiv aktualisieren: `upload-seed.sh` aus dem entpackten Archiv nimmt dessen Sprache und

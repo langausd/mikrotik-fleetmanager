@@ -54,13 +54,9 @@
 # SFTP zum Manager (Key-Login als cfmd-<name>). r=Pfad auf dem Manager (relativ zu cfm/, mit
 # abs="yes" relativ zur Wurzel), l=lokale Datei, up="yes" = Upload, prefer=zuerst zu
 # probierender Manager. Rückgabe: benutzter Manager
-# Eigene Adressen überspringen, wenn es den Geräte-User hier nicht gibt: Der Agent eines Backup-Managers
-# stünde sonst selbst in der Liste und scheiterte an der Anmeldung (TODO 44). Der Primary hat den User
-# und holt seine Dateien weiter per SFTP bei sich selbst.
-# Backup-Manager: Zieht er gerade seinen Spiegel (Sperre cfmMirBusy, mgr-auto), erst warten (bis 5 min). Der
-# SFTP-Server des Primary beantwortet solange keine weiteren Downloads; dauerte der Spiegel länger als die
-# Wiederholungen (2 min, z.B. während einer Release auf dem Primary), meldete der Agent "kein Manager
-# erreichbar" (Labor-Wackler 14b/14c, 2026-12-03).
+# Eigene Adressen ohne Geräte-User überspringen (Backup-Manager, TODO 44); der Primary holt bei sich selbst.
+# Zieht ein Backup-Manager gerade seinen Spiegel (cfmMirBusy, mgr-auto), erst warten (bis 5 min): Solange
+# beantwortet der SFTP-Server des Primary keine weiteren Downloads (sonst "kein Manager erreichbar").
 :global cfmFetch do={
   :global cfmConf; :global cfmMirBusy
   :local mw 0
@@ -75,9 +71,8 @@
   :local order ({})
   :if ([:len $prefer] > 0 and [:typeof ($own->$prefer)] = "nothing") do={ :set ($order->0) $prefer }
   :foreach m in=($cfmConf->"mgrs") do={ :if ($m != $prefer and [:typeof ($own->$m)] = "nothing") do={ :set ($order->[:len $order]) $m } }
-  # Zweiter Durchgang nur nach einem Timeout: SFTP zur eigenen Adresse (Agent auf dem Manager) bricht vereinzelt mit
-  # "connection timeout" ab (CHR 7.25.2, ~2 %, unter Last öfter) - der Probelauf scheiterte daran mit APL015. Fehlende
-  # Dateien ("no such file", optionale Dateien) holt er nicht noch einmal.
+  # Zweiter Durchgang nur nach einem Timeout (SFTP zur eigenen Adresse bricht vereinzelt so ab, CHR 7.25.2);
+  # fehlende Dateien ("no such file", optionale) nicht noch einmal
   :local pass 0
   :local tmo true
   :while ($tmo and $pass < 2) do={
@@ -238,13 +233,10 @@
   :return [:deserialize from=json $body]
 }
 
-# Dateien eines Manifests (mf=) nach d= laden und per SHA-512 prüfen (mgr= bevorzugt). Was dort vom
-# letzten Lauf schon mit dem richtigen Hash liegt, bleibt (DG4.4): Jeder SFTP-Abruf dauert mindestens
-# 1 s, auch für kleine Dateien - ein Apply lud sonst jedes Mal alle Dateien neu. Dateien, die das
-# Manifest nicht nennt, kommen weg (base prüft z.B. nur, ob authorized_keys.<user> da ist).
-# Geänderte Dateien überschreibt /tool/fetch an Ort und Stelle: Gelöscht und gleich unter demselben
-# Namen neu geladen, fand /file/get sie später im Apply nicht mehr ("no such item" in roles/manager.rsc,
-# Hardware 7.25, 2026-10-28; nach dem Neustart des Rollbacks war die Datei wieder lesbar).
+# Dateien eines Manifests (mf=) nach d= laden und per SHA-512 prüfen (mgr= bevorzugt). Was schon mit dem
+# richtigen Hash liegt, bleibt (DG4.4, jeder SFTP-Abruf dauert >= 1 s); was das Manifest nicht nennt, kommt weg.
+# Geänderte Dateien überschreibt /tool/fetch an Ort und Stelle: gelöscht und gleich neu geladen, fand /file/get
+# sie im Apply nicht mehr (Hardware 7.25, ROUTEROS-QUIRKS).
 :global cfmGetFiles do={
   :global cfmFetch
   :local need ({})
@@ -262,9 +254,7 @@
   :foreach fe in=($mf->"files") do={
     :local lp ($d . "/" . ($fe->0))
     :if ([:typeof ($need->$lp)] != "nothing") do={
-      # bis zu fünf Versuche: ein Download kann unvollständig gelesen werden; nach einem Fehlschlag
-      # exponentiell warten (8/16/32/64 s, zusammen 2 min) - solange ein Backup-Manager seinen Spiegel
-      # zieht (~1 min), beantwortet der SFTP-Server des Primary keine weiteren Downloads (TODO 44)
+      # bis zu fünf Versuche, dazwischen 8/16/32/64 s (Download unvollständig, Spiegel des Backups, TODO 44)
       :local ok false
       :local info ""
       :local w 8s
@@ -289,12 +279,9 @@
 # Die cfm-Objekte, die eine *.post.rsc anlegt, merkt sich der echte Lauf in <cfm>/post.json.
 # Der Probelauf behält genau diese, statt sie als verwaist zu melden (DG3.4).
 # Rückgabe: "" oder "<datei>: <fehler>"
-# cfmApplyBusy: Auf dem Manager teilen sich Apply und Manager-Funktionen die globalen Variablen
-# (cfmG, Bibliothek); $cfmLoadData wartet, solange sie gesetzt ist (Labor 2026-10-11: ein Import
-# von global.rsc mitten im Apply nahm cm1 die Werte seines Hostfiles, base sperrte admin)
-# cfmMgrData: Gegenrichtung. Ein Manager-Befehl, der gerade Daten oder Hostfiles importiert ($cfmCheck,
-# $cfmShow, $cfmLoadData), setzt einen Zeitstempel; der Apply wartet, solange er jünger als 30 s ist
-# (höchstens 120 s). Sonst bekäme der Apply z.B. das Hostfile eines anderen Geräts in cfmHost.
+# Auf dem Manager teilen sich Apply und Manager-Befehle die Globals (cfmG, cfmHost, Bibliothek): cfmApplyBusy
+# hält $cfmLoadData an, cfmMgrData (Zeitstempel eines Manager-Befehls, jünger als 30 s) den Apply, höchstens
+# 120 s. Beide setzen erst ihren Merker, dann prüfen sie den anderen.
 :global cfmImportAll do={
   # erst den eigenen Merker setzen, dann auf einen laufenden Manager-Befehl warten ($cfmLoadData weicht dann aus)
   :global cfmMgrData
@@ -362,10 +349,8 @@
 
 /system/script/run cfm-conf
 :local dir "cfm"
-# per Name statt /file/find: die Suche prüft jede Datei (auf dem Manager Hunderte, DG4.1). Geräte mit wenig Flash
-# (hEX, hAP ac lite …) halten die Wurzel im RAM, nur flash/ bleibt über einen Neustart. RouterOS meldet flash/ je
-# nach Version als "directory" oder "disk" (Hardware 2026-12-07: hEX S 7.23.1 und hEX 7.25.2 "disk") - nur
-# "directory" zu prüfen legte die Ablage in den RAM: Nach einem Neustart fehlten state.json und pre.backup.
+# Geräte mit wenig Flash (hEX, hAP ac lite …) halten die Wurzel im RAM, nur flash/ bleibt über einen Neustart.
+# RouterOS meldet flash/ als "directory" oder "disk" (hEX 7.25.2); per Name statt /file/find (DG4.1)
 :onerror e in={ :if ([/file/get flash type] ~ "^(directory|disk)\$") do={ :set dir "flash/cfm" } } do={}
 :set cfmDir $dir
 :set cfmDl ($dir . "/dl")
@@ -374,9 +359,8 @@
 # Nur ein Lauf gleichzeitig, geprüft über die Job-Liste: gilt unabhängig davon, aus welcher
 # Sitzung (Scheduler, Push per SSH) der Lauf kam. Ein übersprungener Lauf, z.B. ein Push
 # während eines Applys, wird nach 30 s nachgeholt; ein erzwungener bleibt dabei erzwungen.
-# Der Watchdog läuft auch neben einem Apply. Dauert der Apply länger als das Intervall, setzt der Watchdog
-# einmal aus (cfmWdSkip); der Scheduler feuert nach einem weiteren Intervall wieder, dann handelt er in jedem
-# Fall. Ein hängender Apply wird so nach höchstens dem doppelten Intervall zurückgerollt.
+# Der Watchdog läuft auch neben einem Apply, setzt dann aber einmal aus (cfmWdSkip, DG2.3.1): Ein hängender
+# Apply wird nach höchstens dem doppelten Intervall zurückgerollt.
 :global cfmWdSkip
 :local wdWait false
 :if ($arg = "wd") do={
@@ -512,9 +496,7 @@
     :set mgr [$cfmFetch r=$mfr l=$mfl prefer=($st->"mgr")]
     :if ($mgr != "") do={ :log warning {%APL022%} }
   }
-  # Wiederholungen mit exponentieller Pause (8/16/32/64 s, zusammen 2 min, TODO 44): Solange ein
-  # Backup-Manager seinen Spiegel zieht (~1 min), beantwortet der SFTP-Server des Primary keine
-  # weiteren Downloads. Gilt auch für den Watchdog-Lauf - er rollte sonst fälschlich zurück.
+  # Wiederholungen mit 8/16/32/64 s Pause (TODO 44, Spiegel des Backups), auch für den Watchdog-Lauf
   :local w 8s
   :while ($mgr = "" and $w <= 64s) do={
     :log info ({%APL023 w=[:tostr $w]%})
@@ -777,11 +759,9 @@
       :local fu [:parse ":return [/system/routerboard/get upgrade-firmware]"]
       :set rbUpg [$fu]
     } do={}
-    # auto-upgrade flasht nur beim Neustart direkt nach einem RouterOS-Update. Lief das Update vor
-    # dem ersten Apply (Onboarding), flasht nie etwas, und ein bloßer Neustart dreht sich im Kreis
-    # (hAP ax², 2026-09-23: Neustart alle 1-2 min). Deshalb selbst flashen und je Firmware-Version
-    # höchstens einmal neu starten; "fw" merkt sich die Version über den Neustart hinweg - mit Präfix
-    # "v": :deserialize machte aus "7.24.5" die IP-Adresse 7.24.0.5, der Vergleich schlug dann immer fehl
+    # auto-upgrade flasht nur beim Neustart direkt nach einem RouterOS-Update (lief es vor dem ersten Apply,
+    # drehte sich ein bloßer Neustart im Kreis). Deshalb selbst flashen, je Firmware höchstens ein Neustart;
+    # "fw" mit Präfix "v" (:deserialize machte aus "7.24.5" eine IP)
     :local fwv ("v" . $rbUpg)
     :if ([:len $rbUpg] > 0 and $rbUpg != $rbCur) do={
       :if ([:tostr ($st->"fw")] = $fwv) do={
@@ -802,11 +782,9 @@
     } else={ :set ($st->"fw"); :set ($st->"fwe") }
   }
 
-  # --- Isolierte VLANs (DP3.1) an einem AP: Der CAP legt seine WLAN-Interfaces bei jedem Neuverbinden bzw.
-  #     Neuprovisionieren neu an; der CAPsMAN gibt interface-list nicht weiter (Hardware 2026-11-04).
-  #     Deshalb hier bei jedem Lauf: Interfaces der isolierten VLANs in cfm-iso nachtragen, Verweise auf
-  #     verschwundene Interfaces entfernen. Gleiche Schlüssel wie die Rolle ap (ilm:ISO:<Interface>). Gleich nach dem
-  #     Wiederverbinden tut das schon das Skript cfm-fallback (DW1.12, lib/ap.fbwatch.rsc).
+  # --- Isolierte VLANs (DP3.1) an einem AP: Der CAP legt seine WLAN-Interfaces bei jedem Verbinden neu an, der
+  #     CAPsMAN gibt interface-list nicht weiter. Daher je Lauf in cfm-iso nachtragen bzw. aufräumen (Schlüssel wie
+  #     die Rolle ap, ilm:ISO:<Interface>); gleich nach dem Verbinden tut das cfm-fallback (DW1.12)
   :if (("," . [:tostr ($mf->"role")] . ",") ~ ",ap," and [:typeof ($st->"iso")] = "array" and [:len [/interface/list/find where name="cfm-iso"]] > 0) do={
     :onerror e in={
       :foreach bp in=[/interface/bridge/port/find where dynamic] do={

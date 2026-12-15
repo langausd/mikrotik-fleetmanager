@@ -22,59 +22,10 @@
 #   mgr-version  Version des Frameworks ($cfmVersion, von tools/upload-seed.sh ergänzt)
 #   mgr-mf       Manifest-Regeln (welche Dateien ein Gerät bekommt); lädt $cfmManifests aus der
 #                jeweiligen Version (DG2.5)
-# Die Module hängen nur beim Aufruf voneinander ab (:global in den Funktionen), die
-# Ladereihenfolge ist daher egal.
-#
-# Laden im Terminal des Managers:  /system script run cfm-mgr
-#
-#   $cfmRelease [msg="..."] [force=yes]  work/ prüfen -> archive/v<N> -> Ring 0 -> Push
-#                                      (force=yes: trotz Fehlern der inhaltlichen Prüfung)
-#   $cfmCheck [quiet=yes]              inhaltliche Prüfung von work/ (läuft auch beim Release), gibt
-#                                      Warnungen, Fehler und "N Fehler, M Warnungen" aus
-#   $cfmPlan host=<n>                  Probelauf: was würde ein Release von work/ ändern?
-#   $cfmPlan host=<n> from=<verz> role=<rollen>   dasselbe für einen anderen Stand (<mgrPath>/<verz>/)
-#                                      und/oder andere Rollen, z.B. das Zielbild eines Umbaus
-#   $cfmPromote [ring=1|2]             Version des vorigen Rings freigeben
-#   $cfmRollback ver=<N> [all=yes]     alten Stand als neue Version freigeben
-#   $cfmStatus [color=no]              Flottenübersicht (Kopfzeile fett; color=no ohne ANSI-Escapes, DU1.6)
-#                                      erste Zeile: Version des Frameworks ($cfmVersion), Releases, Vault
-#   $cfmEnroll name=<n> ip=<ip> [role=<r>] [ring=<0-2>] [rekey=yes]
-#                                      Gerät aufnehmen / Ersatzgerät übernehmen
-#   $cfmPush [host=<n>|ring=<r>] [force=yes]   sofortigen Pull auslösen (nur aufgenommene Geräte)
-#   $cfmAudit host=<n> [op=report|mark|purge] [sel=all|A1,A3]
-#   $cfmSecret key=<k> value=<v>       Vault: user.<name>, psk.<ssid-key>, ppsk.<ssid-key>.<name>,
-#                                      vaultpw, wg.admin (DR4.2), wg.site (DR4.3), ddns.auth (DR4.4)
-#   $cfmSecretPush [host=<n>]          Secrets per SSH direkt in die Geräte schreiben
-#   $cfmVaultBackup                    verschlüsseltes Backup (inkl. Vault) nach vault/
-#   $cfmRekey host=<n>|all=yes         Geräteschlüssel (Manifest-Signatur) erneuern
-#   $cfmRekey host=<n>|all=yes sftp=yes  SFTP-/Host-Schlüssel erneuern (Manager: zweiphasig, DS2.5)
-#   $cfmNotify test=yes                Probemeldung an global.rsc notify (DU4.1)
-#   $cfmArchivePrune [keep=<n>]        alte Versionen löschen (läuft nach jedem Release)
-#   $cfmUpgrade ver=<x.y.z> host=<n>|ring=<r>|all=yes [at="YYYY-MM-DD HH:MM"]
-#                                      RouterOS-Update/-Downgrade, Pakete kommen vom Manager
-#   $cfmUpgrade ver=<x.y.z> host=..|ring=..|all=yes check=yes   Probe: Pakete, fehlende Dateien, Platz
-#   $cfmUpgrade cancel=yes host=..|ring=..|all=yes   Auftrag zurückziehen; ohne ver: Übersicht
-#   $cfmLinks [accept=yes] [export=yes]   Verkabelung (LLDP) prüfen, Netzplan state/topology.md
-#   $cfmChannels                       Kanäle und Sendeleistung (EIRP) der APs, Warnung bei gleichem Kanal an einem Switch
-#   $cfmFind [text] [host=<n>] [port=<p>] [ap=<ap>] [ssid=<s>] [vlan=<vid>] [signal=<dBm>]
-#                                      Gerät suchen (MAC, IP, Name, Port, AP/SSID/Signal), live
-#   $cfmWifiScan [host=<ap>] [band=2|5|6] [duration=10s] [data=yes] [all=yes]
-#                                      Kanal-Scan aller APs nacheinander, Pin-Vorschlag für 2,4 GHz
-#   $cfmSniff host=<router> mac=<MAC,..>|lease=<Name,..> [duration=2h] [max=20] [iface=..] [mirror=<Port>]
-#                                      Mitschnitt nur dieser Geräte, der Tick holt ihn nach sniff/ (DU2.3)
-#   $cfmSniff host=<n> stop=yes | $cfmSniff   vorzeitig beenden | Übersicht
-#   $cfmBootstrap                      bootstrap.rsc für neue Geräte erzeugen
-#   $cfmPromoteManager                 (auf dem Backup) zum Primary befördern
-#   Onboarding (Push in die Werks-Config):
-#   $cfmRegister name=<n> serial=<s> ip=<ip> [role=..] [ring=..] [pw=<Aufkleber-Passwort>]
-#   $cfmOnboard sw=<switch> port=<port> [name=<n>]   Port temporär ins Onboarding-VLAN
-#   $cfmOnboard manual=yes [name=<n>] [sw=.. port=..]  Switch nicht verwaltet: Port schaltet der Admin
-#   $cfmOnboardStatus | $cfmOnboardAbort | $cfmPending | $cfmApprove serial=.. name=.. ip=..
-#   $cfmOnboardQueue [add name=<n> sw=.. port=.. | add file=<csv> | start | stop | skip | clear]   mehrere Geräte nacheinander
-# Automatisch: $cfmTick (Scheduler cfm-mgr-tick, Intervall global.rsc "mgrTick", Default 10m),
-# $cfmOnbTickRun (Scheduler cfm-mgr-onb-tick, fest 1m, nur fürs Onboarding), $cfmFollow (Scheduler
-# cfm-mgr-follow, 30 s, nur nach einem Push an einen CAPsMAN, bis er gemeldet hat); der Tick holt beendete
-# Mitschnitte ab ($cfmSniffTick)
+# Die Module hängen nur beim Aufruf voneinander ab (:global in den Funktionen), die Ladereihenfolge ist egal.
+# Laden im Terminal des Managers: /system script run cfm-mgr. Befehle: Admin-Guide 13 (Befehlsreferenz).
+# Automatisch: $cfmTick (Scheduler cfm-mgr-tick, global.rsc mgrTick), $cfmOnbTickRun (cfm-mgr-onb-tick, fest 1m,
+# Onboarding), $cfmFollow (cfm-mgr-follow, 30 s, nach einem Push an einen CAPsMAN, bis er gemeldet hat)
 # ============================================================
 
 # Dateien über den Namen ansprechen statt per /file/find (TODO 21): find wertet jede Datei aus

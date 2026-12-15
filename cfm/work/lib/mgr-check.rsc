@@ -1,19 +1,12 @@
 # ============================================================
-# cfm lib/mgr-check.rsc – Manager-Funktionen: inhaltliche Prüfung
-#   $cfmCheck            prüft die Daten in work/ und gibt das Ergebnis aus (läuft auch bei jedem $cfmRelease, DG2.4)
-#   (Übersicht aller Befehle: lib/mgr-core.rsc)
+# cfm lib/mgr-check.rsc – Manager-Funktionen: inhaltliche Prüfung von work/ ($cfmCheck, auch bei $cfmRelease, DG2.4)
 # ============================================================
 
-# ---------- Inhaltliche Prüfung von work/ -> {"err"={..};"warn"={..}} ----------
-# Fehler: VLANs/Zonen, die Profile, WLAN, policy, mgmtAccess oder Hostfiles nennen, aber nicht
-# existieren; unbekannte Port-Profile; doppelte MGMT-IPs; Rollen ohne Datei; unbekannte IP-Dienste
-# oder doppelte Ports in services; Gerätenamen, die sich nur in der Schreibweise unterscheiden.
-# Warnungen: Inventar-Eintrag ohne Hostfile. Hinweise ("note", z.B. DFS-Kanäle im 5-GHz-Pool, TODO 87): gewollte
-# Einstellungen mit Nebenwirkung - ausgegeben, aber nicht gezählt, im Release nicht wiederholt.
-# $cfmCheck [dir=<verz>] [quiet=yes] gibt Warnungen, Fehler und die Zusammenfassung selbst aus (TODO 83: im
-# Terminal erschien sonst nichts, auch bei Fehlern) und liefert das Ergebnis zurück; quiet=yes nur zurückgeben
-# (interne Aufrufer mit eigener Ausgabe: $cfmRelease, $cfmPlan, Editor „Prüfen“). Die Prüfung selbst steckt in
-# $cfmCheckRun - so greift die Ausgabe auch beim vorzeitigen Ende (Daten nicht ladbar).
+# ---------- $cfmCheck [dir=<verz>] [quiet=yes] -> {"err"={..};"warn"={..}} ----------
+# Fehler: Verweise auf fehlende VLANs, Zonen, Profile oder Rollen; doppelte MGMT-IPs, Dienste, Ports, Namen.
+# Warnungen z.B. Inventar ohne Hostfile; Hinweise ("note"): gewollt, mit Nebenwirkung, nicht gezählt. Gibt alles
+# selbst aus (quiet=yes: nur zurückgeben, für $cfmRelease, $cfmPlan, Editor); die Prüfung steckt in $cfmCheckRun,
+# damit die Ausgabe auch beim vorzeitigen Ende greift.
 :global cfmCheck do={
   :global cfmCheckRun
   :local ck [$cfmCheckRun dir=$dir]
@@ -36,22 +29,18 @@
   :if ([:len [:tostr $dir]] > 0) do={ :set w ($b . "/" . $dir) }
   :local err ({}); :local warn ({}); :local note ({})
   :local le ""
-  # Datei vorhanden? Über den Namen statt /file/find (TODO 21). Lokal statt $cfmFileEx, weil
-  # $cfmRelease diesen Prüfer aus work/ lädt, während noch die alten Manager-Module laufen
+  # Datei vorhanden? Lokal statt $cfmFileEx: $cfmRelease lädt diesen Prüfer aus work/ neben älteren Modulen
   :local fex do={ :local r false; :onerror e in={ :if ([:len [/file/get $1 name]] > 0) do={ :set r true } } do={}; :return $r }
-  # hold=yes: Ein Apply auf diesem Gerät wartet, bis die Prüfung durch ist - sie importiert gleich alle
-  # Hostfiles in cfmHost, den der Apply liest (cfmMgrData, Gegenstück zu cfmApplyBusy)
+  # hold=yes: ein Apply hier wartet, bis die Prüfung durch ist - sie importiert alle Hostfiles in cfmHost (cfmMgrData)
   :onerror e in={ $cfmLoadData ver=0 dir=$dir hold="yes" } do={ :set le $e }
-  # Helfer aus lib/lib.rsc (lädt $cfmLoadData mit): fehlen sie, liefern Aufrufe stillschweigend
-  # nichts und die Prüfung liefe halb blind
+  # Helfer aus lib/lib.rsc (lädt $cfmLoadData mit) - ohne sie liefe die Prüfung halb blind
   :if ([:typeof $cfmNet] = "nothing" or [:typeof $cfmTarget] = "nothing") do={
     :set ($err->[:len $err]) {%CHK066%}
   }
   :if ([:len $le] > 0) do={ :set cfmMgrData 0; :set ($err->0) ({%CHK067 le=$le%}); :return ({"err"=$err;"warn"=$warn}) }
-  # mlag.rsc (DP2.2) selbst laden: $cfmLoadData des installierten Managers kennt sie vor DP2.2 nicht
+  # mlag.rsc und dns.rsc selbst laden: $cfmLoadData übergeht Fehler darin, hier werden sie gemeldet
   :set cfmMlag ({})
   :if ([$fex ($w . "/mlag.rsc")]) do={ :onerror e in={ [[:parse [/file/get ($w . "/mlag.rsc") contents]]] } do={ :set ($err->[:len $err]) ("mlag.rsc: " . $e) } }
-  # dns.rsc (DN3.1) ebenso
   :set cfmDns ({})
   :if ([$fex ($w . "/dns.rsc")]) do={ :onerror e in={ [[:parse [/file/get ($w . "/dns.rsc") contents]]] } do={ :set ($err->[:len $err]) ("dns.rsc: " . $e) } }
   # Profil gültig? -> "" oder Fehlertext (Hostfile-Ports, Bonds, MLAG-Bonds)
@@ -122,8 +111,7 @@
       }
     }
   }
-  # Feste Leases (DN1.1): VLAN mit DHCP der Router, Name als DNS-Label (eindeutig, kein Gerätename),
-  # MAC und Adresse je VLAN eindeutig, Adresse im Netz und nicht die des Gateways
+  # Feste Leases (DN1.1): VLAN mit DHCP, Name als DNS-Label (eindeutig, kein Gerät), MAC/Adresse eindeutig, im Netz
   :local lName ({}); :local lWifi ({})
   :foreach vid,ls in=$cfmLeases do={
     :local v ($cfmVlans->[:tostr $vid])
@@ -149,8 +137,7 @@
         :if (!($mac ~ "^([0-9A-F][0-9A-F]:){5}[0-9A-F][0-9A-F]\$")) do={ :set ($err->[:len $err]) ({%CHK082 w=$w%}) } else={
           :if ([:typeof ($lMac->$mac)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK083 w=$w mac=($lMac->$mac)%}) }
           :set ($lMac->$mac) $ln
-          # Client-VLAN je MAC (DW2.6): ein Gerät mit zufälliger MAC je SSID landet nach einem Wechsel wieder im
-          # VLAN der SSID; das VLAN muss auf den AP-Uplinks liegen (wie bei PPSK)
+          # Client-VLAN je MAC (DW2.6): das VLAN muss auf den AP-Uplinks liegen (wie bei PPSK)
           :if ([:tostr ($ld->"wifi")] = "yes") do={
             :if ([:typeof ($lWifi->$mac)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK084 w=$w mac=($lWifi->$mac)%}) }
             :set ($lWifi->$mac) $vid
@@ -273,8 +260,7 @@
       :if ([:len [:tostr ($v->"isolateAllow")]] > 0) do={ :set ($warn->[:len $warn]) ({%CHK127 vw=$vw%}) }
     }
   }
-  # IP-Dienste: nur RouterOS-Namen (http/https blieben stillschweigend wirkungslos), jeder Port nur
-  # einmal (www-ssl und reverse-proxy stehen ab Werk beide auf 443)
+  # IP-Dienste: nur RouterOS-Namen (http/https wirkten nicht), jeder Port einmal (ab Werk zweimal 443)
   :local svp ({})
   :foreach sn,sp in=($cfmG->"services") do={
     :if (!($sn ~ "^(telnet|ftp|www|www-ssl|reverse-proxy|api|api-ssl|ssh|winbox)\$")) do={ :set ($err->[:len $err]) ({%CHK128 sn=$sn%}) }
@@ -307,8 +293,7 @@
   }
   :foreach ln,lst in=($cfmG->"allow") do={
     :if ([:typeof $lst] != "array") do={ :set ($err->[:len $err]) ({%CHK135 ln=$ln%}) } else={
-      # Ports je Eintrag (DP3.1): "ziel:tcp/443,8883" bzw. "ziel:udp/123"; ein anderer Zusatz nach ":" ist ein
-      # Tippfehler (sonst würde er als Hostname aufgelöst)
+      # Ports je Eintrag (DP3.1): "ziel:tcp/443,8883" bzw. "ziel:udp/123"; anderes nach ":" ist ein Tippfehler
       :foreach h in=$lst do={
         :local e [:tostr $h]
         :local c [:find $e ":"]
@@ -333,17 +318,15 @@
   # Inventar + Hostfiles
   :local ips ({})
   :local inv [$cfmInvLoad]
-  # Gerätenamen auch ohne Rücksicht auf die Schreibweise eindeutig: host= sucht so (TODO 77, $cfmHostName).
-  # $cfmLower steht in mgr-core: Ist von Hand nur ein neues mgr-check importiert, fehlt sie - dann auslassen
+  # Gerätenamen auch ohne Schreibweise eindeutig (host= sucht so, TODO 77); ohne $cfmLower (mgr-core) auslassen
   :local lcn ({})
   :foreach n,d in=$inv do={
     :local l [$cfmLower $n]
     :if ([:len $l] > 0 and [:typeof ($lcn->$l)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK140 l=($lcn->$l) n=$n%}) }
     :set ($lcn->$l) $n
   }
-  # Feature-Module (DG4.6): tools/upload-seed.sh lädt nur die hoch, die die Site-Daten nutzen. Schaltet eine Site ein
-  # Feature danach ein (cfm-Editor, /file edit), fehlt sein Modul in work/ - die Geräte bekämen es nicht, ihr Apply
-  # bräche ab (Rollback). Bedingungen wie in den Rollen (vor den Hostfiles: die ändern cfmG u.U.)
+  # Feature-Module (DG4.6): upload-seed.sh lädt nur gebrauchte hoch; fehlt eins, bräche der Apply ab (Rollback).
+  # Bedingungen wie in den Rollen, vor den Hostfiles (die ändern cfmG u.U.)
   :local fneed ({})
   :local rtr false
   :foreach n,d in=$inv do={ :if (("," . [:tostr ($d->"role")] . ",") ~ ",router,") do={ :set rtr true } }
@@ -415,9 +398,7 @@
           :if ($bt = "mode" or $bt = "reset") do={ :set nbt ($nbt + 1) }
         }
         :if ($nbt > 1) do={ :set ($err->[:len $err]) ({%CHK164 n=[$cfmLower $n]%}) }
-        # stp="none" (Bridge ohne RSTP, DP1.2): Dann faengt niemand eine Schleife ab. Zwei Ports im
-        # selben VLAN oder mehrere Trunks sind dort ein Fehler - auf einem normalen Switch dagegen
-        # ueblich, deshalb nur bei stp="none" pruefen.
+        # stp="none" (DP1.2): niemand fängt eine Schleife ab - zwei Ports im selben VLAN oder mehrere Trunks sind Fehler
         :local nostp ([:tostr ($cfmHost->"stp")] = "none")
         :local uvid ({})
         :local trunks ({})
@@ -535,8 +516,7 @@
       }
     }
   }
-  # CAPsMAN (DW1.5): höchstens ein Gerät mit Rolle capsman (kein Standby: ein zweiter aktiver CAPsMAN
-  # verteilt eine zweite CA, CAPs hängen dann am falschen). Ohne übernimmt übergangsweise der Primary.
+  # CAPsMAN (DW1.5): höchstens einer (ein zweiter verteilt eine zweite CA); ohne übernimmt der Primary
   :if ([:len ($cfmWifi->"ssids")] > 0) do={
     :local cmn ({})
     :foreach n,d in=$inv do={ :if (("," . [:tostr ($d->"role")] . ",") ~ ",capsman,") do={ :set ($cmn->[:len $cmn]) $n } }
@@ -610,8 +590,7 @@
   }
   :local slf [:tostr ($cfmG->"syslogFormat")]
   :if ([:len $slf] > 0 and $slf != "syslog" and $slf != "default") do={ :set ($err->[:len $err]) ({%CHK204 slf=$slf%}) }
-  # WLAN-Debug-Log (DU3.5): {"<Gerät>"=<RAM-Zeilen>}; der Name muss genau so im Inventar stehen (die Rolle vergleicht
-  # mit dem eigenen Namen)
+  # WLAN-Debug-Log (DU3.5): {"<Gerät>"=<RAM-Zeilen>}, Name genau wie im Inventar (die Rolle vergleicht exakt)
   :local wdg ($cfmG->"wifiDebug")
   :if ([:typeof $wdg] = "array") do={
     :foreach dn,ln in=$wdg do={
@@ -621,9 +600,8 @@
     }
     :if ([:len $wdg] > 0) do={ :set ($note->[:len $note]) ({%CHK207 wdg=[:len $wdg]%}) }
   } else={ :if ([:typeof $wdg] != "nothing" and [:len [:tostr $wdg]] > 0) do={ :set ($err->[:len $err]) {%CHK208%} } }
-  # WLAN (lib/mgr-checkw.rsc, TODO 73): aus demselben Stand wie die Daten laden - $cfmRelease importiert
-  # nur diese Datei aus work/, die installierte WLAN-Prüfung wäre nach einem Framework-Update veraltet.
-  # Fehlt die Datei im Stand (Probelauf aus einem alten Verzeichnis), prüft die installierte.
+  # WLAN (lib/mgr-checkw.rsc, TODO 73) aus demselben Stand wie die Daten (die installierte wäre nach einem Update
+  # veraltet); fehlt sie dort (alter Stand im Probelauf), prüft die installierte
   :if ([$fex ($w . "/lib/mgr-checkw.rsc")]) do={ :onerror e in={ [[:parse [/file/get ($w . "/lib/mgr-checkw.rsc") contents]]] } do={ :set ($err->[:len $err]) ("lib/mgr-checkw.rsc: " . $e) } }
   :global cfmCheckWifi
   :if ([:typeof $cfmCheckWifi] = "nothing") do={ :set ($err->[:len $err]) {%CHK209%} } else={
@@ -646,9 +624,7 @@
     :foreach x in=($cd->"err") do={ :set ($err->[:len $err]) $x }
     :foreach x in=($cd->"warn") do={ :set ($warn->[:len $warn]) $x }
   }
-  # Persönliche Admin-SSH-Keys je User (work/authorized_keys.<user>, OpenSSH-Format, DS3.3): optional,
-  # grobe Zeilenprüfung (kein RouterOS-Skript, daher kein :parse möglich). RouterOS kennt nur
-  # rsa, ed25519 und ed25519-sk.
+  # Admin-SSH-Keys (authorized_keys.<user>, DS3.3): grobe Zeilenprüfung; RouterOS kennt rsa, ed25519, ed25519-sk
   :foreach f in=[/file/find where name~("^" . $w . "/authorized_keys\\.") and type!="directory"] do={
     :local fn [/file/get $f name]
     :local rel [:pick $fn ([:len $w] + 1) [:len $fn]]

@@ -1383,6 +1383,15 @@ Port-Profile, doppelte MGMT-IPs, Rollen ohne Datei, unbekannte IP-Dienste oder d
 Ohne `$cfmPromote` rücken die Ringe automatisch auf, sobald alle Geräte des vorigen Rings „ok“
 melden und `ringSoak` abgelaufen ist.
 
+Der Push stößt jedes Gerät nur an und kehrt sofort zurück. Ein AP meldet die neue Version meist nach wenigen
+Sekunden, der Manager selbst braucht deutlich länger: Er wendet die meisten Rollen an (Router, Manager, CAPsMAN)
+und liest vorher alle Daten ein – an einer kleinen Site (4 Geräte) etwa 40 s, davon gut 35 s vor der ersten
+Änderung. `$cfmStatus` zeigt die neue Version erst, wenn der Apply durch ist. Ein wiederholtes `$cfmStatus`
+verzögert ihn nicht: Manager-Befehle und Apply sperren sich nur, solange einer von beiden gerade Daten importiert,
+und geben die Sperre danach sofort frei (`cfmMgrData`; die 30 s sind nur die Grenze für eine liegen gebliebene
+Sperre, gewartet wird höchstens 120 s, Log `cfm-APL009`). Fortschritt: `/log print where message~"cfm-APL"` –
+`APL028` beim Start, `APL070` am Ende.
+
 ### 8.3 Probelauf
 
 ```

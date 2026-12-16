@@ -1387,8 +1387,10 @@ Der Push stößt jedes Gerät nur an und kehrt sofort zurück. Ein Apply dauert 
 auf einem AP etwa 3 s, auf dem Manager etwa 5 s (Router, Manager, CAPsMAN; Werte je Gerät: `$cfmPerf`). Mit
 einem neuen Framework dauert der erste Apply deutlich länger – auf dem Manager im Test etwa 40 s: Noch der alte
 Agent spielt den neuen Code ein, samt Manager-Skripten und Agent. `$cfmStatus` zeigt die neue Version erst, wenn
-der Apply durch ist. Ein wiederholtes `$cfmStatus`
-verzögert ihn nicht: Manager-Befehle und Apply sperren sich nur, solange einer von beiden gerade Daten importiert,
+der Apply durch ist. Weicht ein Gerät vom Soll ab, holt `$cfmStatus` dessen Stand selbst ab („frisch abgeholt“),
+**je Gerät höchstens einmal in der Minute** – ruft man es gleich nach dem Push auf, ist der Apply meist noch nicht
+fertig, und die Tabelle zeigt bis zu einer Minute den alten Stand. Sofort neu abholen: `$cfmCollect; $cfmStatus`.
+Ein wiederholtes `$cfmStatus` verzögert den Apply nicht: Manager-Befehle und Apply sperren sich nur, solange einer von beiden gerade Daten importiert,
 und geben die Sperre danach sofort frei (`cfmMgrData`; die 30 s sind nur die Grenze für eine liegen gebliebene
 Sperre, gewartet wird höchstens 120 s, Log `cfm-APL009`). Fortschritt: `/log print where message~"cfm-APL"` –
 `APL028` beim Start, `APL070` am Ende.

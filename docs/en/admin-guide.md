@@ -1343,7 +1343,10 @@ The push only triggers each device and returns immediately. At a small site (4 d
 on an AP and about 5 s on the manager (router, manager, CAPsMAN; values per device: `$cfmPerf`). With a new
 framework the first apply takes clearly longer – on the manager about 40 s in the test: the old agent still installs
 the new code, including the manager scripts and the agent. `$cfmStatus` shows the new version only once the apply
-has finished. Repeating `$cfmStatus` does not delay it: manager commands and the
+has finished. If a device differs from its target, `$cfmStatus` fetches its state itself ("freshly fetched"), **at
+most once a minute per device** – called right after the push, the apply has usually not finished yet, and the
+table shows the old state for up to a minute. To fetch again immediately: `$cfmCollect; $cfmStatus`. Repeating
+`$cfmStatus` does not delay the apply: manager commands and the
 apply only lock each other while one of them is importing data, and release the lock right afterwards
 (`cfmMgrData`; the 30 s are only the limit for a stale lock, waiting is capped at 120 s, log `cfm-APL009`).
 Progress: `/log print where message~"cfm-APL"` – `APL028` at the start, `APL070` at the end.

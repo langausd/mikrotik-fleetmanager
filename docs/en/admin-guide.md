@@ -1339,6 +1339,14 @@ services or duplicate ports in `services`. With `force=yes` you deliberately rel
 Without `$cfmPromote` the rings move up automatically as soon as all devices of the previous ring report "ok" and
 `ringSoak` has expired.
 
+The push only triggers each device and returns immediately. An AP usually reports the new version after a few
+seconds; the manager itself takes clearly longer: it applies most roles (router, manager, CAPsMAN) and first reads
+all data – at a small site (4 devices) about 40 s, of which a good 35 s before the first change. `$cfmStatus` shows
+the new version only once the apply has finished. Repeating `$cfmStatus` does not delay it: manager commands and the
+apply only lock each other while one of them is importing data, and release the lock right afterwards
+(`cfmMgrData`; the 30 s are only the limit for a stale lock, waiting is capped at 120 s, log `cfm-APL009`).
+Progress: `/log print where message~"cfm-APL"` – `APL028` at the start, `APL070` at the end.
+
 ### 8.3 Dry run
 
 ```

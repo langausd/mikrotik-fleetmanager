@@ -142,6 +142,7 @@ _I18N = {
         'TNC097': 'keiner',
         'TNC098': 'keins',
         'TNC099': 'LLDP/MNDP sieht {s}, in NetBox endet das Kabel an {t} (Weg über Patchfeld nicht verglichen)',
+        'TNC100': 'umgeschaltet (portSwitch {n}): {a} statt {c}',
     },
     'en': {
         'TNC001': 'Devices',
@@ -243,6 +244,7 @@ _I18N = {
         'TNC097': 'none',
         'TNC098': 'none',
         'TNC099': 'LLDP/MNDP sees {s}, in NetBox the cable ends at {t} (path through a patch panel not compared)',
+        'TNC100': 'switched (portSwitch {n}): {a} instead of {c}',
     },
 }
 import os as _i18n_os  # noqa: E402
@@ -897,6 +899,9 @@ def abgleich(plan, soll, ist, alle=False):
         for b in sorted(bonds - set(pif)):
             B.abw("Ports", "%s %s" % (n, b), T("TNC027"))
         ip_ports = ist_ports(ex) if ex else {}
+        palt = ((soll.get("hosts") or {}).get(n) or {}).get("portAlt") or {}
+        if isinstance(palt, list):  # leeres Array serialisiert RouterOS als []
+            palt = {}
         nomode = []
         pdef = pdev[n]["port_default"]
         all_vids = set(int(v) for v in plan.get("vlans") or {} if str(v).isdigit()) or soll_vids
@@ -942,7 +947,13 @@ def abgleich(plan, soll, ist, alle=False):
                 B.abw("Ports", obj, T("TNC041", c=sspec or "access"))
             elif rs and ex is not None and rs["bridge"]:
                 ii = ip_ports.get(p)
-                if ii is None:
+                # umschaltbarer Port (DP1.4, TODO 112): steht er im alt-Profil, ist das kein ausstehender Release
+                ae = palt.get(p)
+                ra = _resolved(ae)
+                if ra and ((ii is None and not ra["bridge"]) or
+                           (ii is not None and ra["bridge"] and ii["untag"] == ra["untag"] and ii["tag"] == ra["tag"])):
+                    B.info("Ports", obj, T("TNC100", n=_s(ae.get("name")), a=_s(ae.get("spec")), c=sspec))
+                elif ii is None:
                     B.hinweis("Ports", obj, T("TNC042", c=sspec, r=_fmt(rs)))
                 elif ii["untag"] != rs["untag"] or ii["tag"] != rs["tag"]:
                     B.hinweis("Ports", obj, T("TNC043", c=sspec, r=_fmt(rs), d=_fmt(ii)))

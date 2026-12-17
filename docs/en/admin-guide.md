@@ -2438,7 +2438,8 @@ script with the old path in `/etc/cfm-netbox.json`. The actual-state fields are 
    `links` (ready-made line for the host file), disabled ports, devices outside cfm, devices without an actual state,
    cables at a patch panel (rear/front port: the path behind it is not compared). The comparison matches neighbors
    regardless of upper/lower case, a DNS name also by its first label (`host.example.org:LAN` = device `host`,
-   interface `lan`).
+   interface `lan`). If a switchable port (`portSwitch`) is in its `alt` profile right now, that is no pending
+   release: `--all` shows it as info "switched"; NetBox keeps the intended state.
 5. From now on you plan in NetBox. Changes always go through the site data: `netbox-adopt.py` shows the proposal,
    `--write` writes it into the overlay, then `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`.
    Then compare again. The other way round: what you change directly in cfm shows up in the comparison as a deviation
@@ -2503,6 +2504,14 @@ otherwise from LLDP/MNDP), all addresses (on the interface, MGMT as primary IPv4
 unassigned with role VRRP, fixed leases with DNS names) and the site link as a tunnel. It neither changes nor deletes
 anything that exists, it only fills empty fields; a second run creates nothing more. Ports that inherit `portDefault`
 get no `cfm_port`, so that they keep following `cfm_port_default`.
+
+**Cables to devices outside of cfm** (servers, NAS, internet router; TODO 112): The import does not create devices
+without `cfm_role`; that stays with you (type, role, site). If they already exist in NetBox, it creates the cable when
+the neighbor matches unambiguously: via `links` (`"ether7"="pve1:lan"`) or LLDP/MNDP with the name of the device (full
+or first label of the DNS name) and exactly one interface of that name (upper/lower case ignored); without a match, or
+if the neighbor reports no name (PC), via its MAC on the NetBox interface. Both ends must be free. If a port reports
+several neighbors (a switch without cfm behind it) or nothing matches unambiguously, the import says so with `!` and
+creates no cable.
 
 ```bash
 tools/netbox-import.py --site <slug> --manager admin@<manager>                                  # only the plan from cfm

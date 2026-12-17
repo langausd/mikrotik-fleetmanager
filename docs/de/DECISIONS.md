@@ -3300,6 +3300,14 @@ NetBox `host`/`lan`). Endet ein Kabel in NetBox an einem Rear-/Front-Port (Patch
 nennt der Abgleich das als Hinweis statt „in NetBox kein Kabel“ (REST und Job *cfm-Abgleich* gleich); dem Weg durchs
 Patchfeld folgt er nicht. Kabel zu Fremdgeräten legt der Import erst in 0.9.2 an (TODO 112).
 
+*Nachtrag 2026-12-17 (TODO 112, Nutzer: auch über die MAC, für 0.9.2 und 1.0):* Der Import legt Kabel zu Geräten
+außerhalb von cfm an, die schon in NetBox stehen (ohne `cfm_role`, an der Site): über `links` oder LLDP/MNDP mit
+derselben Namensregel, genau ein Interface mit dem gemeldeten Namen; sonst – und bei Nachbarn ohne Identität – über die
+MAC am NetBox-Interface (bis 4.1 `mac_address`, ab 4.2 MAC-Objekte; Filter `mac_address`). Nur eindeutige Treffer, beide
+Enden frei; mehrere Nachbarn an einem Port: kein Kabel, Hinweis. Geräte legt er nicht an. Umschaltbare Ports: `$cfmNetbox`
+liefert das aufgelöste `alt`-Profil (`portAlt`); steht der Port darin, meldet der Abgleich Info statt „Release noch
+nicht angewendet?“. Import und `--overwrite` nehmen weiter das Soll.
+
 #### <a id="dt2.8"></a>DT2.8 · Ist-Felder als Job in NetBox
 
 *2026-11-29 · Nutzer (TODO 55)*

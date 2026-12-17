@@ -129,6 +129,10 @@ _I18N = {
         'TNI072': '  Entwurf für die Device-Type-Library: {f}',
         'TNI073': 'Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-compare.py.',
         'TNI074': 'FEHLER: NetBox {c} {r}: {b}',
+        'TNI075': '{n} {p}: mehrere Nachbarn ({s}) - kein Kabel zu einem Gerät außerhalb von cfm',
+        'TNI076': '{n} {p}: Nachbar {s} - in NetBox kein eindeutiges Gerät mit passendem Interface (Name oder MAC), kein Kabel',
+        'TNI077': 'Kabel {a}:{ai} - {b}:{bi} (Gerät außerhalb von cfm, über den Namen)',
+        'TNI078': 'Kabel {a}:{ai} - {b}:{bi} (Gerät außerhalb von cfm, über die MAC)',
     },
     'en': {
         'TNC084': 'FILE',
@@ -206,6 +210,10 @@ _I18N = {
         'TNI072': '  draft for the device type library: {f}',
         'TNI073': 'create with --write (token with write permission), then tools/netbox-compare.py.',
         'TNI074': 'ERROR: NetBox {c} {r}: {b}',
+        'TNI075': '{n} {p}: several neighbors ({s}) - no cable to a device outside of cfm',
+        'TNI076': '{n} {p}: neighbor {s} - no unique device with a matching interface in NetBox (name or MAC), no cable',
+        'TNI077': 'cable {a}:{ai} - {b}:{bi} (device outside of cfm, by name)',
+        'TNI078': 'cable {a}:{ai} - {b}:{bi} (device outside of cfm, by MAC)',
     },
 }
 import os as _i18n_os  # noqa: E402
@@ -388,11 +396,14 @@ def plan_from_cfm(soll, ist, site):
         used[(a, ai)] = "%s:%s" % (b, bi)
         used[(b, bi)] = "%s:%s" % (a, ai)
         plan["cables"].append([a, ai, b, bi])
-    nbs = {}
+    nbs, nbx = {}, {}
     for n in inv:
         for e in ((ist.get(n) or {}).get("status") or {}).get("nb") or []:
             if len(e) >= 3:
                 nbs.setdefault(n, {}).setdefault(e[0], []).append((e[1], e[2]))
+                # TODO 112: Identität, Port, MAC ([3] = "m"MAC) für Kabel zu Geräten außerhalb von cfm
+                mac = str(e[3])[1:].upper() if len(e) > 3 and str(e[3]).startswith("m") else ""
+                nbx.setdefault(n, {}).setdefault(e[0], []).append((_s(e[1]), _s(e[2]), mac))
     for n in sorted(inv):
         for p, l in sorted(((hosts.get(n) or {}).get("links") or {}).items()):
             l = _s(l)
@@ -415,6 +426,29 @@ def plan_from_cfm(soll, ist, site):
             for b, bi in xs:
                 if b in inv and bi:
                     kabel(n, p, b, bi, "LLDP")
+
+    # --- Kabel zu Geräten außerhalb von cfm (TODO 112): nur Kandidaten, aufgelöst gegen NetBox im Importer ---
+    # [gerät, port, identität, gegenport, mac, quelle]; links "<gerät>:<port>" bzw. "<gerät>" geht vor LLDP/MNDP
+    plan["ext"] = []
+    for n in sorted(inv):
+        links = (hosts.get(n) or {}).get("links") or {}
+        for p in sorted(set(links) | set(nbx.get(n, {}))):
+            if (n, p) in used or p not in plan["interfaces"].get(n, {}):
+                continue
+            seen = [x for x in nbx.get(n, {}).get(p, []) if x[0] not in inv]
+            l = _s(links.get(p)) if p in links else None
+            if l == "-" or (l and l.split(":", 1)[0] in inv):
+                continue
+            if l:
+                b, bi = (l.split(":", 1) + [""])[:2]
+                m = [x for x in seen if ab.same_neighbor((x[0], x[1]), (b, bi))]
+                plan["ext"].append([n, p, b, bi or (m[0][1] if len(m) == 1 else ""), m[0][2] if len(m) == 1 else "", "links"])
+            elif any(x[0] in inv for x in nbx.get(n, {}).get(p, [])):
+                continue
+            elif len({(x[0].lower(), x[2]) for x in seen}) > 1:
+                plan["notes"].append(T("TNI075", n=n, p=p, s=", ".join(sorted({x[0] or x[2] for x in seen}))))
+            elif seen:
+                plan["ext"].append([n, p, seen[0][0], seen[0][1], seen[0][2], "LLDP"])
 
     # --- IP-Adressen ---
     on_dev = {}
@@ -576,6 +610,60 @@ class Importer:
             self.log("≠", "%s: %s %s -> %s" % (was, feld, alt, neu))
             return True
         return False
+
+    @staticmethod
+    def _mac(i):
+        """MAC eines NetBox-Interfaces: bis 4.1 mac_address, ab 4.2 primary_mac_address"""
+        m = i.get("mac_address") or (i.get("primary_mac_address") or {}).get("mac_address") or ""
+        return str(m).upper()
+
+    def fremdkabel(self, plan, ifid, sid):
+        """Kabel zu Geräten außerhalb von cfm (TODO 112): Das Gerät steht schon in NetBox (ohne cfm_role) und hat genau
+        ein passendes Interface - über den Namen (voll oder erstes Label des DNS-Namens, Interface ohne Groß-/
+        Kleinschreibung) oder, ohne Treffer, über die MAC des Nachbarn. Beide Enden frei; Geräte legt der Import nicht an."""
+        if not plan.get("ext") or sid < 0:
+            return
+        fremd = [d for d in self.nb.get("dcim/devices", site_id=sid)
+                 if d.get("name") and d["name"] not in plan["devices"] and not (d.get("custom_fields") or {}).get("cfm_role")]
+        ifs = {}
+
+        def ifs_of(d):
+            if d["id"] not in ifs:
+                ifs[d["id"]] = self.nb.get("dcim/interfaces", device_id=d["id"])
+            return ifs[d["id"]]
+        for a, ai, ident, pport, mac, quelle in plan["ext"]:
+            ia = ifid.get((a, ai))
+            if ia is None or ifid.get((a, ai, "cable")):
+                continue
+            ziel, weg = None, None
+            ds = [d for d in fremd if ident and ab.same_neighbor((ident, ""), (d["name"], ""))]
+            if len(ds) == 1:
+                cand = [i for i in ifs_of(ds[0]) if pport and str(i.get("name", "")).lower() == pport.lower()]
+                if len(cand) != 1 and mac:
+                    cand = [i for i in ifs_of(ds[0]) if self._mac(i) == mac]
+                if len(cand) == 1:
+                    ziel, weg = (ds[0], cand[0]), "name"
+            if ziel is None and mac and len(ds) <= 1:
+                ids = {d["id"]: d for d in fremd}
+                cand = [i for i in self.nb.get("dcim/interfaces", mac_address=mac, site_id=sid)
+                        if ((i.get("device") or {}).get("id") in ids or (i.get("device") or {}).get("name") in
+                            {d["name"] for d in fremd})]
+                if len(cand) == 1:
+                    dn = (cand[0].get("device") or {}).get("name")
+                    ziel, weg = (next(d for d in fremd if d["name"] == dn), cand[0]), "mac"
+            if ziel is None:
+                self.log("!", T("TNI076", n=a, p=ai, s=":".join(x for x in (ident or mac, pport) if x)))
+                continue
+            d, i = ziel
+            b, bi = d["name"], i["name"]
+            if i.get("cable"):
+                self.log("=", T("TNI019", a=a, ai=ai, b=b, bi=bi))
+                continue
+            self.create("dcim/cables", {"a_terminations": [{"object_type": "dcim.interface", "object_id": ia}],
+                                        "b_terminations": [{"object_type": "dcim.interface", "object_id": i["id"]}],
+                                        "status": "connected"},
+                        T("TNI077" if weg == "name" else "TNI078", a=a, ai=ai, b=b, bi=bi))
+            ifid[(a, ai, "cable")] = True
 
     def in_vrf(self, addr):
         """Prefix oder Adresse in einem der --vrf-netz-Netze?"""
@@ -764,6 +852,7 @@ class Importer:
             self.create("dcim/cables", {"a_terminations": [{"object_type": "dcim.interface", "object_id": ia}],
                                         "b_terminations": [{"object_type": "dcim.interface", "object_id": ib}],
                                         "status": "connected"}, T("TNI020", a=a, ai=ai, b=b, bi=bi))
+        self.fremdkabel(plan, ifid, sid)
         # IP-Adressen
         ipid = {}
         for e in plan["ips"]:

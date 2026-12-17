@@ -2518,7 +2518,8 @@ weiter, auch für das Custom Script mit altem Pfad in `/etc/cfm-netbox.json`. Di
    fehlende `links` (fertige Zeile fürs Hostfile), abgeschaltete Ports, Geräte außerhalb von cfm, Geräte ohne Ist,
    Kabel an einem Patchfeld (Rear-/Front-Port: der Weg dahinter wird nicht verglichen). Nachbarn vergleicht der
    Abgleich ohne Rücksicht auf Groß-/Kleinschreibung, ein DNS-Name passt auch über sein erstes Label
-   (`host.example.org:LAN` = Gerät `host`, Interface `lan`).
+   (`host.example.org:LAN` = Gerät `host`, Interface `lan`). Steht ein umschaltbarer Port (`portSwitch`) gerade im
+   `alt`-Profil, ist das kein ausstehender Release: `--all` zeigt ihn als Info „umgeschaltet“; NetBox behält das Soll.
 5. Ab jetzt planst du in NetBox. Ändern geht immer über die Site-Daten: `netbox-adopt.py` zeigt den Vorschlag,
    `--write` trägt ihn ins Overlay, dann `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`. Danach
    wieder abgleichen. Umgekehrt: Was du direkt in cfm änderst, zeigt der Abgleich als Abweichung, bis es in NetBox
@@ -2581,6 +2582,14 @@ LLDP/MNDP), alle Adressen (am Interface, MGMT als primary IPv4 mit DNS-Namen, VI
 Rolle VRRP, feste Leases mit DNS-Namen) und die Standortkopplung als Tunnel. Vorhandenes ändert oder löscht es nicht,
 es füllt nur leere Felder; ein zweiter Lauf legt nichts mehr an. Ports, die `portDefault` erben, bekommen kein
 `cfm_port`, damit sie weiter `cfm_port_default` folgen.
+
+**Kabel zu Geräten außerhalb von cfm** (Server, NAS, Internet-Router; TODO 112): Geräte ohne `cfm_role` legt der Import
+nicht an, das bleibt bei dir (Typ, Rolle, Standort). Stehen sie schon in NetBox, legt er das Kabel an, wenn der Nachbar
+eindeutig passt: über `links` (`"ether7"="pve1:lan"`) oder LLDP/MNDP mit dem Namen des Geräts (voll oder erstes Label
+des DNS-Namens) und genau einem Interface dieses Namens (Groß-/Kleinschreibung egal); ohne Treffer, oder wenn der
+Nachbar keinen Namen meldet (PC), über seine MAC am NetBox-Interface. Beide Enden müssen frei sein. Melden an einem Port
+mehrere Nachbarn (Switch ohne cfm dahinter) oder passt nichts eindeutig, sagt der Import das mit `!` und legt kein
+Kabel an.
 
 ```bash
 tools/netbox-import.py --site <slug> --manager admin@<manager>                                  # nur der Plan aus cfm

@@ -1704,6 +1704,7 @@ TNC096	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TNC097	-	keiner
 TNC098	-	keins
 TNC099	-	LLDP/MNDP sieht {s}, in NetBox endet das Kabel an {t} (Weg über Patchfeld nicht verglichen)
+TNC100	-	umgeschaltet (portSwitch {n}): {a} statt {c}
 TNE000	-	Werkzeug netbox-export.py
 TNE001	-	Site {s}: kein Gerät mit cfm_role in NetBox – nichts zu exportieren
 TNE002	-	kein Gerät mit MGMT-Adresse (primary IPv4) – MGMT-Netz im Wizard eintragen
@@ -1782,6 +1783,10 @@ TNI071	-	Probelauf (nichts wird angelegt)
 TNI072	-	  Entwurf für die Device-Type-Library: {f}
 TNI073	-	Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-compare.py.
 TNI074	-	FEHLER: NetBox {c} {r}: {b}
+TNI075	-	{n} {p}: mehrere Nachbarn ({s}) - kein Kabel zu einem Gerät außerhalb von cfm
+TNI076	-	{n} {p}: Nachbar {s} - in NetBox kein eindeutiges Gerät mit passendem Interface (Name oder MAC), kein Kabel
+TNI077	-	Kabel {a}:{ai} - {b}:{bi} (Gerät außerhalb von cfm, über den Namen)
+TNI078	-	Kabel {a}:{ai} - {b}:{bi} (Gerät außerhalb von cfm, über die MAC)
 TNS000	-	Werkzeug new-site.py
 TNS001	-	new-site: {w} nicht gefunden (Beispieldaten geändert?)
 TNS002	-	Lokale Site aus den Beispieldaten anlegen (Overlay für upload-seed.sh).

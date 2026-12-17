@@ -240,8 +240,6 @@
   $cfmHostKeySet name=$name pem=[:pick $pub [:find $pub "-----BEGIN"] [:len $pub]]
   :if ([:len $prv] > 0) do={ $cfmHostKeyVault name=$name prv=$prv }
   :set prv ""
-  $cfmKhLocal
-  $cfmKhTrust ip=$ip on=no
   :local du ("cfmd-" . $name)
   :global cfmDevUser
   :if (![$cfmDevUser name=$name serial=$serial]) do={ :error ({%ONB026 du=$du%}) }
@@ -263,6 +261,9 @@
   :local k [:rndstr length=64 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]
   $cfmVaultSet ("mac." . $serial) $k
   $cfmManifests
+  # ab hier gilt das Gerät als aufgenommen: mit pin seinen Schlüssel eintragen statt der vertrauten Adresse
+  $cfmKhLocal
+  $cfmKhTrust ip=$ip on=no
   # 5) Agent-Konfiguration + Agent + Scheduler auf dem Gerät
   :local ms ""
   :foreach a in=($cfmG->"managers") do={ :set ms ($ms . ";\\\"" . $a . "\\\"") }

@@ -214,8 +214,8 @@ expect 3 '[/interface/bridge/get bridge vlan-filtering]' "ob1: VLAN-Filtering ak
 if [ $pin = 1 ]; then
   step "5b. Host keys after the onboarding (DS1.5.1)"
   sleep 10
-  fp3=$(r 3 ':put [/ip/ssh/get host-key-fingerprint]' | tail -1 | tr -d ' ')
-  fp1=$(r 1 ':put [/ip/ssh/known-hosts/get [find where host="192.168.10.23"] fingerprint]' | tail -1 | tr -d ' ')
+  fp3=$(r 3 ':put [/ip/ssh/get host-key-fingerprint]' | tail -1 | tr -d ' =')
+  fp1=$(r 1 ':put [/ip/ssh/known-hosts/get [find where host="192.168.10.23"] fingerprint]' | tail -1 | tr -d ' =')
   [ -n "$fp3" ] && [ "$fp3" = "$fp1" ] && ok "cm1 knows the host key of ob1 ($fp3)" || bad "host key of ob1 on cm1: $fp1 != $fp3"
   expect 3 '([/ip/ssh/get]->"known-hosts-validation") = true and [:len [/ip/ssh/known-hosts/find where comment="cfm:kh:m" and host="192.168.10.2"]] = 1' "ob1: checks host keys, knows cm1"
   mgr ':global cfmKhTmp; :put ("TMP=" . [:len $cfmKhTmp])' | grep -q "TMP=0" && ok "cm1: no address trusted any more after the enroll" || bad "cm1: address still trusted after the enroll"

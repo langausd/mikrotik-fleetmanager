@@ -90,6 +90,8 @@ class Geraetemenue(unittest.TestCase):
     def test_fund(self):
         self.assertEqual(rules('/system/routerboard/settings/set auto-upgrade=yes\n'), ["geraetemenue"])
         self.assertEqual(rules(':local s [/interface/ethernet/switch/find]\n'), ["geraetemenue"])
+        self.assertEqual(rules(':local k [/ip/ssh/known-hosts/find]\n'), ["geraetemenue"])
+        self.assertEqual(rules(':local f [:parse "/ip/ssh/known-hosts/remove \\$1"]\n'), [])
 
     def test_kein_fund(self):
         self.assertEqual(rules('/system routerboard settings set auto-upgrade=yes\n'), [])

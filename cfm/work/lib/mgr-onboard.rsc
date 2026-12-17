@@ -438,6 +438,8 @@
         :set ($s->"msg") ({%ONB085 nm=$nm%})
       } else={ :set fail {%ONB086%} }
     } else={
+      # sshHostKeys=pin (DS1.5.1): das Gerät meldet sich mit seinem Werks-Host-Key unter der MGMT-Adresse
+      :global cfmKhTrust; $cfmKhTrust ip=$fip on=yes
       :local r [$cfmExec ip=$fip cmd=":put ok"]
       :if (($r->"output") ~ "ok") do={
         :onerror e in={ /file/remove [find where name=($b . "/state/" . [$cfmLower $nm] . "/status.dat")] } do={}

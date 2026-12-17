@@ -30,6 +30,8 @@
       :if (($r->"output") ~ "true") do={ :set cnt ($cnt + 1) } else={ :log warning ({%ONB006 n=$n output=[:pick ($r->"output") 0 120]%}) }
     }
   }
+  # sshHostKeys=pin (DS1.5.1): Host-Keys der Manager gleich mit
+  :global cfmKhPush; :if ([:typeof $cfmKhPush] != "nothing") do={ $cfmKhPush host=$host }
   :return $cnt
 }
 
@@ -141,6 +143,16 @@
     :return false
   }
   :set pub [:pick $pub [:find $pub "-----BEGIN"] [:len $pub]]
+  # Host-Key ist ab jetzt der neue, egal wie es weitergeht (DS1.5.1): festhalten, im Vault sichern und mit pin
+  # sofort bekannt machen - beim Manager allen Geräten, sonst dem Manager selbst
+  :global cfmHostKeySet; :global cfmHostKeyVault; :global cfmKhPin; :global cfmKhPush; :global cfmKhLocal
+  $cfmHostKeySet name=$host pem=$pub
+  :if ($mgr) do={ $cfmHostKeyVault name=$host prv=$prv }
+  :if ([$cfmKhPin]) do={
+    # erst hier selbst (ssh-exec zur eigenen Adresse prüfte sonst schon gegen den alten Schlüssel), dann alle Geräte
+    :if ($mgr) do={ :global cfmKhApply; :global cfmKhMgr; $cfmKhApply m=[$cfmKhMgr] t="m"; :local kn [$cfmKhPush]; :log info ({%SEC033 n=$kn host=$host%}) }
+    $cfmKhLocal
+  }
   # 2) neuen Schlüssel zusätzlich hinterlegen
   :if (![$cfmDevUser name=$host serial=($d->"serial") pem=$pub add=yes]) do={ :put ({%ONB013 host=$host host2=$host%}); :return false }
   :if ($mgr) do={
@@ -201,6 +213,8 @@
   :if ([:len $name] = 0 or [:len $ip] = 0) do={ :error {%ONB023%} }
   :local b [$cfmMB]
   $cfmLoadData
+  # sshHostKeys=pin (DS1.5.1): der Adresse bis zu Schritt 2 vertrauen (erster Kontakt), danach gilt ihr Schlüssel
+  :global cfmKhTrust; $cfmKhTrust ip=$ip on=yes
   # 1) Seriennummer
   :local sc ":local s; :onerror e in={:set s [/system routerboard get serial-number]} do={}; :if ([:len \$s]=0) do={:onerror e in={:set s [/system/license/get system-id]} do={}}; :if ([:len \$s]=0) do={:onerror e in={:set s [/system/license/get software-id]} do={}}; :put \$s"
   :local r [$cfmExec ip=$ip cmd=$sc]
@@ -209,11 +223,25 @@
   :if ([:typeof [:find ($r->"output") "\r"]] = "nil") do={ :set serial [:pick ($r->"output") 0 [:find (($r->"output") . "\n") "\n"]] }
   # 2) Geräteschlüssel (asymmetrisch): Host-Key ed25519 erzeugen/exportieren, Private-Key für User cfm
   :local rk "no"; :if ($rekey = "yes") do={ :set rk "yes" }
-  :set r [$cfmExec ip=$ip cmd=(":if ([:len [/user/ssh-keys/private/find where user=cfm]] = 0 or \"" . $rk . "\" = \"yes\") do={ /ip/ssh/set host-key-type=ed25519; /ip/ssh/regenerate-host-key; :delay 1s; /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; /user/ssh-keys/private/remove [find where user=cfm]; /user/ssh-keys/private/import user=cfm private-key-file=cfm-id_ed25519.pem } else={ /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s }; :put [/file/get cfm-id_ed25519_pub.pem contents]; /file/remove [find where name~\"^cfm-id\"]")]
+  # Manager: privaten Host-Key für den Vault mitgeben (DS1.5.1, $cfmHostKeyRestore); der Import für cfm verbraucht die
+  # Datei, also vorher lesen
+  :local isM (("," . [:tostr $role] . "," . [:tostr ([$cfmInvLoad]->$name->"role")] . ",") ~ ",manager")
+  :local pv ""
+  :if ($isM) do={ :set pv ":put \"<<PRV\"; :put [/file/get cfm-id_ed25519.pem contents]; :put \"PRV>>\";" }
+  :set r [$cfmExec ip=$ip cmd=(":if ([:len [/user/ssh-keys/private/find where user=cfm]] = 0 or \"" . $rk . "\" = \"yes\") do={ /ip/ssh/set host-key-type=ed25519; /ip/ssh/regenerate-host-key; :delay 1s; /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; " . $pv . " /user/ssh-keys/private/remove [find where user=cfm]; /user/ssh-keys/private/import user=cfm private-key-file=cfm-id_ed25519.pem } else={ /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; " . $pv . " }; :put [/file/get cfm-id_ed25519_pub.pem contents]; /file/remove [find where name~\"^cfm-id\"]")]
   :local pub ($r->"output")
+  :local prv ""
+  :if ($isM) do={ :global cfmBetween; :set prv [$cfmBetween $pub "<<PRV" "PRV>>"]; :local z [:find $pub "PRV>>"]; :if ([:typeof $z] = "num") do={ :set pub [:pick $pub ($z + 5) [:len $pub]] } }
   :if (!($pub ~ "BEGIN PUBLIC KEY")) do={ :error ({%ONB025 pub=$pub%}) }
   :local kf ($b . "/meta/keys/" . [$cfmLower $name] . ".pem")
   $cfmWrite $kf [:pick $pub [:find $pub "-----BEGIN"] [:len $pub]]
+  # Host-Key festhalten (= dieser Schlüssel), mit pin gleich als known-host statt der vertrauten Adresse
+  :global cfmHostKeySet; :global cfmKhLocal; :global cfmHostKeyVault
+  $cfmHostKeySet name=$name pem=[:pick $pub [:find $pub "-----BEGIN"] [:len $pub]]
+  :if ([:len $prv] > 0) do={ $cfmHostKeyVault name=$name prv=$prv }
+  :set prv ""
+  $cfmKhLocal
+  $cfmKhTrust ip=$ip on=no
   :local du ("cfmd-" . $name)
   :global cfmDevUser
   :if (![$cfmDevUser name=$name serial=$serial]) do={ :error ({%ONB026 du=$du%}) }
@@ -318,4 +346,183 @@
   $cfmWrite $out ($s . $body)
   :if ([:len $name] = 0) do={ :put ({%ONB041 out=$out%}) }
   :return $out
+}
+
+# ---------- Host-Keys prüfen (DS1.5.1, global.rsc "sshHostKeys"="pin") ----------
+# Geräte kennen die Host-Keys der Manager (Manifest "mk" -> Rolle base, known-hosts "cfm:kh:m"; nach Enroll und
+# Schlüsselwechsel sofort per $cfmKhPush), Manager die aller aufgenommenen Geräte ("cfm:kh:d", $cfmKhLocal). Erster
+# Kontakt: Onboarding-VLAN vertraut (Rolle base), $cfmEnroll und das Onboarding vertrauen der Adresse des Geräts, bis
+# sein Schlüssel feststeht ($cfmKhTrust). Host-Key = meta/hostkeys/<n>.pub (OpenSSH), sonst aus meta/keys/<n>.pem
+# (beim Enroll ist beides derselbe Schlüssel). Der private Host-Key jedes Managers liegt im Vault (hostkey.<n>,
+# nur der Base64-Teil), $cfmHostKeyRestore spielt ihn auf einem Ersatzgerät ein.
+:global cfmKhPin do={
+  :global cfmG; :global cfmLoadData
+  :if ([:typeof $cfmG] != "array") do={ :onerror e in={ $cfmLoadData } do={ :global cfmMgrData; :set cfmMgrData 0 } }
+  :return ([:tostr ($cfmG->"sshHostKeys")] = "pin")
+}
+# Base64-Teil eines PEM (ohne Kopf, Fuß und Zeilenumbrüche)
+:global cfmPemB64 do={
+  :local p [:tostr $1]
+  :local a [:find $p "-----" 5]
+  :if ([:typeof $a] = "nil") do={ :return "" }
+  :set a [:find $p "\n" $a]
+  :local z [:find $p "-----END"]
+  :if ([:typeof $a] = "nil" or [:typeof $z] = "nil") do={ :return "" }
+  :local r ""
+  :for i from=($a + 1) to=($z - 1) do={ :local c [:pick $p $i]; :if ($c != "\n" and $c != "\r") do={ :set r ($r . $c) } }
+  :return $r
+}
+# öffentlicher ed25519-Schlüssel als PEM -> "ssh-ed25519 AAAA…" (Format von /ip/ssh/known-hosts), sonst ""
+:global cfmSshPub do={
+  :global cfmPemB64
+  :local b [$cfmPemB64 $1]
+  :if ([:len $b] = 0) do={ :return "" }
+  :local h [:convert from=base64 to=hex $b]
+  :if ([:len $h] != 88 or [:pick $h 0 24] != "302a300506032b6570032100") do={ :return "" }
+  :return ("ssh-ed25519 " . [:convert from=hex to=base64 ("0000000b7373682d6564323535313900000020" . [:pick $h 24 88])])
+}
+:global cfmHostKey do={
+  :global cfmMB; :global cfmRead; :global cfmLower; :global cfmSshPub
+  :local f ([$cfmMB] . "/meta/hostkeys/" . [$cfmLower $name] . ".pub")
+  :local k [$cfmRead $f]
+  :local z [:find $k "\n"]
+  :if ([:typeof $z] = "num") do={ :set k [:pick $k 0 $z] }
+  :if ($k ~ "^ssh-") do={ :return $k }
+  :return [$cfmSshPub [$cfmRead ([$cfmMB] . "/meta/keys/" . [$cfmLower $name] . ".pem")]]
+}
+# Host-Key eines Geräts festhalten (pem = öffentlicher Schlüssel als PEM)
+:global cfmHostKeySet do={
+  :global cfmMB; :global cfmWrite; :global cfmLower; :global cfmSshPub
+  :local k [$cfmSshPub $pem]
+  :if ([:len $k] > 0) do={ $cfmWrite ([$cfmMB] . "/meta/hostkeys/" . [$cfmLower $name] . ".pub") ($k . "\n") }
+  :return $k
+}
+# {Adresse=Host-Key} der Manager-Adressen aus global.rsc managers (je Adresse der Manager mit dieser IP im
+# Inventar); ov/ok: Schlüssel eines Managers vorab ersetzen (Schlüsselwechsel)
+:global cfmKhMgr do={
+  :global cfmG; :global cfmInvLoad; :global cfmHostKey
+  :local inv [$cfmInvLoad]
+  :local r ({})
+  :foreach ip in=($cfmG->"managers") do={
+    :foreach n,d in=$inv do={
+      :if ([:tostr ($d->"ip")] = [:tostr $ip] and ("," . [:tostr ($d->"role")] . ",") ~ ",manager") do={
+        :local k [$cfmHostKey name=$n]
+        :if ([:len $k] > 0) do={ :set ($r->[:tostr $ip]) $k }
+      }
+    }
+  }
+  :return $r
+}
+# Soll der Manager selbst: aufgenommene Geräte (ohne die Manager-Adressen, die pflegt die Rolle base) und der
+# Hook-Host (hook.hostKey)
+:global cfmKhLocal do={
+  :global cfmKhPin; :global cfmInvLoad; :global cfmEnrolled; :global cfmHostKey; :global cfmKhApply; :global cfmG
+  # ohne Daten (Backup vor dem ersten Spiegel) nichts ändern
+  :if (![$cfmKhPin] and [:typeof $cfmG] != "array") do={ :return 0 }
+  :local w ({})
+  :if ([$cfmKhPin]) do={
+    :local mi ({})
+    :foreach ip in=($cfmG->"managers") do={ :set ($mi->[:tostr $ip]) 1 }
+    :foreach n,d in=[$cfmInvLoad] do={
+      :local ip [:tostr ($d->"ip")]
+      :if ([$cfmEnrolled $d] and [:len $ip] > 0 and [:typeof ($mi->$ip)] = "nothing") do={
+        :local k [$cfmHostKey name=$n]
+        :if ([:len $k] > 0) do={ :set ($w->$ip) $k }
+      }
+    }
+    :local hh [:tostr ($cfmG->"hook"->"host")]
+    :local hk [:tostr ($cfmG->"hook"->"hostKey")]
+    :if ([:len $hh] > 0 and $hk ~ "^ssh-") do={ :set ($w->$hh) $hk }
+  }
+  :return [$cfmKhApply m=$w t="d"]
+}
+# Host-Keys der Manager per ssh-exec auf die Geräte (host= nur eines), wie das Manifest es beim nächsten Apply täte -
+# nach Enroll und Schlüsselwechsel eines Managers sofort, sonst zögen die Geräte bis dahin nicht mehr
+:global cfmKhPush do={
+  :global cfmKhPin; :global cfmKhMgr; :global cfmInvLoad; :global cfmEnrolled; :global cfmExec
+  :if (![$cfmKhPin]) do={ :return 0 }
+  :local mk [$cfmKhMgr]
+  :local c ":if ([:typeof ([/ip/ssh/get]->\"known-hosts-validation\")] != \"nothing\") do={ /ip/ssh/known-hosts/remove [find where comment=\"cfm:kh:m\"];"
+  :foreach ip,k in=$mk do={ :set c ($c . " /ip/ssh/known-hosts/remove [find where host=\"" . $ip . "\"]; /ip/ssh/known-hosts/add host=\"" . $ip . "\" key=\"" . $k . "\" comment=\"cfm:kh:m\";") }
+  :set c ($c . " }; :put kh-ok")
+  :local n 0
+  :foreach nm,d in=[$cfmInvLoad] do={
+    :if (([:len $host] = 0 or $host = $nm) and [$cfmEnrolled $d]) do={
+      :local r [$cfmExec ip=($d->"ip") cmd=$c]
+      :if (($r->"output") ~ "kh-ok") do={ :set n ($n + 1) } else={ :log warning ({%SEC026 nm=$nm o=[:pick ($r->"output") 0 120]%}) }
+    }
+  }
+  :return $n
+}
+# Adresse vorübergehend vertrauen (on=yes, 30 min) bzw. nicht mehr (on=no): erster Kontakt beim Enroll
+:global cfmKhTrust do={
+  :global cfmKhPin; :global cfmKhTmp; :global cfmKhTrusted; :global cfmKhTsSet
+  :if (![$cfmKhPin]) do={ :return false }
+  :if ([:typeof $cfmKhTmp] != "array") do={ :set cfmKhTmp ({}) }
+  :if ($on = "yes") do={ :set ($cfmKhTmp->[:tostr $ip]) (([:tonsec [:timestamp]] / 1000000000) + 1800) } else={ :set ($cfmKhTmp->[:tostr $ip]) }
+  $cfmKhTsSet [$cfmKhTrusted]
+  :return true
+}
+# Privaten Host-Key eines Managers im Vault ablegen (hostkey.<n>): prv = PEM, sonst vom Manager holen (ssh-exec; der
+# Primary bei sich selbst ohne SSH). Für $cfmHostKeySave und Enroll/Schlüsselwechsel
+:global cfmHostKeyVault do={
+  :global cfmVaultSet; :global cfmPemB64; :global cfmExec; :global cfmBetween; :global cfmInvLoad
+  :local p [:tostr $prv]
+  :if ([:len $p] = 0) do={
+    :local d ([$cfmInvLoad]->$name)
+    :local c ":onerror e in={ /file/remove [find where name~\"^cfm-hv\"] } do={}; /ip/ssh/export-host-key key-file-prefix=cfm-hv; :delay 1s; :put \"<<PRV\"; :put [/file/get cfm-hv_ed25519.pem contents]; :put \"PRV>>\"; /file/remove [find where name~\"^cfm-hv\"]"
+    :if ($name = [/system/identity/get name]) do={
+      /ip/ssh/export-host-key key-file-prefix=cfm-hv
+      :delay 1s
+      :set p [/file/get cfm-hv_ed25519.pem contents]
+      /file/remove [find where name~"^cfm-hv"]
+    } else={ :set p [$cfmBetween ([$cfmExec ip=($d->"ip") cmd=$c]->"output") "<<PRV" "PRV>>"] }
+  }
+  :local b [$cfmPemB64 $p]
+  :if ([:len $b] < 40) do={ :return false }
+  $cfmVaultSet ("hostkey." . $name) $b
+  :return true
+}
+# $cfmHostKeySave [host=<manager>]: private Host-Keys aller (bzw. eines) Manager im Vault sichern
+:global cfmHostKeySave do={
+  :global cfmInvLoad; :global cfmEnrolled; :global cfmHostKeyVault; :global cfmHostName
+  :local hn [$cfmHostName $host]; :local host $hn
+  :local n 0
+  :foreach nm,d in=[$cfmInvLoad] do={
+    :if (([:len $host] = 0 or $host = $nm) and [$cfmEnrolled $d] and ("," . [:tostr ($d->"role")] . ",") ~ ",manager") do={
+      :if ([$cfmHostKeyVault name=$nm]) do={ :set n ($n + 1); :put ({%SEC027 nm=$nm%}) } else={ :put ({%SEC028 nm=$nm%}) }
+    }
+  }
+  :return $n
+}
+# $cfmHostKeyRestore [name=<manager>]: Host-Key aus dem Vault einspielen (Ersatzgerät für einen Manager, Admin-Guide 9):
+# Host-Key und die Kopien als private Schlüssel der User (cfm, Admin-User) - die Geräte kennen den alten Manager
+# dann wieder als Host und als User cfm. Datei per :execute file= statt /file/add (das protokolliert den Inhalt)
+:global cfmHostKeyRestore do={
+  :global cfmVaultGet
+  :local nm [:tostr $name]
+  :if ([:len $nm] = 0) do={ :set nm [/system/identity/get name] }
+  :local b [$cfmVaultGet ("hostkey." . $nm)]
+  :if ([:len $b] < 40) do={ :error ({%SEC029 nm=$nm%}) }
+  :global cfmHkPem ("-----BEGIN PRIVATE KEY-----\n" . $b . "\n-----END PRIVATE KEY-----\n")
+  :onerror e in={ /file/remove [find where name~"^cfm-hr"] } do={}
+  :execute script=":global cfmHkPem; :put \$cfmHkPem" file=cfm-hr.txt
+  :local w 0
+  :while ([:len [/file/find where name="cfm-hr.txt"]] = 0 and $w < 20) do={ :delay 500ms; :set w ($w + 1) }
+  :delay 1s
+  :set cfmHkPem
+  /ip/ssh/import-host-key private-key-file=cfm-hr.txt
+  :onerror e in={ /file/remove [find where name~"^cfm-hr"] } do={}
+  :local us ({})
+  :foreach i in=[/user/ssh-keys/private/find] do={ :set ($us->[/user/ssh-keys/private/get $i user]) 1 }
+  :set ($us->"cfm") 1
+  :foreach u,x in=$us do={
+    :local old [/user/ssh-keys/private/find where user=$u]
+    /ip/ssh/export-host-key key-file-prefix=cfm-hr
+    :delay 1s
+    :onerror e in={ /user/ssh-keys/private/import user=$u private-key-file=cfm-hr_ed25519.pem; :foreach i in=$old do={ /user/ssh-keys/private/remove $i } } do={ :put ({%SEC030 u=$u e=$e%}) }
+    :onerror e in={ /file/remove [find where name~"^cfm-hr"] } do={}
+  }
+  :put ({%SEC031 nm=$nm fp=[/ip/ssh/get host-key-fingerprint]%})
+  :log info ({%SEC032 nm=$nm%})
 }

@@ -570,10 +570,26 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   }
 }
 $cfmSet m="/ip/ssh" p=({"strong-crypto"="yes";"host-key-type"="ed25519"})
-# Host-Key-Prüfung des SSH-Clients (RouterOS 7.25, nach Reset an) aus wie nach einem Update: Pull und
-# ssh-exec liefen sonst nur mit gepflegten known-hosts; Manifeste sind signiert, der Secret-Push prüft
-# die Identität (DS1.4, DS1.5)
-:if ([:typeof ([/ip/ssh/get]->"known-hosts-validation")] != "nothing") do={ $cfmSet m="/ip/ssh" p=({"known-hosts-validation"="no"}) }
+# Host-Key-Prüfung des SSH-Clients (RouterOS 7.25, nach Reset an). Standard: aus wie nach einem Update -
+# Manifeste sind signiert, der Secret-Push prüft die Identität (DS1.4, DS1.5). Mit "sshHostKeys"="pin" (DS1.5.1):
+# known-hosts für die Adressen der Manager aus dem Manifest ("mk"), Prüfung an; Manager vertrauen zusätzlich dem
+# Onboarding-VLAN (erster Kontakt) und pflegen die Schlüssel der Geräte selbst ($cfmKhLocal, Rolle manager)
+:if ([:typeof ([/ip/ssh/get]->"known-hosts-validation")] != "nothing") do={
+  :global cfmKhApply; :global cfmKhTrusted; :global cfmKhTsSet
+  :local mk ($cfmMf->"mk")
+  :if ([:tostr ($cfmG->"sshHostKeys")] = "pin" and [:typeof $mk] = "array" and [:len $mk] > 0) do={
+    $cfmKhApply m=$mk t="m"
+    :local ts ""
+    :if ($isMgr) do={ :set ts [$cfmKhTrusted] }
+    :if ([$cfmKhTsSet $ts]) do={ $cfmLog ({%SYS030 ts=$ts%}) }
+    $cfmSet m="/ip/ssh" p=({"known-hosts-validation"="yes"})
+  } else={
+    :if ([:tostr ($cfmG->"sshHostKeys")] = "pin") do={ $cfmLog ({%SYS029%}) }
+    $cfmSet m="/ip/ssh" p=({"known-hosts-validation"="no"})
+    $cfmKhApply m=({}) t="m"
+    :if ($isMgr) do={ $cfmKhApply m=({}) t="d" }
+  }
+}
 
 # --- Minimale Firewall (DR2.2). Nicht-Router bekommen einen input-Block, Router haben die
 #     Zonen-Firewall der Rolle router. Erlaubt: Antworten, ICMP, Management-Netze (MGMT-Netz,

@@ -1861,6 +1861,57 @@ rv=$(mgr '$cfmRelease msg=" dnsrec zurück" all=yes' | grep -o 'Release v[0-9]*'
 agentwait 2 "$rv" sw1 && expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "sw1: records entfernt -> Einträge abgeräumt" || bad "sw1 Apply v$rv (zurück)"
 agentwait 1 "$rv" cm1 || true
 
+step "14t. SSH host keys (DS1.5.1): sshHostKeys=pin, wrong key, rekey, vault and restore, back to off"
+khfp() { r "$1" ":put [/ip/ssh/known-hosts/get [find where host=\"$2\"] fingerprint]" | tail -1 | tr -d ' \r'; }
+hkfp() { r "$1" ':put [/ip/ssh/get host-key-fingerprint]' | tail -1 | tr -d ' \r'; }
+khfetch() { r 2 ':onerror e in={ /tool/fetch url="sftp://192.168.10.2/cfm/live/index.dat" user=cfmd-sw1 dst-path=e2e-kh.txt as-value; :put "FETCH-OK" } do={ :put ("FETCH-ERR " . $e) }; /file/remove [find where name="e2e-kh.txt"]'; }
+mgr ':global e2eGk [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eGk . ":set (\$cfmG->\"sshHostKeys\") \"pin\"\n")' >/dev/null
+out=$(mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
+echo "$out" | grep -q "^ERR" && { bad "\$cfmCheck with pin"; echo "$out" | grep "^ERR" | head -3; } || ok "\$cfmCheck: pin without errors (every manager address has a host key)"
+rv=$(mgr '$cfmRelease msg=" sshHostKeys pin" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && ok "cm1 and sw1 applied v$rv (pin)" || bad "apply v$rv (pin): cm1 $(stat cm1 res), sw1 $(stat sw1 res)"
+agentwait 3 "$rv" cm2 || true
+sleep 15
+expect 2 '([/ip/ssh/get]->"known-hosts-validation") = true and [:len [/ip/ssh/known-hosts/find where comment="cfm:kh:m" and (host="192.168.10.2" or host="192.168.10.3")]] = 2' "sw1: checks host keys, knows cm1 and cm2"
+expect 1 '([/ip/ssh/get]->"known-hosts-validation") = true and [:len [/ip/ssh/known-hosts/find where comment="cfm:kh:m"]] = 2 and [:len [/ip/ssh/known-hosts/find where comment="cfm:kh:d" and host="192.168.10.21"]] = 1 and [:len [/log/find where message~"^cfm-SYS030 "]] >= 1' "cm1: managers and sw1 pinned, onboarding VLAN trusted"
+[ -n "$(hkfp 1)" ] && [ "$(khfp 2 192.168.10.2)" = "$(hkfp 1)" ] && ok "sw1 has the current host key of cm1" || bad "sw1: key of cm1 $(khfp 2 192.168.10.2) != $(hkfp 1)"
+[ "$(khfp 1 192.168.10.21)" = "$(hkfp 2)" ] && ok "cm1 has the current host key of sw1" || bad "cm1: key of sw1 $(khfp 1 192.168.10.21) != $(hkfp 2)"
+t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
+for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 3; done
+[ "$(stat sw1 t)" != "$t0" ] && [ "$(stat sw1 res)" = ok ] && ok "push cm1 -> sw1, pull sw1 -> cm1 and status back with host key checks" || bad "push/pull with pin: $(stat sw1 res)"
+mgr ':put ("SP=" . [$cfmSecretPush host=sw1])' | grep -q "SP=1" && ok "secret push with host key check" || bad "secret push with pin"
+mgr ':put ("HS=" . [$cfmHostKeySave])' | grep -q "HS=2" && expect 1 '[:len [/ppp/secret/find where name="cfm:hostkey.cm1"]] = 1 and [:len [/ppp/secret/find where name="cfm:hostkey.cm2"]] = 1' "vault: private host keys of cm1 and cm2" || bad "\$cfmHostKeySave"
+# wrong key on sw1: SFTP to cm1 refused, $cfmTrust repairs it
+r 2 '/ip/ssh/known-hosts/remove [find where host="192.168.10.2"]; /ip/ssh/known-hosts/add host=192.168.10.2 key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKnHlTziq2QWwz0S2P2tHaqqLbnz0gWdehAafAPv5ukf" comment="cfm:kh:m"' >/dev/null
+khfetch | grep -q "host key not trusted" && ok "sw1 refuses cm1 with a wrong host key" || bad "sw1 accepted a wrong host key of cm1"
+mgr ':global cfmTrust; :put ("T=" . [$cfmTrust host=sw1])' | grep -q "T=1" && khfetch | grep -q "FETCH-OK" && ok "\$cfmTrust host=sw1 sets the right key again" || bad "\$cfmTrust did not repair the key"
+# rekey of sw1: cm1 learns the new key at once
+out=$(mgr '$cfmRekey host=sw1 sftp=yes')
+echo "$out" | grep -q "$(txr ONB020 host="sw1")" && [ "$(khfp 1 192.168.10.21)" = "$(hkfp 2)" ] && ok "rekey sw1: cm1 pins the new host key" || { bad "rekey sw1 with pin: $(khfp 1 192.168.10.21) / $(hkfp 2)"; echo "$out" | tail -3; }
+mgr ':global cfmExec; :put ("X=" . ([$cfmExec ip=192.168.10.21 cmd=":put e2e"]->"output"))' | grep -q "X=e2e" && ok "cm1 -> sw1 after the rekey" || bad "cm1 -> sw1 after the rekey"
+# rekey of the primary itself: devices learn its new host key at once
+fpo=$(hkfp 1)
+out=$(mgr '$cfmRekey host=cm1 sftp=yes')
+fpn=$(hkfp 1)
+echo "$out" | grep -q "$(txr ONB020 host="cm1")" && [ "$fpn" != "$fpo" ] && [ "$(khfp 2 192.168.10.2)" = "$fpn" ] && [ "$(khfp 3 192.168.10.2)" = "$fpn" ] && ok "rekey cm1: sw1 and cm2 know the new host key of cm1" || { bad "rekey cm1 with pin: $fpo -> $fpn, sw1 $(khfp 2 192.168.10.2), cm2 $(khfp 3 192.168.10.2)"; echo "$out" | tail -4; }
+khfetch | grep -q "FETCH-OK" && ok "sw1 pulls from cm1 after its rekey" || bad "sw1 -> cm1 after the rekey of cm1"
+# replacement manager: new host key, then $cfmHostKeyRestore from the vault
+mgr ':global cfmHostKeyVault; :put ("HV=" . [$cfmHostKeyVault name=cm1])' | grep -q "HV=true" || bad "vault after the rekey of cm1"
+r 1 '/ip/ssh/regenerate-host-key' >/dev/null; sleep 2
+khfetch | grep -q "host key not trusted" && ok "new host key on cm1 (replacement): sw1 refuses it" || bad "sw1 accepted the new host key of cm1"
+out=$(mgr '$cfmHostKeyRestore')
+[ "$(hkfp 1)" = "$fpn" ] && khfetch | grep -q "FETCH-OK" && ok "\$cfmHostKeyRestore: host key from the vault, sw1 pulls again" || { bad "\$cfmHostKeyRestore: $(hkfp 1) != $fpn"; echo "$out" | tail -3; }
+mgr ':global cfmExec; :put ("X=" . ([$cfmExec ip=192.168.10.21 cmd=":put e2e"]->"output"))' | grep -q "X=e2e" && ok "cm1 -> sw1 after the restore (user key cfm)" || bad "cm1 -> sw1 after the restore"
+expect 1 '[:len [/log/find where message~"MC4CAQ|BEGIN PRIVATE"]] = 0' "cm1: no private key in the log"
+# back to off
+mgr ':global e2eGk; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eGk' >/dev/null
+rv=$(mgr '$cfmRelease msg=" sshHostKeys off" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && ok "cm1 and sw1 applied v$rv (off)" || bad "apply v$rv (off): cm1 $(stat cm1 res), sw1 $(stat sw1 res)"
+agentwait 3 "$rv" cm2 || true
+sleep 15
+expect 2 '([/ip/ssh/get]->"known-hosts-validation") != true and [:len [/ip/ssh/known-hosts/find where comment~"^cfm:kh"]] = 0' "sw1: no host key check, cfm entries removed"
+expect 1 '([/ip/ssh/get]->"known-hosts-validation") != true and [:len [/ip/ssh/known-hosts/find where comment~"^cfm:kh"]] = 0' "cm1: no host key check, cfm entries removed"
+
 step "15. Werks-User admin abschalten (zuletzt: danach kein admin-SSH mehr auf sw1)"
 # Antwort mit Markierung, weil die ssh-exec-Ausgabe mit Zeilenumbruch endet (tail -1 wäre leer)
 chk() { mgr ':global cfmExec; :local r [$cfmExec ip=192.168.10.21 cmd="'"$1"'"]; :put ("RES=" . ($r->"output"))' | sed -n 's/^RES=//p' | head -1; }

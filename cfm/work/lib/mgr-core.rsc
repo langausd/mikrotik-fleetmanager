@@ -388,6 +388,9 @@
     :if ([$cfmEnrolled $hd] and [:len [:tostr ($hd->"ip")]] > 0 and $hn ~ "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\$") do={ :set ($dnsH->$hn) [:tostr ($hd->"ip")] }
   }
   :local ord [$cfmJson ($b . "/meta/upgrade.dat")]
+  # Host-Keys der Manager (DS1.5.1), nur mit sshHostKeys=pin
+  :global cfmKhPin; :global cfmKhMgr; :local mk ({})
+  :if ([:typeof $cfmKhPin] != "nothing") do={ :if ([$cfmKhPin]) do={ :set mk [$cfmKhMgr] } }
   :local cnt 0
   # MACs der Router (DP3.1): Die Filter isolierter VLANs erkennen das Gateway an ihnen (ein Bridge-Filter
   # kann IP-Adressen nicht zuverlässig prüfen). Nur, wenn ein VLAN isoliert ist - sonst bliebe jedes
@@ -472,6 +475,7 @@
           :if ($rl ~ ",router," and [:len $wgpub] > 0) do={ :set ($m->"wgpub") $wgpub }
           :if ($rl ~ ",router," and [:len $wgsp] > 0) do={ :set ($m->"wgsitepub") $wgsp }
           :if ([:len $rmac] > 0) do={ :set ($m->"rmac") $rmac }
+          :if ([:len $mk] > 0) do={ :set ($m->"mk") $mk }
           # Zertifikat (DS3.6, lib/mgr-tls.rsc): Name, bereitliegendes Zertifikat mit Hash; ändert den Manifest-Hash
           # des Agents nicht (ein neues Zertifikat ist kein Apply)
           :if ([:len [:tostr ($cfmG->"tls"->"signer")]] > 0) do={

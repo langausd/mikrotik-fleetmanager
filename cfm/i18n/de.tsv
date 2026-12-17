@@ -395,6 +395,11 @@ CHK235	L	capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"
 CHK236	L	capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 6.7)
 CHK237	L	capsmanApi: "plain" wirkt nur mit "ssl"="yes"
 CHK238	L	capsmanApi: "sslPort" ist keine Zahl ({csp})
+CHK239	L	global.rsc sshHostKeys: "pin" oder leer, nicht "{shk}"
+CHK240	L	global.rsc hook.hostKey: OpenSSH-Format "ssh-ed25519 AAAA..." (z.B. aus ssh-keyscan -t ed25519 <host>)
+CHK241	L	sshHostKeys=pin: zur Adresse {ip} aus managers gibt es keinen Manager mit Host-Key im Inventar - die Geräte erreichten ihn danach nicht mehr
+CHK242	L	sshHostKeys=pin: privater Host-Key von {n} nicht im Vault - $cfmHostKeySave host={n} (für den Ersatz des Managers, $cfmHostKeyRestore)
+CHK243	L	sshHostKeys=pin: hook.host ohne hook.hostKey - die externe Sicherung scheitert an der Host-Key-Prüfung
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
 CHW002	L	wifi.rsc: SSID-Schlüssel cap ist reserviert (Datapath cfm-cap der APs, DW1.3)
@@ -1227,6 +1232,14 @@ SEC022	-	Rekey {name}: neuer Geräteschlüssel aktiv
 SEC023	L	Geräteschlüssel {name} erneuert
 SEC024	-	Rekey {name}: gerade nicht möglich (Apply läuft oder nicht erreichbar), später erneut: {output}
 SEC025	L	CAPsMAN per Secret-Push eingeschaltet - Apply für die eigenen Radios
+SEC026	L	known-hosts auf {nm} nicht gesetzt: {o}
+SEC027	-	Host-Key von {nm} im Vault gesichert (hostkey.{nm})
+SEC028	-	Host-Key von {nm} nicht gesichert (Gerät nicht erreichbar oder kein ed25519)
+SEC029	-	kein Host-Key für {nm} im Vault (hostkey.{nm}) - auf dem alten Manager $cfmHostKeySave, Vault-Backup bzw. Backup-Manager
+SEC030	-	privater Schlüssel für User {u} nicht ersetzt: {e}
+SEC031	-	Host-Key von {nm} eingespielt, Fingerprint {fp} - die Geräte erreichen diesen Manager wieder
+SEC032	L	Host-Key von {nm} aus dem Vault eingespielt
+SEC033	L	sshHostKeys=pin: {n} Geräten den neuen Host-Key von {host} mitgeteilt
 SHW000	-	Anzeigen und Probelauf
 SHW001	L	Aufruf: $cfmShow host=<name> [ver=<N>] [objects=yes]
 SHW002	-	{host} ({src}): Rollen base,{role}  Ring {ring} (v{ring2})  MGMT {ip}  Seriennr. {serial}  aufgenommen: {en}
@@ -1348,6 +1361,11 @@ SYS022	L	Probelauf: würde ein selbstsigniertes Zertifikat cfm-api für api-ssl 
 SYS023	L	Zertifikat cfm-api für api-ssl angelegt (selbstsigniert), Fingerprint {fp}
 SYS024	L	Zertifikat cfm-api für api-ssl nicht angelegt: {e}
 SYS025	L	Zertifikat cfm-api entfernt (capsmanApi ohne ssl oder api-ssl aus tls)
+SYS026	L	known-hosts: Eintrag {h} entfernt (nicht mehr im Soll oder anderer Schlüssel)
+SYS027	L	known-hosts: Host-Key für {h} gesetzt
+SYS028	L	known-hosts: Host-Key für {h} nicht gesetzt: {e}
+SYS029	L	sshHostKeys=pin, aber das Manifest bringt keine Host-Keys der Manager - Prüfung bleibt aus (Manager älter als 1.0?)
+SYS030	L	SSH-Client prüft Host-Keys (sshHostKeys=pin), vertraute Netze: {ts}
 TCA000	-	Werkzeug acme-dns-auth.py
 TCA001	-	acme-dns-auth: kein Konto für {n} - erst --register {n}
 TCS000	-	Werkzeug cfm-cert-signer.py

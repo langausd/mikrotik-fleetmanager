@@ -220,6 +220,15 @@ $cfmEnsure m="/user/group" k="grp:dev" n=({"name"="cfm-dev"}) p=({"name"="cfm-de
   }
 }
 
+# --- Host-Keys der Geräte (DS1.5.1, sshHostKeys=pin): known-hosts "cfm:kh:d" aus dem Inventar, nach dem Apply in
+#     eigenem Lauf (braucht die Manager-Funktionen); ohne pin räumt er sie weg. Der Primary sichert dabei fehlende
+#     private Host-Keys der Manager im Vault ($cfmHostKeySave) ---
+:if ($cfmDry != true and [:typeof ([/ip/ssh/get]->"known-hosts-validation")] != "nothing") do={
+  :local hs ""
+  :if (!$backup and [:tostr ($cfmG->"sshHostKeys")] = "pin") do={ :set hs ":global cfmInvLoad; :global cfmVaultGet; :global cfmHostKeySave; :foreach n,d in=[\$cfmInvLoad] do={ :if ((\",\" . [:tostr (\$d->\"role\")] . \",\") ~ \",manager\" and [:len [\$cfmVaultGet (\"hostkey.\" . \$n)]] = 0) do={ \$cfmHostKeySave host=\$n } };" }
+  :execute (":delay 5s; :onerror e in={ /system script run cfm-mgr; :global cfmKhLocal; \$cfmKhLocal; " . $hs . " } do={ :log warning (\"cfm-kh: \" . \$e) }")
+}
+
 # --- CAPsMAN (DW1.5): eigene Rolle capsman. Hat im Inventar noch kein Gerät diese Rolle, bleibt der
 #     Primary übergangsweise CAPsMAN (der Manager nennt ihn dann im Manifest-Feld cm). Der Backup
 #     rendert keinen CAPsMAN mehr – bei einem Ausfall zieht die Rolle capsman auf ein anderes Gerät ---

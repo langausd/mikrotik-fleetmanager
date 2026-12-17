@@ -339,6 +339,11 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK236` | `capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 6.7)` |
 | `cfm-CHK237` | `capsmanApi: "plain" wirkt nur mit "ssl"="yes"` |
 | `cfm-CHK238` | `capsmanApi: "sslPort" ist keine Zahl ({csp})` |
+| `cfm-CHK239` | `global.rsc sshHostKeys: "pin" oder leer, nicht "{shk}"` |
+| `cfm-CHK240` | `global.rsc hook.hostKey: OpenSSH-Format "ssh-ed25519 AAAA..." (z.B. aus ssh-keyscan -t ed25519 <host>)` |
+| `cfm-CHK241` | `sshHostKeys=pin: zur Adresse {ip} aus managers gibt es keinen Manager mit Host-Key im Inventar - die Geräte erreichten ihn danach nicht mehr` |
+| `cfm-CHK242` | `sshHostKeys=pin: privater Host-Key von {n} nicht im Vault - $cfmHostKeySave host={n} (für den Ersatz des Managers, $cfmHostKeyRestore)` |
+| `cfm-CHK243` | `sshHostKeys=pin: hook.host ohne hook.hostKey - die externe Sicherung scheitert an der Host-Key-Prüfung` |
 
 <a id="chw"></a>
 ## CHW – Prüfung der WLAN-Daten ($cfmCheck)
@@ -627,6 +632,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-SEC019` | `Aufruf: $cfmRekey host=<name> \| all=yes [sftp=yes]` |
 | `cfm-SEC023` | `Geräteschlüssel {name} erneuert` |
 | `cfm-SEC025` | `CAPsMAN per Secret-Push eingeschaltet - Apply für die eigenen Radios` |
+| `cfm-SEC026` | `known-hosts auf {nm} nicht gesetzt: {o}` |
+| `cfm-SEC032` | `Host-Key von {nm} aus dem Vault eingespielt` |
+| `cfm-SEC033` | `sshHostKeys=pin: {n} Geräten den neuen Host-Key von {host} mitgeteilt` |
 
 <a id="shw"></a>
 ## SHW – Anzeigen und Probelauf
@@ -694,6 +702,11 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-SYS023` | `Zertifikat cfm-api für api-ssl angelegt (selbstsigniert), Fingerprint {fp}` |
 | `cfm-SYS024` | `Zertifikat cfm-api für api-ssl nicht angelegt: {e}` |
 | `cfm-SYS025` | `Zertifikat cfm-api entfernt (capsmanApi ohne ssl oder api-ssl aus tls)` |
+| `cfm-SYS026` | `known-hosts: Eintrag {h} entfernt (nicht mehr im Soll oder anderer Schlüssel)` |
+| `cfm-SYS027` | `known-hosts: Host-Key für {h} gesetzt` |
+| `cfm-SYS028` | `known-hosts: Host-Key für {h} nicht gesetzt: {e}` |
+| `cfm-SYS029` | `sshHostKeys=pin, aber das Manifest bringt keine Host-Keys der Manager - Prüfung bleibt aus (Manager älter als 1.0?)` |
+| `cfm-SYS030` | `SSH-Client prüft Host-Keys (sshHostKeys=pin), vertraute Netze: {ts}` |
 
 <a id="tls"></a>
 ## TLS – TLS-Zertifikate

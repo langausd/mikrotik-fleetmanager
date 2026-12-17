@@ -213,6 +213,23 @@
   }
   :if ($v6 and [:len $p6] = 0 and [:len $u6] = 0) do={ :set ($warn->[:len $warn]) {%CHK059%} }
   :if ($v6 and [:len $vrN] > 0) do={ :set ($warn->[:len $warn]) ({%CHK060 vrN=$vrN%}) }
+  # Host-Keys (DS1.5.1): "sshHostKeys"="pin" braucht für jede Adresse in managers einen Manager mit Host-Key -
+  # sonst schnitte das Release die Geräte vom Manager ab
+  :local shk [:tostr ($cfmG->"sshHostKeys")]
+  :if ([:len $shk] > 0 and $shk != "pin" and $shk != "off") do={ :set ($err->[:len $err]) ({%CHK239 shk=$shk%}) }
+  :local hhk [:tostr ($cfmG->"hook"->"hostKey")]
+  :if ([:len $hhk] > 0 and !($hhk ~ "^ssh-[a-z0-9-]+ [A-Za-z0-9+/=]+\$")) do={ :set ($err->[:len $err]) {%CHK240%} }
+  :if ($shk = "pin") do={
+    :global cfmInvLoad; :global cfmHostKey
+    :local inv [$cfmInvLoad]
+    :foreach ip in=($cfmG->"managers") do={
+      :local k ""
+      :foreach n,d in=$inv do={ :if ([:tostr ($d->"ip")] = [:tostr $ip] and ("," . [:tostr ($d->"role")] . ",") ~ ",manager") do={ :set k [$cfmHostKey name=$n] } }
+      :if ([:len $k] = 0) do={ :set ($err->[:len $err]) ({%CHK241 ip=$ip%}) }
+    }
+    :foreach n,d in=$inv do={ :if (("," . [:tostr ($d->"role")] . ",") ~ ",manager" and [:len [$cfmVaultGet ("hostkey." . $n)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK242 n=$n%}) } }
+    :if ([:len [:tostr ($cfmG->"hook"->"host")]] > 0 and [:len $hhk] = 0) do={ :set ($warn->[:len $warn]) {%CHK243%} }
+  }
   # API-Zugang auf dem CAPsMAN (DU2.1): Adressen gültig, Passwort im Vault
   :local capi ($cfmG->"capsmanApi")
   :if ([:typeof $capi] = "array") do={

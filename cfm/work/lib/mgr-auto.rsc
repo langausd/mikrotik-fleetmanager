@@ -168,6 +168,7 @@
       }
     }
   }
+  :global cfmKhPin; :local khp false; :onerror e in={ :set khp [$cfmKhPin] } do={}
   :foreach name,d in=[$cfmInvLoad] do={
     # Dateiname aus der Seriennummer: Die System-ID einer CHR kann "/" enthalten (TODO 42)
     :local sfn ""
@@ -179,7 +180,10 @@
     :local own ([:len [/ip/address/find where address~("^" . [:tostr ($d->"ip")] . "/")]] > 0)
     :if ([$get s=$src u=$u r=("meta/keys/" . [$cfmLower $name] . ".pem") l=($b . "/meta/keys/" . [$cfmLower $name] . ".pem")] and !$own) do={ $cfmDevUser name=$name serial=($d->"serial") dis=yes }
     :foreach f in={"status.dat";"export.rsc";"audit.txt"} do={ $get s=$src u=$u r=("state/" . [$cfmLower $name] . "/" . $f) l=($b . "/state/" . [$cfmLower $name] . "/" . $f) }
+    # Host-Keys (DS1.5.1): auch der Backup prüft sie mit sshHostKeys=pin
+    :if ($khp) do={ $get s=$src u=$u r=("meta/hostkeys/" . [$cfmLower $name] . ".pub") l=($b . "/meta/hostkeys/" . [$cfmLower $name] . ".pub") }
   }
+  :global cfmKhLocal; :if ($khp) do={ :onerror e in={ $cfmKhLocal } do={} }
   # RouterOS-Aufträge und ihre Pakete (TODO 7): Nach einer Beförderung bauen die Manifeste auf meta/upgrade.dat
   # auf, die Geräte laden die Pakete dann hier. Pfad im Auftrag auf die eigene Ablage umschreiben (pkgPath kann
   # abweichen). Nur Pakete offener Aufträge, je Datei nur einmal (Größe stimmt); zu wenig Platz: Warnung, der

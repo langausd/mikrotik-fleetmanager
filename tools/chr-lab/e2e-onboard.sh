@@ -5,7 +5,9 @@
 #   vm3 = neues Gerät "ob1" an cm1/ether3 (Stern-Topologie aus lab.sh)
 # Der Werkszustand wird auf dem frischen CHR simuliert: 192.168.88.1 auf ether2,
 # admin ohne Passwort (echte Geräte: Aufkleber-Passwort per $cfmRegister pw=...).
-#   ./e2e-onboard.sh [fresh] [dhcp] [manual] [devmode] [queue]
+#   ./e2e-onboard.sh [fresh] [dhcp] [manual] [devmode] [queue] [pin]
+#   pin = with global.rsc "sshHostKeys"="pin" (DS1.5.1): the manager checks host keys, first contact through the
+#          trusted onboarding VLAN and the address trusted by the enroll
 #   dhcp = Werksgerät im CAPs-Modus: DHCP-Client auf dem Uplink statt 192.168.88.1, wie ein hAP,
 #          der per PoE an ether1 hängt (dessen normale Werks-Config dort eine WAN-Firewall hat)
 #   manual = Switch gilt als nicht verwaltet ($cfmOnboard manual=yes, TODO 31): der Test schaltet
@@ -43,7 +45,8 @@ devmode() { (timeout 20 ./lab.sh ssh 3 "/system/device-mode/update mode=$1" >/de
 stat() { mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$1"'/status.dat"]->"'"$2"'")]' | tail -1; }
 
 fresh=0; mode=static; man=0; dm=0; q=0
-for a in "$@"; do case $a in fresh) fresh=1;; dhcp) mode=dhcp;; manual) man=1;; devmode) dm=1;; queue) q=1;; esac; done
+pin=0
+for a in "$@"; do case $a in fresh) fresh=1;; dhcp) mode=dhcp;; manual) man=1;; devmode) dm=1;; queue) q=1;; pin) pin=1;; esac; done
 if [ $fresh = 1 ]; then
   step "VMs neu aufsetzen"
   ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 3
@@ -66,6 +69,14 @@ expect 1 '[:len [/ip/dhcp-server/find where name=dhcp88]] = 1' "cm1: DHCP im Onb
 asc=':global cfmAsc; :local s "best\C3\A4tigt \E2\80\93 f\C3\BCr Gr\C3\B6\C3\9Fe"; :local p "plain"; :put ("A=" . [$cfmAsc $s] . "|" . [$cfmAsc $p])'
 mgr "$asc" | grep -q "A=bestaetigt - fuer Groesse|plain" && ok "\$cfmAsc: Umlaute und Gedankenstrich in ASCII" || bad "\$cfmAsc: $(mgr "$asc" | tail -1)"
 
+if [ $pin = 1 ]; then
+  step "1b. sshHostKeys=pin on cm1 (DS1.5.1)"
+  mgr '/file/set [/file/find name="cfm/work/global.rsc"] contents=([/file/get [/file/find name="cfm/work/global.rsc"] contents] . ":set (\$cfmG->\"sshHostKeys\") \"pin\"\n")' >/dev/null
+  rv=$(mgr '$cfmRelease all=yes msg=" pin"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+  for _ in $(seq 1 45); do [ "$(stat cm1 v)" = "$rv" ] && break; sleep 4; done
+  [ "$(stat cm1 res)" = ok ] && [ "$(stat cm1 v)" = "$rv" ] && ok "cm1 applied v$rv (pin)" || bad "cm1 apply v$rv (pin): $(stat cm1 res)"
+  expect 1 '([/ip/ssh/get]->"known-hosts-validation") = true and [:len [/ip/ssh/known-hosts/find where comment="cfm:kh:m"]] = 1 and [:len [/log/find where message~"^cfm-SYS030 .*192.168.88.0/24"]] >= 1' "cm1: checks host keys, knows its own key, trusts the onboarding VLAN"
+fi
 serial=$(r 3 ':put [/system/license/get system-id]' | tail -1)
 if [ $mode = dhcp ]; then
   step "2. Werkszustand auf vm3 simulieren: CAPs-Modus (DHCP-Client auf dem Uplink, keine 192.168.88.1)"
@@ -199,6 +210,16 @@ expect 1 '[/interface/bridge/port/get [find interface=ether3] frame-types] = "ad
 expect 1 '[:len [/system/scheduler/find where name=cfm-onboard-revert]] = 0' "cm1: Fail-safe-Timer entfernt"
 waitssh 3 && expect 3 '[/system/identity/get name] = "ob1"' "ob1: Identity gesetzt, per SSH erreichbar" || bad "ob1 nicht per SSH erreichbar"
 expect 3 '[/interface/bridge/get bridge vlan-filtering]' "ob1: VLAN-Filtering aktiv"
+
+if [ $pin = 1 ]; then
+  step "5b. Host keys after the onboarding (DS1.5.1)"
+  sleep 10
+  fp3=$(r 3 ':put [/ip/ssh/get host-key-fingerprint]' | tail -1 | tr -d ' ')
+  fp1=$(r 1 ':put [/ip/ssh/known-hosts/get [find where host="192.168.10.23"] fingerprint]' | tail -1 | tr -d ' ')
+  [ -n "$fp3" ] && [ "$fp3" = "$fp1" ] && ok "cm1 knows the host key of ob1 ($fp3)" || bad "host key of ob1 on cm1: $fp1 != $fp3"
+  expect 3 '([/ip/ssh/get]->"known-hosts-validation") = true and [:len [/ip/ssh/known-hosts/find where comment="cfm:kh:m" and host="192.168.10.2"]] = 1' "ob1: checks host keys, knows cm1"
+  mgr ':global cfmKhTmp; :put ("TMP=" . [:len $cfmKhTmp])' | grep -q "TMP=0" && ok "cm1: no address trusted any more after the enroll" || bad "cm1: address still trusted after the enroll"
+fi
 
 step "6. Ablage unter flash/, wenn RouterOS flash/ als disk meldet (Hardware 2026-12-07)"
 # CHR hat kein flash/: eine tmpfs-Disk mit dem Namen flash zeigt sich wie beim hEX als Typ disk. Der Agent legt Zustand

@@ -39,6 +39,7 @@
   "onboard"={"timeout"="60m";"mtHosts"={"upgrade.mikrotik.com";"download.mikrotik.com";"cdn.mikrotik.com"}};
   "users"={"netadmin"="full"};
   "adminUser"="disable";
+  "sshHostKeys"="";
   "services"={"ssh"=22;"winbox"=8291};
   "capsmanApi"={"from"={};"ssl"="yes";"plain"="no"};
   "tls"={};

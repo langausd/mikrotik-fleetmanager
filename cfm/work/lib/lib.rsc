@@ -703,3 +703,61 @@
   }
   :return ({%APL056 out=$out n=$n%})
 }
+
+# ---------- Host-Keys der SSH-Gegenstellen (DS1.5.1, global.rsc "sshHostKeys"="pin") ----------
+# known-hosts mit Kommentar "cfm:kh:<t>" auf den Soll-Stand m={Adresse=Schlüssel} bringen (t: m = Manager, aus dem
+# Manifest; d = Geräte und Hook-Host, nur auf Managern). RouterOS kennt je Adresse nur einen Eintrag und kein set:
+# abweichende werden ersetzt, auch einer ohne cfm-Kommentar (er gehört dann cfm). Rückgabe: Zahl der Änderungen
+:global cfmKhApply do={
+  :global cfmLog; :global cfmDry; :global cfmStat
+  :local w $m
+  :if ([:typeof $w] != "array") do={ :set w ({}) }
+  :local tag ("cfm:kh:" . $t)
+  :local n 0
+  :foreach i in=[/ip/ssh/known-hosts/find where comment=$tag] do={
+    :local h [:tostr [/ip/ssh/known-hosts/get $i host]]
+    :if ([:tostr ($w->$h)] != [:tostr [/ip/ssh/known-hosts/get $i key]]) do={
+      $cfmLog ({%SYS026 h=$h%})
+      :if ($cfmDry != true) do={ /ip/ssh/known-hosts/remove $i }
+      :set n ($n + 1)
+    }
+  }
+  :foreach h,k in=$w do={
+    :local ids [/ip/ssh/known-hosts/find where host=$h]
+    :local ok false
+    :if ([:len $ids] > 0) do={ :set ok ([:tostr [/ip/ssh/known-hosts/get [:pick $ids 0] key]] = $k and [:tostr [/ip/ssh/known-hosts/get [:pick $ids 0] comment]] = $tag) }
+    :if (!$ok) do={
+      $cfmLog ({%SYS027 h=$h%})
+      :if ($cfmDry != true) do={
+        :onerror e in={
+          :if ([:len $ids] > 0) do={ /ip/ssh/known-hosts/remove $ids }
+          /ip/ssh/known-hosts/add host=$h key=$k comment=$tag
+        } do={ $cfmLog ({%SYS028 h=$h e=$e%}) }
+      }
+      :set n ($n + 1)
+    }
+  }
+  :if ($n > 0 and [:typeof $cfmStat] = "array") do={ :set ($cfmStat->"set") (($cfmStat->"set") + $n) }
+  :return $n
+}
+# Vertraute Netze des SSH-Clients auf Managern: Onboarding-VLAN(s) (erster Kontakt mit Werksgeräten) und Adressen,
+# denen $cfmEnroll bzw. das Onboarding gerade vertraut (cfmKhTmp {Adresse=Ablauf in s seit Epoche}, 30 min)
+:global cfmKhTrusted do={
+  :global cfmVlans; :global cfmNet; :global cfmKhTmp
+  :local r ({})
+  :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"onboard")] = "yes") do={ :local nn [$cfmNet $vid]; :if ([:len [:tostr ($nn->"net")]] > 0) do={ :set ($r->[:len $r]) [:tostr ($nn->"net")] } } }
+  :local now ([:tonsec [:timestamp]] / 1000000000)
+  :if ([:typeof $cfmKhTmp] = "array") do={ :foreach a,t in=$cfmKhTmp do={ :if ([:tonum $t] > $now) do={ :set ($r->[:len $r]) ($a . "/32") } } }
+  :local s ""
+  :foreach x in=$r do={ :set s ($s . "," . $x) }
+  :return [:pick $s 1 [:len $s]]
+}
+# trusted-subnets setzen, wenn sie sich gegenüber dem zuletzt gesetzten Wert ändern (RouterOS liest IPv4-Netze dort
+# als "::/24" zurück, ein Vergleich mit dem Gerät taugt nicht; nach einem Neustart einmal neu gesetzt)
+:global cfmKhTsSet do={
+  :global cfmKhTsLast; :global cfmDry
+  :if ($cfmDry = true or [:tostr $cfmKhTsLast] = [:tostr $1]) do={ :return false }
+  :local ok false
+  :onerror e in={ /ip/ssh/set known-hosts-trusted-subnets=[:tostr $1]; :set cfmKhTsLast [:tostr $1]; :set ok true } do={}
+  :return $ok
+}

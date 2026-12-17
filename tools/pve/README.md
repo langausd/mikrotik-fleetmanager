@@ -1,51 +1,51 @@
-# Proxmox → cfm: Gäste als feste Lease (`tools/pve/`)
+# Proxmox → cfm: guests as a static lease (`tools/pve/`)
 
-`cfm-lease-pve.py` trägt Gäste eines Proxmox-Hosts als feste DHCP-Lease in cfm ein (TODO 102, DN1.3, Admin-Guide
-8.22). Es läuft auf dem PVE-Host als root und ruft am Primary-Manager das Skript `cfm-lease` auf (User `cfm-lease`,
-nur per Key, nur von der Adresse des PVE-Hosts). Der Manager wählt die Adresse, schreibt `leases.rsc` und gibt ein
-Release heraus.
+*Deutsch: [README_de.md](README_de.md)*
 
-* **Welche Gäste:** nur mit PVE-Tag `cfm` (`TAG`). Name = VM-Name bzw. Hostname des Containers, als DNS-Label
-  (`web_01` → `web-01`). MAC und VLAN aus `net0` (`tag=`); ohne Tag aus `VLAN_MAP` (`vmbr1=40`) oder `DEFAULT_VLAN`.
-  Container mit fester Adresse in `net0` werden übersprungen.
-* **Wann:** systemd-Timer alle 2 Minuten (`sweep`). Was eingetragen ist, merkt sich das Tool in `STATE`; ein Gast wird
-  erst wieder gefragt, wenn sich Name, MAC oder VLAN ändern (`--force` fragt alle). Gibt es einen eingetragenen Gast
-  im ganzen Cluster nicht mehr (`pvesh get /cluster/resources`), entfernt der Sweep die Lease (`del` mit der MAC –
-  der Manager lehnt ab, wenn die Lease inzwischen eine andere MAC hat). Migrierte Gäste bleiben, `DEL_GONE=no`
-  schaltet das Entfernen ab.
-* **Community Scripts:** Proxmox selbst kennt keinen Hook beim Anlegen eines Gasts. Die Proxmox Community Scripts
-  rufen nach dem Anlegen eines Containers `var_post_install` auf dem Host auf (Umgebung `CTID`, `HN`, …);
-  `cfm-lease-hook.sh` setzt dann den Tag und trägt den Container sofort ein. Für VMs gibt es diesen Hook nicht – sie
-  erfasst der Timer, sobald sie den Tag haben.
+`cfm-lease-pve.py` adds guests of a Proxmox host to cfm as a static DHCP lease (TODO 102, DN1.3, admin guide 8.22). It
+runs on the PVE host as root and calls the script `cfm-lease` on the primary manager (user `cfm-lease`, key only,
+only from the address of the PVE host). The manager picks the address, writes `leases.rsc` and creates a release.
 
-## Einrichten
+* **Which guests:** only those with the PVE tag `cfm` (`TAG`). Name = VM name or hostname of the container, as a DNS
+  label (`web_01` → `web-01`). MAC and VLAN from `net0` (`tag=`); without a tag from `VLAN_MAP` (`vmbr1=40`) or
+  `DEFAULT_VLAN`. Containers with a fixed address in `net0` are skipped.
+* **When:** systemd timer every 2 minutes (`sweep`). The tool remembers what it added in `STATE`; a guest is only
+  asked about again when its name, MAC or VLAN changes (`--force` asks about all). If a registered guest no longer
+  exists anywhere in the cluster (`pvesh get /cluster/resources`), the sweep removes the lease (`del` with the MAC –
+  the manager refuses if the lease has a different MAC by now). Migrated guests stay, `DEL_GONE=no` turns removal
+  off.
+* **Community scripts:** Proxmox itself has no hook for creating a guest. After creating a container, the Proxmox
+  community scripts call `var_post_install` on the host (environment `CTID`, `HN`, …); `cfm-lease-hook.sh` then sets
+  the tag and adds the container right away. VMs have no such hook – the timer picks them up once they have the tag.
 
-Am Manager (`global.rsc`): `"lease"={"from"={"<IP des PVE-Hosts>"}}`, dann den Schlüssel als
-`work/authorized_keys.cfm-lease` ablegen und `$cfmRelease`.
+## Setup
 
-Auf dem PVE-Host:
+On the manager (`global.rsc`): `"lease"={"from"={"<IP of the PVE host>"}}`, then store the key as
+`work/authorized_keys.cfm-lease` and run `$cfmRelease`.
+
+On the PVE host:
 
 ```bash
 install -d -m 700 /etc/cfm-lease-pve
 ssh-keygen -t ed25519 -N "" -C cfm-lease-pve -f /etc/cfm-lease-pve/id_ed25519   # .pub -> authorized_keys.cfm-lease
 install -m 755 cfm-lease-pve.py cfm-lease-hook.sh /usr/local/sbin/
-install -m 600 cfm-lease-pve.conf.example /etc/cfm-lease-pve.conf               # MANAGER, PORT, VLAN_MAP anpassen
+install -m 600 cfm-lease-pve.conf.example /etc/cfm-lease-pve.conf               # adjust MANAGER, PORT, VLAN_MAP
 install -m 644 cfm-lease-pve.service cfm-lease-pve.timer /etc/systemd/system/
 systemctl daemon-reload
 
-cfm-lease-pve.py sweep --probe      # zeigt, was es eintragen würde (ruft den Manager nicht auf)
-cfm-lease-pve.py add <vmid>         # ein Gast zum Ausprobieren
+cfm-lease-pve.py sweep --probe      # shows what it would add (does not call the manager)
+cfm-lease-pve.py add <vmid>         # one guest to try it out
 systemctl enable --now cfm-lease-pve.timer
 
-# Community Scripts (optional):
+# community scripts (optional):
 echo 'var_post_install=/usr/local/sbin/cfm-lease-hook.sh' >> /usr/local/community-scripts/default.vars
 ```
 
-Die erste Verbindung nimmt den Host-Key des Managers in `/etc/cfm-lease-pve/known_hosts` auf (`accept-new`).
-Ausgabe je Gast: `<vmid>: LEASE ok … ip=…`, `<vmid>: RELEASE v<N>`; Fehler (`RESULT error: …`, z.B. Name schon
-vergeben) im Journal (`journalctl -u cfm-lease-pve`), der Timer fragt dann beim nächsten Lauf wieder.
+The first connection stores the manager's host key in `/etc/cfm-lease-pve/known_hosts` (`accept-new`).
+Output per guest: `<vmid>: LEASE ok … ip=…`, `<vmid>: RELEASE v<N>`; errors (`RESULT error: …`, e.g. name already
+taken) in the journal (`journalctl -u cfm-lease-pve`), the timer then asks again on its next run.
 
-**Grenzen:** Die erste DHCP-Anfrage des neuen Gasts kann noch eine Pool-Adresse bekommen (Release und Apply brauchen
-etwa eine Minute) – dann im Gast die Lease erneuern. Ohne Tag (Gast bleibt) bleibt auch die Lease. Nur `net0` zählt.
+**Limits:** The first DHCP request of the new guest may still get a pool address (release and apply take about a
+minute) – then renew the lease in the guest. Without the tag (guest stays) the lease stays too. Only `net0` counts.
 
 Tests: `python3 tools/pve/cfm-lease-pve-test.py`.

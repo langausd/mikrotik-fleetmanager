@@ -573,7 +573,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     Tunnel bleibt; beim cfm-Tunnel den `asymRouting`-Eintrag entfernen, beim Fritz-Tunnel `pubkey` wieder leer.
 102. **Neue Systeme von außen eintragen – Rest** (umgesetzt 2026-11-26: DN1.3, Admin-Guide 8.22, `e2e.sh` 14p;
     Fragen und Entscheidungen in DECISIONS): Hardware-Test am Primary eines Standorts mit einem PVE-Host
-    (`tools/pve/README.md`); REST (`/rest/execute`) bisher nur per `/execute` über SSH nachgestellt, nicht über https;
+    (`tools/pve/README_de.md`); REST (`/rest/execute`) bisher nur per `/execute` über SSH nachgestellt, nicht über https;
     *umgesetzt 2026-11-30 (DN1.3.1):* Passwort für REST aus dem Vault (`user.cfm-lease`), gelöschte Gäste per Sweep
     entfernen (`del` mit MAC). *Offen:* acme-dns: CNAME beim Anbieter per API anlegen bzw. eigenes Konto je System
     (Änderungen am produktiven acme-dns nur nach Freigabe und Snapshot); *Editor-Hinweis, wenn `cfm-lease` während einer

@@ -2485,7 +2485,7 @@ Tage (Standard 30), erzeugt das Gerät einen neuen Schlüssel und CSR – die Er
 
 **Einrichten.**
 
-1. Signer aufsetzen (`tools/cert-signer/README.md`): Hook, Konfiguration, SSH-Key, HTTP-Dienst, Timer. Für jeden
+1. Signer aufsetzen (`tools/cert-signer/README_de.md`): Hook, Konfiguration, SSH-Key, HTTP-Dienst, Timer. Für jeden
    Gerätenamen einen CNAME `_acme-challenge.<name>.<domain>` auf die acme-dns-Subdomain des Signers anlegen (ein
    gemeinsames Konto für alle Geräte; `cfm-cert-signer.py --cnames` listet die bekannten Namen).
 2. Den öffentlichen Key des Signers als `work/authorized_keys.cfm-cert` ablegen.
@@ -2739,7 +2739,7 @@ der Sprache des Builds.
    (POST `/rest/execute` mit demselben Befehl).
 5. Entfernen: `del name=<n>`; mit `mac=<MAC>` nur, wenn die Lease noch diese MAC hat (so arbeitet der Proxmox-Sweep).
 
-**Proxmox** (`tools/pve/`, Anleitung in `tools/pve/README.md`): `cfm-lease-pve.py` läuft als systemd-Timer alle zwei
+**Proxmox** (`tools/pve/`, Anleitung in `tools/pve/README_de.md`): `cfm-lease-pve.py` läuft als systemd-Timer alle zwei
 Minuten und trägt jeden Gast mit dem Tag `cfm` ein – Name = VM-Name bzw. Hostname des Containers, MAC und VLAN
 (`tag=`) aus `net0`, ohne Tag das VLAN aus `VLAN_MAP`/`DEFAULT_VLAN`. Container mit fester Adresse in `net0` lässt es aus.
 Für die Proxmox Community Scripts gibt es zusätzlich den Hook `cfm-lease-hook.sh` (`var_post_install` in

@@ -587,7 +587,7 @@ $cfmSet m="/ip/ssh" p=({"strong-crypto"="yes";"host-key-type"="ed25519"})
     :if ([:tostr ($cfmG->"sshHostKeys")] = "pin") do={ $cfmLog ({%SYS029%}) }
     $cfmSet m="/ip/ssh" p=({"known-hosts-validation"="no"})
     $cfmKhApply m=({}) t="m"
-    :if ($isMgr) do={ $cfmKhApply m=({}) t="d" }
+    :if ($isMgr) do={ $cfmKhApply m=({}) t="d"; $cfmKhTsSet "" }
   }
 }
 

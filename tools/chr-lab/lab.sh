@@ -71,7 +71,7 @@ start)
       $(topo "$i" "$n") \
       -serial unix:"vm$i.serial",server,nowait -monitor none \
       -display none -daemonize -pidfile "vm$i.pid"
-    echo "vm$i gestartet (ssh-Port $(port "$i"))"
+    echo "vm$i started (ssh port $(port "$i"))"
   done ;;
 stop)
   # auf das Ende jeder VM warten: ein direkt folgendes "start" fände sonst noch die alte
@@ -82,7 +82,7 @@ stop)
     for _ in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
     kill -9 "$pid" 2>/dev/null || true
     rm -f "$p"
-  done; echo gestoppt ;;
+  done; echo stopped ;;
 status)
   for p in "$LAB"/vm*.pid; do [ -f "$p" ] || continue; i=${p##*/vm}; i=${i%.pid}
     kill -0 "$(cat "$p")" 2>/dev/null && echo "vm$i up (port $(port "$i"))" || echo "vm$i down"; done ;;

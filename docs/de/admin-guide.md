@@ -1442,7 +1442,8 @@ wie `global.rsc` oder `lib/lib.rsc` alle, bei `lib/lib-wifi.rsc` die mit Rolle `
 `manager`, bei Feature-Modulen `lib/<rolle>.<feature>.rsc` die mit dieser Rolle, bei `base.*` alle), für
 Datendateien (`global`, `vlans`, `profiles`, `wifi`, `wireguard`, `leases`, `mlag`, `dns`, `hosts/*`,
 `authorized_keys.*`) die geänderten Zeilen
-(`@@ Zeile <alt> / <neu>`, `-` alt, `+` neu). `lib/` und `roles/` erscheinen nur als Datei.
+(`@@ Zeile <alt> / <neu>`, `-` alt, `+` neu). Lange Zeilen zeigen 150 Zeichen; eine geänderte Zeile beginnt
+dabei kurz vor ihrer ersten Abweichung von der alten, `…` markiert Gekürztes. `lib/` und `roles/` erscheinen nur als Datei.
 
 ### 8.4 Rezepte
 

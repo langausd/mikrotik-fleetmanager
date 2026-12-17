@@ -1179,8 +1179,9 @@ rv=$(mgr '/file/add name="cfm/work/hosts/sw1.post.rsc" contents=":global cfmDry;
 for _ in $(seq 1 45); do r 2 ':put [:len [/ip/address/find where address="192.168.10.21/24" and disabled]]' | grep -qx 1 && break; sleep 4; done
 expect 2 '[:len [/ip/address/find where address="192.168.10.21/24" and disabled]] = 1 and [:len [/system/scheduler/find where name="cfm-watchdog"]] = 1' "sw1: v$rv applied, MGMT address off, watchdog armed"
 r 2 '/system/scheduler/print detail where name="cfm-watchdog"' | grep -o 'start-date=[^ ]* start-time=[^ ]*' | head -1 | sed 's/^/    /'
-# 5 min Watchdog + 2 min Wiederholungen + Neustart
-for _ in $(seq 1 120); do r 2 ':put [:len [/ip/address/find where address="192.168.10.21/24" and !disabled]]' 2>/dev/null | grep -qx 1 && break; sleep 6; done
+# 5 min Watchdog + Wiederholungen (Abrufe zu beiden Managern mit Zeitüberschreitung, im Labor ~5 min) + Neustart;
+# läuft beim ersten Termin noch ein Agent, setzt der Watchdog einmal aus (APL074): bis ~16 min, Budget ~23 min
+for _ in $(seq 1 200); do r 2 ':put [:len [/ip/address/find where address="192.168.10.21/24" and !disabled]]' 2>/dev/null | grep -qx 1 && break; sleep 6; done
 waitssh 2
 for _ in $(seq 1 45); do [ "$(stat sw1 bad)" = "$rv" ] && break; sleep 4; done
 [ "$(stat sw1 bad)" = "$rv" ] && [ "$(stat sw1 res)" = rollback-watchdog ] && ok "sw1: watchdog rolled back (res=rollback-watchdog, v$rv as bad)" || { bad "Watchdog: res=$(stat sw1 res) bad=$(stat sw1 bad)"; diag step14d; }

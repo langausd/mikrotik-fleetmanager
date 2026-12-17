@@ -1267,6 +1267,32 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     `tls`, sonst selbstsigniert `cfm-api` (EC, ~1 s). Skripte: `"ssl"`, `"ca"`, `"fingerprint"` (auch je Host),
     `"verify": false`; Tests `cfm_ssid-test.py`, Labor `e2e.sh` (api-ssl auf 8728 des Labors, Fingerprint, cm2 mit
     eigenem Zertifikat, Rückweg). Admin-Guide 6.7, home-assistant 2/3.1/6. Hardware offen.
+104. ~~**`$cfmWifiScan`: CAC eines DFS-Radios abwarten**~~ – *erledigt 2026-12-08 (DW3.9.3, Hardware bestanden)* (Hardware 2026-12-01, erster Standort, vier Radios; *umgesetzt in der
+    Nachtschicht 1./2.12. (DW3.9.3, Labor; Hardware offen, TEST-STATUS):* Reihenfolge ohne DFS zuerst, CAC abwarten
+    (90 s, Wetterradar 11 min), Messpunkt ohne Netze mit den Netzen der Nachbarn, Pool mit 5260–5320 in Vorlage und
+    beiden Overlays, Vorschlag 5/6 GHz in `lib/mgr-scan5.rsc`. *Hardware bestanden 2026-12-08* (erster Standort, 0.9.0,
+    Pool mit 5260–5320): ap2 ohne DFS zuerst, CAC an ap1/ap3 je 70 s abgewartet, das CAPsMAN-Radio (DFS) meldete 12
+    Netze, „wide“ = laufender Plan. Ursprünglicher Befund:) Der Scan
+    fragt die APs direkt nacheinander ab. Ein Radio auf einem DFS-Kanal startet nach seinem Scan neu und schweigt
+    mindestens 60 s (CAC, 10 min auf Wetterradar) – die danach scannenden APs sehen es nicht: nach dem ersten AP
+    (5660) fehlte er in allen späteren Messungen, der CAPsMAN sah einen AP auf 5500 nicht. Nach dem Scan eines AP auf
+    DFS warten, bis `monitor` wieder `tx-power` zeigt (mit Obergrenze), dann den nächsten; Reihenfolge so, dass
+    Radios ohne DFS zuerst scannen. Dazu klären: Das eigene Radio des CAPsMAN (CRS418, 5500 mit DFS) meldete beim Scan
+    **0 Netze**, auch keine fremden – Folge der CAC, oder liefert ein eigenes Radio auf DFS beim Scan nichts? Folge im
+    Vorschlag: Ein Messpunkt ohne fremde Netze sieht frei aus („breit“ legte den CAPsMAN auf 5180, wo die APs fremde
+    Netze hören). Außerdem: Der Pool der Vorlage lässt 5260–5320 (DFS, 23 dBm) aus (DW3.6 ohne Grund) – mit vier APs,
+    die sich hören, fehlt dadurch ein 80-MHz-Block; `all=yes` nahm ihn dazu. Pool der Vorlage ergänzen?
+114. ~~**Onboarding-Warteschlange am Manager**~~ – *erledigt 2026-12-09 (DO2.4, Labor), Hardware offen (TEST-STATUS)* (Nutzer 2026-12-06, aus 113 abgetrennt, später): Der Manager arbeitet
+    registrierte Geräte nacheinander ab (z.B. `$cfmOnboardQueue`) und schaltet den nächsten Port erst, wenn das
+    vorige Gerät „ok“ meldet – Reihenfolge und Ports aus dem Onboarding-Plan des Wizards (DO2.3). Zu klären: Format der
+    Warteschlange (Datei aus dem Plan oder Befehle), Verhalten bei Fehler/Timeout (anhalten oder überspringen),
+    Zusammenspiel mit Releases während der Sitzung (DO1.6).
+    *Umgesetzt 2026-12-09 (Nachtschicht für 1.0, DO2.4, Admin-Guide 7.1):* `$cfmOnboardQueue add|start|stop|skip|clear`
+    in `lib/mgr-onboard.rsc` (Befehle oder CSV per `add file=`, Nutzer 9.12.; der Wizard schreibt ab zwei Geräten
+    beides: Befehle in `ONBOARDING.md`, Liste als `onboarding-queue.csv`), Halt bei Fehler,
+    Timeout und Abbruch, der Tick schaltet den Port neu um, solange das Werksgerät erreichbar sein muss (Releases
+    während der Sitzung, Nutzer 9.12.). Labor `e2e-onboard.sh
+    fresh queue` 52/52 (Nutzer, RouterOS 7.24.5, 2026-12-10, mit CSV und Neu-Umschalten); offen: Hardware.
 
 ## Frühere Fassungen
 

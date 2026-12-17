@@ -66,16 +66,17 @@ immer neu auf.
 ## 5. Ergebnis lesen
 
 ```
-== 9. Rolle router auf sw1 (über den echten Agent-Pfad)
-  ✔ sw1 als switch,router angewendet
-  ✔ sw1: Zonen-Firewall-Block
-  ✘ sw1: VRRP je VLAN
+== 9. Role router on sw1 (via the real agent path)
+  ✔ sw1 applied as switch,router
+  ✔ sw1: zone firewall block
+  ✘ sw1: VRRP per VLAN
 …
-Ergebnis: 297 ok, 1 fehlgeschlagen
+Result: 297 ok, 1 failed
 ```
 
 * `==` leitet einen Schritt ein, jede Zeile darunter ist eine Prüfung. Die letzte Zeile zählt alles
-  zusammen. Der Rückgabewert ist 0 nur ohne Fehlschlag.
+  zusammen („Result: … ok, … failed“). Der Rückgabewert ist 0 nur ohne Fehlschlag. Die Ausgabe der Testskripte ist
+  seit 1.0 englisch (TODO 119), unabhängig von der Sprache der Geräte.
 * Ausgabe sichern und Fehlschläge suchen: `./e2e.sh fresh 2>&1 | tee ~/e2e.log`, danach `grep ✘ ~/e2e.log`.
 * Ein einzelnes ✘ kann am Timing liegen, z.B. wenn der Rechner gleichzeitig ein zweites Labor
   rechnet. Erst wiederholen, dann nachforschen.
@@ -95,7 +96,7 @@ Image darf es mit dem ersten teilen. `./lab.sh stop` und `status` brauchen diese
 
 Sprache der Geräte (DG1.7.2): die Datei `lang` des Labor-Overlays (`seed/lang`, deutsch), anders mit
 `CFM_LANG=en ./e2e.sh fresh`. Die Prüfungen suchen IDs und Werte, die Texte holen sie aus den Tabellen; die
-Ausgabe der Testskripte selbst ist deutsch.
+Ausgabe der Testskripte selbst ist englisch.
 
 ## 7. Wichtig
 

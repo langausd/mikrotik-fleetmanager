@@ -1237,6 +1237,15 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     (`tools/rsc-strip.py`, Kommentarzeilen werden leer, die Zeilennummern bleiben; `--keep-comments` behält sie).
     Beispieldaten (de): lib + roles 786 → 530 KB, `mgr-core.rsc` 48,6 → 28,1 KB, `agent.rsc` 47,2 → 28,2 KB,
     Switch 188 → 130 KB. Mit Kommentaren gilt weiter die Grenze von 60 KB (`rsc-check`, `footprint.py`).
+119. ~~**Labor-Skripte zweisprachig**~~ – *erledigt 2026-12-17 anders: Prüfnamen nur englisch (Nutzer)* (Nutzer 2026-12-08, nach 0.9.1, bekannter Fehler in 0.9.1): Die Namen der
+    Prüfungen in `tools/chr-lab/e2e*.sh` sind deutsch, auch mit `CFM_LANG=en` (rund 1.000: `e2e.sh` ~300 `ok`/`bad`
+    und ~400 `expect`, dazu vrrp, mlag, onboard, wizard); die geprüften Meldungen folgen schon der Sprache. Soll: Texte
+    in die Tabellen (eigener Bereich), Ausgabe nach `CFM_LANG`; danach voller Laborlauf deutsch und englisch. Alle
+    übrigen Werkzeuge sind seit 0.9.1 zweisprachig.
+    *Umgesetzt:* rund 1.100 Schritte und Prüfnamen in `e2e.sh`, `e2e-vrrp.sh`, `e2e-mlag.sh`, `e2e-onboard.sh`,
+    `e2e-wizard.sh` und `lab.sh` englisch; ersetzt nur die Texte von `step`/`ok`/`bad`/`expect`/`echo` (Abgleich der
+    Zeilen ohne Texte), Muster auf Framework-Ausgaben, Testdaten und Zustandswerte (`an/aus`) bleiben. Kommentare
+    bleiben deutsch (neue englisch). README des Labors de/en.
 126. ~~**SSH-Host-Keys selbst pflegen statt Prüfung aus**~~ – *erledigt 2026-12-17 als Schalter `sshHostKeys` (DS1.5.1, Nutzer)* (Review für 1.0, 2026-12-15, Folgesitzung; DS1.5): Bootstrap
     und Rolle `base` setzen `known-hosts-validation=no`. Echtheit sichern bisher signierte Manifeste (DS1.2) und die
     Challenge-Response vor dem Secret-Push (DS1.4); ein Angreifer im MGMT-Netz kann sich aber als Manager ausgeben

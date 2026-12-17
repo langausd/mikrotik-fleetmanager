@@ -551,9 +551,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     `$cfmCheck`.
   * `$cfmChannels` zeigt ein Radio ohne Kanal mit „aus“.
   * Das Gerät mit Multicast an `ff02::1` erscheint nicht mehr im Log (`cfm-drop6`).
-* **cfm-Editor nach abgelaufener Anmeldung** (TODO 116, 2026-12-07, Browser-Test): am Manager das Passwort des Users
-  ändern, dann im offenen Editor eine Datei öffnen. Erwartet: Anmeldung über der Ansicht, nach Abbrechen rot „Nicht
-  angemeldet“; gleiches in cfm-DNS.
+* **cfm-Editor nach abgelaufener Anmeldung** (TODO 116, 2026-12-07, Browser-Test): erst normal anmelden, dann am
+  Manager das Passwort des Users ändern und im offenen Editor eine Datei öffnen. Erwartet: Anmeldung über der Ansicht
+  (Knöpfe „Anmelden“ und „Abbrechen“), nach Abbrechen rot „Nicht angemeldet“; gleiches in einer offenen cfm-DNS-Seite.
+  *Nicht* dasselbe: ein falsches Passwort bei der ersten Anmeldung – das Anmeldefenster davor hat „Anmelden“ und
+  „Schließen“, zeigt den Fehler gleich dort und gilt für Editor und cfm-DNS gemeinsam (geprüft am zweiten Standort 16.12.).
 * **Eigene DNS-Einträge** (DN3.3, TODO 117, 2026-12-07, Labor `e2e-vrrp.sh` 14, `e2e.sh` 14s): Einträge am ersten
   Standort aus den `post.rsc` nach `records` umziehen, im selben Release. Erwartet: `$cfmCheck` ohne Doppel-Meldung,
   Apply ohne Fehler, die Namen lösen auf allen Routern auf.

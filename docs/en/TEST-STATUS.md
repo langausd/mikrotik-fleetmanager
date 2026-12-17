@@ -83,9 +83,11 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
     `$cfmCheck`.
   * `$cfmChannels` shows a radio without a channel as "off".
   * The device with multicast to `ff02::1` no longer shows up in the log (`cfm-drop6`).
-* **cfm editor after an expired login** (TODO 116, 2026-12-07, browser test): change the user's password on the
-  manager, then open a file in the open editor. Expected: login above the view, after cancelling a red "Not logged
-  in"; the same in cfm-DNS.
+* **cfm editor after an expired login** (TODO 116, 2026-12-07, browser test): log in normally first, then change the
+  user's password on the manager and open a file in the open editor. Expected: login above the view (buttons "Log in"
+  and "Cancel"), after cancelling a red "Not logged in"; the same in an open cfm-DNS page. *Not* the same: a wrong
+  password at the first login – the login window before it has "Log in" and "Close", shows the error right there and
+  serves the editor and cfm-DNS together (checked at the second site 16.12.).
 * **Own DNS records** (DN3.3, TODO 117, 2026-12-07, lab `e2e-vrrp.sh` 14, `e2e.sh` 14s): move the entries at the first
   site from the `post.rsc` files to `records`, in the same release. Expected: `$cfmCheck` without a duplicate report,
   apply without errors, the names resolve on all routers.

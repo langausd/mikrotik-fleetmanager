@@ -1,12 +1,18 @@
 # TODO – geplante Verbesserungen
 
-## Übersicht offener Punkte (Stand 2026-12-08)
+## Übersicht offener Punkte (Stand 2026-12-17)
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
 Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 127). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
+* **Neu 2026-12-17 (Nutzer, abends): Branch `v0.9.2-dev`** für Features bis Sonntag 20.12., danach Merge nach main
+  (1.0). Dort: 112 (Kabel zu Geräten außerhalb von cfm im Import, Nachbar ohne Identität über die MAC; Hinweis für
+  umschaltbare Ports im Abgleich), 118 (Variante b: DNS-Kommentar `<host>#cfm:dns:<host>`), 79/O3 (gemeinsames
+  Onboarding-Schlüsselpaar auf der Manager-Seite, Variante A; Test im Branding Maker spätestens 19.12.),
+  `pcap-ziele.py` → `pcap-targets.py` (in 0.9.2 mit Weiterleitung, in 1.0 ohne). Danach Laborläufe und
+  Release-Notes 1.0 („Getestet“, „Ungeprüft auf Hardware“, „Bekannte Fehler“).
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
   bzw. je Client (20, DR2.8/DR2.9) sind umgesetzt und im Labor bestanden (`e2e-vrrp.sh` 164, `e2e.sh` 477). Nächster
   Schritt: Rollout an beiden Standorten (Site-Overlays vorbereitet, Reihenfolge Admin-Guide 8.17), Hardware-Test (80).
@@ -190,7 +196,7 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
 * **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 37, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
-  79–81, 102–104, 108, 112, 114, 118, 119.
+  79–81, 102, 103, 108, 112, 118, 121.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
 
@@ -582,21 +588,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     14q)*: Pfade unter `state/`, `meta/keys/`, `work/hosts/` aus `$cfmLower`, ohne Rückgriff auf die alte
     Schreibweise; Umstieg einmal mit `tools/lower-names.sh`. Offen: Umstieg am zweiten Standort (Hardware); der
     erste brauchte keinen (2026-12-01: alle Namen schon klein, Release ohne Befund).
-104. **`$cfmWifiScan`: CAC eines DFS-Radios abwarten** (Hardware 2026-12-01, erster Standort, vier Radios; *umgesetzt in der
-    Nachtschicht 1./2.12. (DW3.9.3, Labor; Hardware offen, TEST-STATUS):* Reihenfolge ohne DFS zuerst, CAC abwarten
-    (90 s, Wetterradar 11 min), Messpunkt ohne Netze mit den Netzen der Nachbarn, Pool mit 5260–5320 in Vorlage und
-    beiden Overlays, Vorschlag 5/6 GHz in `lib/mgr-scan5.rsc`. *Hardware bestanden 2026-12-08* (erster Standort, 0.9.0,
-    Pool mit 5260–5320): ap2 ohne DFS zuerst, CAC an ap1/ap3 je 70 s abgewartet, das CAPsMAN-Radio (DFS) meldete 12
-    Netze, „wide“ = laufender Plan. Ursprünglicher Befund:) Der Scan
-    fragt die APs direkt nacheinander ab. Ein Radio auf einem DFS-Kanal startet nach seinem Scan neu und schweigt
-    mindestens 60 s (CAC, 10 min auf Wetterradar) – die danach scannenden APs sehen es nicht: nach dem ersten AP
-    (5660) fehlte er in allen späteren Messungen, der CAPsMAN sah einen AP auf 5500 nicht. Nach dem Scan eines AP auf
-    DFS warten, bis `monitor` wieder `tx-power` zeigt (mit Obergrenze), dann den nächsten; Reihenfolge so, dass
-    Radios ohne DFS zuerst scannen. Dazu klären: Das eigene Radio des CAPsMAN (CRS418, 5500 mit DFS) meldete beim Scan
-    **0 Netze**, auch keine fremden – Folge der CAC, oder liefert ein eigenes Radio auf DFS beim Scan nichts? Folge im
-    Vorschlag: Ein Messpunkt ohne fremde Netze sieht frei aus („breit“ legte den CAPsMAN auf 5180, wo die APs fremde
-    Netze hören). Außerdem: Der Pool der Vorlage lässt 5260–5320 (DFS, 23 dBm) aus (DW3.6 ohne Grund) – mit vier APs,
-    die sich hören, fehlt dadurch ein 80-MHz-Block; `all=yes` nahm ihn dazu. Pool der Vorlage ergänzen?
 108. **Doku und Framework zweisprachig (englisch/deutsch) bis `1.0.0`** (Nutzer, 2026-12-03, DG1.7;
     *entschieden 5.12., DG1.7.2: IDs `cfm-XXXnnn` mit Maschinenwerten `:wert` direkt dahinter, Quelle nur mit
     Schlüsseln, Generator Pflicht, benannte Platzhalter, `0.9.0` schon zweisprachig – Umsetzung Nachtschicht 5./6.12.*). Schema
@@ -674,7 +665,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       ein Interface mit dem gemeldeten Namen, legt der Import (`--write`, `--live --adopt-plan`) das Kabel an – nur bei
       eindeutigem Treffer (Name des Geräts bzw. erstes Label des DNS-Namens, genau ein Interface), beide Enden frei;
       sonst wie bisher Hinweis. Geräte selbst legt der Import nicht an (Typ, Rolle, Standort entscheidet der Admin).
-      Zu klären: Nachbar ohne Identität (nur MAC, z.B. PC) – über die MAC am NetBox-Interface zuordnen?
+      Zu klären: Nachbar ohne Identität (nur MAC, z.B. PC) – über die MAC am NetBox-Interface zuordnen? *Nutzer 2026-12-17: ja; Umsetzung
+      auf `v0.9.2-dev` (auch für 1.0).*
     * **Abgleich, Kabel zu Fremdgeräten (Hardware 2026-12-06):** (a) Ein Kabel, dessen anderes Ende kein Interface
       ist (Rear-/Front-Port, z.B. weil der Gerätetyp den Anschluss als Rear Port anlegt), überspringt `netbox-abgleich.py`
       still – es bleibt der Hinweis „in NetBox kein Kabel“. Vorschlag: eigener Hinweis „Kabel endet an Rear Port …“.
@@ -689,17 +681,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Irre. Vorschlag: Entspricht das Ist dem `alt`-Profil des `portSwitch`, ein eigener Hinweis „Umschaltung: alt
       (access:175)“ bzw. gar keiner. Import und `--overwrite` nehmen weiter das Soll aus dem Hostfile (nie den
       Alternativ-Modus) – so ist es heute schon, im Test festhalten.
-114. **Onboarding-Warteschlange am Manager** (Nutzer 2026-12-06, aus 113 abgetrennt, später): Der Manager arbeitet
-    registrierte Geräte nacheinander ab (z.B. `$cfmOnboardQueue`) und schaltet den nächsten Port erst, wenn das
-    vorige Gerät „ok“ meldet – Reihenfolge und Ports aus dem Onboarding-Plan des Wizards (DO2.3). Zu klären: Format der
-    Warteschlange (Datei aus dem Plan oder Befehle), Verhalten bei Fehler/Timeout (anhalten oder überspringen),
-    Zusammenspiel mit Releases während der Sitzung (DO1.6).
-    *Umgesetzt 2026-12-09 (Nachtschicht für 1.0, DO2.4, Admin-Guide 7.1):* `$cfmOnboardQueue add|start|stop|skip|clear`
-    in `lib/mgr-onboard.rsc` (Befehle oder CSV per `add file=`, Nutzer 9.12.; der Wizard schreibt ab zwei Geräten
-    beides: Befehle in `ONBOARDING.md`, Liste als `onboarding-queue.csv`), Halt bei Fehler,
-    Timeout und Abbruch, der Tick schaltet den Port neu um, solange das Werksgerät erreichbar sein muss (Releases
-    während der Sitzung, Nutzer 9.12.). Labor `e2e-onboard.sh
-    fresh queue` 52/52 (Nutzer, RouterOS 7.24.5, 2026-12-10, mit CSV und Neu-Umschalten); offen: Hardware.
 118. **Befunde der Prüfliste 0.9.0, abends** (Hardware 2026-12-07, erster Standort, 7.25.2; Ursachen in der Nachtschicht
     geklärt, nichts geändert):
     * **Home Assistant: Geräte doppelt, je mit Namen `cfm:dns:<host>` und Klarnamen.** Ursache: Die HACS-Integration
@@ -715,6 +696,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Paar ist damit wohl ein Gerät mit zwei MACs (LAN/WLAN, private WLAN-MAC): die MAC mit fester Lease und
       cfm-DNS-Eintrag heißt `cfm:dns:<host>`, die andere trägt den DHCP-Namen. Zu prüfen: MACs eines Paars
       vergleichen (Gerät → Verbindungen). Offen bleibt in jedem Fall der Name `cfm:dns:<host>` (Vorschlag b).
+      *Entschieden 2026-12-17 (Nutzer): (b). Die Integration nimmt den Text vor `#` im Kommentar des DNS-Eintrags
+      (sonst den der Lease, dann das erste Label des DNS-Namens); cfm schreibt `<host>#cfm:dns:<host>` und erkennt
+      eigene DNS-Einträge an `(^|#)cfm:dns:`. Umsetzung auf `v0.9.2-dev`.*
     * **asymRouting (DR3.2): Antworten an den anderen Standort laufen nicht über den Router** (C7: TTL 63 bei Gateway
       .1 und .2, Zähler `cfm:raw:01` 0). Ursache: Die Standardroute der Router zeigt auf den Internet-Router im
       selben VLAN, RouterOS schickt dann ICMP-Redirects (`/ip/settings send-redirects=yes`, Standard), Linux-Hosts

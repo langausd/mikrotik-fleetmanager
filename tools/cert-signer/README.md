@@ -1,19 +1,21 @@
-# Signer für Gerätezertifikate (`tools/cert-signer/`, DS3.6)
+# Signer for device certificates (`tools/cert-signer/`, DS3.6)
 
-Der Signer signiert die CSRs der cfm-Geräte bei einer öffentlichen CA (Let's Encrypt per DNS-01 über
-[acme-dns](https://github.com/joohoi/acme-dns)) und stößt die Manager an. Er läuft auf einem Linux-Host, am
-einfachsten auf dem acme-dns-Server selbst. Schlüssel sieht er nie – die erzeugt jedes Gerät selbst. Hintergrund:
-DS3.6 in [DECISIONS](../../docs/de/DECISIONS.md), Admin-Guide 8.20.
+*Deutsch: [README_de.md](README_de.md)*
 
-| Datei | Zweck |
+The signer has the CSRs of the cfm devices signed by a public CA (Let's Encrypt via DNS-01 through
+[acme-dns](https://github.com/joohoi/acme-dns)) and triggers the managers. It runs on a Linux host, most easily on the
+acme-dns server itself. It never sees a private key – every device creates its own. Background:
+DS3.6 in [DECISIONS](../../docs/de/DECISIONS.md) (German), admin guide 8.20.
+
+| File | Purpose |
 |---|---|
-| `cfm-cert-signer.py` | liest je Manager `state/<gerät>/tls.csr` (SSH als `cfm-cert`), prüft und signiert neue CSRs, legt `<outdir>/<name>.<domain>.pem` ab, startet `cfm-cert-pull` |
-| `acme-dns-auth.py` | certbot-Hook für acme-dns; `--register <schlüssel> [cidr …]` legt ein Konto an, `ACMEDNS_ACCOUNT` wählt es für alle Namen |
-| `cfm-cert-signer.example.json` | Beispielkonfiguration (`/etc/cfm-cert-signer.json`) |
-| `cfm-cert-signer.service`, `.timer` | Lauf alle 10 Minuten |
-| `cfm-cert-http.service` | liefert `/srv/cfm-certs` per HTTP auf Port 8080 aus (nur öffentliche Zertifikate) |
+| `cfm-cert-signer.py` | reads `state/<device>/tls.csr` from each manager (SSH as `cfm-cert`), checks and signs new CSRs, stores `<outdir>/<name>.<domain>.pem`, starts `cfm-cert-pull` |
+| `acme-dns-auth.py` | certbot hook for acme-dns; `--register <key> [cidr …]` creates an account, `ACMEDNS_ACCOUNT` selects it for all names |
+| `cfm-cert-signer.example.json` | example configuration (`/etc/cfm-cert-signer.json`) |
+| `cfm-cert-signer.service`, `.timer` | run every 10 minutes |
+| `cfm-cert-http.service` | serves `/srv/cfm-certs` via HTTP on port 8080 (public certificates only) |
 
-## Einrichten (Debian, certbot und acme-dns laufen schon)
+## Setup (Debian, certbot and acme-dns already running)
 
 ```bash
 apt install certbot openssh-client python3
@@ -22,40 +24,40 @@ install -d -m 700 /etc/letsencrypt/acme-dns /etc/cfm-cert-signer
 install -m 700 acme-dns-auth.py /etc/letsencrypt/acme-dns/
 install -d -m 755 /srv/cfm-certs; install -d -m 700 /var/lib/cfm-cert-signer
 
-# ein acme-dns-Konto für alle Geräte (Updates nur von hier) - druckt das CNAME-Ziel
+# one acme-dns account for all devices (updates only from here) - prints the CNAME target
 /etc/letsencrypt/acme-dns/acme-dns-auth.py --register cfm-mikrotik 127.0.0.1/32
 
-# SSH-Key für den Lesezugang am Manager; der öffentliche Teil kommt nach work/authorized_keys.cfm-cert
+# SSH key for read access on the manager; the public part goes to work/authorized_keys.cfm-cert
 ssh-keygen -t ed25519 -N "" -C cfm-cert-signer -f /etc/cfm-cert-signer/id_ed25519
 
-cp cfm-cert-signer.example.json /etc/cfm-cert-signer.json   # managers, domains, cname_target anpassen
+cp cfm-cert-signer.example.json /etc/cfm-cert-signer.json   # adjust managers, domains, cname_target
 install -m 644 cfm-cert-*.service cfm-cert-signer.timer /etc/systemd/system/
 systemctl daemon-reload; systemctl enable --now cfm-cert-http.service cfm-cert-signer.timer
 ```
 
-Danach:
+Then:
 
-* **DNS:** je Gerät `_acme-challenge.<name>.<domain> CNAME <cname_target>` (dasselbe Ziel für alle). Ein Gerät, das
-  neu dazukommt, braucht nur diesen Eintrag – keine neue Registrierung. `cfm-cert-signer.py -c … --cnames` gibt die
-  Zeilen für alle bekannten Namen aus.
-* **Firewall des Signers:** Port 8080 nur für die Manager öffnen; die acme-dns-API nur für localhost bzw. die Hosts mit
-  eigenem Client.
-* **Manager:** `tls` in `global.rsc` (Admin-Guide 8.20), `authorized_keys.cfm-cert`, Release.
-* **Erster Test:** `cfm-cert-signer.py -c /etc/cfm-cert-signer.json --dry-run` liest die CSRs und nennt, was er
-  signieren würde. Mit `"staging": true` zuerst gegen die Staging-Umgebung von Let's Encrypt (Browser vertrauen
-  diesen Zertifikaten nicht, die Geräte nehmen sie trotzdem – gut zum Prüfen des Ablaufs).
+* **DNS:** for each device `_acme-challenge.<name>.<domain> CNAME <cname_target>` (the same target for all). A device
+  added later only needs this record – no new registration. `cfm-cert-signer.py -c … --cnames` prints the lines for
+  all known names.
+* **Firewall of the signer:** open port 8080 only for the managers; the acme-dns API only for localhost or the hosts
+  with their own client.
+* **Manager:** `tls` in `global.rsc` (admin guide 8.20), `authorized_keys.cfm-cert`, release.
+* **First test:** `cfm-cert-signer.py -c /etc/cfm-cert-signer.json --dry-run` reads the CSRs and lists what it would
+  sign. With `"staging": true`, first against the Let's Encrypt staging environment (browsers do not trust these
+  certificates, the devices accept them anyway – good for checking the procedure).
 
-## Was der Signer prüft
+## What the signer checks
 
-* CSR-Signatur gültig, CN unter einer der `domains`, keine weiteren Namen im SAN.
-* Ein CSR mit schon signiertem öffentlichem Schlüssel wird nicht noch einmal signiert (`state`); `--force <CN>`
-  erzwingt es. Die Erneuerung löst das Gerät aus (neuer Schlüssel, `tls.renew` in `global.rsc`).
-* Das ausgestellte Zertifikat muss zum öffentlichen Schlüssel des CSR passen, sonst wird es verworfen.
+* CSR signature valid, CN below one of the `domains`, no further names in the SAN.
+* A CSR whose public key was already signed is not signed again (`state`); `--force <CN>` forces it. Renewal is
+  triggered by the device (new key, `tls.renew` in `global.rsc`).
+* The issued certificate must match the public key of the CSR, otherwise it is discarded.
 
-Let's Encrypt begrenzt neue Zertifikate je registrierter Domain (50 je Woche) und gleiche Namensmengen (5 je Woche) –
-für eine Flotte von 5–20 Geräten weit genug, aber kein Grund, `--force` in einer Schleife laufen zu lassen.
+Let's Encrypt limits new certificates per registered domain (50 per week) and per identical set of names (5 per
+week) – plenty for a fleet of 5–20 devices, but no reason to run `--force` in a loop.
 
-## Labor
+## Lab
 
-`tools/chr-lab/e2e.sh` Schritt 14n nutzt `"mode": "testca"`: eine Test-CA mit Zwischenzertifikat (openssl) statt
-certbot, sonst derselbe Ablauf (SSH über den Forward von cm1, HTTP auf dem Host).
+`tools/chr-lab/e2e.sh` step 14n uses `"mode": "testca"`: a test CA with an intermediate certificate (openssl) instead
+of certbot, otherwise the same procedure (SSH via the forward of cm1, HTTP on the host).

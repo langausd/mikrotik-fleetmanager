@@ -44,13 +44,13 @@ unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst d
 | [`netbox-export.py`](#netbox-exportpy) | Planung einer Site aus NetBox als `wizard.json` für den Konfigurations-Wizard |
 | [`netbox/`](netbox/README.md) | NetBox Custom Scripts „cfm-Abgleich“, „cfm-Ist“ (Ist-Felder als Job) und „cfm-Export“: aus NetBox heraus (eigene Anleitung) |
 | [`cfm-lease.sh`](#cfm-leasesh) | feste Lease von außen eintragen (SSH oder REST, DN1.3) |
-| [`pve/`](pve/README.md) | Proxmox-Gäste mit Tag `cfm` automatisch als Lease (Timer, Hook der Community Scripts) |
+| [`pve/`](pve/README_de.md) | Proxmox-Gäste mit Tag `cfm` automatisch als Lease (Timer, Hook der Community Scripts) |
 | [`wg-client-setup.sh`](#wg-client-setupsh) | WireGuard-Zugang am Linux-Laptop einrichten |
 | [`git-host/cfm-git-sync`](#git-hostcfm-git-sync) | Sicherung des Managers in ein Git-Repo |
 | [`home-assistant/cfm_ssid.py`](#home-assistantcfm_ssidpy) | Gast-SSID aus Home Assistant schalten |
 | [`home-assistant/cfm_port.py`](#home-assistantcfm_portpy) | Umschaltbaren Port (Dockingstation) aus Home Assistant schalten |
 | [`home-assistant/cfm_fleet.py`](#home-assistantcfm_fleetpy) | Zustand aller Geräte (Skript `cfm-fleet` des Managers) für Home Assistant |
-| [`cert-signer/`](cert-signer/README.md) | Signer für Gerätezertifikate (Let's Encrypt per acme-dns, DS3.6): CSRs vom Manager lesen, signieren, Manager anstoßen |
+| [`cert-signer/`](cert-signer/README_de.md) | Signer für Gerätezertifikate (Let's Encrypt per acme-dns, DS3.6): CSRs vom Manager lesen, signieren, Manager anstoßen |
 | [`chr-lab/`](chr-lab/README_de.md) | Testlabor mit RouterOS-CHR in QEMU (eigene Anleitung); `fake-ddns.py` = dyndns2-Attrappe für den DynDNS-Test |
 | [`branding/`](branding/README_de.md) | cfm-Branding-Paket baufertig zusammenstellen (`build.py`): Stub nach jedem Reset, Knopf „cfm“ auf der WebFig-Login-Seite, Logo (Plan: [docs/de/NETINSTALL.md](../docs/de/NETINSTALL.md), noch nicht auf Hardware) |
 

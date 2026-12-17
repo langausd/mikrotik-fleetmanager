@@ -73,9 +73,9 @@
     "8.19/3": {"de": "cf60bc377fb4446b", "en": "94f06a87e45f49c1"},
     "8.19/4": {"de": "f6b084f9cebf07d7", "en": "b7e3177afaa7c1a1"},
     "8.19/5": {"de": "b370d080da9a9915", "en": "d786450bb48342e3"},
-    "8.20": {"de": "34510a6c02503cd8", "en": "26dee212a0692b52"},
+    "8.20": {"de": "1865744ac4ab3692", "en": "26dee212a0692b52"},
     "8.21": {"de": "37fecfa3a16f1a82", "en": "4f623b87169a8450"},
-    "8.22": {"de": "4aea37b1e862ab40", "en": "f4d9305a93cc2c49"},
+    "8.22": {"de": "e648a1e6633fbfe7", "en": "f4d9305a93cc2c49"},
     "8.23": {"de": "04fc7f45a495a361", "en": "818768a5a4f45a83"},
     "8.24": {"de": "9dc4f54b249c37ce", "en": "c903788969f4e785"},
     "9": {"de": "565495ec2e4978ce", "en": "45672c3c120e6db1"},
@@ -212,7 +212,7 @@
   "tools-readme": {
    "files": {"en": "tools/README.md", "de": "tools/README_de.md"},
    "sections": {
-    "/1": {"en": "d8742058766f27ec", "de": "0a4895df0a617ac8"},
+    "/1": {"en": "d8742058766f27ec", "de": "532682a64c4323bd"},
     "/1/1": {"en": "e8c38d9065e1ff9a", "de": "8641bb2199b5f912"},
     "/1/2": {"en": "84cb42858bac17f5", "de": "ea90193a74acb973"},
     "/1/3": {"en": "c8d368c8d99a3f9c", "de": "56f7d3d857437741"},
@@ -252,6 +252,22 @@
     "/1/1": {"en": "6fa8f597e9bb59fa", "de": "90ac33145e75cd49"},
     "/1/2": {"en": "618150e775ddafd0", "de": "03e47f22639fe7d8"},
     "/1/3": {"en": "2fa280b7c3a72889", "de": "143e9a7698013b63"}
+   }
+  },
+  "certsigner": {
+   "files": {"en": "tools/cert-signer/README.md", "de": "tools/cert-signer/README_de.md"},
+   "sections": {
+    "/1": {"en": "8dad6a41ef1ad3d6", "de": "ab3363059bee850f"},
+    "/1/1": {"en": "5c7aacec959a8f10", "de": "47be91238d6e8b81"},
+    "/1/2": {"en": "876353e02e96a1b5", "de": "700b77e34a6e69d9"},
+    "/1/3": {"en": "b713ce20feb56829", "de": "b6a61eeee2280e91"}
+   }
+  },
+  "pve": {
+   "files": {"en": "tools/pve/README.md", "de": "tools/pve/README_de.md"},
+   "sections": {
+    "/1": {"en": "e311894d72df0bf9", "de": "e39b072cdb37a901"},
+    "/1/1": {"en": "176a8e3c002e3d12", "de": "d83ccbedcc0f42e8"}
    }
   }
  }

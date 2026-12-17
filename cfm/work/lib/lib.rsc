@@ -720,7 +720,13 @@
   :if ([:typeof $w] != "array") do={ :set w ({}) }
   :local tag ("cfm:kh:" . $t)
   :local n 0
-  :local cur [$ls]
+  # host liest RouterOS als IPv4-gemappte IPv6-Adresse zurück ("::ffff:10.1.1.1", 7.25.2)
+  :local cur ({})
+  :foreach e in=[$ls] do={
+    :local h ($e->"h")
+    :if ($h ~ "^::ffff:[0-9]+\\.") do={ :set ($e->"h") [:pick $h 7 [:len $h]] }
+    :set ($cur->[:len $cur]) $e
+  }
   :foreach e in=$cur do={
     :if (($e->"c") = $tag and [:tostr ($w->($e->"h"))] != ($e->"k")) do={
       $cfmLog ({%SYS026 h=($e->"h")%})

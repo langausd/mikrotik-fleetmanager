@@ -315,6 +315,9 @@ expect 2 '[:len [/queue/simple/find where comment~"^cfm:q:40" and name="vlan40" 
 expect 2 '[/queue/type/get [find name="cfm-pcq40-down"] pcq-rate] = 10000000 and [/queue/type/get [find name="cfm-pcq40-down"] pcq-classifier] = "dst-address" and [/queue/type/get [find name="cfm-pcq40-up"] pcq-rate] = 1500000 and [/queue/type/get [find name="cfm-pcq40-up"] pcq-classifier] = "src-address"' "sw1: PCQ-Typen je Client (10M/1500k)"
 r 2 ':local l [/ip/firewall/filter/find where chain="forward" and comment~"^cfm:fw"]; :local f [:find $l [:pick [/ip/firewall/filter/find where comment~"^cfm:fw" and action="fasttrack-connection"] 0]]; :local s [:find $l [:pick [/ip/firewall/filter/find where comment~"^cfm:fw" and action="accept" and src-address="192.168.40.0/24"] 0]]; :local d [:find $l [:pick [/ip/firewall/filter/find where comment~"^cfm:fw" and action="accept" and dst-address="192.168.40.0/24"] 0]]; :put ("FT " . ($s < $f and $d < $f) . " " . [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and (src-address~"^192.168" or dst-address~"^192.168")]])' | grep -q "FT true 2" && ok "sw1: VLAN 40 vor der Fasttrack-Regel ausgenommen (je Richtung eine Regel)" || bad "sw1: Fasttrack-Ausnahme VLAN 40"
 expect 2 '[:len [/ip/dns/static/find where name="drucker.internal" and address="192.168.30.20"]] = 1 and [:len [/ip/dns/static/find where name="sw1.internal" and address="192.168.10.21"]] = 1 and [:len [/ip/dns/static/find where name="cm1.internal"]] = 1' "sw1: DNS-Namen für Lease und Geräte (.internal)"
+# TODO 118: Name vor dem Kommentar (Home Assistant nimmt den Text vor "#"), nichts mehr mit dem alten "cfm:dns:"
+expect 2 '[/ip/dns/static/get [find where name="drucker.internal"] comment] = "drucker#cfm:dns:drucker" and [:len [/ip/dns/static/find where comment~"^cfm:dns:"]] = 0' "sw1: DNS comment <host>#cfm:dns:<host> (TODO 118)"
+mgr '$cfmAudit host=sw1' | grep -q "drucker.internal" && bad "\$cfmAudit reports <host>#cfm:dns: entries as unmanaged" || ok "\$cfmAudit: <host>#cfm:dns: entries count as cfm's own"
 mgr '$cfmDiff' | grep -q "$(txr SHW037)" && ok "\$cfmDiff nach dem Release: keine Unterschiede" || bad "\$cfmDiff nach dem Release"
 out=$(mgr "\$cfmDiff ver=$((rv-1)) to=$rv")
 echo "$out" | grep -q "$(txr SHW036): leases.rsc" && ok "\$cfmDiff zwischen zwei Releases" || { bad "\$cfmDiff ver/to"; echo "$out" | tail -5; }
@@ -1817,17 +1820,18 @@ step "14s. Eigene DNS-Einträge (dns.rsc records, DN3.3): Router immer, andere G
 mgr ':global e2eD19 [/file/get [/file/find name="cfm/work/dns.rsc"] contents]; /file/set [/file/find name="cfm/work/dns.rsc"] contents=($e2eD19 . ":set (\$cfmDns->\"records\") {\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}\n")' >/dev/null
 rv=$(mgr '$cfmRelease msg=" dnsrec" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && ok "cm1 und sw1 haben v$rv (records) angewendet" || bad "Apply v$rv: cm1 $(stat cm1 res), sw1 $(stat sw1 res)"
-expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:" and name="nas.example"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "sw1 (Router): A, AAAA, CNAME"
-expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "cm1 (Manager ohne DNS-Server): keine Einträge"
+expect 2 '[:len [/ip/dns/static/find where comment~"^nas#cfm:dnsrec:" and name="nas.example"]] = 2 and [:len [/ip/dns/static/find where comment~"^cfm:dnsrec:" and name="alias.example"]] = 1' "sw1: A/AAAA with name before the comment, CNAME without (TODO 118)"
+expect 2 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:" and name="nas.example"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "sw1 (Router): A, AAAA, CNAME"
+expect 1 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:"]] = 0' "cm1 (Manager ohne DNS-Server): keine Einträge"
 r 1 '/ip/dns/set allow-remote-requests=yes' >/dev/null
 applied cm1 && ok "cm1 erneut angewendet (DNS-Server an)" || bad "cm1: $(stat cm1 res)"
-expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 3 and [:tostr [:resolve "alias.example"]] = "192.168.10.5"' "cm1 (DNS-Server an): Einträge da, CNAME löst auf"
+expect 1 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:"]] = 3 and [:tostr [:resolve "alias.example"]] = "192.168.10.5"' "cm1 (DNS-Server an): Einträge da, CNAME löst auf"
 r 1 '/ip/dns/set allow-remote-requests=no' >/dev/null
 applied cm1 && ok "cm1 erneut angewendet (DNS-Server aus)" || bad "cm1: $(stat cm1 res)"
-expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "cm1 (DNS-Server aus): Einträge abgeräumt"
+expect 1 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:"]] = 0' "cm1 (DNS-Server aus): Einträge abgeräumt"
 mgr ':global e2eD19; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2eD19' >/dev/null
 rv=$(mgr '$cfmRelease msg=" dnsrec zurück" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
-agentwait 2 "$rv" sw1 && expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "sw1: records entfernt -> Einträge abgeräumt" || bad "sw1 Apply v$rv (zurück)"
+agentwait 2 "$rv" sw1 && expect 2 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:"]] = 0' "sw1: records entfernt -> Einträge abgeräumt" || bad "sw1 Apply v$rv (zurück)"
 agentwait 1 "$rv" cm1 || true
 
 step "15. Werks-User admin abschalten (zuletzt: danach kein admin-SSH mehr auf sw1)"

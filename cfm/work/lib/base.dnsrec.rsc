@@ -58,6 +58,12 @@
     }
     :set ($n->"type") ($p->"type")
     :if (($p->"type") = "CNAME") do={ :set ($n->"cname") ($p->"cname") } else={ :set ($n->"address") ($p->"address") }
-    $cfmEnsure m="/ip/dns/static" k=("dnsrec:" . $name . ":" . ($p->"type") . ":" . $v) n=$n p=$p
+    # A/AAAA: erstes Label vor dem Kommentar, damit Home Assistant das Gerät so nennt (TODO 118)
+    :local hl ""
+    :if (($p->"type") != "CNAME") do={
+      :set hl $name
+      :if ([:typeof [:find $name "."]] != "nil") do={ :set hl [:pick $name 0 [:find $name "."]] }
+    }
+    $cfmEnsure m="/ip/dns/static" k=("dnsrec:" . $name . ":" . ($p->"type") . ":" . $v) h=$hl n=$n p=$p
   }
 }

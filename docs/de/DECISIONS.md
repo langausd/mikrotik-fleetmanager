@@ -1931,6 +1931,25 @@ ob der FWD-Eintrag AAAA-Antworten in die IPv6-Liste schreibt (Handbuch sagt es n
 
 **Begründung:** Je VLAN mit Host-Teil wie bei `gw`/`dhcp`. `.local` gehört mDNS (RFC 6762) und stört Bonjour/Avahi; `internal` hat ICANN 2024 für private Netze reserviert (Nutzerwahl). `leases.rsc` ist im Manifest optional (ältere Releases bleiben für Ringe gültig), der Agent leert `$cfmLeases` vor dem Import. Die MAC schreibt die Rolle groß (`$cfmMacUp`), sonst erschiene sie bei jedem Apply als Änderung. `/ip/dhcp-server/lease`, `/ip/firewall/mangle` und `/routing/table` stehen jetzt in `cfmMenus`, damit verwaiste Objekte auch verschwinden, wenn das Menü im Lauf gar nicht mehr vorkommt.
 
+##### <a id="dn1.1.1"></a>DN1.1.1 · Name vor dem Kommentar der DNS-Einträge (Home Assistant)
+
+*2026-12-17 · Nutzer (TODO 118), Branch `v0.9.2-dev`*
+
+**Frage:** Die HACS-Integration „Mikrotik Router“ nennt Geräte nach dem Kommentar eines statischen DNS-Eintrags mit
+derselben Adresse (Text vor `#`); mit cfm hießen sie deshalb `cfm:dns:<host>` (Befund Prüfliste 0.9.0).
+
+**Optionen (gewählt fett):** nur Doku, in HA umbenennen · **Name vor dem Kommentar: `<host>#cfm:dns:<host>`** (Nutzer) ·
+Kommentar mit `#` vorn (`#cfm:dns:<host>`, HA nimmt dann den DNS-Namen)
+
+**Entscheidung:** `$cfmEnsure` kennt `h=` (Name vor dem Kommentar, `<h>#cfm:<k>`). Die Rolle `router` setzt ihn für die
+DNS-Namen aus DN1.1 (`dns:<host>`), `dns.rsc` `records` (DN3.3) für A- und AAAA-Einträge mit dem ersten Label des Namens;
+CNAME und FWD bleiben ohne. Unter `/ip/dns/static` zählt der Index Kommentare mit `^cfm:` oder `^<name>#cfm:` als
+eigene (`cfmIdxPat`), ebenso `$cfmAudit`. Bestehende Einträge schreibt der erste Apply einmal um (nur `comment`).
+
+**Begründung:** Der Name steht da, wo die Integration ihn sucht, ohne dass cfm seine Objekte anders erkennen muss als
+über den Schlüssel hinter `cfm:`. Nach einem Rollback auf eine ältere Version übernimmt diese die Einträge über den
+Namen (`n=`) und schreibt den alten Kommentar zurück – keine Doppel.
+
 #### <a id="dn1.2"></a>DN1.2 · DHCP der cfm-Router neben einem fremden Internet-Router
 
 *2026-10-17 · alt D82*
@@ -4138,3 +4157,11 @@ Nutzer: Der Kandidat für 0.9.1 (`a0f4f4f`, Labor 14./15.12. grün) geht auf den
 Hardware-Prüfung, Fixes für Befunde und Doku, Tag und GitHub-Release auf diesem Branch. `main` entwickelt sofort an
 1.0 weiter (`1.0.0-dev`). Ablauf künftiger Releases entsprechend: [RELEASE.md](RELEASE.md) (Release-Branch statt
 `dev-<nächste>`).
+
+### Feature-Branch 0.9.2 bis zum Feature-Freeze (2026-12-17)
+
+Nutzer abends: Neue Features bis Sonntag 20.12. auf `v0.9.2-dev` (von `v0.9.1-dev`), danach Merge nach `main` (1.0) –
+abweichend vom Ablauf in RELEASE.md, weil sie auch als 0.9.2 erscheinen sollen. Erste Punkte: TODO 112 (Kabel zu
+Geräten außerhalb von cfm, auch über die MAC; Hinweis für umschaltbare Ports), TODO 118 (DN1.1.1, Name vor dem
+DNS-Kommentar), O3 des Branding-Pakets (DO1.8, gemeinsames Onboarding-Schlüsselpaar), `pcap-ziele.py` →
+`pcap-targets.py` (in 0.9.2 mit Weiterleitung, in 1.0 ohne).

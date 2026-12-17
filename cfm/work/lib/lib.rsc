@@ -65,7 +65,8 @@
 # Menüs, in denen cfm nur Kommentare mit diesem Muster als eigene zählt: Unter /interface/wifi zeigt RouterOS den
 # Kommentar des Datapaths als Kommentar jedes Interfaces ohne eigenen (Radios, Slaves des CAPsMAN: "cfm:wdp:…",
 # Hardware 2026-11-17) - ohne das Muster hätte der Index sie als doppelte cfm-Objekte entfernt
-:global cfmIdxPat {"/interface/wifi"="^cfm:wfb:"}
+# DNS-Einträge tragen den Namen vor dem Kommentar ("<host>#cfm:dns:<host>", TODO 118)
+:global cfmIdxPat {"/interface/wifi"="^cfm:wfb:";"/ip/dns/static"="^cfm:|^[^ #]+#cfm:"}
 
 # Probelauf: cfmDry=true (setzt der Agent), Meldungen landen dann in cfmPlanOut statt im Log
 :global cfmDry
@@ -232,7 +233,7 @@
   :local pat "^cfm:"
   :if ([:len ($cfmIdxPat->$1)] > 0) do={ :set pat ($cfmIdxPat->$1) }
   # doppelt getaggte Objekte entfernen (im Probelauf nur überspringen: D=true)
-  :local code (":local r ({}); :foreach i in=[" . $1 . "/find where comment~\"" . $pat . "\"] do={ :local c [:tostr [" . $1 . "/get \$i comment]]; :local s [:find \$c \" \"]; :if ([:typeof \$s] = \"nil\") do={ :set s [:len \$c] }; :local k [:pick \$c 4 \$s]; :if ([:typeof (\$r->\$k)] = \"nothing\") do={ :set (\$r->\$k) \$i } else={ :if (!\$D) do={ " . $1 . "/remove \$i } } }; :return \$r")
+  :local code (":local r ({}); :foreach i in=[" . $1 . "/find where comment~\"" . $pat . "\"] do={ :local c [:tostr [" . $1 . "/get \$i comment]]; :set c [:pick \$c ([:find \$c \"cfm:\"] + 4) [:len \$c]]; :local s [:find \$c \" \"]; :if ([:typeof \$s] = \"nil\") do={ :set s [:len \$c] }; :local k [:pick \$c 0 \$s]; :if ([:typeof (\$r->\$k)] = \"nothing\") do={ :set (\$r->\$k) \$i } else={ :if (!\$D) do={ " . $1 . "/remove \$i } } }; :return \$r")
   :if ([:typeof ($cfmByName->$1)] = "array") do={
     :local bf ($cfmByName->$1->0)
     :set code (":local r ({}); :foreach i in=[" . $1 . "/find where " . $bf . "~\"" . ($cfmByName->$1->1) . "\"] do={ :set (\$r->[:tostr [" . $1 . "/get \$i " . $bf . "]]) \$i }; :return \$r")
@@ -258,6 +259,8 @@
 #  m=Menü  k=Schlüssel (-> comment "cfm:<k>")  p=Soll-Props
 #  n=natürlicher Schlüssel zum Übernehmen vorhandener Objekte (optional)
 #  a=Props nur beim Anlegen (optional)  x=Kommentar-Zusatztext (optional)
+#  h=Name vor dem Kommentar (optional, TODO 118): comment "<h>#cfm:<k>" - die HA-Integration "Mikrotik Router" nimmt den
+#    Text vor "#" als Gerätenamen; das Menü braucht dann ein Muster in cfmIdxPat, das auch "<h>#cfm:" erfasst
 #  Menüs in cfmByName: k ist der Wert des Schlüsselfeldes (Name "cfm-…" bzw. Interface, steht in p), kein Kommentar
 :global cfmEnsure do={
   :global cfmIndex; :global cfmIdx; :global cfmSeen; :global cfmRun; :global cfmIds
@@ -266,6 +269,7 @@
   :local bn ([:typeof ($cfmByName->$m)] = "array")
   :local tag ("cfm:" . $k)
   :if ([:len $x] > 0) do={ :set tag ($tag . " " . $x) }
+  :if ([:len $h] > 0) do={ :set tag ($h . "#" . $tag) }
   :set ($cfmSeen->$m->$k) 1
   :global cfmShowAll
   :if ($cfmShowAll = true) do={ :global cfmShowObj; $cfmShowObj m=$m k=$k p=$p }
@@ -284,10 +288,11 @@
       # trug es bisher einen anderen cfm-Schlüssel (z.B. umbenannte Lease), den alten aus dem Index nehmen -
       # sonst entfernt $cfmPrune am Ende dasselbe Objekt als verwaist
       :local oc [:tostr ($cur->"comment")]
-      :if ($oc ~ "^cfm:") do={
+      :if ($oc ~ "^cfm:" or $oc ~ "^[^ #]+#cfm:") do={
+        :set oc [:pick $oc ([:find $oc "cfm:"] + 4) [:len $oc]]
         :local os [:find $oc " "]
         :if ([:typeof $os] = "nil") do={ :set os [:len $oc] }
-        :local ok [:pick $oc 4 $os]
+        :local ok [:pick $oc 0 $os]
         :if ($ok != $k and ($cfmIdx->$m->$ok) = $cid) do={ :set ($cfmIdx->$m->$ok) }
       }
       $cfmLog ({%APL060 m=$m k=$k%})
@@ -677,7 +682,7 @@
         :local g [$cfmRun ($m . "/get") I=$id]
         :local c [:tostr ($g->"comment")]
         :if ([:typeof ($cfmByName->$m)] = "array") do={ :if ([:tostr ($g->($cfmByName->$m->0))] ~ ($cfmByName->$m->1)) do={ :set c "cfm" } }
-        :if ([$fx I=$id] > 0 and !($c ~ "^cfm") and ($g->"dynamic") != true and ($g->"default") != true and ($g->"builtin") != true and !($m = "/user/group" and ($skipNames->($g->"name")) = 1) and !($m = "/system/logging" and [:tostr ($g->"action")] ~ $skipLog) and !($m = "/user" and ($g->"name") = "admin")) do={
+        :if ([$fx I=$id] > 0 and !($c ~ "^cfm" or $c ~ "^[^ #]+#cfm:") and ($g->"dynamic") != true and ($g->"default") != true and ($g->"builtin") != true and !($m = "/user/group" and ($skipNames->($g->"name")) = 1) and !($m = "/system/logging" and [:tostr ($g->"action")] ~ $skipLog) and !($m = "/user" and ($g->"name") = "admin")) do={
           :set n ($n + 1)
           :local ref ("A" . $n)
           :local sum ""

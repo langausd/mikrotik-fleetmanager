@@ -260,7 +260,7 @@ $cfmSet m="/ip/dns" p=$dp
     :foreach hn,hip in=($cfmMf->"dns") do={ :if ([:typeof ($dnsN->$hn)] = "nothing") do={ :set ($dnsN->$hn) $hip } }
   }
   :foreach hn,hip in=$dnsN do={
-    $cfmEnsure m="/ip/dns/static" k=("dns:" . $hn) n=({"name"=($hn . "." . $dom)}) p=({"name"=($hn . "." . $dom);"address"=[:tostr $hip]})
+    $cfmEnsure m="/ip/dns/static" k=("dns:" . $hn) h=$hn n=({"name"=($hn . "." . $dom)}) p=({"name"=($hn . "." . $dom);"address"=[:tostr $hip]})
   }
 }
 # Zeit der Router selbst (TODO 59): wan.ntp (Text oder Liste), sonst der DNS-Server aus wan (meist der

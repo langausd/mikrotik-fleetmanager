@@ -296,7 +296,7 @@ for i in 2 3 1; do
 done
 out=$(mgr '$cfmShow host=r1')
 echo "$out" | grep -q "$(txr SHW071 t='.*site2.*')" && ! echo "$out" | grep -q "192.168.77.0/24 -> " && ok "\$cfmShow: site2 über den Internet-Router, kein Routen-Vorschlag" || { bad "\$cfmShow via=wan"; echo "$out" | grep -A1 "site2" | head -4; }
-dn=$(r 2 ':put [/ip/dns/static/get [:pick [find where comment~"^cfm:" and type="A"] 0] name]' | tail -1)
+dn=$(r 2 ':put [/ip/dns/static/get [:pick [find where comment~"#cfm:dns:" and type="A"] 0] name]' | tail -1)
 wandnsq() { r 4 "/ip/firewall/nat/remove [find comment=lab-dns]; /ip/firewall/nat/add chain=srcnat dst-address=192.168.20.2 protocol=udp dst-port=53 action=src-nat to-addresses=$1 comment=lab-dns; :do { :put (\"R=\" . [:resolve domain-name=$dn server=192.168.20.2]) } on-error={ :put R=err }" | grep -o 'R=.*' | tail -1; }
 a=$(wandnsq 192.168.98.9); b=$(wandnsq 192.168.77.9)
 [ -n "$dn" ] && ! echo "$a" | grep -q "^R=[0-9]" && [ "${b#R=}" != err ] && [ -n "${b#R=}" ] && ok "DNS über den Internet-Router: $dn aus 192.168.77.9 beantwortet, aus 192.168.98.9 (kein Standort-Netz) nicht" || bad "DNS über den Internet-Router: $dn aus .98.9 $a, aus .77.9 $b"
@@ -419,7 +419,7 @@ r 2 ':put [:len [/log/find where message~"^cfm-RTR006 "]]' | tail -1 | grep -qE 
 kill $dpid 2>/dev/null
 
 step "14. Eigene DNS-Einträge (dns.rsc records, DN3.3): A, AAAA, CNAME, Name samt Subdomains, Umzug aus post.rsc"
-dom=$(r 2 ':put [/ip/dns/static/get [find comment="cfm:dns:labpc2"] name]' | tail -1 | sed 's/^labpc2\.//')
+dom=$(r 2 ':put [/ip/dns/static/get [find comment="labpc2#cfm:dns:labpc2"] name]' | tail -1 | sed 's/^labpc2\.//')
 [ -n "$dom" ] && ok "Domain des Labors: $dom" || bad "Domain nicht lesbar (Eintrag dns:labpc2 fehlt)"
 wf() { mgr ':local f [/file/find name="cfm/work/'"$1"'"]; :if ([:len $f] = 0) do={ /file/add name="cfm/work/'"$1"'" contents="" ; :delay 1s; :set f [/file/find name="cfm/work/'"$1"'"] }; /file/set $f contents="'"$2"'"' >/dev/null; }
 rel() { mgr '$cfmRelease all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9; }
@@ -443,7 +443,7 @@ v=$(rel)
 for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
   agentwait $vm "$v" $n && [ "$(stat $n res)" = ok ] && ok "$n: v$v mit records ok" || bad "$n: v$v $(stat $n res)"
 done
-expect 2 '[:len [/ip/dns/static/find where name="mosq.'"$dom"'"]] = 1 and [:len [/ip/dns/static/find where name="mosq.'"$dom"'" and comment~"^cfm:dnsrec:"]] = 1' "r1: mosq übernommen (ein Eintrag, jetzt dnsrec)"
+expect 2 '[:len [/ip/dns/static/find where name="mosq.'"$dom"'"]] = 1 and [:len [/ip/dns/static/find where name="mosq.'"$dom"'" and comment~"cfm:dnsrec:"]] = 1' "r1: mosq übernommen (ein Eintrag, jetzt dnsrec)"
 for i in 2 3 1; do
   expect $i '[:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="A" and address=192.168.20.5]] = 1 and [:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="AAAA"]] = 1 and [/ip/dns/static/get [find where name="wiki.'"$dom"'"] cname] = "nas.'"$dom"'" and [/ip/dns/static/get [find where name="wild.example"] match-subdomain] and [/ip/dns/static/get [find where name="wild.example"] ttl] = 1h' "vm$i: A, AAAA, CNAME, Name samt Subdomains"
 done

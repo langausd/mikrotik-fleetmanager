@@ -2852,8 +2852,9 @@ Schlüssel übernommen werden, ist nicht getestet. Andernfalls musst du die Ger�
   Adresse, bis der Schlüssel des Geräts feststeht (höchstens 30 min). `$cfmRekey … sftp=yes` und `$cfmTrust` geben
   neue Schlüssel sofort weiter. Den privaten Host-Key jedes Managers hält der Vault (`hostkey.<name>`, beim Enroll,
   Schlüsselwechsel, sonst `$cfmHostKeySave`); `$cfmHostKeyRestore` spielt ihn auf einem Ersatzgerät ein (Abschnitt 9).
-  `$cfmCheck` weist ein Release ab, wenn eine Adresse aus `managers` keinem Manager mit Host-Key gehört
-  (`cfm-CHK241`) – sonst wären die Geräte danach abgeschnitten. Nach einem Reset steht die Prüfung auf dem Gerät
+  `$cfmCheck` weist ein Release ab, wenn keine Adresse aus `managers` einem Manager mit Host-Key gehört
+  (`cfm-CHK241`) – sonst wären die Geräte danach abgeschnitten; fehlt der Schlüssel nur für eine Adresse (z.B. ein
+  Backup-Manager, der noch nicht aufgenommen ist), warnt es (`cfm-CHK244`), und die Geräte lassen sie aus. Nach einem Reset steht die Prüfung auf dem Gerät
   wieder an, der Bootstrap schaltet sie bis zum ersten Apply aus. Eigene Einträge in `known-hosts` unter den
   Adressen der Manager bzw. Geräte ersetzt cfm. Einführung: `pin` setzen, `$cfmCheck`, releasen; zurück: Schlüssel
   löschen und releasen (die Einträge `cfm:kh:*` verschwinden wieder).

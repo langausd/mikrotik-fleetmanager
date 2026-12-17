@@ -908,8 +908,10 @@ und kündigen an, dass er in einem späteren Release Standard wird (dann mit War
   jedes Managers liegt im Vault (`hostkey.<n>`, nur der Base64-Teil; beim Enroll, Rekey und nach dem Apply des
   Primary, falls er fehlt, sonst `$cfmHostKeySave`) und damit auch im Backup-Manager und im Vault-Backup.
   `$cfmHostKeyRestore` spielt ihn als Host-Key und als private Schlüssel der User ein.
-* `$cfmCheck`: Fehler, wenn eine Adresse aus `managers` keinem Manager mit Host-Key gehört (`cfm-CHK241`) – das
-  Release schnitte sonst Geräte ab; Warnungen für fehlende Vault-Einträge und `hook.host` ohne `hostKey`.
+* `$cfmCheck`: Fehler, wenn keine Adresse aus `managers` einem Manager mit Host-Key gehört (`cfm-CHK241`) – das
+  Release schnitte sonst die Geräte ab; Warnung je Adresse ohne Schlüssel (`cfm-CHK244`, z.B. Backup noch nicht
+  aufgenommen: die Geräte lassen sie aus), für fehlende Vault-Einträge und `hook.host` ohne `hostKey`. *Labor 17.12.:
+  erst ein Fehler je Adresse – das blockierte eine Site, deren Backup-Manager noch fehlte.*
 
 **Verworfen:** Standard an in 1.0 (ein Fehler im Verteilweg schneidet Geräte ab, Hardware-Test fehlt) · nur Konzept ·
 kurz Prüfung aus beim Onboarding statt vertrautem Netz (ein Fenster für alle `ssh-exec`) · Hand plus Warnung bzw.

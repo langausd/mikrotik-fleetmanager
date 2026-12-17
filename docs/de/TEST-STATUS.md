@@ -539,6 +539,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
+* **Home Assistant über api-ssl** (DU2.1.1, TODO 127, 2026-12-17, Labor `e2e.sh`, `cfm_ssid-test.py`): an einem Standort
+  mit `capsmanApi` erst `"ssl"="yes";"plain"="yes"`. Erwartet: `cfm-SYS023` mit Fingerprint auf CAPsMAN, Managern und
+  Geräten mit `portSwitch` (auf einem hEX unter 5 s), 8728 und 8729 offen. Dann `cfm_ssid.json` auf `"ssl": true` mit
+  `"fingerprint"` (je Host), die HA-Integration „Mikrotik Router“ auf 8729 mit SSL ohne Prüfung; Gast-WLAN, Port und
+  Flottenzustand schalten bzw. lesen. Zuletzt `"plain"` weg: 8728 zu, `$cfmCheck` ohne `cfm-CHK236`.
 * **Bridge-Port nach Profilwechsel neu laden** (DP1.5, TODO 109, 2026-12-06, Labor `e2e.sh` 14): am hAP be³ Media einen
   freien Kabel-Port per Release von `access` auf `hybrid`; erwartet `cfm-SYS018` im Log und getaggten Verkehr ohne
   Handgriff (`/interface/bridge/host` je VID). Am Uplink nur die Warnung `cfm-SYS019`. Danach an einem CRS.

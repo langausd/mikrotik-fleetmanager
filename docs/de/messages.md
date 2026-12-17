@@ -335,6 +335,10 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK232` | `{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists` |
 | `cfm-CHK233` | `{sw}via {via} unbekannt - nur "wan" (Standort über den Internet-Router, DR4.3.2)` |
 | `cfm-CHK234` | `{sw}via=wan wirkt mit pubkey nicht mehr (Tunnel statt Internet-Router) - Eintrag entfernen` |
+| `cfm-CHK235` | `capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"` |
+| `cfm-CHK236` | `capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 6.7)` |
+| `cfm-CHK237` | `capsmanApi: "plain" wirkt nur mit "ssl"="yes"` |
+| `cfm-CHK238` | `capsmanApi: "sslPort" ist keine Zahl ({csp})` |
 
 <a id="chw"></a>
 ## CHW – Prüfung der WLAN-Daten ($cfmCheck)
@@ -686,6 +690,10 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-SYS019` | `Bridge-Port {p}: {w} geändert, Port der Management-Verbindung (oder Weg unbekannt) - nicht neu gestartet; getaggten Verkehr prüfen, ggf. Port von Hand aus/ein (TODO 109)` |
 | `cfm-SYS020` | `Bridge-Port {p}: wird nach dem Apply aus/ein geschaltet ({w}; TODO 109)` |
 | `cfm-SYS021` | `Bridge-Port {p}: aus/ein fehlgeschlagen: {e}` |
+| `cfm-SYS022` | `Probelauf: würde ein selbstsigniertes Zertifikat cfm-api für api-ssl anlegen` |
+| `cfm-SYS023` | `Zertifikat cfm-api für api-ssl angelegt (selbstsigniert), Fingerprint {fp}` |
+| `cfm-SYS024` | `Zertifikat cfm-api für api-ssl nicht angelegt: {e}` |
+| `cfm-SYS025` | `Zertifikat cfm-api entfernt (capsmanApi ohne ssl oder api-ssl aus tls)` |
 
 <a id="tls"></a>
 ## TLS – TLS-Zertifikate

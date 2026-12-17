@@ -1237,6 +1237,16 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     (`tools/rsc-strip.py`, Kommentarzeilen werden leer, die Zeilennummern bleiben; `--keep-comments` behält sie).
     Beispieldaten (de): lib + roles 786 → 530 KB, `mgr-core.rsc` 48,6 → 28,1 KB, `agent.rsc` 47,2 → 28,2 KB,
     Switch 188 → 130 KB. Mit Kommentaren gilt weiter die Grenze von 60 KB (`rsc-check`, `footprint.py`).
+127. ~~**Home Assistant über api-ssl**~~ – *erledigt 2026-12-17 (DU2.1.1, Nutzer)* (Review für 1.0, 2026-12-15, Folgesitzung): `cfm_ssid.py`, `cfm_fleet.py` und
+    `cfm_port.py` sprechen nur die API auf 8728 im Klartext; das Passwort des Users `homeassistant` geht beim
+    `/login` unverschlüsselt durchs Netz. api-ssl gibt es mit den Zertifikaten aus DS3.6 schon (`tls.services`).
+    Vorschlag: Option `"ssl": true` (Port 8729, Zertifikat gegen die System-CAs bzw. eine angegebene CA prüfen), in der
+    Anleitung als Standard, sobald ein Standort `tls` hat; ohne `tls` ein Hinweis in `$cfmCheck`.
+    *Umgesetzt:* `capsmanApi` `"ssl"="yes"` öffnet api-ssl (`sslPort`, 8729) nur für `from`, `"plain"="yes"` zusätzlich
+    8728; ohne `ssl` wie bisher (Warnung `cfm-CHK236`), Vorlage `{"from"={};"ssl"="yes";"plain"="no"}`. Zertifikat aus
+    `tls`, sonst selbstsigniert `cfm-api` (EC, ~1 s). Skripte: `"ssl"`, `"ca"`, `"fingerprint"` (auch je Host),
+    `"verify": false`; Tests `cfm_ssid-test.py`, Labor `e2e.sh` (api-ssl auf 8728 des Labors, Fingerprint, cm2 mit
+    eigenem Zertifikat, Rückweg). Admin-Guide 6.7, home-assistant 2/3.1/6. Hardware offen.
 
 ## Frühere Fassungen
 

@@ -20,7 +20,7 @@ The keys and event names (`silent`, `devices` …) are fixed English values, the
 ## 1. How it works
 
 ```
-Home Assistant ──RouterOS API, TCP 8728──▶ CAPsMAN (central Wi-Fi controller)
+Home Assistant ──RouterOS API, TCP 8729──▶ CAPsMAN (central Wi-Fi controller)
   command_line switch                        ├─ script cfm-ssid-guest-on   ─┐ switch the Wi-Fi interfaces
   └─ cfm_ssid.py (helper script)             ├─ script cfm-ssid-guest-off  ─┘ of the guest SSID on/off
                                              ├─ Wi-Fi interfaces           ◀── state (on/off)
@@ -55,7 +55,8 @@ and forth, and no "toggle on every state change".
 | Value | Example | Meaning |
 |---|---|---|
 | Host | `192.168.10.2` | MGMT address of the CAPsMAN |
-| Port | `8728` | RouterOS API, unencrypted |
+| Port | `8729` | RouterOS API over TLS (api-ssl, `capsmanApi` with `"ssl"="yes"`); without `ssl` `8728`, unencrypted |
+| Certificate | fingerprint `3f1c…` | self-signed `cfm-api` per device: SHA-256 from `/certificate print detail where name=cfm-api` (field `fingerprint`); with a certificate from `tls` use the name `<device>.<domain>` as host instead |
 | User | `homeassistant` | read-only user from `capsmanApi` |
 | Password | – | the same as in the integration "Mikrotik Router", if that is set up already (admin guide 6.7) |
 | Key | `guest` | `<key>` of the SSID; the scripts are called `cfm-ssid-guest-on/-off` |
@@ -78,8 +79,16 @@ In the configuration directory of HA (with HA OS and HA Container: `/config`):
 `cfm_ssid.json`:
 
 ```json
-{"host": "192.168.10.2", "port": 8728, "user": "homeassistant", "password": "…"}
+{"host": "192.168.10.2", "ssl": true, "fingerprint": "3f1c…", "user": "homeassistant", "password": "…"}
 ```
+
+* `"ssl": true` talks to api-ssl (port 8729, otherwise `"port"`). The certificate is verified: with `"fingerprint"`
+  against its SHA-256 (colons and case do not matter; for several devices with their own certificate an object
+  `{"192.168.10.2": "3f1c…", "192.168.10.30": "a07b…"}`), without it against the system CAs and the name in `host`
+  (certificate from `tls`: `host` is then `<device>.<domain>`; own CA: `"ca": "/config/cfm/ca.pem"`).
+  `"verify": false` switches the check off – the connection is then encrypted but not protected against a
+  man-in-the-middle.
+* Without `"ssl"` (the network admin still has `capsmanApi` without `"ssl"="yes"`): `"port": 8728`, unencrypted.
 
 The password is only in this file, so neither in `configuration.yaml` nor in the process list. Read access for the
 owner only: `chmod 600 /config/cfm/cfm_ssid.json`. It ends up in the HA backups.
@@ -266,9 +275,13 @@ If the CAPsMAN moves to another device, cfm keeps user and access up to date. In
 
 ## 6. Security
 
-* The API is **unencrypted** (port 8728, intended like this in the LAN, DU2.1). The password of the read-only user
-  goes over the network in plain text. The user can read configuration and clients, but change nothing except via
-  the switching scripts (guest Wi-Fi on the CAPsMAN, `cfm-port-*` on devices with a switchable port).
+* With `"ssl"="yes"` in `capsmanApi` the API runs over TLS (api-ssl, port 8729, DU2.1.1), the password of the
+  read-only user crosses the network encrypted. Without it (state before 1.0) the API is **unencrypted** (port 8728),
+  the password goes over the network in plain text – `$cfmCheck` warns. The user can read configuration and clients,
+  but change nothing except via the switching scripts (guest Wi-Fi on the CAPsMAN, `cfm-port-*` on devices with a
+  switchable port).
+* `"verify": false` in `cfm_ssid.json` encrypts but does not check who answers. Better `"fingerprint"` or a
+  certificate from `tls` with a name.
 * The port is open on the CAPsMAN and on devices with a switchable port only for the addresses from
   `capsmanApi.from`.
 * Whoever can read `cfm_ssid.json` can switch the guest Wi-Fi and the ports and read the configuration of these
@@ -355,7 +368,7 @@ RouterOS API of the device – the same read-only user and the same password as 
 address is that of the device with the port (DP1.4.1).
 
 ```
-Home Assistant ──RouterOS API, TCP 8728──▶ device with the port (e.g. switch at the desk)
+Home Assistant ──RouterOS API, TCP 8729──▶ device with the port (e.g. switch at the desk)
   command_line switch                        ├─ script cfm-port-dock-alt     ─┐ set the port
   └─ cfm_port.py (helper script)             ├─ script cfm-port-dock-normal  ─┘
                                              └─ file cfm/port-dock.txt      ◀── state (normal/alt)
@@ -442,7 +455,7 @@ applied a release yet, where an update is pending – the primary manager writes
 of the managers, with the same read-only user as for the guest Wi-Fi (cfm creates it on the managers, too).
 
 ```
-Home Assistant ──RouterOS API, TCP 8728──▶ primary manager (and backup manager)
+Home Assistant ──RouterOS API, TCP 8729──▶ primary manager (and backup manager)
   command_line sensor                        └─ script cfm-fleet (manager tick, only on change)
   └─ cfm_fleet.py (helper script)
 ```

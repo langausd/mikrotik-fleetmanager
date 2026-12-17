@@ -1052,6 +1052,30 @@ expect 3 '![/ip/service/get [find name=api] disabled] and [/user/get [find name=
 printf '{"user":"hatest","password":"Api-Lab-2026"}' > "$LAB/fleet-ha.json"
 out=$(python3 "$ROOT/tools/home-assistant/cfm_fleet.py" --config "$LAB/fleet-ha.json" "127.0.0.1:$((LABPORT+18)),127.0.0.1:$((LABPORT+38))" 2>&1)
 echo "$out" | python3 -c 'import json,sys; j=json.load(sys.stdin); g=j["devices"]; assert j["manager"]=="cm1" and set(g)>={"cm1","sw1","cm2"} and g["sw1"]["apply"]=="ok" and isinstance(g["sw1"]["live"],int) and isinstance(g["sw1"]["intended"],int) and g["sw1"]["silent"] is False and j["updated"], j' 2>/dev/null && ok "cfm_fleet.py: Skript cfm-fleet über die API der Manager (cm1, sw1, cm2)" || { bad "cfm_fleet.py"; echo "$out" | tail -3; }
+# api-ssl (DU2.1.1): capsmanApi mit "ssl"="yes"; sslPort 8728, weil das Labor nur diesen Port weiterleitet
+mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"warn") do={ :put $e }' | grep -q "cfm-CHK236" && ok "\$cfmCheck: capsmanApi without ssl warns (CHK236)" || bad "\$cfmCheck: CHK236 missing"
+mgr ':global e2eGs [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eGs . ":set (\$cfmG->\"capsmanApi\") {\"from\"={\"10.0.2.2/32\"};\"user\"=\"hatest\";\"ssl\"=\"yes\";\"sslPort\"=8728}\n")' >/dev/null
+rv=$(mgr '$cfmRelease msg=" capsmanApi ssl" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && ok "cm1 applied v$rv (capsmanApi ssl)" || bad "cm1 apply v$rv (ssl)"
+agentwait 3 "$rv" cm2 || true
+expect 1 '[/ip/service/get [find name=api] disabled] and ![/ip/service/get [find name=api-ssl] disabled] and [/ip/service/get [find name=api-ssl] port] = 8728 and [/ip/service/get [find name=api-ssl] certificate] = "cfm-api" and [:tostr [/ip/service/get [find name=api-ssl] available-from]] ~ "10.0.2.2"' "cm1: only api-ssl with the self-signed cfm-api, only for capsmanApi.from"
+expect 1 '[:len [/certificate/find where name="cfm-api" and private-key and !trusted]] = 1 and [:len [/log/find where message~"^cfm-SYS023 "]] >= 1' "cm1: cfm-api with private key, not trusted, fingerprint in the log (SYS023)"
+fp1=$(r 1 ':put [/certificate/get cfm-api fingerprint]' | tail -1 | tr -dc 0-9a-f)
+fp3=$(r 3 ':put [/certificate/get cfm-api fingerprint]' | tail -1 | tr -dc 0-9a-f)
+printf '{"user":"hatest","password":"Api-Lab-2026","ssl":true,"fingerprint":{"127.0.0.1":"%s"}}' "$fp1" > "$LAB/fleet-ha-ssl.json"
+out=$(python3 "$ROOT/tools/home-assistant/cfm_fleet.py" --config "$LAB/fleet-ha-ssl.json" "127.0.0.1:$((LABPORT+18))" 2>&1)
+echo "$out" | grep -q '"manager": "cm1"' && ok "cfm_fleet.py over api-ssl with fingerprint (cm1)" || { bad "cfm_fleet.py api-ssl"; echo "$out" | tail -3; }
+printf '{"user":"hatest","password":"Api-Lab-2026","ssl":true,"verify":false}' > "$LAB/fleet-ha-ssl2.json"
+out=$(python3 "$ROOT/tools/home-assistant/cfm_fleet.py" --config "$LAB/fleet-ha-ssl2.json" "127.0.0.1:$((LABPORT+38))" 2>&1)
+echo "$out" | grep -q '"manager": "cm1"' && [ -n "$fp3" ] && [ "$fp3" != "$fp1" ] && ok "cfm_fleet.py over api-ssl without verification (cm2, own certificate)" || { bad "cfm_fleet.py api-ssl cm2"; echo "$out" | tail -3; }
+printf '{"user":"hatest","password":"Api-Lab-2026","ssl":true,"fingerprint":"%s"}' "$(printf '0%.0s' $(seq 64))" > "$LAB/fleet-ha-ssl3.json"
+out=$(python3 "$ROOT/tools/home-assistant/cfm_fleet.py" --config "$LAB/fleet-ha-ssl3.json" "127.0.0.1:$((LABPORT+18))" 2>&1)
+echo "$out" | grep -q "$fp1" && ok "cfm_fleet.py: wrong fingerprint rejected" || { bad "cfm_fleet.py accepted a wrong fingerprint"; echo "$out" | tail -3; }
+mgr ':global e2eGs; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eGs' >/dev/null
+rv=$(mgr '$cfmRelease msg=" capsmanApi ohne ssl" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 1 "$rv" cm1 && ok "cm1 applied v$rv (capsmanApi without ssl again)" || bad "cm1 apply v$rv (without ssl)"
+agentwait 3 "$rv" cm2 || true
+expect 1 '![/ip/service/get [find name=api] disabled] and [/ip/service/get [find name=api-ssl] disabled] and [:len [/certificate/find where name="cfm-api"]] = 0' "cm1: back on 8728, cfm-api removed (SYS025)"
 # Fallback-Anzeige (TODO 40d): Status-Feld wfb passt zum CAP-Zustand (CHR ohne Radios: verbunden oder nicht)
 conn=$(r 3 ':put [:len [:tostr [/interface/wifi/cap/get current-caps-man-identity]]]' | tail -1 | tr -dc 0-9)
 t0=$(stat cm2 t); mgr '$cfmPush host=cm2 force=yes' >/dev/null

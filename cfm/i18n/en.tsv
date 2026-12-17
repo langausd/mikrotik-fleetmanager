@@ -391,6 +391,10 @@ CHK231	-	dns.rsc records
 CHK232	L	{dn}{name}: RouterOS does not accept {v} as an entry (bad A data) - blocking goes through adlists
 CHK233	L	{sw}via {via} unknown - only "wan" (site reached through the internet router, DR4.3.2)
 CHK234	L	{sw}via=wan has no effect with a pubkey (tunnel instead of the internet router) - remove the entry
+CHK235	L	capsmanApi: "ssl" is "yes" or "no", not "{cs}"
+CHK236	L	capsmanApi without "ssl"="yes": the password of the API user crosses the network unencrypted at login - "ssl"="yes" recommended (api-ssl, Admin Guide 6.7)
+CHK237	L	capsmanApi: "plain" only takes effect with "ssl"="yes"
+CHK238	L	capsmanApi: "sslPort" is not a number ({csp})
 CHW000	-	Check of the Wi-Fi data ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} missing in vlans.rsc
 CHW002	L	wifi.rsc: SSID key cap is reserved (datapath cfm-cap of the APs, DW1.3)
@@ -1340,6 +1344,10 @@ SYS018	L	bridge port {p} reloaded into the switch chip (disable/enable, {w}; TOD
 SYS019	L	bridge port {p}: {w} changed, port of the management connection (or path unknown) - not restarted; check tagged traffic, disable/enable the port by hand if needed (TODO 109)
 SYS020	L	bridge port {p}: will be disabled/enabled after the apply ({w}; TODO 109)
 SYS021	L	bridge port {p}: disable/enable failed: {e}
+SYS022	L	dry run: would create a self-signed certificate cfm-api for api-ssl
+SYS023	L	certificate cfm-api for api-ssl created (self-signed), fingerprint {fp}
+SYS024	L	certificate cfm-api for api-ssl not created: {e}
+SYS025	L	certificate cfm-api removed (capsmanApi without ssl or api-ssl from tls)
 TCA000	-	tool acme-dns-auth.py
 TCA001	-	acme-dns-auth: no account for {n} - first --register {n}
 TCS000	-	tool cfm-cert-signer.py
@@ -1454,6 +1462,8 @@ THA019	-	fleet state of cfm (script cfm-fleet) via the RouterOS API
 THA020	-	MGMT addresses of the managers (address[:port]), comma-separated, primary first
 THA022	-	no managers: as argument or "managers" in {c}
 THA023	-	{h}: no script cfm-fleet
+THA024	-	{h}: TLS connection failed ({e}) – check the certificate, "ca", "fingerprint" or "verify" in the credentials file
+THA025	-	{h}: certificate fingerprint does not match (is {got})
 TIN000	-	tool i18n.py
 TIN001	-	cfm i18n – build language variants from message IDs (DG1.7.2)\n\nUsage:\n    i18n.py build --lang en DIR      replace the markers in all .rsc/.js/.html under DIR (in place, e.g. staging)\n    i18n.py expand --lang de FILE    one file, replaced, to stdout\n    i18n.py text --lang de ID k=v    plain text of an ID (tests, scripts); with --re/--ere as a grep pattern\n    i18n.py check                    check the tables and all markers in the repo (exit 1 on errors)\n    i18n.py embed [FILE ...]         renew the text block in tools that run as a single file (without FILE: all)\n    i18n.py catalog [--check]        write (check) the message catalog docs/<language>/messages.md per language\n    i18n.py langs                    available languages\n\nTexts: cfm/i18n/<language>.tsv, feature modules lib/<role>.<feature>.<language>.tsv. Output language: CFM_LANG, otherwise the locale.\nMore: tools/README.md, section i18n.py.
 TIN002	-	{f}:{n}: ID {id} starting with X belongs in the table of a feature module

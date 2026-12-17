@@ -18,7 +18,7 @@ wann sich das Gast-WLAN selbst wieder abschaltet und wer gerade eingebucht ist.
 ## 1. Wie es funktioniert
 
 ```
-Home Assistant ──RouterOS-API, TCP 8728──▶ CAPsMAN (zentraler WLAN-Controller)
+Home Assistant ──RouterOS-API, TCP 8729──▶ CAPsMAN (zentraler WLAN-Controller)
   command_line-Schalter                      ├─ Skript cfm-ssid-guest-on   ─┐ schalten die WLAN-Interfaces
   └─ cfm_ssid.py (Hilfsskript)               ├─ Skript cfm-ssid-guest-off  ─┘ der Gast-SSID an/ab
                                              ├─ WLAN-Interfaces            ◀── Zustand (on/off)
@@ -56,7 +56,8 @@ herschalten können, und keinen „Toggle bei jeder Statusänderung“.
 | Wert | Beispiel | Bedeutung |
 |---|---|---|
 | Host | `192.168.10.2` | MGMT-Adresse des CAPsMAN |
-| Port | `8728` | RouterOS-API, unverschlüsselt |
+| Port | `8729` | RouterOS-API über TLS (api-ssl, `capsmanApi` mit `"ssl"="yes"`); ohne `ssl` `8728`, unverschlüsselt |
+| Zertifikat | Fingerprint `3f1c…` | selbstsigniertes `cfm-api` je Gerät: SHA-256 aus `/certificate print detail where name=cfm-api` (Feld `fingerprint`); mit einem Zertifikat aus `tls` stattdessen den Namen `<gerät>.<domain>` als Host |
 | User | `homeassistant` | Lese-User aus `capsmanApi` |
 | Passwort | – | dasselbe wie in der Integration „Mikrotik Router“, falls die schon eingerichtet ist (Admin-Guide 6.7) |
 | Schlüssel | `guest` | `<key>` der SSID; die Skripte heißen `cfm-ssid-guest-on/-off` |
@@ -80,8 +81,15 @@ Im Konfigurationsverzeichnis von HA (bei HA OS und HA Container: `/config`):
 `cfm_ssid.json`:
 
 ```json
-{"host": "192.168.10.2", "port": 8728, "user": "homeassistant", "password": "…"}
+{"host": "192.168.10.2", "ssl": true, "fingerprint": "3f1c…", "user": "homeassistant", "password": "…"}
 ```
+
+* `"ssl": true` spricht api-ssl (Port 8729, sonst `"port"`). Geprüft wird das Zertifikat: mit `"fingerprint"` gegen
+  dessen SHA-256 (Doppelpunkte und Großschreibung egal; für mehrere Geräte mit eigenem Zertifikat ein Objekt
+  `{"192.168.10.2": "3f1c…", "192.168.10.30": "a07b…"}`), ohne gegen die System-CAs und den Namen in `host` (Zertifikat
+  aus `tls`: `host` ist dann `<gerät>.<domain>`; eigene CA: `"ca": "/config/cfm/ca.pem"`). `"verify": false` schaltet
+  die Prüfung ab – dann ist die Verbindung verschlüsselt, aber nicht gegen einen Mittelsmann geschützt.
+* Ohne `"ssl"` (der Netz-Admin hat `capsmanApi` noch ohne `"ssl"="yes"`): `"port": 8728`, unverschlüsselt.
 
 Das Passwort steht nur in dieser Datei, also nicht in der `configuration.yaml` und nicht in der
 Prozessliste. Leserechte nur für den Besitzer: `chmod 600 /config/cfm/cfm_ssid.json`. Sie landet in
@@ -275,9 +283,12 @@ dann nur `host` in `cfm_ssid.json` zu ändern (und in der Integration „Mikroti
 
 ## 6. Sicherheit
 
-* Die API ist **unverschlüsselt** (Port 8728, im LAN so gewollt, DU2.1). Das Passwort des Lese-Users
-  geht im Klartext über das Netz. Er kann Konfiguration und Clients lesen, aber nichts ändern außer
-  über die Schalt-Skripte (Gast-WLAN am CAPsMAN, `cfm-port-*` an Geräten mit umschaltbarem Port).
+* Mit `"ssl"="yes"` in `capsmanApi` läuft die API über TLS (api-ssl, Port 8729, DU2.1.1), das Passwort des
+  Lese-Users geht verschlüsselt über das Netz. Ohne (Stand vor 1.0) ist sie **unverschlüsselt** (Port 8728), das
+  Passwort geht im Klartext über das Netz – `$cfmCheck` warnt. Der User kann Konfiguration und Clients lesen, aber
+  nichts ändern außer über die Schalt-Skripte (Gast-WLAN am CAPsMAN, `cfm-port-*` an Geräten mit umschaltbarem Port).
+* `"verify": false` in `cfm_ssid.json` verschlüsselt, prüft aber nicht, wer antwortet. Besser `"fingerprint"` oder ein
+  Zertifikat aus `tls` mit Namen.
 * Der Port ist am CAPsMAN und an Geräten mit umschaltbarem Port nur für die Adressen aus `capsmanApi.from` offen.
 * Wer `cfm_ssid.json` lesen kann, kann das Gast-WLAN und die Ports schalten und die Konfiguration dieser Geräte
   lesen (ohne Passwörter der WLANs).
@@ -367,7 +378,7 @@ Gerät am Port holt eine neue Adresse) und melden den Wechsel an den Webhook aus
 die des Geräts mit dem Port (DP1.4.1).
 
 ```
-Home Assistant ──RouterOS-API, TCP 8728──▶ Gerät mit dem Port (z.B. Switch am Schreibtisch)
+Home Assistant ──RouterOS-API, TCP 8729──▶ Gerät mit dem Port (z.B. Switch am Schreibtisch)
   command_line-Schalter                      ├─ Skript cfm-port-dock-alt     ─┐ setzen den Port
   └─ cfm_port.py (Hilfsskript)               ├─ Skript cfm-port-dock-normal  ─┘
                                              └─ Datei cfm/port-dock.txt     ◀── Zustand (normal/alt)
@@ -454,7 +465,7 @@ Skript `cfm-fleet` (Quelltext, wird nie ausgeführt), sobald sich daran etwas ä
 Lese-User wie beim Gast-WLAN (cfm legt ihn auch auf den Managern an).
 
 ```
-Home Assistant ──RouterOS-API, TCP 8728──▶ Primary-Manager (und Backup-Manager)
+Home Assistant ──RouterOS-API, TCP 8729──▶ Primary-Manager (und Backup-Manager)
   command_line-Sensor                        └─ Skript cfm-fleet (Manager-Tick, nur bei Änderung)
   └─ cfm_fleet.py (Hilfsskript)
 ```

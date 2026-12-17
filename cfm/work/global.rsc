@@ -40,7 +40,7 @@
   "users"={"netadmin"="full"};
   "adminUser"="disable";
   "services"={"ssh"=22;"winbox"=8291};
-  "capsmanApi"={};
+  "capsmanApi"={"from"={};"ssl"="yes";"plain"="no"};
   "tls"={};
   "netbox"={};
   "lease"={};

@@ -24,7 +24,7 @@ FLEET_B = dict(FLEET_A, t=1780000000, manager="cm2")
 class FakeApi:
     files = {}
 
-    def __init__(self, host, port, user, password, timeout):
+    def __init__(self, host, port, user, password, timeout, tls=None):
         if host not in self.files:
             raise OSError("keine Verbindung")
         self.host = host
@@ -37,8 +37,8 @@ class FakeApi:
 
 class FleetTest(unittest.TestCase):
     def setUp(self):
-        self.orig = cf.Api
-        cf.Api = FakeApi
+        self.orig = cf.connect
+        cf.connect = lambda cfg, host, timeout, port=None: FakeApi(host, port, cfg["user"], cfg["password"], timeout)
         self.tmp = tempfile.mkdtemp()
         self.cfg = os.path.join(self.tmp, "cfm_ssid.json")
         with open(self.cfg, "w") as f:
@@ -46,7 +46,7 @@ class FleetTest(unittest.TestCase):
                        "managers": ["10.0.0.2", "10.0.0.3"]}, f)
 
     def tearDown(self):
-        cf.Api = self.orig
+        cf.connect = self.orig
 
     def run_(self, *args):
         out, err = io.StringIO(), io.StringIO()

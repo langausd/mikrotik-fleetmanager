@@ -5,7 +5,7 @@ Der Primary-Manager schreibt den Zustand als JSON in den Quelltext des Skripts c
 liefert /file/print über die API nur bis 4 KB) im Manager-Tick, wenn sich etwas ändert: je Gerät erreichbar oder stumm,
 Release (Ring, Soll, Ist), Ergebnis des letzten Apply, RouterOS-Version, neuere Version und Zustand eines Updates,
 beim Manager als CHR die Lizenz; dazu die offenen Meldungen (dieselben Zustände wie die Benachrichtigungen, DU4.1).
-Spricht die RouterOS-API (Port 8728, unverschlüsselt) mit demselben Lese-User wie cfm_ssid.py (capsmanApi, Gruppe
+Spricht die RouterOS-API (api-ssl oder 8728, wie cfm_ssid.py) mit demselben Lese-User wie cfm_ssid.py (capsmanApi, Gruppe
 read,api,test; den legt cfm auch auf den Managern an). Nutzt dessen API-Client und Zugangsdatei; beide Dateien liegen
 nebeneinander. Nur Python-Standardbibliothek. Anleitung: docs/de/home-assistant.md, Abschnitt 9.
 
@@ -31,7 +31,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cfm_ssid import Api, ApiError  # noqa: E402
+from cfm_ssid import ApiError, connect  # noqa: E402
 
 # --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
 _I18N = {
@@ -148,7 +148,7 @@ def main():
         for h in hosts:
             addr, _, port = h.partition(":")
             try:
-                f = read_fleet(Api(addr, int(port or cfg.get("port", 8728)), cfg["user"], cfg["password"], a.timeout))
+                f = read_fleet(connect(cfg, addr, a.timeout, port))
             except (ApiError, OSError) as e:
                 fehler.append("%s: %s" % (h, e))
                 continue

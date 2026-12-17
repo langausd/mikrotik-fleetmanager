@@ -393,11 +393,28 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
 :local capi ($cfmG->"capsmanApi")
 :local capiOn false
 :if ([:typeof $capi] = "array") do={ :if ([:len ($capi->"from")] > 0 and ([$cfmIsCapsman] or [:len $psw] > 0 or $isMgr)) do={ :set capiOn true } }
+# "ssl"="yes" (DU2.1.1): api-ssl auf sslPort (8729), 8728 nur noch mit "plain"="yes"; ohne ssl wie bisher nur 8728.
+# Zertifikat aus tls, sonst ein selbstsigniertes cfm-api (unten bei den Diensten)
+:local capiSsl false
+:local capiPlain true
+:local capiSP ""
+:if ($capiOn) do={
+  :if ([:tostr ($capi->"ssl")] = "yes") do={
+    :set capiSsl true
+    :set capiPlain ([:tostr ($capi->"plain")] = "yes")
+    :set capiSP [:tostr ($capi->"sslPort")]
+    :if ([:len $capiSP] = 0) do={ :set capiSP "8729" }
+  }
+}
 :if ($capiOn) do={
   :local au [:tostr ($capi->"user")]
   :if ([:len $au] = 0) do={ :set au "homeassistant" }
-  :local ap [:tostr ($capi->"port")]
-  :if ([:len $ap] = 0) do={ :set ap "8728" }
+  :local ap ""
+  :if ($capiPlain) do={
+    :set ap [:tostr ($capi->"port")]
+    :if ([:len $ap] = 0) do={ :set ap "8728" }
+  }
+  :if ($capiSsl) do={ :if ([:len $ap] > 0) do={ :set ap ($ap . "," . $capiSP) } else={ :set ap $capiSP } }
   $cfmEnsure m="/user/group" k="grp:api" n=({"name"="cfm-api"}) p=({"name"="cfm-api";"policy"="read,api,test"})
   # Neu angelegt trägt der User ein Zufallspasswort und ist aus: Secret-Push anfordern (SV 0, wie SNMP)
   :if ([:len [/user/find where name=$au]] = 0 and $cfmDry != true) do={
@@ -486,13 +503,40 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   :foreach a in=$nbFrom do={ :set ($fl->[:len $fl]) ({"chain"="local-input";"action"="accept";"protocol"="tcp";"dst-port"=[:tostr ($cfmG->"services"->"ssh")];"src-address"=$a}) }
   $cfmBlock m="/ip/firewall/filter" k="nbread" l=$fl
 }
+# Selbstsigniertes Zertifikat für api-ssl (DU2.1.1), solange tls api-ssl nicht abdeckt: EC P-256 (~1 s auch auf
+# kleinen Geräten), 10 Jahre, Name = Identity; Home Assistant prüft es per Fingerprint oder gar nicht. Ohne Bedarf weg
+:local caNeed ($capiSsl and [:typeof ($tlsSvc->"api-ssl")] = "nothing")
+:local caId [/certificate/find where name="cfm-api"]
+:if ($caNeed and [:len $caId] = 0) do={
+  :if ($cfmDry = true) do={ $cfmLog ({%SYS022%}) } else={
+    :onerror e in={
+      /certificate/add name="cfm-api" common-name=[/system/identity/get name] key-size=prime256v1 days-valid=3650 key-usage=digital-signature,key-agreement,key-cert-sign,tls-server
+      /certificate/sign cfm-api
+      /certificate/set cfm-api trusted=no
+      $cfmLog ({%SYS023 fp=[/certificate/get cfm-api fingerprint]%})
+    } do={
+      $cfmLog ({%SYS024 e=$e%})
+      :onerror e2 in={ /certificate/remove [find where name="cfm-api"] } do={}
+    }
+  }
+}
+:if (!$caNeed and [:len $caId] > 0 and $cfmDry != true) do={
+  # erst den Dienst lösen, sonst verweigert RouterOS das Entfernen
+  :onerror e in={ /ip/service/set [find where name="api-ssl" and certificate="cfm-api"] certificate=none } do={}
+  :onerror e in={ /certificate/remove $caId; $cfmLog ({%SYS025%}) } do={}
+}
 :foreach s in={"telnet";"ftp";"www";"www-ssl";"reverse-proxy";"api";"api-ssl";"ssh";"winbox"} do={
   :local port ($cfmG->"services"->$s)
   :local addr [$cfmKeys $an]
-  :if ($s = "api" and $capiOn and [:len $port] = 0) do={
+  :if ($s = "api" and $capiOn and $capiPlain and [:len $port] = 0) do={
     :set port ($capi->"port")
     :if ([:len [:tostr $port]] = 0) do={ :set port 8728 }
     :set addr ($capi->"from")
+  }
+  :if ($s = "api-ssl" and $capiSsl) do={
+    :if ([:len $port] = 0) do={ :set port $capiSP; :set addr ({}) }
+    :local aa ({}); :foreach x in=$addr do={ :set ($aa->$x) 1 }; :foreach x in=($capi->"from") do={ :set ($aa->$x) 1 }
+    :set addr [$cfmKeys $aa]
   }
   :if ($s = "www" and [:len $selfN] > 0) do={
     :if ([:len $port] = 0) do={ :set port 80 }
@@ -517,6 +561,8 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
     # Zertifikat aus tls (DS3.6, lib/base.tls.rsc); bis es da ist, none (der Dienst lauscht dann nicht)
     :if ([:typeof ($tlsSvc->$s)] != "nothing") do={
       :if ([:len [/certificate/find where name="cfm-tls"]] > 0) do={ :set ($sp->"certificate") "cfm-tls" } else={ :set ($sp->"certificate") "none" }
+    } else={
+      :if ($s = "api-ssl" and $capiSsl) do={ :set ($sp->"certificate") "cfm-api" }
     }
     $cfmSet m="/ip/service" n=({"name"=$s;"dynamic"=false}) p=$sp
   } else={

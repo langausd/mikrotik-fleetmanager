@@ -91,7 +91,10 @@ the manager:
 4. Confirm that the manager is reachable. Otherwise the watchdog rolls back after 5 minutes (`watchdog`) via
    `/system backup load`. If the apply is still running then (slow device, large configuration), the watchdog
    skips once (`cfm-APL074` in the log) and checks again one interval later, then in any case: if an apply hangs,
-   the rollback comes after up to twice the time, with the default after 10 instead of 5 minutes (DG2.3.1).
+   the rollback comes after up to twice the time, with the default after 10 instead of 5 minutes (DG2.3.1). Before
+   rolling back, the watchdog run keeps trying to reach the manager for a few minutes (pauses 8/16/32/64 s, every
+   download to all managers with a timeout): in the lab the rollback came after about 10 minutes, with a skip after
+   about 16 minutes, plus the reboot.
 5. If the manifest contains a RouterOS job (`$cfmUpgrade`): download the packages from the manager and reboot
    immediately or in the maintenance window.
 6. Write status and export to `cfm/out/`. The manager collects both in its tick (`mgrTick`, every 10 minutes by
@@ -2735,7 +2738,7 @@ client (DR2.9: address and MAC of the lease) exist only for IPv4.
 | Situation | Automatic | Your task |
 |---|---|---|
 | Error in a template | device aborts, rolls back via backup, reports `failed …` and marks the version as `bad` | fix the error, release again (the new version is not `bad`) |
-| Device unreachable after the apply | watchdog rolls back after 5 min (if the apply is still running or hangs: after up to 10 min, `cfm-APL074`), result `rollback-watchdog` | fix the cause (ports/VLANs) in the host file |
+| Device unreachable after the apply | watchdog rolls back after 5 min plus a few minutes of retries (in the lab ~10 min; if the apply is still running or hangs: one interval later, ~16 min, `cfm-APL074`), result `rollback-watchdog` | fix the cause (ports/VLANs) in the host file |
 | Faulty version already in ring 0 | rings 1 and 2 do not get it | repair or `$cfmRollback ver=<N>` |
 | Back to an old state | – | `$cfmRollback ver=<N> [all=yes]`. **Caution:** overwrites `work/` with the old state |
 | Primary manager fails | devices keep running with their state; the backup keeps their SFTP users ready but locked (DS2.5), rejects their SSH attempts without a log entry (DS2.5.1) and delivers only after the promotion; if the primary is also the CAPsMAN, the APs keep transmitting in the local fallback (without FT between the APs) | for a longer outage `$cfmPromoteManager` on cm2 (unlocks the SFTP users and lifts the SSH block; the devices pull from cm2 immediately), then swap `managers` and release |

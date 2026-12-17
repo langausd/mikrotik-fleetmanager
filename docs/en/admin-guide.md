@@ -1393,7 +1393,8 @@ Output: changed, new and removed files, the affected devices (for shared files s
 `lib/lib.rsc` all, for `lib/lib-wifi.rsc` those with role `ap`, `capsman` or `manager`, for feature modules
 `lib/<role>.<feature>.rsc` those with this role, for `base.*` all), for data files (`global`, `vlans`, `profiles`,
 `wifi`, `wireguard`, `leases`, `mlag`, `dns`, `hosts/*`, `authorized_keys.*`) the changed lines
-(`@@ line <old> / <new>`, `-` old, `+` new). `lib/` and `roles/` only appear as files.
+(`@@ line <old> / <new>`, `-` old, `+` new). Long lines show 150 characters; a changed line starts shortly before
+its first difference from the old one, `…` marks what is cut. `lib/` and `roles/` only appear as files.
 
 ### 8.4 Recipes
 

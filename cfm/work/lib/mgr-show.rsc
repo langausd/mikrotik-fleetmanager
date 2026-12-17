@@ -215,16 +215,57 @@
   :return $r
 }
 
+# Einen Abschnitt des Zeilenunterschieds ausgeben: $1 = Liste ({"-";Zeile}) / ({"+";Zeile}), a/b = erste Zeile alt/neu.
+# Lange Zeilen zeigen 150 Zeichen; die k-te entfernte und die k-te neue Zeile beginnen gemeinsam ~30 Zeichen vor
+# ihrer ersten Abweichung (sonst wäre eine Änderung hinten in der Zeile unsichtbar), "…" markiert Gekürztes
+:global cfmDiffHunk do={
+  :put ({%SHW054 a=$a b=$b%})
+  :local h $1
+  :local dl ({})
+  :local al ({})
+  :foreach x in=$h do={ :if (($x->0) = "-") do={ :set ($dl->[:len $dl]) ($x->1) } else={ :set ($al->[:len $al]) ($x->1) } }
+  # Anfang je Paar: längster gemeinsamer Anfang per Halbierung
+  :local off ({})
+  :local np [:len $dl]
+  :if ([:len $al] < $np) do={ :set np [:len $al] }
+  :if ($np > 0) do={
+    :for k from=0 to=($np - 1) do={
+      :local x [:tostr ($dl->$k)]
+      :local y [:tostr ($al->$k)]
+      :local lo 0
+      :local hi [:len $x]
+      :if ([:len $y] < $hi) do={ :set hi [:len $y] }
+      :while ($lo < $hi) do={
+        :local m (($lo + $hi + 1) / 2)
+        :if ([:pick $x 0 $m] = [:pick $y 0 $m]) do={ :set lo $m } else={ :set hi ($m - 1) }
+      }
+      :local o 0
+      :if ($lo > 120 and ([:len $x] > 150 or [:len $y] > 150)) do={ :set o ($lo - 30) }
+      :set ($off->$k) $o
+    }
+  }
+  :local id 0
+  :local ia 0
+  :foreach x in=$h do={
+    :local o 0
+    :local t [:tostr ($x->1)]
+    :if (($x->0) = "-") do={ :if ($id < $np) do={ :set o ($off->$id) }; :set id ($id + 1) } else={ :if ($ia < $np) do={ :set o ($off->$ia) }; :set ia ($ia + 1) }
+    :local v [:pick $t $o ($o + 150)]
+    :if ($o > 0) do={ :set v ("… " . $v) }
+    :if ([:len $t] > ($o + 150)) do={ :set v ($v . " …") }
+    :put ("  " . ($x->0) . " " . $v)
+  }
+}
+
 # Zeilenunterschied zweier Texte ($1 alt, $2 neu) mit :put. Gemeinsamer Anfang und gemeinsames Ende
 # fallen weg, dazwischen kürzeste Änderungsfolge per LCS (bis 40 000 Zellen), sonst ein Block alt/neu.
 # "@@ Zeile A / B" = erste betroffene Zeile im alten / neuen Stand.
 :global cfmDiffText do={
-  :global cfmDiffLines
+  :global cfmDiffLines; :global cfmDiffHunk
   :local a [$cfmDiffLines $1]
   :local b [$cfmDiffLines $2]
   :local na [:len $a]
   :local nb [:len $b]
-  :local cut do={ :local x [:tostr $1]; :if ([:len $x] > 150) do={ :return ([:pick $x 0 150] . " …") }; :return $x }
   :local s 0
   :while ($s < $na and $s < $nb and ($a->$s) = ($b->$s)) do={ :set s ($s + 1) }
   :local ea $na
@@ -234,10 +275,11 @@
   :local mb ($eb - $s)
   :if ($ma = 0 and $mb = 0) do={ :return false }
   :if ($ma = 0 or $mb = 0 or ($ma * $mb) > 40000) do={
-    :put ({%SHW054 a=($s + 1) b=($s + 1)%})
+    :local h ({})
     # :for mit from > to zählte rückwärts - nur laufen lassen, wenn es Zeilen gibt
-    :if ($ea > $s) do={ :for i from=$s to=($ea - 1) do={ :put ("  - " . [$cut ($a->$i)]) } }
-    :if ($eb > $s) do={ :for j from=$s to=($eb - 1) do={ :put ("  + " . [$cut ($b->$j)]) } }
+    :if ($ea > $s) do={ :for i from=$s to=($ea - 1) do={ :set ($h->[:len $h]) ({"-";($a->$i)}) } }
+    :if ($eb > $s) do={ :for j from=$s to=($eb - 1) do={ :set ($h->[:len $h]) ({"+";($b->$j)}) } }
+    $cfmDiffHunk $h a=($s + 1) b=($s + 1)
     :return true
   }
   # L(i,j) = Länge der längsten gemeinsamen Folge von a[s+i..ea) und b[s+j..eb)
@@ -267,7 +309,7 @@
     :local same false
     :if ($i < $ma and $j < $mb) do={ :if (($a->($s + $i)) = ($b->($s + $j))) do={ :set same true } }
     :if ($same) do={
-      :if ([:len $hl] > 0) do={ :put ({%SHW054 a=($ha + 1) b=($hb + 1)%}); :foreach x in=$hl do={ :put $x }; :set hl ({}) }
+      :if ([:len $hl] > 0) do={ $cfmDiffHunk $hl a=($ha + 1) b=($hb + 1); :set hl ({}) }
       :set i ($i + 1)
       :set j ($j + 1)
     } else={
@@ -277,15 +319,15 @@
         :if ($i < $ma) do={ :if ((($L->($i + 1))->$j) >= (($L->$i)->($j + 1))) do={ :set del true } }
       }
       :if ($del) do={
-        :set ($hl->[:len $hl]) ("  - " . [$cut ($a->($s + $i))])
+        :set ($hl->[:len $hl]) ({"-";($a->($s + $i))})
         :set i ($i + 1)
       } else={
-        :set ($hl->[:len $hl]) ("  + " . [$cut ($b->($s + $j))])
+        :set ($hl->[:len $hl]) ({"+";($b->($s + $j))})
         :set j ($j + 1)
       }
     }
   }
-  :if ([:len $hl] > 0) do={ :put ({%SHW054 a=($ha + 1) b=($hb + 1)%}); :foreach x in=$hl do={ :put $x } }
+  :if ([:len $hl] > 0) do={ $cfmDiffHunk $hl a=($ha + 1) b=($hb + 1) }
   :return true
 }
 

@@ -2845,7 +2845,9 @@ Skript läuft, 0 CAPs). Hardware 2026-11-29: vier CAPs nacheinander (~30 s Absta
 
 **Verworfen:** nur Daten bzw. nur Soll-Objekte · `$cfmDiff` nur auf Dateiebene · Diff-Werkzeug am PC
 
-**Begründung:** Die Daten gehen auch für Geräte, die offline sind; die Soll-Objekte zeigen, was cfm wirklich erzwingt. `objects=yes` nutzt den Probelauf (`$cfmPlan … show=yes`): `$cfmEnsure`/`$cfmBlock`/`$cfmSet` schreiben dann jedes Objekt mit gekürzten Werten in `cfmShowOut` (unter 50 000 Zeichen, `/file/get` liest nur ~60 KB). Zeilenvergleich auf dem Manager: gemeinsamer Anfang und gemeinsames Ende fallen weg, dazwischen LCS bis 40 000 Zellen (Datendateien bleiben weit darunter), sonst ein Block alt/neu; `lib/` und `roles/` nur als Datei.
+**Begründung:** Die Daten gehen auch für Geräte, die offline sind; die Soll-Objekte zeigen, was cfm wirklich erzwingt. `objects=yes` nutzt den Probelauf (`$cfmPlan … show=yes`): `$cfmEnsure`/`$cfmBlock`/`$cfmSet` schreiben dann jedes Objekt mit gekürzten Werten in `cfmShowOut` (unter 50 000 Zeichen, `/file/get` liest nur ~60 KB). Zeilenvergleich auf dem Manager: gemeinsamer Anfang und gemeinsames Ende fallen weg, dazwischen LCS bis 40 000 Zellen (Datendateien bleiben weit darunter), sonst ein Block alt/neu; `lib/` und `roles/` nur als Datei. *Nachtrag 2026-12-17 (Befund am zweiten Standort, Nutzer):* Lange Zeilen
+zeigen 150 Zeichen ab ~30 Zeichen vor der ersten Abweichung (k-te entfernte mit k-ter neuer Zeile eines Abschnitts);
+vorher hart die ersten 150, eine Änderung weiter hinten blieb unsichtbar.
 
 #### <a id="du1.3"></a>DU1.3 · `$cfmStatus`: `bad vN` nur, solange es zählt
 

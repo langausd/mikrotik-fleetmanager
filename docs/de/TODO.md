@@ -34,7 +34,8 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   main:* `cfm-lease.sh` ohne Passwort in der Prozessliste, `cfm-lease` mit zwei Aufrufen zugleich (auch 0.9.1,
   Werkzeuge), Watchdog neben einem laufenden Apply (DG2.3.1), Merker zwischen Apply und Manager-Befehlen (setzen, dann
   prüfen), Bootstrap mit `flash/` als Disk, Übergänge vor 0.9.0 und von 0.9.0 → 0.9.1 entfernt (1.0 setzt 0.9.1
-  voraus). Labor offen. Größere Themen für Folgesitzungen: 126 (SSH-Host-Keys statt Prüfung aus), 127 (Home Assistant über
+  voraus). Labor offen. Größere Themen für Folgesitzungen: 126 (SSH-Host-Keys statt Prüfung aus, *erledigt 2026-12-17 als Schalter
+  `sshHostKeys`, DS1.5.1*), 127 (Home Assistant über
   api-ssl, *erledigt 2026-12-17, DU2.1.1, siehe [DONE.md](DONE.md#erledigte-punkte)*); 125 (Kern-Dateien schlanker) *am selben Tag anders gelöst: Kommentare gehen nicht mehr auf die Geräte
   (DG1.9), siehe [DONE.md](DONE.md#erledigte-punkte)*.
 * **Neu 2026-12-09 (Nutzer, Plan 1.0): 123 – Kompaktheit auf kleinen Geräten (hEX, CRS328):** `tools/footprint.py`
@@ -734,9 +735,3 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     auf Hardware prüfen (Sammeldatei aus der SSH-Schleife, Bootstrap mit `apply="no"` auf einem laufenden Manager).
     6. (Vorbelegung Rolle/Ring) und 7. (SSID-Schlüssel abfragen) erledigt mit PR 5 (Einsteigerpfad).
     Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.
-126. **SSH-Host-Keys selbst pflegen statt Prüfung aus** (Review für 1.0, 2026-12-15, Folgesitzung; DS1.5): Bootstrap
-    und Rolle `base` setzen `known-hosts-validation=no`. Echtheit sichern bisher signierte Manifeste (DS1.2) und die
-    Challenge-Response vor dem Secret-Push (DS1.4); ein Angreifer im MGMT-Netz kann sich aber als Manager ausgeben
-    (Downloads scheitern dann nur an der Signatur) oder als Gerät (`ssh-exec` des Managers ohne Secrets). Verworfene
-    Variante aus DS1.5 neu bewerten: Keys der Manager im Manifest, Geräte-Keys beim Enroll in `known-hosts`, Prüfung an.
-    Vorher klären: Verhalten nach Reset/Neuinstallation (Prüfung steht dann auf `yes`), Backup-Manager, Onboarding.

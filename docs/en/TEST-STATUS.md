@@ -70,6 +70,11 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 
 ## Open on hardware
 
+* **Checking SSH host keys** (DS1.5.1, TODO 126, 2026-12-17, lab `e2e.sh` 14t, `e2e-onboard.sh pin`): first at the
+  second site `"sshHostKeys"="pin"`, `$cfmCheck` (no `cfm-CHK241`), release ring by ring. Expected: `cfm-SYS030` on the
+  manager, `/ip/ssh/known-hosts` with `cfm:kh:m` (managers) on every device and `cfm:kh:d` (devices) on the manager,
+  `$cfmStatus` all `ok`, `$cfmPush`/`$cfmSecretPush` work. Then `$cfmHostKeySave` (vault), an onboarding or
+  `$cfmEnroll` of an existing device, `$cfmRekey host=<ap> sftp=yes`. Back: delete the key, release.
 * **Home Assistant over api-ssl** (DU2.1.1, TODO 127, 2026-12-17, lab `e2e.sh`, `cfm_ssid-test.py`): at a site with
   `capsmanApi` first `"ssl"="yes";"plain"="yes"`. Expected: `cfm-SYS023` with the fingerprint on the CAPsMAN, the
   managers and devices with `portSwitch` (under 5 s on a hEX), 8728 and 8729 open. Then `cfm_ssid.json` to

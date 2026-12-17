@@ -882,6 +882,47 @@ Status als JSON (`:deserialize`), Audit als Text. Der Manager führt nie etwas a
 
 **Begründung:** Nach einem Update steht die Prüfung auf `no`, nach Reset oder Neuinstallation auf `yes`. Dann scheitern die Übergabe des Manager-Bootstraps an sich selbst, der erste Pull eines Geräts und das Onboarding („host key not trusted“). Die Echtheit sichert cfm schon selbst ab: Manifeste sind signiert, der Secret-Push prüft die Identität (DS1.4). Ein vergessener Weg in einer Liste vertrauter Netze hätte ein Gerät abgeschnitten, auch beim Router-Umzug mit neuen Adressen
 
+#### <a id="ds1.5.1"></a>DS1.5.1 · Host-Keys prüfen, wahlweise (`sshHostKeys`)
+
+*2026-12-17 · Nutzer (TODO 126, Review für 1.0)*
+
+**Frage:** Mit `known-hosts-validation=no` (DS1.5) kann sich ein Angreifer im MGMT-Netz als Manager ausgeben (Downloads
+scheitern dann nur an der Signatur) oder als Gerät (`ssh-exec` des Managers, ohne Secrets dank DS1.4). Die in DS1.5
+verworfene Pflege von `known-hosts` neu bewerten: Reset/Neuinstallation, Backup-Manager, Onboarding.
+
+**Entscheidung:** Schalter `global.rsc` `"sshHostKeys"="pin"`, in 1.0 Standard aus; die Release-Notes empfehlen ihn
+und kündigen an, dass er in einem späteren Release Standard wird (dann mit Warnung vorher, DG1.6). Mit `pin`:
+* Geräte: Host-Keys der Adressen aus `managers` (je Adresse der Manager mit dieser IP im Inventar) im Manifest (`mk`),
+  die Rolle `base` trägt sie als `cfm:kh:m` ein und schaltet die Prüfung an. Ohne `mk` (älterer Manager) bleibt sie
+  aus (`cfm-SYS029`).
+* Manager: zusätzlich alle aufgenommenen Geräte und `hook.hostKey` (`cfm:kh:d`, `$cfmKhLocal` nach dem Apply, beim
+  Enroll, Schlüsselwechsel und Spiegel des Backups). Erster Kontakt: `known-hosts-trusted-subnets` = Onboarding-VLAN
+  (Nutzer) plus die Adresse, mit der `$cfmEnroll` bzw. das Onboarding ein Gerät anspricht, bis sein Schlüssel
+  feststeht (`cfmKhTmp`, 30 min). Ein Bestandsgerät per `$cfmEnroll ip=` ist damit Trust on first use – der Admin
+  nennt die Adresse selbst.
+* Schlüssel: `meta/hostkeys/<n>.pub` (OpenSSH, beim Enroll und Rekey geschrieben, der Backup spiegelt sie), sonst aus
+  `meta/keys/<n>.pem` umgerechnet (Host-Key = SFTP-Schlüssel, DS2.5). Ein Rekey (`sftp=yes`) macht den neuen Schlüssel
+  sofort bekannt: beim Gerät am Manager, beim Manager erst bei sich selbst, dann per `ssh-exec` auf allen Geräten
+  (`$cfmKhPush`, ebenso `$cfmTrust`), noch bevor ein Gerät wieder zieht.
+* Ersatz eines Managers (Nutzer: Host-Key im Vault statt Handarbeit oder Rückfall des Agents): Der private Host-Key
+  jedes Managers liegt im Vault (`hostkey.<n>`, nur der Base64-Teil; beim Enroll, Rekey und nach dem Apply des
+  Primary, falls er fehlt, sonst `$cfmHostKeySave`) und damit auch im Backup-Manager und im Vault-Backup.
+  `$cfmHostKeyRestore` spielt ihn als Host-Key und als private Schlüssel der User ein.
+* `$cfmCheck`: Fehler, wenn eine Adresse aus `managers` keinem Manager mit Host-Key gehört (`cfm-CHK241`) – das
+  Release schnitte sonst Geräte ab; Warnungen für fehlende Vault-Einträge und `hook.host` ohne `hostKey`.
+
+**Verworfen:** Standard an in 1.0 (ein Fehler im Verteilweg schneidet Geräte ab, Hardware-Test fehlt) · nur Konzept ·
+kurz Prüfung aus beim Onboarding statt vertrautem Netz (ein Fenster für alle `ssh-exec`) · Hand plus Warnung bzw.
+Rückfall des Agents bei Ersatz eines Managers (erzwingbar durch Blockieren) · Host-Keys im Inventar (Format von
+`inventory.rsc` und den Werkzeugen) · alle Manager-Schlüssel je Adresse (RouterOS kennt nur einen Eintrag je Adresse)
+
+**Begründung:** Bootstrap und Reset bleiben wie in DS1.5 (Prüfung aus bis zum ersten Apply; der Pull ist signiert),
+die Prüfung greift ab dem ersten Apply mit `pin`. Die Schlüssel stehen dort, wo cfm sie ohnehin führt (Manifest,
+`meta/`), ohne neue Datenquelle. Ein Watchdog-Rollback greift auch hier: Kann ein Gerät nach dem Apply keinen Manager
+mehr erreichen, stellt er die vorige Konfiguration samt Prüfung aus wieder her. RouterOS-Eigenheiten (ein Eintrag je
+Adresse, kein `set`, `trusted-subnets` nicht lesbar, Port egal): ROUTEROS-QUIRKS. Labor: `e2e.sh` 14t,
+`e2e-onboard.sh pin`.
+
 ### <a id="ds2"></a>DS2 · Secrets und Sicherung
 
 #### <a id="ds2.1"></a>DS2.1 · Rück-Export ohne Secrets
@@ -4243,3 +4284,13 @@ Nachmittags (Nutzer): Kommentare im Framework-Code gehen nicht mehr auf die Ger�
 sie; erledigt damit TODO 125), auch mit Kommentaren bleibt jede Datei unter 60 KB; ausufernde Kommentare kürzen, die
 Erläuterungen in den Config-Dateien durch Verweise auf den Admin-Guide ersetzen; `cfm-reprov-alle` heißt
 `cfm-reprov-all`.
+
+### Befunde vom zweiten Standort und Review-Themen für 1.0 (2026-12-17)
+
+Nutzer: die vier Befunde der Prüfung 0.9.1-rc1 umsetzen, danach 126, 127 und 119. `$cfmDiff` zeigt lange Zeilen ab
+der ersten Abweichung (DU1.2 Nachtrag); `$cfmStatus` holt alle 15 s selbst ab, `$cfmPush` gibt sofort frei (DU1.5
+Nachtrag); `cfm-CHK035` nur mit VRRP (DR4.4); der Prüfpunkt zum Editor war ungenau (TEST-STATUS). 127: api-ssl mit
+`capsmanApi` `"ssl"="yes"`, Bestand bleibt auf 8728, Vorlage nur api-ssl, ohne `tls` selbstsigniert, HA mit Name, CA,
+Fingerprint oder `"verify": false` (DU2.1.1). 126: Schalter `sshHostKeys`, in 1.0 aus und in den Release-Notes
+empfohlen, Onboarding-VLAN vertraut, Host-Key der Manager im Vault (DS1.5.1). 119: Prüfnamen der Labor-Skripte nur
+noch englisch statt zweisprachig.

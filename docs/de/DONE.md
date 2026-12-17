@@ -1237,6 +1237,17 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     (`tools/rsc-strip.py`, Kommentarzeilen werden leer, die Zeilennummern bleiben; `--keep-comments` behält sie).
     Beispieldaten (de): lib + roles 786 → 530 KB, `mgr-core.rsc` 48,6 → 28,1 KB, `agent.rsc` 47,2 → 28,2 KB,
     Switch 188 → 130 KB. Mit Kommentaren gilt weiter die Grenze von 60 KB (`rsc-check`, `footprint.py`).
+126. ~~**SSH-Host-Keys selbst pflegen statt Prüfung aus**~~ – *erledigt 2026-12-17 als Schalter `sshHostKeys` (DS1.5.1, Nutzer)* (Review für 1.0, 2026-12-15, Folgesitzung; DS1.5): Bootstrap
+    und Rolle `base` setzen `known-hosts-validation=no`. Echtheit sichern bisher signierte Manifeste (DS1.2) und die
+    Challenge-Response vor dem Secret-Push (DS1.4); ein Angreifer im MGMT-Netz kann sich aber als Manager ausgeben
+    (Downloads scheitern dann nur an der Signatur) oder als Gerät (`ssh-exec` des Managers ohne Secrets). Verworfene
+    Variante aus DS1.5 neu bewerten: Keys der Manager im Manifest, Geräte-Keys beim Enroll in `known-hosts`, Prüfung an.
+    Vorher klären: Verhalten nach Reset/Neuinstallation (Prüfung steht dann auf `yes`), Backup-Manager, Onboarding.
+    *Umgesetzt:* `"sshHostKeys"="pin"` (in 1.0 aus, später Standard): Geräte pinnen die Manager (Manifest `mk`), Manager
+    die Geräte (`meta/hostkeys/`, sonst `meta/keys/`) und `hook.hostKey`; erster Kontakt über das Onboarding-VLAN und
+    die Adresse beim Enroll; Rekey und `$cfmTrust` geben Schlüssel sofort weiter; privater Host-Key der Manager im
+    Vault, `$cfmHostKeySave`/`$cfmHostKeyRestore`; `$cfmCheck` CHK239–243. Labor `e2e.sh` 14t, `e2e-onboard.sh pin`.
+    Hardware offen (TEST-STATUS).
 127. ~~**Home Assistant über api-ssl**~~ – *erledigt 2026-12-17 (DU2.1.1, Nutzer)* (Review für 1.0, 2026-12-15, Folgesitzung): `cfm_ssid.py`, `cfm_fleet.py` und
     `cfm_port.py` sprechen nur die API auf 8728 im Klartext; das Passwort des Users `homeassistant` geht beim
     `/login` unverschlüsselt durchs Netz. api-ssl gibt es mit den Zertifikaten aus DS3.6 schon (`tls.services`).

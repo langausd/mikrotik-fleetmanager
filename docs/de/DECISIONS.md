@@ -2909,6 +2909,11 @@ sagt das beim Aufruf. Die cfm-eigenen Aufrufer ohne Terminal sind wenige und bek
 
 **Begründung:** Kostet je betroffenem Gerät 1–2 s (SFTP), ein nicht erreichbares nur den Ping; alle übrigen kommen aus dem letzten Tick. Labor: `e2e.sh` Schritt 11.
 
+*Nachtrag 2026-12-17 (Befund am zweiten Standort, Nutzer):* Sperre je Gerät 15 statt 60 s, `$cfmPush` setzt sie für jedes angestoßene
+Gerät zurück. Mit 60 s zeigte ein `$cfmStatus` gleich nach dem Push (Apply noch nicht fertig, ~3–5 s) bis zu einer
+Minute den alten Stand. Verworfen: Sperre ganz weg (jedes `$cfmStatus` pingt wieder alle unerreichbaren), nur 15 s ohne
+Rücksetzen.
+
 ### <a id="du2"></a>DU2 · Clients und WLAN
 
 #### <a id="du2.1"></a>DU2.1 · Clients je AP außerhalb von cfm: API am CAPsMAN

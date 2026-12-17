@@ -1865,7 +1865,9 @@ agentwait 1 "$rv" cm1 || true
 step "14t. SSH host keys (DS1.5.1): sshHostKeys=pin, wrong key, rekey, vault and restore, back to off"
 khfp() { r "$1" ":put [/ip/ssh/known-hosts/get [find where host=\"$2\"] fingerprint]" | tail -1 | tr -d ' =\r'; }
 hkfp() { r "$1" ':put [/ip/ssh/get host-key-fingerprint]' | tail -1 | tr -d ' =\r'; }
-khfetch() { r 2 ':onerror e in={ /tool/fetch url="sftp://192.168.10.2/cfm/live/index.dat" user=cfmd-sw1 dst-path=e2e-kh.txt as-value; :put "FETCH-OK" } do={ :put ("FETCH-ERR " . $e) }; /file/remove [find where name="e2e-kh.txt"]'; }
+# khfetch: Abruf sw1 -> cm1 als cfm über $cfmExec von cm1 aus (von der Admin-Konsole nähme /tool/fetch den Schlüssel
+# des Admins, nur cfm hat ihn - TODO 35); holt eine Datei des Downloads (Manifest-Namen sind verschleiert)
+khfetch() { mgr ':global cfmExec; :local c ":onerror e in={ /tool/fetch url=\"sftp://192.168.10.2/cfm/dl/vlans.rsc\" user=cfmd-sw1 dst-path=e2e-kh.txt as-value; :put FETCH-OK } do={ :put (\"FETCH-ERR \" . \$e) }; /file/remove [find where name=\"e2e-kh.txt\"]"; :put ("KF=" . ([$cfmExec ip=192.168.10.21 cmd=$c]->"output"))' | sed -n 's/^KF=//p'; }
 mgr ':global e2eGk [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eGk . ":set (\$cfmG->\"sshHostKeys\") \"pin\"\n")' >/dev/null
 out=$(mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "^ERR" && { bad "\$cfmCheck with pin"; echo "$out" | grep "^ERR" | head -3; } || ok "\$cfmCheck: pin without errors (every manager address has a host key)"
@@ -1883,7 +1885,7 @@ for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 3; done
 mgr ':put ("SP=" . [$cfmSecretPush host=sw1])' | grep -q "SP=1" && ok "secret push with host key check" || bad "secret push with pin"
 mgr ':put ("HS=" . [$cfmHostKeySave])' | grep -q "HS=2" && expect 1 '[:len [/ppp/secret/find where name="cfm:hostkey.cm1"]] = 1 and [:len [/ppp/secret/find where name="cfm:hostkey.cm2"]] = 1' "vault: private host keys of cm1 and cm2" || bad "\$cfmHostKeySave"
 # wrong key on sw1: SFTP to cm1 refused, $cfmTrust repairs it
-r 2 '/ip/ssh/known-hosts/remove [find where host="192.168.10.2"]; /ip/ssh/known-hosts/add host=192.168.10.2 key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKnHlTziq2QWwz0S2P2tHaqqLbnz0gWdehAafAPv5ukf" comment="cfm:kh:m"' >/dev/null
+r 2 '/ip/ssh/known-hosts/remove [find where host="192.168.10.2" or host="::ffff:192.168.10.2"]; /ip/ssh/known-hosts/add host=192.168.10.2 key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKnHlTziq2QWwz0S2P2tHaqqLbnz0gWdehAafAPv5ukf" comment="cfm:kh:m"' >/dev/null
 khfetch | grep -q "host key not trusted" && ok "sw1 refuses cm1 with a wrong host key" || bad "sw1 accepted a wrong host key of cm1"
 mgr ':global cfmTrust; :put ("T=" . [$cfmTrust host=sw1])' | grep -q "T=1" && khfetch | grep -q "FETCH-OK" && ok "\$cfmTrust host=sw1 sets the right key again" || bad "\$cfmTrust did not repair the key"
 # rekey of sw1: cm1 learns the new key at once

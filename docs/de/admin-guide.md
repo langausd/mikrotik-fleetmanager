@@ -93,7 +93,9 @@ sofort bei einem Push vom Manager:
    per `/system backup load` zurück. Läuft der Apply dann noch (langsames Gerät, große Konfiguration), setzt der
    Watchdog einmal aus (`cfm-APL074` im Log) und prüft ein Intervall später erneut, dann in jedem Fall: Hängt ein
    Apply, kommt der Rollback also erst nach bis zu doppelt so langer Zeit, beim Standard nach 10 statt 5 Minuten
-   (DG2.3.1).
+   (DG2.3.1). Vor dem Zurückrollen versucht der Watchdog-Lauf den Manager noch einige Minuten zu erreichen
+   (Pausen 8/16/32/64 s, jeder Abruf zu allen Managern mit Zeitüberschreitung): Im Labor kam der Rollback nach rund
+   10 Minuten, mit Aussetzen nach rund 16 Minuten, dazu der Neustart.
 5. Steht im Manifest ein RouterOS-Auftrag (`$cfmUpgrade`): Pakete vom Manager laden und sofort
    oder im Wartungsfenster neu starten.
 6. Status und Export nach `cfm/out/` legen. Der Manager holt beides in seinem Tick ab (`mgrTick`,
@@ -2813,7 +2815,7 @@ Client (DR2.9: Adresse und MAC der Lease) gibt es nur für IPv4.
 | Situation | Automatisch | Deine Aufgabe |
 |---|---|---|
 | Fehler in einem Template | Gerät bricht ab, rollt per Backup zurück, meldet `failed …` und merkt die Version als `bad` | Fehler beheben, neu releasen (die neue Version ist nicht `bad`) |
-| Gerät nach dem Apply unerreichbar | Watchdog rollt nach 5 min zurück (läuft der Apply noch oder hängt er: nach bis zu 10 min, `cfm-APL074`), Ergebnis `rollback-watchdog` | Ursache (Ports/VLANs) im Hostfile beheben |
+| Gerät nach dem Apply unerreichbar | Watchdog rollt nach 5 min plus einigen Minuten Wiederholungen zurück (im Labor ~10 min; läuft der Apply noch oder hängt er: ein Intervall später, ~16 min, `cfm-APL074`), Ergebnis `rollback-watchdog` | Ursache (Ports/VLANs) im Hostfile beheben |
 | Fehlerhafte Version schon in Ring 0 | Ringe 1 und 2 bekommen sie nicht | reparieren oder `$cfmRollback ver=<N>` |
 | Zurück auf einen alten Stand | – | `$cfmRollback ver=<N> [all=yes]`. **Achtung:** überschreibt `work/` mit dem alten Stand |
 | Primary-Manager fällt aus | Geräte laufen mit ihrem Stand weiter; der Backup hält ihre SFTP-User gesperrt bereit (DS2.5), weist ihre SSH-Versuche ohne Log-Eintrag ab (DS2.5.1) und liefert erst nach der Beförderung aus; ist der Primary zugleich CAPsMAN, senden die APs im lokalen Fallback weiter (ohne FT zwischen den APs) | bei längerem Ausfall auf cm2 `$cfmPromoteManager` (schaltet die SFTP-User frei und hebt die SSH-Sperre auf, die Geräte ziehen sofort von cm2), dann `managers` tauschen und releasen |

@@ -539,6 +539,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
+* **SSH-Host-Keys prüfen** (DS1.5.1, TODO 126, 2026-12-17, Labor `e2e.sh` 14t, `e2e-onboard.sh pin`): zuerst am zweiten
+  Standort `"sshHostKeys"="pin"`, `$cfmCheck` (kein `cfm-CHK241`), Release ringweise. Erwartet: `cfm-SYS030` auf dem
+  Manager, `/ip/ssh/known-hosts` mit `cfm:kh:m` (Manager) auf jedem Gerät und `cfm:kh:d` (Geräte) auf dem Manager,
+  `$cfmStatus` alle `ok`, `$cfmPush`/`$cfmSecretPush` gehen. Dann `$cfmHostKeySave` (Vault), ein Onboarding bzw.
+  `$cfmEnroll` eines Bestandsgeräts, `$cfmRekey host=<ap> sftp=yes`. Zurück: Schlüssel löschen, releasen.
 * **Home Assistant über api-ssl** (DU2.1.1, TODO 127, 2026-12-17, Labor `e2e.sh`, `cfm_ssid-test.py`): an einem Standort
   mit `capsmanApi` erst `"ssl"="yes";"plain"="yes"`. Erwartet: `cfm-SYS023` mit Fingerprint auf CAPsMAN, Managern und
   Geräten mit `portSwitch` (auf einem hEX unter 5 s), 8728 und 8729 offen. Dann `cfm_ssid.json` auf `"ssl": true` mit

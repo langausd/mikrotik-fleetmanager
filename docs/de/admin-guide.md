@@ -272,12 +272,13 @@ irgendetwas ausgerollt wird.
 | `onboard` | `timeout` einer Onboarding-Sitzung, `mtHosts` (Update-Server) | `60m` |
 | `users` | Admin-Benutzer → Gruppe | |
 | `adminUser` | `disable` = Werks-User `admin` abschalten, sobald auf dem Gerät ein User aus `users` aktiv ist; `keep` = nicht anfassen | `disable` |
+| `sshHostKeys` | `pin` = SSH-Clients der Geräte und Manager prüfen Host-Keys (RouterOS ab 7.25, DS1.5.1, Abschnitt 10): Geräte kennen die Manager, Manager alle aufgenommenen Geräte, erster Kontakt über das Onboarding-VLAN. Empfohlen, aber in 1.0 noch nicht auf Hardware erprobt; wird in einem späteren Release Standard. Leer = Prüfung aus (wie bisher) | leer |
 | `services` | aktive IP-Dienste mit Port (RouterOS-Namen: `telnet`, `ftp`, `www`, `www-ssl`, `reverse-proxy`, `api`, `api-ssl`, `ssh`, `winbox` – **nicht** `http`/`https`), alle anderen werden abgeschaltet – auch `reverse-proxy`, den RouterOS 7.2x ab Werk auf Port 443 ohne Adressbeschränkung einschaltet. `$cfmCheck` meldet unbekannte Namen und doppelte Ports als Fehler | `ssh`, `winbox` |
 | `tls` | Zertifikate einer öffentlichen CA für `www-ssl`/`api-ssl` (DS3.6, 8.20): `{"signer"="http://…:8080";"from"={"<Signer-IP>"};"services"={"www-ssl";"api-ssl"};"renew"=30}` – Name je Gerät `<name>.<domain>`; leer = aus | `{}` |
 | `capsmanApi` | Lese-Zugang per RouterOS-API auf dem CAPsMAN und auf Geräten mit `portSwitch`, z.B. für Home Assistant (DU2.1, DP1.4.1, 6.7): `{"from"={"192.168.10.50/32"};"user"="homeassistant";"ssl"="yes"}`, Passwort `$cfmSecret key=user.<user>`; `"ssl"="yes"` = nur api-ssl (`"sslPort"`, Standard 8729; Zertifikat aus `tls`, sonst selbstsigniert), `"plain"="yes"` zusätzlich die API ohne TLS (`"port"`, 8728); ohne `ssl` nur 8728 (DU2.1.1); leer oder ohne `from` = aus | `{"from"={};"ssl"="yes";"plain"="no"}` |
 | `netbox` | Abgleich aus NetBox heraus (DT2.3, 8.21): `{"from"={"192.168.10.60/32"}}` = Adresse des NetBox-Containers; der Primary-Manager bekommt den User `cfm-netbox` (nur `ssh,read`, Key aus `authorized_keys.cfm-netbox`) und das Skript `cfm-netbox-run`; leer = aus | `{}` |
 | `lease` | Leases von außen (DN1.3, 8.22): `{"from"={"192.168.10.70/32"};"rest"="no";"acme"="<acme-dns-Subdomain>"}`; der Primary-Manager bekommt den User `cfm-lease` (`ssh,read`, Key aus `authorized_keys.cfm-lease`; `rest="yes"`: dazu `api,rest-api` und `www-ssl` für `from`) und das Skript `cfm-lease`; leer = aus | `{}` |
-| `hook` | Git-Host (`host`, `user`), leer = aus | |
+| `hook` | Git-Host (`host`, `user`; mit `sshHostKeys` `pin` auch `hostKey`: `"ssh-ed25519 AAAA…"`, z.B. aus `ssh-keyscan -t ed25519 <host>`), leer = aus | |
 | `notify` | Benachrichtigungen (DU4.1, 8.9): `url` (HTTP-POST mit JSON, leer = aus), `stale` (Gerät gilt als stumm), `licWarn` (Vorlauf vor dem Ablauf einer CHR-Lizenz), `tlsWarn` (Vorlauf vor dem Ablauf eines Zertifikats, DS3.6.1), optional `site` (Name in der Meldung, Standard: Identity des Managers) | `{"url"="";"stale"="30m";"licWarn"="14d";"tlsWarn"="14d"}` |
 | `ipv6` | IPv6-Grundgerüst der Rolle `router` (DR5.1, 8.24): `prefix` = festes Präfix (`"2001:db8:5::/48"`, Länge 16–64; leer = per DHCPv6-PD, Hostfile `wan.dhcp6`), `ula` = ein /48 aus `fd00::/8` für stabile interne Adressen und den DNS-Server im RA. Eingeschaltet je VLAN (`vlans.rsc` `ipv6`) | `{"prefix"="";"ula"=""}` |
 
@@ -2822,7 +2823,8 @@ Client (DR2.9: Adresse und MAC der Lease) gibt es nur für IPv4.
 | Onboarding hängt | Sitzung endet nach `onboard.timeout`, der Port fällt zurück | `$cfmOnboardStatus`, Log, ggf. `$cfmOnboardAbort` |
 | Release stoppt mit „Prüfung“ | nichts wurde ausgerollt | Fehler beheben oder bewusst `force=yes` |
 | RouterOS-Update schlägt fehl | Gerät bleibt auf der alten Version, Status `fehlgeschlagen`, kein weiterer Neustart | Log am Gerät lesen, `$cfmUpgrade cancel=yes host=<name>`, neuen Auftrag erteilen |
-| Beide Manager verloren | – | Git-Kopie (`work/`, `meta/`, `archive/`) auf neuen Manager, Vault aus `vault/*.bak` (mit `vaultpw`) |
+| Beide Manager verloren | – | Git-Kopie (`work/`, `meta/`, `archive/`) auf neuen Manager, Vault aus `vault/*.bak` (mit `vaultpw`); mit `sshHostKeys` `pin` dann `$cfmHostKeyRestore name=<alter Name>` |
+| Primary ersetzt, Geräte prüfen Host-Keys (`pin`) | Geräte weisen den neuen Manager ab („host key not trusted“), laufen aber mit ihrem Stand weiter | auf dem neuen Manager (Vault aus dem Backup-Manager bzw. `vault/*.bak`) `$cfmHostKeyRestore name=<alter Name>`: alter Host-Key und User-Schlüssel, die Geräte ziehen wieder |
 
 Zum Totalverlust: Das Vault-Backup ist ein vollständiges, verschlüsseltes RouterOS-Backup des
 Managers. Am sichersten stellst du es auf **baugleicher** Hardware wieder her. Ob dabei auch alle
@@ -2838,9 +2840,23 @@ Schlüssel übernommen werden, ist nicht getestet. Andernfalls musst du die Ger�
   gerätespezifischen Schlüssel signiert, Dateien per SHA-512 geprüft. Rückmeldungen der Geräte
   liest der Manager nur als Daten und führt sie nie aus.
 * **Identitätsprüfung:** Vor jedem Secret-Push beweist das Gerät per Challenge-Response, dass es
-  seinen Geräteschlüssel kennt (`ssh-exec` prüft keine Host-Schlüssel). Ein Gerät, das sich nur
+  seinen Geräteschlüssel kennt (`ssh-exec` prüft ohne `sshHostKeys` keine Host-Schlüssel). Ein Gerät, das sich nur
   unter der IP ausgibt, bekommt keine Secrets. `$cfmRekey` erneuert Geräteschlüssel, zum Beispiel
   bei Verdacht auf eine Kompromittierung.
+* **Host-Keys prüfen (DS1.5.1, `"sshHostKeys"="pin"`, ab RouterOS 7.25):** Ohne gibt sich im MGMT-Netz jeder als
+  Manager aus (Downloads scheitern dann an der Signatur) oder als Gerät (`ssh-exec` des Managers ohne Secrets). Mit
+  `pin` tragen die Geräte die Host-Keys der Manager-Adressen aus `managers` in `/ip/ssh/known-hosts` ein (Kommentar
+  `cfm:kh:m`, aus dem Manifest), die Manager zusätzlich die aller aufgenommenen Geräte (`cfm:kh:d`, nach jedem Apply,
+  Enroll und Schlüsselwechsel) und den Git-Host (`hook.hostKey`); dann schalten sie die Prüfung ein. Ersten Kontakt
+  haben Manager über das Onboarding-VLAN (`known-hosts-trusted-subnets`) und beim `$cfmEnroll` mit der angegebenen
+  Adresse, bis der Schlüssel des Geräts feststeht (höchstens 30 min). `$cfmRekey … sftp=yes` und `$cfmTrust` geben
+  neue Schlüssel sofort weiter. Den privaten Host-Key jedes Managers hält der Vault (`hostkey.<name>`, beim Enroll,
+  Schlüsselwechsel, sonst `$cfmHostKeySave`); `$cfmHostKeyRestore` spielt ihn auf einem Ersatzgerät ein (Abschnitt 9).
+  `$cfmCheck` weist ein Release ab, wenn eine Adresse aus `managers` keinem Manager mit Host-Key gehört
+  (`cfm-CHK241`) – sonst wären die Geräte danach abgeschnitten. Nach einem Reset steht die Prüfung auf dem Gerät
+  wieder an, der Bootstrap schaltet sie bis zum ersten Apply aus. Eigene Einträge in `known-hosts` unter den
+  Adressen der Manager bzw. Geräte ersetzt cfm. Einführung: `pin` setzen, `$cfmCheck`, releasen; zurück: Schlüssel
+  löschen und releasen (die Einträge `cfm:kh:*` verschwinden wieder).
 * **SFTP-/Host-Schlüssel erneuern (DS2.5):** `$cfmRekey host=<n> sftp=yes` (bzw. `all=yes sftp=yes`,
   Manager zuletzt) erzeugt auf dem Gerät einen neuen ed25519-Host-Key – er ist zugleich sein
   SFTP-Schlüssel am Manager. Deine SSH-Clients melden den Host-Key danach einmal als geändert
@@ -2849,7 +2865,8 @@ Schlüssel übernommen werden, ist nicht getestet. Andernfalls musst du die Ger�
   Danach haben `cfm` und die Admin-User aus `users` den neuen Schlüssel, `$cfmTrust` entfernt den
   alten, und eine vorhandene `cfm-bootstrap.rsc` wird neu geschrieben. Ein Git-Host (`hook`) braucht
   den neuen Manager-Schlüssel von Hand (`meta/keys/<manager>.pem`, umwandeln mit
-  `ssh-keygen -i -m PKCS8 -f <datei>`). Der Backup-Manager übernimmt neue Geräteschlüssel mit seinem
+  `ssh-keygen -i -m PKCS8 -f <datei>`; mit `sshHostKeys` `pin` steht er schon umgewandelt in
+  `meta/hostkeys/<manager>.pub`). Der Backup-Manager übernimmt neue Geräteschlüssel mit seinem
   nächsten Spiegel (spätestens nach etwa 10 min); seine Geräte-User bleiben bis zu einer Beförderung
   gesperrt. Offene RouterOS-Aufträge (`$cfmUpgrade`) spiegelt er samt Paketen in seine eigene Ablage – nach
   einer Beförderung laden die Geräte dort (Platz: so viel wie die Pakete der offenen Aufträge).
@@ -3103,7 +3120,9 @@ Inventarname.
 | `$cfmPending` · `$cfmApprove serial= name= ip= [role=] [ring=] [pw=]` | unbekannte Geräte |
 | `$cfmBootstrap [name=<n>]` | Bootstrap-Datei für die manuelle Aufnahme; `name=`: gerätespezifisch für ein Gerät aus dem Inventar (`cfm/onb/<n>-bootstrap.rsc`, alle Ports, 7.3) |
 | `$cfmEnroll name= ip= [role=] [ring=] [rekey=yes] [noapply=yes]` | Gerät aufnehmen (manuell); `noapply=yes`: ohne ersten Apply, Scheduler aus (7.3) |
-| `$cfmTrust [host=<n>]` | Manager-Schlüssel an Geräte verteilen |
+| `$cfmTrust [host=<n>]` | Manager-Schlüssel an Geräte verteilen (mit `sshHostKeys` `pin` auch als known-hosts) |
+| `$cfmHostKeySave [host=<manager>]` | private Host-Keys der Manager im Vault sichern (DS1.5.1) |
+| `$cfmHostKeyRestore [name=<manager>]` | Host-Key eines Managers aus dem Vault einspielen (Ersatzgerät, DS1.5.1) |
 | `$cfmPromoteManager` | auf dem Backup: zum Primary befördern, schaltet die SFTP-User der Geräte frei (DS2.5) |
 
 ---

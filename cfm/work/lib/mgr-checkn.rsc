@@ -3,6 +3,7 @@
 #   $cfmCheckNet z=<Zonen>   prüft wireguard.rsc (Admin-Peers DR4.1/DR4.2, Standortkopplung DR4.3, DynDNS DR4.4)
 #                            und asymRouting in vlans.rsc (DR3.2, DR3.2.1 - Netze im Vergleich mit den Standorten)
 #              [vrr=<router>]  VRRP-IDs der VLANs (DR1.6), vrr = ein Router mit routerId (leer: ohne VRRP);
+#                            capsmanApi (DU2.1, api-ssl DU2.1.1): Adressen, User, Passwort im Vault, ssl/plain/sslPort;
 #                            IPv6 (DR5.1): global.rsc ipv6, vlans.rsc ipv6 (Subnetz-IDs, isolate, VRRP)
 #                            -> {"err"={..};"warn"={..}}
 #   $cfmCheckLower b=<Basis> w=<work>  Dateinamen der Geräte klein (TODO 103, DM1.3.1): Fehler je Ordner/Datei unter
@@ -212,6 +213,30 @@
   }
   :if ($v6 and [:len $p6] = 0 and [:len $u6] = 0) do={ :set ($warn->[:len $warn]) {%CHK059%} }
   :if ($v6 and [:len $vrN] > 0) do={ :set ($warn->[:len $warn]) ({%CHK060 vrN=$vrN%}) }
+  # API-Zugang auf dem CAPsMAN (DU2.1): Adressen gültig, Passwort im Vault
+  :local capi ($cfmG->"capsmanApi")
+  :if ([:typeof $capi] = "array") do={
+    :if ([:len ($capi->"from")] > 0) do={
+      :foreach a in=($capi->"from") do={
+        :local ip [:tostr $a]
+        :if ([:typeof [:find $ip "/"]] != "nil") do={ :set ip [:pick $ip 0 [:find $ip "/"]] }
+        :if ([:typeof [:toip $ip]] != "ip") do={ :set ($err->[:len $err]) ({%CHK196 a=$a%}) }
+      }
+      :local au [:tostr ($capi->"user")]
+      :if ([:len $au] = 0) do={ :set au "homeassistant" }
+      :if ([:typeof ($cfmG->"users"->$au)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK197 au=$au%}) }
+      :if ([:len [$cfmVaultGet ("user." . $au)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK198 au=$au%}) }
+      # api-ssl (DU2.1.1): ohne ssl geht das Passwort beim Login unverschlüsselt durchs Netz
+      :local cs [:tostr ($capi->"ssl")]
+      :if ([:len $cs] > 0 and !($cs ~ "^(yes|no)\$")) do={ :set ($err->[:len $err]) ({%CHK235 cs=$cs%}) }
+      :if ($cs != "yes") do={
+        :set ($warn->[:len $warn]) {%CHK236%}
+        :if ([:len [:tostr ($capi->"plain")]] > 0) do={ :set ($warn->[:len $warn]) {%CHK237%} }
+      }
+      :local csp [:tostr ($capi->"sslPort")]
+      :if ([:len $csp] > 0 and !($csp ~ "^[0-9]+\$")) do={ :set ($err->[:len $err]) ({%CHK238 csp=$csp%}) }
+    }
+  }
   :return ({"err"=$err;"warn"=$warn})
 }
 

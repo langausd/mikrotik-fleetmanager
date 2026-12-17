@@ -499,8 +499,18 @@ $cfmSet m="/system/ntp/server" p=({"enabled"="yes"})
 # Freigabe zieht also mit ihnen um. Ist der Router selbst eines davon, reicht die Freigabe in local-input.
 :local capi ($cfmG->"capsmanApi")
 :if ([:typeof $capi] = "array" and ($zones->$mz) = 1) do={
-  :local cport [:tostr ($capi->"port")]
-  :if ([:len $cport] = 0) do={ :set cport "8728" }
+  # Ports wie in der Rolle base: 8728 ohne "ssl" oder mit "plain"="yes", api-ssl (sslPort, 8729) mit "ssl"="yes"
+  :local cport ""
+  :local cssl ([:tostr ($capi->"ssl")] = "yes")
+  :if (!$cssl or [:tostr ($capi->"plain")] = "yes") do={
+    :set cport [:tostr ($capi->"port")]
+    :if ([:len $cport] = 0) do={ :set cport "8728" }
+  }
+  :if ($cssl) do={
+    :local sp [:tostr ($capi->"sslPort")]
+    :if ([:len $sp] = 0) do={ :set sp "8729" }
+    :if ([:len $cport] > 0) do={ :set cport ($cport . "," . $sp) } else={ :set cport $sp }
+  }
   :foreach a in=($capi->"from") do={
     :set ($r->[:len $r]) ({"chain"="forward";"action"="accept";"protocol"="tcp";"src-address"=$a;"out-interface-list"=("Z-" . $mz);"dst-port"=$cport})
   }

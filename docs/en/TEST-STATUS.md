@@ -70,6 +70,12 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 
 ## Open on hardware
 
+* **Home Assistant over api-ssl** (DU2.1.1, TODO 127, 2026-12-17, lab `e2e.sh`, `cfm_ssid-test.py`): at a site with
+  `capsmanApi` first `"ssl"="yes";"plain"="yes"`. Expected: `cfm-SYS023` with the fingerprint on the CAPsMAN, the
+  managers and devices with `portSwitch` (under 5 s on a hEX), 8728 and 8729 open. Then `cfm_ssid.json` to
+  `"ssl": true` with `"fingerprint"` (per host), the HA integration "Mikrotik Router" to 8729 with SSL without
+  verification; switch or read guest Wi-Fi, port and fleet state. Finally drop `"plain"`: 8728 closed, `$cfmCheck`
+  without `cfm-CHK236`.
 * **Reload a bridge port after a profile change** (DP1.5, TODO 109, 2026-12-06, lab `e2e.sh` 14): on the hAP be³ Media
   switch a free wired port from `access` to `hybrid` via a release; expected `cfm-SYS018` in the log
   and tagged traffic without manual intervention (`/interface/bridge/host` per VID). On the uplink only the warning

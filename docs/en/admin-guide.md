@@ -267,7 +267,7 @@ All files are RouterOS scripts with arrays. Tip: `$cfmRelease` finds syntax erro
 | `adminUser` | `disable` = disable the factory user `admin` as soon as a user from `users` is active on the device; `keep` = leave it alone | `disable` |
 | `services` | active IP services with port (RouterOS names: `telnet`, `ftp`, `www`, `www-ssl`, `reverse-proxy`, `api`, `api-ssl`, `ssh`, `winbox` – **not** `http`/`https`), all others are disabled – including `reverse-proxy`, which RouterOS 7.2x enables from the factory on port 443 without address restriction. `$cfmCheck` reports unknown names and duplicate ports as errors | `ssh`, `winbox` |
 | `tls` | certificates from a public CA for `www-ssl`/`api-ssl` (DS3.6, 8.20): `{"signer"="http://…:8080";"from"={"<signer IP>"};"services"={"www-ssl";"api-ssl"};"renew"=30}` – name per device `<name>.<domain>`; empty = off | `{}` |
-| `capsmanApi` | read access via the RouterOS API on the CAPsMAN and on devices with `portSwitch`, e.g. for Home Assistant (DU2.1, DP1.4.1, 6.7): `{"from"={"192.168.10.50/32"};"user"="homeassistant";"port"=8728}`, password `$cfmSecret key=user.<user>`; empty = off | `{}` |
+| `capsmanApi` | read access via the RouterOS API on the CAPsMAN and on devices with `portSwitch`, e.g. for Home Assistant (DU2.1, DP1.4.1, 6.7): `{"from"={"192.168.10.50/32"};"user"="homeassistant";"ssl"="yes"}`, password `$cfmSecret key=user.<user>`; `"ssl"="yes"` = api-ssl only (`"sslPort"`, default 8729; certificate from `tls`, otherwise self-signed), `"plain"="yes"` additionally the API without TLS (`"port"`, 8728); without `ssl` only 8728 (DU2.1.1); empty or without `from` = off | `{"from"={};"ssl"="yes";"plain"="no"}` |
 | `netbox` | comparison from within NetBox (DT2.3, 8.21): `{"from"={"192.168.10.60/32"}}` = address of the NetBox container; the primary manager gets the user `cfm-netbox` (only `ssh,read`, key from `authorized_keys.cfm-netbox`) and the script `cfm-netbox-run`; empty = off | `{}` |
 | `lease` | leases from outside (DN1.3, 8.22): `{"from"={"192.168.10.70/32"};"rest"="no";"acme"="<acme-dns subdomain>"}`; the primary manager gets the user `cfm-lease` (`ssh,read`, key from `authorized_keys.cfm-lease`; `rest="yes"`: plus `api,rest-api` and `www-ssl` for `from`) and the script `cfm-lease`; empty = off | `{}` |
 | `hook` | Git host (`host`, `user`), empty = off | |
@@ -909,10 +909,16 @@ The CAPsMAN's registration table shows all clients of all APs. For a monitoring 
 the RouterOS API there, read-only and only for that host's address (without Home Assistant: bookmarklet "cfm-Monitor",
 8.10):
 
-1. `global.rsc`: `"capsmanApi"={"from"={"<HA-ip>/32"};"user"="homeassistant"}`, password into the vault:
-   `$cfmSecret key=user.homeassistant value=…`, `$cfmRelease` (or let the rings run through). The CAPsMAN gets the
-   service `api` (8728, only this address), the group `cfm-api` (`read,api,test`), the user and an allow rule in
-   `local-input`; the secret push sets the password and enables the user. Devices with `portSwitch` in their
+1. `global.rsc`: `"capsmanApi"={"from"={"<HA-ip>/32"};"user"="homeassistant";"ssl"="yes"}`, password into the
+   vault: `$cfmSecret key=user.homeassistant value=…`, `$cfmRelease` (or let the rings run through). The CAPsMAN gets
+   the service `api-ssl` (8729, only this address), the group `cfm-api` (`read,api,test`), the user and an allow rule
+   in `local-input`; the secret push sets the password and enables the user.
+   **Encryption (DU2.1.1):** with `"ssl"="yes"` the login runs over TLS. The certificate comes from `tls` (8.20) if
+   `api-ssl` is listed under `services` there; otherwise every device creates a self-signed `cfm-api` (EC P-256,
+   10 years, fingerprint in the log `cfm-SYS023` and under `/certificate print detail where name=cfm-api`). Without
+   `ssl` (state before 1.0) cfm opens the API without TLS on 8728 as before – the password then crosses the network in
+   clear text at login, `$cfmCheck` warns (`cfm-CHK236`). Transition: `"plain"="yes"` keeps 8728 open next to
+   api-ssl until all HA accesses are switched over; the template sets `"plain"="no"`. Devices with `portSwitch` in their
    hostfile get the same, so that HA can switch the port (DP1.4.1, 6.9).
 2. If HA is outside the MGMT VLAN, the role `router` opens the path from `capsmanApi.from` into the MGMT zone on the
    API port (firewall block; there only the CAPsMAN and devices with `portSwitch` open the API). A router without
@@ -924,6 +930,7 @@ the RouterOS API there, read-only and only for that host's address (without Home
    :if ([:typeof $capi] = "array") do={
      :local port [:tostr ($capi->"port")]
      :if ([:len $port] = 0) do={ :set port "8728" }
+     :if ([:tostr ($capi->"ssl")] = "yes") do={ :set port "8729"; :if ([:tostr ($capi->"plain")] = "yes") do={ :set port "8728,8729" } }
      :local mn ([$cfmNet [:tostr ($cfmG->"mgmtVlan")]]->"net")
      :foreach a in=($capi->"from") do={
        :set ($fl->[:len $fl]) ({"chain"="forward";"action"="accept";"protocol"="tcp";"src-address"=$a;"dst-address"=$mn;"dst-port"=$port}) }
@@ -931,7 +938,9 @@ the RouterOS API there, read-only and only for that host's address (without Home
    $cfmBlock m="/ip/firewall/filter" k="capifwd" l=$fl
    ```
    A new rule block goes to the very top of `/ip/firewall/filter`, i.e. before your own blocking rules.
-3. Set up the integration in HA: host = MGMT IP of the CAPsMAN, port 8728, without SSL, user/password as above. If
+3. Set up the integration in HA: host = MGMT IP of the CAPsMAN, port 8729 with SSL (without `ssl`: 8728 without SSL),
+   user/password as above. "Verify SSL certificate" only with a certificate from `tls` and the name `<name>.<domain>`
+   as host; off with the self-signed `cfm-api`. If
    the CAPsMAN moves, change the address there (the allow rules move along by themselves).
 
 ### 6.8 Switch an SSID from Home Assistant (DW4.1, DW4.2)

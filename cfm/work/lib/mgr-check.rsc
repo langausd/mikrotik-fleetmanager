@@ -535,21 +535,7 @@
       :if ([:len $nv] > 0 and !$tok) do={ :set ($err->[:len $err]) ({%CHK194 nk=$nk nv=$nv%}) }
     }
   } else={ :if ([:typeof $nfy] != "nothing") do={ :set ($err->[:len $err]) {%CHK195%} } }
-  # API-Zugang auf dem CAPsMAN (DU2.1): Adressen gültig, Passwort im Vault
-  :local capi ($cfmG->"capsmanApi")
-  :if ([:typeof $capi] = "array") do={
-    :if ([:len ($capi->"from")] > 0) do={
-      :foreach a in=($capi->"from") do={
-        :local ip [:tostr $a]
-        :if ([:typeof [:find $ip "/"]] != "nil") do={ :set ip [:pick $ip 0 [:find $ip "/"]] }
-        :if ([:typeof [:toip $ip]] != "ip") do={ :set ($err->[:len $err]) ({%CHK196 a=$a%}) }
-      }
-      :local au [:tostr ($capi->"user")]
-      :if ([:len $au] = 0) do={ :set au "homeassistant" }
-      :if ([:typeof ($cfmG->"users"->$au)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK197 au=$au%}) }
-      :if ([:len [$cfmVaultGet ("user." . $au)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK198 au=$au%}) }
-    }
-  }
+  # API-Zugang auf dem CAPsMAN (DU2.1, DU2.1.1 api-ssl): in lib/mgr-checkn.rsc ($cfmCheckNet)
   # SNMPv3 für LibreNMS (TODO 54): Adressen, Protokoll, Passwörter im Vault (RouterOS: mindestens 8 Zeichen)
   :local snmp ($cfmG->"snmp")
   :if ([:typeof $snmp] = "array") do={

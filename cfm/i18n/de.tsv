@@ -391,6 +391,10 @@ CHK231	-	dns.rsc records
 CHK232	L	{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists
 CHK233	L	{sw}via {via} unbekannt - nur "wan" (Standort über den Internet-Router, DR4.3.2)
 CHK234	L	{sw}via=wan wirkt mit pubkey nicht mehr (Tunnel statt Internet-Router) - Eintrag entfernen
+CHK235	L	capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"
+CHK236	L	capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 6.7)
+CHK237	L	capsmanApi: "plain" wirkt nur mit "ssl"="yes"
+CHK238	L	capsmanApi: "sslPort" ist keine Zahl ({csp})
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
 CHW002	L	wifi.rsc: SSID-Schlüssel cap ist reserviert (Datapath cfm-cap der APs, DW1.3)
@@ -1340,6 +1344,10 @@ SYS018	L	Bridge-Port {p} neu in den Switch-Chip geladen (aus/ein, {w}; TODO 109)
 SYS019	L	Bridge-Port {p}: {w} geändert, Port der Management-Verbindung (oder Weg unbekannt) - nicht neu gestartet; getaggten Verkehr prüfen, ggf. Port von Hand aus/ein (TODO 109)
 SYS020	L	Bridge-Port {p}: wird nach dem Apply aus/ein geschaltet ({w}; TODO 109)
 SYS021	L	Bridge-Port {p}: aus/ein fehlgeschlagen: {e}
+SYS022	L	Probelauf: würde ein selbstsigniertes Zertifikat cfm-api für api-ssl anlegen
+SYS023	L	Zertifikat cfm-api für api-ssl angelegt (selbstsigniert), Fingerprint {fp}
+SYS024	L	Zertifikat cfm-api für api-ssl nicht angelegt: {e}
+SYS025	L	Zertifikat cfm-api entfernt (capsmanApi ohne ssl oder api-ssl aus tls)
 TCA000	-	Werkzeug acme-dns-auth.py
 TCA001	-	acme-dns-auth: kein Konto für {n} - erst --register {n}
 TCS000	-	Werkzeug cfm-cert-signer.py
@@ -1454,6 +1462,8 @@ THA019	-	Flottenzustand von cfm (Skript cfm-fleet) per RouterOS-API
 THA020	-	MGMT-Adressen der Manager (Adresse[:Port]), durch Komma getrennt, Primary zuerst
 THA022	-	keine Manager: als Argument oder "managers" in {c}
 THA023	-	{h}: kein Skript cfm-fleet
+THA024	-	{h}: TLS-Verbindung gescheitert ({e}) – Zertifikat, "ca", "fingerprint" oder "verify" in der Zugangsdatei prüfen
+THA025	-	{h}: Fingerprint des Zertifikats passt nicht (ist {got})
 TIN000	-	Werkzeug i18n.py
 TIN001	-	cfm i18n – Sprachvarianten aus Message-IDs erzeugen (DG1.7.2)\n\nAufruf:\n    i18n.py build --lang en DIR      Marker in allen .rsc/.js/.html unter DIR ersetzen (in place, z.B. Staging)\n    i18n.py expand --lang de DATEI   eine Datei ersetzt auf stdout\n    i18n.py text --lang de ID k=v    Klartext einer ID (Tests, Skripte); mit --re/--ere als grep-Muster\n    i18n.py check                    Tabellen und alle Marker im Repo prüfen (Exit 1 bei Fehlern)\n    i18n.py embed [DATEI ...]        Textblock in Werkzeugen erneuern, die als einzelne Datei laufen (ohne DATEI: alle)\n    i18n.py catalog [--check]        Meldungskatalog docs/<sprache>/messages.md je Sprache schreiben (prüfen)\n    i18n.py langs                    vorhandene Sprachen\n\nTexte: cfm/i18n/<sprache>.tsv, Feature-Module lib/<rolle>.<feature>.<sprache>.tsv. Ausgabesprache: CFM_LANG, sonst Locale.\nMehr: tools/README_de.md, Abschnitt i18n.py.
 TIN002	-	{f}:{n}: ID {id} mit X gehört in die Tabelle eines Feature-Moduls

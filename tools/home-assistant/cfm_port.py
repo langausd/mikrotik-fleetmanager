@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Umschaltbarer Port (DP1.4, DP1.4.1) aus Home Assistant: normal/alt schalten, Zustand abfragen.
 
-Spricht die RouterOS-API des Geräts mit dem Port (Port 8728, unverschlüsselt) mit demselben Lese-User wie
+Spricht die RouterOS-API des Geräts mit dem Port (api-ssl oder 8728, wie cfm_ssid.py) mit demselben Lese-User wie
 cfm_ssid.py (capsmanApi, Gruppe read,api,test). Nutzt dessen API-Client und Zugangsdatei; beide Dateien liegen
 nebeneinander. Nur Python-Standardbibliothek. Anleitung: docs/de/home-assistant.md, Abschnitt 8.
 
@@ -24,7 +24,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cfm_ssid import Api, ApiError, load_config  # noqa: E402
+from cfm_ssid import ApiError, connect, load_config  # noqa: E402
 
 # --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
 _I18N = {
@@ -104,7 +104,7 @@ def main():
         ap.error(T("THA015"))
     try:
         cfg = load_config(a.config)
-        api = Api(a.host, int(cfg.get("port", 8728)), cfg["user"], cfg["password"], a.timeout)
+        api = connect(cfg, a.host, a.timeout)
         if a.action == "state":
             print(state(api, a.name))
         else:

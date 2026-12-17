@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Schaltbare SSID (DW4.1) aus Home Assistant: ein- und ausschalten, Zustand und Clients abfragen.
 
-Spricht die RouterOS-API des CAPsMAN (Port 8728, unverschlüsselt, DU2.1) mit dem Lese-User aus
+Spricht die RouterOS-API des CAPsMAN (api-ssl 8729 mit "ssl", sonst 8728 unverschlüsselt; DU2.1, DU2.1.1) mit dem Lese-User aus
 capsmanApi (Gruppe read,api,test) und braucht nur die Python-Standardbibliothek; es läuft also im
 Container von Home Assistant ohne Zusatzpakete. Anleitung: docs/de/home-assistant.md.
 
@@ -13,6 +13,10 @@ Container von Home Assistant ohne Zusatzpakete. Anleitung: docs/de/home-assistan
 
 Zugangsdaten in einer JSON-Datei (Standard: cfm_ssid.json neben diesem Skript, sonst --config):
   {"host": "<MGMT-IP des CAPsMAN>", "user": "homeassistant", "password": "…"}   (optional "port")
+Verschlüsselt über api-ssl (capsmanApi "ssl"="yes", DU2.1.1): "ssl": true, Port dann 8729. Geprüft wird das
+Zertifikat gegen die System-CAs und den Namen in "host" (bzw. "ca": eigene CA-Datei); ohne passenden Namen
+"fingerprint": SHA-256 des Zertifikats (Text oder {"<host>": "<sha256>"} je Gerät), oder "verify": false (nur
+verschlüsselt, ohne Schutz gegen einen Mittelsmann).
 
 Der Zustand kommt aus den WLAN-Interfaces des CAPsMAN: "on", solange ein Interface mit der
 Konfiguration cfm-<key> bzw. cfm-<key>-<Band>g eingeschaltet ist (DW4.2: feste Interfaces je SSID, die
@@ -28,7 +32,9 @@ import datetime
 import json
 import os
 import re
+import hashlib
 import socket
+import ssl
 import sys
 
 # --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
@@ -43,6 +49,8 @@ _I18N = {
         'THA007': 'Schlüssel der SSID in wifi.rsc (z.B. guest)',
         'THA008': 'Sekunden je Verbindung/Antwort',
         'THA009': 'Schlüssel nur aus Kleinbuchstaben und Ziffern',
+        'THA024': '{h}: TLS-Verbindung gescheitert ({e}) – Zertifikat, "ca", "fingerprint" oder "verify" in der Zugangsdatei prüfen',
+        'THA025': '{h}: Fingerprint des Zertifikats passt nicht (ist {got})',
     },
     'en': {
         'THA001': 'connection closed by the router',
@@ -54,6 +62,8 @@ _I18N = {
         'THA007': 'key of the SSID in wifi.rsc (e.g. guest)',
         'THA008': 'seconds per connection/answer',
         'THA009': 'key only of lowercase letters and digits',
+        'THA024': '{h}: TLS connection failed ({e}) – check the certificate, "ca", "fingerprint" or "verify" in the credentials file',
+        'THA025': '{h}: certificate fingerprint does not match (is {got})',
     },
 }
 import os as _i18n_os  # noqa: E402
@@ -90,11 +100,52 @@ class ApiError(Exception):
     pass
 
 
-class Api:
-    """Minimaler Client für die RouterOS-API (Login ab RouterOS 6.43)."""
+def _norm_fp(fp):
+    return re.sub(r"[^0-9a-f]", "", str(fp).lower())
 
-    def __init__(self, host, port, user, password, timeout):
-        self.sock = socket.create_connection((host, port), timeout=timeout)
+
+def tls_options(cfg, host):
+    """TLS-Einstellungen aus der Konfiguration: None ohne "ssl", sonst (Kontext, erwarteter SHA-256 oder None)."""
+    if not cfg.get("ssl"):
+        return None
+    fp = cfg.get("fingerprint")
+    if isinstance(fp, dict):
+        fp = fp.get(host)
+    if fp or cfg.get("verify") is False:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        ctx.check_hostname = False
+        ctx.verify_mode = ssl.CERT_NONE
+        return ctx, (_norm_fp(fp) if fp else None)
+    return ssl.create_default_context(cafile=cfg.get("ca") or None), None
+
+
+def default_port(cfg):
+    return int(cfg.get("port") or (8729 if cfg.get("ssl") else 8728))
+
+
+def connect(cfg, host, timeout, port=None):
+    """Api zu host mit Zugang, Port und TLS aus der Konfiguration (cfm_ssid.json)."""
+    return Api(host, int(port or default_port(cfg)), cfg["user"], cfg["password"], timeout, tls=tls_options(cfg, host))
+
+
+class Api:
+    """Minimaler Client für die RouterOS-API (Login ab RouterOS 6.43), optional über TLS (api-ssl)."""
+
+    def __init__(self, host, port, user, password, timeout, tls=None):
+        sock = socket.create_connection((host, port), timeout=timeout)
+        if tls:
+            ctx, fp = tls
+            try:
+                sock = ctx.wrap_socket(sock, server_hostname=host)
+            except (ssl.SSLError, ssl.CertificateError) as e:
+                sock.close()
+                raise ApiError(T("THA024", h=host, e=e))
+            if fp:
+                got = hashlib.sha256(sock.getpeercert(binary_form=True)).hexdigest()
+                if got != fp:
+                    sock.close()
+                    raise ApiError(T("THA025", h=host, got=got))
+        self.sock = sock
         self.cmd("/login", name=user, password=password)
 
     @staticmethod
@@ -253,7 +304,7 @@ def main():
         ap.error(T("THA009"))
     try:
         cfg = load_config(a.config)
-        api = Api(cfg["host"], int(cfg.get("port", 8728)), cfg["user"], cfg["password"], a.timeout)
+        api = connect(cfg, cfg["host"], a.timeout)
         if a.action in ("on", "off"):
             require_scripts(api, a.key)
             # .run kehrt erst zurück, wenn das Skript durch ist (Regeln, Zustand, Neuprovisionieren)

@@ -35,7 +35,7 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   Werkzeuge), Watchdog neben einem laufenden Apply (DG2.3.1), Merker zwischen Apply und Manager-Befehlen (setzen, dann
   prüfen), Bootstrap mit `flash/` als Disk, Übergänge vor 0.9.0 und von 0.9.0 → 0.9.1 entfernt (1.0 setzt 0.9.1
   voraus). Labor offen. Größere Themen für Folgesitzungen: 126 (SSH-Host-Keys statt Prüfung aus), 127 (Home Assistant über
-  api-ssl); 125 (Kern-Dateien schlanker) *am selben Tag anders gelöst: Kommentare gehen nicht mehr auf die Geräte
+  api-ssl, *erledigt 2026-12-17, DU2.1.1, siehe [DONE.md](DONE.md#erledigte-punkte)*); 125 (Kern-Dateien schlanker) *am selben Tag anders gelöst: Kommentare gehen nicht mehr auf die Geräte
   (DG1.9), siehe [DONE.md](DONE.md#erledigte-punkte)*.
 * **Neu 2026-12-09 (Nutzer, Plan 1.0): 123 – Kompaktheit auf kleinen Geräten (hEX, CRS328):** `tools/footprint.py`
   rechnet die cfm-Dateien je Gerät nach (Grenze von `/file get`, Budget), der Agent misst je Apply Dauer, RAM und
@@ -740,8 +740,3 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     (Downloads scheitern dann nur an der Signatur) oder als Gerät (`ssh-exec` des Managers ohne Secrets). Verworfene
     Variante aus DS1.5 neu bewerten: Keys der Manager im Manifest, Geräte-Keys beim Enroll in `known-hosts`, Prüfung an.
     Vorher klären: Verhalten nach Reset/Neuinstallation (Prüfung steht dann auf `yes`), Backup-Manager, Onboarding.
-127. **Home Assistant über api-ssl** (Review für 1.0, 2026-12-15, Folgesitzung): `cfm_ssid.py`, `cfm_fleet.py` und
-    `cfm_port.py` sprechen nur die API auf 8728 im Klartext; das Passwort des Users `homeassistant` geht beim
-    `/login` unverschlüsselt durchs Netz. api-ssl gibt es mit den Zertifikaten aus DS3.6 schon (`tls.services`).
-    Vorschlag: Option `"ssl": true` (Port 8729, Zertifikat gegen die System-CAs bzw. eine angegebene CA prüfen), in der
-    Anleitung als Standard, sobald ein Standort `tls` hat; ohne `tls` ein Hinweis in `$cfmCheck`.

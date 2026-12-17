@@ -2933,6 +2933,32 @@ Freigabe legt jetzt `base` an statt der Rolle `capsman`). Die Forward-Freigabe d
 MGMT-Zone (`out-interface-list=Z-<mgmt>`, Port aus `capsmanApi`) statt auf die IP des CAPsMAN – dort öffnet nur, wer
 die API braucht, und die Freigabe gilt unverändert, wenn der CAPsMAN umzieht.
 
+#### <a id="du2.1.1"></a>DU2.1.1 · API über TLS (api-ssl) für Home Assistant
+
+*2026-12-17 · Nutzer (TODO 127, Review für 1.0)*
+
+**Frage:** `cfm_ssid.py`, `cfm_port.py`, `cfm_fleet.py` und die HA-Integration sprechen die API auf 8728 im
+Klartext; das Passwort des Users `homeassistant` geht beim Login unverschlüsselt durchs Netz.
+
+**Entscheidung:** `capsmanApi` bekommt `"ssl"="yes"`: Dienst `api-ssl` auf `sslPort` (Standard 8729) nur für
+`capsmanApi.from`, Freigaben (`local-input`, Forward der Rolle `router`) auf diesen Port. `"plain"="yes"` hält 8728
+daneben offen (Übergang). Ohne `ssl` bleibt es bei 8728 (kein Breaking Change, DG1.6), `$cfmCheck` empfiehlt `ssl`
+(`cfm-CHK236`). Die Vorlage setzt `{"from"={};"ssl"="yes";"plain"="no"}`, neue Sites bekommen also nur api-ssl.
+Zertifikat: aus `tls` (DS3.6), wenn dort `api-ssl` steht; sonst ein selbstsigniertes `cfm-api` je Gerät (EC P-256,
+10 Jahre, Fingerprint im Log `cfm-SYS023`), das die Rolle `base` ohne Bedarf wieder entfernt. Die Skripte prüfen mit
+`"ssl": true` gegen die System-CAs und den Namen in `host`, optional `"ca"` (eigene CA), `"fingerprint"` (SHA-256,
+auch je Host) oder `"verify": false` (nur verschlüsselt).
+
+**Verworfen:** Standard `ssl` auch für bestehende Sites (Home Assistant fiele bis zur Umstellung aus) · beide Ports
+immer offen · nur Warnung ohne Zertifikat (neue Sites ohne `tls` hätten gar keine API) · nur System-CAs ohne
+Fingerprint (die tls-Zertifikate lauten auf `<name>.<domain>`, HA spricht die Geräte meist per IP an) · ohne
+`"verify": false`
+
+**Begründung:** Das selbstsignierte Zertifikat kostet auch auf kleinen Geräten etwa 1 s (EC statt RSA) und macht
+api-ssl ohne Zertifikats-Infrastruktur nutzbar; die Echtheit sichert dann der Fingerprint. `trusted=no`, damit es nicht
+als CA des Geräts gilt (RouterOS signiert ein eigenes Zertifikat nur mit `key-cert-sign`). Labor: Python-Tests
+`tools/home-assistant/cfm_ssid-test.py` (TLS-Server mit eigenem Zertifikat); CHR `e2e.sh` (api-ssl mit `cfm-api`).
+
 #### <a id="du2.2"></a>DU2.2 · Roaming nachvollziehen ohne Home Assistant
 
 *2026-10-12 · alt D77*

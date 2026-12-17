@@ -1862,8 +1862,8 @@ agentwait 2 "$rv" sw1 && expect 2 '[:len [/ip/dns/static/find where comment~"^cf
 agentwait 1 "$rv" cm1 || true
 
 step "14t. SSH host keys (DS1.5.1): sshHostKeys=pin, wrong key, rekey, vault and restore, back to off"
-khfp() { r "$1" ":put [/ip/ssh/known-hosts/get [find where host=\"$2\"] fingerprint]" | tail -1 | tr -d ' \r'; }
-hkfp() { r "$1" ':put [/ip/ssh/get host-key-fingerprint]' | tail -1 | tr -d ' \r'; }
+khfp() { r "$1" ":put [/ip/ssh/known-hosts/get [find where host=\"$2\"] fingerprint]" | tail -1 | tr -d ' =\r'; }
+hkfp() { r "$1" ':put [/ip/ssh/get host-key-fingerprint]' | tail -1 | tr -d ' =\r'; }
 khfetch() { r 2 ':onerror e in={ /tool/fetch url="sftp://192.168.10.2/cfm/live/index.dat" user=cfmd-sw1 dst-path=e2e-kh.txt as-value; :put "FETCH-OK" } do={ :put ("FETCH-ERR " . $e) }; /file/remove [find where name="e2e-kh.txt"]'; }
 mgr ':global e2eGk [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eGk . ":set (\$cfmG->\"sshHostKeys\") \"pin\"\n")' >/dev/null
 out=$(mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')

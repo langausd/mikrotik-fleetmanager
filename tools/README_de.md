@@ -34,7 +34,7 @@ unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst d
 | [`doc-sync.py`](#doc-syncpy) | Übersetzungen der Doku abschnittsweise verfolgen: was ist in einer Sprache nachzuziehen? |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor und cfm-DNS als Lesezeichen für WebFig |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS-Update für Geräte ohne Internet |
-| [`pcap-ziele.py`](#pcap-zielepy) | Internet-Ziele eines Geräts aus einem Mitschnitt, Vorschlag für `allow` |
+| [`pcap-targets.py`](#pcap-targetspy) | Internet-Ziele eines Geräts aus einem Mitschnitt, Vorschlag für `allow` |
 | [`wlan-btm.py`](#wlan-btmpy) | WLAN-Mitschnitt: kann ein Client Wechselvorschläge (802.11v), bekommt er welche? |
 | [`wifi-sign.py`](#wifi-signpy) | WLAN-Schild als A4-PDF: QR-Code, SSID, Passphrase (de/en) |
 | [`netbox-compare.py`](#netbox-comparepy) | Planung in NetBox mit cfm (Soll) und den Geräten (Ist) abgleichen |
@@ -393,7 +393,10 @@ Ist das Update durch, beendest du den Spiegel mit Strg+C.
 * Die Geräte müssen deinen Rechner auf Port 80 erreichen (Firewall des Rechners). Die Pakete sind
   von MikroTik signiert, RouterOS prüft das beim Installieren.
 
-## `pcap-ziele.py`
+## `pcap-targets.py`
+
+*Bis 0.9.1 `pcap-ziele.py`; der alte Name leitet in 0.9.2 mit Warnung weiter, ebenso `--liste` → `--list`. Beides
+entfällt mit 1.0.*
 
 Ein Gerät soll in eine Zone ohne Internet (z.B. IoT), braucht aber seine Cloud. Freigeben kannst du
 sie mit einer `allow`-Liste in `global.rsc` (Admin-Guide, `policy`/`allow`) – vorher musst du wissen,
@@ -408,8 +411,8 @@ welche Namen und Ports das Gerät anspricht. Das Skript liest dazu einen Mitschn
 2. Auswerten:
 
 ```bash
-tools/pcap-ziele.py mitschnitt.eth --leases site/leases.rsc        # welche Geräte sind drin?
-tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --list iot-geraet
+tools/pcap-targets.py mitschnitt.eth --leases site/leases.rsc        # welche Geräte sind drin?
+tools/pcap-targets.py mitschnitt.eth --mac 02:00:00:00:00:AA --list iot-geraet
 ```
 
 Je Gerät siehst du die DNS-Anfragen, die Verbindungen ins Internet (Port, Adresse, Name aus DNS,

@@ -101,7 +101,7 @@ tick, `mgrTick`, default 10 min).
 | `tools/new-site.py` | create a local site (overlay) from the example data, with `STAND.md` (state, log, next steps) and a filled-in bootstrap |
 | `tools/rsc-check.py` | find RouterOS pitfalls in `.rsc` files statically; pre-commit hook `tools/git-hooks/`, GitHub Action `rsc-check` |
 | `tools/wg-client-setup.sh` | create the WireGuard connection to the router with NetworkManager (`nmcli`) |
-| `tools/pcap-ziele.py` | internet destinations of a device from a capture (pcap/pcapng), proposal for an `allow` list |
+| `tools/pcap-targets.py` | internet destinations of a device from a capture (pcap/pcapng), proposal for an `allow` list |
 | `tools/wifi-sign.py` | Wi-Fi sign as A4 PDF with QR code, SSID and passphrase |
 | `tools/wlan-btm.py` | evaluate a Wi-Fi capture: does a client report 802.11v/k/r, does it get transition requests (DW2.5) |
 | `tools/netbox-compare.py` | reconcile the plan in NetBox with cfm (target) and the devices (actual) (DT2.3) |
@@ -199,7 +199,7 @@ The easiest way, with the configuration wizard, is in the [quick start](docs/en/
 | Find a device (MAC, IP, name, port, AP/SSID) | `$cfmFind <text>`, filters `host=` `port=` `ap=` `ssid=` `vlan=` `signal=-75`; in the browser: cfm monitor in the manager's WebFig, tab search (admin guide 8.11) |
 | Clients per AP, follow roaming | bookmark "cfm monitor" in the CAPsMAN's WebFig, tab Wi-Fi (`tools/editor/install.html`, admin guide 8.10) |
 | Guest Wi-Fi only when needed | `"switch"="off"` on the SSID → release; on the CAPsMAN `cfm-ssid-guest-on`/`-off` (e.g. from Home Assistant over the API, [guide](docs/en/home-assistant.md)), auto-off with `autoOff` |
-| Capture a device (e.g. for an `allow` list) | `$cfmSniff host=<router> lease=<name> duration=12h` → file in `cfm/sniff/`, evaluate with `tools/pcap-ziele.py` (DU2.3) |
+| Capture a device (e.g. for an `allow` list) | `$cfmSniff host=<router> lease=<name> duration=12h` → file in `cfm/sniff/`, evaluate with `tools/pcap-targets.py` (DU2.3) |
 | Device certificates | `tls` in `global.rsc` and signer (admin guide 8.20); state per device: `$cfmTlsStatus` |
 | Reconcile the plan in NetBox | `tools/netbox-compare.py --netbox … --site … --manager …` or custom script "cfm-Abgleich" in NetBox (admin guide 8.21) |
 | Fixed lease from outside (container, VM) | `$cfmLease add name=<n> vlan=<vid>` on the manager, from outside `tools/cfm-lease.sh` or from Proxmox `tools/pve/` (admin guide 8.22) |

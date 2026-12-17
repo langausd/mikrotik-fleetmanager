@@ -78,7 +78,7 @@ def tzsp(f):
 
 class T(unittest.TestCase):
     def setUp(self):
-        warnings.simplefilter("ignore", ResourceWarning)  # frames() aus pcap-ziele.py schließt die Datei nicht
+        warnings.simplefilter("ignore", ResourceWarning)  # frames() aus pcap-targets.py schließt die Datei nicht
 
     def run_on(self, data, **kw):
         with tempfile.NamedTemporaryFile(suffix=".pcap", delete=False) as fh:

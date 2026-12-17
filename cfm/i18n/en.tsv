@@ -1299,7 +1299,7 @@ SHW075	-	RAM free
 SHW076	-	cfm files
 SHW077	-	no measurement yet (only after the next apply with this agent)
 SNF000	-	Packet capture
-SNF001	-	Captures (cfm/sniff/, evaluate with tools/pcap-ziele.py):
+SNF001	-	Captures (cfm/sniff/, evaluate with tools/pcap-targets.py):
 SNF002	-	  {name} {size} bytes
 SNF003	L	cfmSniff: {host} not in the inventory
 SNF004	L	cfmSniff: {host} has neither role router nor manager - the clients' traffic does not pass through it
@@ -1840,8 +1840,8 @@ TPS008	-	  old local version kept as <file>~
 TPS009	-	{p}hostfiles renamed to lower case (TODO 103):{l}
 TPS010	-	{p}new from the manager:{l}
 TPS011	-	only in the overlay (not on the manager):{l}
-TPZ000	-	tool pcap-ziele.py
-TPZ001	-	pcap-ziele.py – internet destinations of devices from a capture (Fritz!Box, /tool/sniffer).
+TPZ000	-	tool pcap-targets.py
+TPZ001	-	pcap-targets.py – internet destinations of devices from a capture (Fritz!Box, /tool/sniffer).
 TPZ002	-	capture(s), pcap or pcapng
 TPZ003	-	only this device (repeatable)
 TPZ004	-	leases.rsc for device names
@@ -1856,6 +1856,8 @@ TPZ012	-	in the LAN (protocol/port, destination, packets):
 TPZ013	-	proposal for global.rsc (allow, DR2.4/DP3.1) – check it, do not take it over blindly:
 TPZ014	-	  note: entries with an IP instead of a name – the address can change, prefer names.
 TPZ015	-	  note: udp/123 = NTP. The routers are NTP servers for all zones; only allow it if the device\n        uses a fixed time server and does not work without time.
+TPZ016	-	Warning: {o} is now called {n} (the old name goes away with cfm 1.0.0)
+TPZ017	-	Warning: {o} is now called {n} (the old spelling goes away with cfm 1.0.0)
 TRC000	-	tool rsc-check.py
 TRC001	-	statement starts with '[' at the beginning of the line: RouterOS may read the line as a continuation of the previous one. Call the function without brackets ($f …).
 TRC002	-	escape (\\n, \\", \\$) in a string that is a direct argument of an own function: syntax error (console and /import). Put it in parentheses or into a local first.

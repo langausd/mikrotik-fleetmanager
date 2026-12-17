@@ -1389,7 +1389,7 @@ Output: changed, new and removed files, the affected devices (for shared files s
 | Add/revoke a person's SSH key | add or delete the line in `authorized_keys.<user>` → release; revoke all keys: empty the file, do not delete it (chapter 4) |
 | Firewall allow rule between zones | `policy` in `global.rsc` → release |
 | Internet for a zone | `policy`: `wan` (routed, the upstream knows the network), `*wan` (masquerade) or `wan@<address>` (fixed NAT address in the WAN network) → release |
-| Zone only to certain internet destinations (e.g. IoT cloud) | capture the devices' traffic on the router: `$cfmSniff host=<router> lease=<name> duration=12h` (DU2.3), fetch the file from `sniff/` via scp, determine the destinations with `tools/pcap-ziele.py`, create the list in `allow`, `policy` e.g. `"iot"="allow:tuya"` (with NAT `*allow:tuya`) → release. Finer than per zone works via smaller zones (own VLAN per device group) |
+| Zone only to certain internet destinations (e.g. IoT cloud) | capture the devices' traffic on the router: `$cfmSniff host=<router> lease=<name> duration=12h` (DU2.3), fetch the file from `sniff/` via scp, determine the destinations with `tools/pcap-targets.py`, create the list in `allow`, `policy` e.g. `"iot"="allow:tuya"` (with NAT `*allow:tuya`) → release. Finer than per zone works via smaller zones (own VLAN per device group) |
 | Firewall rule of your own | chain `local-input`/`local-forward` via `hosts/<router>.post.rsc` |
 | Update a device immediately | `$cfmPush host=<name>`; full apply despite the same version: `force=yes` |
 | Change a device's ring | edit the inventory (takes effect immediately) |
@@ -2242,7 +2242,7 @@ its own list on its lease:
 1. **Capture:** `$cfmSniff host=<router> lease=<name> duration=2h` (DU2.3; restart and operate the device once during
    this, app login included). When the time is up, the file is in `sniff/` on the manager (`scp`). Without a cfm router,
    the Fritz!Box capture works too (`http://fritz.box/html/capture.html`).
-2. **Evaluate:** `tools/pcap-ziele.py <file> --mac <MAC> --leases site/leases.rsc --list <name>` shows per device DNS
+2. **Evaluate:** `tools/pcap-targets.py <file> --mac <MAC> --leases site/leases.rsc --list <name>` shows per device DNS
    queries, TLS server names (SNI), HTTP hosts and connections and proposes an `allow` list. Many names under one
    domain (`a3-eu.lifeaiot.com`, `m3-eu.lifeaiot.com`, …) → combine them as a domain: `"*.lifeaiot.com:tcp/443,8883"`.
    Fixed addresses or networks as before.
@@ -2975,7 +2975,7 @@ written differently than in the inventory (`host=hap-flur` finds `hAP-Flur`, DM1
 | `$cfmNetbox [ver=<N>]` | desired-state data as JSON to `state/netbox.json` and `state/<name>/netbox.json` for the NetBox comparison (8.21); default last release, `ver=0` = `work/` |
 | `$cfmFind [text] [host=<n>] [port=<p>] [ap=<ap>] [ssid=<s>] [vlan=<vid>] [signal=<dBm>]` | find a device: live across all devices, end port or AP with band, SSID and signal (8.11, DU1.4) |
 | `$cfmChannels` | channels of the APs (and of the CAPsMAN if it has radios) live from the CAPsMAN, transmit power at the connector + antenna gain = EIRP (column `dBm`), warning on the same channel at one switch |
-| `$cfmSniff host=<router> mac=<MAC,…>\|lease=<name,…> [duration=2h] [max=20] [iface=…] [mirror=<port>]` | capture of only these devices on a device with role `router`/`manager` (DU2.3); after `dauer` (duration) the manager tick fetches the file into `sniff/` (fetch via scp, evaluate with `tools/pcap-ziele.py`); `stop=yes` ends early, without arguments an overview. Sees only traffic via the CPU (routed or own radios); `mirror=<port>` adds traffic bridged by the switch chip (mirror the port to the CPU, DU2.3.1, untested on hardware; load on the CPU, removed at the end) |
+| `$cfmSniff host=<router> mac=<MAC,…>\|lease=<name,…> [duration=2h] [max=20] [iface=…] [mirror=<port>]` | capture of only these devices on a device with role `router`/`manager` (DU2.3); after `dauer` (duration) the manager tick fetches the file into `sniff/` (fetch via scp, evaluate with `tools/pcap-targets.py`); `stop=yes` ends early, without arguments an overview. Sees only traffic via the CPU (routed or own radios); `mirror=<port>` adds traffic bridged by the switch chip (mirror the port to the CPU, DU2.3.1, untested on hardware; load on the CPU, removed at the end) |
 | `$cfmWifiScan [host=<ap>] [band=2\|5\|6] [duration=10s] [data=yes] [all=yes]` | channel scan of all APs (and of the CAPsMAN if it has radios) one after another via the CAPsMAN (clients switch briefly), pin proposal for 2.4 GHz (cost model 8.7, with the other radio networks from `others` and a channel proposal for new Zigbee/Thread networks), for 5/6 GHz channel and width per AP as the plans "wide" and "robust" (DW3.9, DW3.9.2: power as EIRP, start from the running plan, proposal also with free spectrum, APs without a radio in the band skipped; `all=yes`: all EU channels instead of the pool); `host=` replaces only this AP in the last measurement; guide 8.19 |
 | `$cfmRegister name= serial= ip= [role=] [ring=] [pw=]` | register a device for onboarding |
 | `$cfmOnboard sw= port= [name=]` · `$cfmOnboardStatus` · `$cfmOnboardAbort` | automatic onboarding |

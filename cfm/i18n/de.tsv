@@ -1299,7 +1299,7 @@ SHW075	-	RAM frei
 SHW076	-	cfm-Dateien
 SHW077	-	noch keine Messung (erst nach dem nächsten Apply mit diesem Agent)
 SNF000	-	Mitschnitt
-SNF001	-	Mitschnitte (cfm/sniff/, auswerten mit tools/pcap-ziele.py):
+SNF001	-	Mitschnitte (cfm/sniff/, auswerten mit tools/pcap-targets.py):
 SNF002	-	  {name} {size} Byte
 SNF003	L	cfmSniff: {host} nicht im Inventar
 SNF004	L	cfmSniff: {host} hat weder Rolle router noch manager - dort läuft der Verkehr der Clients nicht durch
@@ -1840,8 +1840,8 @@ TPS008	-	  alte lokale Fassung jeweils als <datei>~
 TPS009	-	{p}Hostfiles klein umbenannt (TODO 103):{l}
 TPS010	-	{p}neu vom Manager:{l}
 TPS011	-	nur im Overlay (nicht auf dem Manager):{l}
-TPZ000	-	Werkzeug pcap-ziele.py
-TPZ001	-	pcap-ziele.py – Internet-Ziele von Geräten aus einem Mitschnitt (Fritz!Box, /tool/sniffer).
+TPZ000	-	Werkzeug pcap-targets.py
+TPZ001	-	pcap-targets.py – Internet-Ziele von Geräten aus einem Mitschnitt (Fritz!Box, /tool/sniffer).
 TPZ002	-	Mitschnitt(e), pcap oder pcapng
 TPZ003	-	nur dieses Gerät (mehrfach möglich)
 TPZ004	-	leases.rsc für Gerätenamen
@@ -1856,6 +1856,8 @@ TPZ012	-	Im LAN (Protokoll/Port, Ziel, Pakete):
 TPZ013	-	Vorschlag für global.rsc (allow, DR2.4/DP3.1) – prüfen, nicht blind übernehmen:
 TPZ014	-	  Hinweis: Einträge mit IP statt Namen – die Adresse kann wechseln, Namen bevorzugen.
 TPZ015	-	  Hinweis: udp/123 = NTP. Die Router sind NTP-Server für alle Zonen; nur freigeben, wenn das Gerät\n           einen festen Zeitserver nutzt und ohne Zeit nicht arbeitet.
+TPZ016	-	Warnung: {o} heißt jetzt {n} (der alte Name entfällt mit cfm 1.0.0)
+TPZ017	-	Warnung: {o} heißt jetzt {n} (die alte Schreibweise entfällt mit cfm 1.0.0)
 TRC000	-	Werkzeug rsc-check.py
 TRC001	-	Anweisung beginnt am Zeilenanfang mit '[': RouterOS liest die Zeile u.U. als Fortsetzung der vorigen. Funktion ohne Klammern aufrufen ($f …).
 TRC002	-	Escape (\\n, \\", \\$) in einem String, der direkt Argument einer eigenen Funktion ist: Syntaxfehler (Konsole und /import). In runde Klammern setzen oder vorher in eine Local legen.

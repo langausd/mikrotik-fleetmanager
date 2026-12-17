@@ -30,7 +30,7 @@ import sys
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location("pcapziele", os.path.join(HERE, "pcap-ziele.py"))
+_spec = importlib.util.spec_from_file_location("pcapziele", os.path.join(HERE, "pcap-targets.py"))
 _pz = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(_pz)
 frames = _pz.frames

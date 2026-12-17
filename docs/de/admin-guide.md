@@ -1437,7 +1437,7 @@ Datendateien (`global`, `vlans`, `profiles`, `wifi`, `wireguard`, `leases`, `mla
 | SSH-Key einer Person hinzufügen/entziehen | Zeile in `authorized_keys.<user>` ergänzen bzw. löschen → Release; alle Keys entziehen: Datei leeren, nicht löschen (Kapitel 4) |
 | Firewall-Freigabe zwischen Zonen | `policy` in `global.rsc` → Release |
 | Internet für eine Zone | `policy`: `wan` (geroutet, Upstream kennt das Netz), `*wan` (masquerade) oder `wan@<Adresse>` (feste NAT-Adresse im WAN-Netz) → Release |
-| Zone nur zu bestimmten Internet-Zielen (z.B. IoT-Cloud) | Mitschnitt der Geräte am Router: `$cfmSniff host=<router> lease=<name> duration=12h` (DU2.3), Datei aus `sniff/` per scp holen, Ziele mit `tools/pcap-ziele.py` ermitteln, Liste in `allow` anlegen, `policy` z.B. `"iot"="allow:tuya"` (mit NAT `*allow:tuya`) → Release. Feiner als je Zone geht es über kleinere Zonen (eigenes VLAN je Gerätegruppe) |
+| Zone nur zu bestimmten Internet-Zielen (z.B. IoT-Cloud) | Mitschnitt der Geräte am Router: `$cfmSniff host=<router> lease=<name> duration=12h` (DU2.3), Datei aus `sniff/` per scp holen, Ziele mit `tools/pcap-targets.py` ermitteln, Liste in `allow` anlegen, `policy` z.B. `"iot"="allow:tuya"` (mit NAT `*allow:tuya`) → Release. Feiner als je Zone geht es über kleinere Zonen (eigenes VLAN je Gerätegruppe) |
 | Eigene Firewall-Regel | Chain `local-input`/`local-forward` per `hosts/<router>.post.rsc` |
 | Gerät sofort aktualisieren | `$cfmPush host=<name>`; Voll-Apply trotz gleicher Version: `force=yes` |
 | Ring eines Geräts ändern | Inventar editieren (wirkt sofort) |
@@ -2325,7 +2325,7 @@ eine eigene Liste an seiner Lease:
 1. **Mitschneiden:** `$cfmSniff host=<router> lease=<Name> duration=2h` (DU2.3; das Gerät dabei einmal neu starten und
    bedienen, App-Anmeldung eingeschlossen). Nach Ablauf liegt die Datei unter `sniff/` auf dem Manager (`scp`). Ohne
    cfm-Router geht auch der Mitschnitt der Fritz!Box (`http://fritz.box/html/capture.html`).
-2. **Auswerten:** `tools/pcap-ziele.py <datei> --mac <MAC> --leases site/leases.rsc --list <name>` zeigt je Gerät
+2. **Auswerten:** `tools/pcap-targets.py <datei> --mac <MAC> --leases site/leases.rsc --list <name>` zeigt je Gerät
    DNS-Anfragen, TLS-Servernamen (SNI), HTTP-Hosts und Verbindungen und schlägt eine `allow`-Liste vor. Viele Namen
    unter einer Domain (`a3-eu.lifeaiot.com`, `m3-eu.lifeaiot.com`, …) → als Domain zusammenfassen:
    `"*.lifeaiot.com:tcp/443,8883"`. Feste Adressen oder Netze wie bisher.
@@ -3069,7 +3069,7 @@ Inventarname.
 | `$cfmNetbox [ver=<N>]` | Soll-Daten als JSON nach `state/netbox.json` und `state/<name>/netbox.json` für den NetBox-Abgleich (8.21); Standard letztes Release, `ver=0` = `work/` |
 | `$cfmFind [text] [host=<n>] [port=<p>] [ap=<ap>] [ssid=<s>] [vlan=<vid>] [signal=<dBm>]` | Gerät suchen: live über alle Geräte, Endpunkt-Port bzw. AP mit Band, SSID und Signal (8.11, DU1.4) |
 | `$cfmChannels` | Kanäle der APs (und des mitfunkenden CAPsMAN) live vom CAPsMAN, Sendeleistung am Anschluss + Antennengewinn = EIRP (Spalte `dBm`), Warnung bei gleichem Kanal an einem Switch |
-| `$cfmSniff host=<router> mac=<MAC,…>\|lease=<Name,…> [duration=2h] [max=20] [iface=…] [mirror=<Port>]` | Mitschnitt nur dieser Geräte auf einem Gerät mit Rolle `router`/`manager` (DU2.3); nach `dauer` holt der Manager-Tick die Datei nach `sniff/` (abholen per scp, auswerten mit `tools/pcap-ziele.py`); `stop=yes` beendet vorzeitig, ohne Argumente Übersicht. Sieht nur Verkehr über die CPU (geroutet oder eigene Radios); vom Switch-Chip gebrückten Verkehr holt `mirror=<Port>` dazu (Port zur CPU spiegeln, DU2.3.1, auf Hardware ungetestet; Last auf der CPU, am Ende zurückgebaut) |
+| `$cfmSniff host=<router> mac=<MAC,…>\|lease=<Name,…> [duration=2h] [max=20] [iface=…] [mirror=<Port>]` | Mitschnitt nur dieser Geräte auf einem Gerät mit Rolle `router`/`manager` (DU2.3); nach `dauer` holt der Manager-Tick die Datei nach `sniff/` (abholen per scp, auswerten mit `tools/pcap-targets.py`); `stop=yes` beendet vorzeitig, ohne Argumente Übersicht. Sieht nur Verkehr über die CPU (geroutet oder eigene Radios); vom Switch-Chip gebrückten Verkehr holt `mirror=<Port>` dazu (Port zur CPU spiegeln, DU2.3.1, auf Hardware ungetestet; Last auf der CPU, am Ende zurückgebaut) |
 | `$cfmWifiScan [host=<ap>] [band=2\|5\|6] [duration=10s] [data=yes] [all=yes]` | Kanal-Scan aller APs (und des mitfunkenden CAPsMAN) nacheinander über den CAPsMAN (Clients wechseln kurz), Pin-Vorschlag für 2,4 GHz (Kostenmodell 8.7, mit den anderen Funknetzen aus `others` und einem Kanalvorschlag für neue Zigbee-/Thread-Netze), für 5/6 GHz Kanal und Breite je AP als Plan „wide“ und „robust“ (DW3.9, DW3.9.2: Leistung als EIRP, Start beim laufenden Plan, Vorschlag auch bei freiem Spektrum, APs ohne Radio im Band übersprungen; `all=yes`: alle EU-Kanäle statt des Pools); `host=` ersetzt nur diesen AP in der letzten Messung; Leitfaden 8.19 |
 | `$cfmRegister name= serial= ip= [role=] [ring=] [pw=]` | Gerät für das Onboarding registrieren |
 | `$cfmOnboard sw= port= [name=]` · `$cfmOnboardStatus` · `$cfmOnboardAbort` | automatisches Onboarding |

@@ -106,7 +106,7 @@ Manifest holen (Fallback cm1 → cm2) → MAC prüfen → neue/geänderte Dateie
 | `tools/new-site.py` | lokale Site (Overlay) aus den Beispieldaten anlegen, mit `STAND.md` (Stand, Logbuch, nächste Schritte) und ausgefülltem Bootstrap |
 | `tools/rsc-check.py` | RouterOS-Fallen in `.rsc`-Dateien statisch finden; Pre-Commit-Hook `tools/git-hooks/`, GitHub Action `rsc-check` |
 | `tools/wg-client-setup.sh` | WireGuard-Verbindung zum Router per NetworkManager (`nmcli`) anlegen |
-| `tools/pcap-ziele.py` | Internet-Ziele eines Geräts aus einem Mitschnitt (pcap/pcapng), Vorschlag für eine `allow`-Liste |
+| `tools/pcap-targets.py` | Internet-Ziele eines Geräts aus einem Mitschnitt (pcap/pcapng), Vorschlag für eine `allow`-Liste |
 | `tools/wifi-sign.py` | WLAN-Schild als A4-PDF mit QR-Code, SSID und Passphrase |
 | `tools/wlan-btm.py` | WLAN-Mitschnitt auswerten: meldet ein Client 802.11v/k/r, bekommt er Wechselvorschläge (DW2.5) |
 | `tools/netbox-compare.py` | Planung in NetBox mit cfm (Soll) und den Geräten (Ist) abgleichen (DT2.3) |
@@ -204,7 +204,7 @@ Der einfachste Weg mit dem Konfigurations-Wizard steht in der [Kurzanleitung](do
 | Gerät finden (MAC, IP, Name, Port, AP/SSID) | `$cfmFind <text>`, Filter `host=` `port=` `ap=` `ssid=` `vlan=` `signal=-75`; im Browser: cfm-Monitor in WebFig des Managers, Reiter Suche (Admin-Guide 8.11) |
 | Clients je AP, Roaming nachvollziehen | Lesezeichen „cfm-Monitor“ in WebFig des CAPsMAN, Reiter WLAN (`tools/editor/install.html`, Admin-Guide 8.10) |
 | Gast-WLAN nur bei Bedarf | `"switch"="off"` an der SSID → Release; am CAPsMAN `cfm-ssid-guest-on`/`-off` (z.B. aus Home Assistant über die API, [Anleitung](docs/de/home-assistant.md)), Auto-Aus mit `autoOff` |
-| Gerät mitschneiden (z.B. für eine `allow`-Liste) | `$cfmSniff host=<router> lease=<name> duration=12h` → Datei unter `cfm/sniff/`, auswerten mit `tools/pcap-ziele.py` (DU2.3) |
+| Gerät mitschneiden (z.B. für eine `allow`-Liste) | `$cfmSniff host=<router> lease=<name> duration=12h` → Datei unter `cfm/sniff/`, auswerten mit `tools/pcap-targets.py` (DU2.3) |
 | Zertifikate der Geräte | `tls` in `global.rsc` und Signer (Admin-Guide 8.20); Stand je Gerät: `$cfmTlsStatus` |
 | Planung in NetBox abgleichen | `tools/netbox-compare.py --netbox … --site … --manager …` oder Custom Script „cfm-Abgleich“ in NetBox (Admin-Guide 8.21) |
 | Feste Lease von außen (Container, VM) | `$cfmLease add name=<n> vlan=<vid>` am Manager, von außen `tools/cfm-lease.sh` bzw. aus Proxmox `tools/pve/` (Admin-Guide 8.22) |

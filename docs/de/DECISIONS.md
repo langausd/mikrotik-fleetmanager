@@ -2912,7 +2912,7 @@ die SSID). Wo soll cfm mitschneiden und wohin mit der Datei?
 dem Gerät, nur die genannten MACs (höchstens 16), Datei `cfm/out/sniff.pcap` mit Grenze `max` MB; ein Scheduler
 `cfm-sniff-stop` stoppt nach `dauer`. Der Auftrag steht in `meta/sniff.dat`; der Manager-Tick (`$cfmSniffTick`) holt
 die Datei eine Minute nach dem Ende per SFTP nach `sniff/<n>-<Datum>-<Zeit>.pcap` und löscht sie auf dem Gerät.
-Platz wird vorher auf Gerät und Manager geprüft. Ist das Gerät der Manager selbst (Router und Manager in einem), schreibt der Sniffer gleich nach `sniff/` (Abholen verdoppelte die Datei auf demselben Speicher). Auswerten mit `tools/pcap-ziele.py`.
+Platz wird vorher auf Gerät und Manager geprüft. Ist das Gerät der Manager selbst (Router und Manager in einem), schreibt der Sniffer gleich nach `sniff/` (Abholen verdoppelte die Datei auf demselben Speicher). Auswerten mit `tools/pcap-targets.py`.
 
 **Begründung:** Durch den Router läuft der Verkehr der Clients ins Internet, egal an welchem AP sie hängen; kein
 Rechner muss laufen. Grenze: Der Sniffer sieht nur, was über die CPU läuft – geroutete Pakete und die eigenen

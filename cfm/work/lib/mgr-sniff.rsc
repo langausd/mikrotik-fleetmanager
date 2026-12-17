@@ -10,7 +10,7 @@
 #   $cfmSniff host=<n> stop=yes     vorzeitig beenden
 #   $cfmSniff                       laufende und abgeholte Mitschnitte
 #   $cfmSniffTick                   (Manager-Tick) holt beendete Mitschnitte nach cfm/sniff/<n>-<Zeit>.pcap
-#   Auswerten am Rechner: tools/pcap-ziele.py (Internet-Ziele je Gerät, Vorschlag für allow).
+#   Auswerten am Rechner: tools/pcap-targets.py (Internet-Ziele je Gerät, Vorschlag für allow).
 #   (Übersicht aller Befehle: lib/mgr-core.rsc)
 # ============================================================
 

@@ -34,7 +34,7 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`doc-sync.py`](#doc-syncpy) | track translations of the docs per section: what needs updating in a language? |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor and cfm-DNS as bookmarks for WebFig |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS update for devices without internet |
-| [`pcap-ziele.py`](#pcap-zielepy) | internet targets of a device from a capture, proposal for `allow` |
+| [`pcap-targets.py`](#pcap-targetspy) | internet targets of a device from a capture, proposal for `allow` |
 | [`wlan-btm.py`](#wlan-btmpy) | Wi-Fi capture: can a client do transition suggestions (802.11v), does it get any? |
 | [`wifi-sign.py`](#wifi-signpy) | Wi-Fi sign as an A4 PDF: QR code, SSID, passphrase (de/en) |
 | [`netbox-compare.py`](#netbox-comparepy) | compare the planning in NetBox with cfm (intended) and the devices (live) |
@@ -387,7 +387,10 @@ is through, stop the mirror with Ctrl+C.
 * The devices must reach your computer on port 80 (firewall of the computer). The packages are signed by MikroTik,
   RouterOS checks that when installing.
 
-## `pcap-ziele.py`
+## `pcap-targets.py`
+
+*Called `pcap-ziele.py` up to 0.9.1; the old name forwards with a warning in 0.9.2, as does `--liste` → `--list`.
+Both go away with 1.0.*
 
 A device is to go into a zone without internet (e.g. IoT), but needs its cloud. You can permit it with an `allow` list
 in `global.rsc` (admin guide, `policy`/`allow`) – before that you have to know which names and ports the device
@@ -401,8 +404,8 @@ talks to. The script reads a capture for that.
 2. Evaluate:
 
 ```bash
-tools/pcap-ziele.py mitschnitt.eth --leases site/leases.rsc        # which devices are in it?
-tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --list iot-geraet
+tools/pcap-targets.py mitschnitt.eth --leases site/leases.rsc        # which devices are in it?
+tools/pcap-targets.py mitschnitt.eth --mac 02:00:00:00:00:AA --list iot-geraet
 ```
 
 Per device you see the DNS queries, the connections to the internet (port, address, name from DNS, TLS or HTTP) and

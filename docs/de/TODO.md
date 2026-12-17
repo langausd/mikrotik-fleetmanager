@@ -44,7 +44,8 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **Neu 2026-12-10 (Nutzer, Befund zwischen den Standorten): 122 – DNS zum anderen Standort über das VPN des
   Internet-Routers**, *umgesetzt am selben Tag (DR4.3.2, `sites` → `"via"="wan"`, Labor `e2e-vrrp.sh` 221/221), Overlays
   beider Standorte vorbereitet (ohne Release), Hardware offen, siehe [DONE.md](DONE.md#erledigte-punkte)*.
-* **Neu 2026-12-08 (Nutzer, nach 0.9.1): 119 – Labor-Skripte zweisprachig** (bekannter Fehler 0.9.1).
+* **Neu 2026-12-08 (Nutzer, nach 0.9.1): 119 – Labor-Skripte zweisprachig** (bekannter Fehler 0.9.1), *erledigt
+  2026-12-17 anders: nur englisch (Nutzer), siehe [DONE.md](DONE.md#erledigte-punkte)*.
 * **Neu 2026-12-07 (Hardware, Prüfliste 0.9.0 abends): 118 – zwei Befunde zur Entscheidung:** doppelte Geräte in
   Home Assistant mit Namen `cfm:dns:<host>` und Antworten an den anderen Standort per ICMP-Redirect am Router vorbei.
   *Redirect 2026-12-08 entschieden (so lassen, DR3.2/8.13); HA: wohl ein Gerät mit zwei MACs, Prüfung beim Nutzer.*
@@ -722,11 +723,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Last, funktioniert); (b) die Rolle `router` setzt `send-redirects=no`, damit der Rückweg einheitlich über den
       Router läuft (Firewall und Zähler sehen alles, mehr Last auf dem Router). *Entschieden 2026-12-08 (Nutzer):
       (a), beschrieben in DR3.2 (Nachtrag) und Admin-Guide 8.13.*
-119. **Labor-Skripte zweisprachig** (Nutzer 2026-12-08, nach 0.9.1, bekannter Fehler in 0.9.1): Die Namen der
-    Prüfungen in `tools/chr-lab/e2e*.sh` sind deutsch, auch mit `CFM_LANG=en` (rund 1.000: `e2e.sh` ~300 `ok`/`bad`
-    und ~400 `expect`, dazu vrrp, mlag, onboard, wizard); die geprüften Meldungen folgen schon der Sprache. Soll: Texte
-    in die Tabellen (eigener Bereich), Ausgabe nach `CFM_LANG`; danach voller Laborlauf deutsch und englisch. Alle
-    übrigen Werkzeuge sind seit 0.9.1 zweisprachig.
 121. **Wizard: Befunde aus dem ersten Hardware-Test, Weg „Laufender Gerätepark“ – Rest** (2026-12-08/09, erster
     Standort, vier Geräte, Nachfolger von 113). 1.–5. umgesetzt (10.12., Entwurfs-PR; früherer Text in
     [DONE.md](DONE.md#frühere-fassungen)): Manager im Bestand ohne Reset und ohne ersten Apply, Router-Manager ohne

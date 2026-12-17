@@ -38,7 +38,7 @@ topo() { # topo <vm> <anzahl>
   local i=$1 n=$2 l a b k=0 e=1 m args=""
   for l in $(links "$n"); do
     k=$((k + 1)); a=${l%-*}; b=${l#*-}
-    [ "$a" -lt "$b" ] || { echo "LABLINKS: $l - kleinere VM zuerst (sie lauscht und startet vorher)" >&2; exit 1; }
+    [ "$a" -lt "$b" ] || { echo "LABLINKS: $l - smaller VM first (it listens and starts earlier)" >&2; exit 1; }
     [ "$a" = "$i" ] || [ "$b" = "$i" ] || continue
     e=$((e + 1)); m=connect; [ "$a" = "$i" ] && m=listen
     args="$args -netdev socket,id=t$k,$m=127.0.0.1:$((LABSOCK + k)) -device ${LABNIC:-virtio-net-pci},netdev=t$k,mac=$(printf '52:54:00:00:%02x:%02x' "$i" "$e")"
@@ -57,13 +57,13 @@ sshopts() {
 case "${1:-}" in
 start)
   n=${2:-3}
-  [ -f "$CHR_IMG" ] || { echo "CHR-Image fehlt (CHR_IMG=$CHR_IMG)"; exit 1; }
+  [ -f "$CHR_IMG" ] || { echo "CHR image missing (CHR_IMG=$CHR_IMG)"; exit 1; }
   [ -f "$KEY" ] || ssh-keygen -q -t ed25519 -N "" -f "$KEY"
   cd "$LAB"   # relative Socket-Pfade (Unix-Sockets max. 108 Zeichen)
   for i in $(seq 1 "$n"); do
     disk="$LAB/vm$i.qcow2"
     [ -f "$disk" ] || qemu-img create -q -f qcow2 -b "$CHR_IMG" -F raw "$disk"
-    if [ -f "$LAB/vm$i.pid" ] && kill -0 "$(cat "$LAB/vm$i.pid")" 2>/dev/null; then echo "vm$i läuft bereits"; continue; fi
+    if [ -f "$LAB/vm$i.pid" ] && kill -0 "$(cat "$LAB/vm$i.pid")" 2>/dev/null; then echo "vm$i already running"; continue; fi
     qemu-system-x86_64 -enable-kvm -m "$MEM" -smp 1 -name "cfm-vm$i" \
       -drive file="$disk",format=qcow2,if=virtio \
       -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$(port "$i")-:22,hostfwd=tcp:127.0.0.1:$(( $(port "$i") + 8 ))-:8728$(gfwd)" \

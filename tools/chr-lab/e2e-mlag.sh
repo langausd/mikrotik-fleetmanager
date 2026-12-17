@@ -50,17 +50,17 @@ pushwait() { # pushwait <name> <vm>: Apply anstoßen und das Ende abwarten (Stat
   mgr "\$cfmPush host=$1 force=yes" >/dev/null
   for _ in $(seq 1 60); do [ "$(stat "$1" t)" != "$t0" ] && break; sleep 4; done; }
 
-step "VMs neu aufsetzen (5, e1000)"
+step "Set up VMs from scratch (5, e1000)"
 ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 5
-for i in 1 2 3 4 5; do waitssh $i || { echo "vm$i nicht erreichbar"; exit 1; }; done
+for i in 1 2 3 4 5; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; done
 
-step "1. Clients cl (vm5, von Hand): VRF a/b an sw1, c an sw2, IoT-VLAN ungetaggt"
+step "1. Clients cl (vm5, by hand): VRF a/b on sw1, c on sw2, IoT VLAN untagged"
 r 5 '/ip/vrf/add name=a interfaces=ether2; /ip/vrf/add name=b interfaces=ether3; /ip/vrf/add name=c interfaces=ether4; /ip/address/add address=192.168.30.71/24 interface=ether2; /ip/address/add address=192.168.30.72/24 interface=ether3; /ip/address/add address=192.168.30.73/24 interface=ether4; /system/identity/set name=cl' >/dev/null
-expect 5 '[:len [/ip/address/find where address~"^192.168.30.7"]] = 3' "cl: drei Clients .71 (a), .72 (b), .73 (c)"
+expect 5 '[:len [/ip/address/find where address~"^192.168.30.7"]] = 3' "cl: three clients .71 (a), .72 (b), .73 (c)"
 
-step "2. Seed auf cm1 + Manager-Bootstrap"
+step "2. Seed on cm1 + manager bootstrap"
 SFTP_OPTS="-i $LAB/lab_key ${O[*]}" SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUIRE=force \
-  "$ROOT/tools/upload-seed.sh" admin@127.0.0.1 --port $((LABPORT+10)) --overlay "$PWD/seed-mlag" --seed-inventory --all-features >/dev/null && ok "Seed hochgeladen" || bad "Seed hochladen fehlgeschlagen"
+  "$ROOT/tools/upload-seed.sh" admin@127.0.0.1 --port $((LABPORT+10)) --overlay "$PWD/seed-mlag" --seed-inventory --all-features >/dev/null && ok "seed uploaded" || bad "seed upload failed"
 sed -e 's/^:local uplink "ether1"/:local uplink "ether2"/' \
     -e 's|^:local post ""|:local post ":if ([:len [/ip/dhcp-client/find where interface=ether1]] = 0) do={ /ip/dhcp-client/add interface=ether1 disabled=no add-default-route=no }"|' \
     <(python3 "$ROOT/tools/i18n.py" expand --lang "$LANGX" "$ROOT/bootstrap/bootstrap-manager.rsc") > "$LAB/bm-mlag.rsc"
@@ -68,10 +68,10 @@ echo "put $LAB/bm-mlag.rsc bootstrap-manager.rsc" | put 1
 timeout 90 ./lab.sh ssh 1 '/import bootstrap-manager.rsc verbose=no' >/dev/null 2>&1
 sleep 15; waitssh 1
 for _ in $(seq 1 60); do r 1 ':put [:len [/log/find where message~"^cfm-BST025 "]]' | tail -1 | grep -qx 1 && break; sleep 5; done
-r 1 ':put [:len [/log/find where message~"^cfm-BST025 "]]' | tail -1 | grep -qx 1 && ok "Manager-Bootstrap" || bad "Manager-Bootstrap"
-agentwait 1 1 cm1 && ok "cm1 hat v1 angewendet" || bad "cm1 Apply v1"
+r 1 ':put [:len [/log/find where message~"^cfm-BST025 "]]' | tail -1 | grep -qx 1 && ok "manager bootstrap" || bad "manager bootstrap"
+agentwait 1 1 cm1 && ok "cm1 applied v1" || bad "cm1 Apply v1"
 
-step "3. sw1, sw2, srv1: Bootstrap + Enroll (Ring 0, noch ohne Bonds)"
+step "3. sw1, sw2, srv1: bootstrap + enroll (ring 0, still without bonds)"
 mgr '$cfmBootstrap' >/dev/null
 get 1 cfm/cfm-bootstrap.rsc "$LAB/bs-mlag.rsc"
 for i in 2 3 4; do
@@ -81,138 +81,138 @@ for i in 2 3 4; do
   echo "put $LAB/bs-$n.rsc cfm-bootstrap.rsc" | put $i
   r $i '/import cfm-bootstrap.rsc verbose=no' | grep -q "$(txr ONB001)" && ok "Bootstrap $n" || bad "Bootstrap $n"
   mgr "\$cfmEnroll name=$n ip=$ip role=switch ring=0" | grep -q "Enrolled" && ok "Enroll $n" || bad "Enroll $n"
-  agentwait $i 1 $n && ok "$n hat v1 angewendet" || bad "$n Apply v1"
+  agentwait $i 1 $n && ok "$n applied v1" || bad "$n Apply v1"
 done
 for i in 1 2 3 4; do r $i '/ip/dhcp-client/set [find where interface=ether1] add-default-route=no' >/dev/null; done
 
-step "4. \$cfmCheck: Fehler in mlag.rsc und Bonds werden erkannt"
+step "4. \$cfmCheck: errors in mlag.rsc and bonds are detected"
 for f in mlag.rsc hosts/sw1.rsc hosts/sw2.rsc hosts/srv1.rsc; do echo "put $PWD/seed-mlag-phase/$f cfm/work/$f" | put 1; done
 ck() { mgr ':global cfmCheck; :local c [$cfmCheck]; :foreach e in=($c->"err") do={ :put ("ERR " . $e) }; :foreach w in=($c->"warn") do={ :put ("WARN " . $w) }'; }
-out=$(ck); echo "$out" | grep -q '^ERR' && bad "Umbau-Daten mit Fehlern: $(echo "$out" | grep '^ERR' | head -3)" || ok "Umbau-Daten ohne Fehler"
+out=$(ck); echo "$out" | grep -q '^ERR' && bad "rebuild data with errors: $(echo "$out" | grep '^ERR' | head -3)" || ok "rebuild data without errors"
 # gezielt kaputt machen: Port doppelt (Hostfile und mlag.rsc), Bond-Modus falsch, Knoten in anderem Ring
 mgr ':local f [/file/find name="cfm/work/hosts/sw2.rsc"]; :local c [/file/get $f contents]; :local p [:find $c "\"ether5\"="]; /file/set $f contents=([:pick $c 0 $p] . "\"ether4\"=\"trunk\";" . [:pick $c $p [:len $c]])' >/dev/null
 mgr ':local f [/file/find name="cfm/work/hosts/srv1.rsc"]; :local c [/file/get $f contents]; :local p [:find $c "\"slaves\""]; /file/set $f contents=([:pick $c 0 $p] . "\"mode\"=\"balance-rr\";" . [:pick $c $p [:len $c]])' >/dev/null
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"sw2"->"ring") 1; $cfmInvSave $i' >/dev/null
 out=$(ck)
-echo "$out" | grep -q 'ERR cfm-CHK179.*mlag.rsc: core: sw2:.*ether4.*srv1' && ok "Prüfung: Port in mlag.rsc und Hostfile" || bad "Port doppelt nicht erkannt: $(echo "$out" | grep ERR | head -3)"
-echo "$out" | grep -q "ERR $(txr CHK171 bw='hosts/srv1.rsc: bonds bond1: ' md=balance-rr)" && ok "Prüfung: unbekannter Bond-Modus" || bad "Bond-Modus nicht erkannt"
-echo "$out" | grep -q "ERR $(txr CHK186 mw='mlag.rsc: core: ')" && ok "Prüfung: MLAG-Knoten in verschiedenen Ringen" || bad "Ring-Unterschied nicht erkannt"
+echo "$out" | grep -q 'ERR cfm-CHK179.*mlag.rsc: core: sw2:.*ether4.*srv1' && ok "check: port in mlag.rsc and hostfile" || bad "duplicate port not detected: $(echo "$out" | grep ERR | head -3)"
+echo "$out" | grep -q "ERR $(txr CHK171 bw='hosts/srv1.rsc: bonds bond1: ' md=balance-rr)" && ok "check: unknown bond mode" || bad "bond mode not detected"
+echo "$out" | grep -q "ERR $(txr CHK186 mw='mlag.rsc: core: ')" && ok "check: MLAG nodes in different rings" || bad "ring difference not detected"
 for f in hosts/sw2.rsc hosts/srv1.rsc; do echo "put $PWD/seed-mlag-phase/$f cfm/work/$f" | put 1; done
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"sw2"->"ring") 0; $cfmInvSave $i' >/dev/null
-out=$(ck); echo "$out" | grep -q '^ERR' && bad "nach dem Zurücksetzen noch Fehler: $(echo "$out" | grep '^ERR' | head -2)" || ok "zurückgesetzt: keine Fehler"
-a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -q "$(txr SHW005 peer='.*peer-core *' partner='sw2' pri='primary' peerSlaves='ether3,ether4.*')" && echo "$a" | grep -q "$(txr SHW006 bn='srv1 *' id=10)" && ok "\$cfmShow sw1: Peer-Bond und MLAG-Bond" || bad "\$cfmShow sw1: $(echo "$a" | grep -A3 Bonds | tr '\n' '|')"
+out=$(ck); echo "$out" | grep -q '^ERR' && bad "still errors after resetting: $(echo "$out" | grep '^ERR' | head -2)" || ok "reset: no errors"
+a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -q "$(txr SHW005 peer='.*peer-core *' partner='sw2' pri='primary' peerSlaves='ether3,ether4.*')" && echo "$a" | grep -q "$(txr SHW006 bn='srv1 *' id=10)" && ok "\$cfmShow sw1: peer bond and MLAG bond" || bad "\$cfmShow sw1: $(echo "$a" | grep -A3 Bonds | tr '\n' '|')"
 # mlag.rsc ist eine gemeinsame Datendatei: alle Geräte betroffen, Zeilen sichtbar (nicht nur die Hostfiles)
-a=$(mgr '$cfmDiff'); echo "$a" | grep -qE "$(txe 'SHW036|SHW069'): mlag.rsc" && echo "$a" | grep -q "$(txr SHW038)" && echo "$a" | grep -q '^mlag.rsc:' && ok "\$cfmDiff: mlag.rsc betrifft alle Geräte, Zeilen sichtbar" || bad "\$cfmDiff mlag.rsc: $(echo "$a" | head -8 | tr '\n' '|')"
+a=$(mgr '$cfmDiff'); echo "$a" | grep -qE "$(txe 'SHW036|SHW069'): mlag.rsc" && echo "$a" | grep -q "$(txr SHW038)" && echo "$a" | grep -q '^mlag.rsc:' && ok "\$cfmDiff: mlag.rsc affects all devices, lines visible" || bad "\$cfmDiff mlag.rsc: $(echo "$a" | head -8 | tr '\n' '|')"
 
-step "5. Umbau auf MLAG: Release an alle (sw1, sw2, srv1 gleichzeitig)"
+step "5. Rebuild to MLAG: release to all (sw1, sw2, srv1 at the same time)"
 rv=$(mgr '$cfmRelease msg=" MLAG" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 for n in sw1 sw2 srv1; do
   case $n in sw1) i=2;; sw2) i=3;; srv1) i=4;; esac
-  agentwait $i "$rv" $n 75 && [ "$(stat $n res)" = ok ] && ok "$n hat v$rv angewendet" || bad "$n Apply v$rv: $(stat $n res)"
+  agentwait $i "$rv" $n 75 && [ "$(stat $n res)" = ok ] && ok "$n applied v$rv" || bad "$n Apply v$rv: $(stat $n res)"
 done
 sleep 20
-for i in 2 3; do [ "$(mstate $i)" = connected ] && ok "vm$i: MLAG verbunden" || bad "vm$i: MLAG $(mstate $i)"; done
-expect 2 '[/interface/bridge/get [find name=bridge] mlag-peer-port] = "peer-core" and [/interface/bridge/get [find name=bridge] mlag-priority] = 50' "sw1: Peer-Port peer-core, mlag-priority 50 (primary)"
-expect 3 '[/interface/bonding/get [find name=srv1] mlag-id] = 10 and [:len [/interface/bridge/port/find where interface=srv1]] = 1' "sw2: Bond srv1 mit mlag-id 10 in der Bridge"
-expect 2 '[:typeof [:find [/interface/bridge/vlan/get [find where vlan-ids=30] tagged] "peer-core"]] = "num" and [/interface/bridge/port/get [find interface=peer-core] frame-types] = "admit-only-vlan-tagged"' "sw1: Peer-Bond trägt VLAN 30 getaggt, nur getaggte Frames"
-[ "$(lacp 2 peer-core)" = "ether3:S ether4:S" ] && ok "Peer-Bond: beide Links per LACP aktiv" || bad "Peer-Bond LACP: $(lacp 2 peer-core)"
-[ "$(lacp 4 bond1)" = "ether2:S ether3:S" ] && ok "srv1: Bond über sw1 und sw2, beide Links aktiv" || bad "srv1 LACP: $(lacp 4 bond1)"
-[ "$(pings 4 '192.168.10.2')" -ge 4 ] && ok "srv1 erreicht cm1 über den Bond" || bad "srv1 -> cm1"
-[ "$(pings 1 '192.168.10.22')" -ge 4 ] && ok "cm1 erreicht sw2 über sw1 und den Peer-Bond" || bad "cm1 -> sw2"
+for i in 2 3; do [ "$(mstate $i)" = connected ] && ok "vm$i: MLAG connected" || bad "vm$i: MLAG $(mstate $i)"; done
+expect 2 '[/interface/bridge/get [find name=bridge] mlag-peer-port] = "peer-core" and [/interface/bridge/get [find name=bridge] mlag-priority] = 50' "sw1: peer port peer-core, mlag-priority 50 (primary)"
+expect 3 '[/interface/bonding/get [find name=srv1] mlag-id] = 10 and [:len [/interface/bridge/port/find where interface=srv1]] = 1' "sw2: bond srv1 with mlag-id 10 in the bridge"
+expect 2 '[:typeof [:find [/interface/bridge/vlan/get [find where vlan-ids=30] tagged] "peer-core"]] = "num" and [/interface/bridge/port/get [find interface=peer-core] frame-types] = "admit-only-vlan-tagged"' "sw1: peer bond carries VLAN 30 tagged, tagged frames only"
+[ "$(lacp 2 peer-core)" = "ether3:S ether4:S" ] && ok "peer bond: both links active via LACP" || bad "peer bond LACP: $(lacp 2 peer-core)"
+[ "$(lacp 4 bond1)" = "ether2:S ether3:S" ] && ok "srv1: bond via sw1 and sw2, both links active" || bad "srv1 LACP: $(lacp 4 bond1)"
+[ "$(pings 4 '192.168.10.2')" -ge 4 ] && ok "srv1 reaches cm1 via the bond" || bad "srv1 -> cm1"
+[ "$(pings 1 '192.168.10.22')" -ge 4 ] && ok "cm1 reaches sw2 via sw1 and the peer bond" || bad "cm1 -> sw2"
 
-step "6. Ausfall: Link sw1-srv1 weg (an beiden Enden abgeschaltet, Socket-Links melden keinen Ausfall)"
+step "6. Failure: link sw1-srv1 gone (switched off at both ends, socket links report no failure)"
 r 2 '/interface/ethernet/disable ether5' >/dev/null; r 4 '/interface/ethernet/disable ether2' >/dev/null; sleep 5
-[ "$(pings 4 '192.168.10.2')" -ge 4 ] && ok "srv1 erreicht cm1 über sw2 und den Peer-Bond" || bad "srv1 -> cm1 ohne Link zu sw1"
+[ "$(pings 4 '192.168.10.2')" -ge 4 ] && ok "srv1 reaches cm1 via sw2 and the peer bond" || bad "srv1 -> cm1 without link to sw1"
 r 2 '/interface/ethernet/enable ether5' >/dev/null; r 4 '/interface/ethernet/enable ether2' >/dev/null; sleep 8
-[ "$(lacp 4 bond1)" = "ether2:S ether3:S" ] && ok "srv1: nach der Rückkehr wieder beide Links aktiv" || bad "srv1 LACP nach Rückkehr: $(lacp 4 bond1)"
+[ "$(lacp 4 bond1)" = "ether2:S ether3:S" ] && ok "srv1: both links active again after the return" || bad "srv1 LACP after return: $(lacp 4 bond1)"
 
-step "7. Idempotenz"
+step "7. Idempotence"
 for n in sw1 sw2 srv1; do
   case $n in sw1) i=2;; sw2) i=3;; srv1) i=4;; esac
   pushwait $n $i
-  stat $n stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "$n: zweiter Apply ohne Änderungen" || bad "$n idempotent: $(stat $n stats)"
+  stat $n stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "$n: second apply without changes" || bad "$n idempotent: $(stat $n stats)"
 done
 
-step "8. Rückbau: mlag.rsc leer, Hostfiles wie vorher"
+step "8. Rollback: mlag.rsc empty, hostfiles as before"
 mgr ':local f [/file/find name="cfm/work/mlag.rsc"]; /file/set $f contents=":global cfmMlag ({})\n"' >/dev/null
 for f in sw1 sw2 srv1; do echo "put $PWD/seed-mlag/hosts/$f.rsc cfm/work/hosts/$f.rsc" | put 1; done
 rv=$(mgr '$cfmRelease msg=" ohne MLAG" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 for n in sw1 sw2 srv1; do
   case $n in sw1) i=2;; sw2) i=3;; srv1) i=4;; esac
-  agentwait $i "$rv" $n 75 && [ "$(stat $n res)" = ok ] && ok "$n hat v$rv angewendet" || bad "$n Apply v$rv: $(stat $n res)"
+  agentwait $i "$rv" $n 75 && [ "$(stat $n res)" = ok ] && ok "$n applied v$rv" || bad "$n Apply v$rv: $(stat $n res)"
 done
-expect 2 '[:len [/interface/bonding/find]] = 0 and [/interface/bridge/get [find name=bridge] mlag-peer-port] = "none" and [:len [/interface/bridge/port/find where interface~"^ether[345]\$"]] = 3' "sw1: Bonds weg, kein Peer-Port, ether3-5 wieder Bridge-Ports"
-expect 4 '[:len [/interface/bonding/find]] = 0 and [:len [/interface/bridge/port/find where interface~"^ether[23]\$"]] = 2' "srv1: Bond weg, ether2/3 wieder Trunks"
+expect 2 '[:len [/interface/bonding/find]] = 0 and [/interface/bridge/get [find name=bridge] mlag-peer-port] = "none" and [:len [/interface/bridge/port/find where interface~"^ether[345]\$"]] = 3' "sw1: bonds gone, no peer port, ether3-5 bridge ports again"
+expect 4 '[:len [/interface/bonding/find]] = 0 and [:len [/interface/bridge/port/find where interface~"^ether[23]\$"]] = 2' "srv1: bond gone, ether2/3 trunks again"
 sleep 5
-[ "$(pings 1 '192.168.10.23')" -ge 4 ] && ok "cm1 erreicht srv1 nach dem Rückbau" || bad "cm1 -> srv1 nach Rückbau"
+[ "$(pings 1 '192.168.10.23')" -ge 4 ] && ok "cm1 reaches srv1 after the rollback" || bad "cm1 -> srv1 after rollback"
 
-step "9. cm1 wird Router (Gateway .1), noch ohne Isolation: Clients erreichen sich gegenseitig"
+step "9. cm1 becomes router (gateway .1), still without isolation: clients reach each other"
 cping() { r 5 ":put [/ping $2 vrf=$1 count=4 interval=200ms]" | tail -1 | tr -dc 0-9; }  # cping <vrf> <ziel>
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"cm1"->"role") "switch,router,manager"; $cfmInvSave $i' >/dev/null
 echo "put $PWD/seed-mlag-iso/leases.rsc cfm/work/leases.rsc" | put 1
 rv=$(mgr '$cfmRelease msg=" Router" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 for n in cm1 sw1 sw2 srv1; do
   case $n in cm1) i=1;; sw1) i=2;; sw2) i=3;; srv1) i=4;; esac
-  agentwait $i "$rv" $n 75 && [ "$(stat $n res)" = ok ] && ok "$n hat v$rv angewendet" || bad "$n Apply v$rv: $(stat $n res)"
+  agentwait $i "$rv" $n 75 && [ "$(stat $n res)" = ok ] && ok "$n applied v$rv" || bad "$n Apply v$rv: $(stat $n res)"
 done
 sleep 5
-[ "$(cping a 192.168.30.1)" -ge 3 ] && [ "$(cping c 192.168.30.1)" -ge 3 ] && ok "a und c erreichen das Gateway" || bad "Gateway: a $(cping a 192.168.30.1), c $(cping c 192.168.30.1)"
-[ "$(cping a 192.168.30.72)" -ge 3 ] && ok "ohne Isolation: a -> b (gleicher Switch)" || bad "a -> b ohne Isolation"
-[ "$(cping a 192.168.30.73)" -ge 3 ] && ok "ohne Isolation: a -> c (anderer Switch)" || bad "a -> c ohne Isolation"
+[ "$(cping a 192.168.30.1)" -ge 3 ] && [ "$(cping c 192.168.30.1)" -ge 3 ] && ok "a and c reach the gateway" || bad "gateway: a $(cping a 192.168.30.1), c $(cping c 192.168.30.1)"
+[ "$(cping a 192.168.30.72)" -ge 3 ] && ok "without isolation: a -> b (same switch)" || bad "a -> b without isolation"
+[ "$(cping a 192.168.30.73)" -ge 3 ] && ok "without isolation: a -> c (other switch)" || bad "a -> c without isolation"
 
-step "10. IoT-VLAN isoliert (DP3.1), Ausnahme cl-c"
+step "10. IoT VLAN isolated (DP3.1), exception cl-c"
 echo "put $PWD/seed-mlag-iso/vlans.rsc cfm/work/vlans.rsc" | put 1
-out=$(ck); echo "$out" | grep -q '^ERR' && bad "Isolation: Prüfung meldet Fehler: $(echo "$out" | grep '^ERR' | head -2)" || ok "Isolation: Prüfung ohne Fehler"
+out=$(ck); echo "$out" | grep -q '^ERR' && bad "isolation: check reports errors: $(echo "$out" | grep '^ERR' | head -2)" || ok "isolation: check without errors"
 rv=$(mgr '$cfmRelease msg=" Isolation" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 for n in cm1 sw1 sw2 srv1; do
   case $n in cm1) i=1;; sw1) i=2;; sw2) i=3;; srv1) i=4;; esac
-  agentwait $i "$rv" $n 75 && [ "$(stat $n res)" = ok ] && ok "$n hat v$rv angewendet" || bad "$n Apply v$rv: $(stat $n res)"
+  agentwait $i "$rv" $n 75 && [ "$(stat $n res)" = ok ] && ok "$n applied v$rv" || bad "$n Apply v$rv: $(stat $n res)"
 done
 expect 2 '[/interface/bridge/port/get [find interface=ether6] hw] = false and [:len [/interface/list/member/find where list=cfm-iso and interface~"^ether[67]\$"]] = 2' "sw1: ether6/7 in cfm-iso, hw=no"
-expect 2 '[/interface/bridge/port/get [find interface=ether2] hw] = true' "sw1: Trunk ether2 bleibt im Switch-Chip (hw=yes)"
-expect 4 '[:len [/interface/bridge/filter/find where comment~"^cfm:iso"]] = 0' "srv1 (keine Client-Ports, kein WLAN): keine Filterregeln"
+expect 2 '[/interface/bridge/port/get [find interface=ether2] hw] = true' "sw1: trunk ether2 stays in the switch chip (hw=yes)"
+expect 4 '[:len [/interface/bridge/filter/find where comment~"^cfm:iso"]] = 0' "srv1 (no client ports, no Wi-Fi): no filter rules"
 # Gateway an der MAC des Routers (cm1, Bridge-MAC aus dessen Status, Manifest-Feld rmac)
 cmac=$(r 1 ':put [/interface/bridge/get [find where name="bridge"] mac-address]' | tail -1)
-expect 2 '[:len [/interface/bridge/filter/find where comment~"^cfm:iso" and dst-mac-address~"^'"$cmac"'/"]] = 1' "sw1: Filter erlaubt die MAC des Routers cm1 ($cmac)"
+expect 2 '[:len [/interface/bridge/filter/find where comment~"^cfm:iso" and dst-mac-address~"^'"$cmac"'/"]] = 1' "sw1: filter allows the MAC of the router cm1 ($cmac)"
 sleep 3
-[ "$(cping a 192.168.30.1)" -ge 3 ] && ok "isoliert: a erreicht das Gateway" || bad "isoliert: a -> Gateway"
-[ "$(cping b 192.168.30.1)" -ge 3 ] && ok "isoliert: b erreicht das Gateway" || bad "isoliert: b -> Gateway"
-[ "$(cping c 192.168.30.1)" -ge 3 ] && ok "isoliert: c (an sw2) erreicht das Gateway" || bad "isoliert: c -> Gateway"
+[ "$(cping a 192.168.30.1)" -ge 3 ] && ok "isolated: a reaches the gateway" || bad "isolated: a -> gateway"
+[ "$(cping b 192.168.30.1)" -ge 3 ] && ok "isolated: b reaches the gateway" || bad "isolated: b -> gateway"
+[ "$(cping c 192.168.30.1)" -ge 3 ] && ok "isolated: c (on sw2) reaches the gateway" || bad "isolated: c -> gateway"
 r 5 '/ip/arp/remove [find]' >/dev/null
-[ "$(cping a 192.168.30.72)" = 0 ] && ok "isoliert: a -> b gesperrt (gleicher Switch)" || bad "isoliert: a -> b offen"
-[ "$(cping b 192.168.30.71)" = 0 ] && ok "isoliert: b -> a gesperrt" || bad "isoliert: b -> a offen"
-[ "$(cping a 192.168.30.73)" -ge 3 ] && ok "Ausnahme: a -> c (cl-c aus leases.rsc)" || bad "Ausnahme a -> c geht nicht"
-[ "$(cping c 192.168.30.72)" -ge 3 ] && ok "Ausnahme: c -> b" || bad "Ausnahme c -> b geht nicht"
+[ "$(cping a 192.168.30.72)" = 0 ] && ok "isolated: a -> b blocked (same switch)" || bad "isolated: a -> b open"
+[ "$(cping b 192.168.30.71)" = 0 ] && ok "isolated: b -> a blocked" || bad "isolated: b -> a open"
+[ "$(cping a 192.168.30.73)" -ge 3 ] && ok "exception: a -> c (cl-c from leases.rsc)" || bad "exception a -> c does not work"
+[ "$(cping c 192.168.30.72)" -ge 3 ] && ok "exception: c -> b" || bad "exception c -> b does not work"
 pushwait sw1 2
-stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "sw1: zweiter Apply mit Isolation ohne Änderungen" || bad "sw1 idempotent mit Isolation: $(stat sw1 stats)"
-a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -qE "^ *30 $(txe SHW010)" && ok "\$cfmShow: VLAN 30 isoliert" || bad "\$cfmShow ohne Hinweis auf Isolation"
+stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "sw1: second apply with isolation without changes" || bad "sw1 idempotent with isolation: $(stat sw1 stats)"
+a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -qE "^ *30 $(txe SHW010)" && ok "\$cfmShow: VLAN 30 isolated" || bad "\$cfmShow without note on isolation"
 
-step "11. Isolation wieder aus"
+step "11. Isolation off again"
 echo "put $PWD/seed-mlag/vlans.rsc cfm/work/vlans.rsc" | put 1
 rv=$(mgr '$cfmRelease msg=" ohne Isolation" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 for n in sw1 sw2; do
   case $n in sw1) i=2;; sw2) i=3;; esac
-  agentwait $i "$rv" $n 75 && [ "$(stat $n res)" = ok ] && ok "$n hat v$rv angewendet" || bad "$n Apply v$rv: $(stat $n res)"
+  agentwait $i "$rv" $n 75 && [ "$(stat $n res)" = ok ] && ok "$n applied v$rv" || bad "$n Apply v$rv: $(stat $n res)"
 done
-expect 2 '[/interface/bridge/port/get [find interface=ether6] hw] = true and [:len [/interface/bridge/filter/find where comment~"^cfm:iso"]] = 0 and [:len [/interface/list/member/find where list=cfm-iso]] = 0' "sw1: hw wieder an, keine Filter, Liste leer"
-[ "$(cping a 192.168.30.72)" -ge 3 ] && ok "ohne Isolation: a -> b wieder offen" || bad "a -> b nach dem Abschalten"
+expect 2 '[/interface/bridge/port/get [find interface=ether6] hw] = true and [:len [/interface/bridge/filter/find where comment~"^cfm:iso"]] = 0 and [:len [/interface/list/member/find where list=cfm-iso]] = 0' "sw1: hw on again, no filters, list empty"
+[ "$(cping a 192.168.30.72)" -ge 3 ] && ok "without isolation: a -> b open again" || bad "a -> b after switching off"
 
-step "12. Profilwechsel lädt den Port neu (TODO 109, DP1.5): sw2/ether5 access:30 -> hybrid:30"
+step "12. Profile change reloads the port (TODO 109, DP1.5): sw2/ether5 access:30 -> hybrid:30"
 # ether5 führt zum Client c (vm5), weder Manager noch Gateway: der Apply schaltet den Port nach der VLAN-Tabelle einmal
 # aus und ein (SYS018), der Probelauf kündigt es an (SYS020), danach erreicht c das Gateway; ohne Änderung nichts
 lc() { r "$1" ':put [:len [/log/find where message~"^cfm-'"$2"' .*ether5"]]' | tail -1 | tr -dc 0-9; }
-expect 3 '[/interface/bridge/port/get [find interface=ether5] hw] = true' "sw2: ether5 mit hw=yes (CHR-Ethernet)"
+expect 3 '[/interface/bridge/port/get [find interface=ether5] hw] = true' "sw2: ether5 with hw=yes (CHR Ethernet)"
 mgr ':global e2eM109 [/file/get [/file/find name="cfm/work/hosts/sw2.rsc"] contents]; /file/set [/file/find name="cfm/work/hosts/sw2.rsc"] contents=($e2eM109 . ":set (\$cfmHost->\"ports\"->\"ether5\") \"hybrid:30\"\n")' >/dev/null
 out=$(mgr '$cfmPlan host=sw2')
-echo "$out" | grep -q "$(txr SYS020 p=ether5 w='.*')" && ! echo "$out" | grep -q "cfm-SYS019" && ok "Probelauf sw2: ether5 würde aus/ein geschaltet (SYS020)" || { bad "Probelauf sw2 ohne SYS020"; echo "$out" | grep -i 'ether5\|SYS0' | head -4; }
+echo "$out" | grep -q "$(txr SYS020 p=ether5 w='.*')" && ! echo "$out" | grep -q "cfm-SYS019" && ok "dry run sw2: ether5 would be switched off/on (SYS020)" || { bad "dry run sw2 without SYS020"; echo "$out" | grep -i 'ether5\|SYS0' | head -4; }
 n18=$(lc 3 SYS018)
 rv=$(mgr '$cfmRelease msg=" TODO 109" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
-agentwait 3 "$rv" sw2 75 && [ "$(stat sw2 res)" = ok ] && ok "sw2 hat v$rv (ether5 hybrid:30) angewendet" || bad "sw2 Apply v$rv: $(stat sw2 res)"
-[ "$(lc 3 SYS018)" = "$((n18+1))" ] && expect 3 '[/interface/bridge/port/get [find interface=ether5] frame-types] = "admit-all" and ![/interface/bridge/port/get [find interface=ether5] disabled] and [:len [/log/find where message~"^cfm-SYS019 .*ether5"]] = 0' "sw2: ether5 einmal aus/ein (SYS018), keine Warnung zum Uplink" || { bad "sw2: SYS018 $(lc 3 SYS018), erwartet $((n18+1))"; r 3 '/log/print where message~"^cfm-SYS0"' | tail -3; }
+agentwait 3 "$rv" sw2 75 && [ "$(stat sw2 res)" = ok ] && ok "sw2 applied v$rv (ether5 hybrid:30)" || bad "sw2 Apply v$rv: $(stat sw2 res)"
+[ "$(lc 3 SYS018)" = "$((n18+1))" ] && expect 3 '[/interface/bridge/port/get [find interface=ether5] frame-types] = "admit-all" and ![/interface/bridge/port/get [find interface=ether5] disabled] and [:len [/log/find where message~"^cfm-SYS019 .*ether5"]] = 0' "sw2: ether5 off/on once (SYS018), no warning about the uplink" || { bad "sw2: SYS018 $(lc 3 SYS018), expected $((n18+1))"; r 3 '/log/print where message~"^cfm-SYS0"' | tail -3; }
 sleep 3
-[ "$(cping c 192.168.30.1)" -ge 3 ] && ok "c erreicht nach dem Aus/Ein das Gateway" || bad "c -> Gateway nach dem Aus/Ein"
+[ "$(cping c 192.168.30.1)" -ge 3 ] && ok "c reaches the gateway after the off/on" || bad "c -> gateway after the off/on"
 pushwait sw2 3
-[ "$(lc 3 SYS018)" = "$((n18+1))" ] && stat sw2 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "sw2: Apply ohne Änderung schaltet nicht erneut" || bad "sw2 nach dem Aus/Ein: SYS018 $(lc 3 SYS018), $(stat sw2 stats)"
+[ "$(lc 3 SYS018)" = "$((n18+1))" ] && stat sw2 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "sw2: apply without change does not switch again" || bad "sw2 after the off/on: SYS018 $(lc 3 SYS018), $(stat sw2 stats)"
 mgr ':global e2eM109; /file/set [/file/find name="cfm/work/hosts/sw2.rsc"] contents=$e2eM109' >/dev/null
 
-echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]
+echo; echo "Result: $pass ok, $fail failed"; [ $fail -eq 0 ]

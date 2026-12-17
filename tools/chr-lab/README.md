@@ -65,18 +65,18 @@ which is only meant for reproducing something. `e2e-vrrp.sh` and `e2e-mlag.sh` a
 ## 5. Read the result
 
 ```
-== 9. Rolle router auf sw1 (über den echten Agent-Pfad)
-  ✔ sw1 als switch,router angewendet
-  ✔ sw1: Zonen-Firewall-Block
-  ✘ sw1: VRRP je VLAN
+== 9. Role router on sw1 (via the real agent path)
+  ✔ sw1 applied as switch,router
+  ✔ sw1: zone firewall block
+  ✘ sw1: VRRP per VLAN
 …
-Ergebnis: 297 ok, 1 fehlgeschlagen
+Result: 297 ok, 1 failed
 ```
 
-The output of the test scripts themselves is German.
+The output of the test scripts themselves is English (since 1.0, TODO 119), whatever the language of the devices.
 
-* `==` starts a step, every line below it is a check. The last line adds everything up ("Ergebnis: … ok, …
-  fehlgeschlagen" = result: … ok, … failed). The exit code is 0 only without a failure.
+* `==` starts a step, every line below it is a check. The last line adds everything up. The exit code is 0 only
+  without a failure.
 * Save the output and look for failures: `./e2e.sh fresh 2>&1 | tee ~/e2e.log`, then `grep ✘ ~/e2e.log`.
 * A single ✘ can be a matter of timing, e.g. if the machine computes a second lab at the same time. Repeat first,
   then investigate.
@@ -96,7 +96,7 @@ A second lab at the same time needs its own directory (`LAB`) and its own port b
 
 Language of the devices (DG1.7.2): the file `lang` of the lab overlay (`seed/lang`, German), otherwise with
 `CFM_LANG=en ./e2e.sh fresh`. The checks look for IDs and values and take the texts from the tables; the output of
-the test scripts themselves is German.
+the test scripts themselves is English.
 
 ## 7. Important
 

@@ -2771,8 +2771,9 @@ adopt the devices again (bootstrap or onboarding); their configuration then come
   `$cfmEnroll`, with the given address until the device's key is settled (at most 30 min). `$cfmRekey … sftp=yes` and
   `$cfmTrust` pass new keys on at once. The vault holds the private host key of every manager (`hostkey.<name>`, at
   enroll and key change, otherwise `$cfmHostKeySave`); `$cfmHostKeyRestore` imports it on a replacement device
-  (section 9). `$cfmCheck` refuses a release if an address from `managers` belongs to no manager with a host key
-  (`cfm-CHK241`) – otherwise the devices would be cut off afterwards. After a reset the check is on again on the
+  (section 9). `$cfmCheck` refuses a release if no address from `managers` belongs to a manager with a host key
+  (`cfm-CHK241`) – otherwise the devices would be cut off afterwards; if only one address lacks the key (e.g. a backup
+  manager not adopted yet), it warns (`cfm-CHK244`) and the devices skip it. After a reset the check is on again on the
   device, the bootstrap switches it off until the first apply. Own entries in `known-hosts` under the addresses of the
   managers or devices are replaced by cfm. Introduction: set `pin`, `$cfmCheck`, release; back: delete the key and
   release (the entries `cfm:kh:*` disappear again).

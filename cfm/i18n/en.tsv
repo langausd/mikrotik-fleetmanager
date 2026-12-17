@@ -397,9 +397,10 @@ CHK237	L	capsmanApi: "plain" only takes effect with "ssl"="yes"
 CHK238	L	capsmanApi: "sslPort" is not a number ({csp})
 CHK239	L	global.rsc sshHostKeys: "pin" or empty, not "{shk}"
 CHK240	L	global.rsc hook.hostKey: OpenSSH format "ssh-ed25519 AAAA..." (e.g. from ssh-keyscan -t ed25519 <host>)
-CHK241	L	sshHostKeys=pin: for the address {ip} from managers there is no manager with a host key in the inventory - the devices would no longer reach it
+CHK241	L	sshHostKeys=pin: no address from managers belongs to a manager with a host key in the inventory - the devices would reach no manager afterwards
 CHK242	L	sshHostKeys=pin: private host key of {n} not in the vault - $cfmHostKeySave host={n} (for replacing the manager, $cfmHostKeyRestore)
 CHK243	L	sshHostKeys=pin: hook.host without hook.hostKey - the external backup fails the host key check
+CHK244	L	sshHostKeys=pin: for the address {ip} from managers there is no manager with a host key in the inventory - the devices do not use it until it is adopted
 CHW000	-	Check of the Wi-Fi data ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} missing in vlans.rsc
 CHW002	L	wifi.rsc: SSID key cap is reserved (datapath cfm-cap of the APs, DW1.3)

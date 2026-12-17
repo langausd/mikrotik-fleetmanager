@@ -341,9 +341,10 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK238` | `capsmanApi: "sslPort" ist keine Zahl ({csp})` |
 | `cfm-CHK239` | `global.rsc sshHostKeys: "pin" oder leer, nicht "{shk}"` |
 | `cfm-CHK240` | `global.rsc hook.hostKey: OpenSSH-Format "ssh-ed25519 AAAA..." (z.B. aus ssh-keyscan -t ed25519 <host>)` |
-| `cfm-CHK241` | `sshHostKeys=pin: zur Adresse {ip} aus managers gibt es keinen Manager mit Host-Key im Inventar - die Geräte erreichten ihn danach nicht mehr` |
+| `cfm-CHK241` | `sshHostKeys=pin: keine Adresse aus managers gehört zu einem Manager mit Host-Key im Inventar - die Geräte erreichten danach keinen Manager mehr` |
 | `cfm-CHK242` | `sshHostKeys=pin: privater Host-Key von {n} nicht im Vault - $cfmHostKeySave host={n} (für den Ersatz des Managers, $cfmHostKeyRestore)` |
 | `cfm-CHK243` | `sshHostKeys=pin: hook.host ohne hook.hostKey - die externe Sicherung scheitert an der Host-Key-Prüfung` |
+| `cfm-CHK244` | `sshHostKeys=pin: zur Adresse {ip} aus managers gibt es keinen Manager mit Host-Key im Inventar - die Geräte nutzen sie nicht, bis er aufgenommen ist` |
 
 <a id="chw"></a>
 ## CHW – Prüfung der WLAN-Daten ($cfmCheck)

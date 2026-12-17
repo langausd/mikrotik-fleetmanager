@@ -222,11 +222,15 @@
   :if ($shk = "pin") do={
     :global cfmInvLoad; :global cfmHostKey
     :local inv [$cfmInvLoad]
+    # ohne Schlüssel ist nur diese Adresse unbrauchbar (z.B. Backup-Manager noch nicht aufgenommen); abgeschnitten
+    # wären die Geräte erst ohne jede
+    :local kn 0
     :foreach ip in=($cfmG->"managers") do={
       :local k ""
       :foreach n,d in=$inv do={ :if ([:tostr ($d->"ip")] = [:tostr $ip] and ("," . [:tostr ($d->"role")] . ",") ~ ",manager") do={ :set k [$cfmHostKey name=$n] } }
-      :if ([:len $k] = 0) do={ :set ($err->[:len $err]) ({%CHK241 ip=$ip%}) }
+      :if ([:len $k] = 0) do={ :set ($warn->[:len $warn]) ({%CHK244 ip=$ip%}) } else={ :set kn ($kn + 1) }
     }
+    :if ($kn = 0) do={ :set ($err->[:len $err]) {%CHK241%} }
     :foreach n,d in=$inv do={ :if (("," . [:tostr ($d->"role")] . ",") ~ ",manager" and [:len [$cfmVaultGet ("hostkey." . $n)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK242 n=$n%}) } }
     :if ([:len [:tostr ($cfmG->"hook"->"host")]] > 0 and [:len $hhk] = 0) do={ :set ($warn->[:len $warn]) {%CHK243%} }
   }

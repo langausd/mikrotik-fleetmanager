@@ -31,9 +31,11 @@ LEVEL = {FEHLER: "TRC015", HINWEIS: "TRC016"}  # Stufe in der Ausgabe (Sprache),
 
 REGELN = {'klammer-anfang': T('TRC001'), 'escape-argument': T('TRC002'), 'return-onerror': T('TRC003'), 'geraetemenue': T('TRC004'), 'array-klammern': T('TRC005'), 'leeres-array': T('TRC006'), 'kommentar-im-array': T('TRC007'), 'import-verbose': T('TRC008'), 'syntax': T('TRC009'), 'dateigroesse': T('TRC010'), 'dotfile': T('TRC011'), 'json-typ': T('TRC012'), 'log-ascii': T('TRC013'), 'feature-modul': T('TRC014')}
 
-# Menüs, die es nur auf bestimmten Geräten oder mit Zusatzpaketen gibt
+# Menüs, die es nur auf bestimmten Geräten, mit Zusatzpaketen oder erst ab einer RouterOS-Version gibt
+# (ip/ssh/known-hosts: ab 7.25, auf 7.24.5 ein Syntaxfehler beim Parsen von lib.rsc, DS1.5.1)
 GERAETEMENUES = re.compile(r"^/(system/routerboard|system/gps|interface/ethernet/switch|"
-                           r"interface/ethernet/poe|interface/wireless|interface/lte|interface/w60g)(/|$)")
+                           r"interface/ethernet/poe|interface/wireless|interface/lte|interface/w60g|"
+                           r"ip/ssh/known-hosts)(/|$)")
 # Quellen, deren Text :deserialize umdeutet (Version -> IP, Datum/Uhrzeit -> Zeitwert)
 JSON_QUELLE = (r"\[\s*/system[/ ](?:resource[/ ]get\s+version|routerboard[/ ]get\s+[\w-]*firmware"
                r"|clock[/ ]get\s+(?:date|time)|package[/ ](?:update[/ ])?get\s+[\w-]*version)\s*\]")

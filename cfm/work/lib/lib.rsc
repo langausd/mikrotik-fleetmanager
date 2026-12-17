@@ -710,28 +710,38 @@
 # abweichende werden ersetzt, auch einer ohne cfm-Kommentar (er gehört dann cfm). Rückgabe: Zahl der Änderungen
 :global cfmKhApply do={
   :global cfmLog; :global cfmDry; :global cfmStat
+  # RouterOS vor 7.25 kennt /ip/ssh/known-hosts nicht - schon das Lesen des Befehls wäre dort ein Syntaxfehler
+  # (7.24.5), lib.rsc lüde gar nicht. Deshalb erst zur Laufzeit per :parse und nur, wenn es die Prüfung gibt
+  :if ([:typeof ([/ip/ssh/get]->"known-hosts-validation")] = "nothing") do={ :return 0 }
+  :local ls [:parse ":local r ({}); :foreach i in=[/ip/ssh/known-hosts/find] do={ :set (\$r->[:len \$r]) ({\"id\"=\$i;\"h\"=[:tostr [/ip/ssh/known-hosts/get \$i host]];\"k\"=[:tostr [/ip/ssh/known-hosts/get \$i key]];\"c\"=[:tostr [/ip/ssh/known-hosts/get \$i comment]]}) }; :return \$r"]
+  :local rm [:parse "/ip/ssh/known-hosts/remove \$1"]
+  :local ad [:parse "/ip/ssh/known-hosts/add host=\$h key=\$k comment=\$c"]
   :local w $m
   :if ([:typeof $w] != "array") do={ :set w ({}) }
   :local tag ("cfm:kh:" . $t)
   :local n 0
-  :foreach i in=[/ip/ssh/known-hosts/find where comment=$tag] do={
-    :local h [:tostr [/ip/ssh/known-hosts/get $i host]]
-    :if ([:tostr ($w->$h)] != [:tostr [/ip/ssh/known-hosts/get $i key]]) do={
-      $cfmLog ({%SYS026 h=$h%})
-      :if ($cfmDry != true) do={ /ip/ssh/known-hosts/remove $i }
+  :local cur [$ls]
+  :foreach e in=$cur do={
+    :if (($e->"c") = $tag and [:tostr ($w->($e->"h"))] != ($e->"k")) do={
+      $cfmLog ({%SYS026 h=($e->"h")%})
+      :if ($cfmDry != true) do={ $rm ($e->"id") }
       :set n ($n + 1)
     }
   }
   :foreach h,k in=$w do={
-    :local ids [/ip/ssh/known-hosts/find where host=$h]
     :local ok false
-    :if ([:len $ids] > 0) do={ :set ok ([:tostr [/ip/ssh/known-hosts/get [:pick $ids 0] key]] = $k and [:tostr [/ip/ssh/known-hosts/get [:pick $ids 0] comment]] = $tag) }
+    :local old ({})
+    :foreach e in=$cur do={
+      :if (($e->"h") = $h) do={
+        :if (($e->"k") = $k and ($e->"c") = $tag) do={ :set ok true } else={ :if (($e->"c") != $tag) do={ :set ($old->[:len $old]) ($e->"id") } }
+      }
+    }
     :if (!$ok) do={
       $cfmLog ({%SYS027 h=$h%})
       :if ($cfmDry != true) do={
         :onerror e in={
-          :if ([:len $ids] > 0) do={ /ip/ssh/known-hosts/remove $ids }
-          /ip/ssh/known-hosts/add host=$h key=$k comment=$tag
+          :foreach i in=$old do={ $rm $i }
+          $ad h=$h k=$k c=$tag
         } do={ $cfmLog ({%SYS028 h=$h e=$e%}) }
       }
       :set n ($n + 1)

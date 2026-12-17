@@ -1887,7 +1887,7 @@ TRC000	-	Werkzeug rsc-check.py
 TRC001	-	Anweisung beginnt am Zeilenanfang mit '[': RouterOS liest die Zeile u.U. als Fortsetzung der vorigen. Funktion ohne Klammern aufrufen ($f …).
 TRC002	-	Escape (\\n, \\", \\$) in einem String, der direkt Argument einer eigenen Funktion ist: Syntaxfehler (Konsole und /import). In runde Klammern setzen oder vorher in eine Local legen.
 TRC003	-	:return in :onerror … in={{}} verlässt die Funktion nicht. Ergebnis über ein Flag setzen und nach dem Block zurückgeben.
-TRC004	-	geräteabhängiges Menü in Slash-Schreibweise: Fehlt es (z.B. auf CHR/x86), ist das ein Syntaxfehler, den :onerror nicht fängt. Leerzeichen-Schreibweise (/system routerboard …) oder :parse verwenden.
+TRC004	-	geräte- oder versionsabhängiges Menü in Slash-Schreibweise: Fehlt es (z.B. auf CHR/x86 oder vor RouterOS 7.25), ist das ein Syntaxfehler, den :onerror nicht fängt. Leerzeichen-Schreibweise (/system routerboard …) oder :parse verwenden.
 TRC005	-	Array-Literal als Funktionsargument ohne runde Klammern: p=({{…}}) schreiben.
 TRC006	-	Leeres Array-Literal direkt nach :global/:local (auch {{\\n}}): RouterOS liest es als Codeblock, Syntaxfehler beim /import. ({{}}) schreiben.
 TRC007	-	Kommentarzeile innerhalb eines Array-Literals: /import scheitert mit "syntax error". Kommentar über das Array setzen.

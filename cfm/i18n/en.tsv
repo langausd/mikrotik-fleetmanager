@@ -1887,7 +1887,7 @@ TRC000	-	tool rsc-check.py
 TRC001	-	statement starts with '[' at the beginning of the line: RouterOS may read the line as a continuation of the previous one. Call the function without brackets ($f …).
 TRC002	-	escape (\\n, \\", \\$) in a string that is a direct argument of an own function: syntax error (console and /import). Put it in parentheses or into a local first.
 TRC003	-	:return in :onerror … in={{}} does not leave the function. Set a flag and return after the block.
-TRC004	-	device-dependent menu in slash notation: if it is missing (e.g. on CHR/x86), this is a syntax error that :onerror does not catch. Use space notation (/system routerboard …) or :parse.
+TRC004	-	device- or version-dependent menu in slash notation: if it is missing (e.g. on CHR/x86 or before RouterOS 7.25), this is a syntax error that :onerror does not catch. Use space notation (/system routerboard …) or :parse.
 TRC005	-	array literal as a function argument without parentheses: write p=({{…}}).
 TRC006	-	empty array literal right after :global/:local (also {{\\n}}): RouterOS reads it as a code block, syntax error on /import. Write ({{}}).
 TRC007	-	comment line inside an array literal: /import fails with "syntax error". Put the comment above the array.

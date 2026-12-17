@@ -628,7 +628,9 @@
 # ---------- Push-Trigger ----------
 :global cfmPush do={
   :global cfmInvLoad; :global cfmExec; :global cfmEnrolled; :global cfmCapsmen; :global cfmNow; :global cfmFollowAdd; :global cfmHostName
+  :global cfmStColT
   :local hn [$cfmHostName $host]; :local host $hn
+  :if ([:typeof $cfmStColT] != "array") do={ :set cfmStColT ({}) }
   :local c ":execute \"/system script run cfm-agent\""
   :if ($force = "yes") do={ :set c ":execute \":global cfmArg \\\"force\\\"; /system script run cfm-agent\"" }
   # nicht aufgenommene Geräte nie anstoßen: Unter der geplanten Adresse kann ein fremdes Gerät stehen
@@ -644,6 +646,8 @@
         :local r [$cfmExec ip=($d->"ip") cmd=$c]
         :if (($r->"exit-code") = 0) do={
           :put ("Push -> " . $name)
+          # $cfmStatus darf den neuen Stand gleich wieder selbst abholen (Sperre je Gerät zurück)
+          :set ($cfmStColT->$name) 0
           # CAPsMAN: nach dem Apply nachfassen, ob er Secrets braucht ($cfmFollow)
           :if ([:typeof ($cms->$name)] != "nothing") do={ :set ($fq->$name) $t }
         } else={ :put ({%MGR065 name=$name o=($r->"output")%}) }
@@ -666,14 +670,15 @@
   :local inv [$cfmInvLoad]
   # Veraltete Stände selbst abholen: Weicht Ist von Soll ab oder steht ein Apply aus, zeigte die Tabelle
   # sonst bis zum nächsten Manager-Tick (mgrTick) den alten Stand, z.B. direkt nach einem Release. Je
-  # Gerät höchstens einmal in der Minute; ein nicht erreichbares kostet nur den Ping ($cfmCollect)
+  # Gerät höchstens alle 15 s (ein Apply dauert ~3-5 s), nach $cfmPush sofort wieder; ein nicht erreichbares
+  # kostet nur den Ping ($cfmCollect)
   :if ([:typeof $cfmStColT] != "array") do={ :set cfmStColT ({}) }
   :local fr ""
   :foreach name,d in=$inv do={
     :if ([$cfmEnrolled $d]) do={
       :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
       :local want [:tostr ($rg->("r" . [:tostr ($d->"ring")]))]
-      :if (([:tostr ($s->"v")] != $want or [:len [:tostr ($s->"pending")]] > 0) and ($now - [:tonum ($cfmStColT->$name)]) > 60) do={
+      :if (([:tostr ($s->"v")] != $want or [:len [:tostr ($s->"pending")]] > 0) and ($now - [:tonum ($cfmStColT->$name)]) > 15) do={
         :set ($cfmStColT->$name) $now
         :if ([$cfmCollect host=$name] > 0) do={ :set fr ($fr . " " . $name) }
       }

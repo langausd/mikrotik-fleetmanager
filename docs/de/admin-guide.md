@@ -1388,8 +1388,8 @@ auf einem AP etwa 3 s, auf dem Manager etwa 5 s (Router, Manager, CAPsMAN; Werte
 einem neuen Framework dauert der erste Apply deutlich länger – auf dem Manager im Test etwa 40 s: Noch der alte
 Agent spielt den neuen Code ein, samt Manager-Skripten und Agent. `$cfmStatus` zeigt die neue Version erst, wenn
 der Apply durch ist. Weicht ein Gerät vom Soll ab, holt `$cfmStatus` dessen Stand selbst ab („frisch abgeholt“),
-**je Gerät höchstens einmal in der Minute** – ruft man es gleich nach dem Push auf, ist der Apply meist noch nicht
-fertig, und die Tabelle zeigt bis zu einer Minute den alten Stand. Sofort neu abholen: `$cfmCollect; $cfmStatus`.
+je Gerät höchstens alle 15 s, gleich nach einem Push sofort – war der Apply beim ersten Aufruf noch nicht fertig,
+zeigt ein zweites `$cfmStatus` einige Sekunden später den neuen Stand. Sofort neu abholen: `$cfmCollect; $cfmStatus`.
 Ein wiederholtes `$cfmStatus` verzögert den Apply nicht: Manager-Befehle und Apply sperren sich nur, solange einer von beiden gerade Daten importiert,
 und geben die Sperre danach sofort frei (`cfmMgrData`; die 30 s sind nur die Grenze für eine liegen gebliebene
 Sperre, gewartet wird höchstens 120 s, Log `cfm-APL009`). Fortschritt: `/log print where message~"cfm-APL"` –
@@ -1501,8 +1501,8 @@ dabei kurz vor ihrer ersten Abweichung von der alten, `…` markiert Gekürztes.
   Geräteschlüssel, z.B. Platzhalter oder per `$cfmRegister` vorgemerkt – solche Geräte stößt der
   Manager nicht an, DO2.2), Secrets-Version, RouterOS-Version (bei offenem Auftrag mit Zielversion)
   und das Alter der letzten Meldung. Weicht bei einem Gerät Ist von Soll ab oder steht ein Apply aus,
-  holt der Befehl dessen Status vorher selbst ab („frisch abgeholt: …“, je Gerät höchstens einmal in der
-  Minute, DU1.5); alle übrigen Zeilen stammen aus dem letzten Manager-Tick.
+  holt der Befehl dessen Status vorher selbst ab („frisch abgeholt: …“, je Gerät höchstens alle 15 s, nach
+  `$cfmPush` sofort, DU1.5); alle übrigen Zeilen stammen aus dem letzten Manager-Tick.
 * Die aktive Config jedes Geräts liegt in `cfm/state/<name>/export.rsc`, der letzte Audit in
   `audit.txt`, beides auch im Git.
 * Logs: auf jedem Gerät `/log print where message~"cfm"`, zentral per Syslog (`syslog`), wenn ein

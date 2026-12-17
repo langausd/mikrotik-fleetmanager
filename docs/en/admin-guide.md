@@ -1343,9 +1343,9 @@ The push only triggers each device and returns immediately. At a small site (4 d
 on an AP and about 5 s on the manager (router, manager, CAPsMAN; values per device: `$cfmPerf`). With a new
 framework the first apply takes clearly longer – on the manager about 40 s in the test: the old agent still installs
 the new code, including the manager scripts and the agent. `$cfmStatus` shows the new version only once the apply
-has finished. If a device differs from its target, `$cfmStatus` fetches its state itself ("freshly fetched"), **at
-most once a minute per device** – called right after the push, the apply has usually not finished yet, and the
-table shows the old state for up to a minute. To fetch again immediately: `$cfmCollect; $cfmStatus`. Repeating
+has finished. If a device differs from its target, `$cfmStatus` fetches its state itself ("freshly fetched"), at
+most every 15 s per device, right after a push immediately – if the apply had not finished at the first call, a second
+`$cfmStatus` a few seconds later shows the new state. To fetch again immediately: `$cfmCollect; $cfmStatus`. Repeating
 `$cfmStatus` does not delay the apply: manager commands and the
 apply only lock each other while one of them is importing data, and release the lock right afterwards
 (`cfmMgrData`; the 30 s are only the limit for a stale lock, waiting is capped at 120 s, log `cfm-APL009`).
@@ -1452,7 +1452,7 @@ its first difference from the old one, `…` marks what is cut. `lib/` and `role
   device key, e.g. a placeholder or registered in advance via `$cfmRegister` – the manager does not trigger such
   devices, DO2.2), secrets version, RouterOS version (with an open job, with the target version) and the age of the
   last report. If actual differs from desired on a device or an apply is pending, the command fetches its status
-  itself first ("frisch abgeholt: …", at most once a minute per device, DU1.5); all other lines come from the last
+  itself first ("frisch abgeholt: …", at most every 15 s per device, after `$cfmPush` immediately, DU1.5); all other lines come from the last
   manager tick.
 * The active configuration of every device is in `cfm/state/<name>/export.rsc`, the last audit in `audit.txt`, both
   also in Git.

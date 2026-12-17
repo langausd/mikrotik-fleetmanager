@@ -381,6 +381,11 @@ expect 1 '[:len [/file/find where name="cfm/archive/v5/index.dat"]] = 1' "v5 ble
 v0=$(stat sw1 v)
 out=$(mgr ':global cfmJson; :global cfmWrite; :global cfmStColT; :set cfmStColT ({}); :local s [$cfmJson "cfm/state/sw1/status.dat"]; :set ($s->"v") 0; $cfmWrite "cfm/state/sw1/status.dat" [:serialize to=json $s]; :global cfmStatus; $cfmStatus')
 echo "$out" | grep -q "^$(txr MGR027 fr=".* sw1.*")" && ! echo "$out" | grep "^sw1" | grep -q " v0 " && [ "$(stat sw1 v)" = "$v0" ] && ok "\$cfmStatus holt den veralteten Stand von sw1 selbst ab (v$v0)" || { bad "\$cfmStatus ohne frischen Stand"; echo "$out" | head -4; }
+# Sperre je Gerät 15 s, $cfmPush gibt das Gerät gleich wieder frei (DU1.5 Nachtrag)
+out=$(mgr ':global cfmJson; :global cfmWrite; :global cfmNow; :global cfmStColT; :set ($cfmStColT->"sw1") [$cfmNow]; :local s [$cfmJson "cfm/state/sw1/status.dat"]; :set ($s->"v") 0; $cfmWrite "cfm/state/sw1/status.dat" [:serialize to=json $s]; :global cfmStatus; $cfmStatus')
+echo "$out" | grep -q "^$(txr MGR027 fr=".* sw1.*")" && bad "\$cfmStatus: fetched sw1 again within 15 s" || ok "\$cfmStatus: no second fetch of sw1 within 15 s"
+out=$(mgr ':global cfmPush; $cfmPush host=sw1; :delay 8s; :global cfmStatus; $cfmStatus')
+echo "$out" | grep -q "^$(txr MGR027 fr=".* sw1.*")" && [ "$(stat sw1 v)" = "$v0" ] && ok "\$cfmStatus: fetches sw1 right after \$cfmPush" || { bad "\$cfmStatus after \$cfmPush without fresh state"; echo "$out" | head -4; }
 
 step "12. Identitätsprüfung vor dem Secret-Push, Geräteschlüssel erneuern"
 ser=$(stat sw1 serial)

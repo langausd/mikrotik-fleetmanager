@@ -1067,7 +1067,8 @@ out=$(python3 "$ROOT/tools/home-assistant/cfm_fleet.py" --config "$LAB/fleet-ha-
 echo "$out" | grep -q '"manager": "cm1"' && ok "cfm_fleet.py over api-ssl with fingerprint (cm1)" || { bad "cfm_fleet.py api-ssl"; echo "$out" | tail -3; }
 printf '{"user":"hatest","password":"Api-Lab-2026","ssl":true,"verify":false}' > "$LAB/fleet-ha-ssl2.json"
 out=$(python3 "$ROOT/tools/home-assistant/cfm_fleet.py" --config "$LAB/fleet-ha-ssl2.json" "127.0.0.1:$((LABPORT+38))" 2>&1)
-echo "$out" | grep -q '"manager": "cm1"' && [ -n "$fp3" ] && [ "$fp3" != "$fp1" ] && ok "cfm_fleet.py over api-ssl without verification (cm2, own certificate)" || { bad "cfm_fleet.py api-ssl cm2"; echo "$out" | tail -3; }
+# cm2 ist Backup: es schreibt kein cfm-fleet (nur der Primary) - die Meldung THA023 belegt den TLS-Login
+echo "$out" | grep -q "127.0.0.1:$((LABPORT+38)): .*cfm-fleet" && [ -n "$fp3" ] && [ "$fp3" != "$fp1" ] && ok "cfm_fleet.py over api-ssl without verification (cm2, own certificate, login ok; backup has no cfm-fleet)" || { bad "cfm_fleet.py api-ssl cm2"; echo "$out" | tail -3; }
 printf '{"user":"hatest","password":"Api-Lab-2026","ssl":true,"fingerprint":"%s"}' "$(printf '0%.0s' $(seq 64))" > "$LAB/fleet-ha-ssl3.json"
 out=$(python3 "$ROOT/tools/home-assistant/cfm_fleet.py" --config "$LAB/fleet-ha-ssl3.json" "127.0.0.1:$((LABPORT+18))" 2>&1)
 echo "$out" | grep -q "$fp1" && ok "cfm_fleet.py: wrong fingerprint rejected" || { bad "cfm_fleet.py accepted a wrong fingerprint"; echo "$out" | tail -3; }

@@ -1908,7 +1908,7 @@ Vault (`ddns.auth`, per Secret-Push als abgeschaltetes `/ppp/secret cfm:ddns`, w
 eigene Adresse über `ipUrl` (Standard `https://api.ipify.org` – hinter NAT ist das die öffentliche), löst den Namen über
 den Upstream auf und sendet nur bei Abweichung oder einmal täglich (`good`/`nochg` = ok, sonst Warnung im Log).
 `cloud` schaltet nur `/ip/cloud ddns-enabled` ein: Der Name gilt je Gerät, bei VRRP zeigt er auf einen Router, nicht
-auf den Master (Warnung in `$cfmCheck`). `api` warnt, bis ein Anbieter umgesetzt ist (TODO 80). Labor: `e2e-vrrp.sh`
+auf den Master (Warnung in `$cfmCheck`, *seit 2026-12-17 nur, wenn ein Router `routerId` hat – Befund am zweiten Standort*). `api` warnt, bis ein Anbieter umgesetzt ist (TODO 80). Labor: `e2e-vrrp.sh`
 Schritt 5d gegen `tools/chr-lab/fake-ddns.py` (Update mit Name, Adresse und Zugang, kein Update vom Backup).
 Hardware: offen.
 

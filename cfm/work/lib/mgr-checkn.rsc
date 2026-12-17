@@ -106,7 +106,7 @@
         :if ([:len $di] > 0 and [:typeof [:totime $di]] != "time") do={ :set ($err->[:len $err]) ({%CHK033 dw=$dw di=$di%}) }
       }
       :if ($dt = "api") do={ :set ($warn->[:len $warn]) ({%CHK034 dw=$dw%}) }
-      :if ($dt = "cloud" and [:len ($cfmWg->"sites")] > 0) do={ :set ($warn->[:len $warn]) ({%CHK035 dw=$dw%}) }
+      :if ($dt = "cloud" and [:len ($cfmWg->"sites")] > 0 and [:len [:tostr $vrr]] > 0) do={ :set ($warn->[:len $warn]) ({%CHK035 dw=$dw%}) }
     }
   }
   # Asymmetrisches Routing (DR3.2, DR3.2.1): "internet" und/oder Netze hinter dem Internet-Router, als Wert oder Liste.

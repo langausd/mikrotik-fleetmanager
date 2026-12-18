@@ -5,7 +5,7 @@
 #   vm3 = neues Gerät "ob1" an cm1/ether3 (Stern-Topologie aus lab.sh)
 # Der Werkszustand wird auf dem frischen CHR simuliert: 192.168.88.1 auf ether2,
 # admin ohne Passwort (echte Geräte: Aufkleber-Passwort per $cfmRegister pw=...).
-#   ./e2e-onboard.sh [fresh] [dhcp] [manual] [devmode] [queue]
+#   ./e2e-onboard.sh [fresh] [dhcp] [manual] [devmode] [queue] [key]
 #   dhcp = Werksgerät im CAPs-Modus: DHCP-Client auf dem Uplink statt 192.168.88.1, wie ein hAP,
 #          der per PoE an ether1 hängt (dessen normale Werks-Config dort eine WAN-Firewall hat)
 #   manual = Switch gilt als nicht verwaltet ($cfmOnboard manual=yes, TODO 31): der Test schaltet
@@ -14,6 +14,8 @@
 #          Zustand devmode; der Test gibt frei (mode=advanced, "Strom aus" = VM hart neu starten), danach läuft es durch
 #   queue = über die Warteschlange (TODO 114, DO2.4): ob1 an cm1/ether3, danach ob2 (aus einer CSV registriert, ohne
 #          Gerät) an cm1/ether2. Nach ob1 startet ob2 von selbst; der Test bricht ob2 ab, die Warteschlange hält an
+#   key = Onboarding-Schlüssel (O3 Variante A2, DO1.8.1): vm3 hat wie der Stub des Branding-Pakets den öffentlichen
+#          Schlüssel für admin und ein unbekanntes Passwort; der Manager nimmt es über den User cfm-onb auf
 # ------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -42,8 +44,8 @@ devmode() { (timeout 20 ./lab.sh ssh 3 "/system/device-mode/update mode=$1" >/de
   kill -9 "$(cat "$LAB/vm3.pid")" 2>/dev/null; sleep 2; ./lab.sh start 3 >/dev/null; waitssh 3; }
 stat() { mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$1"'/status.dat"]->"'"$2"'")]' | tail -1; }
 
-fresh=0; mode=static; man=0; dm=0; q=0
-for a in "$@"; do case $a in fresh) fresh=1;; dhcp) mode=dhcp;; manual) man=1;; devmode) dm=1;; queue) q=1;; esac; done
+fresh=0; mode=static; man=0; dm=0; q=0; key=0
+for a in "$@"; do case $a in fresh) fresh=1;; dhcp) mode=dhcp;; manual) man=1;; devmode) dm=1;; queue) q=1;; key) key=1;; esac; done
 if [ $fresh = 1 ]; then
   step "VMs neu aufsetzen"
   ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 3
@@ -66,6 +68,21 @@ expect 1 '[:len [/ip/dhcp-server/find where name=dhcp88]] = 1' "cm1: DHCP im Onb
 asc=':global cfmAsc; :local s "best\C3\A4tigt \E2\80\93 f\C3\BCr Gr\C3\B6\C3\9Fe"; :local p "plain"; :put ("A=" . [$cfmAsc $s] . "|" . [$cfmAsc $p])'
 mgr "$asc" | grep -q "A=bestaetigt - fuer Groesse|plain" && ok "\$cfmAsc: Umlaute und Gedankenstrich in ASCII" || bad "\$cfmAsc: $(mgr "$asc" | tail -1)"
 
+if [ $key = 1 ]; then
+  step "1k. Onboarding-Schlüssel (O3 A2): Vault onboard.key, User cfm-onb"
+  rm -f "$LAB/onb.key"; openssl genpkey -algorithm ed25519 -out "$LAB/onb.key" 2>/dev/null; chmod 600 "$LAB/onb.key"
+  onbpub=$(ssh-keygen -y -f "$LAB/onb.key" | cut -d' ' -f1-2)
+  onbb64=$(sed -n 2p "$LAB/onb.key")
+  mgr "\$cfmSecret key=onboard.key value=\"$onbb64\"" >/dev/null
+  mgr '$cfmPush host=cm1 force=yes' >/dev/null
+  for _ in $(seq 1 30); do r 1 ':put [:len [/user/find where name=cfm-onb]]' | tail -1 | grep -qx 1 && break; sleep 4; done
+  expect 1 '[/user/get [find where name=cfm-onb] group] = "cfm-onb"' "cm1: User cfm-onb nach dem Apply"
+  ko=$(mgr ':global cfmOnbKey; :put ("K=" . [$cfmOnbKey])' | tail -1)
+  echo "$ko" | grep -q "^K=192\.168\.10\." && ok "\$cfmOnbKey: Schlüssel eingerichtet, ssh-exec als cfm-onb ($ko)" || bad "\$cfmOnbKey: $ko"
+  expect 1 '[:len [/user/ssh-keys/private/find where user=cfm-onb]] = 1 and [:len [/user/ssh-keys/find where user=cfm-onb]] = 1' "cm1: cfm-onb mit einem privaten und einem erlaubten Schlüssel"
+  expect 1 '[:len [/file/find where name~"^cfm-onb"]] = 0' "cm1: keine Schlüsseldateien liegen geblieben"
+fi
+
 serial=$(r 3 ':put [/system/license/get system-id]' | tail -1)
 if [ $mode = dhcp ]; then
   step "2. Werkszustand auf vm3 simulieren: CAPs-Modus (DHCP-Client auf dem Uplink, keine 192.168.88.1)"
@@ -81,6 +98,13 @@ else
   bd=$(r 3 ':put [:pick [/system/resource/get build-time] 0 10]' | tail -1)
   [ "$bd" != "$(date +%Y-%m-%d)" ] && r 3 "/system/clock/set date=$bd time=09:25:00" >/dev/null
   r 3 ':put [/system/clock/get date]' | tail -1 | grep -q "$bd" && ok "vm3: Werks-Bridge, Uhr auf die Bauzeit $bd" || bad "vm3: Uhr nicht zurückgestellt"
+fi
+if [ $key = 1 ]; then
+  # wie der Stub (tools/branding/cfm-stub.rsc): öffentlicher Schlüssel für admin; Passwort, das der Manager nicht kennt.
+  # Mit einem Schlüssel lehnt RouterOS SSH per Passwort für admin ab - das Labor braucht dann seinen eigenen (lab_key)
+  r 3 "/file/add name=cfm-lab.pub contents=\"$(cut -d' ' -f1-2 "$LAB/lab_key.pub") cfm-lab\"; /file/add name=cfm-onboard.pub contents=\"$onbpub cfm-onboard\"; :delay 1s; /user/ssh-keys/import public-key-file=cfm-lab.pub user=admin; /user/ssh-keys/import public-key-file=cfm-onboard.pub user=admin" >/dev/null
+  r 3 "/user/set admin password=\"$(openssl rand -hex 16)\"" >/dev/null
+  expect 3 '[:len [/user/ssh-keys/find where user=admin and info~"cfm-onboard"]] = 1' "vm3: Onboarding-Schlüssel für admin wie im Stub, Passwort unbekannt"
 fi
 echo "   Seriennummer vm3: $serial"
 if [ $dm = 1 ]; then
@@ -149,6 +173,12 @@ for _ in $(seq 1 90); do
 done
 [ $dm = 1 ] && [ $dmw = 0 ] && bad "Onboarding hat device-mode home nicht erkannt"
 [ $man = 1 ] && { [ $fs = 0 ] && ok "manuell: kein Fail-safe-Timer am Switch" || bad "manuell: Fail-safe-Timer angelegt"; }
+if [ $key = 1 ]; then
+  # Status probe ist kurz (der Test fragt alle 15 s): die Log-Zeile zählt
+  # nach dem Update-Neustart probt der Manager erneut: eine Zeile je Probe
+  mgr ':put ([:len [/log/find where message~"^cfm-ONB136 .*ob1"]] > 0)' | tail -1 | grep -qx true && ok "Probe mit dem Onboarding-Schlüssel übertragen (ohne Passwort, Log ONB136)" || bad "Probe nicht über den Onboarding-Schlüssel"
+  mgr ':put [:len [/log/find where message~"^cfm-ONB134 "]]' | tail -1 | grep -qx 0 && ok "keine Warnung ONB134" || bad "ONB134: $(mgr ':foreach l in=[/log/find where message~"^cfm-ONB134 "] do={:put [/log/get $l message]}' | tail -1)"
+fi
 mgr ':foreach l in=[/log/find where message~"^cfm-ONB"] do={:put [/log/get $l message]}' | tail -3 | sed 's/^/   log: /'
 mgr ':put [:len [/log/find where message~"^cfm-ONB066 .*'"$(tx ONB099 nm=ob1)"'"]]' | tail -1 | grep -qx 1 && ok "Onboarding erfolgreich beendet" || bad "Onboarding nicht erfolgreich"
 [ $dm = 1 ] && { mgr ':put [:len [/log/find where message~"^cfm-ONB081 .*ob1.*advanced"]]' | tail -1 | grep -qx 1 && ok "nach der Freigabe weiter (Log)" || bad "keine Log-Zeile nach der Freigabe"; }

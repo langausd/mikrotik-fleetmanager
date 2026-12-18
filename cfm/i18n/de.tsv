@@ -1103,6 +1103,13 @@ ONB126	L	CSV-Kopfzeile braucht die Spalten name sowie sw und port (oder manual);
 ONB127	-	Name fehlt
 ONB128	-	{f} enthielt Passwörter und ist gelöscht
 ONB129	-	{n} Gerät(e) aus {f} in der Warteschlange – weiter mit $cfmOnboardQueue start
+ONB130	-	Onboarding-Schlüssel im Vault, aber kein User cfm-onb – erst den Manager anwenden ($cfmPush host=<Manager> force=yes oder $cfmRelease)
+ONB131	-	Onboarding-Schlüssel: keine eigene MGMT-IP aus managers gefunden
+ONB132	-	Onboarding-Schlüssel: Einrichten von cfm-onb gescheitert: {e} (onboard.key als PEM, PKCS#8, oder nur dessen Base64-Zeile)
+ONB133	-	Onboarding-Schlüssel: ssh-exec als cfm-onb an {me} gescheitert: {e}
+ONB134	L	Onboarding ohne Onboarding-Schluessel (nur Aufkleber-Passwort): {e}
+ONB136	L	Onboarding: Geraet {name} unter {a} mit dem Onboarding-Schluessel erreicht (ohne Passwort)
+ONB135	-	Probe an {a} übertragen (Onboarding-Schlüssel)
 ROS000	-	RouterOS-Updates
 ROS001	-	keine NPK-Kennung
 ROS002	L	Download {fn} Versuch {n} fehlgeschlagen ({fe}) - neuer Versuch in {w} s

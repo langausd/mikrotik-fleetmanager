@@ -579,6 +579,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-ONB124` | `{f}: keine Einträge (Kopfzeile und mindestens eine Zeile)` |
 | `cfm-ONB125` | `{f}, Zeile {i} (Leer- und #-Zeilen nicht gezählt): {e} - nichts eingetragen` |
 | `cfm-ONB126` | `CSV-Kopfzeile braucht die Spalten name sowie sw und port (oder manual); dazu optional serial, ip, role, ring, pw` |
+| `cfm-ONB134` | `Onboarding ohne Onboarding-Schluessel (nur Aufkleber-Passwort): {e}` |
+| `cfm-ONB136` | `Onboarding: Geraet {name} unter {a} mit dem Onboarding-Schluessel erreicht (ohne Passwort)` |
 
 <a id="ros"></a>
 ## ROS – RouterOS-Updates

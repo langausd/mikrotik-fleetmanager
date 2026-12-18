@@ -1062,6 +1062,31 @@ festes Onboarding-Passwort; GUI: **Login-Seite mit cfm-Start, Skin für die Grup
 **Begründung und Stand:** Plan in [NETINSTALL.md](NETINSTALL.md), Prototyp in `tools/branding/` (Login-Seite, Stub,
 CAPs-Mode-Skript, Skin, Baubeschreibung für den Branding Maker). Umsetzung: TODO 79.
 
+##### <a id="do1.8.1"></a>DO1.8.1 · Onboarding-Schlüssel nur beim User `cfm-onb` (O3)
+
+*2026-12-18 · Nutzer (Variante A2), Branch `v0.9.2-dev`*
+
+**Frage:** Der Stub lässt `admin` nur mit dem öffentlichen Onboarding-Schlüssel herein. `ssh-exec` und `/tool/fetch`
+nehmen den privaten Schlüssel des ausführenden Users, bei `cfm` und den Admin-Usern ist das der Host-Schlüssel des
+Managers, je Manager ein eigener. Wie kommt der Manager an den gemeinsamen Schlüssel?
+
+**Optionen (gewählt fett):** A1: ein gemeinsamer `cfm`-Schlüssel für alle Manager, `$cfmTrust` verteilt ihn an alle
+Geräte · **A2: eigener lokaler User `cfm-onb` auf dem Manager, nur er hat den privaten Onboarding-Schlüssel** (Nutzer) ·
+B: Liste der Manager-Schlüssel im Paket
+
+**Entscheidung:** Der private Schlüssel liegt im Vault (`$cfmSecret key=onboard.key value=<Base64-Zeile>`, PKCS#8 aus
+`openssl genpkey -algorithm ed25519`). Hat der Vault ihn, legt die Rolle `manager` die Gruppe und den User `cfm-onb` an
+(`ssh,ftp,read,write,test`, nur von der eigenen MGMT-IP). `$cfmOnbKey` importiert je Onboarding-Sitzung den privaten
+Schlüssel für `cfm-onb` und den Host-Schlüssel des Managers als dessen erlaubten Schlüssel und prüft den Weg per
+`ssh-exec`. In Stufe 1 versucht der Tick den Schlüssel zuerst: `ssh-exec` als `cfm-onb` an die eigene MGMT-IP, von dort
+`/tool/fetch sftp://` als `admin` ohne Passwort. Scheitert das, kommen wie bisher die Aufkleber-Passwörter. Die
+Folgeschritte der Sitzung (Ergebnis der Probe, Bootstrap, `cfm-go`) nehmen denselben Weg.
+
+**Begründung:** Die Manager-Schlüssel, Rekey, `$cfmTrust` und alle Geräte bleiben unverändert. Der gemeinsame Schlüssel
+öffnet nur frisch zurückgesetzte Geräte mit dem Stub. Nach Stufe 2 hat `admin` ihn nicht mehr (`reset-configuration
+no-defaults=yes`). Ein Leck bedeutet also: Zugriff auf Geräte im Werkszustand im Onboarding-VLAN, nicht auf die Flotte.
+Ohne Schlüssel im Vault bleibt alles wie bisher. Labor: `e2e-onboard.sh fresh key`.
+
 #### <a id="do1.9"></a>DO1.9 · device-mode in der Probe, Warten auf die Freigabe am Gerät
 
 *2026-11-26 · Nutzer (TODO 101)*
@@ -4171,5 +4196,5 @@ Hardware-Prüfung, Fixes für Befunde und Doku, Tag und GitHub-Release auf diese
 Nutzer abends: Neue Features bis Sonntag 20.12. auf `v0.9.2-dev` (von `v0.9.1-dev`), danach Merge nach `main` (1.0) –
 abweichend vom Ablauf in RELEASE.md, weil sie auch als 0.9.2 erscheinen sollen. Erste Punkte: TODO 112 (Kabel zu
 Geräten außerhalb von cfm, auch über die MAC; Hinweis für umschaltbare Ports), TODO 118 (DN1.1.1, Name vor dem
-DNS-Kommentar), O3 des Branding-Pakets (DO1.8, gemeinsames Onboarding-Schlüsselpaar), `pcap-ziele.py` →
-`pcap-targets.py` (in 0.9.2 mit Weiterleitung, in 1.0 ohne).
+DNS-Kommentar), O3 des Branding-Pakets (DO1.8, gemeinsames Onboarding-Schlüsselpaar; am 18.12. Variante A2, eigener
+User `cfm-onb`, DO1.8.1), `pcap-ziele.py` → `pcap-targets.py` (in 0.9.2 mit Weiterleitung, in 1.0 ohne).

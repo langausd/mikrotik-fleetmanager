@@ -1103,6 +1103,13 @@ ONB126	L	CSV header needs the columns name plus sw and port (or manual); optiona
 ONB127	-	name missing
 ONB128	-	{f} contained passwords and has been deleted
 ONB129	-	{n} device(s) from {f} in the queue – continue with $cfmOnboardQueue start
+ONB130	-	onboarding key in the vault, but no user cfm-onb – apply the manager first ($cfmPush host=<manager> force=yes or $cfmRelease)
+ONB131	-	onboarding key: no own MGMT IP found in managers
+ONB132	-	onboarding key: setting up cfm-onb failed: {e} (onboard.key as PEM, PKCS#8, or just its base64 line)
+ONB133	-	onboarding key: ssh-exec as cfm-onb to {me} failed: {e}
+ONB134	L	onboarding without the onboarding key (sticker password only): {e}
+ONB136	L	onboarding: device {name} reached at {a} with the onboarding key (no password)
+ONB135	-	probe sent to {a} (onboarding key)
 ROS000	-	RouterOS updates
 ROS001	-	no NPK signature
 ROS002	L	Download {fn} attempt {n} failed ({fe}) - next attempt in {w} s

@@ -21,8 +21,14 @@ Hardware gelaufen.
 tools/branding/build.py --key onboard.pub --index2 index2.html
 ```
 
-* `--key`: der öffentliche Onboarding-Schlüssel (eine Zeile `ssh-ed25519 …`). Welches Schlüsselpaar das ist, regelt
-  die offene Frage O3 in NETINSTALL.md (Vorschlag: ein gemeinsames Paar aller Manager).
+* `--key`: der öffentliche Onboarding-Schlüssel (eine Zeile `ssh-ed25519 …`). Ein Paar für alle Standorte; den
+  privaten Teil bekommt jeder Manager in den Vault (User `cfm-onb`, NETINSTALL.md 2.2, DO1.8.1):
+
+  ```bash
+  openssl genpkey -algorithm ed25519 -out onboard.key      # privat: sicher aufbewahren, nicht ins Repo
+  ssh-keygen -y -f onboard.key > onboard.pub               # für --key
+  sed -n 2p onboard.key                                    # Manager: $cfmSecret key=onboard.key value="<Zeile>"
+  ```
 * `--index2`: MikroTiks Standard-`index2.html`, im Branding Maker herunterladen. Das Skript prüft die Pflichtelemente
   der Login-Seite und bindet `cfm.css` und `cfm.js` ein. Ohne die Option liegt der Ausschnitt zum Einfügen von Hand bei.
 * `--lang de|en` wählt die Sprache (sonst wie die anderen Werkzeuge). Ergebnis in `dist/branding-<lang>/`: `default-config.rsc`, `caps-mode.rsc`, `webfig/`, `logo/` und eine `ANLEITUNG.md`,

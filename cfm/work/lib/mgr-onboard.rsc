@@ -242,9 +242,60 @@
   :return ($o . $t)
 }
 
-# SFTP als admin mit Passwort zum Werksgerät. up=yes: Upload l -> r, sonst Download r -> l
+# Onboarding-Schlüssel (O3 Variante A2, DO1.8.1): Der Stub im Branding-Paket lässt admin mit dem öffentlichen
+# Onboarding-Schlüssel herein. Den privaten Teil (Vault onboard.key) hat nur der lokale User cfm-onb des Managers
+# (Rolle manager); die Schlüssel von cfm und den Admin-Usern bleiben je Manager eigen. ssh-exec und /tool/fetch nehmen
+# den privaten Schlüssel des ausführenden Users - Stufe 1 und 2 laufen deshalb per ssh-exec als cfm-onb an die eigene
+# MGMT-IP (dort ist der Host-Schlüssel des Managers hinterlegt, den cfm und die Admin-User als privaten Schlüssel
+# haben), und cfm-onb holt bzw. schickt die Dateien per SFTP als admin ohne Passwort.
+# Richtet die Schlüssel von cfm-onb ein (je Sitzung neu: Rekey des Managers, neuer Onboarding-Schlüssel) und prüft den
+# Weg. Liefert die eigene MGMT-IP, "" ohne Onboarding-Schlüssel im Vault oder "err: <Text>".
+# onboard.key: PEM (PKCS#8, openssl genpkey -algorithm ed25519) oder nur dessen Base64-Zeile
+:global cfmOnbKey do={
+  :global cfmVaultGet; :global cfmG; :global cfmLoadData
+  :local pk [$cfmVaultGet "onboard.key"]
+  :if ([:len $pk] = 0) do={ :return "" }
+  :if ([:len [/user/find where name="cfm-onb"]] = 0) do={ :return ("err: " . {%ONB130%}) }
+  :if ([:typeof $cfmG] != "array") do={ $cfmLoadData }
+  :local me ""
+  :foreach m in=($cfmG->"managers") do={
+    :if ([:len $me] = 0 and [:len [/ip/address/find where address~("^" . [:tostr $m] . "/")]] > 0) do={ :set me [:tostr $m] }
+  }
+  :if ([:len $me] = 0) do={ :return ("err: " . {%ONB131%}) }
+  :if ([:typeof [:find $pk "BEGIN"]] = "nil") do={ :set pk ("-----BEGIN PRIVATE KEY-----\n" . $pk . "\n-----END PRIVATE KEY-----\n") }
+  :local ee ""
+  :onerror e in={
+    :onerror x in={ /file/remove [find where name~"^cfm-onb"] } do={}
+    /file/add name="cfm-onb.pem" contents=$pk
+    :delay 300ms
+    /user/ssh-keys/private/remove [find where user="cfm-onb"]
+    /user/ssh-keys/private/import user="cfm-onb" private-key-file="cfm-onb.pem"
+    /ip/ssh/export-host-key key-file-prefix="cfm-onbh"
+    :delay 1s
+    /user/ssh-keys/remove [find where user="cfm-onb"]
+    /user/ssh-keys/import user="cfm-onb" public-key-file="cfm-onbh_ed25519_pub.pem"
+  } do={ :set ee $e }
+  :onerror x in={ /file/remove [find where name~"^cfm-onb"] } do={}
+  :if ([:len $ee] > 0) do={ :return ("err: " . {%ONB132 e=$ee%}) }
+  :local r ({"output"=""})
+  :onerror e in={ :set r [/system/ssh-exec address=$me user="cfm-onb" command=":put cfm-onb-ok" as-value] } do={ :set ($r->"output") $e }
+  :if (!([:tostr ($r->"output")] ~ "cfm-onb-ok")) do={ :return ("err: " . {%ONB133 me=$me e=[:pick [:tostr ($r->"output")] 0 120]%}) }
+  :return $me
+}
+
+# SFTP als admin zum Werksgerät: mit Passwort p, oder k=<eigene MGMT-IP> mit dem Onboarding-Schlüssel (über cfm-onb,
+# siehe $cfmOnbKey). up=yes: Upload l -> r, sonst Download r -> l
 :global cfmOnbSftp do={
   :local ok false
+  :if ([:len [:tostr $k]] > 0) do={
+    :local c ("/tool/fetch url=\"sftp://" . $a . "/" . $r . "\" user=admin")
+    :if ($up = "yes") do={ :set c ($c . " src-path=\"" . $l . "\" upload=yes as-value") } else={ :set c ($c . " dst-path=\"" . $l . "\" as-value") }
+    :onerror e in={
+      :local x [/system/ssh-exec address=$k user="cfm-onb" command=(":onerror e in={ " . $c . "; :put cfm-sftp-ok } do={ :put (\"cfm-sftp-err \" . \$e) }") as-value]
+      :set ok ([:tostr ($x->"output")] ~ "cfm-sftp-ok")
+    } do={}
+    :return $ok
+  }
   :onerror e in={
     :if ($up = "yes") do={
       /tool/fetch url=("sftp://" . $a . "/" . $r) user="admin" password=$p src-path=$l upload=yes as-value
@@ -293,7 +344,10 @@
   :local rv ([$cfmRings]->"latest")
   :local fail ""
   :local pw ""
-  :if ([:len [:tostr ($s->"pwk")]] > 0 and ($s->"pwk") != "-") do={ :set pw [$cfmVaultGet ($s->"pwk")] }
+  :if ([:len [:tostr ($s->"pwk")]] > 0 and ($s->"pwk") != "-" and ($s->"pwk") != "key") do={ :set pw [$cfmVaultGet ($s->"pwk")] }
+  # Onboarding-Schlüssel (O3): eigene MGMT-IP für $cfmOnbSftp k=, sobald die Probe mit dem Schlüssel durchkam
+  :local kk ""
+  :if ([:tostr ($s->"pwk")] = "key") do={ :set kk [:tostr ($s->"kip")] }
 
   # update: nach dem Update-Neustart erneut prüfen
   :if ($st = "update") do={
@@ -320,6 +374,17 @@
         :set ($cands->[:len $cands]) [:tostr [/ip/dhcp-server/lease/get $l address]]
       }
       :local pks ({})
+      # zuerst der Onboarding-Schlüssel (Geräte mit dem Stub aus dem Branding-Paket), einmal je Sitzung eingerichtet
+      :if ([:typeof ($s->"kip")] = "nothing") do={
+        :global cfmOnbKey
+        :local ki [$cfmOnbKey]
+        :if ($ki ~ "^err: ") do={
+          :global cfmAsc; :log warning ({%ONB134 e=[$cfmAsc [:pick $ki 5 [:len $ki]]]%})
+          :set ki ""
+        }
+        :set ($s->"kip") $ki
+      }
+      :if ([:len [:tostr ($s->"kip")]] > 0) do={ :set ($pks->[:len $pks]) "key" }
       :foreach n,d in=$inv do={
         :local ser [:tostr ($d->"serial")]
         :if ([:len $ser] > 0) do={
@@ -331,15 +396,22 @@
       :foreach a in=$cands do={
         :foreach k in=$pks do={
           :local kp ""
-          :if ($k != "-") do={ :set kp [$cfmVaultGet $k] }
-          :if (!$done and ($k = "-" or [:len $kp] > 0)) do={
-            :if ([$cfmOnbSftp a=$a p=$kp r="cfm-probe.auto.rsc" l=($b . "/onb/probe.rsc") up="yes"]) do={
+          :local ki ""
+          :if ($k = "key") do={ :set ki [:tostr ($s->"kip")] }
+          :if ($k != "-" and $k != "key") do={ :set kp [$cfmVaultGet $k] }
+          :if (!$done and ($k = "-" or $k = "key" or [:len $kp] > 0)) do={
+            :if ([$cfmOnbSftp a=$a p=$kp k=$ki r="cfm-probe.auto.rsc" l=($b . "/onb/probe.rsc") up="yes"]) do={
               :set done true
               :set pw $kp
+              :set kk $ki
               :set ($s->"addr") $a
               :set ($s->"pwk") $k
               :set st "probe"
               :set ($s->"msg") ({%ONB074 a=$a%})
+              :if ($k = "key") do={
+                :set ($s->"msg") ({%ONB135 a=$a%})
+                :log info ({%ONB136 a=$a name=[:tostr ($s->"name")]%})
+              }
             }
           }
         }
@@ -350,7 +422,7 @@
 
   # probe: Ergebnis (cfm-probe.txt) holen und zerlegen
   :if ($st = "probe") do={
-    :if ([$cfmOnbSftp a=($s->"addr") p=$pw r="cfm-probe.txt" l=($b . "/onb/probe.txt")]) do={
+    :if ([$cfmOnbSftp a=($s->"addr") p=$pw k=$kk r="cfm-probe.txt" l=($b . "/onb/probe.txt")]) do={
       :local t ([$cfmRead ($b . "/onb/probe.txt")] . "\n")
       :while ([:len $t] > 0) do={
         :local n [:find $t "\n"]
@@ -430,9 +502,9 @@
       :local rp "cfm-bootstrap.rsc"
       :if (($s->"p-flash") = "yes") do={ :set rp "flash/cfm-bootstrap.rsc" }
       $cfmWrite ($b . "/onb/go.rsc") [$cfmSub [$cfmRead ($b . "/archive/v" . $rv . "/lib/onboard-go.rsc")] "@PATH@" $rp]
-      :local u1 [$cfmOnbSftp a=($s->"addr") p=$pw r=$rp l=$bf up="yes"]
+      :local u1 [$cfmOnbSftp a=($s->"addr") p=$pw k=$kk r=$rp l=$bf up="yes"]
       :local u2 false
-      :if ($u1) do={ :set u2 [$cfmOnbSftp a=($s->"addr") p=$pw r="cfm-go.auto.rsc" l=($b . "/onb/go.rsc") up="yes"] }
+      :if ($u1) do={ :set u2 [$cfmOnbSftp a=($s->"addr") p=$pw k=$kk r="cfm-go.auto.rsc" l=($b . "/onb/go.rsc") up="yes"] }
       :if ($u2) do={
         :set ($s->"tp") $now
         :set ($s->"msg") ({%ONB085 nm=$nm%})

@@ -1354,7 +1354,9 @@ expect 3 '[:len [/ip/firewall/filter/find where src-address-list="cfm-bkssh"]] =
 for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 2 '/ip/firewall/filter/add chain=output protocol=tcp dst-address=192.168.10.2 dst-port=22 action=reject reject-with=tcp-reset comment=e2e-dr' >/dev/null
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+# bis zu einer Meldung über cm2 warten: die erste Änderung von t kann noch ein spät abgeholter Status eines früheren
+# Laufs über cm1 sein (mgr=.2, Flake 18.12.)
+for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && [ "$(stat sw1 mgr)" = 192.168.10.3 ] && break; sleep 4; done
 [ "$(stat sw1 mgr)" = 192.168.10.3 ] && [ "$(stat sw1 res)" = ok ] && ok "sw1 zieht vom Backup-Manager cm2 (res=ok)" || { bad "sw1 vom Backup: mgr=$(stat sw1 mgr) res=$(stat sw1 res)"; r 3 '/log/print where message~"login failure"' | tail -3; }
 r 2 '/ip/firewall/filter/remove [find where comment=e2e-dr]' >/dev/null
 expect 2 '[:len [/ip/firewall/filter/find where comment="e2e-dr"]] = 0' "sw1: Testregel entfernt"

@@ -92,7 +92,9 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 * **Channel scan: radio at the SRD limit** (DW3.9.4, TODO 124, 2026-12-13, lab `e2e.sh`): `$cfmWifiScan band=5
   data=yes` on the measurements of the first site. Expected: line "counted as measured up to 23" for the cAP ax,
   proposal without 5745 for it (DFS channel with 23 dBm).
-* **Site through the internet router** (DR4.3.2, TODO 122, 2026-12-10, lab `e2e-vrrp.sh` 5d): at both sites
+* **Site through the internet router** (DR4.3.2, TODO 122 and 128, 2026-12-10/18, lab `e2e-vrrp.sh` 5d; failed on
+  hardware with 0.9.1-rc1 on 18.12.: the VRRP routers did not answer the query to the VIP, TODO 128 fixes this in
+  0.9.2 – the mangle rules `cfm:mgl:site:…` on the master then count along): at both sites
   `"via"="wan"` in `sites` (without `pubkey`, LAN-to-LAN VPN of the Fritz!Boxes) → release. Expected: `dig
   @<resolver VIP> <name>` from the other site is answered, a client with its own router as DNS resolves names of both
   sites (also own names below the other site's domain); `$cfmShow` says "through the internet router", no CHK010

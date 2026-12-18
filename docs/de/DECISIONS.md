@@ -1858,6 +1858,20 @@ unkritisch: Eigene A-Einträge der Router gehen einer weitergeleiteten Oberdomai
 mit `via=wan`. Labor: `e2e-vrrp.sh` 5d (Weiterleitung und Freigabe ohne `pubkey`, Anfrage vom Internet-Router aus
 dem Standort-Netz beantwortet, aus einem anderen Netz nicht; mit `pubkey` keine Freigabe mehr, Hinweis in der Prüfung).
 
+*Nachtrag 2026-12-18 (TODO 128, Hardware zwischen zwei Standorten, Labor 7.25.2):* Bei VRRP kam die Antwort trotzdem
+nicht an. Der DNS-Dienst schickt sie über das Interface, auf dem die Anfrage an die VIP kam (`vrrp<WAN>`, nur die
+/32-VIP), und sucht das geroutete Ziel dort per ARP, statt der Standardroute zu folgen. Kernel-ICMP ist nicht
+betroffen, Clients im WAN-Netz auch nicht (dort stimmt „direkt angeschlossen“). Der Labortest oben war ein falsches
+Grün: Eine neue NAT-Regel am Internet-Router greift erst nach kurzer Zeit, die Anfrage ging ohne `src-nat` aus dem
+WAN-Netz raus. **Gewählt (Nutzer 18.12.):** Bei VRRP und festem WAN-Gateway eine Tabelle `cfm-wan` mit der
+Standardroute über das WAN-Gateway und je Netz eines Standorts mit `via=wan` zwei Mangle-Regeln in `output`
+(udp/tcp, `src-port=53`, `mark-routing` nach `cfm-wan`) – die Antwort wird damit neu geroutet und geht über
+`vlan<WAN>` raus. Verworfen nach Labor: Route `<gw>%vrrp<WAN>` (Lösung 1 des Nutzers; bleibt inaktiv, an der /32-VIP
+ist das Gateway nicht erreichbar, auch nicht mit Host-Route), `dst-nat` VIP:53 auf die eigene Adresse (Anfrage kommt
+weiter auf `vrrp<WAN>`), Weiterleitung an die echten Adressen der Router statt der VIP (geht, aber die Gegenseite
+müsste sie kennen, kein HA über die VIP). Mit DHCP am WAN (kein festes Gateway) legt cfm nichts an. Labor:
+`e2e-vrrp.sh` 5d mit `:delay` nach der NAT-Regel und Zähler; Tabelle, Route und Regeln verschwinden mit `pubkey`.
+
 #### <a id="dr4.4"></a>DR4.4 · DynDNS-Client auf den Routern
 
 *2026-11-11 · TODO 15*

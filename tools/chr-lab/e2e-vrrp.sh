@@ -293,13 +293,19 @@ mgr '$cfmRelease all=yes' >/dev/null
 for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 5 $n || bad "$n: v5 nicht angewendet ($(stat $n res))"; done
 for i in 2 3 1; do
   expect $i '[/ip/dns/static/get [find where comment="cfm:dnssite:site2"] forward-to] = "192.168.77.1" and [:len [/ip/route/find where comment~"^cfm:rt[sb]:site2"]] = 0 and [:len [/interface/wireguard/peers/find where comment~"^cfm:wgp:site:"]] = 0 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and chain=input and in-interface-list="WAN" and src-address="192.168.77.0/24" and dst-port="53" and action=accept]] = 2' "vm$i: via=wan - DNS-Weiterleitung site2.lab und DNS aus 192.168.77.0/24 am WAN (udp+tcp), weiter ohne Peer und Routen (DR4.3.2)"
+  # TODO 128: Antworten der VIP an das Standort-Netz über die Tabelle cfm-wan (Default über das WAN-Gateway)
+  expect $i '[/routing/table/get [find where name="cfm-wan" and comment="cfm:rtab:wan"] fib] and [:len [/ip/route/find where comment="cfm:rtw:wan" and routing-table="cfm-wan" and dst-address="0.0.0.0/0" and gateway="192.168.20.1"]] = 1 and [:len [/ip/firewall/mangle/find where comment~"^cfm:mgl:site:site2:0:" and chain=output and action=mark-routing and new-routing-mark="cfm-wan" and src-port="53" and dst-address="192.168.77.0/24"]] = 2' "vm$i: via=wan - Tabelle cfm-wan, Route über das WAN-Gateway, mark-routing für Antworten von Port 53 an 192.168.77.0/24 (udp+tcp, TODO 128)"
 done
 out=$(mgr '$cfmShow host=r1')
 echo "$out" | grep -q "$(txr SHW071 t='.*site2.*')" && ! echo "$out" | grep -q "192.168.77.0/24 -> " && ok "\$cfmShow: site2 über den Internet-Router, kein Routen-Vorschlag" || { bad "\$cfmShow via=wan"; echo "$out" | grep -A1 "site2" | head -4; }
 dn=$(r 2 ':put [/ip/dns/static/get [:pick [find where comment~"#cfm:dns:" and type="A"] 0] name]' | tail -1)
-wandnsq() { r 4 "/ip/firewall/nat/remove [find comment=lab-dns]; /ip/firewall/nat/add chain=srcnat dst-address=192.168.20.2 protocol=udp dst-port=53 action=src-nat to-addresses=$1 comment=lab-dns; :do { :put (\"R=\" . [:resolve domain-name=$dn server=192.168.20.2]) } on-error={ :put R=err }" | grep -o 'R=.*' | tail -1; }
+# Anfrage vom Internet-Router mit Quelle $1 (src-nat) an die VIP. Eine neue NAT-Regel greift erst nach kurzer Zeit (vorher
+# gingen Anfragen ohne NAT mit Quelle .20.1 raus und wurden beantwortet - falsches Grün, 2026-12-18) -> :delay 2s.
+# Ausgewertet wird zusätzlich, ob die Regel die Anfrage umgeschrieben hat (Zähler); dazu der ARP-Eintrag am Master:
+# Ohne TODO 128 sucht r1 die Quelle auf vrrp20 per ARP, die Antwort geht verloren
+wandnsq() { r 4 "/ip/firewall/nat/remove [find comment=lab-dns]; /ip/firewall/nat/add chain=srcnat dst-address=192.168.20.2 protocol=udp dst-port=53 action=src-nat to-addresses=$1 comment=lab-dns; :delay 2s; /ip/dns/cache/flush; :onerror e in={ :put (\"R=\" . [:resolve domain-name=$dn server=192.168.20.2]) } do={ :put \"R=err\" }; :put (\"N=\" . [/ip/firewall/nat/get [find comment=lab-dns] packets])" | grep -o '[RN]=.*' | tr '\n' ' '; }
 a=$(wandnsq 192.168.98.9); b=$(wandnsq 192.168.77.9)
-[ -n "$dn" ] && ! echo "$a" | grep -q "^R=[0-9]" && [ "${b#R=}" != err ] && [ -n "${b#R=}" ] && ok "DNS über den Internet-Router: $dn aus 192.168.77.9 beantwortet, aus 192.168.98.9 (kein Standort-Netz) nicht" || bad "DNS über den Internet-Router: $dn aus .98.9 $a, aus .77.9 $b"
+[ -n "$dn" ] && ! echo "$a" | grep -q "R=[0-9]" && echo "$a" | grep -q "N=[1-9]" && echo "$b" | grep -q "R=[0-9]" && echo "$b" | grep -q "N=[1-9]" && ok "DNS über den Internet-Router: $dn aus 192.168.77.9 über die VIP beantwortet (TODO 128), aus 192.168.98.9 (kein Standort-Netz) nicht" || { bad "DNS über den Internet-Router: $dn aus .98.9 $a, aus .77.9 $b"; r 2 '/ip/arp/print terse where address~"192.168.77"' | head -2; }
 r 4 '/ip/firewall/nat/remove [find comment=lab-dns]' >/dev/null
 # jetzt mit dem Schlüssel der Gegenstelle; via=wan bleibt stehen -> ohne Wirkung, Hinweis in der Prüfung
 wgsite "$spub" wan
@@ -308,7 +314,7 @@ echo "$out" | grep -q "^E=0" && echo "$out" | grep -q "W cfm-CHK040 .*VLAN 20.*1
 echo "$out" | grep -q "$(txr CHK234 sw='.*site2: ')" && ok "Prüfung: via=wan mit pubkey -> Hinweis (DR4.3.2)" || { bad "Prüfung via=wan mit pubkey"; echo "$out" | grep -E "site2" | head -4; }
 mgr '$cfmRelease all=yes' >/dev/null
 for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 6 $n || bad "$n: v6 nicht angewendet ($(stat $n res))"; done
-for i in 2 3 1; do expect $i '[:len [/ip/firewall/filter/find where comment~"^cfm:fw" and src-address="192.168.77.0/24"]] = 0' "vm$i: mit pubkey keine DNS-Freigabe am WAN mehr für 192.168.77.0/24 (DR4.3.2)"; done
+for i in 2 3 1; do expect $i '[:len [/ip/firewall/filter/find where comment~"^cfm:fw" and src-address="192.168.77.0/24"]] = 0 and [:len [/ip/firewall/mangle/find where comment~"^cfm:mgl:"]] = 0 and [:len [/ip/route/find where comment="cfm:rtw:wan"]] = 0 and [:len [/routing/table/find where name="cfm-wan"]] = 0' "vm$i: mit pubkey keine DNS-Freigabe am WAN mehr für 192.168.77.0/24 (DR4.3.2), Tabelle cfm-wan samt Route und mark-routing abgeräumt (TODO 128)"; done
 for i in 2 3 1; do
   expect $i '[:len [/ip/firewall/raw/find where comment~"^cfm:raw:" and dst-address="192.168.77.0/24"]] = 0 and [:len [/ip/firewall/raw/find where comment~"^cfm:raw:" and dst-address="192.168.99.0/24"]] = 1 and [:len [/ip/firewall/raw/find where comment~"^cfm:raw:"]] = 2' "vm$i: notrack für 192.168.77.0/24 entfällt mit dem Tunnel, Internet und 192.168.99.0/24 bleiben (DR3.2.1)"
 done

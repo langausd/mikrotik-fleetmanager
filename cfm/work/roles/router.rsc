@@ -284,11 +284,12 @@ $cfmSet m="/system/ntp/server" p=({"enabled"="yes"})
 }
 # --- Standortkopplung (DR4.3): Feature-Modul lib/router.site.rsc, nur mit sites in wireguard.rsc. Je Standort ein
 #     Interface wg-site-<name> in der Zone Z-<name>, Routen zu dessen Netzen (bei VRRP mit Rückfall über die MGMT-VIP),
-#     DNS-Weiterleitung seiner Domain; erster Upstream für die Auflösung der Endpoint-Namen ---
+#     DNS-Weiterleitung seiner Domain; erster Upstream für die Auflösung der Endpoint-Namen; WAN-Gateway für die
+#     DNS-Antworten der VIP an Standorte über das WAN (DR4.3.2, TODO 128) ---
 :local up1 ""
 :if ([:len $dup] > 0) do={ :set up1 [:tostr [:pick [:toarray $dup] 0]] } else={ :onerror e in={ :set up1 [:tostr [:pick [:toarray [/ip/dns/get dynamic-servers]] 0]] } do={} }
 :if ($siteOn) do={
-  :set cfmCtx ({"wgV"=$wgV;"mv"=$mv;"up"=$up1}); $cfmFeat "router.site"
+  :set cfmCtx ({"wgV"=$wgV;"mv"=$mv;"up"=$up1;"wgw"=[:tostr ($cfmHost->"wan"->"gw")]}); $cfmFeat "router.site"
 }
 # --- DynDNS (DR4.4, wireguard.rsc self.ddns): type "cloud" = MikroTik-Cloud-Name je Gerät (<SN>.sn.mynetname.net);
 #     type "dyndns2" = Skript cfm-ddns (Rumpf lib/router.ddns.rsc) meldet die öffentliche Adresse an den Anbieter, nur auf

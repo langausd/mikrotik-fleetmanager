@@ -117,14 +117,19 @@
 }
 
 # Kommando auf Menüpfad ausführen. $1="/menu/verb", P=Props-Array, I=Item-ID
-# Werte werden als Variablen übergeben -> kein Quoting/Escaping nötig.
+# Werte werden als Variablen übergeben -> kein Quoting/Escaping nötig. Ein Wert vom Typ bool ist ein Schalter ohne
+# Wert (z.B. /routing/table fib): true -> "fib", false -> "!fib" (fib=yes kennt RouterOS dort nicht, 7.25.2)
 :global cfmRun do={
   # Probelauf: nichts ändern, nur lesen
   :global cfmDry
   :if ($cfmDry = true and $1 ~ "/(add|set|remove)\$") do={ :return "*dry" }
   :local c ""
   :if ([:typeof $P] = "array") do={
-    :foreach k,v in=$P do={ :set c ($c . " " . $k . "=(\$P->\"" . $k . "\")") }
+    :foreach k,v in=$P do={
+      :if ([:typeof $v] = "bool") do={
+        :if ($v) do={ :set c ($c . " " . $k) } else={ :set c ($c . " !" . $k) }
+      } else={ :set c ($c . " " . $k . "=(\$P->\"" . $k . "\")") }
+    }
   }
   :local code (":return [" . $1)
   :if ([:typeof $I] != "nothing") do={ :set code ($code . " \$I") }

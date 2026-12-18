@@ -560,7 +560,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **Kanal-Scan: Radio an der SRD-Grenze** (DW3.9.4, TODO 124, 2026-12-13, Labor `e2e.sh`): `$cfmWifiScan band=5
   data=yes` auf den Messdaten des ersten Standorts. Erwartet: Zeile „bis 23 gerechnet wie gemessen“ für den cAP ax,
   Vorschlag ohne 5745 für ihn (DFS-Kanal mit 23 dBm).
-* **Standort über den Internet-Router** (DR4.3.2, TODO 122, 2026-12-10, Labor `e2e-vrrp.sh` 5d): an beiden Standorten
+* **Standort über den Internet-Router** (DR4.3.2, TODO 122 und 128, 2026-12-10/18, Labor `e2e-vrrp.sh` 5d; mit 0.9.1-rc1
+  am 18.12. auf Hardware nicht bestanden: die VRRP-Router beantworteten die Anfrage an die VIP nicht, TODO 128 behebt
+  das in 0.9.2 – am Master zählen dann die Mangle-Regeln `cfm:mgl:site:…` mit): an beiden Standorten
   `"via"="wan"` in `sites` (ohne `pubkey`, LAN-LAN-VPN der Fritz!Boxen) → Release. Erwartet: `dig @<Resolver-VIP>
   <name>` aus dem anderen Standort wird beantwortet, ein Client mit dem eigenen Router als DNS löst Namen beider
   Standorte auf (auch eigene Namen unter der Domain des anderen); `$cfmShow` nennt „über den Internet-Router“, kein

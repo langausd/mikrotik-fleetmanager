@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 124). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 128). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -727,3 +727,11 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     auf Hardware prüfen (Sammeldatei aus der SSH-Schleife, Bootstrap mit `apply="no"` auf einem laufenden Manager).
     6. (Vorbelegung Rolle/Ring) und 7. (SSID-Schlüssel abfragen) erledigt mit PR 5 (Einsteigerpfad).
     Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.
+128. **DNS an die VIP aus Standort-Netzen über das WAN** (Hardware 2026-12-18, erster und zweiter Standort mit
+    0.9.1-rc1; DR4.3.2): Bei `"via"="wan"` beantworten die VRRP-Router Anfragen des anderen Standorts an die
+    VIP nicht – RouterOS schickt die DNS-Antwort über `vrrp<WAN>` und sucht das Ziel dort per ARP
+    ([ROUTEROS-QUIRKS](ROUTEROS-QUIRKS.md)). *Umgesetzt 2026-12-18 auf `v0.9.2-dev` (Nutzer: Mangle + Tabelle):*
+    Tabelle `cfm-wan` (Standardroute über das WAN-Gateway) und je Standort-Netz `mark-routing` in `output` für
+    udp/tcp `src-port=53` (`lib/router.site.rsc`); `$cfmRun` setzt Werte vom Typ bool als Schalter (`fib`).
+    Labor: `e2e-vrrp.sh` 5d prüft jetzt mit `:delay` und Zähler (vorher falsches Grün). **Offen:** Hardware – 0.9.2 am
+    ersten Standort, dann vom zweiten Standort aus wiederholen (`dig @<Resolver> <Name>.<Domain>`, Zähler der Regeln am Master).

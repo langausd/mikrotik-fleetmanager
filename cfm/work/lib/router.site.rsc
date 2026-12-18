@@ -15,16 +15,25 @@
 #  und Portfreigabe ja, Routen und DNS-Weiterleitung nein - sonst endete Verkehr zu seinen Netzen im Tunnel ohne
 #  Peer, auch wenn sie bis zur Umstellung anders erreichbar sind (z.B. über ein VPN des Internet-Routers, DR4.3.1).
 #  Mit "via"="wan" (DR4.3.2) läuft der Standort bis dahin über den Internet-Router: DNS-Weiterleitung ja (normale
-#  Route, also über den Internet-Router), DNS aus seinen Netzen am WAN offen (Firewall in router.rsc), keine Warnung
+#  Route, also über den Internet-Router), DNS aus seinen Netzen am WAN offen (Firewall in router.rsc), keine Warnung.
+#  Bei VRRP schickt der DNS-Dienst die Antwort auf eine Anfrage an die VIP über deren Interface (vrrp<WAN>, nur /32)
+#  und sucht ein geroutetes Ziel dort per ARP, statt der Route zu folgen - die Antwort geht verloren (Hardware,
+#  zwei Standorte 2026-12-18, ROUTEROS-QUIRKS). Deshalb: Tabelle cfm-wan mit Default über das WAN-Gateway, Antworten von Port 53
+#  an die Netze des Standorts per mark-routing (Mangle output) dorthin (TODO 128). Eine Route über "gw%vrrp<WAN>"
+#  bleibt inaktiv, dst-nat auf die eigene Adresse hilft nicht (Labor 7.25.2)
 # Alle Router eines Standorts haben denselben privaten Schlüssel (Vault wg.site, Secret-Push; öffentlich
 # "wgsitepub" im Manifest). Weicht ein Interface ab, fordert die Rolle den Secret-Push an (sv=0, wie DR4.2).
-# Von der Rolle: cfmCtx->"wgV" = VLAN des WAN bei VRRP (leer = Einzelrouter), "mv" = MGMT-VLAN, "up" = Upstream
+# Von der Rolle: cfmCtx->"wgV" = VLAN des WAN bei VRRP (leer = Einzelrouter), "mv" = MGMT-VLAN, "up" = Upstream,
+# "wgw" = WAN-Gateway (leer bei DHCP am WAN)
 # ============================================================
 :global cfmWg; :global cfmMf; :global cfmCtx; :global cfmDry
 :global cfmEnsure; :global cfmNet; :global cfmLog; :global cfmWarn
 :local wgV [:tostr ($cfmCtx->"wgV")]
 :local mv [:tostr ($cfmCtx->"mv")]
 :local up [:tostr ($cfmCtx->"up")]
+:local wgw [:tostr ($cfmCtx->"wgw")]
+# Netze der Standorte über das WAN (via=wan ohne pubkey) für die DNS-Antworten der VIP
+:local wanNets ({})
 # bei VRRP nur auf dem Master des WAN-VLANs an (wie wg-admin; danach schalten on-master/on-backup um)
 :local wgDis "no"
 :if ([:len $wgV] > 0) do={
@@ -93,6 +102,21 @@
     :local dns [:tostr ($sd->"dns")]
     :if ([:len $dom] > 0 and [:len $dns] > 0) do={
       $cfmEnsure m="/ip/dns/static" k=("dnssite:" . $sn) n=({"name"=$dom;"type"="FWD"}) p=({"name"=$dom;"type"="FWD";"forward-to"=$dns;"match-subdomain"="yes"})
+    }
+  }
+  :if ([:len $pk] = 0 and [:tostr ($sd->"via")] = "wan") do={
+    :local i 0
+    :foreach n in=($sd->"nets") do={ :set ($wanNets->[:len $wanNets]) ({$sn;$i;[:tostr $n]}); :set i ($i + 1) }
+  }
+}
+# DNS-Antworten der VIP an Standorte über das WAN (DR4.3.2, TODO 128): nur bei VRRP und festem WAN-Gateway. Auf den
+# Backups trifft die Regel nichts (die VIP liegt dort nicht), sie steht trotzdem, damit nach dem Umschalten nichts fehlt
+:if ([:len $wgV] > 0 and [:len $wgw] > 0 and [:len $wanNets] > 0) do={
+  $cfmEnsure m="/routing/table" k="rtab:wan" n=({"name"="cfm-wan"}) p=({"name"="cfm-wan";"fib"=true})
+  $cfmEnsure m="/ip/route" k="rtw:wan" p=({"dst-address"="0.0.0.0/0";"gateway"=$wgw;"routing-table"="cfm-wan"})
+  :foreach e in=$wanNets do={
+    :foreach pr in={"udp";"tcp"} do={
+      $cfmEnsure m="/ip/firewall/mangle" k=("mgl:site:" . ($e->0) . ":" . ($e->1) . ":" . $pr) p=({"chain"="output";"action"="mark-routing";"new-routing-mark"="cfm-wan";"passthrough"="no";"protocol"=$pr;"src-port"="53";"dst-address"=($e->2)})
     }
   }
 }

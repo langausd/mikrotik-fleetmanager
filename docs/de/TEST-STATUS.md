@@ -292,6 +292,12 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   RouterOS-Version (z.B. `e2e-onboard.sh` Schritt 7: SNMP mit SHA256 ab 7.25 eine Prüfung, darunter zwei). Tool-Tests
   in deutscher und englischer Locale grün; die JS- und Browser-Fälle von Wizard und Editor (17) liefen ohne `node`
   nicht (CI).
+  **Branch `v0.9.2-dev`, 2026-12-18, Stand `4ba2fd6`** (112, 118, O3 A2, pcap-targets, TODO 128), 7.25.2:
+  `e2e-onboard.sh fresh` **33/33**, `key` **40/40**, `dhcp` **30/30**, `manual` **33/33**, `devmode` **39/39**,
+  `queue` **51/51**, `e2e-vrrp.sh` **224/224**, `e2e-mlag.sh` **78/78**, `e2e-wizard.sh fresh` **24/24**;
+  `e2e.sh fresh` (Stand `ea9e468`) zweimal ohne vollen Durchgang, jede Prüfung in einem der Läufe grün: 656/663
+  (Schritt 13: Download von mikrotik.com abgebrochen) und 662/663 (14g, Timing im Test, behoben in `f2125bf`).
+  Tool-Tests grün. Offen: ein voller `e2e.sh`-Lauf ohne ✘.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware

@@ -548,6 +548,10 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     *2026-12-09 (Plan 1.0, Nachtschicht):* `tools/branding/build.py` stellt das Paket baufertig zusammen (Stub mit
     Schlüssel und Texten, CAPs-Mode-Skript daraus erzeugt, Login-Seite aus MikroTiks `index2.html` mit Knopf „cfm“,
     Logo, ASCII-Logo, Anleitung je Feld), Tests auch im Browser. Offen: O3 (Manager-Seite), Bau im Branding Maker, Hardware.
+    *2026-12-18 (Nutzer, Branch `v0.9.2-dev`):* O3 entschieden und umgesetzt als **A2** (DO1.8.1): eigener User
+    `cfm-onb` auf dem Manager mit dem privaten Onboarding-Schlüssel aus dem Vault (`onboard.key`), Stufe 1/2 zuerst
+    per SFTP über `cfm-onb`, sonst Aufkleber-Passwort; Labor `e2e-onboard.sh fresh key` 40/40. Offen: Bau im Branding
+    Maker (Nutzer, bis 19.12.), Hardware.
 80. **DynDNS per Anbieter-API** (`wireguard.rsc` `self.ddns.type="api"`, DR4.4): Schalter und Prüfung sind da, der
     Anbieter (Cloudflare, deSEC, Hetzner …) ist noch offen – bis dahin `dyndns2` (die meisten Anbieter, auch deSEC)
     oder `cloud`. Dazu aus 15 offen: Hardware-Test der Standortkopplung an beiden Standorten (Admin-Guide 8.17),
@@ -641,7 +645,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Nutzer aufgerufen): `$cfmSniff dauer=` → `duration=`. Link-Zustände in `$cfmLinks`/CSV jetzt englische Codes
       (`new`, `missing`, `external`, `oneway`), Anzeige übersetzt. Werkzeuge: übersetzt `upload-seed.sh`,
       `pull-site.sh`, `lower-names.sh`, `new-site.py` (STAND.md-Vorlage je Sprache), `wifi-sign.py`,
-      `pcap-ziele.py` (Option `--list` neben `--liste`), `wg-client-setup.sh`, `upgrade-mirror.py`; noch deutsch die NetBox-Werkzeuge
+      `pcap-ziele.py` (Option `--list` neben `--liste`; *seit 2026-12-17 `pcap-targets.py`, der alte Name leitet bis 1.0 mit Warnung weiter*), `wg-client-setup.sh`, `upgrade-mirror.py`; noch deutsch die NetBox-Werkzeuge
       (dazu deutsche Optionen `--schreiben`, `--lesend`, `--unsicher`, `--ist`, `--plan-uebernehmen`,
       `--ueberschreiben`, `--plan-speichern`: englische Namen als Alias?), wlan-btm, cert-signer,
       home-assistant (Fehlermeldungen), pve, cfm-git-sync sowie die Entwicklerwerkzeuge (rsc-check, release-check,
@@ -680,6 +684,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Irre. Vorschlag: Entspricht das Ist dem `alt`-Profil des `portSwitch`, ein eigener Hinweis „Umschaltung: alt
       (access:175)“ bzw. gar keiner. Import und `--overwrite` nehmen weiter das Soll aus dem Hostfile (nie den
       Alternativ-Modus) – so ist es heute schon, im Test festhalten.
+    *Umgesetzt 2026-12-17 (Branch `v0.9.2-dev`, Nutzer: Nachbar ohne Identität per MAC zuordnen):* Import legt Kabel
+    zu Geräten außerhalb von cfm an (eindeutiger Treffer über Name, erstes DNS-Label oder MAC), `portSwitch`-Hinweis
+    im Abgleich; Tool-Tests grün. Offen: Hardware, Merge nach 1.0.
 114. **Onboarding-Warteschlange am Manager** (Nutzer 2026-12-06, aus 113 abgetrennt, später): Der Manager arbeitet
     registrierte Geräte nacheinander ab (z.B. `$cfmOnboardQueue`) und schaltet den nächsten Port erst, wenn das
     vorige Gerät „ok“ meldet – Reihenfolge und Ports aus dem Onboarding-Plan des Wizards (DO2.3). Zu klären: Format der
@@ -714,6 +721,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Last, funktioniert); (b) die Rolle `router` setzt `send-redirects=no`, damit der Rückweg einheitlich über den
       Router läuft (Firewall und Zähler sehen alles, mehr Last auf dem Router). *Entschieden 2026-12-08 (Nutzer):
       (a), beschrieben in DR3.2 (Nachtrag) und Admin-Guide 8.13.*
+    * *Name `cfm:dns:<host>`: entschieden 2026-12-17 (Nutzer) Variante (b), umgesetzt auf `v0.9.2-dev` (DN1.1.1):
+      Kommentar `<host>#cfm:dns:<host>`, Erkennung eigener Einträge an `#cfm:dns:`. Labor `e2e.sh` grün. Offen:
+      Hardware (HA zeigt den Klarnamen), Merge nach 1.0.*
 119. **Labor-Skripte zweisprachig** (Nutzer 2026-12-08, nach 0.9.1, bekannter Fehler in 0.9.1): Die Namen der
     Prüfungen in `tools/chr-lab/e2e*.sh` sind deutsch, auch mit `CFM_LANG=en` (rund 1.000: `e2e.sh` ~300 `ok`/`bad`
     und ~400 `expect`, dazu vrrp, mlag, onboard, wizard); die geprüften Meldungen folgen schon der Sprache. Soll: Texte

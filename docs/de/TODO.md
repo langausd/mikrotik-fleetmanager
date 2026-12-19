@@ -4,7 +4,7 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 128). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 129). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
@@ -745,3 +745,13 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     udp/tcp `src-port=53` (`lib/router.site.rsc`); `$cfmRun` setzt Werte vom Typ bool als Schalter (`fib`).
     Labor: `e2e-vrrp.sh` 5d prüft jetzt mit `:delay` und Zähler (vorher falsches Grün). **Offen:** Hardware – 0.9.2 am
     ersten Standort, dann vom zweiten Standort aus wiederholen (`dig @<Resolver> <Name>.<Domain>`, Zähler der Regeln am Master).
+129. **Agent-Ablage: kurzlebige Daten in den RAM, Flash nur für den Neustart** (für 0.9.2; Hardware 2026-12-17, erster
+    Standort mit 0.9.1-rc1; Plan vom Nutzer 2026-12-17 bestätigt): Seit 0.9.1 liegt die ganze Ablage auf Geräten mit
+    `flash/` unter `flash/cfm` (APL073) – auch Downloads, Probelauf und Ausgaben, die jeder Lauf neu schreibt. Das
+    nutzt den Flash unnötig ab, und auf einem CRS328 mit 16 MB lief er voll: `dl/` und `pl/` je ~250 KB, dazu
+    `pre.backup` ~890 KB → „could not save configuration changes“, Apply-Fehler, Rollback per `backup load` scheiterte.
+    Soll: auf den Flash nur, was einen Neustart überstehen muss – `state.json` (nur schreiben, wenn sich etwas ändert),
+    `post.json`, Schalterstände (`port-*`, `ssid-*`, `wifi-local`) und `pre.backup`; `out/`, `dl/`, `pl/` in den RAM
+    (`cfm/`). Vor `pre.backup` freien Platz prüfen (zu wenig → kein Apply, Meldung statt halber Sicherung); Umzug der
+    vorhandenen Dateien wie APL073. Robustes Lesen ist mit DG4.4.1 (`$cfmFGet`, Fix auf `v0.9.1-dev`) schon da – vor
+    der Umsetzung `v0.9.1-dev` nach `v0.9.2-dev` mergen. Labor: `e2e.sh` (Neustart, Rollback), Hardware: CRS328 und hEX.

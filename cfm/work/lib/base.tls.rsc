@@ -7,13 +7,15 @@
 #     Nur wenn der Import ein Zertifikat für cn MIT privatem Schlüssel ergibt, geht es an die Dienste und heißt
 #     cfm-tls; die Kette heißt cfm-tls-ca-<skid>. Sonst wird der Import verworfen, das alte bleibt aktiv.
 #  2. Fehlt ein gültiges Zertifikat für cn oder gilt es weniger als r Tage: neuen Schlüssel und CSR erzeugen
-#     (Passphrase = Geräteschlüssel). Der CSR liegt in <cfm>/out/tls.csr, der Manager holt ihn mit dem Status;
+#     (Passphrase = Geräteschlüssel). Der CSR liegt in <cfmTmp>/out/tls.csr, der Manager holt ihn mit dem Status;
 #     der verschlüsselte Schlüssel bleibt bis zum Import in <cfm>/tls.key auf dem Gerät.
 # Status für den Manager: st->"tls" = {"cn";"d"=Resttage (-1 = keins);"st"=ok|csr|err;"e"=Fehler}, st->"csr" = MD5 des CSR.
 # ============================================================
 :global cfmTls do={
-  :global cfmFetch; :global cfmWrite; :global cfmDir; :global cfmFGet
+  :global cfmFetch; :global cfmWrite; :global cfmDir; :global cfmFGet; :global cfmTmp
   :local d $cfmDir
+  # CSR neben dem Status (<cfmTmp>/out, holt der Manager); Schlüssel und Zertifikat bleiben in der Ablage (TODO 129)
+  :local o ($cfmTmp . "/out")
   :local s $st
   :local cn [:tostr ($tls->"cn")]
   :local rn [:tonum ($tls->"r")]
@@ -89,7 +91,7 @@
           }
           :foreach i in=[/certificate/find where name~"^cfm-tls-ca-"] do={ :if ([:typeof ($keep->[:tostr $i])] = "nothing") do={ /certificate/remove $i } }
           :log info ({%XTL005 cn=$cn after=[:tostr [/certificate/get $leaf invalid-after]]%})
-          :onerror e in={ /file/remove ($d . "/out/tls.csr") } do={}
+          :onerror e in={ /file/remove ($o . "/tls.csr") } do={}
           :set ($s->"csr")
         }
         :onerror e in={ /file/remove $cf } do={}
@@ -112,7 +114,7 @@
 
   # --- 3. CSR, wenn nötig ---
   :if ($left < $rn) do={
-    :local have ([$fex ($d . "/out/tls.csr")] and [$fex ($d . "/tls.key")] and [:tostr ($s->"tlscn")] = $cn and !$renew)
+    :local have ([$fex ($o . "/tls.csr")] and [$fex ($d . "/tls.key")] and [:tostr ($s->"tlscn")] = $cn and !$renew)
     :if (!$have) do={
       :onerror e in={
         /certificate/remove [find where name="cfm-tls-req"]
@@ -126,7 +128,7 @@
         :local kc [/file/get "certificate-request_key.pem" contents]
         :if ([:len $csr] < 100 or [:len $kc] < 100) do={ :error {%XTL006%} }
         $cfmWrite ($d . "/tls.key") $kc
-        $cfmWrite ($d . "/out/tls.csr") $csr
+        $cfmWrite ($o . "/tls.csr") $csr
         :set ($s->"csr") [:convert $csr transform=md5 to=hex]
         :set ($s->"tlscn") $cn
         :log info ({%XTL007 cn=$cn%})
@@ -136,7 +138,7 @@
     }
   } else={
     :if ([:len [:tostr ($s->"csr")]] > 0) do={
-      :onerror e in={ /file/remove ($d . "/out/tls.csr") } do={}
+      :onerror e in={ /file/remove ($o . "/tls.csr") } do={}
       :set ($s->"csr")
     }
   }

@@ -755,3 +755,10 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     (`cfm/`). Vor `pre.backup` freien Platz prüfen (zu wenig → kein Apply, Meldung statt halber Sicherung); Umzug der
     vorhandenen Dateien wie APL073. Robustes Lesen ist mit DG4.4.1 (`$cfmFGet`, Fix auf `v0.9.1-dev`) schon da – vor
     der Umsetzung `v0.9.1-dev` nach `v0.9.2-dev` mergen. Labor: `e2e.sh` (Neustart, Rollback), Hardware: CRS328 und hEX.
+    *Umgesetzt 2026-12-19 auf `v0.9.2-dev` (nach dem Merge, DG4.7):* `cfmTmp` = `cfm/` für Manifeste, `dl/`, `pl/`,
+    `out/`; Aufräumen `cfm-APL077`, Platzprüfung `cfm-APL078` (alte Sicherung + 256 KB, sonst 1,25 MB; kein „bad“),
+    `state.json` nur bei Änderung, nach leerem `dl/` Nachladen der angewendeten Version (`cfm-APL079`); Manager holt
+    Status/Export/Plan zuerst aus `cfm/out`. Labor `e2e-onboard.sh` Schritt 6 erweitert (tmpfs als `flash`). **Offen:**
+    Hardware (CRS328, hEX: APL077 einmal, danach nichts Kurzlebiges auf `flash/cfm`; Neustart → APL079); APL078 im CHR
+    nicht prüfbar (`free-hdd-space` zählt dort die Wurzel). Geräte ohne `flash/` (Wurzel = Flash, z.B. hAP) schreiben
+    weiter alles nach `cfm/` – dafür bräuchte es eine tmpfs-Disk (nicht Teil von 129).

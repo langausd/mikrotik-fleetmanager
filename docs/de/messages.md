@@ -71,6 +71,10 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-APL073` | `Ablage nach {dir} umgezogen ({n} Dateien übernommen) - bisher im RAM, ging bei jedem Neustart verloren` |
 | `cfm-APL075` | `{f} per Name nicht lesbar, über die Dateiliste gelesen (Versuch {t})` |
 | `cfm-APL076` | `Datei {f} nicht lesbar ({n} Versuche)` |
+| `cfm-APL077` | `kurzlebige Dateien aus {dir} entfernt ({n}) - Manifeste, Downloads und Ausgaben liegen jetzt unter {tmp} (RAM, schont den Flash)` |
+| `cfm-APL078` | `v{v} nicht angewendet: zu wenig Platz für die Sicherung ({free} KB frei, nötig {req} KB) - alte Dateien vom Flash löschen` |
+| `cfm-APL079` | `Dateien von v{v} nach dem Neustart neu geladen (dl/ liegt im RAM)` |
+| `cfm-APL080` | `Dateien der angewendeten Version nicht ladbar: {e}` |
 
 <a id="aut"></a>
 ## AUT – Automatik des Managers

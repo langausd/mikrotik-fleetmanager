@@ -76,6 +76,10 @@ APL072	-	# Target objects
 APL073	L	storage moved to {dir} ({n} files taken over) - it was in RAM and got lost on every reboot
 APL075	L	{f} not readable by name, read via the file list (attempt {t})
 APL076	L	file {f} not readable ({n} attempts)
+APL077	L	short-lived files removed from {dir} ({n}) - manifests, downloads and outputs are now under {tmp} (RAM, spares the flash)
+APL078	L	v{v} not applied: not enough space for the backup ({free} KB free, {req} KB needed) - delete old files from the flash
+APL079	L	files of v{v} downloaded again after the reboot (dl/ is in RAM)
+APL080	L	files of the applied version not loadable: {e}
 APL900	-	Warning: 
 AUT000	-	Manager automation
 AUT001	L	{name} reports secrets v{sv} after the push (vault v{vv}) - secret push now

@@ -805,8 +805,9 @@
         :local sd ($b . "/state/" . [$cfmLower $name])
         :local old [$cfmJson ($sd . "/status.dat")]
         :local got ""
-        # flash/ zuerst: Nach dem Umzug aus der RAM-Ablage (APL073) gilt nur noch flash/cfm
-        :foreach p in={"flash/cfm/out";"cfm/out"} do={
+        # cfm/out zuerst: seit 0.9.2 liegen Status und Export dort, auch auf Geräten mit flash/ (RAM, TODO 129); flash/cfm/out
+        # nur noch für Agents 0.9.1 (APL077 räumt es beim ersten Lauf von 0.9.2 weg)
+        :foreach p in={"cfm/out";"flash/cfm/out"} do={
           :if ($got = "") do={
             :onerror e in={ /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $p . "/status.json") user="cfm" dst-path=($sd . "/status.dat") as-value; :set got $p } do={}
           }

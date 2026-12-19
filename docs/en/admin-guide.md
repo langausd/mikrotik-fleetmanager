@@ -3039,9 +3039,13 @@ from `capsmanApi`, DU4.5).
 and `cfm-agent-boot` (20 s after every reboot), device key as `/ppp secret` `cfm:key`, files `cfm/state.json`,
 `cfm/out/`, `cfm/dl/` (on manager and CAPsMAN with `web/` for the bookmarklet "cfm", DT3.2; on routers
 `web/cfm-dns.js`), `cfm/pre.backup`, with `hosts/<name>.post.rsc` `cfm/post.json` (its cfm objects, for the dry run),
-during the dry run `cfm/pl/` and `cfm/out/plan.txt` – on devices with `flash/` (directory or disk, e.g. hEX) all of
-it under `flash/cfm/`, otherwise it would sit in RAM and be gone after a reboot; an agent up to 0.9.0 put it under
-`cfm/` there, the first run from 0.9.1 moves it (`cfm-APL073`); firewall blocks `cfm:fwb…` (non-routers) and `cfm:fw6…` (IPv6);
+during the dry run `cfm/pl/` and `cfm/out/plan.txt` – on devices with `flash/` (directory or disk, e.g. hEX, CRS328)
+`state.json`, `post.json`, `pre.backup`, switch positions and the TLS key are under `flash/cfm/` (survives a reboot),
+manifests, `dl/`, `pl/` and `out/` under `cfm/` in RAM (every run writes them anew; spares the flash, TODO 129). The
+agent writes `state.json` only when something changed. Before the backup it checks the space on the flash (old backup
++ 256 KB, without one 1.25 MB); if it is not enough, it does not apply (`cfm-APL078`). An agent up to 0.9.0 put
+everything under `cfm/`, the first run from 0.9.1 moves it (`cfm-APL073`); 0.9.1 put everything under `flash/cfm/`, the
+first run from 0.9.2 removes the short-lived files there (`cfm-APL077`); firewall blocks `cfm:fwb…` (non-routers) and `cfm:fw6…` (IPv6);
 interface list `DISC` (neighbor discovery); bonds `cfm:bond:<name>` (peer bond of an MLAG pair `peer-<pair>`); with
 isolated VLANs the interface list `cfm-iso` and the bridge filter block `cfm:iso…`; with `syslog` the log action
 `cfmremote` with its rules, with `wifiDebug` the action `cfmwdebug` (RAM buffer, DU3.5); with `capsmanApi` (CAPsMAN,

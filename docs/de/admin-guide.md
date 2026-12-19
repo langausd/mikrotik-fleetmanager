@@ -3134,8 +3134,13 @@ es mit dem API-User aus `capsmanApi`, DU4.5).
 `cfm-agent` (Takt) und `cfm-agent-boot` (20 s nach jedem Neustart), Geräteschlüssel als `/ppp secret` `cfm:key`, Dateien `cfm/state.json`, `cfm/out/`,
 `cfm/dl/` (auf Manager und CAPsMAN mit `web/` für das Lesezeichen „cfm“, DT3.2; auf Routern `web/cfm-dns.js`), `cfm/pre.backup`, mit `hosts/<name>.post.rsc` `cfm/post.json` (deren cfm-Objekte, für
 den Probelauf), beim Probelauf `cfm/pl/` und `cfm/out/plan.txt` – auf Geräten mit `flash/` (Verzeichnis oder Disk,
-z.B. hEX) alles unter `flash/cfm/`, sonst läge es im RAM und wäre nach einem Neustart weg; ein Agent bis 0.9.0 legte
-es dort unter `cfm/` ab, der erste Lauf ab 0.9.1 zieht um (`cfm-APL073`); Firewall-Blöcke
+z.B. hEX, CRS328) liegen `state.json`, `post.json`, `pre.backup`, Schalterstände und der TLS-Schlüssel unter
+`flash/cfm/` (übersteht einen Neustart), Manifeste, `dl/`, `pl/` und `out/` unter `cfm/` im RAM (jeder Lauf schreibt
+sie neu; schont den Flash, TODO 129). `state.json` schreibt der Agent nur, wenn sich etwas geändert hat. Vor der
+Sicherung prüft er den Platz auf dem Flash (alte Sicherung + 256 KB, ohne sie 1,25 MB); reicht er nicht, wendet er
+nicht an (`cfm-APL078`). Ein Agent bis 0.9.0 legte alles unter `cfm/` ab, der erste Lauf ab 0.9.1 zieht um
+(`cfm-APL073`); 0.9.1 legte alles unter `flash/cfm/`, der erste Lauf ab 0.9.2 räumt das Kurzlebige dort weg
+(`cfm-APL077`); Firewall-Blöcke
 `cfm:fwb…` (Nicht-Router) und `cfm:fw6…` (IPv6); Interface-Liste `DISC` (Nachbarsuche); Bonds
 `cfm:bond:<name>` (Peer-Bond eines MLAG-Paars `peer-<Paar>`); mit isolierten VLANs die Interface-Liste
 `cfm-iso` und der Bridge-Filter-Block `cfm:iso…`; mit `syslog` die Log-Aktion `cfmremote` samt Regeln, mit

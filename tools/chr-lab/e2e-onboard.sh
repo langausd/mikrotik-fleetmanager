@@ -244,6 +244,26 @@ r 3 ':put [:len [/log/find where message~"^cfm-APL073 "]]' | tail -1 | grep -qx 
 t1=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
 for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t1" ] && break; sleep 4; done
 r 3 ':put [:len [/log/find where message~"^cfm-APL073 "]]' | tail -1 | grep -qx 1 && [ "$(stat ob1 res)" = ok ] && ok "ob1: zweiter Lauf ohne erneuten Umzug" || bad "ob1: zweiter Lauf nach dem Umzug ($(stat ob1 res))"
+# TODO 129: Kurzlebiges (Manifeste, dl/, pl/, out/) unter cfm/ (auf echter Hardware RAM), nicht auf flash/cfm
+expect 3 '[:len [/file/find where name~"^flash/cfm/(dl|pl|out)/"]] = 0 and [:len [/file/find where name~"^flash/cfm/[^/]+\\.mf\$"]] = 0 and [:len [/file/find where name="cfm/out/status.json"]] = 1 and [:len [/file/find where name="cfm/dl/lib/agent.rsc"]] = 1 and [:len [/file/find where name="cfm/mf.mf"]] = 1' "ob1: Manifeste, Downloads und Ausgaben unter cfm/, auf flash/cfm nur Zustand und Sicherung"
+# state.json nur bei Änderung: ein Lauf ohne Apply schreibt Status (cfm/out), aber nicht state.json
+lm0=$(r 3 ':put [/file/get flash/cfm/state.json last-modified]' | tail -1); so0=$(r 3 ':put [/file/get cfm/out/status.json last-modified]' | tail -1)
+sleep 2; mgr '$cfmPush host=ob1' >/dev/null
+for _ in $(seq 1 30); do [ "$(r 3 ':put [/file/get cfm/out/status.json last-modified]' | tail -1)" != "$so0" ] && break; sleep 3; done
+so1=$(r 3 ':put [/file/get cfm/out/status.json last-modified]' | tail -1); lm1=$(r 3 ':put [/file/get flash/cfm/state.json last-modified]' | tail -1)
+[ "$so1" != "$so0" ] && [ "$lm1" = "$lm0" ] && ok "ob1: Lauf ohne Änderung schreibt state.json nicht ($lm0)" || bad "ob1: state.json $lm0 -> $lm1, Status $so0 -> $so1"
+# dl/ im RAM ist nach einem Neustart leer: der nächste Lauf ohne Apply lädt die Dateien der angewendeten Version nach
+r 3 '/file/remove [find where name~"^cfm/dl/"]' >/dev/null
+mgr '$cfmPush host=ob1' >/dev/null
+for _ in $(seq 1 30); do r 3 ':put [:len [/log/find where message~"^cfm-APL079 "]]' | tail -1 | grep -qx 1 && break; sleep 3; done
+expect 3 '[:len [/log/find where message~"^cfm-APL079 "]] = 1 and [:len [/file/find where name="cfm/dl/lib/lib.rsc"]] = 1' "ob1: Dateien nach leerem dl/ nachgeladen (APL079)"
+# Übergang von 0.9.1 (alles unter flash/cfm): einmal wegräumen (APL077), Mitschnitte in out/ bleiben, offener CSR kommt mit
+r 3 ':foreach f in={"flash/cfm/dl/lib/alt.rsc";"flash/cfm/pl/x.rsc";"flash/cfm/mf.mf";"flash/cfm/mf2.mf";"flash/cfm/out/status.json";"flash/cfm/out/export.rsc";"flash/cfm/out/tls.csr";"flash/cfm/out/lab.pcap"} do={ /file/add name=$f contents="alt" }; :delay 1s' >/dev/null
+t2=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
+for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t2" ] && break; sleep 4; done
+expect 3 '[:len [/file/find where name~"^flash/cfm/((dl|pl)/|out/(status|export|tls)|mf)"]] = 0 and [:len [/file/find where name="flash/cfm/out/lab.pcap"]] = 1 and [:len [/file/find where name="flash/cfm/state.json"]] = 1' "ob1: Altbestand von flash/cfm entfernt, Mitschnitt bleibt"
+r 3 ':put [:len [/log/find where message~"^cfm-APL077 "]]' | tail -1 | grep -qx 1 && [ "$(stat ob1 res)" = ok ] && ok "ob1: Übergang im Log (APL077), Apply ok" || bad "ob1: APL077/Status nach dem Übergang ($(stat ob1 res))"
+r 3 '/file/remove [find where name="flash/cfm/out/lab.pcap"]; :onerror e in={ /file/remove [find where name="cfm/out/tls.csr"] } do={}' >/dev/null
 
 step "7. SNMP mit SHA256 nur ab RouterOS 7.25 (Hardware 2026-12-07: Apply-Fehler und Rollback auf 7.23.1)"
 mgr ':local f [/file/find name="cfm/work/hosts/cm1.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmG->\"snmp\") {\"from\"={\"10.0.2.2\"};\"contact\"=\"lab\"}\n")' >/dev/null

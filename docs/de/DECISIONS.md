@@ -590,6 +590,31 @@ offen ([Eigenheiten](ROUTEROS-QUIRKS.md)).
 
 **Entscheidung:** Auch die WLAN-Skripte des CAPsMAN werden Rümpfe: `capsman.ssid` (`cfm-ssid-<key>-on/-off`), `capsman.ssidcheck` (`cfm-ssid-check`, die SSIDs als Liste `ssids` statt je SSID eigener Code mit `cfmSsid<key>`-Variablen), `capsman.reprov` (`cfm-reprov`); gelesen per `$cfmBody` (lib.rsc, auch für `router.dnsreq`). Werte gehen als Locals davor, ein Rumpf ist eine Funktion (`:parse` der Datei allein); Name und Datei einer SSID kommen jetzt escaped in den Skripttext (vorher roh – ein `"` im SSID-Namen hätte das Skript zerbrochen). `capsman.*` geht auch an die Rolle `manager`, weil ohne Gerät mit Rolle `capsman` der Primary-Manager CAPsMAN ist (DW1.5). `cfm-reprov` braucht jeder CAPsMAN, die Schalt-Rümpfe nur Sites mit `switch` an einer SSID (`feature-module.py`, `$cfmCheck`).
 
+#### <a id="dg4.7"></a>DG4.7 · Agent-Ablage: Kurzlebiges in den RAM
+
+*2026-12-17 Plan (Nutzer), umgesetzt 2026-12-19 · TODO 129, Hardware-Befund 0.9.1-rc1*
+
+**Frage:** Seit 0.9.1 legt der Agent auf Geräten mit `flash/` alles unter `flash/cfm` ab (APL073) – auch Manifeste,
+Downloads, Probelauf und Ausgaben, die jeder Lauf (alle 15 min) neu schreibt. Das nutzt den Flash ab; auf einem CRS328
+mit 16 MB lief er voll (`dl/`, `pl/` je ~250 KB, `pre.backup` ~890 KB), Config-Änderungen und der Rollback scheiterten.
+
+**Entscheidung (Nutzer):** Auf `flash/cfm` nur, was einen Neustart überstehen muss: `state.json` (nur bei Änderung
+geschrieben), `post.json`, Schalterstände, TLS-Schlüssel und -Zertifikat, `pre.backup`. Manifeste, `dl/`, `pl/`, `out/`
+unter `cfm/` (auf diesen Geräten RAM, `cfmTmp`). Vor der Sicherung Platz prüfen (alte Sicherung + 256 KB, ohne sie
+1,25 MB; die alte wird vorher gelöscht – sie zeigt nicht den aktuellen Stand); zu wenig → kein Apply, `cfm-APL078`,
+nicht „bad“. Der erste Lauf räumt das Kurzlebige von `flash/cfm` weg (`cfm-APL077`, nur bekannte Namen, ein offener CSR
+kommt mit). Nach einem Neustart ist `dl/` leer: Der nächste Lauf lädt die Dateien der angewendeten Version nach
+(`cfm-APL079`), weil der TLS-Teil und ein Audit sie in jedem Lauf lesen. Der Manager sucht Status, Export und Plan
+zuerst unter `cfm/out`, dann unter `flash/cfm/out` (Agents 0.9.1).
+
+**Verworfen:** alles im RAM (Rollback nach Stromausfall bräuchte `pre.backup`, „bad“ ginge verloren) · alles auf dem
+Flash wie 0.9.1 · tmpfs-Disk auch auf Geräten, deren Wurzel der Flash ist (hAP, cAP; eigener Punkt, falls nötig).
+
+**Begründung:** Die Schreiblast auf dem Flash sinkt auf Applys und echte Zustandsänderungen; der Platzbedarf auf 16-MB-
+Geräten auf Sicherung und Zustand. Kosten: Nach einem Neustart lädt der erste Lauf die Dateien einmal neu (~20 Dateien,
+SFTP). `free-hdd-space` zählt auf diesen Geräten den Flash; im CHR (tmpfs als `flash`) die Wurzel – APL078 ist dort nicht
+prüfbar.
+
 ## <a id="dm"></a>DM · Manager
 
 ### <a id="dm1"></a>DM1 · Aufbau
@@ -4246,3 +4271,8 @@ Hardware-Prüfung 0.9.1-rc1 am ersten Standort: `/file/get` per Name fand auf `f
 vorhandene Dateien nicht; der tägliche Reapply eines Switches rollte deshalb mit Neustart zurück. Nutzer: Fix auf
 `v0.9.1-dev` statt bekanntem Fehler (die RAM-Ablage für 0.9.2 ist nur geplant und hilft `state.json` nicht) –
 DG4.4.1, danach Labor, Kandidat neu am Standort.
+
+### Agent-Ablage: Kurzlebiges in den RAM (2026-12-19)
+
+Nutzer nachts, nach dem Merge von `v0.9.1-dev` (DG4.4.1): TODO 129 auf `v0.9.2-dev` umsetzen, wie am 17.12. geplant
+(DG4.7). Labor und Hardware offen.

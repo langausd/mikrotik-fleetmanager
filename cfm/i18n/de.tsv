@@ -76,6 +76,10 @@ APL072	-	# Soll-Objekte
 APL073	L	Ablage nach {dir} umgezogen ({n} Dateien übernommen) - bisher im RAM, ging bei jedem Neustart verloren
 APL075	L	{f} per Name nicht lesbar, über die Dateiliste gelesen (Versuch {t})
 APL076	L	Datei {f} nicht lesbar ({n} Versuche)
+APL077	L	kurzlebige Dateien aus {dir} entfernt ({n}) - Manifeste, Downloads und Ausgaben liegen jetzt unter {tmp} (RAM, schont den Flash)
+APL078	L	v{v} nicht angewendet: zu wenig Platz für die Sicherung ({free} KB frei, nötig {req} KB) - alte Dateien vom Flash löschen
+APL079	L	Dateien von v{v} nach dem Neustart neu geladen (dl/ liegt im RAM)
+APL080	L	Dateien der angewendeten Version nicht ladbar: {e}
 APL900	-	Warnung: 
 AUT000	-	Automatik des Managers
 AUT001	L	{name} meldet nach dem Push Secrets v{sv} (Vault v{vv}) - Secret-Push sofort

@@ -527,6 +527,33 @@ Im Labor gefunden und behoben (2026-10-04): Eine gelöschte Datei liefert `/file
 
 **Begründung:** Ein Apply holt nur noch, was das Release geändert hat. Der tägliche Reapply holt gar nichts mehr. Der lokale Hash kostet je Datei rund 1 ms (CHR). Das Löschen der übrigen Dateien bleibt nötig: `base` erkennt eine entzogene `authorized_keys.<user>` nur daran, dass die Datei fehlt. Vom Nutzer als weitere Performance-Optimierung freigegeben
 
+##### <a id="dg4.4.1"></a>DG4.4.1 · Dateien robust lesen
+
+*2026-12-19 · Hardware-Befund 0.9.1-rc1, Nutzer: Fix auf dem Release-Branch*
+
+**Frage:** Am ersten Standort mit 0.9.1-rc1 (CRS310 und CRS328, 7.25.2, Ablage seit 0.9.1 unter `flash/cfm`) meldete
+`/file/get <Name>` mehrmals „no such item“ für Dateien, die da waren: nach einem Download (`$cfmGetFiles`, Probelauf
+brach ab), beim Prüfen eines Feature-Moduls (`$cfmFeat`, APL053), in `$cfmWrite` (`/file/add` „file already exists“),
+beim Lesen von Manifest und `state.json` (der Lauf vergaß „bad“ und wendete eine gescheiterte Version an) und am
+18.12. beim täglichen Reapply ohne Änderung für `dl/lib/agent.rsc`, die seit einem Tag unverändert lag (`roles/base`
+→ Rollback mit Neustart des Switches, alle VMs dahinter ~70 s weg). hEX und hEX S mit `flash/cfm` blieben ohne Fehler;
+im CHR tritt es nicht auf.
+
+**Optionen (gewählt fett):** **ein Helfer `$cfmFGet` für alle Lesestellen im Apply: erst per Name (schnell, TODO 21),
+sonst über die Dateiliste; Dateien, die da sein müssen (`must=yes`), bis zu fünf Versuche mit 1 s Pause wie DM1.1.1** ·
+nur Wiederholungen per Name · Release mit bekanntem Fehler, Abhilfe erst mit der RAM-Ablage in 0.9.2 (hilft nicht für
+`state.json` auf dem Flash)
+
+**Entscheidung:** Helfer `$cfmFGet` (in `lib/agent.rsc` und `lib/lib.rsc`, gleiche Fassung). Gelingt das Lesen erst über
+die Dateiliste, steht `cfm-APL075` als Warnung im Log, sonst endet `must=yes` mit `cfm-APL076`. `$cfmWrite` schreibt bei
+„file already exists“ über die Dateiliste. Ein nicht lesbarer Download zählt in `$cfmGetFiles` wie ein unvollständiger
+(neu laden statt Abbruch). Skripte, die eine Rolle als `/system/script` anlegt (Schalter `base.portsw`,
+`capsman.ssidcheck`), lesen weiter selbst: Sie laufen auch ohne vorherigen Agent-Lauf. `/import` per Name bleibt.
+
+**Begründung:** Der Fehler kostet am Gerät einen Neustart, auch ohne Änderung. Die Dateiliste kostet nur im
+Fehlerfall Zeit (Manager 1343 Dateien 27 ms, CRS328 ~0,1 s); die Warnung zeigt, ob der Umweg greift. Ursache in RouterOS
+offen ([Eigenheiten](ROUTEROS-QUIRKS.md)).
+
 #### <a id="dg4.5"></a>DG4.5 · Geänderte Dateien überschreiben statt löschen
 
 *2026-10-28 · technisch, nicht abgefragt*
@@ -4138,3 +4165,10 @@ Nutzer: Der Kandidat für 0.9.1 (`a0f4f4f`, Labor 14./15.12. grün) geht auf den
 Hardware-Prüfung, Fixes für Befunde und Doku, Tag und GitHub-Release auf diesem Branch. `main` entwickelt sofort an
 1.0 weiter (`1.0.0-dev`). Ablauf künftiger Releases entsprechend: [RELEASE.md](RELEASE.md) (Release-Branch statt
 `dev-<nächste>`).
+
+### Dateien robust lesen, Fix auf dem Release-Branch 0.9.1 (2026-12-19)
+
+Hardware-Prüfung 0.9.1-rc1 am ersten Standort: `/file/get` per Name fand auf `flash/` von CRS310/CRS328 sporadisch
+vorhandene Dateien nicht; der tägliche Reapply eines Switches rollte deshalb mit Neustart zurück. Nutzer: Fix auf
+`v0.9.1-dev` statt bekanntem Fehler (die RAM-Ablage für 0.9.2 ist nur geplant und hilft `state.json` nicht) –
+DG4.4.1, danach Labor, Kandidat neu am Standort.

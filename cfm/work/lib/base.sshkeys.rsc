@@ -20,7 +20,7 @@
 :global cfmG; :global cfmDl; :global cfmDry; :global cfmStat
 :global cfmLog; :global cfmWarn; :global cfmShowAll; :global cfmShowObj
 # Die Rolle manager lädt das Modul ein zweites Mal für den User des Zertifikat-Signers (DS3.6): cfmCtx->"users"
-:global cfmCtx
+:global cfmCtx; :global cfmFGet
 :local ul ($cfmG->"users")
 :if ([:typeof ($cfmCtx->"users")] = "array") do={ :set ul ($cfmCtx->"users") }
 :foreach u,grp in=$ul do={
@@ -28,10 +28,10 @@
   # per Name statt /file/find (DG4.1, auf dem Manager Hunderte Dateien); eine gelöschte Datei liefert
   # /file/get u.U. weiter als Eintrag ohne Namen
   :local akx false
-  :onerror e in={ :set akx ([:len [/file/get $akf name]] > 0) } do={}
+  :onerror e in={ :set akx ([:len [$cfmFGet $akf p="name"]] > 0) } do={}
   :if ($akx and [:len [/user/find where name=$u]] > 0) do={
     :local lines ({})
-    :local t ([/file/get $akf contents] . "\n")
+    :local t ([$cfmFGet $akf must=yes] . "\n")
     :while ([:len $t] > 0) do={
       :local p [:find $t "\n"]
       :local l [:pick $t 0 $p]

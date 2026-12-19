@@ -261,7 +261,9 @@ expect 3 '[:len [/log/find where message~"^cfm-APL079 "]] = 1 and [:len [/file/f
 r 3 ':foreach f in={"flash/cfm/dl/lib/alt.rsc";"flash/cfm/pl/x.rsc";"flash/cfm/mf.mf";"flash/cfm/mf2.mf";"flash/cfm/out/status.json";"flash/cfm/out/export.rsc";"flash/cfm/out/tls.csr";"flash/cfm/out/lab.pcap"} do={ /file/add name=$f contents="alt" }; :delay 1s' >/dev/null
 t2=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
 for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t2" ] && break; sleep 4; done
-expect 3 '[:len [/file/find where name~"^flash/cfm/((dl|pl)/|out/(status|export|tls)|mf)"]] = 0 and [:len [/file/find where name="flash/cfm/out/lab.pcap"]] = 1 and [:len [/file/find where name="flash/cfm/state.json"]] = 1' "ob1: Altbestand von flash/cfm entfernt, Mitschnitt bleibt"
+# Verzeichnisse dl/, pl/ zählen mit (leer geblieben = Rest); bei Fehler die Reste zeigen
+expect 3 '[:len [/file/find where name~"^flash/cfm/((dl|pl)(/|\$)|out/(status|export|tls)|mf)"]] = 0 and [:len [/file/find where name="flash/cfm/out/lab.pcap"]] = 1 and [:len [/file/find where name="flash/cfm/state.json"]] = 1' "ob1: Altbestand von flash/cfm entfernt, Mitschnitt bleibt"
+lo=$(r 3 ':foreach f in=[/file/find where name~"^flash/cfm/((dl|pl)(/|\$)|out/(status|export|tls)|mf)"] do={ :put [/file/get $f name] }' | tr -d '\r' | grep -v '^$'); [ -n "$lo" ] && echo "    Reste: $(echo $lo)"
 r 3 ':put [:len [/log/find where message~"^cfm-APL077 "]]' | tail -1 | grep -qx 1 && [ "$(stat ob1 res)" = ok ] && ok "ob1: Übergang im Log (APL077), Apply ok" || bad "ob1: APL077/Status nach dem Übergang ($(stat ob1 res))"
 r 3 '/file/remove [find where name="flash/cfm/out/lab.pcap"]; :onerror e in={ /file/remove [find where name="cfm/out/tls.csr"] } do={}' >/dev/null
 

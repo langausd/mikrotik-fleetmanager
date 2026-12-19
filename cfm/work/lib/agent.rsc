@@ -433,6 +433,8 @@
   :if ([:len $fl] > 0) do={
     :onerror e in={ $cfmWrite ($tmp . "/out/tls.csr") [/file/get [/file/find where name=($dir . "/out/tls.csr")] contents] } do={}
     :foreach f in=$fl do={ :onerror e in={ /file/remove $f } do={} }
+    # leere Verzeichnisse dl/, pl/ (samt Unterverzeichnissen) mit; je Durchgang fällt die unterste Ebene
+    :for i from=1 to=4 do={ :foreach f in=[/file/find where type="directory" and name~("^" . $dir . "/(dl|pl)(/.*)?\$")] do={ :onerror e in={ /file/remove $f } do={} } }
     :log warning ({%APL077 dir=$dir n=[:len $fl] tmp=$tmp%})
   }
 }

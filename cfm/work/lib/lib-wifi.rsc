@@ -50,10 +50,10 @@
 :global cfmSsidState do={
   # Schaltbare SSID (DW4.1): Zustand "on"/"off" aus <cfm>/ssid-<key>.txt auf dem CAPsMAN (schreiben die
   # Skripte cfm-ssid-<key>-on/-off), ohne Datei der Grundzustand aus wifi.rsc ("switch")
-  :global cfmDir; :global cfmWifi
+  :global cfmDir; :global cfmWifi; :global cfmFGet
   :local st [:tostr ($cfmWifi->"ssids"->$1->"switch")]
   :local c ""
-  :onerror e in={ :set c [/file/get ($cfmDir . "/ssid-" . $1 . ".txt") contents] } do={}
+  :onerror e in={ :set c [$cfmFGet ($cfmDir . "/ssid-" . $1 . ".txt")] } do={}
   :if ([:pick $c 0 2] = "on") do={ :set st "on" }
   :if ([:pick $c 0 3] = "off") do={ :set st "off" }
   :return $st
@@ -516,7 +516,7 @@
   # welche, provisioniert das erste Schalten die CAP-Radios einmal neu (~3 s ohne WLAN, früher jedes Mal).
   # Die Skripte selbst stehen als Rumpf in lib/capsman.ssid.rsc und lib/capsman.ssidcheck.rsc (DG4.6); hier
   # kommen nur die Werte als Locals davor und der Aufruf dahinter.
-  :global cfmSsidSw; :global cfmSsidState; :global cfmDir; :global cfmWifi; :global cfmDry; :global cfmLog
+  :global cfmSsidSw; :global cfmSsidState; :global cfmDir; :global cfmWifi; :global cfmDry; :global cfmLog; :global cfmFGet
   :global cfmStat; :global cfmBody
   # Wert als RouterOS-String-Literal samt Anführungszeichen: Backslash, Anführungszeichen und $ escapen
   :local esc do={
@@ -568,7 +568,7 @@
   :foreach k,s in=($cfmWifi->"ssids") do={
     :local sf ($cfmDir . "/ssid-" . $k . ".txt")
     :local ex false
-    :if ([:typeof ($cfmSsidSw->$k)] = "nothing") do={ :onerror e in={ :set ex ([:len [/file/get $sf name]] > 0) } do={} }
+    :if ([:typeof ($cfmSsidSw->$k)] = "nothing") do={ :onerror e in={ :set ex ([:len [$cfmFGet $sf p="name"]] > 0) } do={} }
     :if ($ex) do={
       :local ff [:parse (":return [/interface/wifi/find where !dynamic and disabled and (configuration=\"cfm-" . $k . "\" or configuration~\"^cfm-" . $k . "-[0-9]+g\")]")]
       :local n 0
@@ -661,7 +661,7 @@
   $cfmEnsure m="/system/script" k="sys:reprov-alle" n=({"name"="cfm-reprov-alle"}) p=({"name"="cfm-reprov-alle";"source"=$rpa;"policy"="read,write,test"})
   :local sf ($cfmDir . "/wifi-local.txt")
   :local old ""
-  :onerror e in={ :set old [/file/get $sf contents] } do={}
+  :onerror e in={ :set old [$cfmFGet $sf] } do={}
   :local nr 0
   :onerror e in={ :set nr [:len [/interface/wifi/radio/find where local]] } do={}
   :if ($nr > 0 and ($lr or [:len $old] > 0)) do={

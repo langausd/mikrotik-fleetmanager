@@ -69,6 +69,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-APL069` | `CAP wieder verbunden - zweiter Apply nach slaves-static` |
 | `cfm-APL070` | `:{v} v{v} angewendet {st}` |
 | `cfm-APL073` | `Ablage nach {dir} umgezogen ({n} Dateien übernommen) - bisher im RAM, ging bei jedem Neustart verloren` |
+| `cfm-APL075` | `{f} per Name nicht lesbar, über die Dateiliste gelesen (Versuch {t})` |
+| `cfm-APL076` | `Datei {f} nicht lesbar ({n} Versuche)` |
 
 <a id="aut"></a>
 ## AUT – Automatik des Managers

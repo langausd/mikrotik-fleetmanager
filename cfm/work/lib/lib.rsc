@@ -439,6 +439,36 @@
   :return true
 }
 
+# Datei robust lesen (DG4.4.1): Auf flash/ von CRS310/CRS328 (7.25.2, Ablage flash/cfm seit 0.9.1) meldet
+# /file/get per Name sporadisch "no such item", auch für eine Datei, die seit einem Tag unverändert dort liegt - im
+# Apply hieß das Rollback mit Neustart. Erst per Name (schnell, TODO 21), sonst über die Dateiliste; must=yes: die
+# Datei muss da sein, bis zu fünf Versuche mit 1 s Pause (wie DM1.1.1), danach Fehler. $1=Datei, p=Eigenschaft
+# (Standard contents). Gleiche Fassung in lib/agent.rsc (dort vor dem Import dieser Datei gebraucht); ein
+# Zugriff über die Dateiliste steht als Warnung im Log.
+:global cfmFGet do={
+  :local pp [:tostr $p]
+  :if ([:len $pp] = 0) do={ :set pp "contents" }
+  :local n 1
+  :if ([:tostr $must] = "yes") do={ :set n 5 }
+  :local r ""
+  :local ok false
+  :for t from=1 to=$n do={
+    :if (!$ok) do={
+      :if ($t > 1) do={ :delay 1s }
+      :onerror e in={ :set r [/file/get $1 $pp]; :set ok true } do={}
+      :if (!$ok) do={
+        :onerror e in={
+          :local id [/file/find where name=$1]
+          :if ([:len $id] > 0) do={ :set r [/file/get ($id->0) $pp]; :set ok true }
+        } do={}
+        :if ($ok) do={ :log warning ({%APL075 f=$1 t=$t%}) }
+      }
+    }
+  }
+  :if (!$ok) do={ :error ({%APL076 f=$1 n=$n%}) }
+  :return $r
+}
+
 # Feature-Modul laden (DG4.6): Code, den nur manche Sites brauchen, steht in lib/<Rolle>.<Feature>.rsc. Das
 # Manifest liefert die Module einer Rolle jedem Gerät mit dieser Rolle, ohne Import ($cfmMfWant); die Rolle
 # importiert eins per $cfmFeat "<Rolle>.<Feature>" nur, wenn das Gerät das Feature nutzt oder Reste davon
@@ -446,10 +476,10 @@
 # das Modul, bricht der Apply ab (Rollback), statt dass der Abgleich die Objekte des Features als verwaist
 # entfernt (wie DG4.3)
 :global cfmFeat do={
-  :global cfmDl
+  :global cfmDl; :global cfmFGet
   :local f ($cfmDl . "/lib/" . $1 . ".rsc")
   :local ok false
-  :onerror e in={ :set ok ([:len [/file/get $f name]] > 0) } do={}
+  :onerror e in={ :set ok ([:len [$cfmFGet $f p="name" must=yes]] > 0) } do={}
   :if (!$ok) do={ :error ("lib/" . $1 . {%APL053%}) }
   /import file-name=$f verbose=no
   :return true
@@ -457,9 +487,9 @@
 # Rumpf eines Skripts, das eine Rolle als /system/script anlegt (DG4.6): lib/<Rolle>.<Name>.rsc, kommt wie ein
 # Feature-Modul per Manifest, wird aber als Text gelesen (die Rolle setzt Locals davor, den Aufruf dahinter)
 :global cfmBody do={
-  :global cfmDl
+  :global cfmDl; :global cfmFGet
   :local t ""
-  :onerror e in={ :set t [/file/get ($cfmDl . "/lib/" . $1 . ".rsc") contents] } do={}
+  :onerror e in={ :set t [$cfmFGet ($cfmDl . "/lib/" . $1 . ".rsc") must=yes] } do={}
   :if ([:len $t] = 0) do={ :error ("lib/" . $1 . {%APL053%}) }
   :return $t
 }
@@ -489,19 +519,19 @@
 # oder per getaggtem MGMT-VLAN und die Manager bleiben frei. Liefert die Regel für den input-Block (leer ohne
 # Rolle manager-backup, nach $cfmPromoteManager, ohne Inventar); $cfmDevUsersOn entfernt sie sofort.
 :global cfmBkSsh do={
-  :global cfmHas; :global cfmG; :global cfmEnsure
+  :global cfmHas; :global cfmG; :global cfmEnsure; :global cfmFGet
   :local r ({})
   :if (![$cfmHas "manager-backup"]) do={ :return $r }
   :local mb "cfm"
-  :onerror e in={ :if ([/file/get "flash" type] ~ "^(directory|disk)\$") do={ :set mb "flash/cfm" } } do={}
+  :onerror e in={ :if ([$cfmFGet "flash" p="type"] ~ "^(directory|disk)\$") do={ :set mb "flash/cfm" } } do={}
   # Altbestand mit Ablage im RAM (flash/ als "disk", vor 0.9.1): wie $cfmMB dort bleiben
   :if ($mb != "cfm") do={ :onerror e in={ :if ([:len [/file/find where name="cfm/meta/inventory.rsc"]] > 0 and [:len [/file/find where name=($mb . "/meta/inventory.rsc")]] = 0) do={ :set mb "cfm" } } do={} }
   :local prom false
-  :onerror e in={ :if ([:len [/file/get ($mb . "/meta/PROMOTED") name]] > 0) do={ :set prom true } } do={}
+  :onerror e in={ :if ([:len [$cfmFGet ($mb . "/meta/PROMOTED") p="name"]] > 0) do={ :set prom true } } do={}
   :if ($prom) do={ :return $r }
   :global cfmInv
   :local inv ({})
-  :onerror e in={ [[:parse [/file/get ($mb . "/meta/inventory.rsc") contents]]]; :set inv $cfmInv } do={}
+  :onerror e in={ [[:parse [$cfmFGet ($mb . "/meta/inventory.rsc")]]]; :set inv $cfmInv } do={}
   :local skip ({})
   :foreach m in=($cfmG->"managers") do={ :set ($skip->[:tostr $m]) 1 }
   :foreach i in=[/ip/address/find] do={

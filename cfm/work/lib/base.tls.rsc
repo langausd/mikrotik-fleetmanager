@@ -12,7 +12,7 @@
 # Status für den Manager: st->"tls" = {"cn";"d"=Resttage (-1 = keins);"st"=ok|csr|err;"e"=Fehler}, st->"csr" = MD5 des CSR.
 # ============================================================
 :global cfmTls do={
-  :global cfmFetch; :global cfmWrite; :global cfmDir
+  :global cfmFetch; :global cfmWrite; :global cfmDir; :global cfmFGet
   :local d $cfmDir
   :local s $st
   :local cn [:tostr ($tls->"cn")]
@@ -23,7 +23,7 @@
   :local renew false
   # Passphrase für den Schlüssel: der Geräteschlüssel (nur hier bekannt), gekürzt
   :local pw [:pick $key 0 32]
-  :local fex do={ :local r false; :onerror e in={ :set r ([:len [/file/get $1 name]] > 0) } do={}; :return $r }
+  :local fex do={ :global cfmFGet; :local r false; :onerror e in={ :set r ([:len [$cfmFGet $1 p="name"]] > 0) } do={}; :return $r }
 
   # --- 1. bereitliegendes Zertifikat übernehmen ---
   :local h [:tostr ($tls->"h")]
@@ -37,7 +37,7 @@
       :local got ""
       :if ([$cfmFetch r=($tls->"f") l=$cf prefer=$mgr] != "") do={
         :delay 300ms
-        :onerror e in={ :set got [/file/get $cf contents] } do={}
+        :onerror e in={ :set got [$cfmFGet $cf must=yes] } do={}
       }
       :if ([:convert $got transform=sha512 to=hex] != $h) do={
         :set err {%XTL002%}

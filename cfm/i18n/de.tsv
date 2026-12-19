@@ -74,6 +74,8 @@ APL070	L	:{v} v{v} angewendet {st}
 APL071	-	... ({n} Zeichen)
 APL072	-	# Soll-Objekte
 APL073	L	Ablage nach {dir} umgezogen ({n} Dateien übernommen) - bisher im RAM, ging bei jedem Neustart verloren
+APL075	L	{f} per Name nicht lesbar, über die Dateiliste gelesen (Versuch {t})
+APL076	L	Datei {f} nicht lesbar ({n} Versuche)
 APL900	-	Warnung: 
 AUT000	-	Automatik des Managers
 AUT001	L	{name} meldet nach dem Push Secrets v{sv} (Vault v{vv}) - Secret-Push sofort

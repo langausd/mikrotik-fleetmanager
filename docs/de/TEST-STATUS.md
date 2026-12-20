@@ -536,21 +536,23 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `$cfmChannels`. **Befund:** Der Scan wartet die CAC eines DFS-Radios nicht ab, Nachbarn fehlen (TODO 104).
   **Gast-Limit 20M/5M je Client** mit der Queue je Sekunde mitgeschrieben: Upload-Phase konstant 5,0 Mbit/s, nur
   die erste Sekunde ~6 Mbit/s (Token-Bucket), Mittel ~4,6; der Browser-Test zeigte 5,5–5,9 (misst den Upload zu hoch).
+* **0.9.1 aus dem Archiv** (DR1.5.1, DR2.5.2, DG4.4.1, TODO 110, 111) – 2026-12-17 bis 20 am zweiten Standort,
+  rc1 und rc2: Release ringweise, alle zehn `ok`, ein Tag ohne Befund mit rc2. Master-Ausflug beim ersten Release mit
+  0.9.1: ein Backup 7 s Master, danach DHCP und WireGuard nur am Master. Ablage `flash/cfm` an CRS328, CRS310, hEX,
+  hEX S (`cfm-APL073`); `cfm-drop6` ohne den Multicast an `ff02::1`; `$cfmStatus` mit `-` für ein nicht aufgenommenes
+  Gerät; `$cfmPerf` auf allen Modellen. **Befunde:** CRS328 mit 16 MB Flash voll (TODO 129); `/file/get` auf `flash/`
+  sporadisch „no such item“ – mit rc1 ein Rollback mit Neustart am CRS310, mit rc2 (DG4.4.1) nur noch der Umweg
+  (CRS328 13 von ~74 Läufen, hEX 4, hEX S 2); `"via"="wan"` mit VRRP beantwortet den anderen Standort nicht (TODO 128).
 
 ## Offen auf Hardware
 
 * **Bridge-Port nach Profilwechsel neu laden** (DP1.5, TODO 109, 2026-12-06, Labor `e2e.sh` 14): am hAP be³ Media einen
   freien Kabel-Port per Release von `access` auf `hybrid`; erwartet `cfm-SYS018` im Log und getaggten Verkehr ohne
   Handgriff (`/interface/bridge/host` je VID). Am Uplink nur die Warnung `cfm-SYS019`. Danach an einem CRS.
-* **Master-Ausflug** (DR1.5.1, TODO 110, 2026-12-08, Labor `e2e-vrrp.sh` 6): Das erste Release mit 0.9.1 startet
-  die VRRP-Interfaces einmal neu. Erwartet: danach DHCP und WireGuard nur am Master, auf den Backups aus; im Log des
-  Backups höchstens ein kurzer Wechsel ohne bleibende Dienste.
 * **Ausgaben aus der Prüfliste 0.9.0** (TODO 111, DR2.5.2, 2026-12-08, Labor `e2e.sh`, `e2e-vrrp.sh`):
-  * `$cfmStatus` zeigt bei nicht aufgenommenen Geräten `-` in „Ist“.
   * `$cfmPlan` an einem Router mit Warnung des Probelaufs: ein Präfix „Warnung: “, Umlaute, keine Dublette zu
     `$cfmCheck`.
   * `$cfmChannels` zeigt ein Radio ohne Kanal mit „aus“.
-  * Das Gerät mit Multicast an `ff02::1` erscheint nicht mehr im Log (`cfm-drop6`).
 * **cfm-Editor nach abgelaufener Anmeldung** (TODO 116, 2026-12-07, Browser-Test): am Manager das Passwort des Users
   ändern, dann im offenen Editor eine Datei öffnen. Erwartet: Anmeldung über der Ansicht, nach Abbrechen rot „Nicht
   angemeldet“; gleiches in cfm-DNS.
@@ -564,7 +566,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `"via"="wan"` in `sites` (ohne `pubkey`, LAN-LAN-VPN der Fritz!Boxen) → Release. Erwartet: `dig @<Resolver-VIP>
   <name>` aus dem anderen Standort wird beantwortet, ein Client mit dem eigenen Router als DNS löst Namen beider
   Standorte auf (auch eigene Namen unter der Domain des anderen); `$cfmShow` nennt „über den Internet-Router“, kein
-  CHK010 mehr.
+  CHK010 mehr. *2026-12-17 am zweiten Standort mit VRRP: keine Antwort an den anderen Standort (TODO 128, Fix 0.9.2).*
 * **IPv6-Grundgerüst** (DR5.1, 2026-12-03, Labor `e2e.sh` 14r): am Router eines Standorts mit DHCPv6-PD von der
   Fritz!Box (Präfix kommt an, je VLAN ein /64, Default-Route über den DHCPv6-Client), ULA und ein VLAN mit `"ipv6"="yes"`:
   Clients (Windows, Android, iOS, Linux) bekommen per SLAAC eine Adresse und die ULA des Routers als DNS-Server,

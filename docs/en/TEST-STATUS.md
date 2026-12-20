@@ -70,10 +70,6 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 
 ## Open on hardware
 
-* **Reload a bridge port after a profile change** (DP1.5, TODO 109, 2026-12-06, lab `e2e.sh` 14): on the hAP be³ Media
-  switch a free wired port from `access` to `hybrid` via a release; expected `cfm-SYS018` in the log
-  and tagged traffic without manual intervention (`/interface/bridge/host` per VID). On the uplink only the warning
-  `cfm-SYS019`. Then on a CRS.
 * **Output from the 0.9.0 checklist** (TODO 111, DR2.5.2, 2026-12-08, lab `e2e.sh`, `e2e-vrrp.sh`):
   * `$cfmPlan` on a router with a warning from the dry run: one prefix "Warning: ", umlauts, no duplicate of
     `$cfmCheck`.

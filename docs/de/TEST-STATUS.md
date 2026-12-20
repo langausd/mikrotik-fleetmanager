@@ -543,7 +543,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Gerät; `$cfmPerf` auf allen Modellen. **Befunde:** CRS328 mit 16 MB Flash voll (TODO 129); `/file/get` auf `flash/`
   sporadisch „no such item“ – mit rc1 ein Rollback mit Neustart am CRS310, mit rc2 (DG4.4.1) nur noch der Umweg
   (CRS328 13 von ~74 Läufen, hEX 4, hEX S 2); `"via"="wan"` mit VRRP beantwortet den anderen Standort nicht (TODO 128).
-  Dazu am 20./21.12.: eigene DNS-Einträge (`records`, TODO 117) aus den `post.rsc` dreier Router umgezogen –
+  Dazu am 20./21.12.: Port nach Profilwechsel neu laden (DP1.5, TODO 109) am hAP be³ Media – freier Port per Release
+  `access` → `hybrid:177`: `cfm-SYS020` im Probelauf, `cfm-SYS018` im Apply, 4 s danach DHCP über das getaggte VLAN 165
+  am angeschlossenen Rechner, ohne Handgriff (Link blieb oben, `/interface/bridge/host` mit VID 165); zurück ebenso,
+  danach nur noch VID 177. Eigene DNS-Einträge (`records`, TODO 117) aus den `post.rsc` dreier Router umgezogen –
   übernommen, der vierte Router bekam sie neu, alle lösen auf; `$cfmWifiScan band=5 data=yes` rechnet den cAP ax an
   der SRD-Grenze „bis 23 wie gemessen“, ohne 5745 im Vorschlag (TODO 124); cfm-Editor nach abgelaufener Anmeldung
   (TODO 116, auch am ersten Standort); `netbox-compare.py`, `footprint.py` (= `$cfmPerf`). **Befund:** Der Probelauf
@@ -552,9 +555,6 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
-* **Bridge-Port nach Profilwechsel neu laden** (DP1.5, TODO 109, 2026-12-06, Labor `e2e.sh` 14): am hAP be³ Media einen
-  freien Kabel-Port per Release von `access` auf `hybrid`; erwartet `cfm-SYS018` im Log und getaggten Verkehr ohne
-  Handgriff (`/interface/bridge/host` je VID). Am Uplink nur die Warnung `cfm-SYS019`. Danach an einem CRS.
 * **Ausgaben aus der Prüfliste 0.9.0** (TODO 111, DR2.5.2, 2026-12-08, Labor `e2e.sh`, `e2e-vrrp.sh`):
   * `$cfmPlan` an einem Router mit Warnung des Probelaufs: ein Präfix „Warnung: “, Umlaute, keine Dublette zu
     `$cfmCheck`.

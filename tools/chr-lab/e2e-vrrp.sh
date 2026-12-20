@@ -464,4 +464,31 @@ wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"1
 v=$(rel); agentwait 2 "$v" r1 && agentwait 3 "$v" r2 >/dev/null
 for i in 2 3; do expect $i '[:len [/ip/dns/static/find where name="wild.example"]] = 0 and [:len [/ip/dns/static/find where name="nas.'"$dom"'"]] = 2' "vm$i: entfernter Eintrag abgeräumt, Rest bleibt"; done
 
+step "15. DNS-Selbstbedienung: befristete Freischaltung geht an die anderen Router (TODO 69, DN3.2.1)"
+wf dns.rsc ':global cfmDns {\"log\"={\"memory\"=500};\"self\"={\"zones\"={\"lan\"};\"hours\"=1}}\n'
+mgr '$cfmSecret key=user.dns value="Dns-Lab-2026"' >/dev/null
+v=$(rel)
+for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
+  agentwait $vm "$v" $n && [ "$(stat $n res)" = ok ] && ok "$n: v$v mit Selbstbedienung ok" || bad "$n: v$v $(stat $n res)"
+  mgr '$cfmSecretPush host='$n >/dev/null
+done
+expect 2 '[:typeof [:find [/system/script/get [find name=cfm-dnsreq] source] ":local peers ({\"192.168.10.2\";\"192.168.10.22\"})"]] = "num" and [/system/script/get [find name=cfm-dnsreq] policy] ~ "sensitive" and [:len [/ppp/secret/find where name="cfm:dnsui" and comment="cfm-sys:dnsui"]] = 1' "r1: cfm-dnsreq kennt cm1 und r2 (rpeer), Passwort per Secret-Push in /ppp/secret"
+# Anfrage von cm1 an r1 per REST (wie das Lesezeichen), Client 192.168.20.42
+r 1 ':onerror e in={ :put ("B=" . ([/tool/fetch url="http://192.168.10.21/rest/execute" http-method=post http-header-field="Content-Type: application/json" http-data="{\"script\":\":log info \\\"cfm-dnsreq: heise.de 192.168.20.42\\\"; /system/script/run cfm-dnsreq\",\"as-string\":\"yes\"}" user=dns password="Dns-Lab-2026" output=user as-value]->"data")) } do={ :put ("B=FEHLER " . $e) }' | grep -q "B=FEHLER" && bad "REST-Anfrage an r1 gescheitert" || ok "REST-Anfrage an r1 (heise.de)"
+expect 2 '[:len [/ip/dns/static/find where name="heise.de" and comment~"^dnsui:tmp:[0-9]+ 192.168.20.42\$"]] = 1 and [:len [/log/find where message~"^cfm-XDQ011 .*heise.de.* 2 "]] = 1' "r1: heise.de freigeschaltet und an 2 Router weitergereicht"
+for i in 3 1; do
+  expect $i '[:len [/ip/dns/static/find where name="heise.de" and forward-to="cfm-upstream" and comment~"^dnsui:tmp:[0-9]+ 192.168.20.42\$"]] = 1 and [:len [/log/find where message~"^cfm-XDQ008:heise.de:"]] = 1 and [:len [/log/find where message~"^cfm-DNS010:"]] = 0' "vm$i: Freischaltung von r1 übernommen (gleicher Ablauf, ohne eigene Meldung)"
+done
+u1=$(r 2 ':put [/ip/dns/static/get [find where name="heise.de"] comment]' | tail -1 | cut -d: -f3 | cut -d' ' -f1)
+u2=$(r 3 ':put [/ip/dns/static/get [find where name="heise.de"] comment]' | tail -1 | cut -d: -f3 | cut -d' ' -f1)
+[ -n "$u1" ] && [ "$u1" = "$u2" ] && ok "r2 hat denselben Ablauf wie r1 ($u1)" || bad "Ablauf r1=$u1 r2=$u2"
+# Weitergereichte Anfrage mit abgelaufener Zeit und deny-Domain: nicht übernommen
+r 3 ':log info "cfm-dnsfwd: alt.example 1 192.168.20.42"; /system/script/run cfm-dnsreq' >/dev/null
+expect 3 '[:len [/ip/dns/static/find where name="alt.example"]] = 0 and [:len [/log/find where message~"^cfm-XDQ009:alt.example:"]] = 1' "r2: abgelaufene Weitergabe nicht übernommen (XDQ009)"
+r 3 '/system/script/run cfm-dnsreq' >/dev/null
+expect 3 '[:len [/log/find where message~"^cfm-XDQ00[89]:"]] = 2' "r2: zweiter Lauf bearbeitet nichts doppelt"
+wf dns.rsc ':global cfmDns ({})\n'
+v=$(rel); agentwait 2 "$v" r1 >/dev/null; agentwait 3 "$v" r2 >/dev/null; agentwait 1 "$v" cm1 >/dev/null
+for i in 2 3 1; do expect $i '[:len [/ip/dns/static/find where comment~"^dnsui:"]] = 0 and [:len [/ppp/secret/find where name="cfm:dnsui"]] = 0 and [:len [/system/script/find where name=cfm-dnsreq]] = 0' "vm$i: ohne Selbstbedienung Freischaltungen, Passwort und Skript weg"; done
+
 echo; echo "Ergebnis: $pass ok, $fail fehlgeschlagen"; [ $fail -eq 0 ]

@@ -70,6 +70,14 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 
 ## Open on hardware
 
+* **Removed AP** (DW4.2.1, TODO 58, 2026-12-20, lab `e2e.sh` 14c): take an AP out of the inventory (or remove role
+  `ap`), release; expected in the CAPsMAN's dry run `cfm-WIF049` with its fixed interfaces, after the apply
+  `cfm-WIF050` and the interfaces gone. A switched-off AP in the inventory keeps them.
+* **DNS self-service via https and passing on** (DN3.2.1, TODO 69, 2026-12-20, lab `e2e.sh` 14n, `e2e-vrrp.sh` 15):
+  set `self.name`/`addr`, `extra_names` at the signer, CNAME at the provider; expected per router a certificate with
+  both names, `cfm-XTL009`, then login under `https://dns.<domain>/` from the zone, http closed. An unblock on the
+  master is then on all routers (`cfm-XDQ008`), also after a VRRP switch.
+
 * **Reload a bridge port after a profile change** (DP1.5, TODO 109, 2026-12-06, lab `e2e.sh` 14): on the hAP be³ Media
   switch a free wired port from `access` to `hybrid` via a release; expected `cfm-SYS018` in the log
   and tagged traffic without manual intervention (`/interface/bridge/host` per VID). On the uplink only the warning

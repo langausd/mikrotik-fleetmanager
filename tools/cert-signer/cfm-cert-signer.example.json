@@ -3,6 +3,7 @@
     {"host": "192.0.2.1", "user": "cfm-cert", "key": "/etc/cfm-cert-signer/id_ed25519", "path": "cfm"}
   ],
   "domains": ["site.example.org"],
+  "extra_names": ["dns.site.example.org"],
   "outdir": "/srv/cfm-certs",
   "state": "/var/lib/cfm-cert-signer/state.json",
   "mode": "certbot",

@@ -2045,7 +2045,7 @@ internet (switch them back to the internet router first). The clean end state is
 internet router (then the VIP is the gateway for everyone, also for a second internet connection); there the switch is
 not needed.
 
-### 8.14 DNS: view blocked queries and unblock (DN3.1, DN3.2)
+### 8.14 DNS: view blocked queries and unblock (DN3.1, DN3.2, DN3.2.1)
 
 The routers block ads and trackers according to `dns.rsc` (`adlists`, chapter 4). If a page breaks because of this,
 there are three ways:
@@ -2064,10 +2064,26 @@ there are three ways:
    tick (`mgrTick`, after the routers' next status report), immediately with `$cfmSecretPush host=<router>` per
    router. Only then is the user `dns` enabled.
 
+**Login via https (optional, DN3.2.1):** By default the clients log in via http, the password crosses the VLAN
+unencrypted. With certificates (8.20) it works via https under a name of its own:
+1. In `self` additionally `"name"="dns";"addr"="192.168.20.2"` – a `name` without a dot gets the domain
+   (`dns.<domain>`), `addr` is a fixed address all clients of the zones reach (with VRRP the VIP of their network). The
+   routers create the A entry `dns.<domain>` → `addr`. Requirement: `tls` in `global.rsc` and `www-ssl` in `services`
+   (otherwise `$cfmCheck` warns and it stays on http).
+2. Enter the name in `extra_names` of the signer (`tools/cert-signer/`, README) and at the DNS provider
+   `_acme-challenge.dns.<domain>` as a CNAME to the same target as the devices (`cfm-cert-signer.py --cnames` names
+   the line).
+3. `$cfmRelease`. Every router creates a new CSR with both names; its previous certificate stays active until then.
+   Once the new certificate carries the name, the router applies on its next run (`cfm-XTL009`): the zones get
+   `www-ssl` instead of `www`, the firewall opens the https port instead of port 80.
+
+The clients then open `https://dns.<domain>/` instead of `http://<gateway>/`.
+
 **For the clients** (to pass on):
 1. Once, open `install.html` (from the admin, it is in `tools/editor/`) and drag the button "cfm" into the bookmarks
    bar.
-2. Open `http://<gateway>/` – the router's address in your own network, with VRRP the VIP – and click the bookmarklet
+2. Open `http://<gateway>/` – the router's address in your own network, with VRRP the VIP; with https
+   `https://dns.<domain>/` – and click the bookmarklet
    "cfm", choose "cfm-DNS", log in as `dns`.
 3. Tab **Blocked**: blocked names of the last minutes; tab **Queries**: the most frequent names; tab **Unblocks**: what
    is currently free and until when. The view shows only your own IP.
@@ -2080,8 +2096,13 @@ notification. With your admin user you see all entries in the tab Unblocks and c
 (stays on this router; every apply reminds you to move it to `allow`) or **delete** it. Hardware test 2026-10-31
 (hAP ax³ as VRRP master): unblock effective after 3 s, making permanent and deleting ok.
 
-**Important:** an unblock applies to all clients of this router and only on it; if the VIP moves to another router, a
-temporary one is not there. Clients with "DNS over HTTPS" in the browser bypass the router – it does not see their
+**Several routers (VRRP):** the router that accepts a temporary unblock passes it on to the other routers via REST
+immediately (MGMT addresses from the inventory, user `dns`, http or https as for the clients; DN3.2.1): `cfm-XDQ011` on
+it, `cfm-XDQ008` on the others, with the same expiry and without a second notification. A router that is unreachable
+at that moment does not get it later (`cfm-XDQ010`). Permanent ones (`dnsui:perm`) still apply only on the one router
+– that is what `allow` is for.
+
+**Important:** an unblock applies to all clients of the router. Clients with "DNS over HTTPS" in the browser bypass the router – it does not see their
 queries, but does not block them either. Security: 10.
 
 ### 8.15 Graylog: central syslog, LibreNMS reads along (DU4.3, DU3.4)

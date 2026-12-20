@@ -386,6 +386,9 @@ $cfmSet m="/system/ntp/server" p=({"enabled"="yes"})
 :if ([:len ($cfmDns->"self"->"zones")] > 0) do={
   :local wp [:tostr ($cfmG->"services"->"www")]
   :if ([:len $wp] = 0) do={ :set wp "80" }
+  # per https (TODO 69, DN3.2.1), sobald das Zertifikat den Namen aus self.name trägt
+  :global cfmSelfHttps
+  :if ([$cfmSelfHttps]) do={ :set wp [:tostr ($cfmG->"services"->"www-ssl")] }
   :foreach z in=($cfmDns->"self"->"zones") do={
     :if (($zones->$z) = 1) do={ :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"in-interface-list"=("Z-" . $z);"protocol"="tcp";"dst-port"=$wp}) }
   }

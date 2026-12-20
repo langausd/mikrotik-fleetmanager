@@ -6,3 +6,7 @@ XDQ004	-	DNS unblock {d}: already allowed{cl}
 XDQ005	-	DNS unblock {d} denied (self.deny){cl}
 XDQ006	-	DNS unblock {d} denied (not a valid name){cl}
 XDQ007	-	, client {ip}
+XDQ008	L	:{d}:{req} DNS unblock {d} taken over from another router
+XDQ009	L	:{d}:{req} DNS unblock {d} from another router not taken over (expired, self.deny or no valid name)
+XDQ010	L	DNS unblock {d}: not passed on to {p}: {e}
+XDQ011	L	DNS unblock {d} passed on to {n} further routers

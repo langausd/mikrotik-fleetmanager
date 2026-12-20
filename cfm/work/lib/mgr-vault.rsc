@@ -227,6 +227,9 @@
         :local spw [$cfmVaultGet ("user." . $su)]
         :if ([:len $spw] > 0) do={
           :set c ($c . ":if ([:len [/user/find where name=\"" . $su . "\"]] > 0) do={ /user/set [find where name=\"" . $su . "\"] password=\"" . [$cfmEsc $spw] . "\" disabled=no } else={ :set ok false };")
+          # dasselbe Passwort für die Weitergabe an die anderen Router (TODO 69, DN3.2.1): cfm-dnsreq liest es aus
+          # /ppp/secret (nur mit sensitive), nicht aus einer Datei
+          :set c ($c . ":if ([:len [/ppp/secret/find where name=\"cfm:dnsui\"]] = 0) do={ /ppp/secret/add name=\"cfm:dnsui\" password=\"" . [$cfmEsc $spw] . "\" disabled=yes comment=\"cfm-sys:dnsui\" } else={ /ppp/secret/set [find where name=\"cfm:dnsui\"] password=\"" . [$cfmEsc $spw] . "\" };")
         }
       }
       # Ein neuer CAPsMAN wartet mit dem Einschalten auf die Passphrasen (cfmCapsmanOn)

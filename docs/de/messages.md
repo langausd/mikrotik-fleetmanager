@@ -237,7 +237,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK108` | `{dn}log memory {dlm} (Zeilen als Zahl, 0 = aus)` |
 | `cfm-CHK109` | `{dn}log syslog {dls} (yes oder no)` |
 | `cfm-CHK110` | `{dn}log syslog=yes wirkt nur mit syslog in global.rsc` |
-| `cfm-CHK111` | `{dn}self: unbekannter Schlüssel {k} (zones, deny, hours, user)` |
+| `cfm-CHK111` | `{dn}self: unbekannter Schlüssel {k} (zones, deny, hours, user, name, addr)` |
 | `cfm-CHK112` | `{dn}self ohne zones - Selbstbedienung aus` |
 | `cfm-CHK113` | `{dn}self zones: keine geroutete Zone {z} in vlans.rsc` |
 | `cfm-CHK114` | `{dn}self deny: {a} ist kein Domainname (klein geschrieben)` |
@@ -341,6 +341,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK232` | `{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists` |
 | `cfm-CHK233` | `{sw}via {via} unbekannt - nur "wan" (Standort über den Internet-Router, DR4.3.2)` |
 | `cfm-CHK234` | `{sw}via=wan wirkt mit pubkey nicht mehr (Tunnel statt Internet-Router) - Eintrag entfernen` |
+| `cfm-CHK235` | `{dn}self name {sn} ist kein gültiger Name (Label oder voller Name, klein)` |
+| `cfm-CHK236` | `{dn}self name und addr gehören zusammen, addr als IPv4-Adresse (name={sn}, addr={sa})` |
+| `cfm-CHK237` | `{dn}self name {sn} ohne tls.signer oder www-ssl in services - die Selbstbedienung bleibt bei http` |
 
 <a id="chw"></a>
 ## CHW – Prüfung der WLAN-Daten ($cfmCheck)
@@ -813,6 +816,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-XTL006` | `CSR oder Schlüssel leer` |
 | `cfm-XTL007` | `TLS - neuer Schlüssel und CSR für {cn}` |
 | `cfm-XTL008` | `TLS {cn}: {err}` |
+| `cfm-XTL009` | `TLS: Zertifikat trägt jetzt den Namen der DNS-Selbstbedienung ({cn}) - der nächste Lauf wendet an (www-ssl für die Zonen)` |
 
 <a id="xrp"></a>
 ## XRP – Feature-Modul `lib/capsman.reprov.rsc`
@@ -857,6 +861,10 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 |---|---|
 | `cfm-XDQ001` | `DNS-Freischaltung abgelaufen: {name}` |
 | `cfm-XDQ002` | `DNS-Freischaltung: Meldung nicht zugestellt: {e}` |
+| `cfm-XDQ008` | `:{d}:{req} DNS-Freischaltung {d} von einem anderen Router übernommen` |
+| `cfm-XDQ009` | `:{d}:{req} DNS-Freischaltung {d} von einem anderen Router nicht übernommen (abgelaufen, self.deny oder kein gültiger Name)` |
+| `cfm-XDQ010` | `DNS-Freischaltung {d}: an {p} nicht weitergereicht: {e}` |
+| `cfm-XDQ011` | `DNS-Freischaltung {d} an {n} weitere Router weitergereicht` |
 
 <a id="xip"></a>
 ## XIP – Feature-Modul `lib/router.ipv6.rsc`

@@ -11,7 +11,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 ## Verlauf
 
 * **Am 2026-12-20 (Nachtschicht, Branch `v0.9.2-dev`):** Prüfsummen der RouterOS-Pakete (37, DV1.4.1); feste
-  WLAN-Interfaces abgebauter APs räumt der CAPsMAN auf (58, DW4.2.1).
+  WLAN-Interfaces abgebauter APs räumt der CAPsMAN auf (58, DW4.2.1); DNS-Selbstbedienung per https und auf allen
+  Routern (69, DN3.2.1).
 * **Am 2026-12-13 (Nachtschicht):** Kanal-Scan bewertet ein Radio an der SRD-Grenze bis 23 dBm wie gemessen (124,
   DW3.9.4), `$cfmWifiScan` ohne `band=` nennt den Standard 2,4 GHz (120). Anlass: cAP ax am ersten Standort auf 5745
   mit 14 dBm EIRP, für einen Client im Nebenraum unsichtbar.
@@ -839,6 +840,11 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     * **Doku:** DECISIONS (neue Nummer), Admin-Guide (`vlans.rsc`-Tabelle, Aufgabenliste „Gast-WLAN
       begrenzen“), danach am Standort im VLAN des Gast-WLANs einschalten (Site-Daten, Release).
 <!-- -->
+69. ~~**DNS-Selbstbedienung – Rest**~~ – *umgesetzt 2026-12-20 (DN3.2.1, Admin-Guide 8.14):* Anmeldung per https unter
+    `self.name` (A-Eintrag auf `self.addr`, zweiter Name im Zertifikat der Router, Signer `extra_names`; http für die
+    Zonen zu, sobald das Zertifikat ihn trägt); befristete Freischaltungen reicht der annehmende Router per REST an die
+    anderen weiter. Labor `e2e.sh` 14n, `e2e-vrrp.sh` 15; Hardware offen (TEST-STATUS). Früher: `www-ssl` für die
+    Anmeldung; befristete Freischaltung auch auf den anderen Routern (VRRP-Wechsel).
 70. ~~**Umlaute im Syslog**~~ – *umgesetzt 2026-11-01 (DU3.4):* Log-Meldungen (`:log`, `$cfmLog`, `$cfmWarn`,
     `:error` des Agenten, Bootstrap) in ASCII, `rsc-check` Regel `log-ascii`; Labor-Greps angepasst; `e2e.sh` 405 grün. –
     Befund 2026-11-01 – RouterOS 7.25 ersetzt beim Remote-Logging jedes Nicht-ASCII-Byte

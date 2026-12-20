@@ -1676,6 +1676,33 @@ for _ in $(seq 1 45); do f=$(r 2 ':put [/certificate/get [find name="cfm-tls"] f
 [ -n "$f" ] && [ "$f" != "$fp0" ] && ok "sw1: neues Zertifikat nach renew (neuer Schlüssel)" || { bad "sw1: kein neues Zertifikat nach renew"; echo "$o" | tail -5; }
 expect 2 '[:len [/certificate/find where common-name="sw1.internal"]] = 1 and [:len [/certificate/find where name~"^cfm-tls-ca-"]] = 1' "sw1: altes Zertifikat und doppelte Kette entfernt"
 mgr ':global cfmTlsStatus; $cfmTlsStatus' | grep -q "sw1 .*sw1.internal" && ok "\$cfmTlsStatus zeigt sw1" || bad "\$cfmTlsStatus"
+# DNS-Selbstbedienung per https (TODO 69, DN3.2.1): self.name "dns" + addr -> zweiter Name im CSR von sw1, A-Eintrag;
+# der Signer lehnt ihn ohne extra_names ab; nach dem Import wendet sw1 von selbst an: www-ssl statt www für die Zonen
+mgr ':global e2eD14u [/file/get [/file/find name="cfm/work/dns.rsc"] contents]; /file/set [/file/find name="cfm/work/dns.rsc"] contents=($e2eD14u . ":set cfmDns {\"servers\"={\"10.0.2.3\"};\"log\"={\"memory\"=500};\"self\"={\"zones\"={\"mgmt\";\"lan\"};\"hours\"=1;\"name\"=\"dns\";\"addr\"=\"192.168.10.21\"}}\n")' >/dev/null
+out=$(mgr ':global cfmCheck; :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }')
+echo "$out" | grep -q "ERR" && { bad "Prüfung self.name/addr meldet Fehler"; echo "$out" | grep ERR | tail -3; } || ok "Prüfung: self name und addr ohne Fehler"
+rv=$(mgr '$cfmRelease msg=" self.name" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 2 "$rv" sw1 && ok "sw1 hat v$rv (self.name) angewendet" || bad "Apply v$rv (self.name): sw1 $(stat sw1 res)"
+mgr '$cfmSecretPush host=sw1' >/dev/null
+expect 2 '[/ip/dns/static/get [find where name="dns.internal" and type="A"] address] = 192.168.10.21 and [:tostr [/ip/service/get [find name="www" and !dynamic] available-from]] ~ "192.168.20.0/24"' "sw1: A-Eintrag dns.internal, bis zum Zertifikat www für die Zonen"
+for _ in $(seq 1 45); do r 2 ':put [:len [/file/find where name="cfm/out/tls.csr"]]' | tail -1 | grep -qx 1 && break; sleep 4; done
+mgr ':global cfmCollect; $cfmCollect' >/dev/null
+get 1 cfm/state/sw1/tls.csr "$T/csr-sw1.pem"
+openssl req -in "$T/csr-sw1.pem" -noout -text 2>/dev/null | grep -q "DNS:sw1.internal, DNS:dns.internal" && ok "CSR von sw1 nennt sw1.internal und dns.internal" || { bad "CSR ohne dns.internal"; openssl req -in "$T/csr-sw1.pem" -noout -text 2>&1 | grep -A1 "Alternative" | tail -2; }
+o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
+echo "$o" | grep -q "dns.internal" && ! echo "$o" | grep -q "$(txr TCS015 d=sw1 c=sw1.internal)" && ok "Signer ohne extra_names lehnt den Zusatznamen ab" || { bad "Signer signiert ohne extra_names"; echo "$o" | tail -3; }
+python3 - "$T/signer.json" <<'EOP'
+import json, sys
+c = json.load(open(sys.argv[1])); c["extra_names"] = ["dns.internal"]; json.dump(c, open(sys.argv[1], "w"))
+EOP
+o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
+echo "$o" | grep -q "$(txr TCS015 d=sw1 c=sw1.internal)" && ok "Signer mit extra_names signiert sw1.internal + dns.internal" || { bad "Signer mit extra_names"; echo "$o" | tail -5; }
+python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" --cnames | grep -q "^_acme-challenge.dns.internal. " && ok "Signer --cnames nennt auch dns.internal" || bad "--cnames ohne dns.internal"
+for _ in $(seq 1 75); do r 2 ':put [:tostr [/ip/service/get [find name="www-ssl" and !dynamic] available-from]]' | tail -1 | grep -q "192.168.20.0/24" && break; sleep 4; done
+expect 2 '[:typeof [:find [/certificate/get [find name="cfm-tls"] subject-alt-name] "dns.internal"]] = "num" and [:len [/log/find where message~"^cfm-XTL009 "]] = 1' "sw1: Zertifikat mit dns.internal übernommen, Apply angestoßen (XTL009)"
+expect 2 '[:tostr [/ip/service/get [find name="www-ssl" and !dynamic] available-from]] ~ "192.168.20.0/24" and !([:tostr [/ip/service/get [find name="www" and !dynamic] available-from]] ~ "192.168.20.0/24") and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="443"]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="80"]] = 0' "sw1: Zonen bekommen www-ssl statt www, Firewall auf 443 (TODO 69)"
+r 1 ':onerror e in={ :put ("B=" . ([/tool/fetch url="https://192.168.10.21/rest/system/identity" user=dns password="Dns-Lab-2026" check-certificate=no output=user as-value]->"data")) } do={ :put ("B=FEHLER " . $e) }' | grep -q 'B=.*"name":"sw1"' && ok "cm1 erreicht die Selbstbedienung per https als User dns" || bad "https zur Selbstbedienung"
+mgr ':global e2eD14u; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2eD14u' >/dev/null
 # aufräumen: tls aus -> GC entfernt User cfm-cert und Skript; das Zertifikat bleibt (kein cfm-Objekt), Dienste wie in services
 mgr ':global e2eG14n; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14n; /file/remove [find name="cfm/work/authorized_keys.cfm-cert"]' >/dev/null
 rv=$(mgr '$cfmRelease msg=" ohne TLS" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)

@@ -2,7 +2,10 @@
 # cfm lib/base.tls.rsc – Feature-Modul der Rolle base (DG4.6): Zertifikate einer öffentlichen CA (DS3.6, TODO 25)
 # Lädt der Agent bei jedem Lauf (nicht nur beim Apply), wenn das Manifest "tls" enthält:
 #   :set st [$cfmTls tls=($mf->"tls") st=$st key=<Geräteschlüssel> mgr=<Manager>]
-# tls = {"cn"=<name>.<domain>;"f"=<Pfad am Manager>;"h"=<SHA-512 des bereitliegenden Zertifikats>;"r"=<Tage>;"s"=<Dienste>}
+# tls = {"cn"=<name>.<domain>;"f"=<Pfad am Manager>;"h"=<SHA-512 des bereitliegenden Zertifikats>;"r"=<Tage>;"s"=<Dienste>;
+#        "a"=<weitere Namen, z.B. dns.<domain> der DNS-Selbstbedienung (TODO 69, DN3.2.1)>}
+#  Ein Zertifikat ohne alle Namen aus a gilt als fehlend (neuer CSR). Trägt das neue den Namen der Selbstbedienung und
+#  das alte nicht, vergisst der Lauf den Manifest-Hash: Der nächste Lauf wendet an und gibt den Zonen www-ssl statt www.
 #  1. Liegt ein neues Zertifikat bereit (h), laden, Hash prüfen, Kette und dann den Schlüssel (tls.key) importieren.
 #     Nur wenn der Import ein Zertifikat für cn MIT privatem Schlüssel ergibt, geht es an die Dienste und heißt
 #     cfm-tls; die Kette heißt cfm-tls-ca-<skid>. Sonst wird der Import verworfen, das alte bleibt aktiv.
@@ -18,6 +21,15 @@
   :local o ($cfmTmp . "/out")
   :local s $st
   :local cn [:tostr ($tls->"cn")]
+  # weitere Namen (a): SAN-Text für den CSR und Merker, ob der CSR schon dazu passt
+  :local san ("DNS:" . $cn)
+  :local alt ""
+  :foreach x in=($tls->"a") do={ :set san ($san . ",DNS:" . [:tostr $x]); :set alt ($alt . "," . [:tostr $x]) }
+  # hat ein Zertifikat (get-Array) alle Namen aus a?
+  :local hasAlt do={ :local sa [:convert [:tostr ($1->"subject-alt-name")] transform=lc]; :local r true; :foreach x in=$2 do={ :if ([:typeof [:find $sa ("dns:" . [:convert [:tostr $x] transform=lc])]] != "num") do={ :set r false } }; :return $r }
+  # trug das bisherige Zertifikat die weiteren Namen schon? (unabhängig von den Site-Daten, die nur der Apply lädt)
+  :local altBefore false
+  :onerror e in={ :local c0 [/certificate/find where name="cfm-tls"]; :if ([:len $c0] > 0) do={ :set altBefore [$hasAlt [/certificate/get ($c0->0)] ($tls->"a")] } } do={}
   :local rn [:tonum ($tls->"r")]
   :if ([:typeof $rn] != "num" or $rn < 1) do={ :set rn 30 }
   :local err ""
@@ -91,6 +103,8 @@
           }
           :foreach i in=[/certificate/find where name~"^cfm-tls-ca-"] do={ :if ([:typeof ($keep->[:tostr $i])] = "nothing") do={ /certificate/remove $i } }
           :log info ({%XTL005 cn=$cn after=[:tostr [/certificate/get $leaf invalid-after]]%})
+          # Name der DNS-Selbstbedienung neu im Zertifikat: nächster Lauf wendet an (www-ssl für die Zonen)
+          :if ([:len $alt] > 0 and !$altBefore and [$hasAlt [/certificate/get $leaf] ($tls->"a")]) do={ :set ($s->"mfh"); :log info ({%XTL009 cn=$cn%}) }
           :onerror e in={ /file/remove ($o . "/tls.csr") } do={}
           :set ($s->"csr")
         }
@@ -105,7 +119,7 @@
   :local cur [/certificate/find where name="cfm-tls"]
   :if ([:len $cur] > 0) do={
     :local g [/certificate/get ($cur->0)]
-    :if ([:tostr ($g->"common-name")] = $cn and ($g->"private-key") = true) do={
+    :if ([:tostr ($g->"common-name")] = $cn and ($g->"private-key") = true and [$hasAlt $g ($tls->"a")]) do={
       :set left 0
       :onerror e in={ :set left ([:tonsec ($g->"expires-after")] / 86400000000000) } do={}
       :if ($left < 0) do={ :set left 0 }
@@ -114,12 +128,12 @@
 
   # --- 3. CSR, wenn nötig ---
   :if ($left < $rn) do={
-    :local have ([$fex ($o . "/tls.csr")] and [$fex ($d . "/tls.key")] and [:tostr ($s->"tlscn")] = $cn and !$renew)
+    :local have ([$fex ($o . "/tls.csr")] and [$fex ($d . "/tls.key")] and [:tostr ($s->"tlscn")] = ($cn . $alt) and !$renew)
     :if (!$have) do={
       :onerror e in={
         /certificate/remove [find where name="cfm-tls-req"]
         :foreach f in={"certificate-request.pem";"certificate-request_key.pem"} do={ :onerror e2 in={ /file/remove $f } do={} }
-        /certificate/add name="cfm-tls-req" common-name=$cn subject-alt-name=("DNS:" . $cn) key-size=2048 key-usage=digital-signature,key-encipherment,tls-server days-valid=90
+        /certificate/add name="cfm-tls-req" common-name=$cn subject-alt-name=$san key-size=2048 key-usage=digital-signature,key-encipherment,tls-server days-valid=90
         /certificate/create-certificate-request template="cfm-tls-req" key-passphrase=$pw
         :local w 0
         :while ($w < 20 and !([$fex "certificate-request.pem"] and [$fex "certificate-request_key.pem"])) do={ :delay 500ms; :set w ($w + 1) }
@@ -130,7 +144,7 @@
         $cfmWrite ($d . "/tls.key") $kc
         $cfmWrite ($o . "/tls.csr") $csr
         :set ($s->"csr") [:convert $csr transform=md5 to=hex]
-        :set ($s->"tlscn") $cn
+        :set ($s->"tlscn") ($cn . $alt)
         :log info ({%XTL007 cn=$cn%})
       } do={ :set err ("CSR: " . $e) }
       /certificate/remove [find where name="cfm-tls-req"]

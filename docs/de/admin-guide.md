@@ -2121,7 +2121,7 @@ ins Internet (vorher auf den Internet-Router zurückstellen). Der saubere Endzus
 Transfernetz für den Internet-Router (dann ist die VIP für alle das Gateway, auch für einen zweiten
 Internet-Anschluss); dort entfällt der Schalter.
 
-### 8.14 DNS: Sperren ansehen und freischalten (DN3.1, DN3.2)
+### 8.14 DNS: Sperren ansehen und freischalten (DN3.1, DN3.2, DN3.2.1)
 
 Die Router sperren Werbung und Tracker nach `dns.rsc` (`adlists`, 4. Datenmodell). Klemmt dadurch eine
 Seite, gibt es drei Wege:
@@ -2141,10 +2141,26 @@ Seite, gibt es drei Wege:
    nächsten Tick (`mgrTick`, nach der nächsten Statusmeldung der Router), sofort mit
    `$cfmSecretPush host=<router>` je Router. Erst dann ist der User `dns` an.
 
+**Anmeldung per https (optional, DN3.2.1):** Ohne weiteres melden sich die Clients per http an, das Passwort geht
+unverschlüsselt durchs VLAN. Mit Zertifikaten (8.20) geht es per https unter einem eigenen Namen:
+1. In `self` zusätzlich `"name"="dns";"addr"="192.168.20.2"` – `name` ohne Punkt bekommt die Domain
+   (`dns.<domain>`), `addr` ist eine feste Adresse, die alle Clients der Zonen erreichen (mit VRRP die VIP ihres
+   Netzes). Die Router legen den A-Eintrag `dns.<domain>` → `addr` an. Voraussetzung: `tls` in `global.rsc` und
+   `www-ssl` in `services` (sonst warnt `$cfmCheck` und es bleibt bei http).
+2. Beim Signer den Namen in `extra_names` eintragen (`tools/cert-signer/`, README) und beim DNS-Anbieter
+   `_acme-challenge.dns.<domain>` als CNAME auf dasselbe Ziel wie die Geräte (`cfm-cert-signer.py --cnames` nennt
+   die Zeile).
+3. `$cfmRelease`. Jeder Router erzeugt einen neuen CSR mit beiden Namen; sein bisheriges Zertifikat bleibt bis dahin
+   aktiv. Trägt das neue Zertifikat den Namen, wendet der Router beim nächsten Lauf an (`cfm-XTL009`): Die Zonen
+   bekommen `www-ssl` statt `www`, die Firewall öffnet den https-Port statt Port 80.
+
+Die Clients öffnen dann `https://dns.<domain>/` statt `http://<Gateway>/`.
+
 **Für die Clients** (zum Weitergeben):
 1. Einmal `install.html` öffnen (vom Admin, liegt in `tools/editor/`) und den Knopf „cfm“ in die
    Lesezeichen-Leiste ziehen.
-2. `http://<Gateway>/` öffnen – die Adresse des Routers im eigenen Netz, mit VRRP die VIP – und das
+2. `http://<Gateway>/` öffnen – die Adresse des Routers im eigenen Netz, mit VRRP die VIP; mit https
+   `https://dns.<domain>/` – und das
    Lesezeichen „cfm“ anklicken, „cfm-DNS“ wählen, als `dns` anmelden.
 3. Reiter **Gesperrt**: gesperrte Namen der letzten Minuten; Reiter **Abfragen**: die häufigsten Namen;
    Reiter **Freischaltungen**: was gerade frei ist und bis wann. Die Ansicht zeigt nur die eigene IP.
@@ -2158,8 +2174,13 @@ Einträge und machst eine befristete **dauerhaft** (bleibt auf diesem Router, je
 nach `allow` zu übernehmen) oder **löschst** sie. Hardware-Test 2026-10-31 (hAP ax³ als VRRP-Master):
 Freischaltung nach 3 s wirksam, dauerhaft machen und löschen ok.
 
-**Wichtig:** Eine Freischaltung gilt für alle Clients dieses Routers und nur auf ihm; fällt die VIP auf
-einen anderen Router, ist eine befristete dort nicht da. Clients mit „DNS über HTTPS“ im Browser gehen am
+**Mehrere Router (VRRP):** Eine befristete Freischaltung reicht der Router, der sie annimmt, sofort per REST an die
+anderen Router weiter (MGMT-Adressen aus dem Inventar, User `dns`, http bzw. https wie für die Clients; DN3.2.1):
+`cfm-XDQ011` bei ihm, `cfm-XDQ008` bei den anderen, mit demselben Ablauf und ohne zweite Meldung. Ist ein Router
+gerade nicht erreichbar, bekommt er sie nicht nachgereicht (`cfm-XDQ010`). Dauerhafte (`dnsui:perm`) gelten weiter
+nur auf dem einen Router – dafür ist `allow` da.
+
+**Wichtig:** Eine Freischaltung gilt für alle Clients des Routers. Clients mit „DNS über HTTPS“ im Browser gehen am
 Router vorbei – ihre Abfragen sieht er nicht, sperrt sie aber auch nicht. Sicherheit: 10.
 
 ### 8.15 Graylog: zentraler Syslog, LibreNMS liest mit (DU4.3, DU3.4)

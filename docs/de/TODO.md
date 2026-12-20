@@ -180,7 +180,7 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   es greift die Schlussregel `drop`) und an Switch-Ports mit `hw=no`.
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
-* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
+* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67, 68, 73, 75,
   79–81, 102–104, 108, 112, 114, 118, 119.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
@@ -519,8 +519,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     Hardware: [TEST-STATUS.md](TEST-STATUS.md#bestanden)): die Resolver-Container eines Standorts nach dem
     Parallelbetrieb abbauen; Namensschema der Standorte für `forward` (später, mit einem Standort-VPN der
     Router); DoH als Option. Selbstbedienung: 69.
-69. **DNS-Selbstbedienung – Rest** (umgesetzt: DN3.2, Admin-Guide 8.14; Hardware bestanden 2026-10-31):
-    `www-ssl` für die Anmeldung; befristete Freischaltung auch auf den anderen Routern (VRRP-Wechsel).
 <!-- -->
 73. **Feature-Module – Rest** (umgesetzt: DG4.6; Labor und Hardware an einem Standort:
     [TEST-STATUS.md](TEST-STATUS.md#bestanden)):

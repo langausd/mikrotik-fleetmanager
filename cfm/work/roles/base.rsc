@@ -434,6 +434,10 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
     }
   }
 }
+# per https (TODO 69, DN3.2.1): trägt das Zertifikat den Namen aus self.name, bekommen die Zonen www-ssl statt www
+:global cfmSelfHttps
+:local selfS false
+:if ([:len $selfN] > 0) do={ :set selfS [$cfmSelfHttps] }
 # Zertifikate (DS3.6): Dienste mit Zertifikat aus tls, Signer-Adressen (nur auf Managern, SSH)
 :local tls ($cfmG->"tls")
 :local tlsSvc ({})
@@ -494,7 +498,7 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
     :if ([:len [:tostr $port]] = 0) do={ :set port 8728 }
     :set addr ($capi->"from")
   }
-  :if ($s = "www" and [:len $selfN] > 0) do={
+  :if (($s = "www" and [:len $selfN] > 0 and !$selfS) or ($s = "www-ssl" and $selfS)) do={
     :if ([:len $port] = 0) do={ :set port 80 }
     :local aa ({}); :foreach x in=$addr do={ :set ($aa->$x) 1 }; :foreach x,y in=$selfN do={ :set ($aa->$x) 1 }
     :set addr [$cfmKeys $aa]

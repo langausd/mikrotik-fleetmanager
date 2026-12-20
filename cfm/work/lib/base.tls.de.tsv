@@ -7,3 +7,4 @@ XTL005	L	TLS-Zertifikat für {cn} übernommen (gültig bis {after})
 XTL006	L	CSR oder Schlüssel leer
 XTL007	L	TLS - neuer Schlüssel und CSR für {cn}
 XTL008	L	TLS {cn}: {err}
+XTL009	L	TLS: Zertifikat trägt jetzt den Namen der DNS-Selbstbedienung ({cn}) - der nächste Lauf wendet an (www-ssl für die Zonen)

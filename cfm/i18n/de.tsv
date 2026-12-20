@@ -273,7 +273,7 @@ CHK107	L	{dn}forward {fd}: {a} ist keine IPv4-Adresse
 CHK108	L	{dn}log memory {dlm} (Zeilen als Zahl, 0 = aus)
 CHK109	L	{dn}log syslog {dls} (yes oder no)
 CHK110	L	{dn}log syslog=yes wirkt nur mit syslog in global.rsc
-CHK111	L	{dn}self: unbekannter Schlüssel {k} (zones, deny, hours, user)
+CHK111	L	{dn}self: unbekannter Schlüssel {k} (zones, deny, hours, user, name, addr)
 CHK112	L	{dn}self ohne zones - Selbstbedienung aus
 CHK113	L	{dn}self zones: keine geroutete Zone {z} in vlans.rsc
 CHK114	L	{dn}self deny: {a} ist kein Domainname (klein geschrieben)
@@ -397,6 +397,9 @@ CHK231	-	dns.rsc records
 CHK232	L	{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists
 CHK233	L	{sw}via {via} unbekannt - nur "wan" (Standort über den Internet-Router, DR4.3.2)
 CHK234	L	{sw}via=wan wirkt mit pubkey nicht mehr (Tunnel statt Internet-Router) - Eintrag entfernen
+CHK235	L	{dn}self name {sn} ist kein gültiger Name (Label oder voller Name, klein)
+CHK236	L	{dn}self name und addr gehören zusammen, addr als IPv4-Adresse (name={sn}, addr={sa})
+CHK237	L	{dn}self name {sn} ohne tls.signer oder www-ssl in services - die Selbstbedienung bleibt bei http
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
 CHW002	L	wifi.rsc: SSID-Schlüssel cap ist reserviert (Datapath cfm-cap der APs, DW1.3)
@@ -1367,7 +1370,7 @@ TCS007	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TCS008	-	diesen CN neu signieren, auch wenn der CSR bekannt ist
 TCS009	-	FEHLER {e}
 TCS010	-	CN {c} liegt unter keiner erlaubten Domain {d}
-TCS011	-	CSR {c} nennt weitere Namen {s}
+TCS011	-	CSR {c} nennt Namen, die nicht in extra_names stehen: {s}
 TCS012	-	{d} ({c}): neuer CSR - würde signieren
 TCS013	-	{d} ({c}): signiere ({m})
 TCS014	-	Zertifikat passt nicht zum CSR

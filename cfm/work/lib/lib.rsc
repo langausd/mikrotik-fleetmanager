@@ -231,6 +231,32 @@
   :return $r
 }
 
+# DNS-Selbstbedienung per https (TODO 69, DN3.2.1): Name aus dns.rsc self.name (ohne Punkt + Domain, klein) und ob
+# https schon trägt - Zertifikat cfm-tls gültig, mit diesem Namen, www-ssl in services. Dann geben base und router
+# den Zonen www-ssl statt www frei. $cfmSelfFqdn -> "" ohne Namen
+:global cfmSelfFqdn do={
+  :global cfmDns; :global cfmG
+  :if ([:len ($cfmDns->"self"->"zones")] = 0) do={ :return "" }
+  :local n [:tostr ($cfmDns->"self"->"name")]
+  :if ([:len $n] = 0) do={ :return "" }
+  :if ([:typeof [:find $n "."]] != "num") do={ :set n ($n . "." . [:tostr ($cfmG->"domain")]) }
+  :return [:convert $n transform=lc]
+}
+:global cfmSelfHttps do={
+  :global cfmSelfFqdn; :global cfmG
+  :local fq [$cfmSelfFqdn]
+  :if ([:len $fq] = 0 or [:len [:tostr ($cfmG->"services"->"www-ssl")]] = 0) do={ :return false }
+  :local ok false
+  :onerror e in={
+    :local c [/certificate/find where name="cfm-tls"]
+    :if ([:len $c] > 0) do={
+      :local g [/certificate/get ($c->0)]
+      :set ok ([:typeof [:find [:convert [:tostr ($g->"subject-alt-name")] transform=lc] ("dns:" . $fq)]] = "num" and ($g->"private-key") = true and [:tonsec ($g->"expires-after")] > 0)
+    }
+  } do={}
+  :return $ok
+}
+
 # Index "key -> id" aller cfm-getaggten Objekte eines Menüs (einmal pro Lauf)
 :global cfmIndex do={
   :global cfmIdx; :global cfmSeen; :global cfmMenus; :global cfmDry; :global cfmByName; :global cfmIdxPat

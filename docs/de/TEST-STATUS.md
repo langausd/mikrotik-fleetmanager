@@ -545,6 +545,14 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
+* **Abgebauter AP** (DW4.2.1, TODO 58, 2026-12-20, Labor `e2e.sh` 14c): AP aus dem Inventar nehmen (oder Rolle `ap`
+  weg), Release; erwartet im Probelauf des CAPsMAN `cfm-WIF049` mit seinen festen Interfaces, nach dem Apply
+  `cfm-WIF050` und die Interfaces weg. Ein ausgeschalteter AP im Inventar behält sie.
+* **DNS-Selbstbedienung per https und Weitergabe** (DN3.2.1, TODO 69, 2026-12-20, Labor `e2e.sh` 14n,
+  `e2e-vrrp.sh` 15): `self.name`/`addr` setzen, `extra_names` am Signer, CNAME beim Anbieter; erwartet je Router ein
+  Zertifikat mit beiden Namen, `cfm-XTL009`, danach Anmeldung unter `https://dns.<domain>/` aus der Zone, http zu. Eine
+  Freischaltung am Master steht danach auf allen Routern (`cfm-XDQ008`), auch nach einem VRRP-Wechsel.
+
 * **Bridge-Port nach Profilwechsel neu laden** (DP1.5, TODO 109, 2026-12-06, Labor `e2e.sh` 14): am hAP be³ Media einen
   freien Kabel-Port per Release von `access` auf `hybrid`; erwartet `cfm-SYS018` im Log und getaggten Verkehr ohne
   Handgriff (`/interface/bridge/host` je VID). Am Uplink nur die Warnung `cfm-SYS019`. Danach an einem CRS.

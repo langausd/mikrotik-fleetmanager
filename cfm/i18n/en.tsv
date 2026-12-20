@@ -273,7 +273,7 @@ CHK107	L	{dn}forward {fd}: {a} is not an IPv4 address
 CHK108	L	{dn}log memory {dlm} (lines as a number, 0 = off)
 CHK109	L	{dn}log syslog {dls} (yes or no)
 CHK110	L	{dn}log syslog=yes only works with syslog in global.rsc
-CHK111	L	{dn}self: unknown key {k} (zones, deny, hours, user)
+CHK111	L	{dn}self: unknown key {k} (zones, deny, hours, user, name, addr)
 CHK112	L	{dn}self without zones - self-service off
 CHK113	L	{dn}self zones: no routed zone {z} in vlans.rsc
 CHK114	L	{dn}self deny: {a} is not a domain name (lowercase)
@@ -397,6 +397,9 @@ CHK231	-	dns.rsc records
 CHK232	L	{dn}{name}: RouterOS does not accept {v} as an entry (bad A data) - blocking goes through adlists
 CHK233	L	{sw}via {via} unknown - only "wan" (site reached through the internet router, DR4.3.2)
 CHK234	L	{sw}via=wan has no effect with a pubkey (tunnel instead of the internet router) - remove the entry
+CHK235	L	{dn}self name {sn} is not a valid name (label or full name, lowercase)
+CHK236	L	{dn}self name and addr belong together, addr as an IPv4 address (name={sn}, addr={sa})
+CHK237	L	{dn}self name {sn} without tls.signer or www-ssl in services - the self-service stays on http
 CHW000	-	Check of the Wi-Fi data ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} missing in vlans.rsc
 CHW002	L	wifi.rsc: SSID key cap is reserved (datapath cfm-cap of the APs, DW1.3)
@@ -1367,7 +1370,7 @@ TCS007	-	output language (de, en; otherwise CFM_LANG or locale)
 TCS008	-	sign this CN again, even if the CSR is known
 TCS009	-	ERROR {e}
 TCS010	-	CN {c} is not below any allowed domain {d}
-TCS011	-	CSR {c} names further names {s}
+TCS011	-	CSR {c} contains names that are not in extra_names: {s}
 TCS012	-	{d} ({c}): new CSR - would sign
 TCS013	-	{d} ({c}): signing ({m})
 TCS014	-	certificate does not match the CSR

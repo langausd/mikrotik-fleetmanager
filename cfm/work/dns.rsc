@@ -17,7 +17,11 @@
 #                           Zonen öffnen WebFig ihres Gateways, sehen im Lesezeichen cfm-DNS ihre Abfragen und
 #                           schalten eine gesperrte Domain für hours (Standard 2) selbst frei - außer deny
 #                           (samt Subdomains); Meldung an notify.url. Anmeldung mit user (Standard "dns",
-#                           Passwort: $cfmSecret key=user.dns value=...). Braucht log.memory
+#                           Passwort: $cfmSecret key=user.dns value=...). Braucht log.memory. Per https (DN3.2.1):
+#                           "name"="dns";"addr"="192.168.20.2" -> dns.<domain> (A auf addr, z.B. die VIP) als zweiter
+#                           Name im Zertifikat der Router (tls in global.rsc, www-ssl in services, Signer extra_names);
+#                           trägt es ihn, bekommen die Zonen www-ssl statt www. Befristete Freischaltungen gehen an
+#                           die anderen Router weiter
 #  "records"={"iot-hub"="192.168.10.60";"nas"={"192.168.10.5";"fd00:10::5"};"wiki"="nas"}   eigene Einträge
 #                           (DN3.3) auf allen Routern und Geräten mit eigenem DNS-Server: IPv4 -> A, IPv6 -> AAAA,
 #                           sonst CNAME; Namen ohne Punkt + Domain. Lang: "x.example"={"a"="192.168.10.7";"sub"="yes";

@@ -6,3 +6,7 @@ XDQ004	-	DNS-Freischaltung {d}: schon frei{cl}
 XDQ005	-	DNS-Freischaltung {d} abgelehnt (self.deny){cl}
 XDQ006	-	DNS-Freischaltung {d} abgelehnt (kein gültiger Name){cl}
 XDQ007	-	, Client {ip}
+XDQ008	L	:{d}:{req} DNS-Freischaltung {d} von einem anderen Router übernommen
+XDQ009	L	:{d}:{req} DNS-Freischaltung {d} von einem anderen Router nicht übernommen (abgelaufen, self.deny oder kein gültiger Name)
+XDQ010	L	DNS-Freischaltung {d}: an {p} nicht weitergereicht: {e}
+XDQ011	L	DNS-Freischaltung {d} an {n} weitere Router weitergereicht

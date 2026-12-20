@@ -2160,7 +2160,49 @@ entfernt, Warnung ohne Passwort).
 
 **Verworfen:** eigener Dienst im Container (Syslog-Empfang oder Graylog-API, Freigabe per Webhook/HA) · Freigabe nur durch den Admin · je Person ein User · Begrenzung je Stunde · Blacklist als Adliste oder Regex
 
+**Status:** ergänzt durch DN3.2.1 (2026-12-20): https unter eigenem Namen, Weitergabe an die anderen Router.
+
 **Begründung:** Nutzer: lieber kein zusätzlicher Dienst, Muster wie der cfm-Editor. Labor 7.25: `GET /rest/log?buffer=cfmdns` liefert den Puffer, aber immer ganz (`.query` mit `.id>` oder `time>` filtert nicht; 20 000 Zeilen ≈ 2 s auf einem CHR – Standard alle 30 s, nur bei sichtbarem Tab); `/user/active` nennt Adresse und `via=rest-api` der laufenden Anfrage; REST braucht neben `rest-api` auch `api` (nur `read,rest-api,web` → 500), die Gruppe `read` hätte `password`; ein solcher User darf per REST ein Skript mit `dont-require-permissions=yes` starten, das schreibt; `:log info` per `/execute` geht, `:global` aus `/execute` kommt im Skript nicht an (Variablen gelten je User) – deshalb Übergabe und Erledigt-Vermerk (`req=<id>`) über das Log, nur Puffer `memory` (eine Zeile in zwei Puffern hätte zwei `.id`s). Ein neuer `FWD`-Eintrag wirkt sofort gegen die Adliste. Gesperrt erkennt das Lesezeichen an `done query: #n <Name>` mit genau dem gefragten Namen bei A/AAAA (PTR und NS stehen in derselben Form mit ihrer Antwort; Hardware). Der Forwarder `cfm-upstream` bleibt, solange `dnsui:`-Einträge auf ihn zeigen. Grenzen: Freischaltung gilt für alle Clients des Routers und nur auf diesem Router (bei VRRP-Wechsel ist eine befristete weg); die Sichtschranke wirkt nur im Browser; Browser mit DoH umgehen den Router; Anmeldung über `http` unverschlüsselt im VLAN (`www-ssl` später). Labor: `e2e.sh` Schritt 14l. Hardware 2026-10-31 (hAP ax³ als VRRP-Master, 7.25): Freischaltung aus dem Client-VLAN nach 3 s wirksam, dauerhaft machen und löschen als Admin ok, 20 000 Log-Zeilen in 2,3 s gelesen (`:time`, ohne REST). Das Passwort verteilt erst der nächste Manager-Tick nach der nächsten Statusmeldung, sofort per `$cfmSecretPush`. TODO 69
+
+##### <a id="dn3.2.1"></a>DN3.2.1 · Selbstbedienung per https und auf allen Routern
+
+*2026-12-20 · Nutzer (TODO 69)*
+
+**Fragen:** (a) Die Anmeldung lief per http, das gemeinsame Passwort ging unverschlüsselt durchs VLAN. Das
+Gerätezertifikat (DS3.6) nennt nur den eigenen Namen, die Clients rufen aber das Gateway (VIP) auf. (b) Eine
+befristete Freischaltung galt nur auf dem Router, der sie annahm; nach einem VRRP-Wechsel war sie weg.
+
+**Optionen (gewählt fett):** (a) Name: **ein Name (`self.name`, ohne Punkt + Domain) auf eine feste Adresse
+(`self.addr`, ein A-Eintrag) als zweiter Name im Zertifikat jedes Routers** · ein Name mit der VIP jeder Zone (mehrere
+A-Einträge) · ein Name je VLAN · https zusätzlich unter dem Gerätenamen · nur Doku. http: **zu, sobald ein gültiges
+Zertifikat mit dem Namen aktiv ist (vorher offen, keine Lücke während der Ausstellung)** · bleibt offen · Schalter.
+(b) **Der Router, der annimmt, reicht per REST an die anderen weiter** · über den Manager im nächsten Tick · beim
+VRRP-Wechsel vom bisherigen Master holen
+
+**Entscheidung (a):** Der Manager schreibt den Namen (`dns.<domain>`) als `tls.a` ins Manifest der Router; der Agent
+nimmt ihn als zweiten SAN in den CSR (`lib/base.tls.rsc`) und behandelt ein Zertifikat ohne ihn wie ein fehlendes (das
+alte bleibt bis zum neuen aktiv). Der Signer nimmt weitere Namen nur aus `extra_names` seiner Konfiguration an
+(`cfm-cert-signer.py`; Test-CA mit allen Namen, `--cnames` nennt sie). `$cfmSelfHttps` (`lib.rsc`): Zertifikat
+`cfm-tls` gültig, mit diesem Namen, `www-ssl` in `services` – dann geben `base` (Dienst) und `router` (Firewall) den
+Zonen `www-ssl` statt `www`. Trägt ein neu übernommenes Zertifikat den Namen erstmals, vergisst der TLS-Teil den
+Manifest-Hash, der nächste Lauf wendet an (`cfm-XTL009`, sonst erst beim täglichen Reapply). A-Eintrag
+`dns.<domain>` → `addr` auf jedem Router (`router.dns.rsc`). `$cfmCheck`: `name` als Label oder voller Name, `addr`
+als IPv4 und nur beide zusammen (CHK235, CHK236), ohne `tls`/`www-ssl` Warnung (CHK237).
+
+**Entscheidung (b):** Der Manager schreibt den Routern die MGMT-Adressen der anderen aufgenommenen Router ins Manifest
+(`rpeer`). `cfm-dnsreq` reicht eine Freischaltung oder Verlängerung per `/rest/execute` weiter (User `self.user`,
+http bzw. https wie für die Clients, `check-certificate=no` – Aufruf über die Adresse): Log-Eintrag
+`cfm-dnsfwd: <Domain> <Ablauf> <IP>` und Lauf von `cfm-dnsreq` dort. Der Empfänger übernimmt den späteren Ablauf, prüft
+`deny` selbst, reicht nicht weiter und meldet nichts an `notify.url` (`cfm-XDQ008`, abgelehnt `XDQ009`); der Sender
+loggt `XDQ011`, Fehler je Router `XDQ010`, ohne Wiederholung. Das Passwort legt der Secret-Push zusätzlich in
+`/ppp/secret` `cfm:dnsui` ab; `cfm-dnsreq` hat dafür die Policy `sensitive` (nur mit Nachbarn).
+
+**Begründung:** Ein Name mit einer festen Adresse braucht nur einen CNAME beim Anbieter und einen A-Eintrag; jede VIP
+ist aus allen freigegebenen Zonen erreichbar. Das Passwort ist ohnehin allen Nutzern der Selbstbedienung bekannt – im
+`/ppp/secret` liegt es außerhalb der Dateien (kein Lesen per SFTP) und nur mit `sensitive` lesbar. Die Weitergabe per
+REST wirkt sofort und braucht keinen Weg zum Manager; die Router erreichen sich über das MGMT-Netz (`mgmtAccess`).
+Laborbefunde (CHR 7.25.2): `subject-alt-name` kommt als Liste (`DNS:a;DNS:b`), die Weitergabe an sich selbst über
+REST legte den Eintrag `cfm-dnsfwd` an. Labor: `e2e.sh` Schritt 14n (https), `e2e-vrrp.sh` Schritt 15 (Weitergabe).
 
 #### <a id="dn3.3"></a>DN3.3 · Eigene DNS-Einträge zentral in `dns.rsc`
 

@@ -77,11 +77,31 @@
   :local src {%XDN001%}
   :set src ($src . ":local dur " . ($sh * 3600) . "\n:local deny ({" . $dl . "})\n")
   :set src ($src . ":local nu \"" . [$san [:tostr ($cfmG->"notify"->"url")]] . "\"\n:local site \"" . [$san $site] . "\"\n")
-  :set src ($src . $body . "\n\$dnsreq dur=\$dur deny=\$deny nu=\$nu site=\$site\n")
+  # Weitergabe an die anderen Router (TODO 69, DN3.2.1): MGMT-Adressen aus dem Manifest (rpeer), REST mit dem User der
+  # Selbstbedienung (Passwort per Secret-Push in /ppp/secret cfm:dnsui), https sobald das Zertifikat den Namen trägt
+  :global cfmMf; :global cfmSelfHttps
+  :local pl ""
+  :foreach x in=($cfmMf->"rpeer") do={ :if ([:len $pl] > 0) do={ :set pl ($pl . ";") }; :set pl ($pl . "\"" . [$san [:tostr $x]] . "\"") }
+  # URL je Nachbar: <pa><Adresse><pp>/rest/execute
+  :local pa "http://"
+  :local pp (":" . [:tostr ($cfmG->"services"->"www")])
+  :if ([:len [:tostr ($cfmG->"services"->"www")]] = 0) do={ :set pp ":80" }
+  :if ([$cfmSelfHttps]) do={ :set pa "https://"; :set pp (":" . [:tostr ($cfmG->"services"->"www-ssl")]) }
+  :set src ($src . ":local peers ({" . $pl . "})\n:local pa \"" . $pa . "\"\n:local pp \"" . $pp . "\"\n:local su \"" . [$san $su] . "\"\n")
+  :set src ($src . $body . "\n\$dnsreq dur=\$dur deny=\$deny nu=\$nu site=\$site peers=\$peers pa=\$pa pp=\$pp su=\$su\n")
   $cfmEnsure m="/user/group" k="grp:dns" n=({"name"="cfm-dns"}) p=({"name"="cfm-dns";"policy"="read,api,rest-api"})
   # Passwort per Secret-Push aus dem Vault (user.<self.user>), bis dahin abgeschaltet
   $cfmEnsure m="/user" k=("user:" . $su) n=({"name"=$su}) p=({"name"=$su;"group"="cfm-dns"}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"];"disabled"="yes"})
-  $cfmEnsure m="/system/script" k="sys:dnsreq" n=({"name"="cfm-dnsreq"}) p=({"name"="cfm-dnsreq";"source"=$src;"policy"="read,write,test";"dont-require-permissions"="yes"})
+  # sensitive: das Skript liest das Passwort für die Weitergabe aus /ppp/secret (nur mit Nachbarn)
+  :local pol "read,write,test"
+  :if ([:len $pl] > 0) do={ :set pol "read,write,test,sensitive" }
+  $cfmEnsure m="/system/script" k="sys:dnsreq" n=({"name"="cfm-dnsreq"}) p=({"name"="cfm-dnsreq";"source"=$src;"policy"=$pol;"dont-require-permissions"="yes"})
+  # Name der Selbstbedienung (TODO 69, DN3.2.1): A-Eintrag auf die feste Adresse self.addr
+  :global cfmSelfFqdn
+  :local fq [$cfmSelfFqdn]
+  :if ([:len $fq] > 0 and [:len [:tostr ($dself->"addr")]] > 0) do={
+    $cfmEnsure m="/ip/dns/static" k="dnsself" n=({"name"=$fq;"type"="A"}) p=({"name"=$fq;"type"="A";"address"=[:tostr ($dself->"addr")]})
+  }
   $cfmEnsure m="/system/scheduler" k="sys:dnsreq" n=({"name"="cfm-dnsreq"}) p=({"name"="cfm-dnsreq";"interval"="1m";"start-time"="startup";"on-event"="/system/script/run cfm-dnsreq";"policy"="read,write,test"})
   :local pm ""
   :foreach i in=[/ip/dns/static/find where comment~"^dnsui:perm"] do={ :set pm ($pm . " " . [/ip/dns/static/get $i name]) }
@@ -89,5 +109,8 @@
 } else={
   # ohne Selbstbedienung: User, Gruppe, Skript und Scheduler räumt die GC weg; befristete Freischaltungen
   # liefen sonst nie ab
-  :if ($cfmDry != true) do={ /ip/dns/static/remove [find where comment~"^dnsui:tmp:"] }
+  :if ($cfmDry != true) do={
+    /ip/dns/static/remove [find where comment~"^dnsui:tmp:"]
+    /ppp/secret/remove [find where name="cfm:dnsui"]
+  }
 }

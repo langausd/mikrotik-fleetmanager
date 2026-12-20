@@ -74,6 +74,11 @@ def cases():
     w = copy.deepcopy(BASE)
     w["lang"] = "en"
     w["extras"] = {}
+    # andere Funknetze (TODO 51): fester Kanal mit Energie (dBm, Komma, Doppelpunkt, gerundet), auto, ohne Kanal
+    w["wifi"]["others"] = [{"key": "z2m", "type": "zigbee", "ch": 15, "near": "AP1, cm1",
+                            "energy": "11=-82, 12=-75.5 13:-60.4;26=-90"},
+                           {"key": "otbr", "type": "thread", "ch": "auto", "energy": "15=4.5 20=70"},
+                           {"key": "ble", "type": "ble"}]
     out.append(w)
     w = copy.deepcopy(BASE)
     r2 = copy.deepcopy(w["devices"][0])

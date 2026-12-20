@@ -106,6 +106,24 @@ class Validate(unittest.TestCase):
         w["wifi"]["ssids"][0]["ssid"] = 'a"b'
         self.assertIn("WIZ043", ids(w))
 
+    def test_others(self):
+        # andere Funknetze (TODO 51): Schlüssel, Typ, Kanal, Energie, neben AP
+        w = w_()
+        w["wifi"]["others"] = [{"key": "z2m", "type": "zigbee", "ch": 15, "near": "ap1", "energy": "11=-82 26:-90"},
+                               {"key": "ot", "type": "thread", "ch": "auto"}, {"key": "bt", "type": "bt"}]
+        self.assertEqual(sw.validate(sw.normalize(w)), [])
+        w["wifi"]["others"] = [{"key": "Z", "type": "zigbee"}, {"key": "a", "type": "funk"},
+                               {"key": "b", "type": "zigbee", "ch": 27}, {"key": "c", "type": "ble", "ch": 11},
+                               {"key": "d", "type": "zigbee", "energy": "11=-82 x"}, {"key": "e", "type": "ble", "energy": "11=1"},
+                               {"key": "f", "type": "thread", "energy": "10=-80"}, {"key": "g", "type": "thread", "near": "ap9"}]
+        e = sw.validate(sw.normalize(w))
+        self.assertEqual([x[0] for x in e], ["WIZ376", "WIZ377", "WIZ378", "WIZ378", "WIZ379", "WIZ379", "WIZ379", "WIZ380"])
+
+    def test_energy_of(self):
+        self.assertEqual(sw.energy_of("11=-82, 12=-75.5 13:-60.4;26=4.5"), [(11, -82), (12, -75), (13, -60), (26, 5)])
+        self.assertEqual(sw.energy_of(""), [])
+        self.assertIsNone(sw.energy_of("11=-82 zwölf"))
+
     def test_texts_exist(self):
         tpl = sw.templates(ROOT)
         for lg, t in tpl["texts"].items():
@@ -204,6 +222,16 @@ class Generate(unittest.TestCase):
         w = w_()
         f = sw.generate(w, self.tpl)
         self.assertEqual(sw.normalize(json.loads(f["wizard.json"])), w)
+
+    def test_others_generated(self):
+        w = w_()
+        w["wifi"]["others"] = [{"key": "z2m", "type": "zigbee", "ch": 15, "near": "ap1 , cm1", "energy": "11=-82 26:-90.5"},
+                               {"key": "ot", "type": "thread", "ch": "auto"}, {"key": "bt", "type": "bt"}]
+        f = sw.generate(sw.normalize(w), self.tpl)
+        self.assertIn('"others"={"z2m"={"type"="zigbee";"ch"=15;"near"="ap1,cm1";"energy"={"11"=-82;"26"=-90}};'
+                      '"ot"={"type"="thread";"ch"="auto"};"bt"={"type"="bt"}}', f["wifi.rsc"])
+        f = sw.generate(sw.normalize(w_()), self.tpl)
+        self.assertIn('"others"={}', f["wifi.rsc"])
 
     def test_english(self):
         f = sw.generate(w_(lang="en"), self.tpl)

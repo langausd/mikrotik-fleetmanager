@@ -1814,7 +1814,9 @@ Kosten ein (auch mit `data=yes`; gelesen wird der Arbeitsstand in `work/`, kein 
 * **Kanalvorschlag:** Für jedes Zigbee-/Thread-Netz mit `"ch"="auto"` nennt der Befehl unter jedem
   Vorschlag den 802.15.4-Kanal, den dessen WLAN-Kanäle am wenigsten überdecken (APs aus `near`
   dreifach). Ein Kanal, auf dem schon ein anderes 802.15.4-Netz funkt, kostet 100, ein direkter
-  Nachbarkanal 2. Kanal 26 verliert jeden Gleichstand (manche Geräte können ihn nicht oder nur mit
+  Nachbarkanal 2. Hat der Koordinator die Energie je Kanal gemessen (`energy`, unten), kostet ein lauter Kanal mehr:
+  dBm wie ein WLAN mit diesem Signal (`(dBm + 95) / 5`, −60 dBm = 7), Prozent mal 0,12 (100 % = 12) – zum Vergleich:
+  ein voll überlappender AP kostet 4, an einem `near`-AP 12. Kanal 26 verliert jeden Gleichstand (manche Geräte können ihn nicht oder nur mit
   weniger Leistung), danach gewinnt der größere Abstand zum nächsten WLAN-Kanal.
 * **`$cfmCheck`** prüft Typ, Kanal und Gewicht, warnt bei unbekannten `near`-APs, bei zwei
   802.15.4-Netzen auf demselben Kanal und wenn ein Pin in `radios` (2,4 GHz) einen festen
@@ -1824,6 +1826,28 @@ Kosten ein (auch mit `data=yes`; gelesen wird der Arbeitsstand in `work/`, kein 
   überdeckt das ganze Band; für ein Netz auf 24–26 eignen sich 1/6/11 (25/26) oder 1/5/9.
 * Auch auf einem freien Kanal kann ein AP direkt neben einem Koordinator dessen Empfänger
   übersteuern: 1–2 m Abstand halten.
+
+#### Werte finden: Kanal, Energie, `near` (DW3.5.1)
+
+Die Einträge pflegst du von Hand. Beim Zusammentragen hilft `tools/rf-others.py` (fragt nach oder liest die Dateien
+unten, gibt die Zeile `"others"={…}` aus) und im Konfigurations-Wizard der Abschnitt „Andere Funknetze“ (WLAN, unter
+„Alle Optionen“). `"energy"={"11"=-82;"12"=-75;…}` ist optional, nur für `zigbee`/`thread`: ganze Zahlen, negativ =
+dBm, sonst Prozent; `$cfmCheck` prüft Kanal 11–26 und Wert −100…100. Die Messung gilt am Ort des Koordinators – sie
+sagt, welche 802.15.4-Kanäle dort ohnehin laut sind (WLAN der Nachbarn, Mikrowelle), und hilft bei `"ch"="auto"`.
+
+| Quelle | Kanal | Energie je Kanal | mit `rf-others.py` |
+|---|---|---|---|
+| **Zigbee2MQTT** | Frontend unter Einstellungen (Settings, Advanced); `configuration.yaml` → `advanced: channel:`; MQTT `zigbee2mqtt/bridge/info` → `network.channel` | keine eigene Messung | `--z2m configuration.yaml` oder die gespeicherte `bridge/info` (`mosquitto_sub -t zigbee2mqtt/bridge/info -C 1 > info.json`) |
+| **ZHA** (Home Assistant) | Einstellungen → Geräte & Dienste → Zigbee → Konfigurieren: Kanal; in der Diagnose unter `network_info.channel` | „Diagnose herunterladen“ der ZHA-Integration: `energy_scan` (Prozent je Kanal, gemessen beim Start von ZHA) | `--zha config_entry-zha-….json` |
+| **OpenThread Border Router** (OTBR, auch das Add-on in HA, Matter über Thread) | `ot-ctl channel`; in HA: Thread-Integration → Netzwerk | `ot-ctl scan energy 300` (RSSI in dBm je Kanal, kurz vorher ohne Last messen) | Ausgabe beider Befehle in eine Datei, `--ot datei.txt` |
+| **Andere Koordinatoren** (deCONZ/Phoscon, Hersteller-Bridges wie Hue oder IKEA) | in deren Oberfläche bzw. App, meist unter Gateway/Netzwerk | selten verfügbar | von Hand |
+| **Milight/MiBoxer**, **BLE**, **Bluetooth classic** | fest (Tabelle oben), kein Kanal | – | nur Typ und `near` |
+
+* **`near`:** die APs, die näher als etwa 5 m am Sender stehen oder im selben Raum – beim Koordinator (USB-Stick am
+  Server, Bridge), nicht bei den Endgeräten. Mehrere mit Komma; die Namen wie im Inventar.
+* **Mehrere Zigbee-/Thread-Netze** je ein Eintrag; zwei auf demselben Kanal meldet `$cfmCheck`.
+* **Werte veralten:** Ein neuer Nachbar oder ein umgestellter AP ändert die Energie. Nach einem Kanalwechsel des WLANs
+  lohnt ein neuer Scan am Koordinator, bevor du den 802.15.4-Kanal anfasst.
 
 ### 8.8 WireGuard-Fernzugang
 

@@ -70,6 +70,9 @@
 #            "ap1,ap2" - dort zählt das Netz dreifach) und "w" (Gewicht dort, Standard je Typ):
 #              "others"={"zha"={"type"="zigbee";"ch"=25;"near"="ap1"};"otbr"={"type"="thread";"ch"="auto"}}
 #            $cfmCheck warnt, wenn ein Pin in radios einen festen Zigbee-/Thread-Kanal überdeckt.
+#            Optional "energy"={"11"=-82;"12"=-75;...}: am Koordinator gemessene Energie je Kanal (dBm negativ,
+#            sonst Prozent, ganze Zahlen) - lauter Kanal kostet beim Vorschlag für "auto" mehr (DW3.5.1). Werte
+#            finden: Admin-Guide 8.7, tools/rf-others.py
 # Eigene Radios des CAPsMAN-Geräts: Hostfile capsmanRadios="yes" (DW1.7)
 # 5 GHz (TODO 87, Befund 2026-11-16): In DE gelten auf 5150-5350 und 5470-5725 bis 23 bzw. 30 dBm EIRP, auf
 #            5745-5825 nur 14 dBm (SRD-Band) - aus einem gemischten Pool wählte RouterOS den oberen Bereich, 9 dB

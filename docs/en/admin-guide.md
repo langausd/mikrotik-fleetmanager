@@ -1752,7 +1752,10 @@ Wi-Fi. You enter them in `wifi.rsc` under `others`, and `$cfmWifiScan` includes 
   numbers but hardly changes the proposal. AFH avoids busy channels by itself.
 * **Channel proposal:** for every Zigbee/Thread network with `"ch"="auto"`, the command names under each proposal the
   802.15.4 channel that its Wi-Fi channels cover least (APs from `near` count triple). A channel on which another
-  802.15.4 network already transmits costs 100, a directly adjacent channel 2. Channel 26 loses every tie (some devices
+  802.15.4 network already transmits costs 100, a directly adjacent channel 2. If the coordinator measured the energy
+  per channel (`energy`, below), a loud channel costs more: dBm like a Wi-Fi with this signal (`(dBm + 95) / 5`,
+  −60 dBm = 7), percent times 0.12 (100 % = 12) – for comparison: a fully overlapping AP costs 4, at a `near` AP 12.
+  Channel 26 loses every tie (some devices
   cannot use it, or only with less power); after that, the larger distance to the nearest Wi-Fi channel wins.
 * **`$cfmCheck`** checks type, channel and weight, and warns about unknown `near` APs, about two 802.15.4 networks on the
   same channel, and when a pin in `radios` (2.4 GHz) covers a fixed Zigbee/Thread channel – at an AP from `near`,
@@ -1761,6 +1764,29 @@ Wi-Fi. You enter them in `wifi.rsc` under `others`, and `$cfmWifiScan` includes 
   changes via the pending dataset without re-pairing. The 1/5/9/13 grid covers the whole band; for a network on 24–26,
   1/6/11 (25/26) or 1/5/9 are suitable.
 * Even on a free channel, an AP right next to a coordinator can overload its receiver: keep 1–2 m distance.
+
+
+#### Finding the values: channel, energy, `near` (DW3.5.1)
+
+You maintain the entries by hand. `tools/rf-others.py` helps to put them together (asks or reads the files below, prints
+the line `"others"={…}`), and so does the section "Other radio networks" in the configuration wizard (Wi-Fi, under "All
+options"). `"energy"={"11"=-82;"12"=-75;…}` is optional, only for `zigbee`/`thread`: integers, negative = dBm, otherwise
+percent; `$cfmCheck` checks channel 11–26 and value −100…100. The measurement applies at the coordinator's location –
+it tells which 802.15.4 channels are loud there anyway (neighbors' Wi-Fi, microwave) and helps with `"ch"="auto"`.
+
+| Source | Channel | Energy per channel | with `rf-others.py` |
+|---|---|---|---|
+| **Zigbee2MQTT** | frontend under Settings (Advanced); `configuration.yaml` → `advanced: channel:`; MQTT `zigbee2mqtt/bridge/info` → `network.channel` | no measurement of its own | `--z2m configuration.yaml` or the saved `bridge/info` (`mosquitto_sub -t zigbee2mqtt/bridge/info -C 1 > info.json`) |
+| **ZHA** (Home Assistant) | Settings → Devices & services → Zigbee → Configure: channel; in the diagnostics under `network_info.channel` | "Download diagnostics" of the ZHA integration: `energy_scan` (percent per channel, measured when ZHA starts) | `--zha config_entry-zha-….json` |
+| **OpenThread Border Router** (OTBR, also the add-on in HA, Matter over Thread) | `ot-ctl channel`; in HA: Thread integration → network | `ot-ctl scan energy 300` (RSSI in dBm per channel, measure without load shortly before) | output of both commands into one file, `--ot file.txt` |
+| **Other coordinators** (deCONZ/Phoscon, vendor bridges such as Hue or IKEA) | in their interface or app, usually under gateway/network | rarely available | by hand |
+| **Milight/MiBoxer**, **BLE**, **Bluetooth classic** | fixed (table above), no channel | – | only type and `near` |
+
+* **`near`:** the APs closer than about 5 m to the transmitter or in the same room – at the coordinator (USB stick on the
+  server, bridge), not at the end devices. Several with commas; the names as in the inventory.
+* **Several Zigbee/Thread networks:** one entry each; `$cfmCheck` reports two on the same channel.
+* **Values age:** a new neighbor or a re-tuned AP changes the energy. After a Wi-Fi channel change a new scan at the
+  coordinator is worthwhile before you touch the 802.15.4 channel.
 
 ### 8.8 WireGuard remote access
 

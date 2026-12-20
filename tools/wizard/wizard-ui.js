@@ -18,6 +18,7 @@
     WIZ028: "dpeer", WIZ029: "dpeerport", WIZ032: "dwanif", WIZ033: "dwangw", WIZ034: "dports" };
   const VLF = { WIZ010: "vid", WIZ011: "vname", WIZ013: "dhcp", WIZ014: "vnet", WIZ015: "vnet" };
   const SSF = { WIZ017: "sname", WIZ042: "skey", WIZ043: "sname", WIZ044: "svlan", WIZ045: "sband" };
+  const OTF = { WIZ376: "okey", WIZ377: "otype", WIZ378: "och", WIZ379: "oen", WIZ380: "onear" };
 
   const MODEKEY = "cfm-wizard-mode";
   const store = {
@@ -60,7 +61,7 @@
         { vid: 40, name: "GAST", zone: "guest", dhcp: "100-200" }],
       devices: [{ name: "cm1", role: "switch,manager", ring: 2, ip: "192.168.10.2", state: "new", uplink: "ether1" }],
       wifi: { country: "Germany", ssids: [{ key: "main", ssid: "", vlan: 20, bands: "2,5" },
-        { key: "guest", ssid: "", vlan: 40, bands: "2,5", isolation: true }] },
+        { key: "guest", ssid: "", vlan: 40, bands: "2,5", isolation: true }], others: [] },
     });
   }
   let st;
@@ -157,6 +158,7 @@
     if (DEVF[id]) { f = DEVF[id]; i = w.devices.findIndex((d) => d.name === kw.n); }
     else if (VLF[id]) { f = VLF[id]; i = w.vlans.findIndex((v) => v.vid === kw.v); }
     else if (SSF[id]) { f = SSF[id]; i = w.wifi.ssids.findIndex((x) => x.key === kw.k); }
+    else if (OTF[id]) { f = OTF[id]; i = w.wifi.others.findIndex((x) => x.key === kw.k); }
     return i < 0 ? "" : f + i;
   }
   function marks(e) {
@@ -636,6 +638,30 @@
       }),
       h("p", { class: "hint" }, T("WIZ375")),
       h("p", { class: "hint" }, T("WIZ301")),
+    ].concat(sw ? [] : others());
+  }
+
+  // Andere Funknetze im 2,4-GHz-Band (wifi.rsc others, TODO 51): nur unter „Alle Optionen“; wo die Werte herkommen,
+  // steht im Admin-Guide (8.7), tools/rf-others.py liest sie aus Zigbee2MQTT, ZHA und OpenThread
+  function others() {
+    if (!Array.isArray(st.wifi.others)) st.wifi.others = [];
+    const ol = st.wifi.others;
+    const ty = ["zigbee", "thread", "milight-rgbw", "milight-cct", "milight-rgbcct", "ble", "bt"].map((x) => [x, x]);
+    const rows = ol.map((x, i) => h("tr", null,
+      h("td", null, inp(x, "key", { size: 8, id: "okey" + i, ph: "z2m" })),
+      h("td", null, sel(x, "type", ty, false, "otype" + i)),
+      h("td", null, inp(x, "ch", { size: 4, id: "och" + i, ph: "auto" })),
+      h("td", null, inp(x, "near", { size: 10, id: "onear" + i, ph: "ap1" })),
+      h("td", null, inp(x, "energy", { size: 26, id: "oen" + i, ph: "11=-82 12=-75 …" })),
+      h("td", null, btn("✕", () => { ol.splice(i, 1); changed(true); }, "subtle"))));
+    const doc = "../../docs/" + ui + "/admin-guide.md";
+    return [
+      h("h3", null, T("WIZ381")),
+      h("p", { class: "hint" }, T("WIZ387"), " ", h("a", { href: doc, target: "_blank" }, "admin-guide.md"), " (8.7)"),
+      ol.length ? h("table", { class: "tbl" },
+        h("tr", null, [T("WIZ295"), T("WIZ382"), T("WIZ383"), T("WIZ384"), T("WIZ385"), ""].map((x) => h("th", null, x))),
+        rows) : null,
+      btn(T("WIZ386"), () => { ol.push({ key: "", type: "zigbee", ch: "auto", near: "", energy: "" }); changed(true); }, "", "oadd"),
     ];
   }
 

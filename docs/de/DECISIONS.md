@@ -2631,6 +2631,31 @@ Kanal-Pools zentral in `wifi.rsc`, optionales Pinning pro AP ebenfalls in `wifi.
 
 **Begründung:** Ein harter Ausschluss ließe unter 1/5/9/13 keinen Kanal übrig (das Raster deckt 2402–2482 MHz lückenlos ab); die Kosten wägen so ab, wie es bei einer Kanalwahl von Hand an einem Standort geschah: Zigbee 25 neben dem Koordinator schwer, an entfernten APs leicht. Gewichte: Zigbee/Thread 60 (wie ein WLAN mit −35 dBm), Milight 30 und BLE-Advertising 20 je Frequenz, Bluetooth classic 2 je 1-MHz-Kanal (fast gleich auf allen WLAN-Kanälen). Überlappung eines schmalen Senders: bis 9 MHz neben der Kanalmitte 4, bis 13 MHz 1 (Seitenband, z.B. Zigbee 25 über WLAN 11), sonst 0. Beim Kanalvorschlag kostet ein belegter 802.15.4-Kanal 100, ein Nachbar 2, Kanal 26 verliert jeden Gleichstand. `$cfmCheck` rechnet ohne die Helfer aus `mgr-net` (heute `mgr-scan`; beim ersten Release mit DW3.5 laufen noch die alten Manager-Module). Energie-Messungen der Koordinatoren (ZHA, OpenThread `commissioner energy`) fließen noch nicht ein. Labor: `e2e.sh` Schritt 14 (erfundene Messung, Zigbee bei einem AP, Thread `auto`, Prüfung)
 
+##### <a id="dw3.5.1"></a>DW3.5.1 · Energie-Messungen der Koordinatoren, Helfer für die Werte
+
+*2026-12-20 · Nutzer (TODO 51)*
+
+**Frage:** Die Koordinatoren von Zigbee und Thread können die Energie je 802.15.4-Kanal messen (ZHA-Diagnose
+`energy_scan` in Prozent, OpenThread `scan energy` in dBm); die MikroTik-Radios sehen nur WLAN. Wie kommen die Werte in
+cfm, und wofür?
+
+**Optionen (gewählt fett):** **von Hand in `wifi.rsc` (`others` → `energy`), cfm rechnet damit; dazu Helfer: ein
+Werkzeug (`tools/rf-others.py`, liest Zigbee2MQTT, ZHA-Diagnose und `ot-ctl`) und ein Abschnitt im
+Konfigurations-Wizard, die Quellen ausführlich im Admin-Guide** · Werkzeug schreibt die Werte selbst · automatisch aus
+Home Assistant (Token)
+
+**Entscheidung:** `"energy"={"<Kanal>"=<Wert>;…}` je Zigbee-/Thread-Eintrag, ganze Zahlen, negativ = dBm, sonst Prozent.
+Der Kanalvorschlag für `"ch"="auto"` addiert je Kanal `(dBm + 95) / 5` bzw. `Prozent · 0,12` zu den Kosten (−60 dBm =
+7, 100 % = 12; ein voll überlappender AP kostet 4, an einem `near`-AP 12). `$cfmCheck`: Kanal 11–26, Wert −100…100
+(CHW089), `energy` an anderen Typen wird ignoriert (CHW088). Der Wizard (WLAN, „Alle Optionen“) nimmt Typ, Kanal,
+`near` und Energie als Text (`11=-82 12=-75`, gerundet) und schreibt `others` in `wifi.rsc` (Parität
+`wizard-core.js`/`sitewizard.py`); `rf-others.py` gibt dieselbe Zeile aus.
+
+**Begründung:** Die Messung gilt am Ort des Koordinators und ändert sich selten; ein Zugriff von cfm auf Home Assistant
+wäre ein weiterer Zugang mit Token für wenig Nutzen. Die Werte wirken nur auf den Vorschlag des 802.15.4-Kanals, nicht
+auf die WLAN-Kosten: Was dort laut ist, misst der WLAN-Scan selbst. Labor: `e2e.sh` Schritt 14 (Energie verschiebt den
+Thread-Vorschlag, Prüfung), Tests `rf-others-test.py`, `sitewizard-test.py`, `wizard-test.py`.
+
 #### <a id="dw3.6"></a>DW3.6 · 5-GHz-Pool der Vorlage: 5180–5240 und DFS, ohne 5745–5825
 
 *2026-11-16 · Nutzer (TODO 87)*

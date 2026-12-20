@@ -34,6 +34,7 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`doc-sync.py`](#doc-syncpy) | track translations of the docs per section: what needs updating in a language? |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor and cfm-DNS as bookmarks for WebFig |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS update for devices without internet |
+| [`rf-others.py`](#rf-otherspy) | other radio networks (Zigbee, Thread …) for `wifi.rsc` `others`: channel and energy from Zigbee2MQTT, ZHA, OpenThread |
 | [`npk-verify.py`](#npk-verifypy) | check RouterOS packages before uploading (NPK signature, SHA-256 from MikroTik) |
 | [`pcap-targets.py`](#pcap-targetspy) | internet targets of a device from a capture, proposal for `allow` |
 | [`wlan-btm.py`](#wlan-btmpy) | Wi-Fi capture: can a client do transition suggestions (802.11v), does it get any? |
@@ -409,6 +410,22 @@ tools/npk-verify.py --offline --strict pkg/     # only checksums next to the fil
   `--strict` also on `unchecked`.
 * The manager itself only checks the NPK signature when downloading: RouterOS cannot compute SHA-256 in a script
   (`:convert transform=` only knows `md5` and `sha512`).
+
+## `rf-others.py`
+
+Puts together the entries for `wifi.rsc` `others` (TODO 51, DW3.5.1): other radio networks in the 2.4 GHz band that
+`$cfmWifiScan` takes into account for the channel proposal. Without a file it asks per network (type, channel,
+energy, next to which AP); with a file it reads channel and energy itself:
+
+```bash
+tools/rf-others.py --overlay site-x                         # interactive, APs of the site to choose from
+tools/rf-others.py --z2m configuration.yaml --near ap1      # Zigbee2MQTT (also bridge/info as JSON)
+tools/rf-others.py --zha config_entry-zha.json --near ap2   # ZHA diagnostics from Home Assistant: channel, energy in %
+tools/rf-others.py --ot ot-ctl.txt --key otbr               # output of "ot-ctl channel" and "ot-ctl scan energy"
+```
+
+The output is the line `"others"={…}` for `wifi.rsc` and per network the value for the energy field of the wizard.
+Where the values are in Zigbee2MQTT, ZHA and OpenThread: admin guide 8.7 ("Finding the values").
 
 ## `pcap-targets.py`
 

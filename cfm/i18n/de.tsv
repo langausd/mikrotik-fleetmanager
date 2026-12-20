@@ -488,6 +488,8 @@ CHW084	L	wifi.rsc: channels 5: {over} MHz mit bis zu {w5} MHz reicht über 5725 
 CHW085	-	wifi.rsc: 5 GHz mit DFS-Kanälen (
 CHW086	-	{s}Pool {dc}
 CHW087	L	{s}): nach jedem Start eines Radios dort mindestens 60 s kein 5 GHz (CAC), bei Radar Kanalwechsel - auch im lokalen Fallback der APs
+CHW088	L	wifi.rsc others {k}: energy gilt nur für zigbee und thread (Typ {t}), wird ignoriert
+CHW089	L	wifi.rsc others {k}: energy als {{"11"=-82;...}} - Kanal 11 bis 26, ganze Zahl von -100 bis 100 (dBm oder Prozent)
 DNS000	-	DNS-Freischaltung
 DNS010	L	:{res}:{d}:{req} {t}
 DNU000	-	Web-Oberfläche DNS-Freischaltung
@@ -1224,6 +1226,7 @@ SCN050	-	  {k} ({t}): Kanal {bk} ({mhz} MHz)\n
 SCN051	-	 (Grenze {x})
 SCN052	-	{pl0} - bis 23 gerechnet wie gemessen (schafft jedes Radio), darüber Reserve bis 30 angenommen, zählt 1 je dB (sonst txPower)
 SCN053	-	Band 2,4 GHz (Standard); 5/6 GHz: band=5|6
+SCN054	-	, Energie für {n} Kanäle
 SEC000	-	Vault und Secrets
 SEC001	L	Aufruf: $cfmSecret key=<user.NAME|psk.SSIDKEY|vaultpw|wg.admin|wg.site|ddns.auth> value=<geheim>
 SEC002	-	Vault: {key} gesetzt (Vault-Version {ver}). Verteilung folgt automatisch.
@@ -1921,6 +1924,35 @@ TRC022	-	rsc-check: git nicht verwendbar ({e}); Pfade angeben
 TRC023	-	rsc-check: {n} Dateien geprüft, {f} Fehler, {h} Hinweise
 TRC024	-	rsc-check: Commit abgebrochen (Ausnahme: # rsc-check: erlaubt <regel>; übergehen: git commit --no-verify)
 TRC025	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TRF000	-	Werkzeug rf-others.py
+TRF001	-	Andere Funknetze im 2,4-GHz-Band für wifi.rsc others zusammenstellen (TODO 51, DW3.5.1); Einzelheiten im Kopf von tools/rf-others.py und im Admin-Guide 8.7 (Andere Funknetze).
+TRF002	-	Zigbee2MQTT: configuration.yaml oder bridge/info als JSON (Kanal)
+TRF003	-	ZHA: Diagnose aus Home Assistant als JSON (Kanal, Energie-Scan in Prozent)
+TRF004	-	OpenThread: Ausgabe von ot-ctl channel und ot-ctl scan energy (Kanal, Energie in dBm)
+TRF005	-	Schlüssel des Eintrags (Standard z2m, zha bzw. otbr)
+TRF006	-	AP(s) neben dem Sender, mit Komma
+TRF007	-	Overlay des Standorts: APs zur Auswahl und Prüfung von --near
+TRF008	-	Sprache der Ausgabe (de, en)
+TRF010	-	{k}: Schlüssel nur aus Kleinbuchstaben und Ziffern, erstes Zeichen ein Buchstabe
+TRF011	-	{k}: Typ {t} unbekannt
+TRF012	-	{k}: Kanal {c} – bei Zigbee/Thread 11 bis 26 oder auto, bei anderen Typen leer
+TRF013	-	{k}: Energie nur bei Zigbee/Thread, Kanal 11 bis 26, Wert -100 bis 100
+TRF014	-	{f}: weder Kanal noch Energie gefunden - Kanal bleibt auto
+TRF015	-	{k}: neben AP {n} - kein AP dieses Namens im Inventar
+TRF020	-	  bitte eins von: {c}
+TRF021	-	Typ (zigbee, thread, milight-rgbw, milight-cct, milight-rgbcct, ble, bt)
+TRF022	-	Schlüssel in wifi.rsc
+TRF023	-	Werte aus 1 = Zigbee2MQTT-Datei, 2 = ZHA-Diagnose, 3 = ot-ctl-Ausgabe, 4 = von Hand
+TRF024	-	Datei
+TRF025	-	  nicht gelesen: {e}
+TRF026	-	Kanal (11-26 oder auto)
+TRF027	-	Energie je Kanal, z.B. 11=-82 12=-75 (leer = keine)
+TRF028	-	  APs des Standorts: {a}
+TRF029	-	neben AP (Name, mehrere mit Komma, leer = keiner)
+TRF030	-	Weiteres Funknetz? (j/n)
+TRF031	-	Keine Datei angegeben - interaktiv. Wo die Werte stehen: Admin-Guide 8.7 (Andere Funknetze).
+TRF032	-	Für wifi.rsc (ersetzt "others"={{}}):
+TRF033	-	Wizard, Energie für {k}: {f}
 TRL000	-	Werkzeug release-check.py
 TRL001	-	Standortname
 TRL002	-	MAC
@@ -2420,3 +2452,15 @@ WIZ372	-	Management-Port: {dev} Port {port} – PC mit fester Adresse {ip}/24.
 WIZ373	-	WireGuard-Fernzugang über {r} – einrichten nach dem Onboarding, die Schritte stehen im Onboarding-Plan.
 WIZ374	-	Nach dem ersten Apply lassen die Geräte SSH und Winbox nur noch über die Wege zu, die du hier wählst. Ohne VLAN-Kenntnisse am einfachsten: der Management-Port.
 WIZ375	-	Schlüssel: kurzer Name für die Passphrase der SSID, Kleinbuchstaben und Ziffern, z.B. gast. Am Manager setzt du sie mit $cfmSecret key=psk.<schlüssel>.
+WIZ376	-	Funknetz {k}: Schlüssel nur aus Kleinbuchstaben und Ziffern (erstes Zeichen ein Buchstabe), jeder nur einmal
+WIZ377	-	Funknetz {k}: Typ {t} unbekannt
+WIZ378	-	Funknetz {k}: Kanal {c} – bei Zigbee/Thread 11 bis 26 oder auto, bei anderen Typen leer
+WIZ379	-	Funknetz {k}: Energie nur bei Zigbee/Thread, als Kanal=Wert (Kanal 11 bis 26, Wert in dBm oder Prozent, -100 bis 100)
+WIZ380	-	Funknetz {k}: neben AP {n} – kein Gerät dieses Namens
+WIZ381	-	Andere Funknetze im 2,4-GHz-Band
+WIZ382	-	Typ
+WIZ383	-	Kanal
+WIZ384	-	neben AP
+WIZ385	-	Energie je Kanal (optional)
+WIZ386	-	+ Funknetz
+WIZ387	-	Zigbee, Thread, Milight, Bluetooth im Haus: Der Kanalvorschlag ($cfmWifiScan) rechnet sie ein. Kanal 11–26 oder auto (cfm schlägt einen vor), neben AP: der AP nahe am Sender (mehrere mit Komma), Energie z.B. 11=-82 12=-75 … (dBm aus ot-ctl scan energy oder Prozent aus der ZHA-Diagnose). Wo du die Werte findest und wie tools/rf-others.py sie ausliest:

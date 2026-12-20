@@ -429,6 +429,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHW083` | `wifi.rsc: SSID {k}: fallback mit switch - im lokalen Fallback sendet sie unabhängig vom Schalter` |
 | `cfm-CHW084` | `wifi.rsc: channels 5: {over} MHz mit bis zu {w5} MHz reicht über 5725 MHz (Ende des Bands 5470-5725, EU) - aus dem Pool nehmen oder width schmaler; je AP z.B. radios "5"="5660/40" (DW3.8)` |
 | `cfm-CHW087` | `{s}): nach jedem Start eines Radios dort mindestens 60 s kein 5 GHz (CAC), bei Radar Kanalwechsel - auch im lokalen Fallback der APs` |
+| `cfm-CHW088` | `wifi.rsc others {k}: energy gilt nur für zigbee und thread (Typ {t}), wird ignoriert` |
+| `cfm-CHW089` | `wifi.rsc others {k}: energy als {{"11"=-82;...}} - Kanal 11 bis 26, ganze Zahl von -100 bis 100 (dBm oder Prozent)` |
 
 <a id="dns"></a>
 ## DNS – DNS-Freischaltung

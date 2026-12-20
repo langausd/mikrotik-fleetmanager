@@ -12,7 +12,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 * **Am 2026-12-20 (Nachtschicht, Branch `v0.9.2-dev`):** Prüfsummen der RouterOS-Pakete (37, DV1.4.1); feste
   WLAN-Interfaces abgebauter APs räumt der CAPsMAN auf (58, DW4.2.1); DNS-Selbstbedienung per https und auf allen
-  Routern (69, DN3.2.1).
+  Routern (69, DN3.2.1); Energie der 802.15.4-Koordinatoren im Kanalvorschlag, Helfer im Wizard und
+  `tools/rf-others.py` (51, DW3.5.1).
 * **Am 2026-12-13 (Nachtschicht):** Kanal-Scan bewertet ein Radio an der SRD-Grenze bis 23 dBm wie gemessen (124,
   DW3.9.4), `$cfmWifiScan` ohne `band=` nennt den Standard 2,4 GHz (120). Anlass: cAP ax am ersten Standort auf 5745
   mit 14 dBm EIRP, für einen Client im Nebenraum unsichtbar.
@@ -684,6 +685,11 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     (behandelt nur die Wirkung, der Nutzer wollte die Ursachen beheben); für MNDP mit Quelle `0.0.0.0`
     blieb nur der Empfänger, und die Regel trifft genau diese Pakete.
 <!-- -->
+51. ~~**Kanalplanung mit anderen Funknetzen – Rest**~~ – *erledigt 2026-12-20 (DW3.5.1, Admin-Guide 8.7):* Energie je
+    802.15.4-Kanal von Hand in `wifi.rsc` (`others` → `energy`), der Vorschlag für `"ch"="auto"` rechnet sie ein;
+    Helfer `tools/rf-others.py` (Zigbee2MQTT, ZHA-Diagnose, `ot-ctl`) und Abschnitt „Andere Funknetze“ im Wizard,
+    Quellen im Admin-Guide. Früher: Energie-Messungen der Koordinatoren einbeziehen (Energie-Scan je 802.15.4-Kanal
+    aus den ZHA-Diagnosedaten bzw. `commissioner energy` in OpenThread; die MikroTik-Radios sehen nur WLAN).
 52. ~~**Lesezeichen ohne Hantieren**~~ (Wunsch des Nutzers, 2026-10-15) – *erledigt 2026-10-22 (DT3.2): festes
     Lade-Lesezeichen „cfm“, das die Fassung vom Gerät startet (`cfm/work/web/`, mit dem Release zu Manager und
     CAPsMAN); entschieden aus den Wegen unten, im Labor geprüft (Verteilung je Rolle, Laden per REST mit nachgebildetem

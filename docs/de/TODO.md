@@ -180,7 +180,7 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   es greift die Schlussregel `drop`) und an Switch-Ports mit `hw=no`.
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
-* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67, 68, 73, 75,
+* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 48, 49, 54, 55, 58, 62, 63, 65, 67, 68, 73, 75,
   79–81, 102–104, 108, 112, 114, 118, 119.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
@@ -374,9 +374,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     * „wifi - add a default-country parameter in radio settings“, „ethernet - move the port bandwidth
       setting to the switch port menu“ (cfm setzt beides nicht).
 <!-- -->
-51. **Kanalplanung mit anderen Funknetzen – Rest** (umgesetzt: DW3.5): Energie-Messungen der Koordinatoren
-    einbeziehen (Energie-Scan je 802.15.4-Kanal aus den ZHA-Diagnosedaten bzw. `commissioner energy` in
-    OpenThread; die MikroTik-Radios sehen nur WLAN).
 <!-- -->
 54. **LibreNMS – Rest** (umgesetzt: DU4.3, Admin-Guide 8.12; SNMP und Syslog auf Hardware bestanden,
     [TEST-STATUS.md](TEST-STATUS.md#bestanden)): Geräte per LibreNMS-API aus dem Inventar anlegen (Nutzer: später;

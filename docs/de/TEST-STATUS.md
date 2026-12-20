@@ -299,6 +299,12 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (Schritt 13: Download von mikrotik.com abgebrochen) und 662/663 (14g, Timing im Test, behoben in `f2125bf`).
   Tool-Tests grün. Offen: ein voller `e2e.sh`-Lauf ohne ✘.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
+* **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `4bc687e`):**
+  `e2e.sh fresh` 656/663. Alle sieben ✘ haben eine Ursache: 7.26rc2 setzt im device-mode
+  `allowed-versions: 7.24.4..7.*,7.23.7..7.23.*,6.49.22..6.49.*` und verweigert den Downgrade des Labors auf 7.24.1
+  („will not install package system-7.24.1, not allowed by device-mode“, von Hand auf cm2 nachgestellt). Der Agent
+  meldet richtig `APL057` (Schritt 13), die Folgeprüfungen (Auftrag offen, Spiegel-Update „hat bereits“, offener
+  Zustand `update:cm2` in `notify.dat`, 14f) scheitern daran. Sonst kein Befund; Changelog-Punkte: TODO 49.
 
 ## Hardware
 

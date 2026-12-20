@@ -361,8 +361,28 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     mit `wifiDebug`; 2. geht es dort, CAPsMAN-Rolle auf ein Gerät ohne eigene Radios legen (6.6), dann MLO an allen
     Wi-Fi-7-APs; 3. sonst den lokalen Datenweg weiter untersuchen (Mitschnitt, Doku/Forum, wie `mld1` neu entsteht).
     Danach ggf. MLO für weitere SSIDs oder lokal (32).
-49. **RouterOS 7.26beta1 (Kanal development, 2026-10-01)** – `e2e.sh` im Labor grün ([TEST-STATUS.md](TEST-STATUS.md)).
-    Punkte aus dem Changelog, die cfm berühren können:
+49. **RouterOS 7.26** – 7.26beta1 (Kanal development, 2026-10-01): `e2e.sh` im Labor grün; 7.26rc2 (2026-12-08):
+    `e2e.sh` 656/663, alle ✘ durch die Downgrade-Sperre unten ([TEST-STATUS.md](TEST-STATUS.md#läufe-je-routeros-version)).
+    Entscheidung 20.12.: nur Labor und Changelog, neue Funktionen erst mit 7.26 stable.
+    Befunde aus 7.26rc2, die cfm betreffen (zu tun mit stable):
+    * **Downgrade-Sperre im device-mode:** `allowed-versions` (7.26rc2: `7.24.4..7.*`, …); ältere Pakete
+      installiert RouterOS nicht (Log `system,error … not allowed by device-mode`), ändern nur mit Bestätigung am
+      Gerät. `$cfmUpgrade` prüft das nicht, der Agent meldet nach dem Neustart nur `APL057`. Mit stable:
+      `allowed-versions` in den Gerätestatus, `$cfmUpgrade`/`check=yes` lehnt ein Ziel außerhalb ab, der Agent nennt
+      den Grund. Labor: Downgrade-Ziel in `e2e.sh` 13 von 7.24.1 auf eine erlaubte Version (7.24.5) anheben.
+    * **wifi: CAPsMAN-Interfaces nach Radioverlust nicht entfernbar** – behoben in 7.26; unter 7.25 kann das Aufräumen
+      von TODO 58 (DW4.2.1) an solchen Interfaces `WIF051` melden. Auf Hardware beobachten.
+    * **wifi-qcom: antenna-gain wirkt auf die Sendeleistung** – `txPower` je AP (DW3.7) und die Prüfung der Grenzen
+      mit stable nachmessen.
+    * **wifi: Kanalangabe des CAP nach CAPsMAN-Wechsel** (TODO 91) und **MLD-Verkehr über CAPsMAN** (TODO 48) – mit
+      stable dort nachprüfen.
+    * **ssh: Exitcode bei fehlgeschlagenem Befehl** – `$cfmExec` und `tools/` werten Exitcodes aus; mit stable prüfen,
+      ob ein bisher „grüner“ Aufruf jetzt scheitert. **ssh: ECDSA-Schlüssel** – DS3.3 lässt drei Typen zu, ggf. erweitern.
+    * **WPA2-Passwort 8–63 Zeichen erzwungen** (`$cfmCheck` prüft die Länge der WLAN-Passwörter im Vault noch nicht – ergänzen), **WPA3-Übergang lehnt Clients ohne MFP ab** (Hinweis
+      im Admin-Guide), **REST-Login ohne Policy `api`** behoben (DN3.2.1 nutzt REST), **console: Größenangaben G/M**
+      (DNS `cache-size`), **wireguard: ohne Peers nicht mehr running**, **netinstall aus dem Update-Kanal** (TODO 79),
+      **Zertifikat per PEM einfügen**, **SNMP AES-256** (DU4.3), **system: VRF für Paket-Updates** (DV1.5).
+    Punkte aus dem Changelog von 7.26beta1, die cfm berühren können:
     * „l3hw - add VRRP hardware offloading support“: DR1.2 schaltet für VRRP das Routing im Switch-Chip
       ab. Mit 7.26 prüfen, ob ein CRS als VRRP-Router im Chip routen kann (Zonen-Firewall bleibt aber in
       der CPU – also nur für Netze ohne Filter interessant).

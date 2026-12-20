@@ -545,7 +545,8 @@ nur Wiederholungen per Name · Release mit bekanntem Fehler, Abhilfe erst mit de
 `state.json` auf dem Flash)
 
 **Entscheidung:** Helfer `$cfmFGet` (in `lib/agent.rsc` und `lib/lib.rsc`, gleiche Fassung). Gelingt das Lesen erst über
-die Dateiliste, steht `cfm-APL075` als Warnung im Log, sonst endet `must=yes` mit `cfm-APL076`. `$cfmWrite` schreibt bei
+die Dateiliste, steht `cfm-APL075` im Log (ab 0.9.2 als Info, als Warnung erst ab dem zweiten Versuch; siehe Nachtrag),
+sonst endet `must=yes` mit `cfm-APL076`. `$cfmWrite` schreibt bei
 „file already exists“ über die Dateiliste. Ein nicht lesbarer Download zählt in `$cfmGetFiles` wie ein unvollständiger
 (neu laden statt Abbruch). Skripte, die eine Rolle als `/system/script` anlegt (Schalter `base.portsw`,
 `capsman.ssidcheck`), lesen weiter selbst: Sie laufen auch ohne vorherigen Agent-Lauf. `/import` per Name bleibt.
@@ -556,7 +557,7 @@ offen ([Eigenheiten](ROUTEROS-QUIRKS.md)).
 
 *Nachtrag 2026-12-20 (Hardware 0.9.1-rc2, ein Tag):* Umweg am CRS328 in 13 von ~74 Läufen, hEX 4, hEX S 2, CRS310 0;
 keine Abbrüche. Nutzer: Warnung für 0.9.1 lassen (bekannt, Release-Notes), in 0.9.2 `cfm-APL075` als Info, Warnung erst
-ab dem zweiten Versuch.
+ab dem zweiten Versuch (umgesetzt 2026-12-20; `$cfmWrite` immer Info).
 
 #### <a id="dg4.5"></a>DG4.5 · Geänderte Dateien überschreiben statt löschen
 

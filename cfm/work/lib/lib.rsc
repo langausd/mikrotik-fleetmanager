@@ -444,7 +444,8 @@
 # Apply hieß das Rollback mit Neustart. Erst per Name (schnell, TODO 21), sonst über die Dateiliste; must=yes: die
 # Datei muss da sein, bis zu fünf Versuche mit 1 s Pause (wie DM1.1.1), danach Fehler. $1=Datei, p=Eigenschaft
 # (Standard contents). Gleiche Fassung in lib/agent.rsc (dort vor dem Import dieser Datei gebraucht); ein
-# Zugriff über die Dateiliste steht als Warnung im Log.
+# Zugriff über die Dateiliste steht als Info im Log, als Warnung erst ab dem zweiten Versuch (häufig: am CRS328 etwa jeder
+# sechste Lauf, Nutzer 2026-12-20).
 :global cfmFGet do={
   :local pp [:tostr $p]
   :if ([:len $pp] = 0) do={ :set pp "contents" }
@@ -461,7 +462,7 @@
           :local id [/file/find where name=$1]
           :if ([:len $id] > 0) do={ :set r [/file/get ($id->0) $pp]; :set ok true }
         } do={}
-        :if ($ok) do={ :log warning ({%APL075 f=$1 t=$t%}) }
+        :if ($ok) do={ :if ($t > 1) do={ :log warning ({%APL075 f=$1 t=$t%}) } else={ :log info ({%APL075 f=$1 t=$t%}) } }
       }
     }
   }

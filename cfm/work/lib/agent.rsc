@@ -42,7 +42,7 @@
           :local id [/file/find where name=$1]
           :if ([:len $id] > 0) do={ :set r [/file/get ($id->0) $pp]; :set ok true }
         } do={}
-        :if ($ok) do={ :log warning ({%APL075 f=$1 t=$t%}) }
+        :if ($ok) do={ :if ($t > 1) do={ :log warning ({%APL075 f=$1 t=$t%}) } else={ :log info ({%APL075 f=$1 t=$t%}) } }
       }
     }
   }
@@ -61,7 +61,7 @@
       :local id [/file/find where name=$1]
       :if ([:len $id] = 0) do={ :error $e }
       /file/set ($id->0) contents=$2
-      :log warning ({%APL075 f=$1 t=1%})
+      :log info ({%APL075 f=$1 t=1%})
     }
   }
 }

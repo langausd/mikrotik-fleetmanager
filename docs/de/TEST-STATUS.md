@@ -543,6 +543,12 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Gerät; `$cfmPerf` auf allen Modellen. **Befunde:** CRS328 mit 16 MB Flash voll (TODO 129); `/file/get` auf `flash/`
   sporadisch „no such item“ – mit rc1 ein Rollback mit Neustart am CRS310, mit rc2 (DG4.4.1) nur noch der Umweg
   (CRS328 13 von ~74 Läufen, hEX 4, hEX S 2); `"via"="wan"` mit VRRP beantwortet den anderen Standort nicht (TODO 128).
+  Dazu am 20./21.12.: eigene DNS-Einträge (`records`, TODO 117) aus den `post.rsc` dreier Router umgezogen –
+  übernommen, der vierte Router bekam sie neu, alle lösen auf; `$cfmWifiScan band=5 data=yes` rechnet den cAP ax an
+  der SRD-Grenze „bis 23 wie gemessen“, ohne 5745 im Vorschlag (TODO 124); cfm-Editor nach abgelaufener Anmeldung
+  (TODO 116, auch am ersten Standort); `netbox-compare.py`, `footprint.py` (= `$cfmPerf`). **Befund:** Der Probelauf
+  (`$cfmPlan`) legt mit 0.9.1 `pl/` auf den Flash und füllte den CRS328 bis zur Reserve (TODO 129); `$cfmPlan` wartet
+  3 min, der CRS328 braucht länger.
 
 ## Offen auf Hardware
 
@@ -553,15 +559,6 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   * `$cfmPlan` an einem Router mit Warnung des Probelaufs: ein Präfix „Warnung: “, Umlaute, keine Dublette zu
     `$cfmCheck`.
   * `$cfmChannels` zeigt ein Radio ohne Kanal mit „aus“.
-* **cfm-Editor nach abgelaufener Anmeldung** (TODO 116, 2026-12-07, Browser-Test): am Manager das Passwort des Users
-  ändern, dann im offenen Editor eine Datei öffnen. Erwartet: Anmeldung über der Ansicht, nach Abbrechen rot „Nicht
-  angemeldet“; gleiches in cfm-DNS.
-* **Eigene DNS-Einträge** (DN3.3, TODO 117, 2026-12-07, Labor `e2e-vrrp.sh` 14, `e2e.sh` 14s): Einträge am ersten
-  Standort aus den `post.rsc` nach `records` umziehen, im selben Release. Erwartet: `$cfmCheck` ohne Doppel-Meldung,
-  Apply ohne Fehler, die Namen lösen auf allen Routern auf.
-* **Kanal-Scan: Radio an der SRD-Grenze** (DW3.9.4, TODO 124, 2026-12-13, Labor `e2e.sh`): `$cfmWifiScan band=5
-  data=yes` auf den Messdaten des ersten Standorts. Erwartet: Zeile „bis 23 gerechnet wie gemessen“ für den cAP ax,
-  Vorschlag ohne 5745 für ihn (DFS-Kanal mit 23 dBm).
 * **Standort über den Internet-Router** (DR4.3.2, TODO 122, 2026-12-10, Labor `e2e-vrrp.sh` 5d): an beiden Standorten
   `"via"="wan"` in `sites` (ohne `pubkey`, LAN-LAN-VPN der Fritz!Boxen) → Release. Erwartet: `dig @<Resolver-VIP>
   <name>` aus dem anderen Standort wird beantwortet, ein Client mit dem eigenen Router als DNS löst Namen beider

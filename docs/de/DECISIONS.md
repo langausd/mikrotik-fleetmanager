@@ -536,8 +536,8 @@ Im Labor gefunden und behoben (2026-10-04): Eine gelöschte Datei liefert `/file
 brach ab), beim Prüfen eines Feature-Moduls (`$cfmFeat`, APL053), in `$cfmWrite` (`/file/add` „file already exists“),
 beim Lesen von Manifest und `state.json` (der Lauf vergaß „bad“ und wendete eine gescheiterte Version an) und am
 18.12. beim täglichen Reapply ohne Änderung für `dl/lib/agent.rsc`, die seit einem Tag unverändert lag (`roles/base`
-→ Rollback mit Neustart des Switches, alle VMs dahinter ~70 s weg). hEX und hEX S mit `flash/cfm` blieben ohne Fehler;
-im CHR tritt es nicht auf.
+→ Rollback mit Neustart des Switches, alle VMs dahinter ~70 s weg). hEX und hEX S mit `flash/cfm` blieben dabei
+ohne Fehler (mit 0.9.1-rc2 aber auch sie, seltener); im CHR tritt es nicht auf.
 
 **Optionen (gewählt fett):** **ein Helfer `$cfmFGet` für alle Lesestellen im Apply: erst per Name (schnell, TODO 21),
 sonst über die Dateiliste; Dateien, die da sein müssen (`must=yes`), bis zu fünf Versuche mit 1 s Pause wie DM1.1.1** ·
@@ -553,6 +553,10 @@ die Dateiliste, steht `cfm-APL075` als Warnung im Log, sonst endet `must=yes` mi
 **Begründung:** Der Fehler kostet am Gerät einen Neustart, auch ohne Änderung. Die Dateiliste kostet nur im
 Fehlerfall Zeit (Manager 1343 Dateien 27 ms, CRS328 ~0,1 s); die Warnung zeigt, ob der Umweg greift. Ursache in RouterOS
 offen ([Eigenheiten](ROUTEROS-QUIRKS.md)).
+
+*Nachtrag 2026-12-20 (Hardware 0.9.1-rc2, ein Tag):* Umweg am CRS328 in 13 von ~74 Läufen, hEX 4, hEX S 2, CRS310 0;
+keine Abbrüche. Nutzer: Warnung für 0.9.1 lassen (bekannt, Release-Notes), in 0.9.2 `cfm-APL075` als Info, Warnung erst
+ab dem zweiten Versuch.
 
 #### <a id="dg4.5"></a>DG4.5 · Geänderte Dateien überschreiben statt löschen
 

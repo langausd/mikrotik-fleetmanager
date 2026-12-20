@@ -34,6 +34,7 @@ unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst d
 | [`doc-sync.py`](#doc-syncpy) | Übersetzungen der Doku abschnittsweise verfolgen: was ist in einer Sprache nachzuziehen? |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor und cfm-DNS als Lesezeichen für WebFig |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS-Update für Geräte ohne Internet |
+| [`npk-verify.py`](#npk-verifypy) | RouterOS-Pakete vor dem Hochladen prüfen (NPK-Kennung, SHA-256 von MikroTik) |
 | [`pcap-targets.py`](#pcap-targetspy) | Internet-Ziele eines Geräts aus einem Mitschnitt, Vorschlag für `allow` |
 | [`wlan-btm.py`](#wlan-btmpy) | WLAN-Mitschnitt: kann ein Client Wechselvorschläge (802.11v), bekommt er welche? |
 | [`wifi-sign.py`](#wifi-signpy) | WLAN-Schild als A4-PDF: QR-Code, SSID, Passphrase (de/en) |
@@ -392,6 +393,28 @@ Ist das Update durch, beendest du den Spiegel mit Strg+C.
 * Ohne root: `--port 8080` und eine Weiterleitung von Port 80 dorthin; `--bind <IP>` lauscht nur auf einer Adresse.
 * Die Geräte müssen deinen Rechner auf Port 80 erreichen (Firewall des Rechners). Die Pakete sind
   von MikroTik signiert, RouterOS prüft das beim Installieren.
+* Prüfsummen (DV1.4.1): Zu jedem Paket holt der Spiegel `<paket>.npk.sha256` von MikroTik mit und verwirft ein Paket,
+  dessen SHA-256 nicht passt. Ohne Prüfsumme (offline, nicht im Zwischenspeicher) warnt er und prüft nur die
+  NPK-Kennung; lege sie deshalb neben von Hand abgelegte Pakete (`npk-verify.py --save`).
+
+## `npk-verify.py`
+
+Prüft RouterOS-Pakete, bevor du sie auf den Manager (`cfm/pkg/<ver>/`, Manager ohne Internet) oder in den
+Zwischenspeicher des Spiegels legst (TODO 37, DV1.4.1): NPK-Kennung (bei `all_packages-*.zip` der Zip-Kopf) und
+SHA-256 gegen die Prüfsumme, die MikroTik neben jedes Paket legt.
+
+```bash
+tools/npk-verify.py ~/Downloads/routeros-7.25.2-arm64.npk ~/Downloads/wifi-qcom-7.25.2-arm64.npk
+tools/npk-verify.py --save pkg/7.25.2/          # Verzeichnis; geholte Prüfsummen als .sha256 daneben ablegen
+tools/npk-verify.py --offline --strict pkg/     # nur Prüfsummen daneben; ohne Prüfsumme = Fehler
+```
+
+* Die Prüfsumme kommt aus `<datei>.sha256` daneben, sonst von `download.mikrotik.com/routeros/<ver>/` (Version aus
+  dem Dateinamen); `--offline` holt nichts.
+* Je Datei `ok`, `FALSCH`, `keine NPK-Kennung` oder `ungeprüft`; Exit-Code 1 bei `FALSCH` oder fehlender Kennung, mit
+  `--strict` auch bei `ungeprüft`.
+* Der Manager prüft beim Download selbst nur die NPK-Kennung: RouterOS kann per Skript keine SHA-256 rechnen
+  (`:convert transform=` kennt nur `md5` und `sha512`).
 
 ## `pcap-targets.py`
 

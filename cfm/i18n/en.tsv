@@ -1828,6 +1828,22 @@ TNS024	-	create the site from the answers of the configuration wizard (wizard.js
 TNS025	-	DIR missing (or --from wizard.json)
 TNS026	-	new-site: cannot read {f}: {e}
 TNS027	-	new-site: {r} created ({n} devices in the inventory). Continue with {r2}/ONBOARDING.md
+TNV000	-	tool npk-verify.py
+TNV001	-	check RouterOS packages before uploading: NPK signature and SHA-256 against MikroTik's checksum (TODO 37, DV1.4.1); details in the head of tools/npk-verify.py.
+TNV002	-	no NPK signature  {f}
+TNV003	-	unchecked  {f} (no checksum found)
+TNV004	-	WRONG  {f} (MikroTik {e}, file {g})
+TNV005	-	ok  {f} ({s})
+TNV006	-	checksum next to it
+TNV007	-	checksum from download.mikrotik.com
+TNV008	-	package files (.npk, all_packages-*.zip) or directories
+TNV009	-	fetch nothing from MikroTik, only <file>.sha256 next to the file
+TNV010	-	store fetched checksums as <file>.sha256 next to the file (for upgrade-mirror.py --offline)
+TNV011	-	also count unchecked files (without checksum) as errors
+TNV012	-	language of the output (de, en)
+TNV013	-	no package files found
+TNV014	-	not found: {f}
+TNV015	-	result: {o} ok, {b} faulty, {u} unchecked
 TNX000	-	NetBox custom script cfm_abgleich.py
 TNX001	-	compare the planning of the site with cfm (intended) and the devices (live) – changes nothing
 TNX002	-	site = cfm site (entry in /etc/cfm-netbox.json)
@@ -1947,6 +1963,9 @@ TUM009	-	version {v} not recognized
 TUM010	-	download in advance failed: {p} ({a})
 TUM011	-	mirror for RouterOS {v} written to {d} ({n} files + NEWESTa7.{c}) - delete it again after the update
 TUM012	-	mirror for RouterOS {v} (channel {c}) on {b}:{p}, cache {d} - stop with Ctrl+C
+TUM013	-	  {r}: SHA-256 checksum wrong (MikroTik {e}, file {g}), discarded
+TUM014	-	  {r}: no checksum (.sha256) found, only the NPK signature checked
+TUM015	-	  {r}: checksum matches
 TUP000	-	tool upload-seed.sh
 TUP003	-	--bootstrap without a path needs --overlay
 TUP004	-	bootstrap file missing: {f}

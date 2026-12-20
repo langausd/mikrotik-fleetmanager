@@ -1321,6 +1321,31 @@ Labor gegenseitig die Teildatei; der Tick überspringt dann, `$cfmMirror wait=ye
 
 **Begründung:** Befund an einem Standort: Das MGMT-VLAN hat kein Internet, Pakete kommen von Hand nach `cfm/pkg/<ver>/`. Bisher brach der Auftrag beim ersten fehlenden Paket ab. Die Mindestgröße (erst 100, dann 20 KB) war ein Notbehelf (TODO 37).
 
+##### <a id="dv1.4.1"></a>DV1.4.1 · Prüfsummen von MikroTik (SHA-256) für Pakete
+
+*2026-12-20 · Nutzer (TODO 37)*
+
+**Frage:** MikroTik legt neben jedes Paket eine Prüfsumme `<paket>.npk.sha256` (`<hex>  <dateiname>`, auf
+download.mikrotik.com und upgrade.mikrotik.com, auch für RCs und `all_packages-*.zip`; eine Sammelliste gibt es
+nicht). Wo nutzt cfm sie?
+
+**Optionen (gewählt fett):** **Linux-Seite (`upgrade-mirror.py`) und ein eigenes Prüfwerkzeug (`tools/npk-verify.py`)
+für Pakete, die von Hand auf den Manager kommen; der Manager prüft, falls RouterOS hashen kann** · nur
+`upgrade-mirror.py` · nur Manager
+
+**Entscheidung:** `upgrade-mirror.py` holt zu jedem Paket die `.sha256` mit und verwirft ein Paket mit falscher
+Prüfsumme (`TUM013`); fehlt sie, bleibt es bei der NPK-Kennung mit Warnung (`TUM014`). Pakete aus dem Zwischenspeicher
+prüft er beim ersten Ausliefern bzw. vor `--export` (ohne Netz gegen die `.sha256` daneben). `tools/npk-verify.py`
+prüft Dateien und Verzeichnisse vor dem Hochladen nach `cfm/pkg/<ver>/` (Prüfsumme daneben, sonst von
+download.mikrotik.com; `--save` legt sie ab, `--offline`, `--strict`). Der Manager (`$cfmUpgrade`) bleibt bei der
+NPK-Kennung.
+
+**Begründung:** RouterOS kann per Skript keine SHA-256 rechnen: `:convert transform=` kennt `md5` und `sha512` (Labor
+7.25.2, 2026-12-20), und das nur über eine Zeichenkette – ein Paket (12–20 MB) lässt sich nicht in einem Stück lesen
+(`/file get` bis ~60 KB, DV1.1). MikroTik veröffentlicht nur SHA-256. Die Signatur prüft RouterOS ohnehin beim
+Installieren; die Prüfsumme fängt vorher abgeschnittene oder falsche Dateien ab, bevor sie auf die Geräte gehen.
+Tests: `tools/npk-verify-test.py` (Werkzeug und Spiegel, ohne Netz).
+
 #### <a id="dv1.5"></a>DV1.5 · Eingebautes Update für Geräte mit 16 MB Flash
 
 *2026-10-03 · alt D63*
@@ -4281,3 +4306,13 @@ DG4.4.1, danach Labor, Kandidat neu am Standort.
 
 Nutzer nachts, nach dem Merge von `v0.9.1-dev` (DG4.4.1): TODO 129 auf `v0.9.2-dev` umsetzen, wie am 17.12. geplant
 (DG4.7). Labor und Hardware offen.
+
+### Nachtschicht: Prüfsummen, 7.26, Funknetze, AP-Abbau, DNS-Selbstbedienung (2026-12-20)
+
+Nutzer abends: TODO 37, 49, 51, 58 und 69 noch auf `v0.9.2-dev`, unbeaufsichtigt über Nacht. Vorgaben: 37 – Prüfsummen
+von MikroTik in `upgrade-mirror.py` und einem eigenen Prüfwerkzeug (DV1.4.1); 49 – nur Labor und Changelog von
+7.26rc2, keine neuen Funktionen bis 7.26 stable; 51 – Werte der 802.15.4-Netze weiter von Hand, dazu ein Helfer
+(Werkzeug und Abschnitt im Wizard) und die Informationsquellen im Admin-Guide; 58 – der Apply am CAPsMAN räumt die
+festen Interfaces abgebauter APs auf; 69 – Anmeldung per https unter einem eigenen Namen auf einer festen Adresse,
+http zu, sobald das Zertifikat passt; befristete Freischaltungen reicht der Router an die anderen Router weiter.
+

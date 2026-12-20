@@ -180,7 +180,7 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   es greift die Schlussregel `drop`) und an Switch-Ports mit `hw=no`.
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
-* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 37, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
+* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
   79–81, 102–104, 108, 112, 114, 118, 119.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
@@ -340,8 +340,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     abschalten (auf Routern bleibt es für die DNS-Selbstbedienung, DN3.2); Home-Assistant-Integration auf `api-ssl` umstellen (8.20, 6.7).
     *Meldung per `notify` bei TLS-Fehler oder Ablauf in weniger als 14 Tagen umgesetzt 1./2.12. (DS3.6.1, Labor).*
 <!-- -->
-37. **Paketprüfung – Rest** (umgesetzt: DV1.4, NPK-Kennung): Prüfsummen von MikroTik nutzen, falls es eine
-    Liste gibt.
 <!-- -->
 48. **RouterOS 7.25 – Rest** (Befunde und Changelog-Durchsicht: [DONE.md](DONE.md#frühere-fassungen),
     Läufe: [TEST-STATUS.md](TEST-STATUS.md)): **FT für MLD-Geräte** („wifi - add fast transition support for MLD

@@ -9,8 +9,9 @@ Flash zurecht (RouterOS lädt dann in den RAM).
 Der Spiegel liefert NEWESTa7.<Kanal> mit der festen Version (ein Update kann nur auf die angebotene
 Version gehen) und holt alles andere (CHANGELOG, Pakete, packages.csv) bei Bedarf von
 https://upgrade.mikrotik.com in den Zwischenspeicher. Ohne Internet hier vorher die Dateien unter
-<dir>/routeros/<ver>/ ablegen. Pakete sind von MikroTik signiert; geprüft wird zusätzlich die
-NPK-Kennung.
+<dir>/routeros/<ver>/ ablegen, am besten mit der Prüfsumme <paket>.npk.sha256 daneben. Pakete sind von
+MikroTik signiert; geprüft werden zusätzlich die NPK-Kennung und die SHA-256-Prüfsumme, die MikroTik neben jedes
+Paket legt (TODO 37, DV1.4.1): falsch = verworfen, fehlt sie = Warnung.
 
   sudo tools/upgrade-mirror.py 7.24.5                # Port 80 auf allen Adressen
   tools/upgrade-mirror.py 7.24.5 --port 8080         # ohne root (nur mit Weiterleitung auf 80)
@@ -24,6 +25,7 @@ Läuft auf Port 80 schon ein Webserver, legt --export die Dateien statisch dort 
 Geräte erreichen den Spiegel auf Port 80 der angegebenen Adresse (RouterOS fragt immer Port 80).
 """
 import argparse
+import hashlib
 import http.server
 import os
 import re
@@ -50,6 +52,24 @@ def channel(ver):
     return "testing" if "rc" in ver else "stable"
 
 
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def sha256_expected(path):
+    """Prüfsumme aus <path>.sha256 ("<hex>  <name>" wie bei MikroTik); None, wenn die Datei fehlt."""
+    try:
+        with open(path + ".sha256", encoding="ascii", errors="replace") as f:
+            m = re.match(r"\s*([0-9a-fA-F]{64})\b", f.read())
+    except OSError:
+        return None
+    return m.group(1).lower() if m else ""
+
+
 def pkg_name(pkg, ver, arch):
     # x86 heißt ohne Suffix (routeros-7.24.5.npk), alle anderen mit (routeros-7.24.5-arm64.npk)
     return f"{pkg}-{ver}.npk" if arch in ("x86", "x86_64", "") else f"{pkg}-{ver}-{arch}.npk"
@@ -63,21 +83,47 @@ class Mirror:
         # ohne Sperre schrieben beide dieselbe .part-Datei, und der zweite fand sie nach dem Umbenennen
         # nicht mehr (Labor 2026-10-13, leerer Zwischenspeicher)
         self.lock = threading.Lock()
+        self.checked = {}                                   # Pfad -> Ergebnis von verify() (je Lauf einmal)
 
     def local(self, rel):
         return os.path.join(self.cache, "routeros", rel)
 
     def fetch(self, rel):
-        """Datei aus dem Zwischenspeicher oder von MikroTik; None, wenn es sie nicht gibt."""
+        """Datei aus dem Zwischenspeicher oder von MikroTik; None, wenn es sie nicht gibt (oder die Prüfsumme
+        eines Pakets nicht stimmt)."""
         path = self.local(rel)
         if os.path.isfile(path):
-            return path
+            return path if self.verify(rel) else None
         if self.offline:
             return None
         with self.lock:
             return self._download(rel, path)
 
-    def _download(self, rel, path):
+    def verify(self, rel):
+        """Paket gegen <rel>.sha256 prüfen (TODO 37). Fehlt die Prüfsumme im Zwischenspeicher, wird sie geholt
+        (außer --offline); ohne Prüfsumme bleibt es bei der NPK-Kennung und einer Warnung. False nur bei falscher
+        Prüfsumme."""
+        if not rel.endswith(".npk"):
+            return True
+        path = self.local(rel)
+        if path in self.checked:
+            return self.checked[path]
+        exp = sha256_expected(path)
+        if exp is None and not self.offline:
+            with self.lock:
+                self._download(rel + ".sha256", path + ".sha256", quiet=True)
+            exp = sha256_expected(path)
+        if not exp:
+            print(T("TUM014", r=rel), file=sys.stderr)
+            ok = True
+        else:
+            got = sha256_file(path)
+            ok = got == exp
+            print(T("TUM015", r=rel) if ok else T("TUM013", r=rel, e=exp, g=got), file=sys.stderr)
+        self.checked[path] = ok
+        return ok
+
+    def _download(self, rel, path, quiet=False):
         if os.path.isfile(path):                            # inzwischen von einer anderen Anfrage geladen
             return path
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -90,7 +136,8 @@ class Mirror:
                         break
                     f.write(b)
         except Exception as e:                              # noqa: BLE001 - jede Störung = nicht da
-            print(f"  upstream {rel}: {e}", file=sys.stderr)
+            if not quiet:
+                print(f"  upstream {rel}: {e}", file=sys.stderr)
             if os.path.exists(tmp):
                 os.remove(tmp)
             return None
@@ -100,8 +147,20 @@ class Mirror:
                     print(T("TUM002", r=rel), file=sys.stderr)
                     os.remove(tmp)
                     return None
+        if rel.endswith(".npk"):
+            # Prüfsumme von MikroTik (liegt neben jedem Paket, auch auf upgrade.mikrotik.com)
+            self._download(rel + ".sha256", path + ".sha256", quiet=True)
+            exp = sha256_expected(path)
+            got = sha256_file(tmp)
+            if exp and got != exp:
+                print(T("TUM013", r=rel, e=exp, g=got), file=sys.stderr)
+                os.remove(tmp)
+                return None
+            print(T("TUM015", r=rel) if exp else T("TUM014", r=rel), file=sys.stderr)
+            self.checked[path] = True
         os.replace(tmp, path)
-        print(T("TUM003", r=rel, n=os.path.getsize(path)), file=sys.stderr)
+        if not quiet:
+            print(T("TUM003", r=rel, n=os.path.getsize(path)), file=sys.stderr)
         return path
 
 
@@ -183,6 +242,9 @@ def main(argv=None):
         with open(os.path.join(dst, f"NEWESTa7.{channel(a.version)}"), "wb") as f:
             f.write(m.newest)
         src = m.local(a.version)
+        for fn in sorted(os.listdir(src)) if os.path.isdir(src) else []:
+            if fn.endswith(".npk") and not m.verify(f"{a.version}/{fn}"):
+                return 1
         n = 0
         for fn in sorted(os.listdir(src)) if os.path.isdir(src) else []:
             if not fn.endswith(".part"):

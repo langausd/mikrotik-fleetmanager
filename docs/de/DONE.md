@@ -10,6 +10,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-20 (Nachtschicht, Branch `v0.9.2-dev`):** Prüfsummen der RouterOS-Pakete (37, DV1.4.1).
 * **Am 2026-12-13 (Nachtschicht):** Kanal-Scan bewertet ein Radio an der SRD-Grenze bis 23 dBm wie gemessen (124,
   DW3.9.4), `$cfmWifiScan` ohne `band=` nennt den Standard 2,4 GHz (120). Anlass: cAP ax am ersten Standort auf 5745
   mit 14 dBm EIRP, für einen Client im Nebenraum unsichtbar.
@@ -535,6 +536,11 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     Hand aktualisiert. Behoben in `lib/mgr-onboard.rsc` (alpha < beta < rc < fertig), auf RouterOS
     7.24.4 mit 16 Fällen geprüft; Labortest (e2e) offen.
 <!-- -->
+37. ~~**Paketprüfung**~~ – *Rest erledigt 2026-12-20 (DV1.4.1):* MikroTik legt neben jedes Paket eine Prüfsumme
+    `<paket>.npk.sha256`; `tools/upgrade-mirror.py` prüft dagegen (falsch = verworfen, fehlt = Warnung), neu
+    `tools/npk-verify.py` für Pakete, die von Hand auf den Manager kommen (Tests `npk-verify-test.py`). Der Manager
+    bleibt bei der NPK-Kennung (DV1.4): RouterOS rechnet per Skript nur MD5 und SHA-512. Früher: Prüfsummen von MikroTik
+    nutzen, falls es eine Liste gibt.
 38. ~~**RouterOS-Update auf Geräten mit 16 MB Flash**~~ (hEX RB750Gr3, CRS328 u.ä.) – *erledigt
     (DV1.5):* `$cfmUpgrade … via=internet|via=mirror mirror=<IP>` nutzt das eingebaute Update des
     Geräts, der Spiegel ist `tools/upgrade-mirror.py`; Labor: `e2e.sh` Schritt 13e. tmpfs geht nicht

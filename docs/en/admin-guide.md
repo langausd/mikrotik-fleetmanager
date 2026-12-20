@@ -1486,7 +1486,10 @@ $cfmUpgrade ver=7.25.1 host=core via=internet           # built-in update, devic
   `routeros`, `wifi-qcom`, `container`, `iot` …) in `<pkgPath>/<ver>/` beforehand (`<package>-<ver>-<arch>.npk`, for
   x86 without architecture). Which ones a device has is in its status (`pkgs`); the easiest way is to run
   `$cfmUpgrade ver=… all=yes check=yes` beforehand, which lists all missing files. Mind the space on the manager;
-  you may delete packages of a running version that are no longer needed by hand.
+  you may delete packages of a running version that are no longer needed by hand. Check the files before uploading
+  with `tools/npk-verify.py <files|directory>` (DV1.4.1): NPK signature and SHA-256 against the checksum MikroTik
+  places next to every package (`<package>.npk.sha256`). The manager itself only checks the NPK signature – RouterOS
+  cannot compute SHA-256 in a script.
 * **Devices with 16 MB flash** (hEX, CRS328 …) often have only 2–3 MB free, `routeros` needs ~12 MB: there
   `$cfmUpgrade` rejects the normal job (TODO 38). For them there is the **built-in update** (DV1.5, `via=`): the
   device downloads by itself and copes with little flash (RouterOS then downloads into RAM). The manager needs no
@@ -1500,7 +1503,8 @@ $cfmUpgrade ver=7.25.1 host=core via=internet           # built-in update, devic
     download beforehand without sudo using `--prefetch`, delete `routeros/` again afterwards). The agent redirects
     `upgrade.mikrotik.com` to the mirror with a static DNS entry (`cfm-sys:upgrade-mirror`) and switches the built-in
     update to HTTP; after the update it reverts both. The packages are signed by MikroTik, and RouterOS checks this
-    during installation. With a maintenance window (`at=`) the mirror must be running at that time.
+    during installation; before that the mirror checks MikroTik's SHA-256 checksum (DV1.4.1) and does not deliver a
+    package with a wrong checksum. With a maintenance window (`at=`) the mirror must be running at that time.
   * Upgrades only, and only to the version the internet or the mirror offers: if the internet offers a newer version
     by now, the agent installs nothing and reports "failed: internet offers … instead of …". It fetches
     pre-release versions via the channel in which MikroTik offers them: RCs (`7.25rc2`) via `testing`, betas

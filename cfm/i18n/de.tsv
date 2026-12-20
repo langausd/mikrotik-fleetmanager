@@ -1828,6 +1828,22 @@ TNS024	-	Site aus den Antworten des Konfigurations-Wizards (wizard.json) erzeuge
 TNS025	-	DIR fehlt (oder --from wizard.json)
 TNS026	-	new-site: {f} nicht lesbar: {e}
 TNS027	-	new-site: {r} angelegt ({n} Geräte im Inventar). Weiter mit {r2}/ONBOARDING.md
+TNV000	-	Werkzeug npk-verify.py
+TNV001	-	RouterOS-Pakete vor dem Hochladen prüfen: NPK-Kennung und SHA-256 gegen die Prüfsumme von MikroTik (TODO 37, DV1.4.1); Einzelheiten im Kopf von tools/npk-verify.py.
+TNV002	-	keine NPK-Kennung  {f}
+TNV003	-	ungeprüft  {f} (keine Prüfsumme gefunden)
+TNV004	-	FALSCH  {f} (MikroTik {e}, Datei {g})
+TNV005	-	ok  {f} ({s})
+TNV006	-	Prüfsumme daneben
+TNV007	-	Prüfsumme von download.mikrotik.com
+TNV008	-	Paketdateien (.npk, all_packages-*.zip) oder Verzeichnisse
+TNV009	-	nichts von MikroTik holen, nur <datei>.sha256 daneben
+TNV010	-	geholte Prüfsummen als <datei>.sha256 daneben ablegen (für upgrade-mirror.py --offline)
+TNV011	-	auch ungeprüfte Dateien (ohne Prüfsumme) als Fehler werten
+TNV012	-	Sprache der Ausgabe (de, en)
+TNV013	-	keine Paketdateien gefunden
+TNV014	-	nicht gefunden: {f}
+TNV015	-	Ergebnis: {o} ok, {b} fehlerhaft, {u} ungeprüft
 TNX000	-	NetBox Custom Script cfm_abgleich.py
 TNX001	-	Planung der Site mit cfm (Soll) und den Geräten (Ist) vergleichen – ändert nichts
 TNX002	-	Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)
@@ -1947,6 +1963,9 @@ TUM009	-	Version {v} nicht erkannt
 TUM010	-	Vorab laden fehlgeschlagen: {p} ({a})
 TUM011	-	Spiegel für RouterOS {v} nach {d} geschrieben ({n} Dateien + NEWESTa7.{c}) - nach dem Update wieder löschen
 TUM012	-	Spiegel für RouterOS {v} (Kanal {c}) auf {b}:{p}, Zwischenspeicher {d} - Ende mit Strg+C
+TUM013	-	  {r}: SHA-256-Prüfsumme falsch (MikroTik {e}, Datei {g}), verworfen
+TUM014	-	  {r}: keine Prüfsumme (.sha256) gefunden, nur die NPK-Kennung geprüft
+TUM015	-	  {r}: Prüfsumme stimmt
 TUP000	-	Werkzeug upload-seed.sh
 TUP003	-	--bootstrap ohne Pfad braucht --overlay
 TUP004	-	Bootstrap-Datei fehlt: {f}

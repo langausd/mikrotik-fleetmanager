@@ -1537,7 +1537,10 @@ $cfmUpgrade ver=7.25.1 host=core via=internet           # eingebautes Update, Ge
   (`<paket>-<ver>-<arch>.npk`, bei x86 ohne Architektur). Welche ein Gerät hat, steht in dessen
   Status (`pkgs`); am einfachsten vorab `$cfmUpgrade ver=… all=yes check=yes` aufrufen, das listet
   alle fehlenden Dateien. Platz auf dem Manager beachten; nicht mehr gebrauchte Pakete einer
-  laufenden Version darfst du von Hand löschen.
+  laufenden Version darfst du von Hand löschen. Prüfe die Dateien vor dem Hochladen mit
+  `tools/npk-verify.py <dateien|verzeichnis>` (DV1.4.1): NPK-Kennung und SHA-256 gegen die Prüfsumme, die MikroTik
+  neben jedes Paket legt (`<paket>.npk.sha256`). Der Manager selbst prüft nur die NPK-Kennung – RouterOS kann per
+  Skript keine SHA-256 rechnen.
 * **Geräte mit 16 MB Flash** (hEX, CRS328 …) haben oft nur 2–3 MB frei, `routeros` braucht ~12 MB:
   Dort lehnt `$cfmUpgrade` den normalen Auftrag ab (TODO 38). Für sie gibt es das **eingebaute
   Update** (DV1.5, `via=`): Das Gerät lädt selbst und kommt mit wenig Flash zurecht (RouterOS lädt dann
@@ -1552,7 +1555,8 @@ $cfmUpgrade ver=7.25.1 host=core via=internet           # eingebautes Update, Ge
     `routeros/` wieder löschen). Der Agent leitet `upgrade.mikrotik.com` per statischem DNS-Eintrag
     (`cfm-sys:upgrade-mirror`) auf den Spiegel um und stellt das eingebaute Update auf HTTP; nach
     dem Update nimmt er beides zurück. Die Pakete sind von MikroTik signiert, RouterOS prüft das beim
-    Installieren. Beim Wartungsfenster (`at=`) muss der Spiegel zu dieser Zeit laufen.
+    Installieren; der Spiegel prüft vorher die SHA-256-Prüfsumme von MikroTik (DV1.4.1) und liefert ein Paket mit
+    falscher Prüfsumme nicht aus. Beim Wartungsfenster (`at=`) muss der Spiegel zu dieser Zeit laufen.
   * Nur Upgrades, und nur auf die Version, die Internet bzw. Spiegel anbieten: Bietet das Internet
     inzwischen eine neuere Version an, installiert der Agent nichts und meldet
     „fehlgeschlagen: internet bietet … statt …“. Vorabversionen holt er über den Kanal, in dem

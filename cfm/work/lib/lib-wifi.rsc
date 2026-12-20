@@ -644,6 +644,45 @@
   :local rp ({%WIF045%} . ":local aps ({" . $al . "})\n")
   :set rp ($rp . [$cfmBody "capsman.reprov"] . "\n\$reprov aps=\$aps\n")
   $cfmEnsure m="/system/script" k="sys:reprov" n=({"name"="cfm-reprov"}) p=({"name"="cfm-reprov";"source"=$rp;"policy"="read,write,test"})
+  # Abgebaute APs (TODO 58, DW4.2.1): Feste Interfaces (DW4.2) bleiben am CAPsMAN stehen, wenn ein AP abgebaut
+  # wird. Der Manager nennt im Manifest alle Geräte mit Rolle ap ("aps"); feste cfm-Interfaces (Konfiguration
+  # cfm-*, ohne default-name) einer Identity, die dort fehlt, fliegen raus - aber nicht, solange ein Radio sie
+  # nutzt (CAP verbunden) und nie die eigenen Radios. Ein AP, der nur offline ist, behält sie. Fehlt "aps"
+  # (Manifest eines älteren Managers), räumt der Apply nichts. Name = <Identity>-<Band>g[n] (name-format %I-<Band>g)
+  :global cfmMf
+  :if ([:typeof ($cfmMf->"aps")] = "array") do={
+    :local known ({})
+    :foreach a in=($cfmMf->"aps") do={ :set ($known->[:convert [:tostr $a] transform=lc]) 1 }
+    :set ($known->[:convert [/system/identity/get name] transform=lc]) 1
+    :local busy ({})
+    :onerror e in={ :foreach r in=[/interface/wifi/radio/find] do={ :local x [:tostr [/interface/wifi/radio/get $r interface]]; :if ([:len $x] > 0) do={ :set ($busy->$x) 1 } } } do={}
+    :local gone ({})
+    :local gid ({})
+    :foreach pass in={true;false} do={
+      :foreach i in=[/interface/wifi/find where !dynamic and configuration~"^cfm-"] do={
+        :local d [/interface/wifi/get $i]
+        :local nm [:tostr ($d->"name")]
+        :local mi [:tostr ($d->"master-interface")]
+        # erst die Slaves (mit master-interface), dann die Master
+        :if ([:len [:tostr ($d->"default-name")]] = 0 and ([:len $mi] > 0) = $pass) do={
+          :local p -1
+          :for k from=0 to=([:len $nm] - 1) do={ :if ([:pick $nm $k] = "-") do={ :set p $k } }
+          :if ($p > 0 and [:pick $nm ($p + 1) [:len $nm]] ~ "^[0-9]+g[0-9]*\$") do={
+            :local id [:pick $nm 0 $p]
+            :if ([:typeof ($known->[:convert $id transform=lc])] = "nothing" and [:typeof ($busy->$nm)] = "nothing" and ([:len $mi] = 0 or [:typeof ($busy->$mi)] = "nothing")) do={
+              :set ($gone->[:len $gone]) $i
+              :set ($gid->$id) ([:tostr ($gid->$id)] . " " . $nm)
+            }
+          }
+        }
+      }
+    }
+    :foreach id,l in=$gid do={
+      :if ($cfmDry = true) do={ $cfmLog ({%WIF049 id=$id l=$l%}) } else={ $cfmLog ({%WIF050 id=$id l=$l%}) }
+    }
+    :if ($cfmDry != true) do={ :foreach i in=$gone do={ :onerror e in={ /interface/wifi/remove $i } do={ $cfmWarn ({%WIF051 e=$e%}) } } }
+    :set ($cfmStat->"rem") (($cfmStat->"rem") + [:len $gone])
+  }
   # Eigene Radios (TODO 24, DW1.7): Ein CAPsMAN verwaltet sich laut MikroTik nicht selbst als CAP, kann
   # seine Radios aber über /interface/wifi/radio/provision mit denselben Regeln provisionieren
   # (Profile, Pins, virtuelle APs; der Datapath trägt "bridge" für genau diesen Fall). Hostfile

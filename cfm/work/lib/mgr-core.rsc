@@ -455,6 +455,12 @@
       }
     }
   }
+  # APs im Inventar (TODO 58, DW4.2.1): Der CAPsMAN entfernt feste WLAN-Interfaces von Identities, die hier
+  # fehlen (AP abgebaut, Hostfile weg). Nur im Manifest der CAPsMAN-Geräte
+  :local apl ({})
+  :local cmset ({})
+  :foreach an,ad in=$inv do={ :if (("," . [:tostr ($ad->"role")] . ",") ~ ",ap,") do={ :set ($apl->[:len $apl]) $an } }
+  :foreach c in=$cms do={ :set ($cmset->($c->"n")) 1 }
   # Version je Gerät, Quellen sammeln (archive/vN bzw. plan)
   :local dv ({})
   :local srcs ({})
@@ -522,6 +528,7 @@
           :if ($rl ~ ",router," and [:len $wgpub] > 0) do={ :set ($m->"wgpub") $wgpub }
           :if ($rl ~ ",router," and [:len $wgsp] > 0) do={ :set ($m->"wgsitepub") $wgsp }
           :if ([:len $rmac] > 0) do={ :set ($m->"rmac") $rmac }
+          :if ([:typeof ($cmset->$name)] != "nothing" or $rl ~ ",capsman,") do={ :set ($m->"aps") $apl }
           # Zertifikat (DS3.6, lib/mgr-tls.rsc): Name, bereitliegendes Zertifikat mit Hash; ändert den Manifest-Hash
           # des Agents nicht (ein neues Zertifikat ist kein Apply)
           :if ([:len [:tostr ($cfmG->"tls"->"signer")]] > 0) do={

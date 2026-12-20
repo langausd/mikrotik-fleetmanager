@@ -2121,6 +2121,9 @@ WIF045	-	# cfm (Rolle capsman): CAPs mit veralteten Interfaces nacheinander neu 
 WIF046	-	# cfm (Rolle capsman): ALLE CAPs nacheinander neu provisionieren (~3 s ohne WLAN je AP), mit capsmanRadios\n# zuletzt die eigenen Radios; danach den Schaltzustand der SSIDs durchsetzen. Z.B. nach dem Umschalten von MLO.\n
 WIF047	-	# cfm (Rolle capsman, DW4.1/DW4.2): Zustand der schaltbaren SSIDs für Home Assistant, Auto-Aus, Interfaces\n
 WIF048	-	# cfm (Rolle ap, DW1.12): lokale Fallback-SSIDs nach der CAPsMAN-Verbindung schalten, cfm-iso nachtragen. Jeder Apply schreibt es neu\n
+WIF049	L	AP {id} nicht mehr im Inventar: feste Interfaces würden entfernt:{l}
+WIF050	L	AP {id} nicht mehr im Inventar: feste Interfaces entfernt:{l}
+WIF051	L	festes Interface eines abgebauten AP nicht entfernt: {e}
 WIZ000	-	Konfigurations-Wizard (tools/wizard/site-wizard.html, new-site.py --from)
 WIZ001	-	Site-Name {s}: site oder site-<name> (Buchstaben, Ziffern, - und _), damit Git das Verzeichnis ignoriert
 WIZ002	-	Sprache {l} unbekannt ({ls})

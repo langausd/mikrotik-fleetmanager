@@ -455,9 +455,10 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
 <!-- -->
 58. **Schaltbare SSID – Rest** (umgesetzt: feste Interfaces DW4.2, Neuprovisionieren DW4.3; Umstieg und
     Rückweg im Admin-Guide 6.8; *Hardware 2026-11-04:* Grundzustand aus, Einschalten mit Ablauf nach 8 h, Aus/Ein
-    startet das Radio nicht neu – andere SSIDs ohne Unterbrechung). Offen: Aufräumen der festen Interfaces eines abgebauten AP (bisher von Hand, Admin-Guide 7.4); bleiben beim
-    Abschalten von `capsmanRadios` feste Interfaces der eigenen Radios stehen? Rückfall, falls feste Interfaces nicht tragen: nacheinander provisionieren (je AP
-    `/interface/wifi/radio/provision` mit einigen Sekunden Abstand; die Unterbrechung je AP bleibt).
+    startet das Radio nicht neu – andere SSIDs ohne Unterbrechung). *Aufräumen der festen Interfaces eines abgebauten
+    AP umgesetzt 2026-12-20 (DW4.2.1, Labor `e2e.sh` 14c), Hardware offen; der Rückfall „nacheinander provisionieren“
+    entfällt (die festen Interfaces tragen).* Offen: Hardware (AP aus dem Inventar nehmen, Release, Interfaces am
+    CAPsMAN weg); bleiben beim Abschalten von `capsmanRadios` feste Interfaces der eigenen Radios stehen?
 <!-- -->
 62. **Mitschnitt der Wechselvorschläge (802.11v) per Sniffer** (Wunsch des Nutzers, 2026-10-23; zu 61/DW2.5) –
     Ungeklärt ist, auf welcher Seite der Wechsel scheitert: Schickt RouterOS einem Client mit FT überhaupt

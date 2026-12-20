@@ -748,6 +748,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-WIF042` | `statischer virtueller AP {vn} (an {mi}, ohne cfm-Kommentar) würde entfernt` |
 | `cfm-WIF043` | `statischer virtueller AP {vn} (an {mi}) entfernt - Rest aus slaves-static` |
 | `cfm-WIF044` | `SSID {ssid} {st}: Interface {nm} geschaltet` |
+| `cfm-WIF049` | `AP {id} nicht mehr im Inventar: feste Interfaces würden entfernt:{l}` |
+| `cfm-WIF050` | `AP {id} nicht mehr im Inventar: feste Interfaces entfernt:{l}` |
+| `cfm-WIF051` | `festes Interface eines abgebauten AP nicht entfernt: {e}` |
 
 <a id="xfb"></a>
 ## XFB – Feature-Modul `lib/ap.fbwatch.rsc`

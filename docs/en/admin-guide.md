@@ -1252,9 +1252,14 @@ the input block of the role `base` drops everything except MGMT.
   are replaced.
 * **Device that was reset:** simply run `$cfmOnboard … name=<name>` again. The label password stays stored in the
   vault for this.
-* **AP removed or replaced:** its fixed wireless interfaces (DW4.2) stay on the CAPsMAN (`<identity>-2g` etc.,
-  inactive); a replacement device gets its own. Remove the old ones by hand:
-  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]` (not yet verified on hardware, TODO 58).
+* **AP removed:** delete the host file or take the device out of the inventory (or take the role `ap` away from it)
+  and release. The next apply on the CAPsMAN then removes its fixed wireless interfaces (DW4.2, `<identity>-2g`,
+  `<identity>-5g1` …): `cfm-WIF050` in the log, the dry run names them beforehand (`cfm-WIF049`). An AP that is only
+  offline keeps its interfaces; as long as a CAP with this name is connected, they stay as well (DW4.2.1). With a
+  manager older than this version the apply cleans up nothing – then by hand:
+  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]`.
+* **AP replaced** (same name): when provisioned, the replacement device gets the interfaces under the same name anew
+  (DW4.3), nothing is left behind.
 
 ---
 

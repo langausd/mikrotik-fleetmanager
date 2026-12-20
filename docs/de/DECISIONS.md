@@ -2876,6 +2876,29 @@ noch nicht (TODO 48).
 
 **Begründung:** Dynamische Interfaces lassen sich nicht abschalten („can not change dynamic interface“, Hardware 2026-10-03), feste schon. Der Zustand bleibt in `<cfm>/ssid-<key>.txt`; Apply und `cfm-ssid-check` (alle 10 min) setzen ihn an den Interfaces durch – an denen eines neu aufgenommenen AP, die eingeschaltet entstehen, also spätestens nach 10 min, an den eigenen Radios des CAPsMAN gleich nach deren Neuprovisionierung. Die Regeln ändern sich beim Schalten nicht mehr: Signatur-Tabelle und Merker-Nachführung aus DW4.1 und der Start des Schalt-Skripts durch den Apply entfallen. Fällt `switch` weg, schaltet der Apply die Interfaces der SSID ein und löscht die Zustandsdatei. Übergang: Das erste Release provisioniert die eigenen Radios des CAPsMAN neu (`capsmanRadios`, ihr Merker ändert sich); die APs behalten ihre dynamischen Interfaces, bis das erste Schalten sie einmal neu provisioniert (etwa 3 s, wie vorher bei jedem Schalten) – das Skript erkennt das an noch vorhandenen dynamischen cfm-Interfaces. `tools/home-assistant/cfm_ssid.py` liest den Zustand jetzt an den Interfaces (ein eingeschaltetes Interface mit der Konfiguration der SSID); das gilt auch für den Stand vor DW4.2, das alte Hilfsskript meldete mit DW4.2 immer `on`. Auf Hardware offen (TODO 58): ob das Abschalten eines virtuellen AP das Radio neu startet; was erneutes Provisionieren mit vorhandenen festen Interfaces macht (geklärt 2026-10-26: neu angelegt, eingeschaltet – DW4.3); Aufräumen der festen Interfaces eines abgebauten AP. Labor (CHR ohne Radios: Regeln, Skripte, Zustand, Auto-Aus, Apply): `e2e.sh` Schritt 14.
 
+##### <a id="dw4.2.1"></a>DW4.2.1 · Feste Interfaces abgebauter APs aufräumen
+
+*2026-12-20 · Nutzer (TODO 58)*
+
+**Frage:** Die festen Interfaces eines abgebauten AP (`<Identity>-2g` usw.) blieben am CAPsMAN stehen und mussten von
+Hand weg. Wann räumt cfm sie auf?
+
+**Optionen (gewählt fett):** **Apply am CAPsMAN, sobald das Gerät nicht mehr mit Rolle `ap` im Inventar steht** ·
+Apply warnt und schreibt ein Skript, das der Admin startet · zusätzlich nach einer Wartezeit ohne Verbindung
+
+**Entscheidung:** Der Manager schreibt ins Manifest der CAPsMAN-Geräte die Namen aller Geräte mit Rolle `ap` (`aps`).
+`$cfmCapsmanOn` entfernt feste Interfaces mit Konfiguration `cfm-*` und ohne `default-name`, deren Identity (Name vor
+`-<Band>g[n]`, Groß-/Kleinschreibung egal) dort fehlt – erst die Slaves, dann die Master; nie die eigenen Radios
+(eigene Identity, `default-name`) und nichts, solange ein Radio das Interface nutzt (CAP verbunden, z.B. ein AP ohne
+cfm). Probelauf: `cfm-WIF049`, Apply: `cfm-WIF050`, zählt als „entfernt“. Fehlt `aps` (Manifest eines älteren
+Managers), räumt der Apply nichts.
+
+**Begründung:** Das Inventar ist die Quelle, ob ein AP noch dazugehört; ein AP, der nur offline ist (Strom, Umbau),
+behält so seine Interfaces. Ein Tausch unter gleichem Namen braucht nichts: Neuprovisionieren legt die Interfaces unter
+demselben Namen neu an (DW4.3). Der Rückfall aus TODO 58 (APs nacheinander provisionieren) entfällt, die festen
+Interfaces tragen (Hardware seit 2026-11-04). Labor: CHR legt statische WLAN-Interfaces mit `radio-mac` an,
+`e2e.sh` Schritt 14c (sw1 als CAPsMAN, cm2 als AP).
+
 #### <a id="dw4.3"></a>DW4.3 · Veraltete Interfaces der CAPs nach einer Regeländerung
 
 *2026-10-26 · alt D94*

@@ -1041,6 +1041,16 @@ expect 1 '![/ip/service/get [find name=api] disabled] and [/user/get [find name=
 expect 2 '![/ip/service/get [find name=api] disabled] and [/user/get [find name=hatest] group] = "cfm-api" and ![/user/get [find name=hatest] disabled]' "sw1: API-Zugang umgezogen, User nach dem Secret-Push aktiv"
 expect 2 '[:len [/ip/firewall/filter/find where comment~"^cfm:fw:" and chain=forward and out-interface-list="Z-mgmt" and dst-port="8728"]] = 1' "sw1: als CAPsMAN weiter Forward-Freigabe in die MGMT-Zone (für weitere API-Geräte), selbst über local-input"
 applied cm2 manager-backup,ap && ok "cm2 als manager-backup,ap angewendet" || bad "cm2 ap: $(stat cm2 res)"
+# Abgebaute APs (TODO 58, DW4.2.1): Der CAPsMAN (sw1) entfernt feste cfm-Interfaces einer Identity ohne Rolle ap im
+# Inventar (ap9, Slave zuerst); cm2 (Rolle ap) und Interfaces mit fremder Konfiguration bleiben. CHR: statisch angelegt
+r 2 '/interface/wifi/configuration/add name=cfm-e2e58 ssid=e2e58; /interface/wifi/configuration/add name=fremd58 ssid=f58; /interface/wifi/add name=ap9-2g radio-mac=02:00:00:00:58:09 configuration=cfm-e2e58; /interface/wifi/add name=ap9-2g1 master-interface=ap9-2g configuration=cfm-e2e58; /interface/wifi/add name=cm2-5g radio-mac=02:00:00:00:58:02 configuration=cfm-e2e58; /interface/wifi/add name=foo-2g radio-mac=02:00:00:00:58:0f configuration=fremd58' >/dev/null
+out=$(mgr '$cfmPlan host=sw1')
+echo "$out" | grep -qF "$(tx WIF049 id=ap9 l=)" && ! echo "$out" | grep -qF "$(tx WIF049 id=cm2 l=)" && ok "Probelauf sw1: feste Interfaces von ap9 würden entfernt, cm2 nicht (TODO 58)" || { bad "Probelauf sw1 ohne Hinweis auf ap9"; echo "$out" | grep -i "wif04\|wif05" | tail -3; }
+expect 2 '[:len [/interface/wifi/find where name~"^ap9-"]] = 2' "sw1: Probelauf hat nichts entfernt"
+t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
+for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 3; done
+expect 2 '[:len [/interface/wifi/find where name~"^ap9-"]] = 0 and [:len [/interface/wifi/find where name="cm2-5g"]] = 1 and [:len [/interface/wifi/find where name="foo-2g"]] = 1 and [:len [/log/find where message~"^cfm-WIF050 .*ap9-2g1 ap9-2g"]] = 1' "sw1 (CAPsMAN): Interfaces des abgebauten AP ap9 entfernt, cm2 und fremde bleiben (TODO 58)"
+r 2 '/interface/wifi/remove [find name~"^(cm2-5g|foo-2g)\$"]; /interface/wifi/configuration/remove [find name~"^(cfm-e2e58|fremd58)\$"]' >/dev/null
 expect 3 '[:tostr [/interface/wifi/cap/get caps-man-addresses]] = "192.168.10.21" and [:tostr [/interface/wifi/cap/get caps-man-names]] = "sw1" and [/interface/wifi/datapath/get [find name="cfm-cap"] comment] = "cfm:wdp-cap cm=sw1"' "cm2: CAP zeigt auf sw1 (Adresse und Name aus dem Manifest, im Datapath gemerkt)"
 expect 3 '[:len [/interface/wifi/configuration/find where comment~"^cfm:wcf:l"]] = 2 and [/interface/wifi/datapath/get [find name="cfm-main"] vlan-id] = 20 and [:tostr [/interface/wifi/capsman/get enabled]] ~ "no|false"' "cm2: lokale Fallback-Konfiguration je Band, Datapath mit VLAN, kein CAPsMAN"
 mgr '$cfmSecretPush host=cm2' >/dev/null

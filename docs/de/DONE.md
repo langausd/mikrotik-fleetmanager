@@ -10,7 +10,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
-* **Am 2026-12-20 (Nachtschicht, Branch `v0.9.2-dev`):** Prüfsummen der RouterOS-Pakete (37, DV1.4.1).
+* **Am 2026-12-20 (Nachtschicht, Branch `v0.9.2-dev`):** Prüfsummen der RouterOS-Pakete (37, DV1.4.1); feste
+  WLAN-Interfaces abgebauter APs räumt der CAPsMAN auf (58, DW4.2.1).
 * **Am 2026-12-13 (Nachtschicht):** Kanal-Scan bewertet ein Radio an der SRD-Grenze bis 23 dBm wie gemessen (124,
   DW3.9.4), `$cfmWifiScan` ohne `band=` nennt den Standard 2,4 GHz (120). Anlass: cAP ax am ersten Standort auf 5745
   mit 14 dBm EIRP, für einen Client im Nebenraum unsichtbar.

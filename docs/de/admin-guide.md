@@ -1293,10 +1293,14 @@ das Gerät für andere erbringt (DHCP UDP 67, NTP 123, SNMP 161, DNS …) – de
   Bootstrap und `$cfmEnroll`. Die alte Seriennummer und ihr Schlüssel werden ersetzt.
 * **Zurückgesetztes Gerät:** einfach erneut `$cfmOnboard … name=<name>`. Das Aufkleber-Passwort
   bleibt dafür im Vault gespeichert.
-* **AP abgebaut oder getauscht:** Seine festen WLAN-Interfaces (DW4.2) bleiben am CAPsMAN stehen
-  (`<Identity>-2g` usw., inaktiv), ein Ersatzgerät bekommt eigene. Die alten von Hand entfernen:
-  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]` (auf Hardware noch nicht
-  geprüft, TODO 58).
+* **AP abgebaut:** Hostfile löschen bzw. das Gerät aus dem Inventar nehmen (oder ihm die Rolle `ap` nehmen) und
+  releasen. Der nächste Apply am CAPsMAN entfernt dann dessen feste WLAN-Interfaces (DW4.2, `<Identity>-2g`,
+  `<Identity>-5g1` …): `cfm-WIF050` im Log, der Probelauf nennt sie vorher (`cfm-WIF049`). Ein AP, der nur offline
+  ist, behält seine Interfaces; solange ein CAP mit diesem Namen verbunden ist, bleiben sie ebenfalls (DW4.2.1).
+  Vor einem Manager mit dieser Version räumt der Apply nichts – dann von Hand:
+  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]`.
+* **AP getauscht** (gleicher Name): Das Ersatzgerät bekommt beim Provisionieren die Interfaces unter demselben Namen
+  neu (DW4.3), es bleibt nichts zurück.
 
 ---
 

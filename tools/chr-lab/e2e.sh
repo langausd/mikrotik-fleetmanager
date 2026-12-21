@@ -1714,8 +1714,12 @@ r 2 ':put ([:typeof [:find [:tostr [/certificate/get [find name="cfm-tls"] subje
   bad "sw1: Zertifikat mit dns.internal übernommen, Folgelauf angestoßen (XTL009)"
   r 2 ':put ("SAN " . [/certificate/get [find name="cfm-tls"] subject-alt-name]); /log/print where message~"^cfm-(XTL|APL070)"; /system/scheduler/print where name~"retry"' | tail -12; }
 expect 2 '[:tostr [/ip/service/get [find name="www-ssl" and !dynamic] available-from]] ~ "192.168.20.0/24" and ([/ip/service/get [find name="www" and !dynamic] disabled] or !([:tostr [/ip/service/get [find name="www" and !dynamic] available-from]] ~ "192.168.20.0/24")) and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="443"]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="80"]] = 0' "sw1: Zonen bekommen www-ssl statt www, Firewall auf 443 (TODO 69)"
-r 1 ':onerror e in={ :put ("B=" . ([/tool/fetch url="https://192.168.10.21/rest/system/identity" user=dns password="Dns-Lab-2026" check-certificate=no output=user as-value]->"data")) } do={ :put ("B=FEHLER " . $e) }' > "$T/https.out"
-grep -q 'B=.*"name":"sw1"' "$T/https.out" && ok "cm1 erreicht die Selbstbedienung per https als User dns" || { bad "https zur Selbstbedienung"; grep -a "B=" "$T/https.out" | tail -2
+# bis zu 3 Versuche: direkt nach dem Wechsel auf www-ssl lief der erste Abruf einmal in "timeout waiting data"
+for v in 1 2 3; do
+  r 1 ':onerror e in={ :put ("B=" . ([/tool/fetch url="https://192.168.10.21/rest/system/identity" user=dns password="Dns-Lab-2026" check-certificate=no output=user as-value]->"data")) } do={ :put ("B=FEHLER " . $e) }' > "$T/https.out"
+  grep -q 'B=.*"name":"sw1"' "$T/https.out" && break; grep -a "B=" "$T/https.out" | tail -1 | sed "s/^/  (Versuch $v) /"; sleep 10
+done
+grep -q 'B=.*"name":"sw1"' "$T/https.out" && ok "cm1 erreicht die Selbstbedienung per https als User dns (Versuch $v)" || { bad "https zur Selbstbedienung"; grep -a "B=" "$T/https.out" | tail -2
   r 2 '/ip/service/print detail where name~"www"; /user/print where name=dns; /ip/firewall/filter/print where dst-port~"443"' | tail -20; }
 mgr ':global e2eD14u; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2eD14u' >/dev/null
 # aufräumen: tls aus -> GC entfernt User cfm-cert und Skript; das Zertifikat bleibt (kein cfm-Objekt), Dienste wie in services

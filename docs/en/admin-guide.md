@@ -2100,7 +2100,7 @@ unencrypted. With certificates (8.20) it works via https under a name of its own
    `_acme-challenge.dns.<domain>` as a CNAME to the same target as the devices (`cfm-cert-signer.py --cnames` names
    the line).
 3. `$cfmRelease`. Every router creates a new CSR with both names; its previous certificate stays active until then.
-   Once the new certificate carries the name, the router applies on its next run (`cfm-XTL009`): the zones get
+   Once the new certificate carries the name, the router applies about half a minute later (`cfm-XTL009`, follow-up run): the zones get
    `www-ssl` instead of `www`, the firewall opens the https port instead of port 80.
 
 The clients then open `https://dns.<domain>/` instead of `http://<gateway>/`.

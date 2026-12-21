@@ -2175,7 +2175,7 @@ unverschlüsselt durchs VLAN. Mit Zertifikaten (8.20) geht es per https unter ei
    `_acme-challenge.dns.<domain>` als CNAME auf dasselbe Ziel wie die Geräte (`cfm-cert-signer.py --cnames` nennt
    die Zeile).
 3. `$cfmRelease`. Jeder Router erzeugt einen neuen CSR mit beiden Namen; sein bisheriges Zertifikat bleibt bis dahin
-   aktiv. Trägt das neue Zertifikat den Namen, wendet der Router beim nächsten Lauf an (`cfm-XTL009`): Die Zonen
+   aktiv. Trägt das neue Zertifikat den Namen, wendet der Router gut eine halbe Minute später an (`cfm-XTL009`, Folgelauf): Die Zonen
    bekommen `www-ssl` statt `www`, die Firewall öffnet den https-Port statt Port 80.
 
 Die Clients öffnen dann `https://dns.<domain>/` statt `http://<Gateway>/`.

@@ -1706,8 +1706,12 @@ EOP
 o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
 echo "$o" | grep -q "$(txr TCS015 d=sw1 c=sw1.internal)" && ok "Signer mit extra_names signiert sw1.internal + dns.internal" || { bad "Signer mit extra_names"; echo "$o" | tail -5; }
 python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" --cnames | grep -q "^_acme-challenge.dns.internal. " && ok "Signer --cnames nennt auch dns.internal" || bad "--cnames ohne dns.internal"
-for _ in $(seq 1 75); do r 2 ':put [:tostr [/ip/service/get [find name="www-ssl" and !dynamic] available-from]]' | tail -1 | grep -q "192.168.20.0/24" && break; sleep 4; done
-expect 2 '[:typeof [:find [/certificate/get [find name="cfm-tls"] subject-alt-name] "dns.internal"]] = "num" and [:len [/log/find where message~"^cfm-XTL009 "]] = 1' "sw1: Zertifikat mit dns.internal übernommen, Apply angestoßen (XTL009)"
+# erst das Zertifikat (Push nach cfm-cert-pull), dann der Folgelauf nach XTL009 (cfm-agent-retry, 30 s)
+for _ in $(seq 1 60); do r 2 ':put [:len [/log/find where message~"^cfm-XTL009 "]]' | tail -1 | grep -qx 1 && break; sleep 4; done
+for _ in $(seq 1 45); do r 2 ':put [:tostr [/ip/service/get [find name="www-ssl" and !dynamic] available-from]]' | tail -1 | grep -q "192.168.20.0/24" && break; sleep 4; done
+r 2 ':put ([:typeof [:find [/certificate/get [find name="cfm-tls"] subject-alt-name] "dns.internal"]] = "num" and [:len [/log/find where message~"^cfm-XTL009 "]] = 1)' | grep -q true && ok "sw1: Zertifikat mit dns.internal übernommen, Folgelauf angestoßen (XTL009)" || {
+  bad "sw1: Zertifikat mit dns.internal übernommen, Folgelauf angestoßen (XTL009)"
+  r 2 ':put ("SAN " . [/certificate/get [find name="cfm-tls"] subject-alt-name]); /log/print where message~"^cfm-(XTL|APL070)"; /system/scheduler/print where name~"retry"' | tail -12; }
 expect 2 '[:tostr [/ip/service/get [find name="www-ssl" and !dynamic] available-from]] ~ "192.168.20.0/24" and !([:tostr [/ip/service/get [find name="www" and !dynamic] available-from]] ~ "192.168.20.0/24") and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="443"]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="80"]] = 0' "sw1: Zonen bekommen www-ssl statt www, Firewall auf 443 (TODO 69)"
 r 1 ':onerror e in={ :put ("B=" . ([/tool/fetch url="https://192.168.10.21/rest/system/identity" user=dns password="Dns-Lab-2026" check-certificate=no output=user as-value]->"data")) } do={ :put ("B=FEHLER " . $e) }' | grep -q 'B=.*"name":"sw1"' && ok "cm1 erreicht die Selbstbedienung per https als User dns" || bad "https zur Selbstbedienung"
 mgr ':global e2eD14u; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2eD14u' >/dev/null

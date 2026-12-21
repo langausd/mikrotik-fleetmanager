@@ -5,7 +5,8 @@
 # tls = {"cn"=<name>.<domain>;"f"=<Pfad am Manager>;"h"=<SHA-512 des bereitliegenden Zertifikats>;"r"=<Tage>;"s"=<Dienste>;
 #        "a"=<weitere Namen, z.B. dns.<domain> der DNS-Selbstbedienung (TODO 69, DN3.2.1)>}
 #  Ein Zertifikat ohne alle Namen aus a gilt als fehlend (neuer CSR). Trägt das neue den Namen der Selbstbedienung und
-#  das alte nicht, vergisst der Lauf den Manifest-Hash: Der nächste Lauf wendet an und gibt den Zonen www-ssl statt www.
+#  das alte nicht, vergisst der Lauf den Manifest-Hash und plant einen Folgelauf in 30 s: Der wendet an und gibt den
+#  Zonen www-ssl statt www.
 #  1. Liegt ein neues Zertifikat bereit (h), laden, Hash prüfen, Kette und dann den Schlüssel (tls.key) importieren.
 #     Nur wenn der Import ein Zertifikat für cn MIT privatem Schlüssel ergibt, geht es an die Dienste und heißt
 #     cfm-tls; die Kette heißt cfm-tls-ca-<skid>. Sonst wird der Import verworfen, das alte bleibt aktiv.
@@ -103,8 +104,11 @@
           }
           :foreach i in=[/certificate/find where name~"^cfm-tls-ca-"] do={ :if ([:typeof ($keep->[:tostr $i])] = "nothing") do={ /certificate/remove $i } }
           :log info ({%XTL005 cn=$cn after=[:tostr [/certificate/get $leaf invalid-after]]%})
-          # Name der DNS-Selbstbedienung neu im Zertifikat: nächster Lauf wendet an (www-ssl für die Zonen)
-          :if ([:len $alt] > 0 and !$altBefore and [$hasAlt [/certificate/get $leaf] ($tls->"a")]) do={ :set ($s->"mfh"); :log info ({%XTL009 cn=$cn%}) }
+          # Name der DNS-Selbstbedienung neu im Zertifikat: Folgelauf wendet an (www-ssl für die Zonen)
+          :if ([:len $alt] > 0 and !$altBefore and [$hasAlt [/certificate/get $leaf] ($tls->"a")]) do={ :set ($s->"mfh"); :log info ({%XTL009 cn=$cn%})
+            # Folgelauf in 30 s statt erst nach dem Agent-Intervall (wie ein übersprungener Lauf, sonst bis 15 min www)
+            :if ([:len [/system/scheduler/find where name="cfm-agent-retry"]] = 0) do={ /system/scheduler/add name=cfm-agent-retry interval=30s comment="cfm-sys:retry" on-event="/system/scheduler/remove [find where name=cfm-agent-retry]; /system script run cfm-agent" }
+          }
           :onerror e in={ /file/remove ($o . "/tls.csr") } do={}
           :set ($s->"csr")
         }

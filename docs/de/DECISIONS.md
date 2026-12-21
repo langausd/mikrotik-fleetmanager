@@ -2185,7 +2185,7 @@ alte bleibt bis zum neuen aktiv). Der Signer nimmt weitere Namen nur aus `extra_
 (`cfm-cert-signer.py`; Test-CA mit allen Namen, `--cnames` nennt sie). `$cfmSelfHttps` (`lib.rsc`): Zertifikat
 `cfm-tls` gültig, mit diesem Namen, `www-ssl` in `services` – dann geben `base` (Dienst) und `router` (Firewall) den
 Zonen `www-ssl` statt `www`. Trägt ein neu übernommenes Zertifikat den Namen erstmals, vergisst der TLS-Teil den
-Manifest-Hash, der nächste Lauf wendet an (`cfm-XTL009`, sonst erst beim täglichen Reapply). A-Eintrag
+Manifest-Hash und plant einen Folgelauf in 30 s (`cfm-agent-retry`), der wendet an (`cfm-XTL009`; ohne ihn erst nach dem Agent-Intervall, Labor 2026-12-21). A-Eintrag
 `dns.<domain>` → `addr` auf jedem Router (`router.dns.rsc`). `$cfmCheck`: `name` als Label oder voller Name, `addr`
 als IPv4 und nur beide zusammen (CHK235, CHK236), ohne `tls`/`www-ssl` Warnung (CHK237).
 

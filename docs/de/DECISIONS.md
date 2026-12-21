@@ -2195,7 +2195,7 @@ http bzw. https wie für die Clients, `check-certificate=no` – Aufruf über di
 `cfm-dnsfwd: <Domain> <Ablauf> <IP>` und Lauf von `cfm-dnsreq` dort. Der Empfänger übernimmt den späteren Ablauf, prüft
 `deny` selbst, reicht nicht weiter und meldet nichts an `notify.url` (`cfm-XDQ008`, abgelehnt `XDQ009`); der Sender
 loggt `XDQ011`, Fehler je Router `XDQ010`, ohne Wiederholung. Das Passwort legt der Secret-Push zusätzlich in
-`/ppp/secret` `cfm:dnsui` ab; `cfm-dnsreq` hat dafür die Policy `sensitive` (nur mit Nachbarn).
+`/ppp/secret` `cfm:dnsui` ab; `cfm-dnsreq` hat dafür die Policy `sensitive` (nur mit Nachbarn). Ohne Selbstbedienung (auch ganz ohne `dns.rsc`) entfernt die Rolle `router` das Secret wieder (kein `cfm:`-Objekt, die GC kennt es nicht; Labor `e2e-vrrp.sh` 15, 2026-12-21).
 
 **Begründung:** Ein Name mit einer festen Adresse braucht nur einen CNAME beim Anbieter und einen A-Eintrag; jede VIP
 ist aus allen freigegebenen Zonen erreichbar. Das Passwort ist ohnehin allen Nutzern der Selbstbedienung bekannt – im

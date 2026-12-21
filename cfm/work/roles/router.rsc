@@ -242,7 +242,8 @@ $cfmSet m="/ip/dns" p=$dp
 # (DG4.6), nur mit dns.rsc. Ohne baut die Rolle selbst ab, was die GC nicht kennt - so muss das Modul dafür nicht auf
 # dem Manager liegen (tools/upload-seed.sh lädt es nur für Sites mit dns.rsc hoch): Log-Regeln (ohne comment) der
 # Aktion cfmdns und dns,!packet an cfmremote, solange es die Aktion noch gibt (sonst blieben sie ungültig stehen,
-# und find action= träfe die Standardregeln), dazu befristete Freischaltungen (liefen sonst nie ab)
+# und find action= träfe die Standardregeln), dazu befristete Freischaltungen (liefen sonst nie ab) und das Passwort
+# der Weitergabe an die anderen Router (/ppp/secret cfm:dnsui)
 :if ([:len $cfmDns] > 0) do={ :set cfmCtx ({"dup"=$dup}); $cfmFeat "router.dns" } else={
   :if ($cfmDry != true) do={
     :if ([:len [/system/logging/action/find where name="cfmdns"]] > 0) do={ /system/logging/remove [find where action="cfmdns"] }
@@ -250,6 +251,8 @@ $cfmSet m="/ip/dns" p=$dp
       :foreach i in=[/system/logging/find where action="cfmremote"] do={ :if ([:tostr [/system/logging/get $i topics]] = "dns;!packet") do={ /system/logging/remove $i } }
     }
     /ip/dns/static/remove [find where comment~"^dnsui:tmp:"]
+    # Passwort der Weitergabe (DN3.2.1, Secret-Push) - kein cfm:-Objekt, die GC kennt es nicht
+    /ppp/secret/remove [find where name="cfm:dnsui"]
   }
 }
 # DNS-Namen (DN1.1): feste Leases und alle aufgenommenen Geräte (MGMT-Adresse, Liste im Manifest) als

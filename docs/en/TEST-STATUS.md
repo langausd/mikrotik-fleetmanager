@@ -2,7 +2,7 @@
 
 *Deutsch: [../de/TEST-STATUS.md](../de/TEST-STATUS.md)*
 
-What is tested in the CHR lab and on real hardware and what is still open on hardware (as of 2026-12-08). This
+What is tested in the CHR lab and on real hardware and what is still open on hardware (as of 2026-12-21). This
 English version contains the overview, the devices and the open items; the detailed history of the lab and hardware
 runs is in German only ([TEST-STATUS.md](../de/TEST-STATUS.md)). How the lab tests run:
 [admin guide chapter 12](admin-guide.md#12-test-lab) and [tools/chr-lab/README.md](../../tools/chr-lab/README.md).
@@ -15,7 +15,7 @@ under "Bestanden", what is still missing under "Offen auf Hardware" – and the 
 ## Overview
 
 * **Lab:** with RouterOS 7.25.2 (since 2026-11-25, `e2e.sh`), 7.25.1 (before that 7.25, 7.24.2, 7.24.5, 7.25rc1 and
-  7.25rc2, the full test also with 7.26beta1) all four tests run without errors – most recently on 2026-12-14/15 the release candidate 0.9.1 (`a0f4f4f`): all
+  7.25rc2, the full test also with 7.26beta1) all four tests run without errors – most recently on 2026-12-20/21 the release 0.9.1 with 7.25.2 (in English except for the package download in step 13), on 2026-12-14/15 the release candidate 0.9.1 (`a0f4f4f`): all
   scripts with 7.25.2, the full test also in English, plus full test, VRRP and onboarding with 7.24.5; before that on 2026-12-07/08 (branch `dev-0.9.1`) all four with 7.25.2 and the
   full test and onboarding with 7.24.5 (one rare failure of the dry run under 7.25.2, cause found and fixed, confirmation 2026-12-08 all green), on 2026-12-02 the
   full test with 7.25.2 (620), on 2026-11-30 with 7.25.1 and 7.25.2 (608), with 7.25.1 also onboarding (14/15/18),
@@ -77,36 +77,17 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   set `self.name`/`addr`, `extra_names` at the signer, CNAME at the provider; expected per router a certificate with
   both names, `cfm-XTL009`, then login under `https://dns.<domain>/` from the zone, http closed. An unblock on the
   master is then on all routers (`cfm-XDQ008`), also after a VRRP switch.
-
-* **Reload a bridge port after a profile change** (DP1.5, TODO 109, 2026-12-06, lab `e2e.sh` 14): on the hAP be³ Media
-  switch a free wired port from `access` to `hybrid` via a release; expected `cfm-SYS018` in the log
-  and tagged traffic without manual intervention (`/interface/bridge/host` per VID). On the uplink only the warning
-  `cfm-SYS019`. Then on a CRS.
-* **Master excursion** (DR1.5.1, TODO 110, 2026-12-08, lab `e2e-vrrp.sh` 6): the first release with 0.9.1 restarts
-  the VRRP interfaces once. Expected: afterwards DHCP and WireGuard only on the master, off on the backups; in the log
-  of a backup at most a short switch without services left running.
 * **Output from the 0.9.0 checklist** (TODO 111, DR2.5.2, 2026-12-08, lab `e2e.sh`, `e2e-vrrp.sh`):
-  * `$cfmStatus` shows `-` under "Actual" for devices that are not yet adopted.
   * `$cfmPlan` on a router with a warning from the dry run: one prefix "Warning: ", umlauts, no duplicate of
     `$cfmCheck`.
   * `$cfmChannels` shows a radio without a channel as "off".
-  * The device with multicast to `ff02::1` no longer shows up in the log (`cfm-drop6`).
-* **cfm editor after an expired login** (TODO 116, 2026-12-07, browser test): change the user's password on the
-  manager, then open a file in the open editor. Expected: login above the view, after cancelling a red "Not logged
-  in"; the same in cfm-DNS.
-* **Own DNS records** (DN3.3, TODO 117, 2026-12-07, lab `e2e-vrrp.sh` 14, `e2e.sh` 14s): move the entries at the first
-  site from the `post.rsc` files to `records`, in the same release. Expected: `$cfmCheck` without a duplicate report,
-  apply without errors, the names resolve on all routers.
-* **Channel scan: radio at the SRD limit** (DW3.9.4, TODO 124, 2026-12-13, lab `e2e.sh`): `$cfmWifiScan band=5
-  data=yes` on the measurements of the first site. Expected: line "counted as measured up to 23" for the cAP ax,
-  proposal without 5745 for it (DFS channel with 23 dBm).
 * **Site through the internet router** (DR4.3.2, TODO 122 and 128, 2026-12-10/18, lab `e2e-vrrp.sh` 5d; failed on
   hardware with 0.9.1-rc1 on 18.12.: the VRRP routers did not answer the query to the VIP, TODO 128 fixes this in
   0.9.2 – the mangle rules `cfm:mgl:site:…` on the master then count along): at both sites
   `"via"="wan"` in `sites` (without `pubkey`, LAN-to-LAN VPN of the Fritz!Boxes) → release. Expected: `dig
   @<resolver VIP> <name>` from the other site is answered, a client with its own router as DNS resolves names of both
   sites (also own names below the other site's domain); `$cfmShow` says "through the internet router", no CHK010
-  any more.
+  any more. *2026-12-17 at the second site with VRRP: no answer to the other site (TODO 128, fix in 0.9.2).*
 * **IPv6 basics** (DR5.1, 2026-12-03, lab `e2e.sh` 14r): on the router of a site with DHCPv6-PD from the Fritz!Box
   (prefix arrives, one /64 per VLAN, default route via the DHCPv6 client), ULA and a VLAN with `"ipv6"="yes"`: clients
   (Windows, Android, iOS, Linux) get an address via SLAAC and the ULA of the router as DNS server, reach the internet

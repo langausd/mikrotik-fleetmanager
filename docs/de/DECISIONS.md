@@ -531,7 +531,7 @@ Im Labor gefunden und behoben (2026-10-04): Eine gelöschte Datei liefert `/file
 
 *2026-12-19 · Hardware-Befund 0.9.1-rc1, Nutzer: Fix auf dem Release-Branch*
 
-**Frage:** Am ersten Standort mit 0.9.1-rc1 (CRS310 und CRS328, 7.25.2, Ablage seit 0.9.1 unter `flash/cfm`) meldete
+**Frage:** Am zweiten Standort mit 0.9.1-rc1 (CRS310 und CRS328, 7.25.2, Ablage seit 0.9.1 unter `flash/cfm`) meldete
 `/file/get <Name>` mehrmals „no such item“ für Dateien, die da waren: nach einem Download (`$cfmGetFiles`, Probelauf
 brach ab), beim Prüfen eines Feature-Moduls (`$cfmFeat`, APL053), in `$cfmWrite` (`/file/add` „file already exists“),
 beim Lesen von Manifest und `state.json` (der Lauf vergaß „bad“ und wendete eine gescheiterte Version an) und am
@@ -4387,7 +4387,7 @@ User `cfm-onb`, DO1.8.1), `pcap-ziele.py` → `pcap-targets.py` (in 0.9.2 mit We
 
 ### Dateien robust lesen, Fix auf dem Release-Branch 0.9.1 (2026-12-19)
 
-Hardware-Prüfung 0.9.1-rc1 am ersten Standort: `/file/get` per Name fand auf `flash/` von CRS310/CRS328 sporadisch
+Hardware-Prüfung 0.9.1-rc1 am zweiten Standort: `/file/get` per Name fand auf `flash/` von CRS310/CRS328 sporadisch
 vorhandene Dateien nicht; der tägliche Reapply eines Switches rollte deshalb mit Neustart zurück. Nutzer: Fix auf
 `v0.9.1-dev` statt bekanntem Fehler (die RAM-Ablage für 0.9.2 ist nur geplant und hilft `state.json` nicht) –
 DG4.4.1, danach Labor, Kandidat neu am Standort.

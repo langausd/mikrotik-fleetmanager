@@ -4334,3 +4334,11 @@ Hardware-Prüfung 0.9.1-rc1 am zweiten Standort: `/file/get` per Name fand auf `
 vorhandene Dateien nicht; der tägliche Reapply eines Switches rollte deshalb mit Neustart zurück. Nutzer: Fix auf
 `v0.9.1-dev` statt bekanntem Fehler (die RAM-Ablage für 0.9.2 ist nur geplant und hilft `state.json` nicht) –
 DG4.4.1, danach Labor, Kandidat neu am Standort.
+
+### Release 0.9.1 (2026-12-21)
+
+Nutzer: `v0.9.1` nach DT1.3 getaggt – 0.9.1-rc2 lief seit 20.12. einen Tag am zweiten Standort ohne Befund; danach nur
+Site-Daten und Doku, kein zweiter Tag nötig. Labor: der englische Gesamttest scheiterte nur am Paket-Download von
+MikroTik in Schritt 13 (deutsch grün), keine Wiederholung. `cfm-APL075` bleibt in 0.9.1 eine Warnung (bekannter
+Fehler in den Notes), ab 0.9.2 der erste Umweg nur als Info. Auf GitHub als Pre-Release veröffentlicht, `v0.9.1-dev`
+in `main` zurückgeführt (der Umzug aus der RAM-Ablage, APL073, bleibt auf `main` entfernt).

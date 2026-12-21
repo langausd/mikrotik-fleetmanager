@@ -7,6 +7,9 @@ behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt
 Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 127). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
+* **Release 0.9.1 (2026-12-21):** GitHub-Pre-Release `v0.9.1` (Notes [release-notes/0.9.1_de.md](../release-notes/0.9.1_de.md)),
+  `v0.9.1-dev` in `main` zurückgeführt. Auf Hardware bestanden: 109, 110, 111, 116, 117, 124, DG4.4.1; weiter offen
+  in TEST-STATUS „Offen auf Hardware“ und den Notes unter „Ungeprüft auf Hardware“.
 * **Neu 2026-12-17 (Nutzer, abends): Branch `v0.9.2-dev`** für Features bis Sonntag 20.12., danach Merge nach main
   (1.0). Dort: 112 (Kabel zu Geräten außerhalb von cfm im Import, Nachbar ohne Identität über die MAC; Hinweis für
   umschaltbare Ports im Abgleich), 118 (Variante b: DNS-Kommentar `<host>#cfm:dns:<host>`), 79/O3 (gemeinsames
@@ -56,11 +59,11 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   Home Assistant mit Namen `cfm:dns:<host>` und Antworten an den anderen Standort per ICMP-Redirect am Router vorbei.
   *Redirect 2026-12-08 entschieden (so lassen, DR3.2/8.13); HA: wohl ein Gerät mit zwei MACs, Prüfung beim Nutzer.*
 * **Neu 2026-12-07 (Nutzer, für 0.9.1): 117 – eigene DNS-Einträge (A, AAAA, CNAME) zentral in `dns.rsc`**, *umgesetzt
-  2026-12-07 (DN3.3), Labor bestanden (Bestätigungslauf 8.12.), Hardware am Wochenende 12./13.12., siehe
+  2026-12-07 (DN3.3), Labor bestanden (Bestätigungslauf 8.12.), Hardware bestanden 21.12. (0.9.1), siehe
   [DONE.md](DONE.md#erledigte-punkte)*
 * **Neu 2026-12-06 (Nutzer, für 0.9.1): 116 – cfm-Editor zeigt nach abgelaufener Anmeldung leere Dateien ohne
   Hinweis** (am ersten Standort als 110 notiert, Nummer schon vergeben; bekannter Fehler 0.9.0), *erledigt
-  2026-12-07 (Branch `dev-0.9.1`, Browser-Test `cfm-editor-browser-test.py`), Hardware offen, siehe
+  2026-12-07 (Branch `dev-0.9.1`, Browser-Test `cfm-editor-browser-test.py`), Hardware bestanden 16.12. (0.9.1), siehe
   [DONE.md](DONE.md#erledigte-punkte)*.
 * **Neu 2026-12-07 (Hardware, Prüfliste 0.9.0): 115 – sechs Fehler aus der Prüfung**, *behoben in der Nachtschicht
   (Branch `dev-0.9.1`, siehe [DONE.md](DONE.md#erledigte-punkte))*: Lease an andere MAC, Zielport beim Onboarding,
@@ -74,11 +77,11 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   eines umschaltbaren Ports. *Einfache Teile im Abgleich umgesetzt 2026-12-08 (0.9.1), Import für 0.9.2.*
 * **Neu 2026-12-06 (Hardware, Prüfliste 0.9.0 am ersten Standort): 111 – Kleinigkeiten in den Ausgaben**
   (`$cfmStatus`, `$cfmPlan`, `$cfmChannels`, Log von `cfm-drop6`); Nutzer: im Anschluss an 0.9.0 in 0.9.1 beheben.
-  *Erledigt 2026-12-08 (DR2.5.2), Hardware offen, siehe [DONE.md](DONE.md#erledigte-punkte).*
+  *Erledigt 2026-12-08 (DR2.5.2), Hardware bestanden 17.12. (0.9.1), siehe [DONE.md](DONE.md#erledigte-punkte).*
 * **Neu 2026-12-06 (Labor, Nachtschicht 0.9.1): 110 – nach einem kurzen Master-Ausflug (DR1.5) bleiben DHCP und
   WireGuard auf dem Backup an** (einmal in vier VRRP-Läufen, Router-Code wie 0.9.0). *Erledigt 2026-12-08 (DR1.5.1):* `on-backup` nach 7 s noch einmal;
-  Hardware offen, siehe [DONE.md](DONE.md#erledigte-punkte).
-* *Erledigt 2026-12-06 (Nachtschicht, Branch `dev-0.9.1`):* 109 (DP1.5), Hardware offen, siehe [DONE.md](DONE.md#erledigte-punkte).
+  Hardware bestanden 17.12. (0.9.1), siehe [DONE.md](DONE.md#erledigte-punkte).
+* *Erledigt 2026-12-06 (Nachtschicht, Branch `dev-0.9.1`):* 109 (DP1.5), Hardware bestanden 21.12. (0.9.1), siehe [DONE.md](DONE.md#erledigte-punkte).
 * **Neu 2026-12-05 (Hardware): 109 – Switch-Chip übernimmt einen Profilwechsel erst nach Aus/Ein des Bridge-Ports**
   (hAP be³ Media, 7.25.2).
 * **Neu 2026-12-03 (Nutzer): 108 – Doku und Framework zweisprachig bis `1.0.0` (DG1.7).**

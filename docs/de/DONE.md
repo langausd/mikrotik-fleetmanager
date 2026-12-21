@@ -10,6 +10,10 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-21:** Release `0.9.1` als GitHub-Pre-Release (Tag `v0.9.1` auf `v0.9.1-dev`, Kriterium DT1.3: rc2 einen
+  Tag am zweiten Standort ohne Befund; Labor `e2e.sh` 660/660, englisch bis auf den Paket-Download in Schritt 13,
+  mlag, wizard, alle Onboarding-Läufe grün). Davor am 19.12. der Lese-Fix DG4.4.1 auf dem Release-Branch, am 20./21.12.
+  auf Hardware 109, 116, 117, 124, `netbox-compare.py`, `footprint.py`. `v0.9.1-dev` danach in `main`.
 * **Am 2026-12-13 (Nachtschicht):** Kanal-Scan bewertet ein Radio an der SRD-Grenze bis 23 dBm wie gemessen (124,
   DW3.9.4), `$cfmWifiScan` ohne `band=` nennt den Standard 2,4 GHz (120). Anlass: cAP ax am ersten Standort auf 5745
   mit 14 dBm EIRP, für einen Client im Nebenraum unsichtbar.

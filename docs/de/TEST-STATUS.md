@@ -298,16 +298,16 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `e2e.sh fresh` (Stand `ea9e468`) zweimal ohne vollen Durchgang, jede Prüfung in einem der Läufe grün: 656/663
   (Schritt 13: Download von mikrotik.com abgebrochen) und 662/663 (14g, Timing im Test, behoben in `f2125bf`).
   Tool-Tests grün. Offen: ein voller `e2e.sh`-Lauf ohne ✘.
-  **Nachtschicht 2026-12-20/21** (TODO 37, 51, 58, 69), 7.25.2: `e2e-vrrp.sh` **238/238** (Stand `cbbadb6`, neu
+  **Nachtschicht 2026-12-20/21** (TODO 37, 51, 58, 69), 7.25.2: `e2e-vrrp.sh` **238/238** (Stand `c8e3971`, neu
   Schritt 15: Weitergabe der DNS-Freischaltung per REST; der erste Lauf 234/238 fand das liegengebliebene Secret
-  `cfm:dnsui`, behoben in `cbbadb6`, und einmal „cm1 idempotent“ in Schritt 10 – VRRP-Timing nach dem
-  Master-Wechsel in Schritt 9, im zweiten Lauf grün). `e2e.sh fresh` 676/678 (`f0077fd`) und 676/678 (`cbbadb6`):
-  alle ✘ in 14n (https der Selbstbedienung) – erst fehlte der Folgelauf nach XTL009 (`93b7dc2`), dann waren es
-  Prüfungen im Test (`46c4022`, `4658d87`: `subject-alt-name` ist ein Array); danach `e2e.sh` bis vor 14o
-  **603/603** (`4658d87`). 14 (Energie, TODO 51) und 14c (WLAN-Interfaces abgebauter APs, TODO 58) in allen Läufen
+  `cfm:dnsui`, behoben in `c8e3971`, und einmal „cm1 idempotent“ in Schritt 10 – VRRP-Timing nach dem
+  Master-Wechsel in Schritt 9, im zweiten Lauf grün). `e2e.sh fresh` 676/678 (`82ecdbf`) und 676/678 (`c8e3971`):
+  alle ✘ in 14n (https der Selbstbedienung) – erst fehlte der Folgelauf nach XTL009 (`aab41ba`), dann waren es
+  Prüfungen im Test (`d7ece75`, `dadecf9`: `subject-alt-name` ist ein Array); danach `e2e.sh` bis vor 14o
+  **603/603** (`dadecf9`). 14 (Energie, TODO 51) und 14c (WLAN-Interfaces abgebauter APs, TODO 58) in allen Läufen
   grün. Offen bleibt ein voller `e2e.sh`-Lauf ohne ✘ in einem Durchgang.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
-* **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `4bc687e`):**
+* **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `44258a5`):**
   `e2e.sh fresh` 656/663. Alle sieben ✘ haben eine Ursache: 7.26rc2 setzt im device-mode
   `allowed-versions: 7.24.4..7.*,7.23.7..7.23.*,6.49.22..6.49.*` und verweigert den Downgrade des Labors auf 7.24.1
   („will not install package system-7.24.1, not allowed by device-mode“, von Hand auf cm2 nachgestellt). Der Agent

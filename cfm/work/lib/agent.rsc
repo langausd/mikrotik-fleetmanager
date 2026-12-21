@@ -24,12 +24,46 @@
 :local arg $cfmArg
 :set cfmArg
 
+# Datei robust lesen (DG4.4.1): per Name, sonst über die Dateiliste; must=yes bis zu 5 Versuche. $1=Datei,
+# p=Eigenschaft (contents). Begründung und gleiche Fassung in lib/lib.rsc (dort für Rollen, hier vor deren Import)
+:global cfmFGet do={
+  :local pp [:tostr $p]
+  :if ([:len $pp] = 0) do={ :set pp "contents" }
+  :local n 1
+  :if ([:tostr $must] = "yes") do={ :set n 5 }
+  :local r ""
+  :local ok false
+  :for t from=1 to=$n do={
+    :if (!$ok) do={
+      :if ($t > 1) do={ :delay 1s }
+      :onerror e in={ :set r [/file/get $1 $pp]; :set ok true } do={}
+      :if (!$ok) do={
+        :onerror e in={
+          :local id [/file/find where name=$1]
+          :if ([:len $id] > 0) do={ :set r [/file/get ($id->0) $pp]; :set ok true }
+        } do={}
+        :if ($ok) do={ :log warning ({%APL075 f=$1 t=$t%}) }
+      }
+    }
+  }
+  :if (!$ok) do={ :error ({%APL076 f=$1 n=$n%}) }
+  :return $r
+}
+
 :global cfmWrite do={
   # über den Namen statt /file/find (TODO 21, auf dem Manager liegen Hunderte Dateien). Eine gelöschte
   # Datei liefert /file/get u.U. weiter als Eintrag ohne Namen - dann neu anlegen
   :local ex false
   :onerror e in={ :if ([:len [/file/get $1 name]] > 0) do={ :set ex true } } do={}
-  :if ($ex) do={ :onerror e in={ /file/set $1 contents=$2 } do={ /file/add name=$1 contents=$2 } } else={ /file/add name=$1 contents=$2 }
+  :if ($ex) do={ :onerror e in={ /file/set $1 contents=$2 } do={ /file/add name=$1 contents=$2 } } else={
+    # "file already exists": per Name nicht greifbar (DG4.4.1)
+    :onerror e in={ /file/add name=$1 contents=$2 } do={
+      :local id [/file/find where name=$1]
+      :if ([:len $id] = 0) do={ :error $e }
+      /file/set ($id->0) contents=$2
+      :log warning ({%APL075 f=$1 t=1%})
+    }
+  }
 }
 
 # Text in ASCII für das Log (Remote-Syslog macht aus Nicht-ASCII "?", DU3.4): für Meldungstexte, die erst in einer
@@ -224,7 +258,8 @@
 
 # Manifest prüfen: MAC = sha512(Geräteschlüssel . sha512(Body)). $1=Datei, key= -> Manifest
 :global cfmMfRead do={
-  :local raw [/file/get $1 contents]
+  :global cfmFGet
+  :local raw [$cfmFGet $1 must=yes]
   :local p [:find $raw "\n# mac="]
   :if ([:typeof $p] = "nil") do={ :error {%APL003%} }
   :local body [:pick $raw 0 $p]
@@ -238,7 +273,7 @@
 # Geänderte Dateien überschreibt /tool/fetch an Ort und Stelle: gelöscht und gleich neu geladen, fand /file/get
 # sie im Apply nicht mehr (Hardware 7.25, ROUTEROS-QUIRKS).
 :global cfmGetFiles do={
-  :global cfmFetch
+  :global cfmFetch; :global cfmFGet
   :local need ({})
   :foreach fe in=($mf->"files") do={ :set ($need->($d . "/" . ($fe->0))) ($fe->1) }
   :foreach f in=[/file/find where name~("^" . $d . "/") and type!="directory"] do={
@@ -263,7 +298,9 @@
           :if ($t > 1) do={ :delay $w; :set w ($w * 2) }
           :if ([$cfmFetch r=($src . "/" . ($fe->0)) l=$lp prefer=$mgr] != "") do={
             :delay 300ms
-            :local c [/file/get $lp contents]
+            # nicht lesbar: wie ein unvollständiger Download, neu laden (DG4.4.1)
+            :local c ""
+            :onerror e in={ :set c [$cfmFGet $lp must=yes] } do={}
             :if ([:convert $c transform=sha512 to=hex] = ($fe->1)) do={ :set ok true } else={ :set info ({%APL005 c=[:len $c] t=$t%}) }
           } else={ :set info ({%APL006 t=$t%}) }
         }
@@ -296,7 +333,7 @@
   :global cfmLeases; :set cfmLeases ({})
   :global cfmMlag; :set cfmMlag ({})
   :global cfmDns; :set cfmDns ({})
-  :global cfmSeen; :global cfmDir; :global cfmWrite; :global cfmLog
+  :global cfmSeen; :global cfmDir; :global cfmWrite; :global cfmLog; :global cfmFGet
   :local pf ($cfmDir . "/post.json")
   :local cur ""
   :local err ""
@@ -306,7 +343,7 @@
         :set cur ($fe->0)
         :if ($skip = "post" and $cur ~ "\\.post\\.rsc\$") do={
           :local pk ({})
-          :onerror e2 in={ :set pk [:deserialize from=json [/file/get $pf contents]] } do={}
+          :onerror e2 in={ :set pk [:deserialize from=json [$cfmFGet $pf]] } do={}
           :local n 0
           :if ([:tostr ($pk->"file")] = $cur) do={
             :foreach m,ks in=($pk->"keys") do={
@@ -351,7 +388,7 @@
 :local dir "cfm"
 # Geräte mit wenig Flash (hEX, hAP ac lite …) halten die Wurzel im RAM, nur flash/ bleibt über einen Neustart.
 # RouterOS meldet flash/ als "directory" oder "disk" (hEX 7.25.2); per Name statt /file/find (DG4.1)
-:onerror e in={ :if ([/file/get flash type] ~ "^(directory|disk)\$") do={ :set dir "flash/cfm" } } do={}
+:onerror e in={ :if ([$cfmFGet "flash" p="type"] ~ "^(directory|disk)\$") do={ :set dir "flash/cfm" } } do={}
 :set cfmDir $dir
 :set cfmDl ($dir . "/dl")
 :local now ([:tonsec [:timestamp]] / 1000000000)
@@ -402,7 +439,8 @@
     :set sv [/ppp/secret/get $kid comment]
   } do={ :error {%APL014%} }
   :local st ({})
-  :onerror e in={ :set st [:deserialize from=json [/file/get ($dir . "/state.json") contents]] } do={}
+  # must: ohne Zustand wüsste der Lauf nichts von "bad" (DG4.4.1)
+  :onerror e in={ :set st [:deserialize from=json [$cfmFGet ($dir . "/state.json") must=yes]] } do={}
 
   :if ([:typeof $arg] = "array") do={
     # --- Audit-Modus (vom Manager per $cfmAudit ausgelöst) ---
@@ -812,7 +850,7 @@
   # --- TLS-Zertifikat (DS3.6): bei jedem Lauf, nicht nur beim Apply - Code aus lib/base.tls.rsc der angewendeten Version ---
   :if ([:typeof ($mf->"tls")] = "array" and [:len [:tostr (($mf->"tls")->"cn")]] > 0) do={
     :onerror e in={
-      :local tf [:parse [/file/get ($cfmDl . "/lib/base.tls.rsc") contents]]
+      :local tf [:parse [$cfmFGet ($cfmDl . "/lib/base.tls.rsc") must=yes]]
       $tf
       :global cfmTls
       :set st [$cfmTls tls=($mf->"tls") st=$st key=$key mgr=$mgr]

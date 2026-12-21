@@ -2,7 +2,7 @@
 
 *English (Überblick, Geräte, Offen auf Hardware): [../en/TEST-STATUS.md](../en/TEST-STATUS.md)*
 
-Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-08).
+Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-21).
 Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
 [tools/chr-lab/README_de.md](../../tools/chr-lab/README_de.md). Nummern wie DW1.5 verweisen auf
 [DECISIONS.md](DECISIONS.md), Nummern wie „TODO 58“ auf [TODO.md](TODO.md), Eigenheiten von RouterOS stehen in
@@ -14,7 +14,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ## Überblick
 
 * **Labor:** Mit RouterOS 7.25.2 (seit 2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
-  alle vier Tests fehlerfrei – zuletzt am 2026-12-14/15 der Release-Kandidat 0.9.1 (`a0f4f4f`): alle Skripte mit 7.25.2,
+  alle vier Tests fehlerfrei – zuletzt am 2026-12-20/21 das Release 0.9.1 mit 7.25.2 (englisch bis auf den Paket-Download in Schritt 13), am 2026-12-14/15 der Release-Kandidat 0.9.1 (`a0f4f4f`): alle Skripte mit 7.25.2,
   der Gesamttest auch englisch, dazu Gesamttest, VRRP und Onboarding mit 7.24.5; davor am 2026-12-07/08 (Branch `dev-0.9.1`) alle vier mit 7.25.2 und Gesamttest und Onboarding mit 7.24.5
   (ein seltener Fehlschlag im Probelauf unter 7.25.2, Ursache gefunden und behoben, Bestätigung 2026-12-08 alle grün), am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
   Onboarding (14/15/18), VRRP (184) und MLAG (72); am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
@@ -292,6 +292,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   RouterOS-Version (z.B. `e2e-onboard.sh` Schritt 7: SNMP mit SHA256 ab 7.25 eine Prüfung, darunter zwei). Tool-Tests
   in deutscher und englischer Locale grün; die JS- und Browser-Fälle von Wizard und Editor (17) liefen ohne `node`
   nicht (CI).
+  **Release 0.9.1, 2026-12-20/21, Stand `a42d95d`** (Code = 0.9.1-rc2, mit dem Lese-Fix DG4.4.1; Klon, zwei Labore
+  parallel): 7.25.2: `e2e.sh fresh` **660/660**, mit `CFM_LANG=en` 646/660 (14 ✘ alle Schritt 13, Paket-Download von
+  download.mikrotik.com „Bad message“), `e2e-mlag.sh` **78/78**, `e2e-wizard.sh` **24/24**, `e2e-onboard.sh fresh`
+  **33/33**, `dhcp` **30/30**, `manual` **33/33**, `devmode` **39/39**, `queue` **51/51**; Lese-Fix allein (19.12.)
+  `e2e-vrrp.sh` **221/221**, `e2e.sh fresh` 659/660 (14m: Prüfung direkt nach `/file/set`, Lauf am 21.12. grün).
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 
 ## Hardware
@@ -536,6 +541,22 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `$cfmChannels`. **Befund:** Der Scan wartet die CAC eines DFS-Radios nicht ab, Nachbarn fehlen (TODO 104).
   **Gast-Limit 20M/5M je Client** mit der Queue je Sekunde mitgeschrieben: Upload-Phase konstant 5,0 Mbit/s, nur
   die erste Sekunde ~6 Mbit/s (Token-Bucket), Mittel ~4,6; der Browser-Test zeigte 5,5–5,9 (misst den Upload zu hoch).
+* **0.9.1 aus dem Archiv** (DR1.5.1, DR2.5.2, DG4.4.1, TODO 110, 111) – 2026-12-17 bis 20 am zweiten Standort,
+  rc1 und rc2: Release ringweise, alle zehn `ok`, ein Tag ohne Befund mit rc2. Master-Ausflug beim ersten Release mit
+  0.9.1: ein Backup 7 s Master, danach DHCP und WireGuard nur am Master. Ablage `flash/cfm` an CRS328, CRS310, hEX,
+  hEX S (`cfm-APL073`); `cfm-drop6` ohne den Multicast an `ff02::1`; `$cfmStatus` mit `-` für ein nicht aufgenommenes
+  Gerät; `$cfmPerf` auf allen Modellen. **Befunde:** CRS328 mit 16 MB Flash voll (TODO 129); `/file/get` auf `flash/`
+  sporadisch „no such item“ – mit rc1 ein Rollback mit Neustart am CRS310, mit rc2 (DG4.4.1) nur noch der Umweg
+  (CRS328 13 von ~74 Läufen, hEX 4, hEX S 2); `"via"="wan"` mit VRRP beantwortet den anderen Standort nicht (TODO 128).
+  Dazu am 20./21.12.: Port nach Profilwechsel neu laden (DP1.5, TODO 109) am hAP be³ Media – freier Port per Release
+  `access` → `hybrid:177`: `cfm-SYS020` im Probelauf, `cfm-SYS018` im Apply, 4 s danach DHCP über das getaggte VLAN 165
+  am angeschlossenen Rechner, ohne Handgriff (Link blieb oben, `/interface/bridge/host` mit VID 165); zurück ebenso,
+  danach nur noch VID 177. Eigene DNS-Einträge (`records`, TODO 117) aus den `post.rsc` dreier Router umgezogen –
+  übernommen, der vierte Router bekam sie neu, alle lösen auf; `$cfmWifiScan band=5 data=yes` rechnet den cAP ax an
+  der SRD-Grenze „bis 23 wie gemessen“, ohne 5745 im Vorschlag (TODO 124); cfm-Editor nach abgelaufener Anmeldung
+  (TODO 116, auch am ersten Standort); `netbox-compare.py`, `footprint.py` (= `$cfmPerf`). **Befund:** Der Probelauf
+  (`$cfmPlan`) legt mit 0.9.1 `pl/` auf den Flash und füllte den CRS328 bis zur Reserve (TODO 129); `$cfmPlan` wartet
+  3 min, der CRS328 braucht länger.
 
 ## Offen auf Hardware
 
@@ -549,34 +570,15 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Geräten mit `portSwitch` (auf einem hEX unter 5 s), 8728 und 8729 offen. Dann `cfm_ssid.json` auf `"ssl": true` mit
   `"fingerprint"` (je Host), die HA-Integration „Mikrotik Router“ auf 8729 mit SSL ohne Prüfung; Gast-WLAN, Port und
   Flottenzustand schalten bzw. lesen. Zuletzt `"plain"` weg: 8728 zu, `$cfmCheck` ohne `cfm-CHK236`.
-* **Bridge-Port nach Profilwechsel neu laden** (DP1.5, TODO 109, 2026-12-06, Labor `e2e.sh` 14): am hAP be³ Media einen
-  freien Kabel-Port per Release von `access` auf `hybrid`; erwartet `cfm-SYS018` im Log und getaggten Verkehr ohne
-  Handgriff (`/interface/bridge/host` je VID). Am Uplink nur die Warnung `cfm-SYS019`. Danach an einem CRS.
-* **Master-Ausflug** (DR1.5.1, TODO 110, 2026-12-08, Labor `e2e-vrrp.sh` 6): Das erste Release mit 0.9.1 startet
-  die VRRP-Interfaces einmal neu. Erwartet: danach DHCP und WireGuard nur am Master, auf den Backups aus; im Log des
-  Backups höchstens ein kurzer Wechsel ohne bleibende Dienste.
 * **Ausgaben aus der Prüfliste 0.9.0** (TODO 111, DR2.5.2, 2026-12-08, Labor `e2e.sh`, `e2e-vrrp.sh`):
-  * `$cfmStatus` zeigt bei nicht aufgenommenen Geräten `-` in „Ist“.
   * `$cfmPlan` an einem Router mit Warnung des Probelaufs: ein Präfix „Warnung: “, Umlaute, keine Dublette zu
     `$cfmCheck`.
   * `$cfmChannels` zeigt ein Radio ohne Kanal mit „aus“.
-  * Das Gerät mit Multicast an `ff02::1` erscheint nicht mehr im Log (`cfm-drop6`).
-* **cfm-Editor nach abgelaufener Anmeldung** (TODO 116, 2026-12-07, Browser-Test): erst normal anmelden, dann am
-  Manager das Passwort des Users ändern und im offenen Editor eine Datei öffnen. Erwartet: Anmeldung über der Ansicht
-  (Knöpfe „Anmelden“ und „Abbrechen“), nach Abbrechen rot „Nicht angemeldet“; gleiches in einer offenen cfm-DNS-Seite.
-  *Nicht* dasselbe: ein falsches Passwort bei der ersten Anmeldung – das Anmeldefenster davor hat „Anmelden“ und
-  „Schließen“, zeigt den Fehler gleich dort und gilt für Editor und cfm-DNS gemeinsam (geprüft am zweiten Standort 16.12.).
-* **Eigene DNS-Einträge** (DN3.3, TODO 117, 2026-12-07, Labor `e2e-vrrp.sh` 14, `e2e.sh` 14s): Einträge am ersten
-  Standort aus den `post.rsc` nach `records` umziehen, im selben Release. Erwartet: `$cfmCheck` ohne Doppel-Meldung,
-  Apply ohne Fehler, die Namen lösen auf allen Routern auf.
-* **Kanal-Scan: Radio an der SRD-Grenze** (DW3.9.4, TODO 124, 2026-12-13, Labor `e2e.sh`): `$cfmWifiScan band=5
-  data=yes` auf den Messdaten des ersten Standorts. Erwartet: Zeile „bis 23 gerechnet wie gemessen“ für den cAP ax,
-  Vorschlag ohne 5745 für ihn (DFS-Kanal mit 23 dBm).
 * **Standort über den Internet-Router** (DR4.3.2, TODO 122, 2026-12-10, Labor `e2e-vrrp.sh` 5d): an beiden Standorten
   `"via"="wan"` in `sites` (ohne `pubkey`, LAN-LAN-VPN der Fritz!Boxen) → Release. Erwartet: `dig @<Resolver-VIP>
   <name>` aus dem anderen Standort wird beantwortet, ein Client mit dem eigenen Router als DNS löst Namen beider
   Standorte auf (auch eigene Namen unter der Domain des anderen); `$cfmShow` nennt „über den Internet-Router“, kein
-  CHK010 mehr.
+  CHK010 mehr. *2026-12-17 am zweiten Standort mit VRRP: keine Antwort an den anderen Standort (TODO 128, Fix 0.9.2).*
 * **IPv6-Grundgerüst** (DR5.1, 2026-12-03, Labor `e2e.sh` 14r): am Router eines Standorts mit DHCPv6-PD von der
   Fritz!Box (Präfix kommt an, je VLAN ein /64, Default-Route über den DHCPv6-Client), ULA und ein VLAN mit `"ipv6"="yes"`:
   Clients (Windows, Android, iOS, Linux) bekommen per SLAAC eine Adresse und die ULA des Routers als DNS-Server,

@@ -74,6 +74,8 @@ APL070	L	:{v} v{v} applied {st}
 APL071	-	... ({n} characters)
 APL072	-	# Target objects
 APL074	L	Watchdog - apply still running, skipped once: next check after another interval, then rollback even if the apply hangs
+APL075	L	{f} not readable by name, read via the file list (attempt {t})
+APL076	L	file {f} not readable ({n} attempts)
 APL900	-	Warning: 
 AUT000	-	Manager automation
 AUT001	L	{name} reports secrets v{sv} after the push (vault v{vv}) - secret push now

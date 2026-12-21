@@ -74,6 +74,8 @@ APL070	L	:{v} v{v} angewendet {st}
 APL071	-	... ({n} Zeichen)
 APL072	-	# Soll-Objekte
 APL074	L	Watchdog - Apply läuft noch, einmal ausgesetzt: nächste Prüfung nach einem weiteren Intervall, dann auch bei hängendem Apply Rollback
+APL075	L	{f} per Name nicht lesbar, über die Dateiliste gelesen (Versuch {t})
+APL076	L	Datei {f} nicht lesbar ({n} Versuche)
 APL900	-	Warnung: 
 AUT000	-	Automatik des Managers
 AUT001	L	{name} meldet nach dem Push Secrets v{sv} (Vault v{vv}) - Secret-Push sofort

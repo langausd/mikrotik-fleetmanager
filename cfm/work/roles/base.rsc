@@ -94,14 +94,14 @@ $cfmIndex "/interface/bridge/port"
 # Umschaltbare Ports (DP1.4): Hostfile portSwitch={"<name>"={"port"=…;"alt"=<Profil>;"button"="mode"|"reset"}}. Steht in
 # <cfm>/port-<name>.txt "alt" (schreiben die Skripte cfm-port-<name>-*), gilt das alt-Profil - ein Release
 # schaltet nicht zurück. Ohne Datei bzw. mit "normal" das Profil aus ports/portDefault
-:global cfmDir; :global cfmWarn; :global cfmBody
+:global cfmDir; :global cfmWarn; :global cfmBody; :global cfmFGet
 :local psw ({})
 :if ([:typeof ($cfmHost->"portSwitch")] = "array") do={
   :foreach nm,x in=($cfmHost->"portSwitch") do={
     :local p [:tostr ($x->"port")]
     :if ([:typeof ($ports->$p)] = "nothing") do={ $cfmWarn ({%SYS008 nm=$nm p=$p%}) } else={
       :local st "normal"
-      :onerror e in={ :if ([:tostr [/file/get ($cfmDir . "/port-" . $nm . ".txt") contents]] = "alt") do={ :set st "alt" } } do={}
+      :onerror e in={ :if ([:tostr [$cfmFGet ($cfmDir . "/port-" . $nm . ".txt")]] = "alt") do={ :set st "alt" } } do={}
       :set ($psw->$nm) ({"port"=$p;"normal"=($ports->$p);"alt"=[:tostr ($x->"alt")];"st"=$st;"button"=[:tostr ($x->"button")]})
       :if ($st = "alt") do={ :set ($ports->$p) [:tostr ($x->"alt")] }
     }
@@ -717,7 +717,7 @@ $cfmSet m="/system/clock" p=({"time-zone-autodetect"="no";"time-zone-name"=($cfm
 #     vollständige Sollzustand der Keys dieses Users. Feature-Modul lib/base.sshkeys.rsc (DG4.6), nur wenn es
 #     die Datei für einen User aus users gibt - ohne Datei bleiben die Keys eines Users unangetastet ---
 :local akn 0
-:foreach u,grp in=($cfmG->"users") do={ :onerror e in={ :if ([:len [/file/get ($cfmDl . "/authorized_keys." . $u) name]] > 0) do={ :set akn ($akn + 1) } } do={} }
+:foreach u,grp in=($cfmG->"users") do={ :onerror e in={ :if ([:len [$cfmFGet ($cfmDl . "/authorized_keys." . $u) p="name"]] > 0) do={ :set akn ($akn + 1) } } do={} }
 :if ($akn > 0) do={ $cfmFeat "base.sshkeys" }
 
 # --- cfm-Agent, Konfiguration und Scheduler aktuell halten ---
@@ -725,7 +725,7 @@ $cfmSet m="/system/clock" p=({"time-zone-autodetect"="no";"time-zone-name"=($cfm
 :foreach a in=($cfmG->"managers") do={ :set ms ($ms . ";\"" . $a . "\"") }
 :local conf (":global cfmConf {\"mgrs\"={" . [:pick $ms 1 [:len $ms]] . "};\"path\"=\"" . ($cfmG->"mgrPath") . "\";\"user\"=\"cfmd-" . ($cfmMf->"name") . "\"}")
 $cfmEnsure m="/system/script" k="sys:conf" n=({"name"="cfm-conf"}) p=({"name"="cfm-conf";"source"=$conf;"policy"="read"})
-$cfmEnsure m="/system/script" k="sys:agent" n=({"name"="cfm-agent"}) p=({"name"="cfm-agent";"source"=[/file get ($cfmDl . "/lib/agent.rsc") contents];"policy"="ftp,reboot,read,write,policy,test,password,sensitive"})
+$cfmEnsure m="/system/script" k="sys:agent" n=({"name"="cfm-agent"}) p=({"name"="cfm-agent";"source"=[$cfmFGet ($cfmDl . "/lib/agent.rsc") must=yes];"policy"="ftp,reboot,read,write,policy,test,password,sensitive"})
 $cfmEnsure m="/system/scheduler" k="sys:agent" n=({"name"="cfm-agent"}) p=({"name"="cfm-agent";"start-time"="startup";"interval"=($cfmG->"interval");"on-event"="/system script run cfm-agent";"disabled"="no"})
 # Mit Intervall läuft "startup" erst nach dem ersten Intervall (7.24). Eigener Boot-Scheduler,
 # damit ein Gerät nach jedem Neustart (Update, Rollback, Stromausfall) gleich Status meldet.

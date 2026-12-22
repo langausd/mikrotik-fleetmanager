@@ -597,6 +597,19 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `e2e-vrrp.sh` 15): `self.name`/`addr` setzen, `extra_names` am Signer, CNAME beim Anbieter; erwartet je Router ein
   Zertifikat mit beiden Namen, `cfm-XTL009`, danach Anmeldung unter `https://dns.<domain>/` aus der Zone, http zu. Eine
   Freischaltung am Master steht danach auf allen Routern (`cfm-XDQ008`), auch nach einem VRRP-Wechsel.
+* **Agent-Ablage im RAM** (DG4.7, TODO 129, 2026-12-19, Labor `e2e-onboard.sh` 6): 0.9.2 auf einen CRS328 und einen
+  hEX; erwartet im ersten Lauf einmal `cfm-APL077`, danach nichts Kurzlebiges mehr auf `flash/cfm` (nur `state.json`,
+  `post.json`, Schalter, TLS, `pre.backup`), `state.json` ohne Apply unverändert; nach einem Neustart einmal
+  `cfm-APL079`. Ein Probelauf füllt den Flash nicht mehr.
+* **Klarname der DNS-Einträge** (DN1.1.1, TODO 118 b, 2026-12-17, Labor `e2e.sh`): nach dem Release tragen die
+  Einträge den Kommentar `<host>#cfm:dns:<host>`; erwartet in Home Assistant der Klarname statt
+  `cfm:dns:<host>`, eigene Einträge von Hand bleiben unberührt.
+* **NetBox-Import: Kabel zu Fremdgeräten** (DT2.7, TODO 112, 2026-12-17, Tool-Tests): `tools/netbox-import.py` gegen
+  die echte NetBox; erwartet ein Kabel zu einem Nachbarn ohne Identität (per MAC zugeordnet), im Abgleich keine
+  Abweichung dafür.
+* **Energie anderer Funknetze** (DW3.5.1, TODO 51, 2026-12-20, Tool-Tests): `tools/rf-others.py` mit echten Daten
+  (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA-Diagnose, `ot-ctl`), Werte in `wifi.rsc` `others`; dabei die
+  Angaben zur Oberfläche im Admin-Guide 8.7 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).
 * **Ausgaben aus der Prüfliste 0.9.0** (TODO 111, DR2.5.2, 2026-12-08, Labor `e2e.sh`, `e2e-vrrp.sh`):
   * `$cfmPlan` an einem Router mit Warnung des Probelaufs: ein Präfix „Warnung: “, Umlaute, keine Dublette zu
     `$cfmCheck`.

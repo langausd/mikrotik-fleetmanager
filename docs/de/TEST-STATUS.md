@@ -14,7 +14,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ## Überblick
 
 * **Labor:** Mit RouterOS 7.25.2 (seit 2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
-  alle vier Tests fehlerfrei – zuletzt am 2026-12-20/21 das Release 0.9.1 mit 7.25.2 (englisch bis auf den Paket-Download in Schritt 13), am 2026-12-14/15 der Release-Kandidat 0.9.1 (`a0f4f4f`): alle Skripte mit 7.25.2,
+  alle vier Tests fehlerfrei – zuletzt am 2026-12-21/22 der Stand `8843d80` für 0.9.2 mit 7.25.2 (auch englisch), am 2026-12-20/21 das Release 0.9.1 mit 7.25.2 (englisch bis auf den Paket-Download in Schritt 13), am 2026-12-14/15 der Release-Kandidat 0.9.1 (`a0f4f4f`): alle Skripte mit 7.25.2,
   der Gesamttest auch englisch, dazu Gesamttest, VRRP und Onboarding mit 7.24.5; davor am 2026-12-07/08 (Branch `dev-0.9.1`) alle vier mit 7.25.2 und Gesamttest und Onboarding mit 7.24.5
   (ein seltener Fehlschlag im Probelauf unter 7.25.2, Ursache gefunden und behoben, Bestätigung 2026-12-08 alle grün), am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
   Onboarding (14/15/18), VRRP (184) und MLAG (72); am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
@@ -305,7 +305,13 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   alle ✘ in 14n (https der Selbstbedienung) – erst fehlte der Folgelauf nach XTL009 (`aab41ba`), dann waren es
   Prüfungen im Test (`d7ece75`, `dadecf9`: `subject-alt-name` ist ein Array); danach `e2e.sh` bis vor 14o
   **603/603** (`dadecf9`). 14 (Energie, TODO 51) und 14c (WLAN-Interfaces abgebauter APs, TODO 58) in allen Läufen
-  grün. Offen bleibt ein voller `e2e.sh`-Lauf ohne ✘ in einem Durchgang.
+  grün. Danach `e2e.sh fresh` 677/678 (`8d067f8`, nach dem Merge von 0.9.1): einmal „timeout waiting data“ beim
+  https-Abruf direkt nach dem Wechsel auf www-ssl, Dienst, User und Firewall richtig; der Test versucht es seit
+  `8843d80` bis zu dreimal.
+  **Stand `8843d80`, 2026-12-21/22** (Kandidat 0.9.2, zwei Labore parallel), 7.25.2: `e2e.sh fresh` **678/678**, mit
+  `CFM_LANG=en` **678/678** (diesmal auch der Paket-Download in Schritt 13), `e2e-onboard.sh fresh` **38/38**, `key`
+  **45/45**, `dhcp` **35/35**, `manual` **38/38**, `devmode` **44/44**, `queue` **56/56**, `e2e-mlag.sh` **78/78**,
+  `e2e-wizard.sh fresh` **24/24**; `e2e-vrrp.sh` **238/238** auf `c8e3971` (seitdem kein Code am Agent oder Manager).
   **Release 0.9.1, 2026-12-20/21, Stand `a42d95d`** (Code = 0.9.1-rc2, mit dem Lese-Fix DG4.4.1; Klon, zwei Labore
   parallel): 7.25.2: `e2e.sh fresh` **660/660**, mit `CFM_LANG=en` 646/660 (14 ✘ alle Schritt 13, Paket-Download von
   download.mikrotik.com „Bad message“), `e2e-mlag.sh` **78/78**, `e2e-wizard.sh` **24/24**, `e2e-onboard.sh fresh`

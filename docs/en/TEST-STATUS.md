@@ -77,19 +77,16 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   set `self.name`/`addr`, `extra_names` at the signer, CNAME at the provider; expected per router a certificate with
   both names, `cfm-XTL009`, then login under `https://dns.<domain>/` from the zone, http closed. An unblock on the
   master is then on all routers (`cfm-XDQ008`), also after a VRRP switch.
-* **Agent storage in RAM** (DG4.7, TODO 129, 2026-12-19, lab `e2e-onboard.sh` 6): 0.9.2 on a CRS328 and a hEX;
-  expected `cfm-APL077` once in the first run, afterwards nothing short-lived on `flash/cfm` any more (only
-  `state.json`, `post.json`, switches, TLS, `pre.backup`), `state.json` unchanged without an apply; after a reboot
-  `cfm-APL079` once. A dry run no longer fills the flash.
-* **Clear name of DNS entries** (DN1.1.1, TODO 118 b, 2026-12-17, lab `e2e.sh`): after the release the entries carry
-  the comment `<host>#cfm:dns:<host>`; expected in Home Assistant the clear name instead of
-  `cfm:dns:<host>`, own manual entries stay untouched.
 * **NetBox import: cables to third-party devices** (DT2.7, TODO 112, 2026-12-17, tool tests): `tools/netbox-import.py`
   against the real NetBox; expected a cable to a neighbor without identity (matched by MAC), no deviation for it in
-  the comparison.
+  the comparison. *Dry run 2026-12-22 (second site):* two cables to third-party devices found via the LLDP name,
+  neighbors without a matching device in NetBox only as a note. Open: matching by MAC (needs a third-party device
+  with a MAC in NetBox), `--write` and comparison.
 * **Energy of other radio networks** (DW3.5.1, TODO 51, 2026-12-20, tool tests): `tools/rf-others.py` with real data
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA diagnostics, `ot-ctl`), values into `wifi.rsc` `others`; check
   the UI details in Admin Guide 8.7 on the way (where Home Assistant shows the values, unverified).
+  *2026-12-22:* the second site has neither Zigbee2MQTT nor ZHA or OTBR (the coordinator is not in Home Assistant) –
+  no data from there.
 * **Output from the 0.9.0 checklist** (TODO 111, DR2.5.2, 2026-12-08, lab `e2e.sh`, `e2e-vrrp.sh`):
   * `$cfmPlan` on a router with a warning from the dry run: one prefix "Warning: ", umlauts, no duplicate of
     `$cfmCheck`.

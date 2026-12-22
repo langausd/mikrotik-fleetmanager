@@ -8,9 +8,9 @@ Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt ver
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **0.9.2 (Branch `v0.9.2-dev`, Stand 2026-12-22):** Labor auf `8843d80` komplett grün (`e2e.sh` de/en, Onboarding,
-  mlag, wizard, vrrp), 128 auf Hardware bestanden. **Offen vor dem Release – Hardware:** 129 (CRS328, hEX), 58
-  (abgebauter AP), 69 (https der DNS-Selbstbedienung und Weitergabe, DN3.2.1), 118 b (Klarname in Home Assistant), 112
-  (NetBox-Kabel zu Fremdgeräten), 51 (`tools/rf-others.py` mit echten Daten, Angaben zur Oberfläche im Admin-Guide 8.7
+  mlag, wizard, vrrp), 128, 129 und 118 b auf Hardware bestanden. **Offen vor dem Release – Hardware:** 58
+  (abgebauter AP), 69 (https der DNS-Selbstbedienung und Weitergabe, DN3.2.1), 112
+  (NetBox-Kabel zu Fremdgeräten; Probelauf über Namen ok, MAC und `--write` offen), 51 (`tools/rf-others.py` mit echten Daten, Angaben zur Oberfläche im Admin-Guide 8.7
   ungeprüft) – Einzelheiten in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). **Danach:** Version ohne `-dev`,
   Entwurfszeile der Release-Notes weg, „Getestet“ ergänzen, Tag, Merge in `main` und nach 1.0. Bekannte Fehler in
   0.9.2: 119 (Labor-Skripte, in 1.0), Downgrade-Sperre von 7.26 ohne Prüfung in `$cfmUpgrade` (49).
@@ -744,8 +744,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Router läuft (Firewall und Zähler sehen alles, mehr Last auf dem Router). *Entschieden 2026-12-08 (Nutzer):
       (a), beschrieben in DR3.2 (Nachtrag) und Admin-Guide 8.13.*
     * *Name `cfm:dns:<host>`: entschieden 2026-12-17 (Nutzer) Variante (b), umgesetzt auf `v0.9.2-dev` (DN1.1.1):
-      Kommentar `<host>#cfm:dns:<host>`, Erkennung eigener Einträge an `#cfm:dns:`. Labor `e2e.sh` grün. Offen:
-      Hardware (HA zeigt den Klarnamen), Merge nach 1.0.*
+      Kommentar `<host>#cfm:dns:<host>`, Erkennung eigener Einträge an `#cfm:dns:`. Labor `e2e.sh` grün. Hardware
+      bestanden 2026-12-22 (zweiter Standort: HA zeigt den Klarnamen). Offen: Merge nach 1.0.*
 119. **Labor-Skripte zweisprachig** (Nutzer 2026-12-08, nach 0.9.1, bekannter Fehler in 0.9.1): Die Namen der
     Prüfungen in `tools/chr-lab/e2e*.sh` sind deutsch, auch mit `CFM_LANG=en` (rund 1.000: `e2e.sh` ~300 `ok`/`bad`
     und ~400 `expect`, dazu vrrp, mlag, onboard, wizard); die geprüften Meldungen folgen schon der Sprache. Soll: Texte
@@ -781,7 +781,8 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     *Umgesetzt 2026-12-19 auf `v0.9.2-dev` (nach dem Merge, DG4.7):* `cfmTmp` = `cfm/` für Manifeste, `dl/`, `pl/`,
     `out/`; Aufräumen `cfm-APL077`, Platzprüfung `cfm-APL078` (alte Sicherung + 256 KB, sonst 1,25 MB; kein „bad“),
     `state.json` nur bei Änderung, nach leerem `dl/` Nachladen der angewendeten Version (`cfm-APL079`); Manager holt
-    Status/Export/Plan zuerst aus `cfm/out`. Labor `e2e-onboard.sh` Schritt 6 erweitert (tmpfs als `flash`). **Offen:**
-    Hardware (CRS328, hEX: APL077 einmal, danach nichts Kurzlebiges auf `flash/cfm`; Neustart → APL079); APL078 im CHR
+    Status/Export/Plan zuerst aus `cfm/out`. Labor `e2e-onboard.sh` Schritt 6 erweitert (tmpfs als `flash`).
+    *Hardware bestanden 2026-12-21/22 (zweiter Standort, CRS328 und hEX, TEST-STATUS):* APL077 einmal, danach nichts
+    Kurzlebiges auf `flash/cfm`, `state.json` ohne Apply unverändert, nach Neustart APL079. **Offen:** APL078 im CHR
     nicht prüfbar (`free-hdd-space` zählt dort die Wurzel). Geräte ohne `flash/` (Wurzel = Flash, z.B. hAP) schreiben
     weiter alles nach `cfm/` – dafür bräuchte es eine tmpfs-Disk (nicht Teil von 129).

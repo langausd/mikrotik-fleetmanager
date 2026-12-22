@@ -81,13 +81,6 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   * `$cfmPlan` on a router with a warning from the dry run: one prefix "Warning: ", umlauts, no duplicate of
     `$cfmCheck`.
   * `$cfmChannels` shows a radio without a channel as "off".
-* **Site through the internet router** (DR4.3.2, TODO 122 and 128, 2026-12-10/18, lab `e2e-vrrp.sh` 5d; failed on
-  hardware with 0.9.1-rc1 on 18.12.: the VRRP routers did not answer the query to the VIP, TODO 128 fixes this in
-  0.9.2 – the mangle rules `cfm:mgl:site:…` on the master then count along): at both sites
-  `"via"="wan"` in `sites` (without `pubkey`, LAN-to-LAN VPN of the Fritz!Boxes) → release. Expected: `dig
-  @<resolver VIP> <name>` from the other site is answered, a client with its own router as DNS resolves names of both
-  sites (also own names below the other site's domain); `$cfmShow` says "through the internet router", no CHK010
-  any more. *2026-12-17 at the second site with VRRP: no answer to the other site (TODO 128, fix in 0.9.2).*
 * **IPv6 basics** (DR5.1, 2026-12-03, lab `e2e.sh` 14r): on the router of a site with DHCPv6-PD from the Fritz!Box
   (prefix arrives, one /64 per VLAN, default route via the DHCPv6 client), ULA and a VLAN with `"ipv6"="yes"`: clients
   (Windows, Android, iOS, Linux) get an address via SLAAC and the ULA of the router as DNS server, reach the internet

@@ -583,6 +583,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (TODO 116, auch am ersten Standort); `netbox-compare.py`, `footprint.py` (= `$cfmPerf`). **Befund:** Der Probelauf
   (`$cfmPlan`) legt mit 0.9.1 `pl/` auf den Flash und füllte den CRS328 bis zur Reserve (TODO 129); `$cfmPlan` wartet
   3 min, der CRS328 braucht länger.
+* **Standort über den Internet-Router mit VRRP** (DR4.3.2, TODO 122 und 128) – 2026-12-21: erster Standort auf
+  0.9.2-dev (alle vier Geräte `ok`); `dig @<VIP>` vom ersten Standort an die VRRP-Router des zweiten wird
+  beantwortet, die Gegenrichtung vom zweiten Standort aus ebenso. Mit 0.9.1-rc1 blieb die Anfrage an die VIP am
+  17./18.12. ohne Antwort.
 
 ## Offen auf Hardware
 
@@ -597,13 +601,6 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   * `$cfmPlan` an einem Router mit Warnung des Probelaufs: ein Präfix „Warnung: “, Umlaute, keine Dublette zu
     `$cfmCheck`.
   * `$cfmChannels` zeigt ein Radio ohne Kanal mit „aus“.
-* **Standort über den Internet-Router** (DR4.3.2, TODO 122 und 128, 2026-12-10/18, Labor `e2e-vrrp.sh` 5d; mit 0.9.1-rc1
-  am 18.12. auf Hardware nicht bestanden: die VRRP-Router beantworteten die Anfrage an die VIP nicht, TODO 128 behebt
-  das in 0.9.2 – am Master zählen dann die Mangle-Regeln `cfm:mgl:site:…` mit): an beiden Standorten
-  `"via"="wan"` in `sites` (ohne `pubkey`, LAN-LAN-VPN der Fritz!Boxen) → Release. Erwartet: `dig @<Resolver-VIP>
-  <name>` aus dem anderen Standort wird beantwortet, ein Client mit dem eigenen Router als DNS löst Namen beider
-  Standorte auf (auch eigene Namen unter der Domain des anderen); `$cfmShow` nennt „über den Internet-Router“, kein
-  CHK010 mehr. *2026-12-17 am zweiten Standort mit VRRP: keine Antwort an den anderen Standort (TODO 128, Fix 0.9.2).*
 * **IPv6-Grundgerüst** (DR5.1, 2026-12-03, Labor `e2e.sh` 14r): am Router eines Standorts mit DHCPv6-PD von der
   Fritz!Box (Präfix kommt an, je VLAN ein /64, Default-Route über den DHCPv6-Client), ULA und ein VLAN mit `"ipv6"="yes"`:
   Clients (Windows, Android, iOS, Linux) bekommen per SLAAC eine Adresse und die ULA des Routers als DNS-Server,

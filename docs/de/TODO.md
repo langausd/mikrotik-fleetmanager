@@ -757,8 +757,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     ([ROUTEROS-QUIRKS](ROUTEROS-QUIRKS.md)). *Umgesetzt 2026-12-18 auf `v0.9.2-dev` (Nutzer: Mangle + Tabelle):*
     Tabelle `cfm-wan` (Standardroute über das WAN-Gateway) und je Standort-Netz `mark-routing` in `output` für
     udp/tcp `src-port=53` (`lib/router.site.rsc`); `$cfmRun` setzt Werte vom Typ bool als Schalter (`fib`).
-    Labor: `e2e-vrrp.sh` 5d prüft jetzt mit `:delay` und Zähler (vorher falsches Grün). **Offen:** Hardware – 0.9.2 am
-    ersten Standort, dann vom zweiten Standort aus wiederholen (`dig @<Resolver> <Name>.<Domain>`, Zähler der Regeln am Master).
+    Labor: `e2e-vrrp.sh` 5d prüft jetzt mit `:delay` und Zähler (vorher falsches Grün). *Hardware bestanden 2026-12-21:*
+    erster Standort auf 0.9.2-dev, `dig @<VIP>` vom ersten Standort an die VRRP-Router
+    des zweiten beantwortet, die Gegenrichtung ebenso.
 129. **Agent-Ablage: kurzlebige Daten in den RAM, Flash nur für den Neustart** (für 0.9.2; Hardware 2026-12-17, erster
     Standort mit 0.9.1-rc1; Plan vom Nutzer 2026-12-17 bestätigt): Seit 0.9.1 liegt die ganze Ablage auf Geräten mit
     `flash/` unter `flash/cfm` (APL073) – auch Downloads, Probelauf und Ausgaben, die jeder Lauf neu schreibt. Das

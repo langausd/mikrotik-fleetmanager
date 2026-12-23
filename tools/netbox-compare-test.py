@@ -496,6 +496,18 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(nb.same_neighbor(("pve1", ""), ("PVE1", "lan")))
         self.assertFalse(nb.same_neighbor(("pve1.x", "eth0"), ("pve1", "eth1")))
 
+    def test_kabel_nachbar_per_mac(self):
+        """TODO 112, Hardware 2026-12-22: PC ohne LLDP-Identität, Kabel in NetBox per MAC angelegt - keine Abweichung"""
+        p = plan_basis()
+        p["cables"].append(["rtr1", "ether6", "pc9", "eth0"])
+        p["interfaces"]["pc9"] = {"eth0": {"type": "1000base-t", "mac": "02:00:00:00:00:42"}}
+        ist = ist_basis()
+        ist["rtr1"]["status"]["nb"] += [["ether6", "", "", "m02:00:00:00:00:42", ""]]
+        items = self.run_(p, ist=ist)
+        self.assertFalse(finde(items, "Kabel", "rtr1 ether6", "abweichung", "LLDP/MNDP sieht"))
+        ist["rtr1"]["status"]["nb"][-1][3] = "m02:00:00:00:00:99"
+        self.assertTrue(finde(self.run_(p, ist=ist), "Kabel", "rtr1 ether6", "abweichung", "LLDP/MNDP sieht 02:00:00:00:00:99"))
+
     def test_kabel_an_patchfeld(self):
         """TODO 112: Kabel endet in NetBox an einem Rear Port - eigener Hinweis statt „kein Kabel“"""
         p = plan_basis()

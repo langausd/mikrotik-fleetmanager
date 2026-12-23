@@ -596,6 +596,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **Klarname der DNS-Einträge** (DN1.1.1, TODO 118 b) – 2026-12-22, zweiter Standort: alle 109 Host-Einträge am
   Primary tragen `<host>#cfm:dns:<host>` (Freigaben, Weiterleitungen und `records` behalten ihr Format); in Home
   Assistant heißt keiner der 64 Geräte-Tracker mehr `cfm:dns:<host>`.
+* **NetBox-Import: Kabel zu Fremdgeräten** (DT2.7, TODO 112) – 2026-12-22, zweiter Standort gegen die echte NetBox:
+  `--write` legt die Kabel zu zwei Servern über den LLDP-Namen an, nach dem Anlegen eines Windows-PCs (Interface mit
+  MAC) in NetBox auch das Kabel dorthin über die MAC; Nachbarn ohne Gerät in NetBox bleiben Hinweis. Der Abgleich
+  meldete das MAC-Kabel zunächst als Abweichung (`cfm-TNC051`, behoben: MAC im Plan, REST und NetBox-Job), danach
+  0 Abweichungen.
 
 ## Offen auf Hardware
 
@@ -606,11 +611,6 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `e2e-vrrp.sh` 15): `self.name`/`addr` setzen, `extra_names` am Signer, CNAME beim Anbieter; erwartet je Router ein
   Zertifikat mit beiden Namen, `cfm-XTL009`, danach Anmeldung unter `https://dns.<domain>/` aus der Zone, http zu. Eine
   Freischaltung am Master steht danach auf allen Routern (`cfm-XDQ008`), auch nach einem VRRP-Wechsel.
-* **NetBox-Import: Kabel zu Fremdgeräten** (DT2.7, TODO 112, 2026-12-17, Tool-Tests): `tools/netbox-import.py` gegen
-  die echte NetBox; erwartet ein Kabel zu einem Nachbarn ohne Identität (per MAC zugeordnet), im Abgleich keine
-  Abweichung dafür. *Probelauf 2026-12-22 (zweiter Standort):* zwei Kabel zu Fremdgeräten über den LLDP-Namen
-  gefunden, Nachbarn ohne passendes Gerät in NetBox nur als Hinweis. Offen: Zuordnung per MAC (braucht ein
-  Fremdgerät mit MAC in NetBox), `--write` und Abgleich.
 * **Energie anderer Funknetze** (DW3.5.1, TODO 51, 2026-12-20, Tool-Tests): `tools/rf-others.py` mit echten Daten
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA-Diagnose, `ot-ctl`), Werte in `wifi.rsc` `others`; dabei die
   Angaben zur Oberfläche im Admin-Guide 8.7 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).

@@ -2573,7 +2573,8 @@ weiter, auch für das Custom Script mit altem Pfad in `/etc/cfm-netbox.json`. Di
    fehlende `links` (fertige Zeile fürs Hostfile), abgeschaltete Ports, Geräte außerhalb von cfm, Geräte ohne Ist,
    Kabel an einem Patchfeld (Rear-/Front-Port: der Weg dahinter wird nicht verglichen). Nachbarn vergleicht der
    Abgleich ohne Rücksicht auf Groß-/Kleinschreibung, ein DNS-Name passt auch über sein erstes Label
-   (`host.example.org:LAN` = Gerät `host`, Interface `lan`). Steht ein umschaltbarer Port (`portSwitch`) gerade im
+   (`host.example.org:LAN` = Gerät `host`, Interface `lan`); ein Nachbar ohne Namen (z.B. ein PC) passt über seine
+   MAC, wenn das Interface am anderen Kabelende in NetBox sie trägt – so ordnet ihn auch der Import zu. Steht ein umschaltbarer Port (`portSwitch`) gerade im
    `alt`-Profil, ist das kein ausstehender Release: `--all` zeigt ihn als Info „umgeschaltet“; NetBox behält das Soll.
 5. Ab jetzt planst du in NetBox. Ändern geht immer über die Site-Daten: `netbox-adopt.py` zeigt den Vorschlag,
    `--write` trägt ihn ins Overlay, dann `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`. Danach

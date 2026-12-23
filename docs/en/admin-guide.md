@@ -2495,7 +2495,8 @@ script with the old path in `/etc/cfm-netbox.json`. The actual-state fields are 
    `links` (ready-made line for the host file), disabled ports, devices outside cfm, devices without an actual state,
    cables at a patch panel (rear/front port: the path behind it is not compared). The comparison matches neighbors
    regardless of upper/lower case, a DNS name also by its first label (`host.example.org:LAN` = device `host`,
-   interface `lan`). If a switchable port (`portSwitch`) is in its `alt` profile right now, that is no pending
+   interface `lan`); a neighbor without a name (a PC, say) matches by its MAC if the interface at the other cable end
+   carries it in NetBox – the import matches it the same way. If a switchable port (`portSwitch`) is in its `alt` profile right now, that is no pending
    release: `--all` shows it as info "switched"; NetBox keeps the intended state.
 5. From now on you plan in NetBox. Changes always go through the site data: `netbox-adopt.py` shows the proposal,
    `--write` writes it into the overlay, then `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`.

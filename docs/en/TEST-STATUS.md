@@ -77,11 +77,6 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   set `self.name`/`addr`, `extra_names` at the signer, CNAME at the provider; expected per router a certificate with
   both names, `cfm-XTL009`, then login under `https://dns.<domain>/` from the zone, http closed. An unblock on the
   master is then on all routers (`cfm-XDQ008`), also after a VRRP switch.
-* **NetBox import: cables to third-party devices** (DT2.7, TODO 112, 2026-12-17, tool tests): `tools/netbox-import.py`
-  against the real NetBox; expected a cable to a neighbor without identity (matched by MAC), no deviation for it in
-  the comparison. *Dry run 2026-12-22 (second site):* two cables to third-party devices found via the LLDP name,
-  neighbors without a matching device in NetBox only as a note. Open: matching by MAC (needs a third-party device
-  with a MAC in NetBox), `--write` and comparison.
 * **Energy of other radio networks** (DW3.5.1, TODO 51, 2026-12-20, tool tests): `tools/rf-others.py` with real data
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA diagnostics, `ot-ctl`), values into `wifi.rsc` `others`; check
   the UI details in Admin Guide 8.7 on the way (where Home Assistant shows the values, unverified).

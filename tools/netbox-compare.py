@@ -673,7 +673,10 @@ def plan_from_netbox(nb, site, vlan_group=None):
             "type": _v(i.get("type")) or "", "enabled": i.get("enabled", True), "mode": _v(i.get("mode")),
             "untag": (i.get("untagged_vlan") or {}).get("vid"),
             "tag": sorted(v["vid"] for v in (i.get("tagged_vlans") or []) if v.get("vid") is not None),
-            "lag": (i.get("lag") or {}).get("name"), "spec": _cf(i, "cfm_port")}
+            "lag": (i.get("lag") or {}).get("name"), "spec": _cf(i, "cfm_port"),
+            # MAC für den Abgleich der Kabel zu Geräten ohne LLDP-Identität (TODO 112): bis 4.1 mac_address, ab 4.2
+            # primary_mac_address
+            "mac": (i.get("mac_address") or (i.get("primary_mac_address") or {}).get("mac_address") or "").upper()}
     for c in nb.get("dcim/cables", site_id=sid):
         a = [_term(t) for t in c.get("a_terminations") or []]
         b = [_term(t) for t in c.get("b_terminations") or []]
@@ -969,7 +972,10 @@ def abgleich(plan, soll, ist, alle=False):
     for n in sorted(set(pdev) & set(inv)):
         links = ((soll.get("hosts") or {}).get(n) or {}).get("links") or {}
         nbs = {}
+        nbmacs = {}
         for e in ((ist.get(n) or {}).get("status") or {}).get("nb") or []:
+            if len(e) > 3 and str(e[3])[1:]:
+                nbmacs.setdefault(e[0], set()).add(str(e[3])[1:].upper())
             if len(e) >= 3:
                 # ohne Identität (z.B. ein PC): MAC und Plattform zeigen; [3] = "m"MAC, [4] = Plattform
                 ident = e[1] or ("%s %s" % (str(e[3])[1:] if len(e) > 3 else "", e[4] if len(e) > 4 else "")).strip()
@@ -1003,7 +1009,9 @@ def abgleich(plan, soll, ist, alle=False):
                         B.abw("Kabel", obj, txt)
                     else:  # Gerät außerhalb von cfm (Fritzbox, PC): in NetBox optional
                         B.hinweis("Kabel", obj, T("TNC050", t=txt))
-                elif not any(same_neighbor(x, pp) for x in seen):
+                elif not any(same_neighbor(x, pp) for x in seen) and not (
+                        ((plan.get("interfaces") or {}).get(pp[0]) or {}).get(pp[1], {}).get("mac") in nbmacs.get(p, ())):
+                    # passt weder Name noch MAC des Kabelendes in NetBox (der Import ordnet ebenso über die MAC zu)
                     B.abw("Kabel", obj, T("TNC051", nb=ptxt, s=", ".join("%s:%s" % x for x in seen)))
             elif pp and pp[0] in inv and n in ist and ist[n].get("status"):
                 B.hinweis("Kabel", obj, T("TNC052", nb=ptxt))

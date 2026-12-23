@@ -153,6 +153,14 @@ def _peer_art(p):
     return getattr(getattr(p, "_meta", None), "model_name", "interface")
 
 
+def _mac(i):
+    """MAC eines Interfaces wie netbox-compare.plan_from_netbox (TODO 112): ab 4.2 primary_mac_address, bis 4.1
+    mac_address"""
+    m = getattr(i, "primary_mac_address", None)
+    v = getattr(m, "mac_address", None) if m is not None else getattr(i, "mac_address", None)
+    return str(v or "").upper()
+
+
 def plan_aus_objekten(site_slug, devices, interfaces, vlans, prefixes, ips, terms):
     """NetBox-Objekte (Modelle oder Attrappen mit denselben Attributen) -> Plan wie netbox-compare.plan_from_netbox.
     terms = Tunnel-Terminations oder None (NetBox ohne VPN-Modul)."""
@@ -178,7 +186,7 @@ def plan_aus_objekten(site_slug, devices, interfaces, vlans, prefixes, ips, term
             "type": i.type or "", "enabled": i.enabled, "mode": i.mode or None,
             "untag": i.untagged_vlan.vid if i.untagged_vlan else None,
             "tag": sorted(v.vid for v in i.tagged_vlans.all()),
-            "lag": i.lag.name if i.lag else None, "spec": _cf(i, "cfm_port")}
+            "lag": i.lag.name if i.lag else None, "spec": _cf(i, "cfm_port"), "mac": _mac(i)}
         if getattr(i, "cable", None):
             alle = list(i.link_peers or [])
             peers = [p for p in alle if _peer_art(p) == "interface" and hasattr(p, "device") and hasattr(p, "name")]

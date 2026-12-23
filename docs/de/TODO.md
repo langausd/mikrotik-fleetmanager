@@ -8,9 +8,8 @@ Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt ver
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **0.9.2 (Branch `v0.9.2-dev`, Stand 2026-12-22):** Labor auf `8843d80` komplett grün (`e2e.sh` de/en, Onboarding,
-  mlag, wizard, vrrp), 128, 129 und 118 b auf Hardware bestanden. **Offen vor dem Release – Hardware:** 58
-  (abgebauter AP), 69 (https der DNS-Selbstbedienung und Weitergabe, DN3.2.1), 112
-  (NetBox-Kabel zu Fremdgeräten; Probelauf über Namen ok, MAC und `--write` offen), 51 (`tools/rf-others.py` mit echten Daten, Angaben zur Oberfläche im Admin-Guide 8.7
+  mlag, wizard, vrrp), 128, 129, 118 b und 112 auf Hardware bestanden. **Offen vor dem Release – Hardware:** 58
+  (abgebauter AP), 69 (https der DNS-Selbstbedienung und Weitergabe, DN3.2.1), 51 (`tools/rf-others.py` mit echten Daten, Angaben zur Oberfläche im Admin-Guide 8.7
   ungeprüft) – Einzelheiten in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). **Danach:** Version ohne `-dev`,
   Entwurfszeile der Release-Notes weg, „Getestet“ ergänzen, Tag, Merge in `main` und nach 1.0. Bekannte Fehler in
   0.9.2: 119 (Labor-Skripte, in 1.0), Downgrade-Sperre von 7.26 ohne Prüfung in `$cfmUpgrade` (49).
@@ -709,6 +708,12 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     *Umgesetzt 2026-12-17 (Branch `v0.9.2-dev`, Nutzer: Nachbar ohne Identität per MAC zuordnen):* Import legt Kabel
     zu Geräten außerhalb von cfm an (eindeutiger Treffer über Name, erstes DNS-Label oder MAC), `portSwitch`-Hinweis
     im Abgleich; Tool-Tests grün. Offen: Hardware, Merge nach 1.0.
+    *Hardware 2026-12-22 (zweiter Standort, echte NetBox):* `--write` legt Kabel zu zwei Servern über den Namen an und,
+    nachdem der Nutzer einen Windows-PC ohne LLDP-Identität in NetBox angelegt hatte (Interface mit MAC), das Kabel
+    dorthin über die MAC. **Befund, behoben:** Der Abgleich meldete genau dieses Kabel als Abweichung (`cfm-TNC051`),
+    weil `same_neighbor` nur Namen vergleicht und der Plan die MAC der NetBox-Interfaces nicht enthielt. Jetzt nimmt
+    der Plan (REST und NetBox-Job `cfm_abgleich.py`) die MAC mit, ein Nachbar passt auch über sie; Test
+    `test_kabel_nachbar_per_mac`. Danach 0 Abweichungen. **Bestanden.** Offen: Merge nach 1.0.
 114. **Onboarding-Warteschlange am Manager** (Nutzer 2026-12-06, aus 113 abgetrennt, später): Der Manager arbeitet
     registrierte Geräte nacheinander ab (z.B. `$cfmOnboardQueue`) und schaltet den nächsten Port erst, wenn das
     vorige Gerät „ok“ meldet – Reihenfolge und Ports aus dem Onboarding-Plan des Wizards (DO2.3). Zu klären: Format der

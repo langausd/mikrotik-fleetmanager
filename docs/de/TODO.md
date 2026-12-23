@@ -7,10 +7,10 @@ behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt
 Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 129). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
-* **0.9.2 (Branch `v0.9.2-dev`, Stand 2026-12-22):** Labor auf `8843d80` komplett grün (`e2e.sh` de/en, Onboarding,
-  mlag, wizard, vrrp), 128, 129, 118 b und 112 auf Hardware bestanden. **Offen vor dem Release – Hardware:** 58
-  (abgebauter AP), 69 (https der DNS-Selbstbedienung und Weitergabe, DN3.2.1), 51 (`tools/rf-others.py` mit echten Daten, Angaben zur Oberfläche im Admin-Guide 8.7
-  ungeprüft) – Einzelheiten in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). **Danach:** Version ohne `-dev`,
+* **0.9.2 (Branch `v0.9.2-dev`, Stand 2026-12-23):** Labor auf `8843d80` komplett grün (`e2e.sh` de/en, Onboarding,
+  mlag, wizard, vrrp), 128, 129, 118 b, 112 und 58 auf Hardware bestanden. **Offen vor dem Release – Hardware:** 69
+  (https der DNS-Selbstbedienung und Weitergabe, DN3.2.1), 51 (`tools/rf-others.py` mit echten Daten, Angaben zur
+  Oberfläche im Admin-Guide 8.7 ungeprüft) – Einzelheiten in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). **Danach:** Version ohne `-dev`,
   Entwurfszeile der Release-Notes weg, „Getestet“ ergänzen, Tag, Merge in `main` und nach 1.0. Bekannte Fehler in
   0.9.2: 119 (Labor-Skripte, in 1.0), Downgrade-Sperre von 7.26 ohne Prüfung in `$cfmUpgrade` (49).
 
@@ -481,8 +481,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     Rückweg im Admin-Guide 6.8; *Hardware 2026-11-04:* Grundzustand aus, Einschalten mit Ablauf nach 8 h, Aus/Ein
     startet das Radio nicht neu – andere SSIDs ohne Unterbrechung). *Aufräumen der festen Interfaces eines abgebauten
     AP umgesetzt 2026-12-20 (DW4.2.1, Labor `e2e.sh` 14c), Hardware offen; der Rückfall „nacheinander provisionieren“
-    entfällt (die festen Interfaces tragen).* Offen: Hardware (AP aus dem Inventar nehmen, Release, Interfaces am
-    CAPsMAN weg); bleiben beim Abschalten von `capsmanRadios` feste Interfaces der eigenen Radios stehen?
+    entfällt (die festen Interfaces tragen).* *Hardware bestanden 2026-12-23 (zweiter Standort, cAP ax, TEST-STATUS):*
+    WIF049/WIF050, Interfaces weg, Wiederaufnahme ohne Handgriff; Admin-Guide 7.4: Inventarzeile statt nur Hostfile.
+    Offen: bleiben beim Abschalten von `capsmanRadios` feste Interfaces der eigenen Radios stehen?
 <!-- -->
 62. **Mitschnitt der Wechselvorschläge (802.11v) per Sniffer** (Wunsch des Nutzers, 2026-10-23; zu 61/DW2.5) –
     Ungeklärt ist, auf welcher Seite der Wechsel scheitert: Schickt RouterOS einem Client mit FT überhaupt

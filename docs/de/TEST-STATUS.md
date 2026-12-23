@@ -601,12 +601,15 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   MAC) in NetBox auch das Kabel dorthin über die MAC; Nachbarn ohne Gerät in NetBox bleiben Hinweis. Der Abgleich
   meldete das MAC-Kabel zunächst als Abweichung (`cfm-TNC051`, behoben: MAC im Plan, REST und NetBox-Job), danach
   0 Abweichungen.
+* **Abgebauter AP und Wiederaufnahme** (DW4.2.1, TODO 58) – 2026-12-23, zweiter Standort: cAP ax per PoE am Switch
+  abgeschaltet, aus Inventar und Hostfiles genommen; Probelauf am CAPsMAN `cfm-WIF049` mit allen sechs festen
+  Interfaces (Slaves zuerst) und dem DNS-Eintrag, Release: `cfm-WIF050`, keine Interfaces mehr, alle übrigen Geräte
+  `ok`. Zurück: Inventarzeile und Hostfiles wieder hinein, Release, PoE an – der cAP holte den Release selbst
+  (der Push an das ausgeschaltete Gerät scheiterte erwartungsgemäß), der CAPsMAN legte die sechs Interfaces unter
+  denselben Namen wieder fest an, abgeschaltete SSID weiter aus, alle zehn Geräte `ok`, ohne Handgriff am Gerät.
 
 ## Offen auf Hardware
 
-* **Abgebauter AP** (DW4.2.1, TODO 58, 2026-12-20, Labor `e2e.sh` 14c): AP aus dem Inventar nehmen (oder Rolle `ap`
-  weg), Release; erwartet im Probelauf des CAPsMAN `cfm-WIF049` mit seinen festen Interfaces, nach dem Apply
-  `cfm-WIF050` und die Interfaces weg. Ein ausgeschalteter AP im Inventar behält sie.
 * **DNS-Selbstbedienung per https und Weitergabe** (DN3.2.1, TODO 69, 2026-12-20, Labor `e2e.sh` 14n,
   `e2e-vrrp.sh` 15): `self.name`/`addr` setzen, `extra_names` am Signer, CNAME beim Anbieter; erwartet je Router ein
   Zertifikat mit beiden Namen, `cfm-XTL009`, danach Anmeldung unter `https://dns.<domain>/` aus der Zone, http zu. Eine

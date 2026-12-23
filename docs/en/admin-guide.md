@@ -1252,12 +1252,16 @@ the input block of the role `base` drops everything except MGMT.
   are replaced.
 * **Device that was reset:** simply run `$cfmOnboard … name=<name>` again. The label password stays stored in the
   vault for this.
-* **AP removed:** delete the host file or take the device out of the inventory (or take the role `ap` away from it)
-  and release. The next apply on the CAPsMAN then removes its fixed wireless interfaces (DW4.2, `<identity>-2g`,
+* **AP removed:** take the device out of the inventory (its line in `meta/inventory.rsc`, or take the role `ap` away
+  from it there), delete its host file and release – the host file alone is not enough, without it `$cfmCheck` only
+  warns (`cfm-CHK155`). The next apply on the CAPsMAN then removes its fixed wireless interfaces (DW4.2, `<identity>-2g`,
   `<identity>-5g1` …): `cfm-WIF050` in the log, the dry run names them beforehand (`cfm-WIF049`). An AP that is only
   offline keeps its interfaces; as long as a CAP with this name is connected, they stay as well (DW4.2.1). With a
   manager older than this version the apply cleans up nothing – then by hand:
-  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]`.
+  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]`. If the AP comes back: inventory line and host
+  file back in, release, switch the AP on – its access to the manager (`cfmd-<name>`, key) stays when it is taken
+  out, it fetches the release itself, and the CAPsMAN creates the fixed interfaces under the same names again when it
+  connects. A `radios` entry in `wifi.rsc` may stay in between (`cfm-CHW026` is only a warning).
 * **AP replaced** (same name): when provisioned, the replacement device gets the interfaces under the same name anew
   (DW4.3), nothing is left behind.
 

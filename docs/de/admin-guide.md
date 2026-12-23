@@ -1293,12 +1293,17 @@ das Gerät für andere erbringt (DHCP UDP 67, NTP 123, SNMP 161, DNS …) – de
   Bootstrap und `$cfmEnroll`. Die alte Seriennummer und ihr Schlüssel werden ersetzt.
 * **Zurückgesetztes Gerät:** einfach erneut `$cfmOnboard … name=<name>`. Das Aufkleber-Passwort
   bleibt dafür im Vault gespeichert.
-* **AP abgebaut:** Hostfile löschen bzw. das Gerät aus dem Inventar nehmen (oder ihm die Rolle `ap` nehmen) und
-  releasen. Der nächste Apply am CAPsMAN entfernt dann dessen feste WLAN-Interfaces (DW4.2, `<Identity>-2g`,
+* **AP abgebaut:** das Gerät aus dem Inventar nehmen (Zeile in `meta/inventory.rsc`, oder ihm dort die Rolle `ap`
+  nehmen), sein Hostfile löschen und releasen – das Hostfile allein reicht nicht, ohne es warnt `$cfmCheck` nur
+  (`cfm-CHK155`). Der nächste Apply am CAPsMAN entfernt dann dessen feste WLAN-Interfaces (DW4.2, `<Identity>-2g`,
   `<Identity>-5g1` …): `cfm-WIF050` im Log, der Probelauf nennt sie vorher (`cfm-WIF049`). Ein AP, der nur offline
   ist, behält seine Interfaces; solange ein CAP mit diesem Namen verbunden ist, bleiben sie ebenfalls (DW4.2.1).
   Vor einem Manager mit dieser Version räumt der Apply nichts – dann von Hand:
-  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]`.
+  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]`. Kommt der AP zurück: Inventarzeile und
+  Hostfile wieder hinein, releasen, AP einschalten – sein Zugang zum Manager (`cfmd-<name>`, Schlüssel) bleibt beim
+  Herausnehmen stehen, er holt den Release selbst, und der CAPsMAN legt die festen Interfaces beim Verbinden unter
+  denselben Namen neu an. Ein `radios`-Eintrag in `wifi.rsc` darf dazwischen stehen bleiben (`cfm-CHW026` ist nur eine
+  Warnung).
 * **AP getauscht** (gleicher Name): Das Ersatzgerät bekommt beim Provisionieren die Interfaces unter demselben Namen
   neu (DW4.3), es bleibt nichts zurück.
 

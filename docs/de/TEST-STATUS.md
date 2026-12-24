@@ -629,9 +629,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA-Diagnose, `ot-ctl`), Werte in `wifi.rsc` `others`; dabei die
   Angaben zur Oberfläche im Admin-Guide 8.7 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).
   *2026-12-24:* Zigbee2MQTT (2.1.3, zweiter Standort, nicht in Home Assistant eingebunden): `bridge/info` gelesen, Kanal
-  stimmt mit `wifi.rsc` überein. Offen bleiben die Quellen mit Energiewerten – ZHA und OTBR sind am zweiten
-  Standort nicht gefunden, am ersten nicht bekannt – und die `configuration.yaml` selbst. Kein Hindernis für 0.9.2 (Nutzer, 2026-12-24). Mögliche
-  Quelle: das Thread-Funkmodul des hAP be³ Media mit der RouterOS-App `otbr` (`ot-ctl scan energy`).
+  stimmt mit `wifi.rsc` überein. `ot-ctl scan energy` am Thread-Funkmodul eines hAP be³ Media
+  (7.25.2, Image `openthread/border-router` von Hand als Container, kein Thread-Netz): 16 Kanäle, vier Läufe
+  bis auf einzelne Spitzen gleich, `--ot` liest sie richtig; laut sind die Kanäle um das eigene WLAN (2437 MHz, bis
+  −19 dBm). Offen: ZHA-Diagnose, `configuration.yaml` selbst, die App `otbr` und der Kanalvorschlag mit echten Werten.
+  Kein Hindernis für 0.9.2 (Nutzer, 2026-12-24).
 * **Ausgaben aus der Prüfliste 0.9.0** (TODO 111, DR2.5.2, 2026-12-08, Labor `e2e.sh`, `e2e-vrrp.sh`):
   * `$cfmPlan` an einem Router mit Warnung des Probelaufs: ein Präfix „Warnung: “, Umlaute, keine Dublette zu
     `$cfmCheck`.

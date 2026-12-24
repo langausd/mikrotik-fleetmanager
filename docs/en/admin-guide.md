@@ -1789,6 +1789,10 @@ it tells which 802.15.4 channels are loud there anyway (neighbors' Wi-Fi, microw
 * **`near`:** the APs closer than about 5 m to the transmitter or in the same room – at the coordinator (USB stick on the
   server, bridge), not at the end devices. Several with commas; the names as in the inventory.
 * **Several Zigbee/Thread networks:** one entry each; `$cfmCheck` reports two on the same channel.
+* **hAP be³ Media as a measuring device:** its Thread radio also measures without a Thread network, the OpenThread Border
+  Router runs as a container (app `otbr`, needs storage at the USB port). Without a network run `ot-ctl ifconfig up`
+  first; `ot-ctl channel` then only shows the default 11 – enter `"ch"="auto"`, not 11. Around its own 2.4 GHz channel
+  the device mostly measures its own Wi-Fi.
 * **Values age:** a new neighbor or a re-tuned AP changes the energy. After a Wi-Fi channel change a new scan at the
   coordinator is worthwhile before you touch the 802.15.4 channel.
 

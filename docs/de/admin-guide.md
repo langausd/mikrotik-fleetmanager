@@ -1851,6 +1851,10 @@ sagt, welche 802.15.4-Kanäle dort ohnehin laut sind (WLAN der Nachbarn, Mikrowe
 * **`near`:** die APs, die näher als etwa 5 m am Sender stehen oder im selben Raum – beim Koordinator (USB-Stick am
   Server, Bridge), nicht bei den Endgeräten. Mehrere mit Komma; die Namen wie im Inventar.
 * **Mehrere Zigbee-/Thread-Netze** je ein Eintrag; zwei auf demselben Kanal meldet `$cfmCheck`.
+* **hAP be³ Media als Messgerät:** Sein Thread-Funkmodul misst auch ohne Thread-Netz, der OpenThread Border Router läuft
+  als Container (App `otbr`, braucht einen Speicher am USB-Port). Ohne Netz erst `ot-ctl ifconfig up`; `ot-ctl channel`
+  zeigt dann nur die Vorgabe 11 – `"ch"="auto"` eintragen, nicht 11. Rund um den eigenen 2,4-GHz-Kanal misst das Gerät
+  vor allem sein eigenes WLAN.
 * **Werte veralten:** Ein neuer Nachbar oder ein umgestellter AP ändert die Energie. Nach einem Kanalwechsel des WLANs
   lohnt ein neuer Scan am Koordinator, bevor du den 802.15.4-Kanal anfasst.
 

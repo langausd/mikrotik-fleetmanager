@@ -10,7 +10,7 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 * **0.9.2 (Branch `v0.9.2-dev`, Stand 2026-12-24):** Labor auf `8843d80` komplett grün (`e2e.sh` de/en, Onboarding,
   mlag, wizard, vrrp), 128, 129, 118 b, 112 und 58 auf Hardware bestanden, 69 (https der
   DNS-Selbstbedienung und Weitergabe, DN3.2.1) am zweiten Standort samt VRRP-Wechsel (24.12.). **Offen vor dem Release –
-  Hardware:** 69 am ersten Standort (nur ein Router), 51 (`tools/rf-others.py` mit echten Daten, Angaben zur
+  Hardware:** 69 am ersten Standort (nur ein Router), 51 (`tools/rf-others.py` mit echten Energiewerten aus ZHA/OTBR, Zigbee2MQTT ist geprüft; Angaben zur
   Oberfläche im Admin-Guide 8.7 ungeprüft) – Einzelheiten in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). **Danach:** Version ohne `-dev`,
   Entwurfszeile der Release-Notes weg, „Getestet“ ergänzen, Tag, Merge in `main` und nach 1.0. Bekannte Fehler in
   0.9.2: 119 (Labor-Skripte, in 1.0), Downgrade-Sperre von 7.26 ohne Prüfung in `$cfmUpgrade` (49).

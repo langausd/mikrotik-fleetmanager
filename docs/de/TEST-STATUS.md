@@ -628,8 +628,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **Energie anderer Funknetze** (DW3.5.1, TODO 51, 2026-12-20, Tool-Tests): `tools/rf-others.py` mit echten Daten
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA-Diagnose, `ot-ctl`), Werte in `wifi.rsc` `others`; dabei die
   Angaben zur Oberfläche im Admin-Guide 8.7 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).
-  *2026-12-22:* Am zweiten Standort gibt es weder Zigbee2MQTT noch ZHA oder OTBR (der Koordinator ist nicht in
-  Home Assistant eingebunden) – Daten von dort fehlen.
+  *2026-12-24:* Zigbee2MQTT (2.1.3, zweiter Standort, nicht in Home Assistant eingebunden): `bridge/info` gelesen, Kanal
+  stimmt mit `wifi.rsc` überein. Offen bleiben die Quellen mit Energiewerten – ZHA und OTBR sind am zweiten
+  Standort nicht gefunden, am ersten nicht bekannt – und die `configuration.yaml` selbst.
 * **Ausgaben aus der Prüfliste 0.9.0** (TODO 111, DR2.5.2, 2026-12-08, Labor `e2e.sh`, `e2e-vrrp.sh`):
   * `$cfmPlan` an einem Router mit Warnung des Probelaufs: ein Präfix „Warnung: “, Umlaute, keine Dublette zu
     `$cfmCheck`.

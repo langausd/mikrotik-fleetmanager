@@ -624,7 +624,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ## Offen auf Hardware
 
 * **DNS-Selbstbedienung, Rest** (DN3.2.1, TODO 69): Mit vier Routern und VRRP bestanden (siehe „Bestanden“,
-  2026-12-24). Offen: https mit nur einem Router am ersten Standort.
+  2026-12-24). Offen: https mit nur einem Router am ersten Standort (im Labor bestanden, `e2e.sh` 14n). Kein Hindernis
+  für 0.9.2 (Nutzer, 2026-12-24).
 * **Energie anderer Funknetze** (DW3.5.1, TODO 51, 2026-12-20, Tool-Tests): `tools/rf-others.py` mit echten Daten
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA-Diagnose, `ot-ctl`), Werte in `wifi.rsc` `others`; dabei die
   Angaben zur Oberfläche im Admin-Guide 8.7 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).

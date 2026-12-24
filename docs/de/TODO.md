@@ -8,12 +8,12 @@ Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt ver
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **0.9.2 (Branch `v0.9.2-dev`, Stand 2026-12-24):** Labor auf `8843d80` komplett grün (`e2e.sh` de/en, Onboarding,
-  mlag, wizard, vrrp), 128, 129, 118 b, 112 und 58 auf Hardware bestanden, 69 (https der
-  DNS-Selbstbedienung und Weitergabe, DN3.2.1) am zweiten Standort samt VRRP-Wechsel (24.12.). **Offen vor dem Release –
-  Hardware:** 69 am ersten Standort (nur ein Router). **Kein Hindernis mehr:** 51 – Zigbee2MQTT und `ot-ctl` sind mit
-  echten Daten geprüft, ZHA und die Angaben zur Oberfläche im Admin-Guide 8.7 bleiben „ungeprüft auf Hardware“. Einzelheiten in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). **Danach:** Version ohne `-dev`,
-  Entwurfszeile der Release-Notes weg, „Getestet“ ergänzen, Tag, Merge in `main` und nach 1.0. Bekannte Fehler in
-  0.9.2: 119 (Labor-Skripte, in 1.0), Downgrade-Sperre von 7.26 ohne Prüfung in `$cfmUpgrade` (49).
+  mlag, wizard, vrrp), 128, 129, 118 b, 112 und 58 auf Hardware bestanden, 69 (https der DNS-Selbstbedienung und
+  Weitergabe, DN3.2.1) am zweiten Standort samt VRRP-Wechsel (24.12.). **Nach dem Release – Hardware:** 69 am ersten
+  Standort (nur ein Router; Nutzer 24.12.: hält 0.9.2 nicht auf). **Kein Hindernis:** 51 – Zigbee2MQTT und `ot-ctl`
+  sind mit echten Daten geprüft, ZHA und die Angaben zur Oberfläche im Admin-Guide 8.7 bleiben „ungeprüft auf
+  Hardware“. Einzelheiten in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). **Danach:** Merge in `main` (1.0).
+  Bekannte Fehler in 0.9.2: 119 (Labor-Skripte, in 1.0), Downgrade-Sperre von 7.26 ohne Prüfung in `$cfmUpgrade` (49).
 
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
   bzw. je Client (20, DR2.8/DR2.9) sind umgesetzt und im Labor bestanden (`e2e-vrrp.sh` 164, `e2e.sh` 477). Nächster

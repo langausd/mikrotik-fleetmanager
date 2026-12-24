@@ -73,7 +73,8 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 * **DNS self-service, rest** (DN3.2.1, TODO 69): passed on 2026-12-24 at the second site (four routers with VRRP:
   certificates with both names, login via https, unblock on all routers without a false `cfm-XDQ010`, temporary unblock
   still active after a VRRP switch and back). Lab only: the router requests a missing `cfm:dnsui` itself
-  (`cfm-XDN003`). Still open: https with a single router at the first site.
+  (`cfm-XDN003`). Still open: https with a single router at the first site (passed in the lab, `e2e.sh` 14n). Does
+  not block 0.9.2 (user, 2026-12-24).
 * **Energy of other radio networks** (DW3.5.1, TODO 51, 2026-12-20, tool tests): `tools/rf-others.py` with real data
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA diagnostics, `ot-ctl`), values into `wifi.rsc` `others`; check
   the UI details in Admin Guide 8.7 on the way (where Home Assistant shows the values, unverified).

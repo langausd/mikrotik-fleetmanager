@@ -70,7 +70,9 @@ def lesen(p):
 
 
 def git(*args):
-    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True).stdout
+    # errors="replace": der kombinierte Diff eines Merges schneidet Kopfzeilen mitten in einem Umlaut ab
+    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, encoding="utf-8",
+                          errors="replace").stdout
 
 
 def allgemein_aus_repo():

@@ -2,7 +2,7 @@
 
 *Deutsch: [../de/TEST-STATUS.md](../de/TEST-STATUS.md)*
 
-What is tested in the CHR lab and on real hardware and what is still open on hardware (as of 2026-12-21). This
+What is tested in the CHR lab and on real hardware and what is still open on hardware (as of 2026-12-24). This
 English version contains the overview, the devices and the open items; the detailed history of the lab and hardware
 runs is in German only ([TEST-STATUS.md](../de/TEST-STATUS.md)). How the lab tests run:
 [admin guide chapter 12](admin-guide.md#12-test-lab) and [tools/chr-lab/README.md](../../tools/chr-lab/README.md).
@@ -70,10 +70,10 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 
 ## Open on hardware
 
-* **DNS self-service via https and passing on** (DN3.2.1, TODO 69, 2026-12-20, lab `e2e.sh` 14n, `e2e-vrrp.sh` 15):
-  set `self.name`/`addr`, `extra_names` at the signer, CNAME at the provider; expected per router a certificate with
-  both names, `cfm-XTL009`, then login under `https://dns.<domain>/` from the zone, http closed. An unblock on the
-  master is then on all routers (`cfm-XDQ008`), also after a VRRP switch.
+* **DNS self-service, rest** (DN3.2.1, TODO 69): the basic test passed on 2026-12-24 at the second site (four routers
+  with VRRP: certificates with both names, login via https, unblock on all routers). Still open: a release with the
+  fixes of 24 December – if `cfm:dnsui` is missing, the router requests it itself (`cfm-XDN003`), no false `cfm-XDQ010`
+  on the CRS328; a temporary unblock after a VRRP switch; https with a single router at the first site.
 * **Energy of other radio networks** (DW3.5.1, TODO 51, 2026-12-20, tool tests): `tools/rf-others.py` with real data
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA diagnostics, `ot-ctl`), values into `wifi.rsc` `others`; check
   the UI details in Admin Guide 8.7 on the way (where Home Assistant shows the values, unverified).

@@ -2,7 +2,7 @@
 
 *English (Überblick, Geräte, Offen auf Hardware): [../en/TEST-STATUS.md](../en/TEST-STATUS.md)*
 
-Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-21).
+Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-24).
 Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
 [tools/chr-lab/README_de.md](../../tools/chr-lab/README_de.md). Nummern wie DW1.5 verweisen auf
 [DECISIONS.md](DECISIONS.md), Nummern wie „TODO 58“ auf [TODO.md](TODO.md), Eigenheiten von RouterOS stehen in
@@ -308,6 +308,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   grün. Danach `e2e.sh fresh` 677/678 (`8d067f8`, nach dem Merge von 0.9.1): einmal „timeout waiting data“ beim
   https-Abruf direkt nach dem Wechsel auf www-ssl, Dienst, User und Firewall richtig; der Test versucht es seit
   `8843d80` bis zu dreimal.
+  **DNS-Selbstbedienung, Fixes TODO 69, 2026-12-24** (Commit vom 24.12.), 7.25.2: `e2e-vrrp.sh` **246/246** (Schritt 15
+  neu: Router fordern das Passwort selbst an, auch wenn nur `cfm:dnsui` nach einem Update fehlt; Weitergabe im
+  Hintergrund). `e2e.sh fresh` 677/678 – rot nur „Version in `$cfmStatus`“, weil der Lauf aus `git archive` ohne
+  Git-Stand kam; dieselben Dateien aus einem Klon bis vor Schritt 6 44/44.
   **Stand `8843d80`, 2026-12-21/22** (Kandidat 0.9.2, zwei Labore parallel), 7.25.2: `e2e.sh fresh` **678/678**, mit
   `CFM_LANG=en` **678/678** (diesmal auch der Paket-Download in Schritt 13), `e2e-onboard.sh fresh` **38/38**, `key`
   **45/45**, `dhcp` **35/35**, `manual` **38/38**, `devmode` **44/44**, `queue` **56/56**, `e2e-mlag.sh` **78/78**,
@@ -601,6 +605,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   MAC) in NetBox auch das Kabel dorthin über die MAC; Nachbarn ohne Gerät in NetBox bleiben Hinweis. Der Abgleich
   meldete das MAC-Kabel zunächst als Abweichung (`cfm-TNC051`, behoben: MAC im Plan, REST und NetBox-Job), danach
   0 Abweichungen.
+* **DNS-Selbstbedienung per https und Weitergabe** (DN3.2.1, TODO 69) – 2026-12-23/24, zweiter Standort, vier Router
+  mit VRRP, 7.25.2: Zertifikate aller elf Geräte von Let's Encrypt, die der Router mit beiden Namen (`cfm-XTL009`);
+  `https://dns.<domain>/` aus dem LAN ohne Warnung, http dort zu; Freischaltung im Browser am Master sofort wirksam.
+  Die Weitergabe scheiterte zuerst mit 401, weil `cfm:dnsui` nach dem Update fehlte; nach `$cfmSecretPush` standen
+  die Einträge auf allen vier Routern (`cfm-XDQ008`, gleicher Ablauf). Fixes dazu (DN3.2.1, Nachtrag) nur im Labor.
 * **Abgebauter AP und Wiederaufnahme** (DW4.2.1, TODO 58) – 2026-12-23, zweiter Standort: cAP ax per PoE am Switch
   abgeschaltet, aus Inventar und Hostfiles genommen; Probelauf am CAPsMAN `cfm-WIF049` mit allen sechs festen
   Interfaces (Slaves zuerst) und dem DNS-Eintrag, Release: `cfm-WIF050`, keine Interfaces mehr, alle übrigen Geräte
@@ -610,10 +619,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
-* **DNS-Selbstbedienung per https und Weitergabe** (DN3.2.1, TODO 69, 2026-12-20, Labor `e2e.sh` 14n,
-  `e2e-vrrp.sh` 15): `self.name`/`addr` setzen, `extra_names` am Signer, CNAME beim Anbieter; erwartet je Router ein
-  Zertifikat mit beiden Namen, `cfm-XTL009`, danach Anmeldung unter `https://dns.<domain>/` aus der Zone, http zu. Eine
-  Freischaltung am Master steht danach auf allen Routern (`cfm-XDQ008`), auch nach einem VRRP-Wechsel.
+* **DNS-Selbstbedienung, Rest** (DN3.2.1, TODO 69): Der Grundtest ist bestanden (siehe „Bestanden“, 2026-12-24).
+  Offen: Release mit den Fixes vom 24.12. – fehlt `cfm:dnsui`, fordert der Router es selbst an (`cfm-XDN003`), am CRS328
+  keine falsche `cfm-XDQ010`; eine befristete Freischaltung nach einem VRRP-Wechsel; https mit nur einem Router am
+  ersten Standort.
 * **Energie anderer Funknetze** (DW3.5.1, TODO 51, 2026-12-20, Tool-Tests): `tools/rf-others.py` mit echten Daten
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA-Diagnose, `ot-ctl`), Werte in `wifi.rsc` `others`; dabei die
   Angaben zur Oberfläche im Admin-Guide 8.7 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).

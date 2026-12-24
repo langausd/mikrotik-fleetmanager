@@ -2168,7 +2168,9 @@ Seite, gibt es drei Wege:
    das Skript `cfm-dnsreq` und WebFig/REST aus den Zonen.
 3. `$cfmSecret key=user.dns value="…"` – Passwort für alle Clients gemeinsam. Der Manager verteilt es im
    nächsten Tick (`mgrTick`, nach der nächsten Statusmeldung der Router), sofort mit
-   `$cfmSecretPush host=<router>` je Router. Erst dann ist der User `dns` an.
+   `$cfmSecretPush host=<router>` je Router. Erst dann ist der User `dns` an. Stand das Passwort schon vorher im
+   Vault oder fehlt einem Router nach einem Update das Passwort für die Weitergabe an die anderen, fordert er es
+   selbst an (`cfm-XDN003`), der nächste Tick bringt es.
 
 **Anmeldung per https (optional, DN3.2.1):** Ohne weiteres melden sich die Clients per http an, das Passwort geht
 unverschlüsselt durchs VLAN. Mit Zertifikaten (8.20) geht es per https unter einem eigenen Namen:
@@ -2206,7 +2208,9 @@ Freischaltung nach 3 s wirksam, dauerhaft machen und löschen ok.
 **Mehrere Router (VRRP):** Eine befristete Freischaltung reicht der Router, der sie annimmt, sofort per REST an die
 anderen Router weiter (MGMT-Adressen aus dem Inventar, User `dns`, http bzw. https wie für die Clients; DN3.2.1):
 `cfm-XDQ011` bei ihm, `cfm-XDQ008` bei den anderen, mit demselben Ablauf und ohne zweite Meldung. Ist ein Router
-gerade nicht erreichbar, bekommt er sie nicht nachgereicht (`cfm-XDQ010`). Dauerhafte (`dnsui:perm`) gelten weiter
+gerade nicht erreichbar, bekommt er sie nicht nachgereicht (`cfm-XDQ010`). Steht dort `401`, passt das Passwort in
+`/ppp/secret` `cfm:dnsui` nicht: `$cfmSecretPush host=<router>`. Der Nachbar übernimmt im Hintergrund, auf einem
+CRS3xx mit großem Abfrage-Log nach rund 10 s. Dauerhafte (`dnsui:perm`) gelten weiter
 nur auf dem einen Router – dafür ist `allow` da.
 
 **Wichtig:** Eine Freischaltung gilt für alle Clients des Routers. Clients mit „DNS über HTTPS“ im Browser gehen am

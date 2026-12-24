@@ -113,7 +113,9 @@
         :if (($res = "allowed" or $res = "extended") and [:len $peers] > 0) do={
           :local pw ""
           :onerror e in={ :set pw [/ppp/secret/get [find where name="cfm:dnsui"] password] } do={}
-          :local js ("{\"script\":\":log info \\\"cfm-dnsfwd: " . $d . " " . $until . " " . $ip . "\\\"; /system/script/run cfm-dnsreq\",\"as-string\":\"yes\"}")
+          # ohne as-string: Der Nachbar nimmt an und arbeitet im Hintergrund. Mit as-string antwortet er erst nach dem
+          # Lauf - ein CRS328 mit vollem Log-Puffer braucht 9 s, /tool/fetch brach ab (Hardware 2026-12-24)
+          :local js ("{\"script\":\":log info \\\"cfm-dnsfwd: " . $d . " " . $until . " " . $ip . "\\\"; /system/script/run cfm-dnsreq\"}")
           :local nok 0
           :foreach p in=$peers do={
             :onerror e in={

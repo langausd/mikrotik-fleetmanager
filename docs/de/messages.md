@@ -818,7 +818,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-XTL006` | `CSR oder Schlüssel leer` |
 | `cfm-XTL007` | `TLS - neuer Schlüssel und CSR für {cn}` |
 | `cfm-XTL008` | `TLS {cn}: {err}` |
-| `cfm-XTL009` | `TLS: Zertifikat trägt jetzt den Namen der DNS-Selbstbedienung ({cn}) - der nächste Lauf wendet an (www-ssl für die Zonen)` |
+| `cfm-XTL009` | `TLS: Zertifikat trägt jetzt den Namen der DNS-Selbstbedienung ({cn}) - Folgelauf in 30 s wendet an (www-ssl für die Zonen)` |
 
 <a id="xrp"></a>
 ## XRP – Feature-Modul `lib/capsman.reprov.rsc`
@@ -855,6 +855,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | ID | Meldung |
 |---|---|
 | `cfm-XDN002` | `dauerhafte Freischaltungen aus der DNS-Selbstbedienung (dnsui:perm) nach dns.rsc allow übernehmen:{pm}` |
+| `cfm-XDN003` | `DNS-Selbstbedienung: Passwort für User {su} beim Manager angefordert (Secret-Push)` |
 
 <a id="xdq"></a>
 ## XDQ – Feature-Modul `lib/router.dnsreq.rsc`

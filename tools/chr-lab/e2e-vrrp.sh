@@ -470,13 +470,31 @@ mgr '$cfmSecret key=user.dns value="Dns-Lab-2026"' >/dev/null
 v=$(rel)
 for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
   agentwait $vm "$v" $n && [ "$(stat $n res)" = ok ] && ok "$n: v$v mit Selbstbedienung ok" || bad "$n: v$v $(stat $n res)"
-  mgr '$cfmSecretPush host='$n >/dev/null
 done
+# Das Passwort lag schon vor dem Release im Vault, dessen Version ändert sich nicht mehr: Die Rolle fordert den
+# Secret-Push selbst an (sv=0, XDN003), der Tick erledigt ihn ($cfmSecretSync, hier ohne auf mgrTick zu warten).
+# dnsui <vm>: true, wenn /ppp/secret cfm:dnsui das Passwort aus dem Vault trägt und der User dns an ist
+dnsui() { r "$1" ':put ([:len [/ppp/secret/find where name="cfm:dnsui" and password="Dns-Lab-2026"]] = 1 and [:len [/user/find where name=dns and !disabled]] = 1)' | tail -1; }
+ssync() { mgr ':global cfmSpTry ({}); :global cfmCollect; $cfmCollect; :global cfmSecretSync; $cfmSecretSync' >/dev/null; }
+for i in 2 3 1; do expect $i '[:len [/log/find where message~"^cfm-XDN003 "]] >= 1' "vm$i: Secret-Push angefordert (XDN003)"; done
+ssync
+for i in 2 3 1; do for _ in $(seq 1 10); do dnsui $i | grep -q true && break; sleep 3; done; dnsui $i | grep -q true && ok "vm$i: Passwort ohne \$cfmSecretPush von Hand da" || bad "vm$i: Passwort der Selbstbedienung fehlt"; done
+# Update von einem Stand ohne Weitergabe (zweiter Standort 2026-12-24): User und SV stimmen, nur cfm:dnsui fehlt
+r 3 '/ppp/secret/remove [find where name="cfm:dnsui"]' >/dev/null
+svz() { r 3 ':put [/ppp/secret/get [find where name="cfm:key"] comment]' | tail -1; }
+sv0=$(svz); t0=$(stat r2 t); mgr '$cfmPush host=r2 force=yes' >/dev/null
+for _ in $(seq 1 45); do [ "$(stat r2 t)" != "$t0" ] && break; sleep 4; done
+[ "$(svz)" != "$sv0" ] && svz | grep -q 'sv=0' && ok "r2: cfm:dnsui fehlte nach dem Update - Secret-Push angefordert" || bad "r2: kein Secret-Push angefordert ($sv0 -> $(svz))"
+ssync
+for _ in $(seq 1 10); do dnsui 3 | grep -q true && break; sleep 3; done
+dnsui 3 | grep -q true && [ "$(svz)" = "$sv0" ] && ok "r2: Passwort nach dem Tick da, SV wieder aktuell" || bad "r2: Passwort nach dem Tick ($(dnsui 3), $(svz))"
 expect 2 '[:typeof [:find [/system/script/get [find name=cfm-dnsreq] source] ":local peers ({\"192.168.10.2\";\"192.168.10.22\"})"]] = "num" and [/system/script/get [find name=cfm-dnsreq] policy] ~ "sensitive" and [:len [/ppp/secret/find where name="cfm:dnsui" and comment="cfm-sys:dnsui"]] = 1' "r1: cfm-dnsreq kennt cm1 und r2 (rpeer), Passwort per Secret-Push in /ppp/secret"
 # Anfrage von cm1 an r1 per REST (wie das Lesezeichen), Client 192.168.20.42
 r 1 ':onerror e in={ :put ("B=" . ([/tool/fetch url="http://192.168.10.21/rest/execute" http-method=post http-header-field="Content-Type: application/json" http-data="{\"script\":\":log info \\\"cfm-dnsreq: heise.de 192.168.20.42\\\"; /system/script/run cfm-dnsreq\",\"as-string\":\"yes\"}" user=dns password="Dns-Lab-2026" output=user as-value]->"data")) } do={ :put ("B=FEHLER " . $e) }' | grep -q "B=FEHLER" && bad "REST-Anfrage an r1 gescheitert" || ok "REST-Anfrage an r1 (heise.de)"
 expect 2 '[:len [/ip/dns/static/find where name="heise.de" and comment~"^dnsui:tmp:[0-9]+ 192.168.20.42\$"]] = 1 and [:len [/log/find where message~"^cfm-XDQ011 .*heise.de.* 2 "]] = 1' "r1: heise.de freigeschaltet und an 2 Router weitergereicht"
 for i in 3 1; do
+  # der Nachbar arbeitet im Hintergrund (ohne as-string)
+  for _ in $(seq 1 15); do r $i ':put [:len [/log/find where message~"^cfm-XDQ008:heise.de:"]]' | tail -1 | grep -qx 1 && break; sleep 1; done
   expect $i '[:len [/ip/dns/static/find where name="heise.de" and forward-to="cfm-upstream" and comment~"^dnsui:tmp:[0-9]+ 192.168.20.42\$"]] = 1 and [:len [/log/find where message~"^cfm-XDQ008:heise.de:"]] = 1 and [:len [/log/find where message~"^cfm-DNS010:"]] = 0' "vm$i: Freischaltung von r1 übernommen (gleicher Ablauf, ohne eigene Meldung)"
 done
 u1=$(r 2 ':put [/ip/dns/static/get [find where name="heise.de"] comment]' | tail -1 | cut -d: -f3 | cut -d' ' -f1)

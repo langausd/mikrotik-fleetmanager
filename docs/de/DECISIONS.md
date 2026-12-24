@@ -2197,6 +2197,15 @@ http bzw. https wie für die Clients, `check-certificate=no` – Aufruf über di
 loggt `XDQ011`, Fehler je Router `XDQ010`, ohne Wiederholung. Das Passwort legt der Secret-Push zusätzlich in
 `/ppp/secret` `cfm:dnsui` ab; `cfm-dnsreq` hat dafür die Policy `sensitive` (nur mit Nachbarn). Ohne Selbstbedienung (auch ganz ohne `dns.rsc`) entfernt die Rolle `router` das Secret wieder (kein `cfm:`-Objekt, die GC kennt es nicht; Labor `e2e-vrrp.sh` 15, 2026-12-21).
 
+*Nachtrag 2026-12-24 (Hardware, zweiter Standort, vier Router):* (1) Nach dem Update fehlte `cfm:dnsui` auf allen
+Routern, die Weitergabe scheiterte mit 401 – der Manager verteilt Secrets nur bei neuer Vault-Version, und die war
+älter als das Update. Fehlt das Secret (mit Nachbarn) oder der User, legt `router.dns.rsc` einen Platzhalter an und
+fordert den Secret-Push einmal an (`sv=0` wie bei SNMP und WLAN, `cfm-XDN003`). (2) Mit `as-string` antwortet
+`/rest/execute` erst nach dem Lauf; ein CRS328 mit 20 000 Log-Zeilen brauchte 9 s, `/tool/fetch` brach nach 10 s ab
+und `XDQ010` meldete einen Fehler, obwohl die Freischaltung ankam. Die Weitergabe geht jetzt ohne `as-string`: `XDQ011`
+zählt angenommene Aufträge, das Ergebnis steht beim Nachbarn (`XDQ008`/`XDQ009`); scheitert dort der Lauf, holt ihn
+der Scheduler (1 min) aus dem Log nach. (3) `cfm-XTL009` nennt den Namen der Selbstbedienung statt des Gerätenamens.
+
 **Begründung:** Ein Name mit einer festen Adresse braucht nur einen CNAME beim Anbieter und einen A-Eintrag; jede VIP
 ist aus allen freigegebenen Zonen erreichbar. Das Passwort ist ohnehin allen Nutzern der Selbstbedienung bekannt – im
 `/ppp/secret` liegt es außerhalb der Dateien (kein Lesen per SFTP) und nur mit `sensitive` lesbar. Die Weitergabe per

@@ -2092,7 +2092,9 @@ there are three ways:
    and WebFig/REST from the zones.
 3. `$cfmSecret key=user.dns value="…"` – one password shared by all clients. The manager distributes it in the next
    tick (`mgrTick`, after the routers' next status report), immediately with `$cfmSecretPush host=<router>` per
-   router. Only then is the user `dns` enabled.
+   router. Only then is the user `dns` enabled. If the password was already in the vault before, or a router lacks the
+   password for passing on to the others after an update, the router requests it itself (`cfm-XDN003`) and the next tick
+   delivers it.
 
 **Login via https (optional, DN3.2.1):** By default the clients log in via http, the password crosses the VLAN
 unencrypted. With certificates (8.20) it works via https under a name of its own:
@@ -2129,7 +2131,9 @@ notification. With your admin user you see all entries in the tab Unblocks and c
 **Several routers (VRRP):** the router that accepts a temporary unblock passes it on to the other routers via REST
 immediately (MGMT addresses from the inventory, user `dns`, http or https as for the clients; DN3.2.1): `cfm-XDQ011` on
 it, `cfm-XDQ008` on the others, with the same expiry and without a second notification. A router that is unreachable
-at that moment does not get it later (`cfm-XDQ010`). Permanent ones (`dnsui:perm`) still apply only on the one router
+at that moment does not get it later (`cfm-XDQ010`). If it says `401`, the password in `/ppp/secret` `cfm:dnsui` does
+not match: `$cfmSecretPush host=<router>`. The neighbor takes it over in the background, on a CRS3xx with a large query
+log after about 10 s. Permanent ones (`dnsui:perm`) still apply only on the one router
 – that is what `allow` is for.
 
 **Important:** an unblock applies to all clients of the router. Clients with "DNS over HTTPS" in the browser bypass the router – it does not see their

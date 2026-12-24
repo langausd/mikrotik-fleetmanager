@@ -118,6 +118,29 @@
       :set ($po->$p) $e
     }
     :set ($h->"ports") $po
+    # umschaltbare Ports (DP1.4, TODO 112): das alt-Profil aufgelöst, damit der Abgleich einen umgeschalteten Port
+    # erkennt statt "Release noch nicht angewendet?" zu melden
+    :local pa ({})
+    :if ([:typeof ($cfmHost->"portSwitch")] = "array") do={
+      :foreach nm,x in=($cfmHost->"portSwitch") do={
+        :local ap [:tostr ($x->"port")]; :local as [:tostr ($x->"alt")]
+        :if ([:len $ap] > 0 and [:len $as] > 0) do={
+          :local e ({"spec"=$as;"name"=$nm})
+          :onerror err in={
+            :local pr [$cfmProfile $as]
+            :local tl ""
+            :foreach vid,m in=($pr->"tag") do={ :if ($m = 1) do={ :set tl ($tl . "," . $vid) } }
+            :if ([:len $tl] > 0) do={ :set tl [:pick $tl 1 [:len $tl]] }
+            :set ($e->"untag") [:tostr ($pr->"untag")]
+            :set ($e->"tag") $tl
+            :set ($e->"bridge") ($pr->"bridge")
+            :set ($e->"disabled") ($pr->"disabled")
+          } do={ :set ($e->"err") $err }
+          :set ($pa->$ap) $e
+        }
+      }
+    }
+    :set ($h->"portAlt") $pa
     :set ($h->"slaves") $slv
     $cfmWrite ($b . "/state/" . [$cfmLower $hn] . "/netbox.json") [:serialize to=json $h]
     :set n ($n + 1)

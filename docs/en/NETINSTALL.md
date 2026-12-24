@@ -4,8 +4,8 @@
 
 State 2026-11-11, decided by the user in the round of questions for the night to 11.11. *2026-12-09 (plan 1.0):*
 `tools/branding/build.py` puts the package together, ready to build (stub with key, login page with "cfm" button, logo,
-instructions per field; tests also in the browser). Open: O3 on the manager side, building in the Branding Maker and
-everything on hardware. Files are in [`tools/branding/`](../../tools/branding/README.md). Background: [TODO.md](../de/TODO.md)
+instructions per field; tests also in the browser). *2026-12-18:* O3 decided (variant A2, DO1.8.1 in DECISIONS) and
+implemented on the manager side. Open: building in the Branding Maker and everything on hardware. Files are in [`tools/branding/`](../../tools/branding/README.md). Background: [TODO.md](../de/TODO.md)
 "Onboarding: further ways", [DECISIONS.md](../de/DECISIONS.md) DO1.1 (push into the factory config), DO1.8, DT3.3;
 both German.
 
@@ -55,16 +55,31 @@ Minimal and in under 2 minutes (limit of RouterOS):
 **Whose key?** Today the manager addresses factory devices via SFTP with `admin` + sticker password
 (`mgr-onboard.rsc`, `/tool/fetch sftp://…`). With a key only `ssh-exec` works, and that uses the private key of the
 executing user (`cfm`) – a separate one per manager. For **one** generic package all managers must have the same key.
-Two ways (open question O3):
+Ways (question O3, **decided 2026-12-18: A2**):
 
-* **A (recommended):** one shared manager key pair for `ssh-exec` at all sites: `$cfmSecret
+* **A2 (chosen, DO1.8.1):** a separate local user `cfm-onb` on each manager is the only one with the private onboarding
+  key (vault `onboard.key`). Stages 1 and 2 run via `ssh-exec` as `cfm-onb` to the manager's own MGMT IP, from there
+  via SFTP as `admin` without a password. The `cfm` keys stay separate per manager; no change to bootstrap, rekey or
+  `$cfmTrust`. Setup:
+
+  ```bash
+  openssl genpkey -algorithm ed25519 -out onboard.key      # private: keep it safe
+  ssh-keygen -y -f onboard.key > onboard.pub               # public: build.py --key onboard.pub
+  sed -n 2p onboard.key                                    # the base64 line for the vault
+  ```
+
+  On each manager `$cfmSecret key=onboard.key value="<base64 line>"`, then apply the manager (`$cfmRelease` or
+  `$cfmPush host=<manager> force=yes`): the role creates `cfm-onb`. `$cfmOnbKey` checks the way (returns the own MGMT
+  IP or `err: …`); every onboarding session sets up the keys of `cfm-onb` again.
+* **A1 (rejected):** one shared manager key pair for `ssh-exec` at all sites: `$cfmSecret
   key=onboard.key value=<private key>` in the vault, the bootstrap of the manager imports it for `cfm` instead of
   generating its own (existing managers: `$cfmTrust` distributes the new public key to the devices, then import). The
   public part is in the stub. One key for all sites, but only one package.
 * **B:** the package contains the public keys of **all** managers (list in the stub). Every new manager = new package
   on all devices.
 
-Manager side (TODO 79): stage 1 of the push (`onboard-probe.rsc`) runs via `ssh-exec` with the key; only if that fails,
+Manager side (TODO 79): stage 1 of the push (`onboard-probe.rsc`) runs with the key (A2: SFTP via `cfm-onb`); only if
+that fails,
 as before via SFTP with the sticker password (existing devices without branding). `$cfmRegister` without `pw=` thus
 becomes the normal case.
 
@@ -134,9 +149,9 @@ puts skins under `skins/`). Without the skin the user lands in an almost empty W
 
 ## 3. Order of implementation (TODO 79)
 
-1. **Decide the key question O3**, then manager: `onboard.key` in the vault, bootstrap/`$cfmTrust` adapted, stage 1 via
-   `ssh-exec` with fallback to SFTP. Lab: `e2e-onboard.sh` with a factory device that already has the key (stub
-   imported by hand), without `pw=`.
+1. ~~**Decide the key question O3**~~ (A2, 2026-12-18), manager: `onboard.key` in the vault, user `cfm-onb`, stage 1
+   with the key and fallback to the password. Lab: `e2e-onboard.sh fresh key` (factory device with the key for `admin`
+   as in the stub and an unknown password).
 2. **Build the branding package** (prototype files, logo), onto a spare device (hAP ax², `reset-configuration` → does
    the stub run?, reset button → does the stub run?, CAP mode → stub?; installation onto the device with a running cfm
    config, O8), check the login page in the browser (Firefox/Chrome, password manager). Findings go to
@@ -153,7 +168,8 @@ puts skins under `skins/`). Without the skin the user lands in an almost empty W
 * **O1** One `.dpk` for all architectures? (Documentation: "can be installed in any RouterOS version", architecture
   not mentioned.)
 * **O2** Terms of use of the Branding Maker (account, redistribution).
-* **O3** Onboarding key: shared manager key pair (A) or list of the manager keys in the package (B)?
+* ~~**O3** Onboarding key: shared manager key pair (A) or list of the manager keys in the package (B)?~~ Decided
+  2026-12-18: A2, separate user `cfm-onb` (DO1.8.1).
 * **O4** Represent the VETH of the Netinstall container in the hostfile (key `container`?) or as `cfm-override`.
 * **O5** Does tikoci/netinstall take a `.dpk` in the download directory along, and how does it run without `-b`?
 * **O6** Distribution of the package to existing devices: upload + reboot per device in the maintenance window

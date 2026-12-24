@@ -22,6 +22,8 @@
   const PREFIX_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
   const PROFILE_RE = /^(trunk|trunk-ap|wan|off|(access|vport|hybrid):(\d+))$/;
   const SSID_BAD = /["\\$]/;
+  // andere Funknetze im 2,4-GHz-Band (wifi.rsc others, DW3.5, TODO 51)
+  const OTH_TYPES = ["zigbee", "thread", "milight-rgbw", "milight-cct", "milight-rgbcct", "ble", "bt"];
 
   // ------------------------------------------------------------ Normalform (wie sitewizard.normalize)
   const s_ = (v) => (v === undefined || v === null ? "" : String(v).trim());
@@ -51,7 +53,7 @@
       admin: { user: s_(adm.user), mgmtExtra: a_(adm.mgmtExtra).map(s_).filter((x) => x), wg: b_(adm.wg) },
       vlans: [],
       devices: [],
-      wifi: { country: s_(wifi.country) || "Germany", ssids: [] },
+      wifi: { country: s_(wifi.country) || "Germany", ssids: [], others: [] },
       extras: {
         syslog: s_(ex.syslog),
         notify: s_(ex.notify),
@@ -86,6 +88,11 @@
       const x = o_(x0);
       out.wifi.ssids.push({ key: s_(x.key), ssid: s_(x.ssid), vlan: i_(x.vlan), bands: s_(x.bands) || "2,5",
         isolation: b_(x.isolation), legacy: b_(x.legacy) });
+    }
+    for (const x0 of a_(wifi.others)) {
+      const x = o_(x0);
+      out.wifi.others.push({ key: s_(x.key), type: s_(x.type) || "zigbee", ch: s_(x.ch), near: s_(x.near),
+        energy: s_(x.energy) });
     }
     return out;
   }
@@ -152,6 +159,15 @@
     return !!m && (!m[3] || vids.includes(parseInt(m[3], 10)));
   }
   const utf8len = (s) => new TextEncoder().encode(s).length;
+
+  // Energie je 802.15.4-Kanal (TODO 51): "11=-82 12=-75" (dBm) oder Prozent (ZHA) -> [[Kanal, gerundet], ...];
+  // null, wenn etwas anderes darin steht (wie sitewizard.energy_of)
+  function energyOf(t) {
+    const r = [];
+    const rest = t.replace(/(\d+)\s*[=:]\s*(-?\d+(?:\.\d+)?)/g, (m, c, v) => { r.push([parseInt(c, 10), Math.floor(parseFloat(v) + 0.5)]); return ""; });
+    return /[^\s,;]/.test(rest) ? null : r;
+  }
+  const nearOf = (t) => t.split(",").map((x) => x.trim()).filter((x) => x);
 
   function validate(w, langs) {
     const e = [], n = w.net, E = (id, kw, where) => e.push([id, kw || {}, where || ""]);
@@ -236,6 +252,17 @@
       else if (utf8len(x.ssid) > 32 || SSID_BAD.test(x.ssid)) E("WIZ043", { k: x.key, s: x.ssid }, "wifi");
       if (!vids.includes(x.vlan) || x.vlan === ONB_VLAN) E("WIZ044", { k: x.key, v: x.vlan }, "wifi");
       if (!["2", "5", "2,5"].includes(x.bands)) E("WIZ045", { k: x.key, b: x.bands }, "wifi");
+    }
+    const ok2 = new Set(), dn = new Set(w.devices.map((d) => d.name));
+    for (const x of w.wifi.others) {
+      if (!/^[a-z][a-z0-9]*$/.test(x.key) || ok2.has(x.key)) E("WIZ376", { k: x.key }, "wifi");
+      ok2.add(x.key);
+      const z = x.type === "zigbee" || x.type === "thread";
+      if (!OTH_TYPES.includes(x.type)) E("WIZ377", { k: x.key, t: x.type }, "wifi");
+      else if (z ? !(x.ch === "" || x.ch === "auto" || (/^\d+$/.test(x.ch) && +x.ch >= 11 && +x.ch <= 26)) : x.ch !== "") E("WIZ378", { k: x.key, c: x.ch }, "wifi");
+      const en = energyOf(x.energy);
+      if (x.energy && (!z || en === null || en.some(([c, v]) => c < 11 || c > 26 || v < -100 || v > 100))) E("WIZ379", { k: x.key }, "wifi");
+      for (const n of nearOf(x.near)) if (!dn.has(n)) E("WIZ380", { k: x.key, n: n }, "wifi");
     }
     const ex = w.extras;
     if (ex.syslog && !IP_RE.test(ex.syslog)) E("WIZ046", { i: ex.syslog }, "extra");
@@ -372,6 +399,17 @@
     s = sub1(s, '"country"="[^"]*";', '"country"=' + q(w.wifi.country) + ";");
     s = sub1(s, '"master"="[^"]*";', '"master"=' + q(ss[0].key) + ";");
     s = sub1(s, '"ssids"=\\{\\n[\\s\\S]*?\\n  \\};', '"ssids"={\n' + rows.join(";\n") + "\n  };");
+    if (w.wifi.others.length) {
+      const it = w.wifi.others.map((x) => {
+        let f = '"type"=' + q(x.type);
+        if (x.ch) f += ';"ch"=' + (x.ch === "auto" ? q("auto") : x.ch);
+        if (x.near) f += ';"near"=' + q(nearOf(x.near).join(","));
+        const en = energyOf(x.energy) || [];
+        if (en.length) f += ';"energy"={' + en.map(([c, v]) => q(String(c)) + "=" + v).join(";") + "}";
+        return q(x.key) + "={" + f + "}";
+      });
+      s = sub1(s, '"others"=\\{\\}', '"others"={' + it.join(";") + "}");
+    }
     return s;
   }
 

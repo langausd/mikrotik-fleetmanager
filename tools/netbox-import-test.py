@@ -292,6 +292,88 @@ class ImportTest(unittest.TestCase):
         imp.ist_update(imp.Importer(nb, "s1", True, out=out), self.ist)
         self.assertIn("~ Ist sw1 uplink: Nachbar (keiner)", out.getvalue())
 
+    def fremd(self, nb, name, ifs, role=None):
+        """Gerät außerhalb von cfm in NetBox anlegen (ohne cfm_role); ifs = [(name, mac)]"""
+        site = nb.get("dcim/sites", slug="s1")[0]["id"]
+        dt = nb.post("dcim/device-types", {"model": "Server", "slug": "server-" + name})["id"]
+        dr = nb.post("dcim/device-roles", {"name": "Server", "slug": "server-" + name})["id"]
+        d = nb.post("dcim/devices", {"name": name, "site": site, "role": dr, "device_type": dt, "status": "active",
+                                     "custom_fields": {"cfm_role": role} if role else {}})
+        for n, mac in ifs:
+            nb.post("dcim/interfaces", {"device": d["id"], "name": n, "type": "1000base-t", "mac_address": mac})
+        return d
+
+    def kabel_von(self, nb, dev, port):
+        for c in nb._all("dcim/cables").values():
+            ends = [nb._ifref(t["object_id"]) for t in c["a_terminations"] + c["b_terminations"]]
+            names = [(e["device"]["name"], e["name"]) for e in ends]
+            if (dev, port) in names:
+                return [x for x in names if x != (dev, port)][0]
+        return None
+
+    def test_kabel_fremdgeraet(self):
+        """TODO 112: LLDP-Nachbar außerhalb von cfm, in NetBox vorhanden - Kabel über Name bzw. MAC"""
+        self.ist["sw1"]["status"]["nb"] += [["ether7", "PVE1.example.org", "LAN", "m02:00:00:00:00:43", "Linux"],
+                                            ["ether2", "", "", "m02:00:00:00:00:42", ""]]
+        self.plan = imp.plan_from_cfm(self.soll, self.ist, "s1")
+        self.assertEqual(sorted(x[:2] for x in self.plan["ext"]), [["sw1", "ether2"], ["sw1", "ether7"]])
+        nb = MemNB()
+        self.importiere(nb)                       # Site und cfm-Geräte; Fremdgeräte gibt es noch nicht
+        self.assertIsNone(self.kabel_von(nb, "sw1", "ether7"))
+        self.fremd(nb, "pve1", [("lan", "02:00:00:00:00:43"), ("lan2", "")])
+        self.fremd(nb, "pc", [("eth0", "02:00:00:00:00:42")])
+        i, out = self.importiere(nb)
+        self.assertEqual(self.kabel_von(nb, "sw1", "ether7"), ("pve1", "lan"))
+        self.assertEqual(self.kabel_von(nb, "sw1", "ether2"), ("pc", "eth0"))
+        self.assertIn("+ Kabel sw1:ether7 - pve1:lan (Gerät außerhalb von cfm, über den Namen)", out)
+        self.assertIn("+ Kabel sw1:ether2 - pc:eth0 (Gerät außerhalb von cfm, über die MAC)", out)
+        n = len(nb.posts)
+        i, _ = self.importiere(nb)
+        self.assertEqual((i.neu, len(nb.posts)), (0, n))    # zweiter Lauf legt nichts an
+        # Abgleich: kein Hinweis mehr auf ein fehlendes Kabel
+        items = ab.abgleich(ab.plan_from_netbox(nb, "s1"), self.soll, self.ist)
+        self.assertFalse([x for x in items if x["object"] in ("sw1 ether7", "sw1 ether2") and "kein Kabel" in x["text"]])
+
+    def test_kabel_fremdgeraet_nicht_eindeutig(self):
+        """TODO 112: zwei Geräte mit derselben MAC, ein Gerät mit cfm_role, mehrere Nachbarn - kein Kabel"""
+        self.ist["sw1"]["status"]["nb"] += [["ether2", "", "", "m02:00:00:00:00:42", ""],
+                                            ["ether7", "nas", "eth0", "m02:00:00:00:00:44", ""]]
+        self.plan = imp.plan_from_cfm(self.soll, self.ist, "s1")
+        nb = MemNB()
+        self.importiere(nb)
+        self.fremd(nb, "pc", [("eth0", "02:00:00:00:00:42")])
+        self.fremd(nb, "pc2", [("eth0", "02:00:00:00:00:42")])
+        self.fremd(nb, "nas", [("eth0", "02:00:00:00:00:44")], role="switch")   # gehört cfm, nicht anfassen
+        i, out = self.importiere(nb)
+        self.assertIsNone(self.kabel_von(nb, "sw1", "ether2"))
+        self.assertIsNone(self.kabel_von(nb, "sw1", "ether7"))
+        self.assertIn("! sw1 ether2: Nachbar 02:00:00:00:00:42 - in NetBox kein eindeutiges Gerät", out)
+        # mehrere Nachbarn an einem Port (unverwalteter Switch dahinter)
+        self.ist["sw1"]["status"]["nb"].append(["ether2", "drucker", "", "m02:00:00:00:00:45", ""])
+        plan = imp.plan_from_cfm(self.soll, self.ist, "s1")
+        self.assertNotIn(["sw1", "ether2"], [x[:2] for x in plan["ext"]])
+        self.assertTrue(any("sw1 ether2: mehrere Nachbarn" in x for x in plan["notes"]))
+
+    def test_kabel_fremdgeraet_belegt_und_links(self):
+        """TODO 112: Gegenstelle hat schon ein Kabel - nichts anlegen; links "<gerät>:<port>" geht vor LLDP"""
+        self.soll["hosts"]["sw1"]["links"]["ether7"] = "pve1:lan2"
+        self.ist["sw1"]["status"]["nb"] += [["ether7", "pve1", "lan", "m02:00:00:00:00:43", "Linux"]]
+        self.plan = imp.plan_from_cfm(self.soll, self.ist, "s1")
+        nb = MemNB()
+        self.importiere(nb)
+        self.fremd(nb, "pve1", [("lan", "02:00:00:00:00:43"), ("lan2", "")])
+        i, out = self.importiere(nb)
+        self.assertEqual(self.kabel_von(nb, "sw1", "ether7"), ("pve1", "lan2"))
+
+    def test_umschaltbarer_port_nimmt_soll(self):
+        """TODO 112: Import und --overwrite nehmen das Soll aus dem Hostfile, nie das alt-Profil des portSwitch"""
+        self.soll["hosts"]["sw1"]["portAlt"] = {"ether2": {"spec": "access:40", "name": "dock", "untag": "40", "tag": "",
+                                                            "bridge": True, "disabled": False}}
+        self.ist["sw1"]["export"]["bports"]["ether2"]["pvid"] = 40
+        plan = imp.plan_from_cfm(self.soll, self.ist, "s1")
+        e = plan["interfaces"]["sw1"]["ether2"]
+        self.assertEqual((e["mode"], e["untag"]), ("access", 20))
+
     def test_probelauf_schreibt_nicht(self):
         nb = MemNB()
         i, out = self.importiere(nb, schreiben=False)

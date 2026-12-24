@@ -603,7 +603,8 @@ nur Wiederholungen per Name · Release mit bekanntem Fehler, Abhilfe erst mit de
 `state.json` auf dem Flash)
 
 **Entscheidung:** Helfer `$cfmFGet` (in `lib/agent.rsc` und `lib/lib.rsc`, gleiche Fassung). Gelingt das Lesen erst über
-die Dateiliste, steht `cfm-APL075` als Warnung im Log, sonst endet `must=yes` mit `cfm-APL076`. `$cfmWrite` schreibt bei
+die Dateiliste, steht `cfm-APL075` im Log (ab 0.9.2 als Info, als Warnung erst ab dem zweiten Versuch; siehe Nachtrag),
+sonst endet `must=yes` mit `cfm-APL076`. `$cfmWrite` schreibt bei
 „file already exists“ über die Dateiliste. Ein nicht lesbarer Download zählt in `$cfmGetFiles` wie ein unvollständiger
 (neu laden statt Abbruch). Skripte, die eine Rolle als `/system/script` anlegt (Schalter `base.portsw`,
 `capsman.ssidcheck`), lesen weiter selbst: Sie laufen auch ohne vorherigen Agent-Lauf. `/import` per Name bleibt.
@@ -614,7 +615,7 @@ offen ([Eigenheiten](ROUTEROS-QUIRKS.md)).
 
 *Nachtrag 2026-12-20 (Hardware 0.9.1-rc2, ein Tag):* Umweg am CRS328 in 13 von ~74 Läufen, hEX 4, hEX S 2, CRS310 0;
 keine Abbrüche. Nutzer: Warnung für 0.9.1 lassen (bekannt, Release-Notes), in 0.9.2 `cfm-APL075` als Info, Warnung erst
-ab dem zweiten Versuch.
+ab dem zweiten Versuch (umgesetzt 2026-12-20; `$cfmWrite` immer Info).
 
 #### <a id="dg4.5"></a>DG4.5 · Geänderte Dateien überschreiben statt löschen
 
@@ -651,6 +652,31 @@ ab dem zweiten Versuch.
 *2026-11-02 · alt D104, Nachtrag 2*
 
 **Entscheidung:** Auch die WLAN-Skripte des CAPsMAN werden Rümpfe: `capsman.ssid` (`cfm-ssid-<key>-on/-off`), `capsman.ssidcheck` (`cfm-ssid-check`, die SSIDs als Liste `ssids` statt je SSID eigener Code mit `cfmSsid<key>`-Variablen), `capsman.reprov` (`cfm-reprov`); gelesen per `$cfmBody` (lib.rsc, auch für `router.dnsreq`). Werte gehen als Locals davor, ein Rumpf ist eine Funktion (`:parse` der Datei allein); Name und Datei einer SSID kommen jetzt escaped in den Skripttext (vorher roh – ein `"` im SSID-Namen hätte das Skript zerbrochen). `capsman.*` geht auch an die Rolle `manager`, weil ohne Gerät mit Rolle `capsman` der Primary-Manager CAPsMAN ist (DW1.5). `cfm-reprov` braucht jeder CAPsMAN, die Schalt-Rümpfe nur Sites mit `switch` an einer SSID (`feature-module.py`, `$cfmCheck`).
+
+#### <a id="dg4.7"></a>DG4.7 · Agent-Ablage: Kurzlebiges in den RAM
+
+*2026-12-17 Plan (Nutzer), umgesetzt 2026-12-19 · TODO 129, Hardware-Befund 0.9.1-rc1*
+
+**Frage:** Seit 0.9.1 legt der Agent auf Geräten mit `flash/` alles unter `flash/cfm` ab (APL073) – auch Manifeste,
+Downloads, Probelauf und Ausgaben, die jeder Lauf (alle 15 min) neu schreibt. Das nutzt den Flash ab; auf einem CRS328
+mit 16 MB lief er voll (`dl/`, `pl/` je ~250 KB, `pre.backup` ~890 KB), Config-Änderungen und der Rollback scheiterten.
+
+**Entscheidung (Nutzer):** Auf `flash/cfm` nur, was einen Neustart überstehen muss: `state.json` (nur bei Änderung
+geschrieben), `post.json`, Schalterstände, TLS-Schlüssel und -Zertifikat, `pre.backup`. Manifeste, `dl/`, `pl/`, `out/`
+unter `cfm/` (auf diesen Geräten RAM, `cfmTmp`). Vor der Sicherung Platz prüfen (alte Sicherung + 256 KB, ohne sie
+1,25 MB; die alte wird vorher gelöscht – sie zeigt nicht den aktuellen Stand); zu wenig → kein Apply, `cfm-APL078`,
+nicht „bad“. Der erste Lauf räumt das Kurzlebige von `flash/cfm` weg (`cfm-APL077`, nur bekannte Namen, ein offener CSR
+kommt mit). Nach einem Neustart ist `dl/` leer: Der nächste Lauf lädt die Dateien der angewendeten Version nach
+(`cfm-APL079`), weil der TLS-Teil und ein Audit sie in jedem Lauf lesen. Der Manager sucht Status, Export und Plan
+zuerst unter `cfm/out`, dann unter `flash/cfm/out` (Agents 0.9.1).
+
+**Verworfen:** alles im RAM (Rollback nach Stromausfall bräuchte `pre.backup`, „bad“ ginge verloren) · alles auf dem
+Flash wie 0.9.1 · tmpfs-Disk auch auf Geräten, deren Wurzel der Flash ist (hAP, cAP; eigener Punkt, falls nötig).
+
+**Begründung:** Die Schreiblast auf dem Flash sinkt auf Applys und echte Zustandsänderungen; der Platzbedarf auf 16-MB-
+Geräten auf Sicherung und Zustand. Kosten: Nach einem Neustart lädt der erste Lauf die Dateien einmal neu (~20 Dateien,
+SFTP). `free-hdd-space` zählt auf diesen Geräten den Flash; im CHR (tmpfs als `flash`) die Wurzel – APL078 ist dort nicht
+prüfbar.
 
 ## <a id="dm"></a>DM · Manager
 
@@ -1194,6 +1220,31 @@ festes Onboarding-Passwort; GUI: **Login-Seite mit cfm-Start, Skin für die Grup
 **Begründung und Stand:** Plan in [NETINSTALL.md](NETINSTALL.md), Prototyp in `tools/branding/` (Login-Seite, Stub,
 CAPs-Mode-Skript, Skin, Baubeschreibung für den Branding Maker). Umsetzung: TODO 79.
 
+##### <a id="do1.8.1"></a>DO1.8.1 · Onboarding-Schlüssel nur beim User `cfm-onb` (O3)
+
+*2026-12-18 · Nutzer (Variante A2), Branch `v0.9.2-dev`*
+
+**Frage:** Der Stub lässt `admin` nur mit dem öffentlichen Onboarding-Schlüssel herein. `ssh-exec` und `/tool/fetch`
+nehmen den privaten Schlüssel des ausführenden Users, bei `cfm` und den Admin-Usern ist das der Host-Schlüssel des
+Managers, je Manager ein eigener. Wie kommt der Manager an den gemeinsamen Schlüssel?
+
+**Optionen (gewählt fett):** A1: ein gemeinsamer `cfm`-Schlüssel für alle Manager, `$cfmTrust` verteilt ihn an alle
+Geräte · **A2: eigener lokaler User `cfm-onb` auf dem Manager, nur er hat den privaten Onboarding-Schlüssel** (Nutzer) ·
+B: Liste der Manager-Schlüssel im Paket
+
+**Entscheidung:** Der private Schlüssel liegt im Vault (`$cfmSecret key=onboard.key value=<Base64-Zeile>`, PKCS#8 aus
+`openssl genpkey -algorithm ed25519`). Hat der Vault ihn, legt die Rolle `manager` die Gruppe und den User `cfm-onb` an
+(`ssh,ftp,read,write,test`, nur von der eigenen MGMT-IP). `$cfmOnbKey` importiert je Onboarding-Sitzung den privaten
+Schlüssel für `cfm-onb` und den Host-Schlüssel des Managers als dessen erlaubten Schlüssel und prüft den Weg per
+`ssh-exec`. In Stufe 1 versucht der Tick den Schlüssel zuerst: `ssh-exec` als `cfm-onb` an die eigene MGMT-IP, von dort
+`/tool/fetch sftp://` als `admin` ohne Passwort. Scheitert das, kommen wie bisher die Aufkleber-Passwörter. Die
+Folgeschritte der Sitzung (Ergebnis der Probe, Bootstrap, `cfm-go`) nehmen denselben Weg.
+
+**Begründung:** Die Manager-Schlüssel, Rekey, `$cfmTrust` und alle Geräte bleiben unverändert. Der gemeinsame Schlüssel
+öffnet nur frisch zurückgesetzte Geräte mit dem Stub. Nach Stufe 2 hat `admin` ihn nicht mehr (`reset-configuration
+no-defaults=yes`). Ein Leck bedeutet also: Zugriff auf Geräte im Werkszustand im Onboarding-VLAN, nicht auf die Flotte.
+Ohne Schlüssel im Vault bleibt alles wie bisher. Labor: `e2e-onboard.sh fresh key`.
+
 #### <a id="do1.9"></a>DO1.9 · device-mode in der Probe, Warten auf die Freigabe am Gerät
 
 *2026-11-26 · Nutzer (TODO 101)*
@@ -1370,6 +1421,31 @@ Labor gegenseitig die Teildatei; der Tick überspringt dann, `$cfmMirror wait=ye
 **Verworfen:** nur die volle Liste beim Auftrag
 
 **Begründung:** Befund an einem Standort: Das MGMT-VLAN hat kein Internet, Pakete kommen von Hand nach `cfm/pkg/<ver>/`. Bisher brach der Auftrag beim ersten fehlenden Paket ab. Die Mindestgröße (erst 100, dann 20 KB) war ein Notbehelf (TODO 37).
+
+##### <a id="dv1.4.1"></a>DV1.4.1 · Prüfsummen von MikroTik (SHA-256) für Pakete
+
+*2026-12-20 · Nutzer (TODO 37)*
+
+**Frage:** MikroTik legt neben jedes Paket eine Prüfsumme `<paket>.npk.sha256` (`<hex>  <dateiname>`, auf
+download.mikrotik.com und upgrade.mikrotik.com, auch für RCs und `all_packages-*.zip`; eine Sammelliste gibt es
+nicht). Wo nutzt cfm sie?
+
+**Optionen (gewählt fett):** **Linux-Seite (`upgrade-mirror.py`) und ein eigenes Prüfwerkzeug (`tools/npk-verify.py`)
+für Pakete, die von Hand auf den Manager kommen; der Manager prüft, falls RouterOS hashen kann** · nur
+`upgrade-mirror.py` · nur Manager
+
+**Entscheidung:** `upgrade-mirror.py` holt zu jedem Paket die `.sha256` mit und verwirft ein Paket mit falscher
+Prüfsumme (`TUM013`); fehlt sie, bleibt es bei der NPK-Kennung mit Warnung (`TUM014`). Pakete aus dem Zwischenspeicher
+prüft er beim ersten Ausliefern bzw. vor `--export` (ohne Netz gegen die `.sha256` daneben). `tools/npk-verify.py`
+prüft Dateien und Verzeichnisse vor dem Hochladen nach `cfm/pkg/<ver>/` (Prüfsumme daneben, sonst von
+download.mikrotik.com; `--save` legt sie ab, `--offline`, `--strict`). Der Manager (`$cfmUpgrade`) bleibt bei der
+NPK-Kennung.
+
+**Begründung:** RouterOS kann per Skript keine SHA-256 rechnen: `:convert transform=` kennt `md5` und `sha512` (Labor
+7.25.2, 2026-12-20), und das nur über eine Zeichenkette – ein Paket (12–20 MB) lässt sich nicht in einem Stück lesen
+(`/file get` bis ~60 KB, DV1.1). MikroTik veröffentlicht nur SHA-256. Die Signatur prüft RouterOS ohnehin beim
+Installieren; die Prüfsumme fängt vorher abgeschnittene oder falsche Dateien ab, bevor sie auf die Geräte gehen.
+Tests: `tools/npk-verify-test.py` (Werkzeug und Spiegel, ohne Netz).
 
 #### <a id="dv1.5"></a>DV1.5 · Eingebautes Update für Geräte mit 16 MB Flash
 
@@ -1965,6 +2041,20 @@ unkritisch: Eigene A-Einträge der Router gehen einer weitergeleiteten Oberdomai
 mit `via=wan`. Labor: `e2e-vrrp.sh` 5d (Weiterleitung und Freigabe ohne `pubkey`, Anfrage vom Internet-Router aus
 dem Standort-Netz beantwortet, aus einem anderen Netz nicht; mit `pubkey` keine Freigabe mehr, Hinweis in der Prüfung).
 
+*Nachtrag 2026-12-18 (TODO 128, Hardware zwischen zwei Standorten, Labor 7.25.2):* Bei VRRP kam die Antwort trotzdem
+nicht an. Der DNS-Dienst schickt sie über das Interface, auf dem die Anfrage an die VIP kam (`vrrp<WAN>`, nur die
+/32-VIP), und sucht das geroutete Ziel dort per ARP, statt der Standardroute zu folgen. Kernel-ICMP ist nicht
+betroffen, Clients im WAN-Netz auch nicht (dort stimmt „direkt angeschlossen“). Der Labortest oben war ein falsches
+Grün: Eine neue NAT-Regel am Internet-Router greift erst nach kurzer Zeit, die Anfrage ging ohne `src-nat` aus dem
+WAN-Netz raus. **Gewählt (Nutzer 18.12.):** Bei VRRP und festem WAN-Gateway eine Tabelle `cfm-wan` mit der
+Standardroute über das WAN-Gateway und je Netz eines Standorts mit `via=wan` zwei Mangle-Regeln in `output`
+(udp/tcp, `src-port=53`, `mark-routing` nach `cfm-wan`) – die Antwort wird damit neu geroutet und geht über
+`vlan<WAN>` raus. Verworfen nach Labor: Route `<gw>%vrrp<WAN>` (Lösung 1 des Nutzers; bleibt inaktiv, an der /32-VIP
+ist das Gateway nicht erreichbar, auch nicht mit Host-Route), `dst-nat` VIP:53 auf die eigene Adresse (Anfrage kommt
+weiter auf `vrrp<WAN>`), Weiterleitung an die echten Adressen der Router statt der VIP (geht, aber die Gegenseite
+müsste sie kennen, kein HA über die VIP). Mit DHCP am WAN (kein festes Gateway) legt cfm nichts an. Labor:
+`e2e-vrrp.sh` 5d mit `:delay` nach der NAT-Regel und Zähler; Tabelle, Route und Regeln verschwinden mit `pubkey`.
+
 #### <a id="dr4.4"></a>DR4.4 · DynDNS-Client auf den Routern
 
 *2026-11-11 · TODO 15*
@@ -2063,6 +2153,25 @@ ob der FWD-Eintrag AAAA-Antworten in die IPv6-Liste schreibt (Handbuch sagt es n
 
 **Begründung:** Je VLAN mit Host-Teil wie bei `gw`/`dhcp`. `.local` gehört mDNS (RFC 6762) und stört Bonjour/Avahi; `internal` hat ICANN 2024 für private Netze reserviert (Nutzerwahl). `leases.rsc` ist im Manifest optional (ältere Releases bleiben für Ringe gültig), der Agent leert `$cfmLeases` vor dem Import. Die MAC schreibt die Rolle groß (`$cfmMacUp`), sonst erschiene sie bei jedem Apply als Änderung. `/ip/dhcp-server/lease`, `/ip/firewall/mangle` und `/routing/table` stehen jetzt in `cfmMenus`, damit verwaiste Objekte auch verschwinden, wenn das Menü im Lauf gar nicht mehr vorkommt.
 
+##### <a id="dn1.1.1"></a>DN1.1.1 · Name vor dem Kommentar der DNS-Einträge (Home Assistant)
+
+*2026-12-17 · Nutzer (TODO 118), Branch `v0.9.2-dev`*
+
+**Frage:** Die HACS-Integration „Mikrotik Router“ nennt Geräte nach dem Kommentar eines statischen DNS-Eintrags mit
+derselben Adresse (Text vor `#`); mit cfm hießen sie deshalb `cfm:dns:<host>` (Befund Prüfliste 0.9.0).
+
+**Optionen (gewählt fett):** nur Doku, in HA umbenennen · **Name vor dem Kommentar: `<host>#cfm:dns:<host>`** (Nutzer) ·
+Kommentar mit `#` vorn (`#cfm:dns:<host>`, HA nimmt dann den DNS-Namen)
+
+**Entscheidung:** `$cfmEnsure` kennt `h=` (Name vor dem Kommentar, `<h>#cfm:<k>`). Die Rolle `router` setzt ihn für die
+DNS-Namen aus DN1.1 (`dns:<host>`), `dns.rsc` `records` (DN3.3) für A- und AAAA-Einträge mit dem ersten Label des Namens;
+CNAME und FWD bleiben ohne. Unter `/ip/dns/static` zählt der Index Kommentare mit `^cfm:` oder `^<name>#cfm:` als
+eigene (`cfmIdxPat`), ebenso `$cfmAudit`. Bestehende Einträge schreibt der erste Apply einmal um (nur `comment`).
+
+**Begründung:** Der Name steht da, wo die Integration ihn sucht, ohne dass cfm seine Objekte anders erkennen muss als
+über den Schlüssel hinter `cfm:`. Nach einem Rollback auf eine ältere Version übernimmt diese die Einträge über den
+Namen (`n=`) und schreibt den alten Kommentar zurück – keine Doppel.
+
 #### <a id="dn1.2"></a>DN1.2 · DHCP der cfm-Router neben einem fremden Internet-Router
 
 *2026-10-17 · alt D82*
@@ -2152,7 +2261,58 @@ entfernt, Warnung ohne Passwort).
 
 **Verworfen:** eigener Dienst im Container (Syslog-Empfang oder Graylog-API, Freigabe per Webhook/HA) · Freigabe nur durch den Admin · je Person ein User · Begrenzung je Stunde · Blacklist als Adliste oder Regex
 
+**Status:** ergänzt durch DN3.2.1 (2026-12-20): https unter eigenem Namen, Weitergabe an die anderen Router.
+
 **Begründung:** Nutzer: lieber kein zusätzlicher Dienst, Muster wie der cfm-Editor. Labor 7.25: `GET /rest/log?buffer=cfmdns` liefert den Puffer, aber immer ganz (`.query` mit `.id>` oder `time>` filtert nicht; 20 000 Zeilen ≈ 2 s auf einem CHR – Standard alle 30 s, nur bei sichtbarem Tab); `/user/active` nennt Adresse und `via=rest-api` der laufenden Anfrage; REST braucht neben `rest-api` auch `api` (nur `read,rest-api,web` → 500), die Gruppe `read` hätte `password`; ein solcher User darf per REST ein Skript mit `dont-require-permissions=yes` starten, das schreibt; `:log info` per `/execute` geht, `:global` aus `/execute` kommt im Skript nicht an (Variablen gelten je User) – deshalb Übergabe und Erledigt-Vermerk (`req=<id>`) über das Log, nur Puffer `memory` (eine Zeile in zwei Puffern hätte zwei `.id`s). Ein neuer `FWD`-Eintrag wirkt sofort gegen die Adliste. Gesperrt erkennt das Lesezeichen an `done query: #n <Name>` mit genau dem gefragten Namen bei A/AAAA (PTR und NS stehen in derselben Form mit ihrer Antwort; Hardware). Der Forwarder `cfm-upstream` bleibt, solange `dnsui:`-Einträge auf ihn zeigen. Grenzen: Freischaltung gilt für alle Clients des Routers und nur auf diesem Router (bei VRRP-Wechsel ist eine befristete weg); die Sichtschranke wirkt nur im Browser; Browser mit DoH umgehen den Router; Anmeldung über `http` unverschlüsselt im VLAN (`www-ssl` später). Labor: `e2e.sh` Schritt 14l. Hardware 2026-10-31 (hAP ax³ als VRRP-Master, 7.25): Freischaltung aus dem Client-VLAN nach 3 s wirksam, dauerhaft machen und löschen als Admin ok, 20 000 Log-Zeilen in 2,3 s gelesen (`:time`, ohne REST). Das Passwort verteilt erst der nächste Manager-Tick nach der nächsten Statusmeldung, sofort per `$cfmSecretPush`. TODO 69
+
+##### <a id="dn3.2.1"></a>DN3.2.1 · Selbstbedienung per https und auf allen Routern
+
+*2026-12-20 · Nutzer (TODO 69)*
+
+**Fragen:** (a) Die Anmeldung lief per http, das gemeinsame Passwort ging unverschlüsselt durchs VLAN. Das
+Gerätezertifikat (DS3.6) nennt nur den eigenen Namen, die Clients rufen aber das Gateway (VIP) auf. (b) Eine
+befristete Freischaltung galt nur auf dem Router, der sie annahm; nach einem VRRP-Wechsel war sie weg.
+
+**Optionen (gewählt fett):** (a) Name: **ein Name (`self.name`, ohne Punkt + Domain) auf eine feste Adresse
+(`self.addr`, ein A-Eintrag) als zweiter Name im Zertifikat jedes Routers** · ein Name mit der VIP jeder Zone (mehrere
+A-Einträge) · ein Name je VLAN · https zusätzlich unter dem Gerätenamen · nur Doku. http: **zu, sobald ein gültiges
+Zertifikat mit dem Namen aktiv ist (vorher offen, keine Lücke während der Ausstellung)** · bleibt offen · Schalter.
+(b) **Der Router, der annimmt, reicht per REST an die anderen weiter** · über den Manager im nächsten Tick · beim
+VRRP-Wechsel vom bisherigen Master holen
+
+**Entscheidung (a):** Der Manager schreibt den Namen (`dns.<domain>`) als `tls.a` ins Manifest der Router; der Agent
+nimmt ihn als zweiten SAN in den CSR (`lib/base.tls.rsc`) und behandelt ein Zertifikat ohne ihn wie ein fehlendes (das
+alte bleibt bis zum neuen aktiv). Der Signer nimmt weitere Namen nur aus `extra_names` seiner Konfiguration an
+(`cfm-cert-signer.py`; Test-CA mit allen Namen, `--cnames` nennt sie). `$cfmSelfHttps` (`lib.rsc`): Zertifikat
+`cfm-tls` gültig, mit diesem Namen, `www-ssl` in `services` – dann geben `base` (Dienst) und `router` (Firewall) den
+Zonen `www-ssl` statt `www`. Trägt ein neu übernommenes Zertifikat den Namen erstmals, vergisst der TLS-Teil den
+Manifest-Hash und plant einen Folgelauf in 30 s (`cfm-agent-retry`), der wendet an (`cfm-XTL009`; ohne ihn erst nach dem Agent-Intervall, Labor 2026-12-21). A-Eintrag
+`dns.<domain>` → `addr` auf jedem Router (`router.dns.rsc`). `$cfmCheck`: `name` als Label oder voller Name, `addr`
+als IPv4 und nur beide zusammen (CHK235, CHK236), ohne `tls`/`www-ssl` Warnung (CHK237).
+
+**Entscheidung (b):** Der Manager schreibt den Routern die MGMT-Adressen der anderen aufgenommenen Router ins Manifest
+(`rpeer`). `cfm-dnsreq` reicht eine Freischaltung oder Verlängerung per `/rest/execute` weiter (User `self.user`,
+http bzw. https wie für die Clients, `check-certificate=no` – Aufruf über die Adresse): Log-Eintrag
+`cfm-dnsfwd: <Domain> <Ablauf> <IP>` und Lauf von `cfm-dnsreq` dort. Der Empfänger übernimmt den späteren Ablauf, prüft
+`deny` selbst, reicht nicht weiter und meldet nichts an `notify.url` (`cfm-XDQ008`, abgelehnt `XDQ009`); der Sender
+loggt `XDQ011`, Fehler je Router `XDQ010`, ohne Wiederholung. Das Passwort legt der Secret-Push zusätzlich in
+`/ppp/secret` `cfm:dnsui` ab; `cfm-dnsreq` hat dafür die Policy `sensitive` (nur mit Nachbarn). Ohne Selbstbedienung (auch ganz ohne `dns.rsc`) entfernt die Rolle `router` das Secret wieder (kein `cfm:`-Objekt, die GC kennt es nicht; Labor `e2e-vrrp.sh` 15, 2026-12-21).
+
+*Nachtrag 2026-12-24 (Hardware, zweiter Standort, vier Router):* (1) Nach dem Update fehlte `cfm:dnsui` auf allen
+Routern, die Weitergabe scheiterte mit 401 – der Manager verteilt Secrets nur bei neuer Vault-Version, und die war
+älter als das Update. Fehlt das Secret (mit Nachbarn) oder der User, legt `router.dns.rsc` einen Platzhalter an und
+fordert den Secret-Push einmal an (`sv=0` wie bei SNMP und WLAN, `cfm-XDN003`). (2) Mit `as-string` antwortet
+`/rest/execute` erst nach dem Lauf; ein CRS328 mit 20 000 Log-Zeilen brauchte 9 s, `/tool/fetch` brach nach 10 s ab
+und `XDQ010` meldete einen Fehler, obwohl die Freischaltung ankam. Die Weitergabe geht jetzt ohne `as-string`: `XDQ011`
+zählt angenommene Aufträge, das Ergebnis steht beim Nachbarn (`XDQ008`/`XDQ009`); scheitert dort der Lauf, holt ihn
+der Scheduler (1 min) aus dem Log nach. (3) `cfm-XTL009` nennt den Namen der Selbstbedienung statt des Gerätenamens.
+
+**Begründung:** Ein Name mit einer festen Adresse braucht nur einen CNAME beim Anbieter und einen A-Eintrag; jede VIP
+ist aus allen freigegebenen Zonen erreichbar. Das Passwort ist ohnehin allen Nutzern der Selbstbedienung bekannt – im
+`/ppp/secret` liegt es außerhalb der Dateien (kein Lesen per SFTP) und nur mit `sensitive` lesbar. Die Weitergabe per
+REST wirkt sofort und braucht keinen Weg zum Manager; die Router erreichen sich über das MGMT-Netz (`mgmtAccess`).
+Laborbefunde (CHR 7.25.2): `subject-alt-name` kommt als Liste (`DNS:a;DNS:b`), die Weitergabe an sich selbst über
+REST legte den Eintrag `cfm-dnsfwd` an. Labor: `e2e.sh` Schritt 14n (https), `e2e-vrrp.sh` Schritt 15 (Weitergabe).
 
 #### <a id="dn3.3"></a>DN3.3 · Eigene DNS-Einträge zentral in `dns.rsc`
 
@@ -2581,6 +2741,31 @@ Kanal-Pools zentral in `wifi.rsc`, optionales Pinning pro AP ebenfalls in `wifi.
 
 **Begründung:** Ein harter Ausschluss ließe unter 1/5/9/13 keinen Kanal übrig (das Raster deckt 2402–2482 MHz lückenlos ab); die Kosten wägen so ab, wie es bei einer Kanalwahl von Hand an einem Standort geschah: Zigbee 25 neben dem Koordinator schwer, an entfernten APs leicht. Gewichte: Zigbee/Thread 60 (wie ein WLAN mit −35 dBm), Milight 30 und BLE-Advertising 20 je Frequenz, Bluetooth classic 2 je 1-MHz-Kanal (fast gleich auf allen WLAN-Kanälen). Überlappung eines schmalen Senders: bis 9 MHz neben der Kanalmitte 4, bis 13 MHz 1 (Seitenband, z.B. Zigbee 25 über WLAN 11), sonst 0. Beim Kanalvorschlag kostet ein belegter 802.15.4-Kanal 100, ein Nachbar 2, Kanal 26 verliert jeden Gleichstand. `$cfmCheck` rechnet ohne die Helfer aus `mgr-net` (heute `mgr-scan`; beim ersten Release mit DW3.5 laufen noch die alten Manager-Module). Energie-Messungen der Koordinatoren (ZHA, OpenThread `commissioner energy`) fließen noch nicht ein. Labor: `e2e.sh` Schritt 14 (erfundene Messung, Zigbee bei einem AP, Thread `auto`, Prüfung)
 
+##### <a id="dw3.5.1"></a>DW3.5.1 · Energie-Messungen der Koordinatoren, Helfer für die Werte
+
+*2026-12-20 · Nutzer (TODO 51)*
+
+**Frage:** Die Koordinatoren von Zigbee und Thread können die Energie je 802.15.4-Kanal messen (ZHA-Diagnose
+`energy_scan` in Prozent, OpenThread `scan energy` in dBm); die MikroTik-Radios sehen nur WLAN. Wie kommen die Werte in
+cfm, und wofür?
+
+**Optionen (gewählt fett):** **von Hand in `wifi.rsc` (`others` → `energy`), cfm rechnet damit; dazu Helfer: ein
+Werkzeug (`tools/rf-others.py`, liest Zigbee2MQTT, ZHA-Diagnose und `ot-ctl`) und ein Abschnitt im
+Konfigurations-Wizard, die Quellen ausführlich im Admin-Guide** · Werkzeug schreibt die Werte selbst · automatisch aus
+Home Assistant (Token)
+
+**Entscheidung:** `"energy"={"<Kanal>"=<Wert>;…}` je Zigbee-/Thread-Eintrag, ganze Zahlen, negativ = dBm, sonst Prozent.
+Der Kanalvorschlag für `"ch"="auto"` addiert je Kanal `(dBm + 95) / 5` bzw. `Prozent · 0,12` zu den Kosten (−60 dBm =
+7, 100 % = 12; ein voll überlappender AP kostet 4, an einem `near`-AP 12). `$cfmCheck`: Kanal 11–26, Wert −100…100
+(CHW089), `energy` an anderen Typen wird ignoriert (CHW088). Der Wizard (WLAN, „Alle Optionen“) nimmt Typ, Kanal,
+`near` und Energie als Text (`11=-82 12=-75`, gerundet) und schreibt `others` in `wifi.rsc` (Parität
+`wizard-core.js`/`sitewizard.py`); `rf-others.py` gibt dieselbe Zeile aus.
+
+**Begründung:** Die Messung gilt am Ort des Koordinators und ändert sich selten; ein Zugriff von cfm auf Home Assistant
+wäre ein weiterer Zugang mit Token für wenig Nutzen. Die Werte wirken nur auf den Vorschlag des 802.15.4-Kanals, nicht
+auf die WLAN-Kosten: Was dort laut ist, misst der WLAN-Scan selbst. Labor: `e2e.sh` Schritt 14 (Energie verschiebt den
+Thread-Vorschlag, Prüfung), Tests `rf-others-test.py`, `sitewizard-test.py`, `wizard-test.py`.
+
 #### <a id="dw3.6"></a>DW3.6 · 5-GHz-Pool der Vorlage: 5180–5240 und DFS, ohne 5745–5825
 
 *2026-11-16 · Nutzer (TODO 87)*
@@ -2868,6 +3053,29 @@ noch nicht (TODO 48).
 
 **Begründung:** Dynamische Interfaces lassen sich nicht abschalten („can not change dynamic interface“, Hardware 2026-10-03), feste schon. Der Zustand bleibt in `<cfm>/ssid-<key>.txt`; Apply und `cfm-ssid-check` (alle 10 min) setzen ihn an den Interfaces durch – an denen eines neu aufgenommenen AP, die eingeschaltet entstehen, also spätestens nach 10 min, an den eigenen Radios des CAPsMAN gleich nach deren Neuprovisionierung. Die Regeln ändern sich beim Schalten nicht mehr: Signatur-Tabelle und Merker-Nachführung aus DW4.1 und der Start des Schalt-Skripts durch den Apply entfallen. Fällt `switch` weg, schaltet der Apply die Interfaces der SSID ein und löscht die Zustandsdatei. Übergang: Das erste Release provisioniert die eigenen Radios des CAPsMAN neu (`capsmanRadios`, ihr Merker ändert sich); die APs behalten ihre dynamischen Interfaces, bis das erste Schalten sie einmal neu provisioniert (etwa 3 s, wie vorher bei jedem Schalten) – das Skript erkennt das an noch vorhandenen dynamischen cfm-Interfaces. `tools/home-assistant/cfm_ssid.py` liest den Zustand jetzt an den Interfaces (ein eingeschaltetes Interface mit der Konfiguration der SSID); das gilt auch für den Stand vor DW4.2, das alte Hilfsskript meldete mit DW4.2 immer `on`. Auf Hardware offen (TODO 58): ob das Abschalten eines virtuellen AP das Radio neu startet; was erneutes Provisionieren mit vorhandenen festen Interfaces macht (geklärt 2026-10-26: neu angelegt, eingeschaltet – DW4.3); Aufräumen der festen Interfaces eines abgebauten AP. Labor (CHR ohne Radios: Regeln, Skripte, Zustand, Auto-Aus, Apply): `e2e.sh` Schritt 14.
 
+##### <a id="dw4.2.1"></a>DW4.2.1 · Feste Interfaces abgebauter APs aufräumen
+
+*2026-12-20 · Nutzer (TODO 58)*
+
+**Frage:** Die festen Interfaces eines abgebauten AP (`<Identity>-2g` usw.) blieben am CAPsMAN stehen und mussten von
+Hand weg. Wann räumt cfm sie auf?
+
+**Optionen (gewählt fett):** **Apply am CAPsMAN, sobald das Gerät nicht mehr mit Rolle `ap` im Inventar steht** ·
+Apply warnt und schreibt ein Skript, das der Admin startet · zusätzlich nach einer Wartezeit ohne Verbindung
+
+**Entscheidung:** Der Manager schreibt ins Manifest der CAPsMAN-Geräte die Namen aller Geräte mit Rolle `ap` (`aps`).
+`$cfmCapsmanOn` entfernt feste Interfaces mit Konfiguration `cfm-*` und ohne `default-name`, deren Identity (Name vor
+`-<Band>g[n]`, Groß-/Kleinschreibung egal) dort fehlt – erst die Slaves, dann die Master; nie die eigenen Radios
+(eigene Identity, `default-name`) und nichts, solange ein Radio das Interface nutzt (CAP verbunden, z.B. ein AP ohne
+cfm). Probelauf: `cfm-WIF049`, Apply: `cfm-WIF050`, zählt als „entfernt“. Fehlt `aps` (Manifest eines älteren
+Managers), räumt der Apply nichts.
+
+**Begründung:** Das Inventar ist die Quelle, ob ein AP noch dazugehört; ein AP, der nur offline ist (Strom, Umbau),
+behält so seine Interfaces. Ein Tausch unter gleichem Namen braucht nichts: Neuprovisionieren legt die Interfaces unter
+demselben Namen neu an (DW4.3). Der Rückfall aus TODO 58 (APs nacheinander provisionieren) entfällt, die festen
+Interfaces tragen (Hardware seit 2026-11-04). Labor: CHR legt statische WLAN-Interfaces mit `radio-mac` an,
+`e2e.sh` Schritt 14c (sw1 als CAPsMAN, cm2 als AP).
+
 #### <a id="dw4.3"></a>DW4.3 · Veraltete Interfaces der CAPs nach einer Regeländerung
 
 *2026-10-26 · alt D94*
@@ -3017,7 +3225,7 @@ Klartext; das Passwort des Users `homeassistant` geht beim Login unverschlüssel
 **Entscheidung:** `capsmanApi` bekommt `"ssl"="yes"`: Dienst `api-ssl` auf `sslPort` (Standard 8729) nur für
 `capsmanApi.from`, Freigaben (`local-input`, Forward der Rolle `router`) auf diesen Port. `"plain"="yes"` hält 8728
 daneben offen (Übergang). Ohne `ssl` bleibt es bei 8728 (kein Breaking Change, DG1.6), `$cfmCheck` empfiehlt `ssl`
-(`cfm-CHK236`). Die Vorlage setzt `{"from"={};"ssl"="yes";"plain"="no"}`, neue Sites bekommen also nur api-ssl.
+(`cfm-CHK246`). Die Vorlage setzt `{"from"={};"ssl"="yes";"plain"="no"}`, neue Sites bekommen also nur api-ssl.
 Zertifikat: aus `tls` (DS3.6), wenn dort `api-ssl` steht; sonst ein selbstsigniertes `cfm-api` je Gerät (EC P-256,
 10 Jahre, Fingerprint im Log `cfm-SYS023`), das die Rolle `base` ohne Bedarf wieder entfernt. Die Skripte prüfen mit
 `"ssl": true` gegen die System-CAs und den Namen in `host`, optional `"ca"` (eigene CA), `"fingerprint"` (SHA-256,
@@ -3060,7 +3268,7 @@ die SSID). Wo soll cfm mitschneiden und wohin mit der Datei?
 dem Gerät, nur die genannten MACs (höchstens 16), Datei `cfm/out/sniff.pcap` mit Grenze `max` MB; ein Scheduler
 `cfm-sniff-stop` stoppt nach `dauer`. Der Auftrag steht in `meta/sniff.dat`; der Manager-Tick (`$cfmSniffTick`) holt
 die Datei eine Minute nach dem Ende per SFTP nach `sniff/<n>-<Datum>-<Zeit>.pcap` und löscht sie auf dem Gerät.
-Platz wird vorher auf Gerät und Manager geprüft. Ist das Gerät der Manager selbst (Router und Manager in einem), schreibt der Sniffer gleich nach `sniff/` (Abholen verdoppelte die Datei auf demselben Speicher). Auswerten mit `tools/pcap-ziele.py`.
+Platz wird vorher auf Gerät und Manager geprüft. Ist das Gerät der Manager selbst (Router und Manager in einem), schreibt der Sniffer gleich nach `sniff/` (Abholen verdoppelte die Datei auf demselben Speicher). Auswerten mit `tools/pcap-targets.py`.
 
 **Begründung:** Durch den Router läuft der Verkehr der Clients ins Internet, egal an welchem AP sie hängen; kein
 Rechner muss laufen. Grenze: Der Sniffer sieht nur, was über die CPU läuft – geroutete Pakete und die eigenen
@@ -3447,6 +3655,14 @@ Kleinschreibung, ein Nachbar passt zum Gerät auch über das erste Label seines 
 NetBox `host`/`lan`). Endet ein Kabel in NetBox an einem Rear-/Front-Port (Patchfeld) oder einer Circuit-Termination,
 nennt der Abgleich das als Hinweis statt „in NetBox kein Kabel“ (REST und Job *cfm-Abgleich* gleich); dem Weg durchs
 Patchfeld folgt er nicht. Kabel zu Fremdgeräten legt der Import erst in 0.9.2 an (TODO 112).
+
+*Nachtrag 2026-12-17 (TODO 112, Nutzer: auch über die MAC, für 0.9.2 und 1.0):* Der Import legt Kabel zu Geräten
+außerhalb von cfm an, die schon in NetBox stehen (ohne `cfm_role`, an der Site): über `links` oder LLDP/MNDP mit
+derselben Namensregel, genau ein Interface mit dem gemeldeten Namen; sonst – und bei Nachbarn ohne Identität – über die
+MAC am NetBox-Interface (bis 4.1 `mac_address`, ab 4.2 MAC-Objekte; Filter `mac_address`). Nur eindeutige Treffer, beide
+Enden frei; mehrere Nachbarn an einem Port: kein Kabel, Hinweis. Geräte legt er nicht an. Umschaltbare Ports: `$cfmNetbox`
+liefert das aufgelöste `alt`-Profil (`portAlt`); steht der Port darin, meldet der Abgleich Info statt „Release noch
+nicht angewendet?“. Import und `--overwrite` nehmen weiter das Soll.
 
 #### <a id="dt2.8"></a>DT2.8 · Ist-Felder als Job in NetBox
 
@@ -4328,12 +4544,34 @@ Fingerprint oder `"verify": false` (DU2.1.1). 126: Schalter `sshHostKeys`, in 1.
 empfohlen, Onboarding-VLAN vertraut, Host-Key der Manager im Vault (DS1.5.1). 119: Prüfnamen der Labor-Skripte nur
 noch englisch statt zweisprachig.
 
+### Feature-Branch 0.9.2 bis zum Feature-Freeze (2026-12-17)
+
+Nutzer abends: Neue Features bis Sonntag 20.12. auf `v0.9.2-dev` (von `v0.9.1-dev`), danach Merge nach `main` (1.0) –
+abweichend vom Ablauf in RELEASE.md, weil sie auch als 0.9.2 erscheinen sollen. Erste Punkte: TODO 112 (Kabel zu
+Geräten außerhalb von cfm, auch über die MAC; Hinweis für umschaltbare Ports), TODO 118 (DN1.1.1, Name vor dem
+DNS-Kommentar), O3 des Branding-Pakets (DO1.8, gemeinsames Onboarding-Schlüsselpaar; am 18.12. Variante A2, eigener
+User `cfm-onb`, DO1.8.1), `pcap-ziele.py` → `pcap-targets.py` (in 0.9.2 mit Weiterleitung, in 1.0 ohne).
+
 ### Dateien robust lesen, Fix auf dem Release-Branch 0.9.1 (2026-12-19)
 
 Hardware-Prüfung 0.9.1-rc1 am zweiten Standort: `/file/get` per Name fand auf `flash/` von CRS310/CRS328 sporadisch
 vorhandene Dateien nicht; der tägliche Reapply eines Switches rollte deshalb mit Neustart zurück. Nutzer: Fix auf
 `v0.9.1-dev` statt bekanntem Fehler (die RAM-Ablage für 0.9.2 ist nur geplant und hilft `state.json` nicht) –
 DG4.4.1, danach Labor, Kandidat neu am Standort.
+
+### Agent-Ablage: Kurzlebiges in den RAM (2026-12-19)
+
+Nutzer nachts, nach dem Merge von `v0.9.1-dev` (DG4.4.1): TODO 129 auf `v0.9.2-dev` umsetzen, wie am 17.12. geplant
+(DG4.7). Labor und Hardware offen.
+
+### Nachtschicht: Prüfsummen, 7.26, Funknetze, AP-Abbau, DNS-Selbstbedienung (2026-12-20)
+
+Nutzer abends: TODO 37, 49, 51, 58 und 69 noch auf `v0.9.2-dev`, unbeaufsichtigt über Nacht. Vorgaben: 37 – Prüfsummen
+von MikroTik in `upgrade-mirror.py` und einem eigenen Prüfwerkzeug (DV1.4.1); 49 – nur Labor und Changelog von
+7.26rc2, keine neuen Funktionen bis 7.26 stable; 51 – Werte der 802.15.4-Netze weiter von Hand, dazu ein Helfer
+(Werkzeug und Abschnitt im Wizard) und die Informationsquellen im Admin-Guide; 58 – der Apply am CAPsMAN räumt die
+festen Interfaces abgebauter APs auf; 69 – Anmeldung per https unter einem eigenen Namen auf einer festen Adresse,
+http zu, sobald das Zertifikat passt; befristete Freischaltungen reicht der Router an die anderen Router weiter.
 
 ### Release 0.9.1 (2026-12-21)
 
@@ -4342,3 +4580,13 @@ Site-Daten und Doku, kein zweiter Tag nötig. Labor: der englische Gesamttest sc
 MikroTik in Schritt 13 (deutsch grün), keine Wiederholung. `cfm-APL075` bleibt in 0.9.1 eine Warnung (bekannter
 Fehler in den Notes), ab 0.9.2 der erste Umweg nur als Info. Auf GitHub als Pre-Release veröffentlicht, `v0.9.1-dev`
 in `main` zurückgeführt (der Umzug aus der RAM-Ablage, APL073, bleibt auf `main` entfernt).
+
+### Release 0.9.2 (2026-12-24)
+
+Nutzer: Release nicht auf den Test am ersten Standort (28.12.) warten lassen – der Browser-Test der DNS-Selbstbedienung
+(TODO 69) ist am zweiten Standort mit vier Routern bestanden, https mit nur einem Router im Labor. DT1.3 in der kurzen
+Form: Der Release-Code lief erst einen Abend am zweiten Standort (aus dem Git-Klon), geändert hatte sich seit dem Stand
+vom 21./22.12. auf den Geräten nur die DNS-Selbstbedienung, und die ist dort geprüft. TODO 51 ist kein Hindernis (die
+Werte sind optional). Merge in `main`: `main` und `v0.9.2-dev` hatten `cfm-CHK235`–`237` verschieden vergeben. Weil 0.9.2
+veröffentlicht ist, behält es seine IDs, die Prüfungen von `capsmanApi` in 1.0 heißen `cfm-CHK245`–`247`. Künftig neue
+IDs vor dem Vergeben in allen offenen Branches prüfen.

@@ -65,7 +65,8 @@
 # Menüs, in denen cfm nur Kommentare mit diesem Muster als eigene zählt: Unter /interface/wifi zeigt RouterOS den
 # Kommentar des Datapaths als Kommentar jedes Interfaces ohne eigenen (Radios, Slaves des CAPsMAN: "cfm:wdp:…",
 # Hardware 2026-11-17) - ohne das Muster hätte der Index sie als doppelte cfm-Objekte entfernt
-:global cfmIdxPat {"/interface/wifi"="^cfm:wfb:"}
+# DNS-Einträge tragen den Namen vor dem Kommentar ("<host>#cfm:dns:<host>", TODO 118)
+:global cfmIdxPat {"/interface/wifi"="^cfm:wfb:";"/ip/dns/static"="^cfm:|^[^ #]+#cfm:"}
 
 # Probelauf: cfmDry=true (setzt der Agent), Meldungen landen dann in cfmPlanOut statt im Log
 :global cfmDry
@@ -116,14 +117,19 @@
 }
 
 # Kommando auf Menüpfad ausführen. $1="/menu/verb", P=Props-Array, I=Item-ID
-# Werte werden als Variablen übergeben -> kein Quoting/Escaping nötig.
+# Werte werden als Variablen übergeben -> kein Quoting/Escaping nötig. Ein Wert vom Typ bool ist ein Schalter ohne
+# Wert (z.B. /routing/table fib): true -> "fib", false -> "!fib" (fib=yes kennt RouterOS dort nicht, 7.25.2)
 :global cfmRun do={
   # Probelauf: nichts ändern, nur lesen
   :global cfmDry
   :if ($cfmDry = true and $1 ~ "/(add|set|remove)\$") do={ :return "*dry" }
   :local c ""
   :if ([:typeof $P] = "array") do={
-    :foreach k,v in=$P do={ :set c ($c . " " . $k . "=(\$P->\"" . $k . "\")") }
+    :foreach k,v in=$P do={
+      :if ([:typeof $v] = "bool") do={
+        :if ($v) do={ :set c ($c . " " . $k) } else={ :set c ($c . " !" . $k) }
+      } else={ :set c ($c . " " . $k . "=(\$P->\"" . $k . "\")") }
+    }
   }
   :local code (":return [" . $1)
   :if ([:typeof $I] != "nothing") do={ :set code ($code . " \$I") }
@@ -225,6 +231,32 @@
   :return $r
 }
 
+# DNS-Selbstbedienung per https (TODO 69, DN3.2.1): Name aus dns.rsc self.name (ohne Punkt + Domain, klein) und ob
+# https schon trägt - Zertifikat cfm-tls gültig, mit diesem Namen, www-ssl in services. Dann geben base und router
+# den Zonen www-ssl statt www frei. $cfmSelfFqdn -> "" ohne Namen
+:global cfmSelfFqdn do={
+  :global cfmDns; :global cfmG
+  :if ([:len ($cfmDns->"self"->"zones")] = 0) do={ :return "" }
+  :local n [:tostr ($cfmDns->"self"->"name")]
+  :if ([:len $n] = 0) do={ :return "" }
+  :if ([:typeof [:find $n "."]] != "num") do={ :set n ($n . "." . [:tostr ($cfmG->"domain")]) }
+  :return [:convert $n transform=lc]
+}
+:global cfmSelfHttps do={
+  :global cfmSelfFqdn; :global cfmG
+  :local fq [$cfmSelfFqdn]
+  :if ([:len $fq] = 0 or [:len [:tostr ($cfmG->"services"->"www-ssl")]] = 0) do={ :return false }
+  :local ok false
+  :onerror e in={
+    :local c [/certificate/find where name="cfm-tls"]
+    :if ([:len $c] > 0) do={
+      :local g [/certificate/get ($c->0)]
+      :set ok ([:typeof [:find [:convert [:tostr ($g->"subject-alt-name")] transform=lc] ("dns:" . $fq)]] = "num" and ($g->"private-key") = true and [:tonsec ($g->"expires-after")] > 0)
+    }
+  } do={}
+  :return $ok
+}
+
 # Index "key -> id" aller cfm-getaggten Objekte eines Menüs (einmal pro Lauf)
 :global cfmIndex do={
   :global cfmIdx; :global cfmSeen; :global cfmMenus; :global cfmDry; :global cfmByName; :global cfmIdxPat
@@ -232,7 +264,7 @@
   :local pat "^cfm:"
   :if ([:len ($cfmIdxPat->$1)] > 0) do={ :set pat ($cfmIdxPat->$1) }
   # doppelt getaggte Objekte entfernen (im Probelauf nur überspringen: D=true)
-  :local code (":local r ({}); :foreach i in=[" . $1 . "/find where comment~\"" . $pat . "\"] do={ :local c [:tostr [" . $1 . "/get \$i comment]]; :local s [:find \$c \" \"]; :if ([:typeof \$s] = \"nil\") do={ :set s [:len \$c] }; :local k [:pick \$c 4 \$s]; :if ([:typeof (\$r->\$k)] = \"nothing\") do={ :set (\$r->\$k) \$i } else={ :if (!\$D) do={ " . $1 . "/remove \$i } } }; :return \$r")
+  :local code (":local r ({}); :foreach i in=[" . $1 . "/find where comment~\"" . $pat . "\"] do={ :local c [:tostr [" . $1 . "/get \$i comment]]; :set c [:pick \$c ([:find \$c \"cfm:\"] + 4) [:len \$c]]; :local s [:find \$c \" \"]; :if ([:typeof \$s] = \"nil\") do={ :set s [:len \$c] }; :local k [:pick \$c 0 \$s]; :if ([:typeof (\$r->\$k)] = \"nothing\") do={ :set (\$r->\$k) \$i } else={ :if (!\$D) do={ " . $1 . "/remove \$i } } }; :return \$r")
   :if ([:typeof ($cfmByName->$1)] = "array") do={
     :local bf ($cfmByName->$1->0)
     :set code (":local r ({}); :foreach i in=[" . $1 . "/find where " . $bf . "~\"" . ($cfmByName->$1->1) . "\"] do={ :set (\$r->[:tostr [" . $1 . "/get \$i " . $bf . "]]) \$i }; :return \$r")
@@ -258,6 +290,8 @@
 #  m=Menü  k=Schlüssel (-> comment "cfm:<k>")  p=Soll-Props
 #  n=natürlicher Schlüssel zum Übernehmen vorhandener Objekte (optional)
 #  a=Props nur beim Anlegen (optional)  x=Kommentar-Zusatztext (optional)
+#  h=Name vor dem Kommentar (optional, TODO 118): comment "<h>#cfm:<k>" - die HA-Integration "Mikrotik Router" nimmt den
+#    Text vor "#" als Gerätenamen; das Menü braucht dann ein Muster in cfmIdxPat, das auch "<h>#cfm:" erfasst
 #  Menüs in cfmByName: k ist der Wert des Schlüsselfeldes (Name "cfm-…" bzw. Interface, steht in p), kein Kommentar
 :global cfmEnsure do={
   :global cfmIndex; :global cfmIdx; :global cfmSeen; :global cfmRun; :global cfmIds
@@ -266,6 +300,7 @@
   :local bn ([:typeof ($cfmByName->$m)] = "array")
   :local tag ("cfm:" . $k)
   :if ([:len $x] > 0) do={ :set tag ($tag . " " . $x) }
+  :if ([:len $h] > 0) do={ :set tag ($h . "#" . $tag) }
   :set ($cfmSeen->$m->$k) 1
   :global cfmShowAll
   :if ($cfmShowAll = true) do={ :global cfmShowObj; $cfmShowObj m=$m k=$k p=$p }
@@ -284,10 +319,11 @@
       # trug es bisher einen anderen cfm-Schlüssel (z.B. umbenannte Lease), den alten aus dem Index nehmen -
       # sonst entfernt $cfmPrune am Ende dasselbe Objekt als verwaist
       :local oc [:tostr ($cur->"comment")]
-      :if ($oc ~ "^cfm:") do={
+      :if ($oc ~ "^cfm:" or $oc ~ "^[^ #]+#cfm:") do={
+        :set oc [:pick $oc ([:find $oc "cfm:"] + 4) [:len $oc]]
         :local os [:find $oc " "]
         :if ([:typeof $os] = "nil") do={ :set os [:len $oc] }
-        :local ok [:pick $oc 4 $os]
+        :local ok [:pick $oc 0 $os]
         :if ($ok != $k and ($cfmIdx->$m->$ok) = $cid) do={ :set ($cfmIdx->$m->$ok) }
       }
       $cfmLog ({%APL060 m=$m k=$k%})
@@ -434,7 +470,8 @@
 # Apply hieß das Rollback mit Neustart. Erst per Name (schnell, TODO 21), sonst über die Dateiliste; must=yes: die
 # Datei muss da sein, bis zu fünf Versuche mit 1 s Pause (wie DM1.1.1), danach Fehler. $1=Datei, p=Eigenschaft
 # (Standard contents). Gleiche Fassung in lib/agent.rsc (dort vor dem Import dieser Datei gebraucht); ein
-# Zugriff über die Dateiliste steht als Warnung im Log.
+# Zugriff über die Dateiliste steht als Info im Log, als Warnung erst ab dem zweiten Versuch (häufig: am CRS328 etwa jeder
+# sechste Lauf, Nutzer 2026-12-20).
 :global cfmFGet do={
   :local pp [:tostr $p]
   :if ([:len $pp] = 0) do={ :set pp "contents" }
@@ -451,7 +488,7 @@
           :local id [/file/find where name=$1]
           :if ([:len $id] > 0) do={ :set r [/file/get ($id->0) $pp]; :set ok true }
         } do={}
-        :if ($ok) do={ :log warning ({%APL075 f=$1 t=$t%}) }
+        :if ($ok) do={ :if ($t > 1) do={ :log warning ({%APL075 f=$1 t=$t%}) } else={ :log info ({%APL075 f=$1 t=$t%}) } }
       }
     }
   }
@@ -705,7 +742,7 @@
         :local g [$cfmRun ($m . "/get") I=$id]
         :local c [:tostr ($g->"comment")]
         :if ([:typeof ($cfmByName->$m)] = "array") do={ :if ([:tostr ($g->($cfmByName->$m->0))] ~ ($cfmByName->$m->1)) do={ :set c "cfm" } }
-        :if ([$fx I=$id] > 0 and !($c ~ "^cfm") and ($g->"dynamic") != true and ($g->"default") != true and ($g->"builtin") != true and !($m = "/user/group" and ($skipNames->($g->"name")) = 1) and !($m = "/system/logging" and [:tostr ($g->"action")] ~ $skipLog) and !($m = "/user" and ($g->"name") = "admin")) do={
+        :if ([$fx I=$id] > 0 and !($c ~ "^cfm" or $c ~ "^[^ #]+#cfm:") and ($g->"dynamic") != true and ($g->"default") != true and ($g->"builtin") != true and !($m = "/user/group" and ($skipNames->($g->"name")) = 1) and !($m = "/system/logging" and [:tostr ($g->"action")] ~ $skipLog) and !($m = "/user" and ($g->"name") = "admin")) do={
           :set n ($n + 1)
           :local ref ("A" . $n)
           :local sum ""

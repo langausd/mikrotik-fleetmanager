@@ -5,7 +5,7 @@
 #   vm3 = neues Gerät "ob1" an cm1/ether3 (Stern-Topologie aus lab.sh)
 # Der Werkszustand wird auf dem frischen CHR simuliert: 192.168.88.1 auf ether2,
 # admin ohne Passwort (echte Geräte: Aufkleber-Passwort per $cfmRegister pw=...).
-#   ./e2e-onboard.sh [fresh] [dhcp] [manual] [devmode] [queue] [pin]
+#   ./e2e-onboard.sh [fresh] [dhcp] [manual] [devmode] [queue] [key] [pin]
 #   pin = with global.rsc "sshHostKeys"="pin" (DS1.5.1): the manager checks host keys, first contact through the
 #          trusted onboarding VLAN and the address trusted by the enroll
 #   dhcp = Werksgerät im CAPs-Modus: DHCP-Client auf dem Uplink statt 192.168.88.1, wie ein hAP,
@@ -16,6 +16,8 @@
 #          Zustand devmode; der Test gibt frei (mode=advanced, "Strom aus" = VM hart neu starten), danach läuft es durch
 #   queue = über die Warteschlange (TODO 114, DO2.4): ob1 an cm1/ether3, danach ob2 (aus einer CSV registriert, ohne
 #          Gerät) an cm1/ether2. Nach ob1 startet ob2 von selbst; der Test bricht ob2 ab, die Warteschlange hält an
+#   key = Onboarding-Schlüssel (O3 Variante A2, DO1.8.1): vm3 hat wie der Stub des Branding-Pakets den öffentlichen
+#          Schlüssel für admin und ein unbekanntes Passwort; der Manager nimmt es über den User cfm-onb auf
 # ------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -44,9 +46,8 @@ devmode() { (timeout 20 ./lab.sh ssh 3 "/system/device-mode/update mode=$1" >/de
   kill -9 "$(cat "$LAB/vm3.pid")" 2>/dev/null; sleep 2; ./lab.sh start 3 >/dev/null; waitssh 3; }
 stat() { mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$1"'/status.dat"]->"'"$2"'")]' | tail -1; }
 
-fresh=0; mode=static; man=0; dm=0; q=0
-pin=0
-for a in "$@"; do case $a in fresh) fresh=1;; dhcp) mode=dhcp;; manual) man=1;; devmode) dm=1;; queue) q=1;; pin) pin=1;; esac; done
+fresh=0; mode=static; man=0; dm=0; q=0; key=0; pin=0
+for a in "$@"; do case $a in fresh) fresh=1;; dhcp) mode=dhcp;; manual) man=1;; devmode) dm=1;; queue) q=1;; key) key=1;; pin) pin=1;; esac; done
 if [ $fresh = 1 ]; then
   step "Set up VMs from scratch"
   ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 3
@@ -77,6 +78,21 @@ if [ $pin = 1 ]; then
   [ "$(stat cm1 res)" = ok ] && [ "$(stat cm1 v)" = "$rv" ] && ok "cm1 applied v$rv (pin)" || bad "cm1 apply v$rv (pin): $(stat cm1 res)"
   expect 1 '([/ip/ssh/get]->"known-hosts-validation") = true and [:len [/ip/ssh/known-hosts/find where comment="cfm:kh:m"]] = 1 and [:len [/log/find where message~"^cfm-SYS030 .*192.168.88.0/24"]] >= 1' "cm1: checks host keys, knows its own key, trusts the onboarding VLAN"
 fi
+if [ $key = 1 ]; then
+  step "1k. onboarding key (O3 A2): vault onboard.key, user cfm-onb"
+  rm -f "$LAB/onb.key"; openssl genpkey -algorithm ed25519 -out "$LAB/onb.key" 2>/dev/null; chmod 600 "$LAB/onb.key"
+  onbpub=$(ssh-keygen -y -f "$LAB/onb.key" | cut -d' ' -f1-2)
+  onbb64=$(sed -n 2p "$LAB/onb.key")
+  mgr "\$cfmSecret key=onboard.key value=\"$onbb64\"" >/dev/null
+  mgr '$cfmPush host=cm1 force=yes' >/dev/null
+  for _ in $(seq 1 30); do r 1 ':put [:len [/user/find where name=cfm-onb]]' | tail -1 | grep -qx 1 && break; sleep 4; done
+  expect 1 '[/user/get [find where name=cfm-onb] group] = "cfm-onb"' "cm1: user cfm-onb after the apply"
+  ko=$(mgr ':global cfmOnbKey; :put ("K=" . [$cfmOnbKey])' | tail -1)
+  echo "$ko" | grep -q "^K=192\.168\.10\." && ok "\$cfmOnbKey: key set up, ssh-exec as cfm-onb ($ko)" || bad "\$cfmOnbKey: $ko"
+  expect 1 '[:len [/user/ssh-keys/private/find where user=cfm-onb]] = 1 and [:len [/user/ssh-keys/find where user=cfm-onb]] = 1' "cm1: cfm-onb with one private and one authorized key"
+  expect 1 '[:len [/file/find where name~"^cfm-onb"]] = 0' "cm1: no key files left behind"
+fi
+
 serial=$(r 3 ':put [/system/license/get system-id]' | tail -1)
 if [ $mode = dhcp ]; then
   step "2. Simulate the factory state on vm3: CAPs mode (DHCP client on the uplink, no 192.168.88.1)"
@@ -92,6 +108,13 @@ else
   bd=$(r 3 ':put [:pick [/system/resource/get build-time] 0 10]' | tail -1)
   [ "$bd" != "$(date +%Y-%m-%d)" ] && r 3 "/system/clock/set date=$bd time=09:25:00" >/dev/null
   r 3 ':put [/system/clock/get date]' | tail -1 | grep -q "$bd" && ok "vm3: factory bridge, clock set to the build time $bd" || bad "vm3: clock not set back"
+fi
+if [ $key = 1 ]; then
+  # like the stub (tools/branding/cfm-stub.rsc): public key for admin; a password the manager does not know.
+  # With a key RouterOS refuses SSH by password for admin - the lab then needs its own (lab_key)
+  r 3 "/file/add name=cfm-lab.pub contents=\"$(cut -d' ' -f1-2 "$LAB/lab_key.pub") cfm-lab\"; /file/add name=cfm-onboard.pub contents=\"$onbpub cfm-onboard\"; :delay 1s; /user/ssh-keys/import public-key-file=cfm-lab.pub user=admin; /user/ssh-keys/import public-key-file=cfm-onboard.pub user=admin" >/dev/null
+  r 3 "/user/set admin password=\"$(openssl rand -hex 16)\"" >/dev/null
+  expect 3 '[:len [/user/ssh-keys/find where user=admin and info~"cfm-onboard"]] = 1' "vm3: onboarding key for admin as in the stub, password unknown"
 fi
 echo "   serial number vm3: $serial"
 if [ $dm = 1 ]; then
@@ -160,6 +183,12 @@ for _ in $(seq 1 90); do
 done
 [ $dm = 1 ] && [ $dmw = 0 ] && bad "onboarding did not detect device-mode home"
 [ $man = 1 ] && { [ $fs = 0 ] && ok "manual: no fail-safe timer on the switch" || bad "manual: fail-safe timer created"; }
+if [ $key = 1 ]; then
+  # the status "probe" is short (the test asks every 15 s): the log line counts
+  # after the update reboot the manager probes again: one line per probe
+  mgr ':put ([:len [/log/find where message~"^cfm-ONB136 .*ob1"]] > 0)' | tail -1 | grep -qx true && ok "probe transferred with the onboarding key (without password, log ONB136)" || bad "probe not via the onboarding key"
+  mgr ':put [:len [/log/find where message~"^cfm-ONB134 "]]' | tail -1 | grep -qx 0 && ok "no warning ONB134" || bad "ONB134: $(mgr ':foreach l in=[/log/find where message~"^cfm-ONB134 "] do={:put [/log/get $l message]}' | tail -1)"
+fi
 mgr ':foreach l in=[/log/find where message~"^cfm-ONB"] do={:put [/log/get $l message]}' | tail -3 | sed 's/^/   log: /'
 mgr ':put [:len [/log/find where message~"^cfm-ONB066 .*'"$(tx ONB099 nm=ob1)"'"]]' | tail -1 | grep -qx 1 && ok "onboarding finished successfully" || bad "onboarding not successful"
 [ $dm = 1 ] && { mgr ':put [:len [/log/find where message~"^cfm-ONB081 .*ob1.*advanced"]]' | tail -1 | grep -qx 1 && ok "continues after the approval (log)" || bad "no log line after the approval"; }
@@ -229,7 +258,29 @@ r 3 '/disk/add type=tmpfs tmpfs-max-size=30M slot=flash; :delay 2s; :put [/file/
 t0=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
 for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t0" ] && break; sleep 4; done
 expect 3 '[:len [/file/find where name="flash/cfm/state.json"]] = 1 and [:len [/file/find where name="flash/cfm/pre.backup"]] = 1' "ob1: state and backup under flash/cfm"
-[ "$(stat ob1 res)" = ok ] && [ "$(stat ob1 v)" = "$v0" ] && [ "$(stat ob1 t)" != "$t0" ] && ok "manager reads the status from flash/cfm/out (v$v0 ok)" || bad "status from flash/cfm/out: $(stat ob1 res) v$(stat ob1 v)"
+[ "$(stat ob1 res)" = ok ] && [ "$(stat ob1 v)" = "$v0" ] && [ "$(stat ob1 t)" != "$t0" ] && ok "manager reads the new status (v$v0 ok)" || bad "status on a device with flash/: $(stat ob1 res) v$(stat ob1 v)"
+# TODO 129: short-lived files (manifests, dl/, pl/, out/) under cfm/ (RAM on real hardware), not on flash/cfm
+expect 3 '[:len [/file/find where name~"^flash/cfm/(dl|pl|out)/"]] = 0 and [:len [/file/find where name~"^flash/cfm/[^/]+\\.mf\$"]] = 0 and [:len [/file/find where name="cfm/out/status.json"]] = 1 and [:len [/file/find where name="cfm/dl/lib/agent.rsc"]] = 1 and [:len [/file/find where name="cfm/mf.mf"]] = 1' "ob1: manifests, downloads and output under cfm/, on flash/cfm only state and backup"
+# state.json only on a change: a run without an apply writes the status (cfm/out), but not state.json
+lm0=$(r 3 ':put [/file/get flash/cfm/state.json last-modified]' | tail -1); so0=$(r 3 ':put [/file/get cfm/out/status.json last-modified]' | tail -1)
+sleep 2; mgr '$cfmPush host=ob1' >/dev/null
+for _ in $(seq 1 30); do [ "$(r 3 ':put [/file/get cfm/out/status.json last-modified]' | tail -1)" != "$so0" ] && break; sleep 3; done
+so1=$(r 3 ':put [/file/get cfm/out/status.json last-modified]' | tail -1); lm1=$(r 3 ':put [/file/get flash/cfm/state.json last-modified]' | tail -1)
+[ "$so1" != "$so0" ] && [ "$lm1" = "$lm0" ] && ok "ob1: run without a change does not write state.json ($lm0)" || bad "ob1: state.json $lm0 -> $lm1, status $so0 -> $so1"
+# dl/ in RAM is empty after a reboot: the next run without an apply reloads the files of the applied version
+r 3 '/file/remove [find where name~"^cfm/dl/"]' >/dev/null
+mgr '$cfmPush host=ob1' >/dev/null
+for _ in $(seq 1 30); do r 3 ':put [:len [/log/find where message~"^cfm-APL079 "]]' | tail -1 | grep -qx 1 && break; sleep 3; done
+expect 3 '[:len [/log/find where message~"^cfm-APL079 "]] = 1 and [:len [/file/find where name="cfm/dl/lib/lib.rsc"]] = 1' "ob1: files reloaded after an empty dl/ (APL079)"
+# transition from 0.9.1 (everything under flash/cfm): clean up once (APL077), captures in out/ stay, an open CSR moves along
+r 3 ':foreach f in={"flash/cfm/dl/lib/alt.rsc";"flash/cfm/pl/x.rsc";"flash/cfm/mf.mf";"flash/cfm/mf2.mf";"flash/cfm/out/status.json";"flash/cfm/out/export.rsc";"flash/cfm/out/tls.csr";"flash/cfm/out/lab.pcap"} do={ /file/add name=$f contents="alt" }; :delay 1s' >/dev/null
+t2=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
+for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t2" ] && break; sleep 4; done
+# directories dl/, pl/ count as well (left empty = leftover); show the leftovers on failure
+expect 3 '[:len [/file/find where name~"^flash/cfm/((dl|pl)(/|\$)|out/(status|export|tls)|mf)"]] = 0 and [:len [/file/find where name="flash/cfm/out/lab.pcap"]] = 1 and [:len [/file/find where name="flash/cfm/state.json"]] = 1' "ob1: old files removed from flash/cfm, capture stays"
+lo=$(r 3 ':foreach f in=[/file/find where name~"^flash/cfm/((dl|pl)(/|\$)|out/(status|export|tls)|mf)"] do={ :put [/file/get $f name] }' | tr -d '\r' | grep -v '^$'); [ -n "$lo" ] && echo "    leftovers: $(echo $lo)"
+r 3 ':put [:len [/log/find where message~"^cfm-APL077 "]]' | tail -1 | grep -qx 1 && [ "$(stat ob1 res)" = ok ] && ok "ob1: transition in the log (APL077), apply ok" || bad "ob1: APL077/status after the transition ($(stat ob1 res))"
+r 3 '/file/remove [find where name="flash/cfm/out/lab.pcap"]; :onerror e in={ /file/remove [find where name="cfm/out/tls.csr"] } do={}' >/dev/null
 
 step "7. SNMP with SHA256 only from RouterOS 7.25 (hardware 2026-12-07: apply error and rollback on 7.23.1)"
 mgr ':local f [/file/find name="cfm/work/hosts/cm1.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmG->\"snmp\") {\"from\"={\"10.0.2.2\"};\"contact\"=\"lab\"}\n")' >/dev/null
@@ -262,6 +313,6 @@ step "9. Own DNS records on a router (dns.rsc records, DN3.3; device without rol
 mgr ':local f [/file/find name="cfm/work/dns.rsc"]; :if ([:len $f] = 0) do={ /file/add name="cfm/work/dns.rsc" contents=""; :delay 1s; :set f [/file/find name="cfm/work/dns.rsc"] }; /file/set $f contents=":global cfmDns {\"records\"={\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}}\n"' >/dev/null
 rv=$(mgr '$cfmRelease all=yes msg=" dnsrec"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 for _ in $(seq 1 45); do [ "$(stat ob1 v)" = "$rv" ] && break; sleep 4; done
-[ "$(stat ob1 res)" = ok ] && expect 3 '[:len [/ip/dns/static/find where name="nas.example" and comment~"^cfm:dnsrec:"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "ob1 (switch,router): A, AAAA and CNAME created" || bad "ob1: v$rv $(stat ob1 res)"
+[ "$(stat ob1 res)" = ok ] && expect 3 '[:len [/ip/dns/static/find where name="nas.example" and comment~"cfm:dnsrec:"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "ob1 (switch,router): A, AAAA and CNAME created" || bad "ob1: v$rv $(stat ob1 res)"
 
 echo; echo "Result: $pass ok, $fail failed"; [ $fail -eq 0 ]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pcap-ziele.py – Internet-Ziele von Geräten aus einem Mitschnitt (Fritz!Box, /tool/sniffer).
+"""pcap-targets.py – Internet-Ziele von Geräten aus einem Mitschnitt (Fritz!Box, /tool/sniffer).
 
 Wofür: Ein Gerät soll ins IoT-VLAN, braucht aber die Cloud. Bevor es dort per allow-Liste (DR2.4, DP3.1)
 freigegeben wird, muss man wissen, welche Namen und Ports es anspricht. Das Skript liest einen
@@ -7,9 +7,9 @@ Mitschnitt (pcap oder pcapng, z.B. von http://fritz.box/html/capture.html) und z
 DNS-Anfragen, TLS-Servernamen (SNI), HTTP-Host, Verbindungen ins Internet und im LAN – jeweils mit
 dem Namen aus den DNS-Antworten – und schlägt am Ende eine allow-Liste für global.rsc vor.
 
-  tools/pcap-ziele.py mitschnitt.eth                       # Übersicht aller Geräte
-  tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --leases site/leases.rsc
-  tools/pcap-ziele.py a.eth b.pcapng --mac … --mac … --list cloud
+  tools/pcap-targets.py mitschnitt.eth                       # Übersicht aller Geräte
+  tools/pcap-targets.py mitschnitt.eth --mac 02:00:00:00:00:AA --leases site/leases.rsc
+  tools/pcap-targets.py a.eth b.pcapng --mac … --mac … --list cloud
 
 Ohne Fremdpakete (nur Python 3). QUIC (udp/443) ist verschlüsselt: dort hilft nur der DNS-Name.
 """
@@ -273,7 +273,7 @@ def main():
     ap.add_argument("files", nargs="+", help=T("TPZ002"))
     ap.add_argument("--mac", action="append", default=[], help=T("TPZ003"))
     ap.add_argument("--leases", help=T("TPZ004"))
-    ap.add_argument("--list", "--liste", dest="liste", default="cloud", help=T("TPZ005"))
+    ap.add_argument("--list", dest="liste", default="cloud", help=T("TPZ005"))
     a = ap.parse_args()
     want = {m.upper() for m in a.mac}
     names = load_leases(a.leases) if a.leases else {}

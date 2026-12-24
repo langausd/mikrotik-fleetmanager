@@ -4,7 +4,8 @@
 
 Stand 2026-11-11, entschieden vom Nutzer in der Fragerunde zur Nacht auf den 11.11. *2026-12-09 (Plan 1.0):* Das Paket
 stellt `tools/branding/build.py` baufertig zusammen (Stub mit Schlüssel, Login-Seite mit Knopf „cfm“, Logo, Anleitung
-je Feld; Tests auch im Browser). Offen: O3 auf der Manager-Seite, Bau im Branding Maker und alles auf Hardware. Dateien
+je Feld; Tests auch im Browser). *2026-12-18:* O3 entschieden (Variante A2, [DO1.8.1](DECISIONS.md#do1.8.1)) und auf
+der Manager-Seite umgesetzt. Offen: Bau im Branding Maker und alles auf Hardware. Dateien
 liegen in [`tools/branding/`](../../tools/branding/README_de.md). Hintergrund: [TODO.md](TODO.md) „Onboarding: weitere Wege“,
 [DECISIONS.md](DECISIONS.md) DO1.1 (Push in die Werks-Config), DO1.8, DT3.3.
 
@@ -53,17 +54,31 @@ Minimal und in unter 2 Minuten (Grenze von RouterOS):
 **Wessen Schlüssel?** Der Manager spricht Werksgeräte heute per SFTP mit `admin` + Aufkleber-Passwort an
 (`mgr-onboard.rsc`, `/tool/fetch sftp://…`). Mit Schlüssel geht nur `ssh-exec`, und das nutzt den privaten Schlüssel des
 ausführenden Users (`cfm`) – je Manager ein eigener. Für **ein** generisches Paket müssen alle Manager denselben
-Schlüssel haben. Zwei Wege (offene Frage O3):
+Schlüssel haben. Wege (Frage O3, **entschieden 2026-12-18: A2**):
 
-* **A (empfohlen):** Ein gemeinsames Manager-Schlüsselpaar für `ssh-exec` an allen Standorten: `$cfmSecret
+* **A2 (gewählt, [DO1.8.1](DECISIONS.md#do1.8.1)):** Ein eigener lokaler User `cfm-onb` auf jedem Manager hat als
+  einziger den privaten Onboarding-Schlüssel (Vault `onboard.key`). Stufe 1 und 2 laufen per `ssh-exec` als `cfm-onb`
+  an die eigene MGMT-IP, von dort per SFTP als `admin` ohne Passwort. Die `cfm`-Schlüssel bleiben je Manager eigen;
+  kein Umbau von Bootstrap, Rekey oder `$cfmTrust`. Einrichten:
+
+  ```bash
+  openssl genpkey -algorithm ed25519 -out onboard.key      # privat: sicher aufbewahren
+  ssh-keygen -y -f onboard.key > onboard.pub               # öffentlich: build.py --key onboard.pub
+  sed -n 2p onboard.key                                    # die Base64-Zeile für den Vault
+  ```
+
+  Auf jedem Manager `$cfmSecret key=onboard.key value="<Base64-Zeile>"`, dann den Manager anwenden (`$cfmRelease` oder
+  `$cfmPush host=<Manager> force=yes`): Die Rolle legt `cfm-onb` an. `$cfmOnbKey` prüft den Weg (liefert die eigene
+  MGMT-IP oder `err: …`); jede Onboarding-Sitzung richtet die Schlüssel von `cfm-onb` neu ein.
+* **A1 (verworfen):** Ein gemeinsames Manager-Schlüsselpaar für `ssh-exec` an allen Standorten: `$cfmSecret
   key=onboard.key value=<privater Schlüssel>` im Vault, Bootstrap des Managers importiert ihn für `cfm` statt einen
   eigenen zu erzeugen (bestehende Manager: `$cfmTrust` verteilt den neuen öffentlichen Schlüssel an die Geräte, dann
   Import). Der öffentliche Teil steht im Stub. Ein Schlüssel für alle Standorte, dafür nur ein Paket.
 * **B:** Das Paket enthält die öffentlichen Schlüssel **aller** Manager (Liste im Stub). Jeder neue Manager = neues
   Paket auf allen Geräten.
 
-Manager-Seite (TODO 79): Stufe 1 des Pushs (`onboard-probe.rsc`) läuft per `ssh-exec` mit dem Schlüssel; nur wenn das
-scheitert, wie bisher per SFTP mit dem Aufkleber-Passwort (Bestandsgeräte ohne Branding). `$cfmRegister` ohne `pw=`
+Manager-Seite (TODO 79): Stufe 1 des Pushs (`onboard-probe.rsc`) läuft mit dem Schlüssel (A2: SFTP über `cfm-onb`); nur
+wenn das scheitert, wie bisher per SFTP mit dem Aufkleber-Passwort (Bestandsgeräte ohne Branding). `$cfmRegister` ohne `pw=`
 wird damit der Normalfall.
 
 ### 2.3 Netinstall-Station: Container auf einem MikroTik
@@ -132,9 +147,9 @@ die Rolle `router`: `/user/group set cfm-dns skin=cfm-dns`, sobald `skins/cfm-dn
 
 ## 3. Reihenfolge der Umsetzung (TODO 79)
 
-1. **Schlüsselfrage O3 entscheiden**, dann Manager: `onboard.key` im Vault, Bootstrap/`$cfmTrust` angepasst, Stufe 1 per
-   `ssh-exec` mit Rückfall auf SFTP. Labor: `e2e-onboard.sh` mit einem Werksgerät, das den Schlüssel schon hat (den
-   Stub von Hand importiert), ohne `pw=`.
+1. ~~**Schlüsselfrage O3 entscheiden**~~ (A2, 2026-12-18), Manager: `onboard.key` im Vault, User `cfm-onb`, Stufe 1
+   mit dem Schlüssel und Rückfall auf das Passwort. Labor: `e2e-onboard.sh fresh key` (Werksgerät mit dem Schlüssel für
+   `admin` wie im Stub und unbekanntem Passwort).
 2. **Branding-Paket bauen** (Prototyp-Dateien, Logo), auf ein Ersatzgerät (hAP ax², `reset-configuration` → Stub läuft?,
    Reset-Taster → Stub läuft?, CAP-Modus → Stub?; Installation auf das Gerät mit laufender cfm-Config, O8), Login-Seite
    im Browser prüfen (Firefox/Chrome, Passwort-Manager).
@@ -149,7 +164,8 @@ die Rolle `router`: `/user/group set cfm-dns skin=cfm-dns`, sobald `skins/cfm-dn
 
 * **O1** Ein `.dpk` für alle Architekturen? (Doku: „can be installed in any RouterOS version“, Architektur nicht genannt.)
 * **O2** Nutzungsbedingungen des Branding Makers (Konto, Weitergabe).
-* **O3** Onboarding-Schlüssel: gemeinsames Manager-Schlüsselpaar (A) oder Liste der Manager-Schlüssel im Paket (B)?
+* ~~**O3** Onboarding-Schlüssel: gemeinsames Manager-Schlüsselpaar (A) oder Liste der Manager-Schlüssel im Paket (B)?~~
+  Entschieden 2026-12-18: A2, eigener User `cfm-onb` ([DO1.8.1](DECISIONS.md#do1.8.1)).
 * **O4** VETH des Netinstall-Containers im Hostfile abbilden (Schlüssel `container`?) oder als `cfm-override`.
 * **O5** Nimmt tikoci/netinstall ein `.dpk` im Download-Verzeichnis mit, und wie läuft es ohne `-b`?
 * **O6** Verteilung des Pakets an Bestandsgeräte: Upload + Neustart je Gerät im Wartungsfenster (Vorschlag: Erweiterung

@@ -4,18 +4,16 @@
 
 Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
 behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 127). Was auf Hardware und im Labor
+Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 129). Was auf Hardware und im Labor
 geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
 
 * **Release 0.9.1 (2026-12-21):** GitHub-Pre-Release `v0.9.1` (Notes [release-notes/0.9.1_de.md](../release-notes/0.9.1_de.md)),
   `v0.9.1-dev` in `main` zurückgeführt. Auf Hardware bestanden: 109, 110, 111, 116, 117, 124, DG4.4.1; weiter offen
   in TEST-STATUS „Offen auf Hardware“ und den Notes unter „Ungeprüft auf Hardware“.
-* **Neu 2026-12-17 (Nutzer, abends): Branch `v0.9.2-dev`** für Features bis Sonntag 20.12., danach Merge nach main
-  (1.0). Dort: 112 (Kabel zu Geräten außerhalb von cfm im Import, Nachbar ohne Identität über die MAC; Hinweis für
-  umschaltbare Ports im Abgleich), 118 (Variante b: DNS-Kommentar `<host>#cfm:dns:<host>`), 79/O3 (gemeinsames
-  Onboarding-Schlüsselpaar auf der Manager-Seite, Variante A; Test im Branding Maker spätestens 19.12.),
-  `pcap-ziele.py` → `pcap-targets.py` (in 0.9.2 mit Weiterleitung, in 1.0 ohne). Danach Laborläufe und
-  Release-Notes 1.0 („Getestet“, „Ungeprüft auf Hardware“, „Bekannte Fehler“).
+* **Release 0.9.2 (2026-12-24):** GitHub-Pre-Release `v0.9.2` (Notes [release-notes/0.9.2_de.md](../release-notes/0.9.2_de.md)),
+  Tag in `main` (1.0) gemergt. Erledigt damit 37, 51, 69, 112, 118, 128, 129; auf Hardware auch 58. Nachtrag auf
+  Hardware: 69 mit nur einem Router am ersten Standort. Bekannt offen: Downgrade-Sperre von 7.26 (49), `cfm-APL078`
+  im Labor nicht prüfbar (129).
 * **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
   bzw. je Client (20, DR2.8/DR2.9) sind umgesetzt und im Labor bestanden (`e2e-vrrp.sh` 164, `e2e.sh` 477). Nächster
   Schritt: Rollout an beiden Standorten (Site-Overlays vorbereitet, Reihenfolge Admin-Guide 8.17), Hardware-Test (80).
@@ -198,8 +196,8 @@ geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
   es greift die Schlussregel `drop`) und an Switch-Ports mit `hw=no`.
 * **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
   [NETINSTALL.md](NETINSTALL.md)).
-* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 37, 48, 49, 51, 54, 55, 58, 62, 63, 65, 67–69, 73, 75,
-  79–81, 102, 103, 108, 112, 118, 121.
+* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 48, 49, 54, 55, 58, 62, 63, 65, 67, 68, 73, 75,
+  79–81, 102, 103, 108, 121.
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
 
@@ -358,8 +356,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     abschalten (auf Routern bleibt es für die DNS-Selbstbedienung, DN3.2); Home-Assistant-Integration auf `api-ssl` umstellen (8.20, 6.7).
     *Meldung per `notify` bei TLS-Fehler oder Ablauf in weniger als 14 Tagen umgesetzt 1./2.12. (DS3.6.1, Labor).*
 <!-- -->
-37. **Paketprüfung – Rest** (umgesetzt: DV1.4, NPK-Kennung): Prüfsummen von MikroTik nutzen, falls es eine
-    Liste gibt.
 <!-- -->
 48. **RouterOS 7.25 – Rest** (Befunde und Changelog-Durchsicht: [DONE.md](DONE.md#frühere-fassungen),
     Läufe: [TEST-STATUS.md](TEST-STATUS.md)): **FT für MLD-Geräte** („wifi - add fast transition support for MLD
@@ -381,8 +377,28 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     mit `wifiDebug`; 2. geht es dort, CAPsMAN-Rolle auf ein Gerät ohne eigene Radios legen (6.6), dann MLO an allen
     Wi-Fi-7-APs; 3. sonst den lokalen Datenweg weiter untersuchen (Mitschnitt, Doku/Forum, wie `mld1` neu entsteht).
     Danach ggf. MLO für weitere SSIDs oder lokal (32).
-49. **RouterOS 7.26beta1 (Kanal development, 2026-10-01)** – `e2e.sh` im Labor grün ([TEST-STATUS.md](TEST-STATUS.md)).
-    Punkte aus dem Changelog, die cfm berühren können:
+49. **RouterOS 7.26** – 7.26beta1 (Kanal development, 2026-10-01): `e2e.sh` im Labor grün; 7.26rc2 (2026-12-08):
+    `e2e.sh` 656/663, alle ✘ durch die Downgrade-Sperre unten ([TEST-STATUS.md](TEST-STATUS.md#läufe-je-routeros-version)).
+    Entscheidung 20.12.: nur Labor und Changelog, neue Funktionen erst mit 7.26 stable.
+    Befunde aus 7.26rc2, die cfm betreffen (zu tun mit stable):
+    * **Downgrade-Sperre im device-mode:** `allowed-versions` (7.26rc2: `7.24.4..7.*`, …); ältere Pakete
+      installiert RouterOS nicht (Log `system,error … not allowed by device-mode`), ändern nur mit Bestätigung am
+      Gerät. `$cfmUpgrade` prüft das nicht, der Agent meldet nach dem Neustart nur `APL057`. Mit stable:
+      `allowed-versions` in den Gerätestatus, `$cfmUpgrade`/`check=yes` lehnt ein Ziel außerhalb ab, der Agent nennt
+      den Grund. Labor: Downgrade-Ziel in `e2e.sh` 13 von 7.24.1 auf eine erlaubte Version (7.24.5) anheben.
+    * **wifi: CAPsMAN-Interfaces nach Radioverlust nicht entfernbar** – behoben in 7.26; unter 7.25 kann das Aufräumen
+      von TODO 58 (DW4.2.1) an solchen Interfaces `WIF051` melden. Auf Hardware beobachten.
+    * **wifi-qcom: antenna-gain wirkt auf die Sendeleistung** – `txPower` je AP (DW3.7) und die Prüfung der Grenzen
+      mit stable nachmessen.
+    * **wifi: Kanalangabe des CAP nach CAPsMAN-Wechsel** (TODO 91) und **MLD-Verkehr über CAPsMAN** (TODO 48) – mit
+      stable dort nachprüfen.
+    * **ssh: Exitcode bei fehlgeschlagenem Befehl** – `$cfmExec` und `tools/` werten Exitcodes aus; mit stable prüfen,
+      ob ein bisher „grüner“ Aufruf jetzt scheitert. **ssh: ECDSA-Schlüssel** – DS3.3 lässt drei Typen zu, ggf. erweitern.
+    * **WPA2-Passwort 8–63 Zeichen erzwungen** (`$cfmCheck` prüft die Länge der WLAN-Passwörter im Vault noch nicht – ergänzen), **WPA3-Übergang lehnt Clients ohne MFP ab** (Hinweis
+      im Admin-Guide), **REST-Login ohne Policy `api`** behoben (DN3.2.1 nutzt REST), **console: Größenangaben G/M**
+      (DNS `cache-size`), **wireguard: ohne Peers nicht mehr running**, **netinstall aus dem Update-Kanal** (TODO 79),
+      **Zertifikat per PEM einfügen**, **SNMP AES-256** (DU4.3), **system: VRF für Paket-Updates** (DV1.5).
+    Punkte aus dem Changelog von 7.26beta1, die cfm berühren können:
     * „l3hw - add VRRP hardware offloading support“: DR1.2 schaltet für VRRP das Routing im Switch-Chip
       ab. Mit 7.26 prüfen, ob ein CRS als VRRP-Router im Chip routen kann (Zonen-Firewall bleibt aber in
       der CPU – also nur für Netze ohne Filter interessant).
@@ -394,9 +410,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     * „wifi - add a default-country parameter in radio settings“, „ethernet - move the port bandwidth
       setting to the switch port menu“ (cfm setzt beides nicht).
 <!-- -->
-51. **Kanalplanung mit anderen Funknetzen – Rest** (umgesetzt: DW3.5): Energie-Messungen der Koordinatoren
-    einbeziehen (Energie-Scan je 802.15.4-Kanal aus den ZHA-Diagnosedaten bzw. `commissioner energy` in
-    OpenThread; die MikroTik-Radios sehen nur WLAN).
 <!-- -->
 54. **LibreNMS – Rest** (umgesetzt: DU4.3, Admin-Guide 8.12; SNMP und Syslog auf Hardware bestanden,
     [TEST-STATUS.md](TEST-STATUS.md#bestanden)): Geräte per LibreNMS-API aus dem Inventar anlegen (Nutzer: später;
@@ -475,9 +488,11 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
 <!-- -->
 58. **Schaltbare SSID – Rest** (umgesetzt: feste Interfaces DW4.2, Neuprovisionieren DW4.3; Umstieg und
     Rückweg im Admin-Guide 6.8; *Hardware 2026-11-04:* Grundzustand aus, Einschalten mit Ablauf nach 8 h, Aus/Ein
-    startet das Radio nicht neu – andere SSIDs ohne Unterbrechung). Offen: Aufräumen der festen Interfaces eines abgebauten AP (bisher von Hand, Admin-Guide 7.4); bleiben beim
-    Abschalten von `capsmanRadios` feste Interfaces der eigenen Radios stehen? Rückfall, falls feste Interfaces nicht tragen: nacheinander provisionieren (je AP
-    `/interface/wifi/radio/provision` mit einigen Sekunden Abstand; die Unterbrechung je AP bleibt).
+    startet das Radio nicht neu – andere SSIDs ohne Unterbrechung). *Aufräumen der festen Interfaces eines abgebauten
+    AP umgesetzt 2026-12-20 (DW4.2.1, Labor `e2e.sh` 14c), Hardware offen; der Rückfall „nacheinander provisionieren“
+    entfällt (die festen Interfaces tragen).* *Hardware bestanden 2026-12-23 (zweiter Standort, cAP ax, TEST-STATUS):*
+    WIF049/WIF050, Interfaces weg, Wiederaufnahme ohne Handgriff; Admin-Guide 7.4: Inventarzeile statt nur Hostfile.
+    Offen: bleiben beim Abschalten von `capsmanRadios` feste Interfaces der eigenen Radios stehen?
 <!-- -->
 62. **Mitschnitt der Wechselvorschläge (802.11v) per Sniffer** (Wunsch des Nutzers, 2026-10-23; zu 61/DW2.5) –
     Ungeklärt ist, auf welcher Seite der Wechsel scheitert: Schickt RouterOS einem Client mit FT überhaupt
@@ -538,8 +553,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     Hardware: [TEST-STATUS.md](TEST-STATUS.md#bestanden)): die Resolver-Container eines Standorts nach dem
     Parallelbetrieb abbauen; Namensschema der Standorte für `forward` (später, mit einem Standort-VPN der
     Router); DoH als Option. Selbstbedienung: 69.
-69. **DNS-Selbstbedienung – Rest** (umgesetzt: DN3.2, Admin-Guide 8.14; Hardware bestanden 2026-10-31):
-    `www-ssl` für die Anmeldung; befristete Freischaltung auch auf den anderen Routern (VRRP-Wechsel).
 <!-- -->
 73. **Feature-Module – Rest** (umgesetzt: DG4.6; Labor und Hardware an einem Standort:
     [TEST-STATUS.md](TEST-STATUS.md#bestanden)):
@@ -566,6 +579,10 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     *2026-12-09 (Plan 1.0, Nachtschicht):* `tools/branding/build.py` stellt das Paket baufertig zusammen (Stub mit
     Schlüssel und Texten, CAPs-Mode-Skript daraus erzeugt, Login-Seite aus MikroTiks `index2.html` mit Knopf „cfm“,
     Logo, ASCII-Logo, Anleitung je Feld), Tests auch im Browser. Offen: O3 (Manager-Seite), Bau im Branding Maker, Hardware.
+    *2026-12-18 (Nutzer, Branch `v0.9.2-dev`):* O3 entschieden und umgesetzt als **A2** (DO1.8.1): eigener User
+    `cfm-onb` auf dem Manager mit dem privaten Onboarding-Schlüssel aus dem Vault (`onboard.key`), Stufe 1/2 zuerst
+    per SFTP über `cfm-onb`, sonst Aufkleber-Passwort; Labor `e2e-onboard.sh fresh key` 40/40. Offen: Bau im Branding
+    Maker (Nutzer, bis 19.12.), Hardware.
 80. **DynDNS per Anbieter-API** (`wireguard.rsc` `self.ddns.type="api"`, DR4.4): Schalter und Prüfung sind da, der
     Anbieter (Cloudflare, deSEC, Hetzner …) ist noch offen – bis dahin `dyndns2` (die meisten Anbieter, auch deSEC)
     oder `cloud`. Dazu aus 15 offen: Hardware-Test der Standortkopplung an beiden Standorten (Admin-Guide 8.17),
@@ -644,7 +661,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Nutzer aufgerufen): `$cfmSniff dauer=` → `duration=`. Link-Zustände in `$cfmLinks`/CSV jetzt englische Codes
       (`new`, `missing`, `external`, `oneway`), Anzeige übersetzt. Werkzeuge: übersetzt `upload-seed.sh`,
       `pull-site.sh`, `lower-names.sh`, `new-site.py` (STAND.md-Vorlage je Sprache), `wifi-sign.py`,
-      `pcap-ziele.py` (Option `--list` neben `--liste`), `wg-client-setup.sh`, `upgrade-mirror.py`; noch deutsch die NetBox-Werkzeuge
+      `pcap-ziele.py` (Option `--list` neben `--liste`; *seit 2026-12-17 `pcap-targets.py`, der alte Name leitet bis 1.0 mit Warnung weiter*), `wg-client-setup.sh`, `upgrade-mirror.py`; noch deutsch die NetBox-Werkzeuge
       (dazu deutsche Optionen `--schreiben`, `--lesend`, `--unsicher`, `--ist`, `--plan-uebernehmen`,
       `--ueberschreiben`, `--plan-speichern`: englische Namen als Alias?), wlan-btm, cert-signer,
       home-assistant (Fehlermeldungen), pve, cfm-git-sync sowie die Entwicklerwerkzeuge (rsc-check, release-check,
@@ -660,56 +677,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       Onboarding-Meldungen (ONB033–036, APL014) neben „adopt“ aus GLOSSARY – Befehl heißt `$cfmEnroll`, Vorschlag:
       „enrolled“ für den Befehl lassen, im Fließtext „adopt“; „Secret push“ als fester Begriff in GLOSSARY
       aufnehmen; die WLAN-Schild-Überschrift (EDT096) ist absichtlich zweisprachig.
-112. **NetBox: Kabel zu Geräten außerhalb von cfm, umschaltbare Ports** (Nutzer 2026-12-06, Prüfliste 0.9.0 am ersten
-    Standort; DT2.3, DT2.7):
-    * **Kabel:** `netbox-import.py` legt Kabel nur zwischen zwei Geräten im cfm-Inventar an. Sieht ein Router per
-      LLDP/MNDP einen Host außerhalb von cfm (z.B. Proxmox-Host `host.example:lan`), bleibt es beim Hinweis „in NetBox
-      kein Kabel (Gerät außerhalb von cfm)“. Vorschlag: Steht das Gerät schon in NetBox (ohne `cfm_role`) und hat es
-      ein Interface mit dem gemeldeten Namen, legt der Import (`--write`, `--live --adopt-plan`) das Kabel an – nur bei
-      eindeutigem Treffer (Name des Geräts bzw. erstes Label des DNS-Namens, genau ein Interface), beide Enden frei;
-      sonst wie bisher Hinweis. Geräte selbst legt der Import nicht an (Typ, Rolle, Standort entscheidet der Admin).
-      Zu klären: Nachbar ohne Identität (nur MAC, z.B. PC) – über die MAC am NetBox-Interface zuordnen? *Nutzer 2026-12-17: ja; Umsetzung
-      auf `v0.9.2-dev` (auch für 1.0).*
-    * **Abgleich, Kabel zu Fremdgeräten (Hardware 2026-12-06):** (a) Ein Kabel, dessen anderes Ende kein Interface
-      ist (Rear-/Front-Port, z.B. weil der Gerätetyp den Anschluss als Rear Port anlegt), überspringt `netbox-abgleich.py`
-      still – es bleibt der Hinweis „in NetBox kein Kabel“. Vorschlag: eigener Hinweis „Kabel endet an Rear Port …“.
-      (b) Der Vergleich Nachbar ↔ Kabel ist wörtlich: LLDP meldet `host.example.org:lan`, in NetBox heißt das Gerät
-      `host` und das Interface `LAN` – das wäre eine Abweichung. Vorschlag: Gerät über den vollen Namen oder das erste
-      Label des DNS-Namens, Interface ohne Groß-/Kleinschreibung; dieselbe Regel für den Import oben.
-      *Umgesetzt 2026-12-08 im Abgleich (Nutzer: einfache Teile in 0.9.1, DT2.7 Nachtrag):* (a) Hinweis `cfm-TNC099`
-      „endet das Kabel an rearport …“ (REST und NetBox-Job), (b) Vergleich wie vorgeschlagen (`same_neighbor`). Für
-      0.9.2: Kabel anlegen im Import (oben) mit derselben Regel, Zuordnung über die MAC.
-    * **Umschaltbarer Port (`portSwitch`, DP1.4):** Steht der Port im Alternativ-Modus (z.B. `access:175` statt
-      `hybrid:177`), meldet der Abgleich „Soll …, Gerät untagged 175 – Release noch nicht angewendet?“. Das führt in die
-      Irre. Vorschlag: Entspricht das Ist dem `alt`-Profil des `portSwitch`, ein eigener Hinweis „Umschaltung: alt
-      (access:175)“ bzw. gar keiner. Import und `--overwrite` nehmen weiter das Soll aus dem Hostfile (nie den
-      Alternativ-Modus) – so ist es heute schon, im Test festhalten.
-118. **Befunde der Prüfliste 0.9.0, abends** (Hardware 2026-12-07, erster Standort, 7.25.2; Ursachen in der Nachtschicht
-    geklärt, nichts geändert):
-    * **Home Assistant: Geräte doppelt, je mit Namen `cfm:dns:<host>` und Klarnamen.** Ursache: Die HACS-Integration
-      „Mikrotik Router“ (tomaae) nimmt als Gerätenamen den Kommentar eines statischen DNS-Eintrags mit derselben
-      Adresse (Text vor `#`), dann den Kommentar der Lease, dann den DNS-Namen; cfm kommentiert seine Einträge mit
-      `cfm:dns:<host>`. Die eingebaute Integration „MikroTik“ nimmt den DHCP-Hostnamen – die Doppelung kommt
-      vermutlich daher, dass beide eingerichtet sind (beim Nutzer nachfragen). Vorschläge: (a) nur eine der beiden
-      Integrationen nutzen, in `home-assistant.md` beschreiben (Empf.); (b) cfm schreibt den Namen vor den
-      Kommentar (`<host>#cfm:dns:<host>`) – bricht die Erkennung eigener Objekte am Präfix `cfm:`, eher nicht;
-      (c) in HA die Entitäten umbenennen. *Nutzer 2026-12-08: nur „Mikrotik Router“ eingerichtet* – die Vermutung
-      oben stimmt nicht (ein Hub, 223 Geräte). Code der Integration (`entity.py`, `device_tracker_types.py`): ein
-      HA-Gerät je MAC (`connections` = MAC, Unique-ID `<hub>-host-<mac>`), Name aus den Host-Daten dieser MAC. Ein
-      Paar ist damit wohl ein Gerät mit zwei MACs (LAN/WLAN, private WLAN-MAC): die MAC mit fester Lease und
-      cfm-DNS-Eintrag heißt `cfm:dns:<host>`, die andere trägt den DHCP-Namen. Zu prüfen: MACs eines Paars
-      vergleichen (Gerät → Verbindungen). Offen bleibt in jedem Fall der Name `cfm:dns:<host>` (Vorschlag b).
-      *Entschieden 2026-12-17 (Nutzer): (b). Die Integration nimmt den Text vor `#` im Kommentar des DNS-Eintrags
-      (sonst den der Lease, dann das erste Label des DNS-Namens); cfm schreibt `<host>#cfm:dns:<host>` und erkennt
-      eigene DNS-Einträge an `(^|#)cfm:dns:`. Umsetzung auf `v0.9.2-dev`.*
-    * **asymRouting (DR3.2): Antworten an den anderen Standort laufen nicht über den Router** (C7: TTL 63 bei Gateway
-      .1 und .2, Zähler `cfm:raw:01` 0). Ursache: Die Standardroute der Router zeigt auf den Internet-Router im
-      selben VLAN, RouterOS schickt dann ICMP-Redirects (`/ip/settings send-redirects=yes`, Standard), Linux-Hosts
-      senden danach direkt an den Internet-Router. Erreichbar bleibt alles; die `raw`-Regel greift nur für Hosts,
-      die Redirects ignorieren. Vorschläge: (a) so lassen und in DR3.2/Admin-Guide 8.13 beschreiben (Empf.: weniger
-      Last, funktioniert); (b) die Rolle `router` setzt `send-redirects=no`, damit der Rückweg einheitlich über den
-      Router läuft (Firewall und Zähler sehen alles, mehr Last auf dem Router). *Entschieden 2026-12-08 (Nutzer):
-      (a), beschrieben in DR3.2 (Nachtrag) und Admin-Guide 8.13.*
 121. **Wizard: Befunde aus dem ersten Hardware-Test, Weg „Laufender Gerätepark“ – Rest** (2026-12-08/09, erster
     Standort, vier Geräte, Nachfolger von 113). 1.–5. umgesetzt (10.12., Entwurfs-PR; früherer Text in
     [DONE.md](DONE.md#frühere-fassungen)): Manager im Bestand ohne Reset und ohne ersten Apply, Router-Manager ohne

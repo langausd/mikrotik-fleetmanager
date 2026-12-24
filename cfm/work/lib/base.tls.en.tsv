@@ -7,3 +7,4 @@ XTL005	L	TLS certificate for {cn} taken over (valid until {after})
 XTL006	L	CSR or key empty
 XTL007	L	TLS - new key and CSR for {cn}
 XTL008	L	TLS {cn}: {err}
+XTL009	L	TLS: the certificate now carries the name of the DNS self-service ({cn}) - a follow-up run in 30 s applies (www-ssl for the zones)

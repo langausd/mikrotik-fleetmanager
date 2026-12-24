@@ -2,7 +2,7 @@
 
 *Deutsch: [../de/TEST-STATUS.md](../de/TEST-STATUS.md)*
 
-What is tested in the CHR lab and on real hardware and what is still open on hardware (as of 2026-12-21). This
+What is tested in the CHR lab and on real hardware and what is still open on hardware (as of 2026-12-24). This
 English version contains the overview, the devices and the open items; the detailed history of the lab and hardware
 runs is in German only ([TEST-STATUS.md](../de/TEST-STATUS.md)). How the lab tests run:
 [admin guide chapter 12](admin-guide.md#12-test-lab) and [tools/chr-lab/README.md](../../tools/chr-lab/README.md).
@@ -15,7 +15,7 @@ under "Bestanden", what is still missing under "Offen auf Hardware" – and the 
 ## Overview
 
 * **Lab:** with RouterOS 7.25.2 (since 2026-11-25, `e2e.sh`), 7.25.1 (before that 7.25, 7.24.2, 7.24.5, 7.25rc1 and
-  7.25rc2, the full test also with 7.26beta1) all four tests run without errors – most recently on 2026-12-20/21 the release 0.9.1 with 7.25.2 (in English except for the package download in step 13), on 2026-12-14/15 the release candidate 0.9.1 (`a0f4f4f`): all
+  7.25rc2, the full test also with 7.26beta1) all four tests run without errors – most recently on 2026-12-21/22 commit `8843d80` for 0.9.2 with 7.25.2 (also in English), on 2026-12-20/21 the release 0.9.1 with 7.25.2 (in English except for the package download in step 13), on 2026-12-14/15 the release candidate 0.9.1 (`a0f4f4f`): all
   scripts with 7.25.2, the full test also in English, plus full test, VRRP and onboarding with 7.24.5; before that on 2026-12-07/08 (branch `dev-0.9.1`) all four with 7.25.2 and the
   full test and onboarding with 7.24.5 (one rare failure of the dry run under 7.25.2, cause found and fixed, confirmation 2026-12-08 all green), on 2026-12-02 the
   full test with 7.25.2 (620), on 2026-11-30 with 7.25.1 and 7.25.2 (608), with 7.25.1 also onboarding (14/15/18),
@@ -80,16 +80,25 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   managers and devices with `portSwitch` (under 5 s on a hEX), 8728 and 8729 open. Then `cfm_ssid.json` to
   `"ssl": true` with `"fingerprint"` (per host), the HA integration "Mikrotik Router" to 8729 with SSL without
   verification; switch or read guest Wi-Fi, port and fleet state. Finally drop `"plain"`: 8728 closed, `$cfmCheck`
-  without `cfm-CHK236`.
+  without `cfm-CHK246`.
+* **DNS self-service, rest** (DN3.2.1, TODO 69): passed on 2026-12-24 at the second site (four routers with VRRP:
+  certificates with both names, login via https, unblock on all routers without a false `cfm-XDQ010`, temporary unblock
+  still active after a VRRP switch and back). Lab only: the router requests a missing `cfm:dnsui` itself
+  (`cfm-XDN003`). Still open: https with a single router at the first site (passed in the lab, `e2e.sh` 14n). Does
+  not block 0.9.2 (user, 2026-12-24).
+* **Energy of other radio networks** (DW3.5.1, TODO 51, 2026-12-20, tool tests): `tools/rf-others.py` with real data
+  (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA diagnostics, `ot-ctl`), values into `wifi.rsc` `others`; check
+  the UI details in Admin Guide 8.7 on the way (where Home Assistant shows the values, unverified).
+  *2026-12-24:* Zigbee2MQTT (2.1.3, second site, not connected to Home Assistant): `bridge/info` read, the channel
+  matches `wifi.rsc`. `ot-ctl scan energy` on the Thread radio of a hAP be³ Media (7.25.2, image
+  `openthread/border-router` as a container by hand, no Thread network): 16 channels, the four runs alike except for
+  single peaks, `--ot` reads them correctly; loud are the channels around its own Wi-Fi (2437 MHz, up to −19 dBm). Still
+  open: ZHA diagnostics, the `configuration.yaml` itself, the app `otbr` and the channel proposal with real values. Does
+  not block 0.9.2 (user, 2026-12-24).
 * **Output from the 0.9.0 checklist** (TODO 111, DR2.5.2, 2026-12-08, lab `e2e.sh`, `e2e-vrrp.sh`):
   * `$cfmPlan` on a router with a warning from the dry run: one prefix "Warning: ", umlauts, no duplicate of
     `$cfmCheck`.
   * `$cfmChannels` shows a radio without a channel as "off".
-* **Site through the internet router** (DR4.3.2, TODO 122, 2026-12-10, lab `e2e-vrrp.sh` 5d): at both sites
-  `"via"="wan"` in `sites` (without `pubkey`, LAN-to-LAN VPN of the Fritz!Boxes) → release. Expected: `dig
-  @<resolver VIP> <name>` from the other site is answered, a client with its own router as DNS resolves names of both
-  sites (also own names below the other site's domain); `$cfmShow` says "through the internet router", no CHK010
-  any more. *2026-12-17 at the second site with VRRP: no answer to the other site (TODO 128, fix in 0.9.2).*
 * **IPv6 basics** (DR5.1, 2026-12-03, lab `e2e.sh` 14r): on the router of a site with DHCPv6-PD from the Fritz!Box
   (prefix arrives, one /64 per VLAN, default route via the DHCPv6 client), ULA and a VLAN with `"ipv6"="yes"`: clients
   (Windows, Android, iOS, Linux) get an address via SLAAC and the ULA of the router as DNS server, reach the internet

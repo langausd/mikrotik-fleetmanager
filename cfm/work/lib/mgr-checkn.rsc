@@ -249,10 +249,10 @@
       :if ([:len [$cfmVaultGet ("user." . $au)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK198 au=$au%}) }
       # api-ssl (DU2.1.1): ohne ssl geht das Passwort beim Login unverschlüsselt durchs Netz
       :local cs [:tostr ($capi->"ssl")]
-      :if ([:len $cs] > 0 and !($cs ~ "^(yes|no)\$")) do={ :set ($err->[:len $err]) ({%CHK235 cs=$cs%}) }
+      :if ([:len $cs] > 0 and !($cs ~ "^(yes|no)\$")) do={ :set ($err->[:len $err]) ({%CHK245 cs=$cs%}) }
       :if ($cs != "yes") do={
-        :set ($warn->[:len $warn]) {%CHK236%}
-        :if ([:len [:tostr ($capi->"plain")]] > 0) do={ :set ($warn->[:len $warn]) {%CHK237%} }
+        :set ($warn->[:len $warn]) {%CHK246%}
+        :if ([:len [:tostr ($capi->"plain")]] > 0) do={ :set ($warn->[:len $warn]) {%CHK247%} }
       }
       :local csp [:tostr ($capi->"sslPort")]
       :if ([:len $csp] > 0 and !($csp ~ "^[0-9]+\$")) do={ :set ($err->[:len $err]) ({%CHK238 csp=$csp%}) }

@@ -4,7 +4,8 @@
 Läuft auf einem Linux-Host (z.B. dem acme-dns-Server), per systemd-Timer alle paar Minuten:
 
   1. Je Manager per SSH als User cfm-cert (nur ssh,read) alle state/<gerät>/tls.csr lesen.
-  2. Jeden neuen CSR prüfen (Signatur, CN unter einer erlaubten Domain, SAN nur DNS:<CN>) und signieren:
+  2. Jeden neuen CSR prüfen (Signatur, CN unter einer erlaubten Domain, SAN nur DNS:<CN> und Namen aus
+     extra_names, z.B. der Name der DNS-Selbstbedienung auf den Routern, TODO 69) und signieren:
      mode "certbot" = Let's Encrypt per DNS-01 (certbot --csr mit acme-dns-Hook), mode "testca" = eigene
      Test-CA mit openssl (Labor). Das Ergebnis (Zertifikat + Kette) liegt in <outdir>/<CN>.pem; ein
      HTTP-Dienst liefert outdir aus (nur für die Manager freigeben).
@@ -19,6 +20,7 @@ Schlüssel sieht der Signer nie: Die Geräte erzeugen sie selbst. Ein CSR, der s
 Konfiguration (JSON):
   {"managers": [{"host": "192.0.2.1", "user": "cfm-cert", "key": "/root/.ssh/cfm-cert", "path": "cfm"}],
    "domains": ["site.example"],            # erlaubte Suffixe (CN = <name>.<domain>)
+   "extra_names": ["dns.site.example"],    # weitere Namen, die ein CSR tragen darf (dns.rsc self.name, DN3.2.1)
    "outdir": "/srv/cfm-certs", "state": "/var/lib/cfm-cert-signer/state.json",
    "mode": "certbot",
    "certbot": {"hook": "/etc/letsencrypt/acme-dns/acme-dns-auth.py", "account": "cfm-mikrotik",
@@ -48,7 +50,7 @@ _I18N = {
         'TCS008': 'diesen CN neu signieren, auch wenn der CSR bekannt ist',
         'TCS009': 'FEHLER {e}',
         'TCS010': 'CN {c} liegt unter keiner erlaubten Domain {d}',
-        'TCS011': 'CSR {c} nennt weitere Namen {s}',
+        'TCS011': 'CSR {c} nennt Namen, die nicht in extra_names stehen: {s}',
         'TCS012': '{d} ({c}): neuer CSR - würde signieren',
         'TCS013': '{d} ({c}): signiere ({m})',
         'TCS014': 'Zertifikat passt nicht zum CSR',
@@ -66,7 +68,7 @@ _I18N = {
         'TCS008': 'sign this CN again, even if the CSR is known',
         'TCS009': 'ERROR {e}',
         'TCS010': 'CN {c} is not below any allowed domain {d}',
-        'TCS011': 'CSR {c} names further names {s}',
+        'TCS011': 'CSR {c} contains names that are not in extra_names: {s}',
         'TCS012': '{d} ({c}): new CSR - would sign',
         'TCS013': '{d} ({c}): signing ({m})',
         'TCS014': 'certificate does not match the CSR',
@@ -178,13 +180,14 @@ def cert_pubkey(pem_file):
     return hashlib.sha256(r.stdout.encode()).hexdigest() if r.returncode == 0 else ""
 
 
-def sign_testca(cfg, cn, csr_file, out_full):
+def sign_testca(cfg, cn, csr_file, out_full, sans=()):
     t = cfg["testca"]
+    names = [cn] + [s for s in sans if s != cn]
     with tempfile.TemporaryDirectory() as td:
         ext = os.path.join(td, "ext")
         with open(ext, "w") as f:
             f.write("basicConstraints=CA:FALSE\nkeyUsage=digitalSignature,keyEncipherment\n"
-                    "extendedKeyUsage=serverAuth\nsubjectAltName=DNS:%s\n" % cn)
+                    "extendedKeyUsage=serverAuth\nsubjectAltName=%s\n" % ",".join("DNS:" + n for n in names))
         crt = os.path.join(td, "crt")
         r = run(["openssl", "x509", "-req", "-in", csr_file, "-CA", t["cert"], "-CAkey", t["key"],
                  "-CAcreateserial", "-CAserial", os.path.join(td, "srl"), "-days", str(t.get("days", 20)),
@@ -196,7 +199,8 @@ def sign_testca(cfg, cn, csr_file, out_full):
             o.write(open(t.get("chain", t["cert"])).read())
 
 
-def sign_certbot(cfg, cn, csr_file, out_full):
+def sign_certbot(cfg, cn, csr_file, out_full, sans=()):
+    # certbot --csr nimmt die Namen aus dem CSR; je Name ein _acme-challenge-CNAME auf dasselbe Ziel (--cnames)
     c = cfg["certbot"]
     with tempfile.TemporaryDirectory() as td:
         cmd = ["certbot", "certonly", "--non-interactive", "--agree-tos", "--csr", csr_file,
@@ -235,11 +239,12 @@ def main():
     except (OSError, ValueError):
         state = {}
     domains = [d.lower().strip(".") for d in cfg.get("domains", [])]
+    extra = {n.lower().strip(".") for n in cfg.get("extra_names", [])}
     sign = sign_certbot if cfg.get("mode", "certbot") == "certbot" else sign_testca
 
     if a.cnames:
         tgt = cfg.get("certbot", {}).get("cname_target", "<ziel>")
-        for cn in sorted(state):
+        for cn in sorted(set(state) | extra):
             print("_acme-challenge.%s.  CNAME  %s." % (cn, tgt.strip(".")))
         return 0
 
@@ -258,8 +263,8 @@ def main():
                 cn, sans, pk = csr_info(pem)
                 if not any(cn.endswith("." + d) for d in domains):
                     raise ValueError(T("TCS010", c=cn, d=domains))
-                if any(s != cn for s in sans):
-                    raise ValueError(T("TCS011", c=cn, s=sans))
+                if any(s != cn and s not in extra for s in sans):
+                    raise ValueError(T("TCS011", c=cn, s=[s for s in sans if s != cn and s not in extra]))
                 out = os.path.join(outdir, cn + ".pem")
                 if state.get(cn, {}).get("pk") == pk and os.path.exists(out) and a.force != cn \
                         and cert_pubkey(out) == pk:
@@ -273,7 +278,7 @@ def main():
                     cf = f.name
                 tmp = out + ".tmp"
                 try:
-                    sign(cfg, cn, cf, tmp)
+                    sign(cfg, cn, cf, tmp, sans)
                 finally:
                     os.unlink(cf)
                 if cert_pubkey(tmp) != pk:

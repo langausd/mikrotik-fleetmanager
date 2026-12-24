@@ -10,10 +10,17 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-24:** Release `0.9.2` als GitHub-Pre-Release (Tag `v0.9.2` auf `v0.9.2-dev`): 37, 51, 58, 69, 112, 118,
+  128, 129, am zweiten Standort auf Hardware geprüft. Danach in `main` gemergt; dort bekamen die drei Prüfungen von
+  `capsmanApi` neue IDs (`cfm-CHK245`–`247`), und `pcap-ziele.py` samt `--liste` entfiel.
 * **Am 2026-12-21:** Release `0.9.1` als GitHub-Pre-Release (Tag `v0.9.1` auf `v0.9.1-dev`, Kriterium DT1.3: rc2 einen
   Tag am zweiten Standort ohne Befund; Labor `e2e.sh` 660/660, englisch bis auf den Paket-Download in Schritt 13,
   mlag, wizard, alle Onboarding-Läufe grün). Davor am 19.12. der Lese-Fix DG4.4.1 auf dem Release-Branch, am 20./21.12.
   auf Hardware 109, 116, 117, 124, `netbox-compare.py`, `footprint.py`. `v0.9.1-dev` danach in `main`.
+* **Am 2026-12-20 (Nachtschicht, Branch `v0.9.2-dev`):** Prüfsummen der RouterOS-Pakete (37, DV1.4.1); feste
+  WLAN-Interfaces abgebauter APs räumt der CAPsMAN auf (58, DW4.2.1); DNS-Selbstbedienung per https und auf allen
+  Routern (69, DN3.2.1); Energie der 802.15.4-Koordinatoren im Kanalvorschlag, Helfer im Wizard und
+  `tools/rf-others.py` (51, DW3.5.1).
 * **Am 2026-12-13 (Nachtschicht):** Kanal-Scan bewertet ein Radio an der SRD-Grenze bis 23 dBm wie gemessen (124,
   DW3.9.4), `$cfmWifiScan` ohne `band=` nennt den Standard 2,4 GHz (120). Anlass: cAP ax am ersten Standort auf 5745
   mit 14 dBm EIRP, für einen Client im Nebenraum unsichtbar.
@@ -539,6 +546,11 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     Hand aktualisiert. Behoben in `lib/mgr-onboard.rsc` (alpha < beta < rc < fertig), auf RouterOS
     7.24.4 mit 16 Fällen geprüft; Labortest (e2e) offen.
 <!-- -->
+37. ~~**Paketprüfung**~~ – *Rest erledigt 2026-12-20 (DV1.4.1):* MikroTik legt neben jedes Paket eine Prüfsumme
+    `<paket>.npk.sha256`; `tools/upgrade-mirror.py` prüft dagegen (falsch = verworfen, fehlt = Warnung), neu
+    `tools/npk-verify.py` für Pakete, die von Hand auf den Manager kommen (Tests `npk-verify-test.py`). Der Manager
+    bleibt bei der NPK-Kennung (DV1.4): RouterOS rechnet per Skript nur MD5 und SHA-512. Früher: Prüfsummen von MikroTik
+    nutzen, falls es eine Liste gibt.
 38. ~~**RouterOS-Update auf Geräten mit 16 MB Flash**~~ (hEX RB750Gr3, CRS328 u.ä.) – *erledigt
     (DV1.5):* `$cfmUpgrade … via=internet|via=mirror mirror=<IP>` nutzt das eingebaute Update des
     Geräts, der Spiegel ist `tools/upgrade-mirror.py`; Labor: `e2e.sh` Schritt 13e. tmpfs geht nicht
@@ -680,6 +692,11 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     (behandelt nur die Wirkung, der Nutzer wollte die Ursachen beheben); für MNDP mit Quelle `0.0.0.0`
     blieb nur der Empfänger, und die Regel trifft genau diese Pakete.
 <!-- -->
+51. ~~**Kanalplanung mit anderen Funknetzen – Rest**~~ – *erledigt 2026-12-20 (DW3.5.1, Admin-Guide 8.7):* Energie je
+    802.15.4-Kanal von Hand in `wifi.rsc` (`others` → `energy`), der Vorschlag für `"ch"="auto"` rechnet sie ein;
+    Helfer `tools/rf-others.py` (Zigbee2MQTT, ZHA-Diagnose, `ot-ctl`) und Abschnitt „Andere Funknetze“ im Wizard,
+    Quellen im Admin-Guide. Früher: Energie-Messungen der Koordinatoren einbeziehen (Energie-Scan je 802.15.4-Kanal
+    aus den ZHA-Diagnosedaten bzw. `commissioner energy` in OpenThread; die MikroTik-Radios sehen nur WLAN).
 52. ~~**Lesezeichen ohne Hantieren**~~ (Wunsch des Nutzers, 2026-10-15) – *erledigt 2026-10-22 (DT3.2): festes
     Lade-Lesezeichen „cfm“, das die Fassung vom Gerät startet (`cfm/work/web/`, mit dem Release zu Manager und
     CAPsMAN); entschieden aus den Wegen unten, im Labor geprüft (Verteilung je Rolle, Laden per REST mit nachgebildetem
@@ -836,6 +853,11 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     * **Doku:** DECISIONS (neue Nummer), Admin-Guide (`vlans.rsc`-Tabelle, Aufgabenliste „Gast-WLAN
       begrenzen“), danach am Standort im VLAN des Gast-WLANs einschalten (Site-Daten, Release).
 <!-- -->
+69. ~~**DNS-Selbstbedienung – Rest**~~ – *umgesetzt 2026-12-20 (DN3.2.1, Admin-Guide 8.14):* Anmeldung per https unter
+    `self.name` (A-Eintrag auf `self.addr`, zweiter Name im Zertifikat der Router, Signer `extra_names`; http für die
+    Zonen zu, sobald das Zertifikat ihn trägt); befristete Freischaltungen reicht der annehmende Router per REST an die
+    anderen weiter. Labor `e2e.sh` 14n, `e2e-vrrp.sh` 15; Hardware 2026-12-24 mit vier Routern bestanden, mit nur einem offen (TEST-STATUS). Früher: `www-ssl` für die
+    Anmeldung; befristete Freischaltung auch auf den anderen Routern (VRRP-Wechsel).
 70. ~~**Umlaute im Syslog**~~ – *umgesetzt 2026-11-01 (DU3.4):* Log-Meldungen (`:log`, `$cfmLog`, `$cfmWarn`,
     `:error` des Agenten, Bootstrap) in ASCII, `rsc-check` Regel `log-ascii`; Labor-Greps angepasst; `e2e.sh` 405 grün. –
     Befund 2026-11-01 – RouterOS 7.25 ersetzt beim Remote-Logging jedes Nicht-ASCII-Byte
@@ -1267,7 +1289,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     Vorschlag: Option `"ssl": true` (Port 8729, Zertifikat gegen die System-CAs bzw. eine angegebene CA prüfen), in der
     Anleitung als Standard, sobald ein Standort `tls` hat; ohne `tls` ein Hinweis in `$cfmCheck`.
     *Umgesetzt:* `capsmanApi` `"ssl"="yes"` öffnet api-ssl (`sslPort`, 8729) nur für `from`, `"plain"="yes"` zusätzlich
-    8728; ohne `ssl` wie bisher (Warnung `cfm-CHK236`), Vorlage `{"from"={};"ssl"="yes";"plain"="no"}`. Zertifikat aus
+    8728; ohne `ssl` wie bisher (Warnung `cfm-CHK246`), Vorlage `{"from"={};"ssl"="yes";"plain"="no"}`. Zertifikat aus
     `tls`, sonst selbstsigniert `cfm-api` (EC, ~1 s). Skripte: `"ssl"`, `"ca"`, `"fingerprint"` (auch je Host),
     `"verify": false`; Tests `cfm_ssid-test.py`, Labor `e2e.sh` (api-ssl auf 8728 des Labors, Fingerprint, cm2 mit
     eigenem Zertifikat, Rückweg). Admin-Guide 6.7, home-assistant 2/3.1/6. Hardware offen.
@@ -1297,6 +1319,95 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
     Timeout und Abbruch, der Tick schaltet den Port neu um, solange das Werksgerät erreichbar sein muss (Releases
     während der Sitzung, Nutzer 9.12.). Labor `e2e-onboard.sh
     fresh queue` 52/52 (Nutzer, RouterOS 7.24.5, 2026-12-10, mit CSV und Neu-Umschalten); offen: Hardware.
+112. ~~**NetBox: Kabel zu Geräten außerhalb von cfm, umschaltbare Ports**~~ – *erledigt mit 0.9.2 (2026-12-24), in 1.0* (Nutzer 2026-12-06, Prüfliste 0.9.0 am ersten
+    Standort; DT2.3, DT2.7):
+    * **Kabel:** `netbox-import.py` legt Kabel nur zwischen zwei Geräten im cfm-Inventar an. Sieht ein Router per
+      LLDP/MNDP einen Host außerhalb von cfm (z.B. Proxmox-Host `host.example:lan`), bleibt es beim Hinweis „in NetBox
+      kein Kabel (Gerät außerhalb von cfm)“. Vorschlag: Steht das Gerät schon in NetBox (ohne `cfm_role`) und hat es
+      ein Interface mit dem gemeldeten Namen, legt der Import (`--write`, `--live --adopt-plan`) das Kabel an – nur bei
+      eindeutigem Treffer (Name des Geräts bzw. erstes Label des DNS-Namens, genau ein Interface), beide Enden frei;
+      sonst wie bisher Hinweis. Geräte selbst legt der Import nicht an (Typ, Rolle, Standort entscheidet der Admin).
+      Zu klären: Nachbar ohne Identität (nur MAC, z.B. PC) – über die MAC am NetBox-Interface zuordnen? *Nutzer 2026-12-17: ja; Umsetzung
+      auf `v0.9.2-dev` (auch für 1.0).*
+    * **Abgleich, Kabel zu Fremdgeräten (Hardware 2026-12-06):** (a) Ein Kabel, dessen anderes Ende kein Interface
+      ist (Rear-/Front-Port, z.B. weil der Gerätetyp den Anschluss als Rear Port anlegt), überspringt `netbox-abgleich.py`
+      still – es bleibt der Hinweis „in NetBox kein Kabel“. Vorschlag: eigener Hinweis „Kabel endet an Rear Port …“.
+      (b) Der Vergleich Nachbar ↔ Kabel ist wörtlich: LLDP meldet `host.example.org:lan`, in NetBox heißt das Gerät
+      `host` und das Interface `LAN` – das wäre eine Abweichung. Vorschlag: Gerät über den vollen Namen oder das erste
+      Label des DNS-Namens, Interface ohne Groß-/Kleinschreibung; dieselbe Regel für den Import oben.
+      *Umgesetzt 2026-12-08 im Abgleich (Nutzer: einfache Teile in 0.9.1, DT2.7 Nachtrag):* (a) Hinweis `cfm-TNC099`
+      „endet das Kabel an rearport …“ (REST und NetBox-Job), (b) Vergleich wie vorgeschlagen (`same_neighbor`). Für
+      0.9.2: Kabel anlegen im Import (oben) mit derselben Regel, Zuordnung über die MAC.
+    * **Umschaltbarer Port (`portSwitch`, DP1.4):** Steht der Port im Alternativ-Modus (z.B. `access:175` statt
+      `hybrid:177`), meldet der Abgleich „Soll …, Gerät untagged 175 – Release noch nicht angewendet?“. Das führt in die
+      Irre. Vorschlag: Entspricht das Ist dem `alt`-Profil des `portSwitch`, ein eigener Hinweis „Umschaltung: alt
+      (access:175)“ bzw. gar keiner. Import und `--overwrite` nehmen weiter das Soll aus dem Hostfile (nie den
+      Alternativ-Modus) – so ist es heute schon, im Test festhalten.
+    *Umgesetzt 2026-12-17 (Branch `v0.9.2-dev`, Nutzer: Nachbar ohne Identität per MAC zuordnen):* Import legt Kabel
+    zu Geräten außerhalb von cfm an (eindeutiger Treffer über Name, erstes DNS-Label oder MAC), `portSwitch`-Hinweis
+    im Abgleich; Tool-Tests grün. Offen: Hardware, Merge nach 1.0.
+    *Hardware 2026-12-22 (zweiter Standort, echte NetBox):* `--write` legt Kabel zu zwei Servern über den Namen an und,
+    nachdem der Nutzer einen Windows-PC ohne LLDP-Identität in NetBox angelegt hatte (Interface mit MAC), das Kabel
+    dorthin über die MAC. **Befund, behoben:** Der Abgleich meldete genau dieses Kabel als Abweichung (`cfm-TNC051`),
+    weil `same_neighbor` nur Namen vergleicht und der Plan die MAC der NetBox-Interfaces nicht enthielt. Jetzt nimmt
+    der Plan (REST und NetBox-Job `cfm_abgleich.py`) die MAC mit, ein Nachbar passt auch über sie; Test
+    `test_kabel_nachbar_per_mac`. Danach 0 Abweichungen. **Bestanden.**
+118. ~~**Befunde der Prüfliste 0.9.0, abends**~~ – *erledigt mit 0.9.2 (2026-12-24), in 1.0* (Hardware 2026-12-07, erster Standort, 7.25.2; Ursachen in der Nachtschicht
+    geklärt, nichts geändert):
+    * **Home Assistant: Geräte doppelt, je mit Namen `cfm:dns:<host>` und Klarnamen.** Ursache: Die HACS-Integration
+      „Mikrotik Router“ (tomaae) nimmt als Gerätenamen den Kommentar eines statischen DNS-Eintrags mit derselben
+      Adresse (Text vor `#`), dann den Kommentar der Lease, dann den DNS-Namen; cfm kommentiert seine Einträge mit
+      `cfm:dns:<host>`. Die eingebaute Integration „MikroTik“ nimmt den DHCP-Hostnamen – die Doppelung kommt
+      vermutlich daher, dass beide eingerichtet sind (beim Nutzer nachfragen). Vorschläge: (a) nur eine der beiden
+      Integrationen nutzen, in `home-assistant.md` beschreiben (Empf.); (b) cfm schreibt den Namen vor den
+      Kommentar (`<host>#cfm:dns:<host>`) – bricht die Erkennung eigener Objekte am Präfix `cfm:`, eher nicht;
+      (c) in HA die Entitäten umbenennen. *Nutzer 2026-12-08: nur „Mikrotik Router“ eingerichtet* – die Vermutung
+      oben stimmt nicht (ein Hub, 223 Geräte). Code der Integration (`entity.py`, `device_tracker_types.py`): ein
+      HA-Gerät je MAC (`connections` = MAC, Unique-ID `<hub>-host-<mac>`), Name aus den Host-Daten dieser MAC. Ein
+      Paar ist damit wohl ein Gerät mit zwei MACs (LAN/WLAN, private WLAN-MAC): die MAC mit fester Lease und
+      cfm-DNS-Eintrag heißt `cfm:dns:<host>`, die andere trägt den DHCP-Namen. Zu prüfen: MACs eines Paars
+      vergleichen (Gerät → Verbindungen). Offen bleibt in jedem Fall der Name `cfm:dns:<host>` (Vorschlag b).
+      *Entschieden 2026-12-17 (Nutzer): (b). Die Integration nimmt den Text vor `#` im Kommentar des DNS-Eintrags
+      (sonst den der Lease, dann das erste Label des DNS-Namens); cfm schreibt `<host>#cfm:dns:<host>` und erkennt
+      eigene DNS-Einträge an `(^|#)cfm:dns:`. Umsetzung auf `v0.9.2-dev`.*
+    * **asymRouting (DR3.2): Antworten an den anderen Standort laufen nicht über den Router** (C7: TTL 63 bei Gateway
+      .1 und .2, Zähler `cfm:raw:01` 0). Ursache: Die Standardroute der Router zeigt auf den Internet-Router im
+      selben VLAN, RouterOS schickt dann ICMP-Redirects (`/ip/settings send-redirects=yes`, Standard), Linux-Hosts
+      senden danach direkt an den Internet-Router. Erreichbar bleibt alles; die `raw`-Regel greift nur für Hosts,
+      die Redirects ignorieren. Vorschläge: (a) so lassen und in DR3.2/Admin-Guide 8.13 beschreiben (Empf.: weniger
+      Last, funktioniert); (b) die Rolle `router` setzt `send-redirects=no`, damit der Rückweg einheitlich über den
+      Router läuft (Firewall und Zähler sehen alles, mehr Last auf dem Router). *Entschieden 2026-12-08 (Nutzer):
+      (a), beschrieben in DR3.2 (Nachtrag) und Admin-Guide 8.13.*
+    * *Name `cfm:dns:<host>`: entschieden 2026-12-17 (Nutzer) Variante (b), umgesetzt auf `v0.9.2-dev` (DN1.1.1):
+      Kommentar `<host>#cfm:dns:<host>`, Erkennung eigener Einträge an `#cfm:dns:`. Labor `e2e.sh` grün. Hardware
+      bestanden 2026-12-22 (zweiter Standort: HA zeigt den Klarnamen).*
+128. ~~**DNS an die VIP aus Standort-Netzen über das WAN**~~ – *erledigt mit 0.9.2 (2026-12-24), in 1.0* (Hardware 2026-12-18, erster und zweiter Standort mit
+    0.9.1-rc1; DR4.3.2): Bei `"via"="wan"` beantworten die VRRP-Router Anfragen des anderen Standorts an die
+    VIP nicht – RouterOS schickt die DNS-Antwort über `vrrp<WAN>` und sucht das Ziel dort per ARP
+    ([ROUTEROS-QUIRKS](ROUTEROS-QUIRKS.md)). *Umgesetzt 2026-12-18 auf `v0.9.2-dev` (Nutzer: Mangle + Tabelle):*
+    Tabelle `cfm-wan` (Standardroute über das WAN-Gateway) und je Standort-Netz `mark-routing` in `output` für
+    udp/tcp `src-port=53` (`lib/router.site.rsc`); `$cfmRun` setzt Werte vom Typ bool als Schalter (`fib`).
+    Labor: `e2e-vrrp.sh` 5d prüft jetzt mit `:delay` und Zähler (vorher falsches Grün). *Hardware bestanden 2026-12-21:*
+    erster Standort auf 0.9.2-dev, `dig @<VIP>` vom ersten Standort an die VRRP-Router
+    des zweiten beantwortet, die Gegenrichtung ebenso.
+129. ~~**Agent-Ablage: kurzlebige Daten in den RAM, Flash nur für den Neustart**~~ – *erledigt mit 0.9.2 (2026-12-24), in 1.0* (für 0.9.2; Hardware 2026-12-17, erster
+    Standort mit 0.9.1-rc1; Plan vom Nutzer 2026-12-17 bestätigt): Seit 0.9.1 liegt die ganze Ablage auf Geräten mit
+    `flash/` unter `flash/cfm` (APL073) – auch Downloads, Probelauf und Ausgaben, die jeder Lauf neu schreibt. Das
+    nutzt den Flash unnötig ab, und auf einem CRS328 mit 16 MB lief er voll: `dl/` und `pl/` je ~250 KB, dazu
+    `pre.backup` ~890 KB → „could not save configuration changes“, Apply-Fehler, Rollback per `backup load` scheiterte.
+    Soll: auf den Flash nur, was einen Neustart überstehen muss – `state.json` (nur schreiben, wenn sich etwas ändert),
+    `post.json`, Schalterstände (`port-*`, `ssid-*`, `wifi-local`) und `pre.backup`; `out/`, `dl/`, `pl/` in den RAM
+    (`cfm/`). Vor `pre.backup` freien Platz prüfen (zu wenig → kein Apply, Meldung statt halber Sicherung); Umzug der
+    vorhandenen Dateien wie APL073. Robustes Lesen ist mit DG4.4.1 (`$cfmFGet`, Fix auf `v0.9.1-dev`) schon da – vor
+    der Umsetzung `v0.9.1-dev` nach `v0.9.2-dev` mergen. Labor: `e2e.sh` (Neustart, Rollback), Hardware: CRS328 und hEX.
+    *Umgesetzt 2026-12-19 auf `v0.9.2-dev` (nach dem Merge, DG4.7):* `cfmTmp` = `cfm/` für Manifeste, `dl/`, `pl/`,
+    `out/`; Aufräumen `cfm-APL077`, Platzprüfung `cfm-APL078` (alte Sicherung + 256 KB, sonst 1,25 MB; kein „bad“),
+    `state.json` nur bei Änderung, nach leerem `dl/` Nachladen der angewendeten Version (`cfm-APL079`); Manager holt
+    Status/Export/Plan zuerst aus `cfm/out`. Labor `e2e-onboard.sh` Schritt 6 erweitert (tmpfs als `flash`).
+    *Hardware bestanden 2026-12-21/22 (zweiter Standort, CRS328 und hEX, TEST-STATUS):* APL077 einmal, danach nichts
+    Kurzlebiges auf `flash/cfm`, `state.json` ohne Apply unverändert, nach Neustart APL079. **Offen:** APL078 im CHR
+    nicht prüfbar (`free-hdd-space` zählt dort die Wurzel). Geräte ohne `flash/` (Wurzel = Flash, z.B. hAP) schreiben
+    weiter alles nach `cfm/` – dafür bräuchte es eine tmpfs-Disk (nicht Teil von 129).
 
 ## Frühere Fassungen
 

@@ -281,6 +281,12 @@ logger:
 Zieht der CAPsMAN auf ein anderes Gerät um, bleiben User und Freigaben bei cfm aktuell. In HA ist
 dann nur `host` in `cfm_ssid.json` zu ändern (und in der Integration „Mikrotik Router“).
 
+**Gerätenamen in der Integration „Mikrotik Router“:** Sie nennt ein Gerät nach dem Text vor `#` im Kommentar eines
+statischen DNS-Eintrags mit seiner Adresse, sonst nach dem Kommentar der Lease, dann nach dem DNS-Namen. cfm schreibt
+seine DNS-Einträge deshalb als `<host>#cfm:dns:<host>` (seit 0.9.2, TODO 118; vorher hießen die Geräte
+`cfm:dns:<host>`). Ein Gerät mit zwei MAC-Adressen (LAN und WLAN, private WLAN-Adresse) erscheint weiter zweimal: die
+MAC mit fester Lease unter ihrem Namen, die andere unter ihrem DHCP-Namen.
+
 ## 6. Sicherheit
 
 * Mit `"ssl"="yes"` in `capsmanApi` läuft die API über TLS (api-ssl, Port 8729, DU2.1.1), das Passwort des

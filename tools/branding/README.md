@@ -21,8 +21,14 @@ has run on hardware yet.
 tools/branding/build.py --key onboard.pub --index2 index2.html
 ```
 
-* `--key`: the public onboarding key (one line `ssh-ed25519 …`). Which key pair that is depends on open question O3
-  in NETINSTALL.md (proposal: one shared pair for all managers).
+* `--key`: the public onboarding key (one line `ssh-ed25519 …`). One pair for all sites; each manager gets the private
+  part in its vault (user `cfm-onb`, NETINSTALL.md 2.2, DO1.8.1):
+
+  ```bash
+  openssl genpkey -algorithm ed25519 -out onboard.key      # private: keep it safe, not in the repo
+  ssh-keygen -y -f onboard.key > onboard.pub               # for --key
+  sed -n 2p onboard.key                                    # manager: $cfmSecret key=onboard.key value="<line>"
+  ```
 * `--index2`: MikroTik's default `index2.html`, downloaded from the Branding Maker. The script checks the required
   elements of the login page and includes `cfm.css` and `cfm.js`. Without the option, the snippet to paste by hand is
   included instead.

@@ -298,6 +298,23 @@
       } else={
         :if ([:len $ch] > 0) do={ :set ($warn->[:len $warn]) ({%CHW064 k=$k t=$t%}) }
       }
+      # Energie je Kanal am Koordinator (TODO 51): {"11"=-82;...}, Kanal 11-26, ganze Zahl -100..100 (dBm oder Prozent)
+      :local en ($e->"energy")
+      :if ([:typeof $en] != "nothing") do={
+        :if ($t != "zigbee" and $t != "thread") do={ :set ($warn->[:len $warn]) ({%CHW088 k=$k t=$t%}) } else={
+          :local bad ([:typeof $en] != "array")
+          :if (!$bad) do={
+            :foreach ek,ev in=$en do={
+              :local ec [:tonum $ek]
+              :local vv [:tonum $ev]
+              :if ([:typeof $ec] != "num" or [:typeof $vv] != "num") do={ :set bad true } else={
+                :if ($ec < 11 or $ec > 26 or $vv < -100 or $vv > 100) do={ :set bad true }
+              }
+            }
+          }
+          :if ($bad) do={ :set ($err->[:len $err]) ({%CHW089 k=$k%}) }
+        }
+      }
       :local w [:tostr ($e->"w")]
       :if ([:len $w] > 0) do={
         :local wn [:tonum $w]

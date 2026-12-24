@@ -71,6 +71,10 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-APL074` | `Watchdog - Apply läuft noch, einmal ausgesetzt: nächste Prüfung nach einem weiteren Intervall, dann auch bei hängendem Apply Rollback` |
 | `cfm-APL075` | `{f} per Name nicht lesbar, über die Dateiliste gelesen (Versuch {t})` |
 | `cfm-APL076` | `Datei {f} nicht lesbar ({n} Versuche)` |
+| `cfm-APL077` | `kurzlebige Dateien aus {dir} entfernt ({n}) - Manifeste, Downloads und Ausgaben liegen jetzt unter {tmp} (RAM, schont den Flash)` |
+| `cfm-APL078` | `v{v} nicht angewendet: zu wenig Platz für die Sicherung ({free} KB frei, nötig {req} KB) - alte Dateien vom Flash löschen` |
+| `cfm-APL079` | `Dateien von v{v} nach dem Neustart neu geladen (dl/ liegt im RAM)` |
+| `cfm-APL080` | `Dateien der angewendeten Version nicht ladbar: {e}` |
 
 <a id="aut"></a>
 ## AUT – Automatik des Managers
@@ -233,7 +237,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK108` | `{dn}log memory {dlm} (Zeilen als Zahl, 0 = aus)` |
 | `cfm-CHK109` | `{dn}log syslog {dls} (yes oder no)` |
 | `cfm-CHK110` | `{dn}log syslog=yes wirkt nur mit syslog in global.rsc` |
-| `cfm-CHK111` | `{dn}self: unbekannter Schlüssel {k} (zones, deny, hours, user)` |
+| `cfm-CHK111` | `{dn}self: unbekannter Schlüssel {k} (zones, deny, hours, user, name, addr)` |
 | `cfm-CHK112` | `{dn}self ohne zones - Selbstbedienung aus` |
 | `cfm-CHK113` | `{dn}self zones: keine geroutete Zone {z} in vlans.rsc` |
 | `cfm-CHK114` | `{dn}self deny: {a} ist kein Domainname (klein geschrieben)` |
@@ -337,9 +341,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK232` | `{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists` |
 | `cfm-CHK233` | `{sw}via {via} unbekannt - nur "wan" (Standort über den Internet-Router, DR4.3.2)` |
 | `cfm-CHK234` | `{sw}via=wan wirkt mit pubkey nicht mehr (Tunnel statt Internet-Router) - Eintrag entfernen` |
-| `cfm-CHK235` | `capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"` |
-| `cfm-CHK236` | `capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 6.7)` |
-| `cfm-CHK237` | `capsmanApi: "plain" wirkt nur mit "ssl"="yes"` |
+| `cfm-CHK235` | `{dn}self name {sn} ist kein gültiger Name (Label oder voller Name, klein)` |
+| `cfm-CHK236` | `{dn}self name und addr gehören zusammen, addr als IPv4-Adresse (name={sn}, addr={sa})` |
+| `cfm-CHK237` | `{dn}self name {sn} ohne tls.signer oder www-ssl in services - die Selbstbedienung bleibt bei http` |
 | `cfm-CHK238` | `capsmanApi: "sslPort" ist keine Zahl ({csp})` |
 | `cfm-CHK239` | `global.rsc sshHostKeys: "pin" oder leer, nicht "{shk}"` |
 | `cfm-CHK240` | `global.rsc hook.hostKey: OpenSSH-Format "ssh-ed25519 AAAA..." (z.B. aus ssh-keyscan -t ed25519 <host>)` |
@@ -347,6 +351,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK242` | `sshHostKeys=pin: privater Host-Key von {n} nicht im Vault - $cfmHostKeySave host={n} (für den Ersatz des Managers, $cfmHostKeyRestore)` |
 | `cfm-CHK243` | `sshHostKeys=pin: hook.host ohne hook.hostKey - die externe Sicherung scheitert an der Host-Key-Prüfung` |
 | `cfm-CHK244` | `sshHostKeys=pin: zur Adresse {ip} aus managers gibt es keinen Manager mit Host-Key im Inventar - die Geräte nutzen sie nicht, bis er aufgenommen ist` |
+| `cfm-CHK245` | `capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"` |
+| `cfm-CHK246` | `capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 6.7)` |
+| `cfm-CHK247` | `capsmanApi: "plain" wirkt nur mit "ssl"="yes"` |
 
 <a id="chw"></a>
 ## CHW – Prüfung der WLAN-Daten ($cfmCheck)
@@ -432,6 +439,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHW083` | `wifi.rsc: SSID {k}: fallback mit switch - im lokalen Fallback sendet sie unabhängig vom Schalter` |
 | `cfm-CHW084` | `wifi.rsc: channels 5: {over} MHz mit bis zu {w5} MHz reicht über 5725 MHz (Ende des Bands 5470-5725, EU) - aus dem Pool nehmen oder width schmaler; je AP z.B. radios "5"="5660/40" (DW3.8)` |
 | `cfm-CHW087` | `{s}): nach jedem Start eines Radios dort mindestens 60 s kein 5 GHz (CAC), bei Radar Kanalwechsel - auch im lokalen Fallback der APs` |
+| `cfm-CHW088` | `wifi.rsc others {k}: energy gilt nur für zigbee und thread (Typ {t}), wird ignoriert` |
+| `cfm-CHW089` | `wifi.rsc others {k}: energy als {{"11"=-82;...}} - Kanal 11 bis 26, ganze Zahl von -100 bis 100 (dBm oder Prozent)` |
 
 <a id="dns"></a>
 ## DNS – DNS-Freischaltung
@@ -590,6 +599,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-ONB124` | `{f}: keine Einträge (Kopfzeile und mindestens eine Zeile)` |
 | `cfm-ONB125` | `{f}, Zeile {i} (Leer- und #-Zeilen nicht gezählt): {e} - nichts eingetragen` |
 | `cfm-ONB126` | `CSV-Kopfzeile braucht die Spalten name sowie sw und port (oder manual); dazu optional serial, ip, role, ring, pw` |
+| `cfm-ONB134` | `Onboarding ohne Onboarding-Schluessel (nur Aufkleber-Passwort): {e}` |
+| `cfm-ONB136` | `Onboarding: Geraet {name} unter {a} mit dem Onboarding-Schluessel erreicht (ohne Passwort)` |
 
 <a id="ros"></a>
 ## ROS – RouterOS-Updates
@@ -763,6 +774,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-WIF042` | `statischer virtueller AP {vn} (an {mi}, ohne cfm-Kommentar) würde entfernt` |
 | `cfm-WIF043` | `statischer virtueller AP {vn} (an {mi}) entfernt - Rest aus slaves-static` |
 | `cfm-WIF044` | `SSID {ssid} {st}: Interface {nm} geschaltet` |
+| `cfm-WIF049` | `AP {id} nicht mehr im Inventar: feste Interfaces würden entfernt:{l}` |
+| `cfm-WIF050` | `AP {id} nicht mehr im Inventar: feste Interfaces entfernt:{l}` |
+| `cfm-WIF051` | `festes Interface eines abgebauten AP nicht entfernt: {e}` |
 
 <a id="xfb"></a>
 ## XFB – Feature-Modul `lib/ap.fbwatch.rsc`
@@ -825,6 +839,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-XTL006` | `CSR oder Schlüssel leer` |
 | `cfm-XTL007` | `TLS - neuer Schlüssel und CSR für {cn}` |
 | `cfm-XTL008` | `TLS {cn}: {err}` |
+| `cfm-XTL009` | `TLS: Zertifikat trägt jetzt den Namen der DNS-Selbstbedienung ({cn}) - Folgelauf in 30 s wendet an (www-ssl für die Zonen)` |
 
 <a id="xrp"></a>
 ## XRP – Feature-Modul `lib/capsman.reprov.rsc`
@@ -861,6 +876,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | ID | Meldung |
 |---|---|
 | `cfm-XDN002` | `dauerhafte Freischaltungen aus der DNS-Selbstbedienung (dnsui:perm) nach dns.rsc allow übernehmen:{pm}` |
+| `cfm-XDN003` | `DNS-Selbstbedienung: Passwort für User {su} beim Manager angefordert (Secret-Push)` |
 
 <a id="xdq"></a>
 ## XDQ – Feature-Modul `lib/router.dnsreq.rsc`
@@ -869,6 +885,10 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 |---|---|
 | `cfm-XDQ001` | `DNS-Freischaltung abgelaufen: {name}` |
 | `cfm-XDQ002` | `DNS-Freischaltung: Meldung nicht zugestellt: {e}` |
+| `cfm-XDQ008` | `:{d}:{req} DNS-Freischaltung {d} von einem anderen Router übernommen` |
+| `cfm-XDQ009` | `:{d}:{req} DNS-Freischaltung {d} von einem anderen Router nicht übernommen (abgelaufen, self.deny oder kein gültiger Name)` |
+| `cfm-XDQ010` | `DNS-Freischaltung {d}: an {p} nicht weitergereicht: {e}` |
+| `cfm-XDQ011` | `DNS-Freischaltung {d} an {n} weitere Router weitergereicht` |
 
 <a id="xip"></a>
 ## XIP – Feature-Modul `lib/router.ipv6.rsc`

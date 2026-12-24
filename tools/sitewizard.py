@@ -12,6 +12,7 @@ Benutzt von tools/new-site.py --from wizard.json. Als Bibliothek:
   tpl = sitewizard.templates(root)              Vorlagen aus dem Repo (Beispieldaten, STAND, Bootstrap je Sprache)
 """
 import json
+import math
 import os
 import re
 import sys
@@ -38,6 +39,8 @@ IP_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
 PREFIX_RE = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")
 PROFILE_RE = re.compile(r"^(trunk|trunk-ap|wan|off|(access|vport|hybrid):(\d+))$")
 SSID_BAD = re.compile(r'["\\$]')
+# andere Funknetze im 2,4-GHz-Band (wifi.rsc others, DW3.5, TODO 51)
+OTH_TYPES = ["zigbee", "thread", "milight-rgbw", "milight-cct", "milight-rgbcct", "ble", "bt"]
 
 
 # ---------------------------------------------------------------- Normalform
@@ -85,7 +88,7 @@ def normalize(w):
         },
         "vlans": [],
         "devices": [],
-        "wifi": {"country": _s(wifi.get("country")) or "Germany", "ssids": []},
+        "wifi": {"country": _s(wifi.get("country")) or "Germany", "ssids": [], "others": []},
         "extras": {
             "syslog": _s(ex.get("syslog")),
             "notify": _s(ex.get("notify")),
@@ -135,6 +138,15 @@ def normalize(w):
             "bands": _s(x.get("bands")) or "2,5",
             "isolation": _b(x.get("isolation")),
             "legacy": _b(x.get("legacy")),
+        })
+    for x in wifi.get("others") or []:
+        x = x if isinstance(x, dict) else {}
+        out["wifi"]["others"].append({
+            "key": _s(x.get("key")),
+            "type": _s(x.get("type")) or "zigbee",
+            "ch": _s(x.get("ch")),
+            "near": _s(x.get("near")),
+            "energy": _s(x.get("energy")),
         })
     return out
 
@@ -236,6 +248,22 @@ def upstream(w, d):
 
 
 # ---------------------------------------------------------------- Prüfung
+
+def energy_of(t):
+    """Energie je 802.15.4-Kanal (TODO 51): "11=-82 12=-75" (dBm) oder Prozent (ZHA) -> [(Kanal, gerundet), ...];
+    None, wenn etwas anderes darin steht (wie energyOf in wizard-core.js)."""
+    r = []
+
+    def take(m):
+        r.append((int(m.group(1)), math.floor(float(m.group(2)) + 0.5)))
+        return ""
+    rest = re.sub(r"(\d+)\s*[=:]\s*(-?\d+(?:\.\d+)?)", take, t)
+    return None if re.search(r"[^\s,;]", rest) else r
+
+
+def _near(t):
+    return [x.strip() for x in t.split(",") if x.strip()]
+
 
 def validate(w):
     """Fehler als Liste aus (ID, Platzhalter). Leer = die Antworten taugen für generate()."""
@@ -367,6 +395,24 @@ def validate(w):
             e.append(("WIZ044", {"k": x["key"], "v": x["vlan"]}))
         if x["bands"] not in ("2", "5", "2,5"):
             e.append(("WIZ045", {"k": x["key"], "b": x["bands"]}))
+    ok2 = set()
+    dn = {d["name"] for d in w["devices"]}
+    for x in w["wifi"]["others"]:
+        if not re.match(r"^[a-z][a-z0-9]*$", x["key"]) or x["key"] in ok2:
+            e.append(("WIZ376", {"k": x["key"]}))
+        ok2.add(x["key"])
+        z = x["type"] in ("zigbee", "thread")
+        if x["type"] not in OTH_TYPES:
+            e.append(("WIZ377", {"k": x["key"], "t": x["type"]}))
+        elif (not (x["ch"] in ("", "auto") or (re.match(r"^\d+$", x["ch"]) and 11 <= int(x["ch"]) <= 26))) if z \
+                else x["ch"] != "":
+            e.append(("WIZ378", {"k": x["key"], "c": x["ch"]}))
+        en = energy_of(x["energy"])
+        if x["energy"] and (not z or en is None or any(c < 11 or c > 26 or v < -100 or v > 100 for c, v in en)):
+            e.append(("WIZ379", {"k": x["key"]}))
+        for n in _near(x["near"]):
+            if n not in dn:
+                e.append(("WIZ380", {"k": x["key"], "n": n}))
     ex = w["extras"]
     if ex["syslog"] and not IP_RE.match(ex["syslog"]):
         e.append(("WIZ046", {"i": ex["syslog"]}))
@@ -561,6 +607,19 @@ def gen_wifi(w, src):
     s = _sub1(s, r'"country"="[^"]*";', '"country"=' + _q(w["wifi"]["country"]) + ";")
     s = _sub1(s, r'"master"="[^"]*";', '"master"=' + _q(ss[0]["key"]) + ";")
     s = _sub1(s, r'"ssids"=\{\n[\s\S]*?\n  \};', '"ssids"={\n' + ";\n".join(rows) + "\n  };")
+    if w["wifi"]["others"]:
+        it = []
+        for x in w["wifi"]["others"]:
+            f = '"type"=' + _q(x["type"])
+            if x["ch"]:
+                f += ';"ch"=' + (_q("auto") if x["ch"] == "auto" else x["ch"])
+            if x["near"]:
+                f += ';"near"=' + _q(",".join(_near(x["near"])))
+            en = energy_of(x["energy"]) or []
+            if en:
+                f += ';"energy"={' + ";".join(_q(str(c)) + "=" + str(v) for c, v in en) + "}"
+            it.append(_q(x["key"]) + "={" + f + "}")
+        s = _sub1(s, r'"others"=\{\}', '"others"={' + ";".join(it) + "}")
     return s
 
 

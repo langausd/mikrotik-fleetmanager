@@ -435,6 +435,20 @@ class AbgleichTest(unittest.TestCase):
         items = self.run_(ist=ist)
         self.assertTrue(finde(items, "Ports", "sw1 ether2", "hinweis", "Release noch nicht angewendet"))
 
+    def test_port_umgeschaltet(self):
+        """TODO 112: Port im alt-Profil des portSwitch - Info statt „Release noch nicht angewendet“"""
+        soll, ist = soll_basis(), ist_basis()
+        soll["hosts"]["sw1"]["portAlt"] = {"ether2": {"spec": "access:40", "name": "dock", "untag": "40", "tag": "",
+                                                       "bridge": True, "disabled": False}}
+        ist["sw1"]["export"]["bports"]["ether2"]["pvid"] = 40
+        items = self.run_(soll=soll, ist=ist, alle=True)   # Info nur mit --all
+        self.assertTrue(finde(items, "Ports", "sw1 ether2", "info", "umgeschaltet (portSwitch dock): access:40 statt access:20"))
+        self.assertFalse(finde(items, "Ports", "sw1 ether2", "hinweis", "Release noch nicht angewendet"))
+        ist["sw1"]["export"]["bports"]["ether2"]["pvid"] = 50   # weder Soll noch alt
+        self.assertTrue(finde(self.run_(soll=soll, ist=ist), "Ports", "sw1 ether2", "hinweis", "Release noch nicht angewendet"))
+        soll["hosts"]["sw1"]["portAlt"] = []                    # leer, wie RouterOS es serialisiert
+        self.assertTrue(finde(self.run_(soll=soll, ist=ist), "Ports", "sw1 ether2", "hinweis", "Release noch nicht angewendet"))
+
     def test_port_bpdu_gesperrt(self):
         # TODO 100: der Agent meldet den von BPDU-Guard gesperrten Port; statt "Release noch nicht angewendet"
         ist = ist_basis()
@@ -481,6 +495,18 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(finde(self.run_(p, ist=ist), "Kabel", "rtr1 ether5", "abweichung", "LLDP/MNDP sieht pve2"))
         self.assertTrue(nb.same_neighbor(("pve1", ""), ("PVE1", "lan")))
         self.assertFalse(nb.same_neighbor(("pve1.x", "eth0"), ("pve1", "eth1")))
+
+    def test_kabel_nachbar_per_mac(self):
+        """TODO 112, Hardware 2026-12-22: PC ohne LLDP-Identität, Kabel in NetBox per MAC angelegt - keine Abweichung"""
+        p = plan_basis()
+        p["cables"].append(["rtr1", "ether6", "pc9", "eth0"])
+        p["interfaces"]["pc9"] = {"eth0": {"type": "1000base-t", "mac": "02:00:00:00:00:42"}}
+        ist = ist_basis()
+        ist["rtr1"]["status"]["nb"] += [["ether6", "", "", "m02:00:00:00:00:42", ""]]
+        items = self.run_(p, ist=ist)
+        self.assertFalse(finde(items, "Kabel", "rtr1 ether6", "abweichung", "LLDP/MNDP sieht"))
+        ist["rtr1"]["status"]["nb"][-1][3] = "m02:00:00:00:00:99"
+        self.assertTrue(finde(self.run_(p, ist=ist), "Kabel", "rtr1 ether6", "abweichung", "LLDP/MNDP sieht 02:00:00:00:00:99"))
 
     def test_kabel_an_patchfeld(self):
         """TODO 112: Kabel endet in NetBox an einem Rear Port - eigener Hinweis statt „kein Kabel“"""

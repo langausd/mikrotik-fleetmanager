@@ -2,7 +2,7 @@
 
 *English (Überblick, Geräte, Offen auf Hardware): [../en/TEST-STATUS.md](../en/TEST-STATUS.md)*
 
-Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-21).
+Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-24).
 Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
 [tools/chr-lab/README_de.md](../../tools/chr-lab/README_de.md). Nummern wie DW1.5 verweisen auf
 [DECISIONS.md](DECISIONS.md), Nummern wie „TODO 58“ auf [TODO.md](TODO.md), Eigenheiten von RouterOS stehen in
@@ -14,7 +14,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ## Überblick
 
 * **Labor:** Mit RouterOS 7.25.2 (seit 2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
-  alle vier Tests fehlerfrei – zuletzt am 2026-12-20/21 das Release 0.9.1 mit 7.25.2 (englisch bis auf den Paket-Download in Schritt 13), am 2026-12-14/15 der Release-Kandidat 0.9.1 (`a0f4f4f`): alle Skripte mit 7.25.2,
+  alle vier Tests fehlerfrei – zuletzt am 2026-12-21/22 der Stand `8843d80` für 0.9.2 mit 7.25.2 (auch englisch), am 2026-12-20/21 das Release 0.9.1 mit 7.25.2 (englisch bis auf den Paket-Download in Schritt 13), am 2026-12-14/15 der Release-Kandidat 0.9.1 (`a0f4f4f`): alle Skripte mit 7.25.2,
   der Gesamttest auch englisch, dazu Gesamttest, VRRP und Onboarding mit 7.24.5; davor am 2026-12-07/08 (Branch `dev-0.9.1`) alle vier mit 7.25.2 und Gesamttest und Onboarding mit 7.24.5
   (ein seltener Fehlschlag im Probelauf unter 7.25.2, Ursache gefunden und behoben, Bestätigung 2026-12-08 alle grün), am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
   Onboarding (14/15/18), VRRP (184) und MLAG (72); am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
@@ -292,12 +292,42 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   RouterOS-Version (z.B. `e2e-onboard.sh` Schritt 7: SNMP mit SHA256 ab 7.25 eine Prüfung, darunter zwei). Tool-Tests
   in deutscher und englischer Locale grün; die JS- und Browser-Fälle von Wizard und Editor (17) liefen ohne `node`
   nicht (CI).
+  **Branch `v0.9.2-dev`, 2026-12-18, Stand `4ba2fd6`** (112, 118, O3 A2, pcap-targets, TODO 128), 7.25.2:
+  `e2e-onboard.sh fresh` **33/33**, `key` **40/40**, `dhcp` **30/30**, `manual` **33/33**, `devmode` **39/39**,
+  `queue` **51/51**, `e2e-vrrp.sh` **224/224**, `e2e-mlag.sh` **78/78**, `e2e-wizard.sh fresh` **24/24**;
+  `e2e.sh fresh` (Stand `ea9e468`) zweimal ohne vollen Durchgang, jede Prüfung in einem der Läufe grün: 656/663
+  (Schritt 13: Download von mikrotik.com abgebrochen) und 662/663 (14g, Timing im Test, behoben in `f2125bf`).
+  Tool-Tests grün. Offen: ein voller `e2e.sh`-Lauf ohne ✘.
+  **Nachtschicht 2026-12-20/21** (TODO 37, 51, 58, 69), 7.25.2: `e2e-vrrp.sh` **238/238** (Stand `c8e3971`, neu
+  Schritt 15: Weitergabe der DNS-Freischaltung per REST; der erste Lauf 234/238 fand das liegengebliebene Secret
+  `cfm:dnsui`, behoben in `c8e3971`, und einmal „cm1 idempotent“ in Schritt 10 – VRRP-Timing nach dem
+  Master-Wechsel in Schritt 9, im zweiten Lauf grün). `e2e.sh fresh` 676/678 (`82ecdbf`) und 676/678 (`c8e3971`):
+  alle ✘ in 14n (https der Selbstbedienung) – erst fehlte der Folgelauf nach XTL009 (`aab41ba`), dann waren es
+  Prüfungen im Test (`d7ece75`, `dadecf9`: `subject-alt-name` ist ein Array); danach `e2e.sh` bis vor 14o
+  **603/603** (`dadecf9`). 14 (Energie, TODO 51) und 14c (WLAN-Interfaces abgebauter APs, TODO 58) in allen Läufen
+  grün. Danach `e2e.sh fresh` 677/678 (`8d067f8`, nach dem Merge von 0.9.1): einmal „timeout waiting data“ beim
+  https-Abruf direkt nach dem Wechsel auf www-ssl, Dienst, User und Firewall richtig; der Test versucht es seit
+  `8843d80` bis zu dreimal.
+  **DNS-Selbstbedienung, Fixes TODO 69, 2026-12-24** (Commit vom 24.12.), 7.25.2: `e2e-vrrp.sh` **246/246** (Schritt 15
+  neu: Router fordern das Passwort selbst an, auch wenn nur `cfm:dnsui` nach einem Update fehlt; Weitergabe im
+  Hintergrund). `e2e.sh fresh` 677/678 – rot nur „Version in `$cfmStatus`“, weil der Lauf aus `git archive` ohne
+  Git-Stand kam; dieselben Dateien aus einem Klon bis vor Schritt 6 44/44.
+  **Stand `8843d80`, 2026-12-21/22** (Kandidat 0.9.2, zwei Labore parallel), 7.25.2: `e2e.sh fresh` **678/678**, mit
+  `CFM_LANG=en` **678/678** (diesmal auch der Paket-Download in Schritt 13), `e2e-onboard.sh fresh` **38/38**, `key`
+  **45/45**, `dhcp` **35/35**, `manual` **38/38**, `devmode` **44/44**, `queue` **56/56**, `e2e-mlag.sh` **78/78**,
+  `e2e-wizard.sh fresh` **24/24**; `e2e-vrrp.sh` **238/238** auf `c8e3971` (seitdem kein Code am Agent oder Manager).
   **Release 0.9.1, 2026-12-20/21, Stand `a42d95d`** (Code = 0.9.1-rc2, mit dem Lese-Fix DG4.4.1; Klon, zwei Labore
   parallel): 7.25.2: `e2e.sh fresh` **660/660**, mit `CFM_LANG=en` 646/660 (14 ✘ alle Schritt 13, Paket-Download von
   download.mikrotik.com „Bad message“), `e2e-mlag.sh` **78/78**, `e2e-wizard.sh` **24/24**, `e2e-onboard.sh fresh`
   **33/33**, `dhcp` **30/30**, `manual` **33/33**, `devmode` **39/39**, `queue` **51/51**; Lese-Fix allein (19.12.)
   `e2e-vrrp.sh` **221/221**, `e2e.sh fresh` 659/660 (14m: Prüfung direkt nach `/file/set`, Lauf am 21.12. grün).
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
+* **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `44258a5`):**
+  `e2e.sh fresh` 656/663. Alle sieben ✘ haben eine Ursache: 7.26rc2 setzt im device-mode
+  `allowed-versions: 7.24.4..7.*,7.23.7..7.23.*,6.49.22..6.49.*` und verweigert den Downgrade des Labors auf 7.24.1
+  („will not install package system-7.24.1, not allowed by device-mode“, von Hand auf cm2 nachgestellt). Der Agent
+  meldet richtig `APL057` (Schritt 13), die Folgeprüfungen (Auftrag offen, Spiegel-Update „hat bereits“, offener
+  Zustand `update:cm2` in `notify.dat`, 14f) scheitern daran. Sonst kein Befund; Changelog-Punkte: TODO 49.
 
 ## Hardware
 
@@ -557,6 +587,39 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (TODO 116, auch am ersten Standort); `netbox-compare.py`, `footprint.py` (= `$cfmPerf`). **Befund:** Der Probelauf
   (`$cfmPlan`) legt mit 0.9.1 `pl/` auf den Flash und füllte den CRS328 bis zur Reserve (TODO 129); `$cfmPlan` wartet
   3 min, der CRS328 braucht länger.
+* **Standort über den Internet-Router mit VRRP** (DR4.3.2, TODO 122 und 128) – 2026-12-21: erster Standort auf
+  0.9.2-dev (alle vier Geräte `ok`); `dig @<VIP>` vom ersten Standort an die VRRP-Router des zweiten wird
+  beantwortet, die Gegenrichtung vom zweiten Standort aus ebenso. Mit 0.9.1-rc1 blieb die Anfrage an die VIP am
+  17./18.12. ohne Antwort.
+* **Agent-Ablage im RAM** (DG4.7, TODO 129) – 2026-12-21/22, zweiter Standort auf 0.9.2-dev (zehn Geräte): CRS328
+  und hEX melden im ersten Lauf einmal `cfm-APL077` (34 bzw. 24 Dateien), danach liegen auf `flash/cfm` nur
+  `state.json`, `post.json`, `out/` und `pre.backup`; der CRS328 hat 1,15 MB frei statt 729 KB. `state.json` blieb
+  über ~80 Agent-Läufe ohne Apply unverändert (Stand des letzten Apply). Nach einem Neustart des hEX lädt der
+  Boot-Lauf einmal nach (`cfm-APL079`), sonst nichts. *Befund Text:* APL079 sagt „nach dem Neustart“, erscheint
+  aber auch direkt nach dem Umzug (APL077 leert `dl/`).
+* **Klarname der DNS-Einträge** (DN1.1.1, TODO 118 b) – 2026-12-22, zweiter Standort: alle 109 Host-Einträge am
+  Primary tragen `<host>#cfm:dns:<host>` (Freigaben, Weiterleitungen und `records` behalten ihr Format); in Home
+  Assistant heißt keiner der 64 Geräte-Tracker mehr `cfm:dns:<host>`.
+* **NetBox-Import: Kabel zu Fremdgeräten** (DT2.7, TODO 112) – 2026-12-22, zweiter Standort gegen die echte NetBox:
+  `--write` legt die Kabel zu zwei Servern über den LLDP-Namen an, nach dem Anlegen eines Windows-PCs (Interface mit
+  MAC) in NetBox auch das Kabel dorthin über die MAC; Nachbarn ohne Gerät in NetBox bleiben Hinweis. Der Abgleich
+  meldete das MAC-Kabel zunächst als Abweichung (`cfm-TNC051`, behoben: MAC im Plan, REST und NetBox-Job), danach
+  0 Abweichungen.
+* **DNS-Selbstbedienung per https und Weitergabe** (DN3.2.1, TODO 69) – 2026-12-23/24, zweiter Standort, vier Router
+  mit VRRP, 7.25.2: Zertifikate aller elf Geräte von Let's Encrypt, die der Router mit beiden Namen (`cfm-XTL009`);
+  `https://dns.<domain>/` aus dem LAN ohne Warnung, http dort zu; Freischaltung im Browser am Master sofort wirksam.
+  Die Weitergabe scheiterte zuerst mit 401, weil `cfm:dnsui` nach dem Update fehlte; nach `$cfmSecretPush` standen
+  die Einträge auf allen vier Routern (`cfm-XDQ008`, gleicher Ablauf). Mit den Fixes (DN3.2.1, Nachtrag; Release am 24.12.): Weitergabe an alle drei
+  Nachbarn ohne falsche `cfm-XDQ010`, obwohl der CRS328 14 s für die Übernahme brauchte. VRRP-Wechsel mit aktiver
+  Freischaltung (Priorität des Masters gesenkt, kein Ausfall): eine DNS-Anfrage an die VIP ohne Antwort, danach löste
+  der neue Master die Domain weiter auf, `https://dns.<domain>/` mit seinem gültigen Zertifikat; Verlängerung dort kam
+  auf den anderen drei an; Rückwechsel ohne verlorene Anfrage. Nur im Labor: `cfm-XDN003` (Passwort selbst angefordert).
+* **Abgebauter AP und Wiederaufnahme** (DW4.2.1, TODO 58) – 2026-12-23, zweiter Standort: cAP ax per PoE am Switch
+  abgeschaltet, aus Inventar und Hostfiles genommen; Probelauf am CAPsMAN `cfm-WIF049` mit allen sechs festen
+  Interfaces (Slaves zuerst) und dem DNS-Eintrag, Release: `cfm-WIF050`, keine Interfaces mehr, alle übrigen Geräte
+  `ok`. Zurück: Inventarzeile und Hostfiles wieder hinein, Release, PoE an – der cAP holte den Release selbst
+  (der Push an das ausgeschaltete Gerät scheiterte erwartungsgemäß), der CAPsMAN legte die sechs Interfaces unter
+  denselben Namen wieder fest an, abgeschaltete SSID weiter aus, alle zehn Geräte `ok`, ohne Handgriff am Gerät.
 
 ## Offen auf Hardware
 
@@ -569,16 +632,23 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   mit `capsmanApi` erst `"ssl"="yes";"plain"="yes"`. Erwartet: `cfm-SYS023` mit Fingerprint auf CAPsMAN, Managern und
   Geräten mit `portSwitch` (auf einem hEX unter 5 s), 8728 und 8729 offen. Dann `cfm_ssid.json` auf `"ssl": true` mit
   `"fingerprint"` (je Host), die HA-Integration „Mikrotik Router“ auf 8729 mit SSL ohne Prüfung; Gast-WLAN, Port und
-  Flottenzustand schalten bzw. lesen. Zuletzt `"plain"` weg: 8728 zu, `$cfmCheck` ohne `cfm-CHK236`.
+  Flottenzustand schalten bzw. lesen. Zuletzt `"plain"` weg: 8728 zu, `$cfmCheck` ohne `cfm-CHK246`.
+* **DNS-Selbstbedienung, Rest** (DN3.2.1, TODO 69): Mit vier Routern und VRRP bestanden (siehe „Bestanden“,
+  2026-12-24). Offen: https mit nur einem Router am ersten Standort (im Labor bestanden, `e2e.sh` 14n). Kein Hindernis
+  für 0.9.2 (Nutzer, 2026-12-24).
+* **Energie anderer Funknetze** (DW3.5.1, TODO 51, 2026-12-20, Tool-Tests): `tools/rf-others.py` mit echten Daten
+  (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA-Diagnose, `ot-ctl`), Werte in `wifi.rsc` `others`; dabei die
+  Angaben zur Oberfläche im Admin-Guide 8.7 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).
+  *2026-12-24:* Zigbee2MQTT (2.1.3, zweiter Standort, nicht in Home Assistant eingebunden): `bridge/info` gelesen, Kanal
+  stimmt mit `wifi.rsc` überein. `ot-ctl scan energy` am Thread-Funkmodul eines hAP be³ Media
+  (7.25.2, Image `openthread/border-router` von Hand als Container, kein Thread-Netz): 16 Kanäle, vier Läufe
+  bis auf einzelne Spitzen gleich, `--ot` liest sie richtig; laut sind die Kanäle um das eigene WLAN (2437 MHz, bis
+  −19 dBm). Offen: ZHA-Diagnose, `configuration.yaml` selbst, die App `otbr` und der Kanalvorschlag mit echten Werten.
+  Kein Hindernis für 0.9.2 (Nutzer, 2026-12-24).
 * **Ausgaben aus der Prüfliste 0.9.0** (TODO 111, DR2.5.2, 2026-12-08, Labor `e2e.sh`, `e2e-vrrp.sh`):
   * `$cfmPlan` an einem Router mit Warnung des Probelaufs: ein Präfix „Warnung: “, Umlaute, keine Dublette zu
     `$cfmCheck`.
   * `$cfmChannels` zeigt ein Radio ohne Kanal mit „aus“.
-* **Standort über den Internet-Router** (DR4.3.2, TODO 122, 2026-12-10, Labor `e2e-vrrp.sh` 5d): an beiden Standorten
-  `"via"="wan"` in `sites` (ohne `pubkey`, LAN-LAN-VPN der Fritz!Boxen) → Release. Erwartet: `dig @<Resolver-VIP>
-  <name>` aus dem anderen Standort wird beantwortet, ein Client mit dem eigenen Router als DNS löst Namen beider
-  Standorte auf (auch eigene Namen unter der Domain des anderen); `$cfmShow` nennt „über den Internet-Router“, kein
-  CHK010 mehr. *2026-12-17 am zweiten Standort mit VRRP: keine Antwort an den anderen Standort (TODO 128, Fix 0.9.2).*
 * **IPv6-Grundgerüst** (DR5.1, 2026-12-03, Labor `e2e.sh` 14r): am Router eines Standorts mit DHCPv6-PD von der
   Fritz!Box (Präfix kommt an, je VLAN ein /64, Default-Route über den DHCPv6-Client), ULA und ein VLAN mit `"ipv6"="yes"`:
   Clients (Windows, Android, iOS, Linux) bekommen per SLAAC eine Adresse und die ULA des Routers als DNS-Server,

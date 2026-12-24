@@ -449,6 +449,7 @@ reports an error that refers to this section.
 * `others`: other radio networks in the 2.4 GHz band (Zigbee, Thread, Milight, Bluetooth) for the channel proposal
   of `$cfmWifiScan` (DW3.5), e.g. `"others"={"zha"={"type"="zigbee";"ch"=25;"near"="ap1"}}`. Only affects the
   proposal and the check, not the devices; types and weights in 8.7.
+  Optional `"energy"={"11"=-82;"12"=-75}`: energy per channel measured at the coordinator (DW3.5.1, 8.7).
 * `fallback="yes"` on another SSID (e.g. guest): it keeps transmitting in the APs' local fallback as well (DW1.12).
   The `master` SSID always does (DW1.6). For this the role `ap` creates a local virtual AP of its own per radio,
   `fb-<key>-<radio>` (comment `cfm:wfb:…`), normally disabled. The script `cfm-fallback` (every 10 s) enables it if
@@ -628,6 +629,9 @@ few hours – without an additional service, everything on the router:
 * `user` (default `dns`): shared user of the group `cfm-dns` (`read,api,rest-api` – read only, no password change).
   Password via `$cfmSecret key=user.dns value=...`; the secret push sets it on the routers, until then the user is
   disabled.
+* `name` and `addr` (only together, DN3.2.1): login via https at `<name>.<domain>`, `addr` is its address (e.g. the
+  VIP). The name becomes the second name in the certificate of the routers (`tls`, `www-ssl` in `services`,
+  `extra_names` at the signer); as soon as the certificate carries it, the zones get `www-ssl` instead of `www`.
 * `hours` (default 2, 1–168): duration of an unblock. `deny`: domains (including subdomains) that can never be
   unblocked via self-service – only via `allow`.
 * How it works: the client opens WebFig of its gateway (`http://<gateway>/`) and the bookmarklet `cfm` → cfm-DNS
@@ -641,9 +645,10 @@ few hours – without an additional service, everything on the router:
 * An admin (user with write permission) sees all clients in the bookmarklet and makes a temporary unblock permanent
   (`dnsui:perm`) or removes it. Permanent ones stay in place (garbage collection only touches `cfm:`); every apply
   warns until they are in `allow`.
-* Limits: an unblock applies to **all** clients of this router and only on it (after a VRRP switch a temporary one
-  is gone). The visibility restriction only works in the browser – via REST the user could read the whole log.
-  Login via `http`, so unencrypted within the VLAN. Browsers with "DNS over HTTPS" bypass the router (then it sees
+* Several routers: the router forwards a temporary unblock to the other routers right away (DN3.2.1), so it is still
+  active after a VRRP switch. A permanent one belongs into `allow`.
+* Limits: an unblock applies to **all** clients. The visibility restriction only works in the browser – via REST the
+  user could read the whole log. Without `name`/`addr` the login uses `http`, so unencrypted within the VLAN. Browsers with "DNS over HTTPS" bypass the router (then it sees
   nothing). The bookmarklet loads the whole log (RouterOS does not filter REST queries of the log), 20,000 lines
   ≈ 2 s on a CHR, 2.3 s on a hAP ax³ (hardware 2026-10-31, measured without REST); by default every 30 s, only while
   the tab is visible.
@@ -921,7 +926,7 @@ the RouterOS API there, read-only and only for that host's address (without Home
    `api-ssl` is listed under `services` there; otherwise every device creates a self-signed `cfm-api` (EC P-256,
    10 years, fingerprint in the log `cfm-SYS023` and under `/certificate print detail where name=cfm-api`). Without
    `ssl` (state before 1.0) cfm opens the API without TLS on 8728 as before – the password then crosses the network in
-   clear text at login, `$cfmCheck` warns (`cfm-CHK236`). Transition: `"plain"="yes"` keeps 8728 open next to
+   clear text at login, `$cfmCheck` warns (`cfm-CHK246`). Transition: `"plain"="yes"` keeps 8728 open next to
    api-ssl until all HA accesses are switched over; the template sets `"plain"="no"`. Devices with `portSwitch` in their
    hostfile get the same, so that HA can switch the port (DP1.4.1, 6.9).
 2. If HA is outside the MGMT VLAN, the role `router` opens the path from `capsmanApi.from` into the MGMT zone on the
@@ -1269,9 +1274,18 @@ the input block of the role `base` drops everything except MGMT.
   are replaced.
 * **Device that was reset:** simply run `$cfmOnboard … name=<name>` again. The label password stays stored in the
   vault for this.
-* **AP removed or replaced:** its fixed wireless interfaces (DW4.2) stay on the CAPsMAN (`<identity>-2g` etc.,
-  inactive); a replacement device gets its own. Remove the old ones by hand:
-  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]` (not yet verified on hardware, TODO 58).
+* **AP removed:** take the device out of the inventory (its line in `meta/inventory.rsc`, or take the role `ap` away
+  from it there), delete its host file and release – the host file alone is not enough, without it `$cfmCheck` only
+  warns (`cfm-CHK155`). The next apply on the CAPsMAN then removes its fixed wireless interfaces (DW4.2, `<identity>-2g`,
+  `<identity>-5g1` …): `cfm-WIF050` in the log, the dry run names them beforehand (`cfm-WIF049`). An AP that is only
+  offline keeps its interfaces; as long as a CAP with this name is connected, they stay as well (DW4.2.1). With a
+  manager older than this version the apply cleans up nothing – then by hand:
+  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]`. If the AP comes back: inventory line and host
+  file back in, release, switch the AP on – its access to the manager (`cfmd-<name>`, key) stays when it is taken
+  out, it fetches the release itself, and the CAPsMAN creates the fixed interfaces under the same names again when it
+  connects. A `radios` entry in `wifi.rsc` may stay in between (`cfm-CHW026` is only a warning).
+* **AP replaced** (same name): when provisioned, the replacement device gets the interfaces under the same name anew
+  (DW4.3), nothing is left behind.
 
 ---
 
@@ -1422,7 +1436,7 @@ its first difference from the old one, `…` marks what is cut. `lib/` and `role
 | Add/revoke a person's SSH key | add or delete the line in `authorized_keys.<user>` → release; revoke all keys: empty the file, do not delete it (chapter 4) |
 | Firewall allow rule between zones | `policy` in `global.rsc` → release |
 | Internet for a zone | `policy`: `wan` (routed, the upstream knows the network), `*wan` (masquerade) or `wan@<address>` (fixed NAT address in the WAN network) → release |
-| Zone only to certain internet destinations (e.g. IoT cloud) | capture the devices' traffic on the router: `$cfmSniff host=<router> lease=<name> duration=12h` (DU2.3), fetch the file from `sniff/` via scp, determine the destinations with `tools/pcap-ziele.py`, create the list in `allow`, `policy` e.g. `"iot"="allow:tuya"` (with NAT `*allow:tuya`) → release. Finer than per zone works via smaller zones (own VLAN per device group) |
+| Zone only to certain internet destinations (e.g. IoT cloud) | capture the devices' traffic on the router: `$cfmSniff host=<router> lease=<name> duration=12h` (DU2.3), fetch the file from `sniff/` via scp, determine the destinations with `tools/pcap-targets.py`, create the list in `allow`, `policy` e.g. `"iot"="allow:tuya"` (with NAT `*allow:tuya`) → release. Finer than per zone works via smaller zones (own VLAN per device group) |
 | Firewall rule of your own | chain `local-input`/`local-forward` via `hosts/<router>.post.rsc` |
 | Update a device immediately | `$cfmPush host=<name>`; full apply despite the same version: `force=yes` |
 | Change a device's ring | edit the inventory (takes effect immediately) |
@@ -1519,7 +1533,10 @@ $cfmUpgrade ver=7.25.1 host=core via=internet           # built-in update, devic
   `routeros`, `wifi-qcom`, `container`, `iot` …) in `<pkgPath>/<ver>/` beforehand (`<package>-<ver>-<arch>.npk`, for
   x86 without architecture). Which ones a device has is in its status (`pkgs`); the easiest way is to run
   `$cfmUpgrade ver=… all=yes check=yes` beforehand, which lists all missing files. Mind the space on the manager;
-  you may delete packages of a running version that are no longer needed by hand.
+  you may delete packages of a running version that are no longer needed by hand. Check the files before uploading
+  with `tools/npk-verify.py <files|directory>` (DV1.4.1): NPK signature and SHA-256 against the checksum MikroTik
+  places next to every package (`<package>.npk.sha256`). The manager itself only checks the NPK signature – RouterOS
+  cannot compute SHA-256 in a script.
 * **Devices with 16 MB flash** (hEX, CRS328 …) often have only 2–3 MB free, `routeros` needs ~12 MB: there
   `$cfmUpgrade` rejects the normal job (TODO 38). For them there is the **built-in update** (DV1.5, `via=`): the
   device downloads by itself and copes with little flash (RouterOS then downloads into RAM). The manager needs no
@@ -1533,7 +1550,8 @@ $cfmUpgrade ver=7.25.1 host=core via=internet           # built-in update, devic
     download beforehand without sudo using `--prefetch`, delete `routeros/` again afterwards). The agent redirects
     `upgrade.mikrotik.com` to the mirror with a static DNS entry (`cfm-sys:upgrade-mirror`) and switches the built-in
     update to HTTP; after the update it reverts both. The packages are signed by MikroTik, and RouterOS checks this
-    during installation. With a maintenance window (`at=`) the mirror must be running at that time.
+    during installation; before that the mirror checks MikroTik's SHA-256 checksum (DV1.4.1) and does not deliver a
+    package with a wrong checksum. With a maintenance window (`at=`) the mirror must be running at that time.
   * Upgrades only, and only to the version the internet or the mirror offers: if the internet offers a newer version
     by now, the agent installs nothing and reports "failed: internet offers … instead of …". It fetches
     pre-release versions via the channel in which MikroTik offers them: RCs (`7.25rc2`) via `testing`, betas
@@ -1776,7 +1794,10 @@ Wi-Fi. You enter them in `wifi.rsc` under `others`, and `$cfmWifiScan` includes 
   numbers but hardly changes the proposal. AFH avoids busy channels by itself.
 * **Channel proposal:** for every Zigbee/Thread network with `"ch"="auto"`, the command names under each proposal the
   802.15.4 channel that its Wi-Fi channels cover least (APs from `near` count triple). A channel on which another
-  802.15.4 network already transmits costs 100, a directly adjacent channel 2. Channel 26 loses every tie (some devices
+  802.15.4 network already transmits costs 100, a directly adjacent channel 2. If the coordinator measured the energy
+  per channel (`energy`, below), a loud channel costs more: dBm like a Wi-Fi with this signal (`(dBm + 95) / 5`,
+  −60 dBm = 7), percent times 0.12 (100 % = 12) – for comparison: a fully overlapping AP costs 4, at a `near` AP 12.
+  Channel 26 loses every tie (some devices
   cannot use it, or only with less power); after that, the larger distance to the nearest Wi-Fi channel wins.
 * **`$cfmCheck`** checks type, channel and weight, and warns about unknown `near` APs, about two 802.15.4 networks on the
   same channel, and when a pin in `radios` (2.4 GHz) covers a fixed Zigbee/Thread channel – at an AP from `near`,
@@ -1785,6 +1806,33 @@ Wi-Fi. You enter them in `wifi.rsc` under `others`, and `$cfmWifiScan` includes 
   changes via the pending dataset without re-pairing. The 1/5/9/13 grid covers the whole band; for a network on 24–26,
   1/6/11 (25/26) or 1/5/9 are suitable.
 * Even on a free channel, an AP right next to a coordinator can overload its receiver: keep 1–2 m distance.
+
+
+#### Finding the values: channel, energy, `near` (DW3.5.1)
+
+You maintain the entries by hand. `tools/rf-others.py` helps to put them together (asks or reads the files below, prints
+the line `"others"={…}`), and so does the section "Other radio networks" in the configuration wizard (Wi-Fi, under "All
+options"). `"energy"={"11"=-82;"12"=-75;…}` is optional, only for `zigbee`/`thread`: integers, negative = dBm, otherwise
+percent; `$cfmCheck` checks channel 11–26 and value −100…100. The measurement applies at the coordinator's location –
+it tells which 802.15.4 channels are loud there anyway (neighbors' Wi-Fi, microwave) and helps with `"ch"="auto"`.
+
+| Source | Channel | Energy per channel | with `rf-others.py` |
+|---|---|---|---|
+| **Zigbee2MQTT** | frontend under Settings (Advanced); `configuration.yaml` → `advanced: channel:`; MQTT `zigbee2mqtt/bridge/info` → `network.channel` | no measurement of its own | `--z2m configuration.yaml` or the saved `bridge/info` (`mosquitto_sub -t zigbee2mqtt/bridge/info -C 1 > info.json`) |
+| **ZHA** (Home Assistant) | Settings → Devices & services → Zigbee → Configure: channel; in the diagnostics under `network_info.channel` | "Download diagnostics" of the ZHA integration: `energy_scan` (percent per channel, measured when ZHA starts) | `--zha config_entry-zha-….json` |
+| **OpenThread Border Router** (OTBR, also the add-on in HA, Matter over Thread) | `ot-ctl channel`; in HA: Thread integration → network | `ot-ctl scan energy 300` (RSSI in dBm per channel, measure without load shortly before) | output of both commands into one file, `--ot file.txt` |
+| **Other coordinators** (deCONZ/Phoscon, vendor bridges such as Hue or IKEA) | in their interface or app, usually under gateway/network | rarely available | by hand |
+| **Milight/MiBoxer**, **BLE**, **Bluetooth classic** | fixed (table above), no channel | – | only type and `near` |
+
+* **`near`:** the APs closer than about 5 m to the transmitter or in the same room – at the coordinator (USB stick on the
+  server, bridge), not at the end devices. Several with commas; the names as in the inventory.
+* **Several Zigbee/Thread networks:** one entry each; `$cfmCheck` reports two on the same channel.
+* **hAP be³ Media as a measuring device:** its Thread radio also measures without a Thread network, the OpenThread Border
+  Router runs as a container (app `otbr`, needs storage at the USB port). Without a network run `ot-ctl ifconfig up`
+  first; `ot-ctl channel` then only shows the default 11 – enter `"ch"="auto"`, not 11. Around its own 2.4 GHz channel
+  the device mostly measures its own Wi-Fi.
+* **Values age:** a new neighbor or a re-tuned AP changes the energy. After a Wi-Fi channel change a new scan at the
+  coordinator is worthwhile before you touch the 802.15.4 channel.
 
 ### 8.8 WireGuard remote access
 
@@ -2068,7 +2116,7 @@ internet (switch them back to the internet router first). The clean end state is
 internet router (then the VIP is the gateway for everyone, also for a second internet connection); there the switch is
 not needed.
 
-### 8.14 DNS: view blocked queries and unblock (DN3.1, DN3.2)
+### 8.14 DNS: view blocked queries and unblock (DN3.1, DN3.2, DN3.2.1)
 
 The routers block ads and trackers according to `dns.rsc` (`adlists`, chapter 4). If a page breaks because of this,
 there are three ways:
@@ -2085,12 +2133,30 @@ there are three ways:
    and WebFig/REST from the zones.
 3. `$cfmSecret key=user.dns value="…"` – one password shared by all clients. The manager distributes it in the next
    tick (`mgrTick`, after the routers' next status report), immediately with `$cfmSecretPush host=<router>` per
-   router. Only then is the user `dns` enabled.
+   router. Only then is the user `dns` enabled. If the password was already in the vault before, or a router lacks the
+   password for passing on to the others after an update, the router requests it itself (`cfm-XDN003`) and the next tick
+   delivers it.
+
+**Login via https (optional, DN3.2.1):** By default the clients log in via http, the password crosses the VLAN
+unencrypted. With certificates (8.20) it works via https under a name of its own:
+1. In `self` additionally `"name"="dns";"addr"="192.168.20.2"` – a `name` without a dot gets the domain
+   (`dns.<domain>`), `addr` is a fixed address all clients of the zones reach (with VRRP the VIP of their network). The
+   routers create the A entry `dns.<domain>` → `addr`. Requirement: `tls` in `global.rsc` and `www-ssl` in `services`
+   (otherwise `$cfmCheck` warns and it stays on http).
+2. Enter the name in `extra_names` of the signer (`tools/cert-signer/`, README) and at the DNS provider
+   `_acme-challenge.dns.<domain>` as a CNAME to the same target as the devices (`cfm-cert-signer.py --cnames` names
+   the line).
+3. `$cfmRelease`. Every router creates a new CSR with both names; its previous certificate stays active until then.
+   Once the new certificate carries the name, the router applies about half a minute later (`cfm-XTL009`, follow-up run): the zones get
+   `www-ssl` instead of `www`, the firewall opens the https port instead of port 80.
+
+The clients then open `https://dns.<domain>/` instead of `http://<gateway>/`.
 
 **For the clients** (to pass on):
 1. Once, open `install.html` (from the admin, it is in `tools/editor/`) and drag the button "cfm" into the bookmarks
    bar.
-2. Open `http://<gateway>/` – the router's address in your own network, with VRRP the VIP – and click the bookmarklet
+2. Open `http://<gateway>/` – the router's address in your own network, with VRRP the VIP; with https
+   `https://dns.<domain>/` – and click the bookmarklet
    "cfm", choose "cfm-DNS", log in as `dns`.
 3. Tab **Blocked**: blocked names of the last minutes; tab **Queries**: the most frequent names; tab **Unblocks**: what
    is currently free and until when. The view shows only your own IP.
@@ -2103,8 +2169,15 @@ notification. With your admin user you see all entries in the tab Unblocks and c
 (stays on this router; every apply reminds you to move it to `allow`) or **delete** it. Hardware test 2026-10-31
 (hAP ax³ as VRRP master): unblock effective after 3 s, making permanent and deleting ok.
 
-**Important:** an unblock applies to all clients of this router and only on it; if the VIP moves to another router, a
-temporary one is not there. Clients with "DNS over HTTPS" in the browser bypass the router – it does not see their
+**Several routers (VRRP):** the router that accepts a temporary unblock passes it on to the other routers via REST
+immediately (MGMT addresses from the inventory, user `dns`, http or https as for the clients; DN3.2.1): `cfm-XDQ011` on
+it, `cfm-XDQ008` on the others, with the same expiry and without a second notification. A router that is unreachable
+at that moment does not get it later (`cfm-XDQ010`). If it says `401`, the password in `/ppp/secret` `cfm:dnsui` does
+not match: `$cfmSecretPush host=<router>`. The neighbor takes it over in the background, on a CRS3xx with a large query
+log after about 10 s. Permanent ones (`dnsui:perm`) still apply only on the one router
+– that is what `allow` is for.
+
+**Important:** an unblock applies to all clients of the router. Clients with "DNS over HTTPS" in the browser bypass the router – it does not see their
 queries, but does not block them either. Security: 10.
 
 ### 8.15 Graylog: central syslog, LibreNMS reads along (DU4.3, DU3.4)
@@ -2242,9 +2315,10 @@ and in `global.rsc` the policy: `"b"="lan,iot"` (what B reaches here) and `"lan"
    **If the path runs via a VPN of the internet router until then** (e.g. the LAN-to-LAN VPN of the Fritz!Boxes), add
    `"via"="wan"` at both sites (DR4.3.2): the routers then already forward `domain` to `dns` (via their default route,
    i.e. the internet router) and accept DNS (port 53) from `nets` on the WAN too – otherwise they drop queries from the
-   other site, because the internet router's LAN is their WAN. No warning; `$cfmShow` names the state and leaves out
-   the route suggestion of step 4. From the `pubkey` on (step 3) `via` has no effect any more (note in `$cfmCheck`) and
-   can go.
+   other site, because the internet router's LAN is their WAN. With VRRP and a fixed WAN gateway, the table `cfm-wan`
+   and mangle rules in `output` come with it: they send the VIP's answers to `nets` out via the WAN gateway (otherwise
+   RouterOS loses them, TODO 128). No warning; `$cfmShow` names the state and leaves out the route suggestion of
+   step 4. From the `pubkey` on (step 3) `via` has no effect any more (note in `$cfmCheck`) and can go.
 3. Enter the other side's `wgsitepub` as `pubkey` → release. Same on both sides: the tunnel is up as soon as both peers
    have resolved their endpoints (`cfm-wgsite` every 2 min; `/interface/wireguard/peers/print` shows
    `last-handshake`). From now on the routers route the other side's networks through the tunnel. If the path used to
@@ -2274,7 +2348,7 @@ its own list on its lease:
 1. **Capture:** `$cfmSniff host=<router> lease=<name> duration=2h` (DU2.3; restart and operate the device once during
    this, app login included). When the time is up, the file is in `sniff/` on the manager (`scp`). Without a cfm router,
    the Fritz!Box capture works too (`http://fritz.box/html/capture.html`).
-2. **Evaluate:** `tools/pcap-ziele.py <file> --mac <MAC> --leases site/leases.rsc --list <name>` shows per device DNS
+2. **Evaluate:** `tools/pcap-targets.py <file> --mac <MAC> --leases site/leases.rsc --list <name>` shows per device DNS
    queries, TLS server names (SNI), HTTP hosts and connections and proposes an `allow` list. Many names under one
    domain (`a3-eu.lifeaiot.com`, `m3-eu.lifeaiot.com`, …) → combine them as a domain: `"*.lifeaiot.com:tcp/443,8883"`.
    Fixed addresses or networks as before.
@@ -2469,7 +2543,9 @@ the names are English too: `netbox-compare.py` (up to 0.9.0 `netbox-abgleich.py`
    `links` (ready-made line for the host file), disabled ports, devices outside cfm, devices without an actual state,
    cables at a patch panel (rear/front port: the path behind it is not compared). The comparison matches neighbors
    regardless of upper/lower case, a DNS name also by its first label (`host.example.org:LAN` = device `host`,
-   interface `lan`).
+   interface `lan`); a neighbor without a name (a PC, say) matches by its MAC if the interface at the other cable end
+   carries it in NetBox – the import matches it the same way. If a switchable port (`portSwitch`) is in its `alt` profile right now, that is no pending
+   release: `--all` shows it as info "switched"; NetBox keeps the intended state.
 5. From now on you plan in NetBox. Changes always go through the site data: `netbox-adopt.py` shows the proposal,
    `--write` writes it into the overlay, then `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`.
    Then compare again. The other way round: what you change directly in cfm shows up in the comparison as a deviation
@@ -2534,6 +2610,14 @@ otherwise from LLDP/MNDP), all addresses (on the interface, MGMT as primary IPv4
 unassigned with role VRRP, fixed leases with DNS names) and the site link as a tunnel. It neither changes nor deletes
 anything that exists, it only fills empty fields; a second run creates nothing more. Ports that inherit `portDefault`
 get no `cfm_port`, so that they keep following `cfm_port_default`.
+
+**Cables to devices outside of cfm** (servers, NAS, internet router; TODO 112): The import does not create devices
+without `cfm_role`; that stays with you (type, role, site). If they already exist in NetBox, it creates the cable when
+the neighbor matches unambiguously: via `links` (`"ether7"="pve1:lan"`) or LLDP/MNDP with the name of the device (full
+or first label of the DNS name) and exactly one interface of that name (upper/lower case ignored); without a match, or
+if the neighbor reports no name (PC), via its MAC on the NetBox interface. Both ends must be free. If a port reports
+several neighbors (a switch without cfm behind it) or nothing matches unambiguously, the import says so with `!` and
+creates no cable.
 
 ```bash
 tools/netbox-import.py --site <slug> --manager admin@<manager>                                  # only the plan from cfm
@@ -3022,7 +3106,7 @@ written differently than in the inventory (`host=hap-flur` finds `hAP-Flur`, DM1
 | `$cfmNetbox [ver=<N>]` | desired-state data as JSON to `state/netbox.json` and `state/<name>/netbox.json` for the NetBox comparison (8.21); default last release, `ver=0` = `work/` |
 | `$cfmFind [text] [host=<n>] [port=<p>] [ap=<ap>] [ssid=<s>] [vlan=<vid>] [signal=<dBm>]` | find a device: live across all devices, end port or AP with band, SSID and signal (8.11, DU1.4) |
 | `$cfmChannels` | channels of the APs (and of the CAPsMAN if it has radios) live from the CAPsMAN, transmit power at the connector + antenna gain = EIRP (column `dBm`), warning on the same channel at one switch |
-| `$cfmSniff host=<router> mac=<MAC,…>\|lease=<name,…> [duration=2h] [max=20] [iface=…] [mirror=<port>]` | capture of only these devices on a device with role `router`/`manager` (DU2.3); after `dauer` (duration) the manager tick fetches the file into `sniff/` (fetch via scp, evaluate with `tools/pcap-ziele.py`); `stop=yes` ends early, without arguments an overview. Sees only traffic via the CPU (routed or own radios); `mirror=<port>` adds traffic bridged by the switch chip (mirror the port to the CPU, DU2.3.1, untested on hardware; load on the CPU, removed at the end) |
+| `$cfmSniff host=<router> mac=<MAC,…>\|lease=<name,…> [duration=2h] [max=20] [iface=…] [mirror=<port>]` | capture of only these devices on a device with role `router`/`manager` (DU2.3); after `dauer` (duration) the manager tick fetches the file into `sniff/` (fetch via scp, evaluate with `tools/pcap-targets.py`); `stop=yes` ends early, without arguments an overview. Sees only traffic via the CPU (routed or own radios); `mirror=<port>` adds traffic bridged by the switch chip (mirror the port to the CPU, DU2.3.1, untested on hardware; load on the CPU, removed at the end) |
 | `$cfmWifiScan [host=<ap>] [band=2\|5\|6] [duration=10s] [data=yes] [all=yes]` | channel scan of all APs (and of the CAPsMAN if it has radios) one after another via the CAPsMAN (clients switch briefly), pin proposal for 2.4 GHz (cost model 8.7, with the other radio networks from `others` and a channel proposal for new Zigbee/Thread networks), for 5/6 GHz channel and width per AP as the plans "wide" and "robust" (DW3.9, DW3.9.2: power as EIRP, start from the running plan, proposal also with free spectrum, APs without a radio in the band skipped; `all=yes`: all EU channels instead of the pool); `host=` replaces only this AP in the last measurement; guide 8.19 |
 | `$cfmRegister name= serial= ip= [role=] [ring=] [pw=]` | register a device for onboarding |
 | `$cfmOnboard sw= port= [name=]` · `$cfmOnboardStatus` · `$cfmOnboardAbort` | automatic onboarding |
@@ -3075,8 +3159,12 @@ from `capsmanApi`, DU4.5).
 and `cfm-agent-boot` (20 s after every reboot), device key as `/ppp secret` `cfm:key`, files `cfm/state.json`,
 `cfm/out/`, `cfm/dl/` (on manager and CAPsMAN with `web/` for the bookmarklet "cfm", DT3.2; on routers
 `web/cfm-dns.js`), `cfm/pre.backup`, with `hosts/<name>.post.rsc` `cfm/post.json` (its cfm objects, for the dry run),
-during the dry run `cfm/pl/` and `cfm/out/plan.txt` – on devices with `flash/` (directory or disk, e.g. hEX) all of
-it under `flash/cfm/`, otherwise it would sit in RAM and be gone after a reboot; firewall blocks `cfm:fwb…` (non-routers) and `cfm:fw6…` (IPv6);
+during the dry run `cfm/pl/` and `cfm/out/plan.txt` – on devices with `flash/` (directory or disk, e.g. hEX, CRS328)
+`state.json`, `post.json`, `pre.backup`, switch positions and the TLS key are under `flash/cfm/` (survives a reboot),
+manifests, `dl/`, `pl/` and `out/` under `cfm/` in RAM (every run writes them anew; spares the flash, TODO 129). The
+agent writes `state.json` only when something changed. Before the backup it checks the space on the flash (old backup
++ 256 KB, without one 1.25 MB); if it is not enough, it does not apply (`cfm-APL078`). An agent 0.9.1 put
+everything under `flash/cfm/`, the first run from 0.9.2 removes the short-lived files there (`cfm-APL077`); firewall blocks `cfm:fwb…` (non-routers) and `cfm:fw6…` (IPv6);
 interface list `DISC` (neighbor discovery); bonds `cfm:bond:<name>` (peer bond of an MLAG pair `peer-<pair>`); with
 isolated VLANs the interface list `cfm-iso` and the bridge filter block `cfm:iso…`; with `syslog` the log action
 `cfmremote` with its rules, with `wifiDebug` the action `cfmwdebug` (RAM buffer, DU3.5); with `capsmanApi` (CAPsMAN,

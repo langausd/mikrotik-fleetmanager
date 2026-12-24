@@ -19,7 +19,7 @@
 #   {"mode"="audit";"op"="report|mark|purge";"sel"="all|A1,A3"}
 #   {"mode"="plan"}  Probelauf mit plan/m/<serial>.mf: zeigt Änderungen, wendet nichts an
 # ============================================================
-:global cfmConf; :global cfmArg; :global cfmMf; :global cfmDl; :global cfmDir
+:global cfmConf; :global cfmArg; :global cfmMf; :global cfmDl; :global cfmDir; :global cfmTmp
 
 :local arg $cfmArg
 :set cfmArg
@@ -42,7 +42,7 @@
           :local id [/file/find where name=$1]
           :if ([:len $id] > 0) do={ :set r [/file/get ($id->0) $pp]; :set ok true }
         } do={}
-        :if ($ok) do={ :log warning ({%APL075 f=$1 t=$t%}) }
+        :if ($ok) do={ :if ($t > 1) do={ :log warning ({%APL075 f=$1 t=$t%}) } else={ :log info ({%APL075 f=$1 t=$t%}) } }
       }
     }
   }
@@ -61,7 +61,7 @@
       :local id [/file/find where name=$1]
       :if ([:len $id] = 0) do={ :error $e }
       /file/set ($id->0) contents=$2
-      :log warning ({%APL075 f=$1 t=1%})
+      :log info ({%APL075 f=$1 t=1%})
     }
   }
 }
@@ -131,11 +131,11 @@
   :return ""
 }
 
-# Status + (optional) Export lokal ablegen (cfm/out/). Der Manager holt beides per
+# Status + (optional) Export lokal ablegen (<cfmTmp>/out/, TODO 129). Der Manager holt beides per
 # SFTP ab ($cfmCollect) – Geräte haben am Manager bewusst nur Lesezugriff.
 :global cfmReport do={
-  :global cfmWrite; :global cfmDir
-  :local d $cfmDir
+  :global cfmWrite; :global cfmTmp
+  :local d $cfmTmp
   :local s $st
   :set ($s->"serial") $serial
   :set ($s->"target") $target
@@ -390,7 +390,24 @@
 # RouterOS meldet flash/ als "directory" oder "disk" (hEX 7.25.2); per Name statt /file/find (DG4.1)
 :onerror e in={ :if ([$cfmFGet "flash" p="type"] ~ "^(directory|disk)\$") do={ :set dir "flash/cfm" } } do={}
 :set cfmDir $dir
-:set cfmDl ($dir . "/dl")
+# Kurzlebiges (Manifeste, Downloads dl/, Probelauf pl/, Ausgaben out/) jeder Lauf neu: auf Geräten mit flash/ in der
+# Wurzel = RAM, sonst nutzte es den Flash ab und füllte 16 MB (TODO 129). Auf flash/cfm bleibt nur, was einen Neustart
+# überstehen muss: state.json, post.json, Schalterstände, TLS-Schlüssel, pre.backup
+:local tmp "cfm"
+:set cfmTmp $tmp
+:set cfmDl ($tmp . "/dl")
+:if ($dir != "cfm") do={
+  # Kurzlebiges aus flash/cfm (Agent 0.9.1) wegräumen, einmal (TODO 129); ein offener CSR kommt mit nach out/.
+  # Nur bekannte Namen: out/ kann Mitschnitte von $cfmSniff enthalten
+  :local fl [/file/find where type!="directory" and name~("^" . $dir . "/((dl|pl)/.*|out/(status\\.json|export\\.rsc|plan\\.txt|audit\\.txt|tls\\.csr)|(mf|mf2|plan)\\.mf)\$")]
+  :if ([:len $fl] > 0) do={
+    :onerror e in={ $cfmWrite ($tmp . "/out/tls.csr") [/file/get [/file/find where name=($dir . "/out/tls.csr")] contents] } do={}
+    :foreach f in=$fl do={ :onerror e in={ /file/remove $f } do={} }
+    # leere Verzeichnisse dl/, pl/ (samt Unterverzeichnissen) mit; je Durchgang fällt die unterste Ebene
+    :for i from=1 to=4 do={ :foreach f in=[/file/find where type="directory" and name~("^" . $dir . "/(dl|pl)(/.*)?\$")] do={ :onerror e in={ /file/remove $f } do={} } }
+    :log warning ({%APL077 dir=$dir n=[:len $fl] tmp=$tmp%})
+  }
+}
 :local now ([:tonsec [:timestamp]] / 1000000000)
 
 # Nur ein Lauf gleichzeitig, geprüft über die Job-Liste: gilt unabhängig davon, aus welcher
@@ -430,7 +447,7 @@
   :local sfn ""
   :for i from=0 to=([:len $serial] - 1) do={ :local c [:pick $serial $i]; :if ($c = "/") do={ :set c "_" }; :set sfn ($sfn . $c) }
   :local mfr ("live/m/" . $sfn . ".mf")
-  :local mfl ($dir . "/mf.mf")
+  :local mfl ($tmp . "/mf.mf")
   :local key ""
   :local sv ""
   :onerror e in={
@@ -441,6 +458,8 @@
   :local st ({})
   # must: ohne Zustand wüsste der Lauf nichts von "bad" (DG4.4.1)
   :onerror e in={ :set st [:deserialize from=json [$cfmFGet ($dir . "/state.json") must=yes]] } do={}
+  # Stand beim Lesen: state.json am Ende nur schreiben, wenn sich etwas geändert hat (Flash, TODO 129)
+  :local sj0 [:serialize to=json $st]
 
   :if ([:typeof $arg] = "array") do={
     # --- Audit-Modus (vom Manager per $cfmAudit ausgelöst) ---
@@ -448,16 +467,16 @@
       /import file-name=($cfmDl . "/lib/lib.rsc") verbose=no
       :global cfmAuditDev
       :local rep [$cfmAuditDev op=($arg->"op") sel=($arg->"sel")]
-      $cfmWrite ($dir . "/out/audit.txt") $rep
+      $cfmWrite ($tmp . "/out/audit.txt") $rep
       :put $rep
       :error "cfm-done"
     }
     # --- Probelauf (vom Manager per $cfmPlan ausgelöst): nichts anwenden, nur berichten ---
     :if (($arg->"mode") = "plan") do={
-      :local pmgr [$cfmFetch r=("plan/m/" . $sfn . ".mf") l=($dir . "/plan.mf") prefer=($st->"mgr")]
+      :local pmgr [$cfmFetch r=("plan/m/" . $sfn . ".mf") l=($tmp . "/plan.mf") prefer=($st->"mgr")]
       :if ($pmgr = "") do={ :error {%APL015%} }
-      :local pm [$cfmMfRead ($dir . "/plan.mf") key=$key]
-      :local pd ($dir . "/pl")
+      :local pm [$cfmMfRead ($tmp . "/plan.mf") key=$key]
+      :local pd ($tmp . "/pl")
       $cfmGetFiles mf=$pm d=$pd mgr=$pmgr
       :local dl0 $cfmDl
       :set cfmDl $pd
@@ -491,7 +510,7 @@
         :set rep ("# id=" . [:tostr ($arg->"id")] . "\n" . {%APL072%} . " " . ($pm->"name") . {%APL018%} . $cfmShowOut)
       }
       :if ([:len $perr] > 0) do={ :set rep ($rep . {%APL019%} . [:pick $perr 0 2000] . "\n") }
-      $cfmWrite ($dir . "/out/plan.txt") $rep
+      $cfmWrite ($tmp . "/out/plan.txt") $rep
       :put $rep
       :error "cfm-done"
     }
@@ -586,6 +605,30 @@
     :set need false
     :log warning ({%APL027 v=$v name=($mf->"name")%})
   }
+  # dl/ liegt im RAM (TODO 129): nach einem Neustart fehlen die Dateien der angewendeten Version - der TLS-Teil unten und
+  # ein Audit lesen sie aber in jedem Lauf. Nur für die angewendete Version nachladen (nicht für eine übersprungene)
+  :if (!$need and [:tostr ($st->"v")] = [:tostr $v] and [:len [/file/find where name=($cfmDl . "/lib/lib.rsc")]] = 0) do={
+    :onerror e in={ $cfmGetFiles mf=$mf d=$cfmDl mgr=$mgr; :log info ({%APL079 v=$v%}) } do={ :log warning ({%APL080 e=$e%}) }
+  }
+
+  # Platz für die Sicherung auf flash/ (TODO 129): Eine halbe pre.backup füllte einen 16-MB-Flash, Config-Änderungen
+  # und der Rollback scheiterten. Die alte Sicherung zählt als frei (sie wird ersetzt); fehlt sie, 1 MB. Reserve 256 KB.
+  # Zu wenig: kein Apply, nicht als "bad" markiert - nach dem Aufräumen läuft der nächste Lauf normal
+  :if ($need and $dir ~ "^flash/") do={
+    :local bk ($dir . "/pre.backup")
+    :local old 0
+    :onerror e in={ :set old [:tonum [$cfmFGet $bk p="size"]] } do={}
+    :local req 1048576
+    :if ($old > 0) do={ :set req $old }
+    :set req ($req + 262144)
+    :local free ([:tonum [/system/resource/get free-hdd-space]] + $old)
+    :if ($free < $req) do={
+      :set need false
+      :local m ({%APL078 v=$v free=($free / 1024) req=($req / 1024)%})
+      :if ([:tostr ($st->"res")] != $m) do={ :log error $m }
+      :set ($st->"res") $m
+    } else={ :onerror e in={ /file/remove $bk } do={} }
+  }
 
   :local applied false
   :if ($need) do={
@@ -647,7 +690,7 @@
     :set cfmApFollow
     :set applied true
     # Erreichbarkeit direkt bestätigen (sonst entscheidet der Watchdog)
-    :if ([$cfmFetch r=$mfr l=($dir . "/mf2.mf") prefer=$mgr] != "") do={
+    :if ([$cfmFetch r=$mfr l=($tmp . "/mf2.mf") prefer=$mgr] != "") do={
       :set ($st->"pending")
       /system/scheduler/remove [find where name="cfm-watchdog"]
     }
@@ -865,7 +908,7 @@
   :onerror e in={ :set sv [/ppp/secret/get [find where name="cfm:key"] comment] } do={}
   :local exp ($applied or ($now - [:tonum ($st->"et")]) > 86400)
   :if ($exp) do={ :set ($st->"et") $now }
-  $cfmWrite ($dir . "/state.json") [:serialize to=json $st]
+  :if ([:serialize to=json $st] != $sj0) do={ $cfmWrite ($dir . "/state.json") [:serialize to=json $st] }
   $cfmReport st=$st serial=$serial target=$v sv=$sv now=$now exp=$exp
   :if ([:len $boot] > 0) do={
     :log warning ({%APL049 boot=$boot%})

@@ -453,6 +453,7 @@ Hinweis). Nutzt ein Hostfile ein unbekanntes Profil, meldet `$cfmCheck` einen Fe
 * `others`: andere Funknetze im 2,4-GHz-Band (Zigbee, Thread, Milight, Bluetooth) für den
   Kanal-Vorschlag von `$cfmWifiScan` (DW3.5), z.B. `"others"={"zha"={"type"="zigbee";"ch"=25;"near"="ap1"}}`.
   Wirkt nur auf den Vorschlag und die Prüfung, nicht auf die Geräte; Typen und Gewichte in 8.7.
+  Optional `"energy"={"11"=-82;"12"=-75}`: am Koordinator gemessene Energie je Kanal (DW3.5.1, 8.7).
 * `fallback="yes"` an einer weiteren SSID (z.B. Gast): Sie sendet auch im lokalen Fallback der APs weiter (DW1.12).
   Die `master`-SSID tut das immer (DW1.6). Dafür legt die Rolle `ap` je Radio einen eigenen lokalen virtuellen AP
   `fb-<schlüssel>-<Radio>` an (Kommentar `cfm:wfb:…`), normal ausgeschaltet. Das Skript `cfm-fallback` (alle 10 s)
@@ -634,6 +635,9 @@ Domain selbst für ein paar Stunden frei – ohne zusätzlichen Dienst, alles au
 * `user` (Standard `dns`): gemeinsamer User der Gruppe `cfm-dns` (`read,api,rest-api` – nur lesen, kein
   Passwortwechsel). Passwort per `$cfmSecret key=user.dns value=...`, der Secret-Push setzt es auf den
   Routern; bis dahin ist der User aus.
+* `name` und `addr` (nur zusammen, DN3.2.1): Anmeldung per https unter `<name>.<domain>`, `addr` ist die Adresse
+  dazu (z.B. die VIP). Der Name kommt als zweiter Name ins Zertifikat der Router (`tls`, `www-ssl` in `services`,
+  beim Signer `extra_names`); sobald es ihn trägt, bekommen die Zonen `www-ssl` statt `www`.
 * `hours` (Standard 2, 1–168): Dauer einer Freischaltung. `deny`: Domains (samt Subdomains), die nie per
   Selbstbedienung frei werden – nur über `allow`.
 * Ablauf: Der Client öffnet WebFig seines Gateways (`http://<Gateway>/`) und das Lesezeichen `cfm` →
@@ -647,9 +651,10 @@ Domain selbst für ein paar Stunden frei – ohne zusätzlichen Dienst, alles au
 * Admin (User mit Schreibrecht) sieht im Lesezeichen alle Clients und macht eine befristete Freischaltung
   dauerhaft (`dnsui:perm`) oder entfernt sie. Dauerhafte bleiben stehen (die GC fasst nur `cfm:` an), jeder
   Apply warnt, bis sie in `allow` stehen.
-* Grenzen: Eine Freischaltung gilt für **alle** Clients dieses Routers und nur auf ihm (bei einem
-  VRRP-Wechsel ist eine befristete weg). Die Sichtschranke wirkt nur im Browser – per REST könnte der User
-  das ganze Log lesen. Anmeldung über `http`, also unverschlüsselt im VLAN. Browser mit „DNS über HTTPS“
+* Mehrere Router: Eine befristete Freischaltung reicht der Router sofort an die anderen Router weiter (DN3.2.1),
+  nach einem VRRP-Wechsel gilt sie also weiter. Eine dauerhafte gehört in `allow`.
+* Grenzen: Eine Freischaltung gilt für **alle** Clients. Die Sichtschranke wirkt nur im Browser – per REST könnte
+  der User das ganze Log lesen. Ohne `name`/`addr` läuft die Anmeldung über `http`, also unverschlüsselt im VLAN. Browser mit „DNS über HTTPS“
   umgehen den Router (dann sieht er nichts). Das Lesezeichen lädt das ganze Log (RouterOS filtert REST-
   Abfragen des Logs nicht), 20 000 Zeilen ≈ 2 s auf einem CHR, 2,3 s auf einem hAP ax³ (Hardware
   2026-10-31, gemessen ohne REST); Standard alle 30 s, nur bei sichtbarem Tab.
@@ -952,7 +957,7 @@ Assistant: Lesezeichen „cfm-Monitor“, 8.10):
    (8.20), wenn dort `api-ssl` unter `services` steht; sonst legt jedes Gerät ein selbstsigniertes `cfm-api` an
    (EC P-256, 10 Jahre, Fingerprint im Log `cfm-SYS023` und unter `/certificate print detail where name=cfm-api`).
    Ohne `ssl` (Stand vor 1.0) öffnet cfm wie bisher die API ohne TLS auf 8728 – das Passwort geht dann beim Login
-   im Klartext durchs Netz, `$cfmCheck` warnt (`cfm-CHK236`). Übergang: `"plain"="yes"` hält 8728 neben api-ssl
+   im Klartext durchs Netz, `$cfmCheck` warnt (`cfm-CHK246`). Übergang: `"plain"="yes"` hält 8728 neben api-ssl
    offen, bis alle HA-Zugänge umgestellt sind; die Vorlage setzt `"plain"="no"`.
    Dasselbe bekommen Geräte mit `portSwitch` im Hostfile, damit HA den Port schalten kann (DP1.4.1, 6.9).
 2. Liegt HA außerhalb des MGMT-VLANs, gibt die Rolle `router` den Weg von `capsmanApi.from` in die
@@ -1309,10 +1314,19 @@ das Gerät für andere erbringt (DHCP UDP 67, NTP 123, SNMP 161, DNS …) – de
   Bootstrap und `$cfmEnroll`. Die alte Seriennummer und ihr Schlüssel werden ersetzt.
 * **Zurückgesetztes Gerät:** einfach erneut `$cfmOnboard … name=<name>`. Das Aufkleber-Passwort
   bleibt dafür im Vault gespeichert.
-* **AP abgebaut oder getauscht:** Seine festen WLAN-Interfaces (DW4.2) bleiben am CAPsMAN stehen
-  (`<Identity>-2g` usw., inaktiv), ein Ersatzgerät bekommt eigene. Die alten von Hand entfernen:
-  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]` (auf Hardware noch nicht
-  geprüft, TODO 58).
+* **AP abgebaut:** das Gerät aus dem Inventar nehmen (Zeile in `meta/inventory.rsc`, oder ihm dort die Rolle `ap`
+  nehmen), sein Hostfile löschen und releasen – das Hostfile allein reicht nicht, ohne es warnt `$cfmCheck` nur
+  (`cfm-CHK155`). Der nächste Apply am CAPsMAN entfernt dann dessen feste WLAN-Interfaces (DW4.2, `<Identity>-2g`,
+  `<Identity>-5g1` …): `cfm-WIF050` im Log, der Probelauf nennt sie vorher (`cfm-WIF049`). Ein AP, der nur offline
+  ist, behält seine Interfaces; solange ein CAP mit diesem Namen verbunden ist, bleiben sie ebenfalls (DW4.2.1).
+  Vor einem Manager mit dieser Version räumt der Apply nichts – dann von Hand:
+  `/interface/wifi/remove [find where !dynamic and name~"^<identity>-"]`. Kommt der AP zurück: Inventarzeile und
+  Hostfile wieder hinein, releasen, AP einschalten – sein Zugang zum Manager (`cfmd-<name>`, Schlüssel) bleibt beim
+  Herausnehmen stehen, er holt den Release selbst, und der CAPsMAN legt die festen Interfaces beim Verbinden unter
+  denselben Namen neu an. Ein `radios`-Eintrag in `wifi.rsc` darf dazwischen stehen bleiben (`cfm-CHW026` ist nur eine
+  Warnung).
+* **AP getauscht** (gleicher Name): Das Ersatzgerät bekommt beim Provisionieren die Interfaces unter demselben Namen
+  neu (DW4.3), es bleibt nichts zurück.
 
 ---
 
@@ -1469,7 +1483,7 @@ dabei kurz vor ihrer ersten Abweichung von der alten, `…` markiert Gekürztes.
 | SSH-Key einer Person hinzufügen/entziehen | Zeile in `authorized_keys.<user>` ergänzen bzw. löschen → Release; alle Keys entziehen: Datei leeren, nicht löschen (Kapitel 4) |
 | Firewall-Freigabe zwischen Zonen | `policy` in `global.rsc` → Release |
 | Internet für eine Zone | `policy`: `wan` (geroutet, Upstream kennt das Netz), `*wan` (masquerade) oder `wan@<Adresse>` (feste NAT-Adresse im WAN-Netz) → Release |
-| Zone nur zu bestimmten Internet-Zielen (z.B. IoT-Cloud) | Mitschnitt der Geräte am Router: `$cfmSniff host=<router> lease=<name> duration=12h` (DU2.3), Datei aus `sniff/` per scp holen, Ziele mit `tools/pcap-ziele.py` ermitteln, Liste in `allow` anlegen, `policy` z.B. `"iot"="allow:tuya"` (mit NAT `*allow:tuya`) → Release. Feiner als je Zone geht es über kleinere Zonen (eigenes VLAN je Gerätegruppe) |
+| Zone nur zu bestimmten Internet-Zielen (z.B. IoT-Cloud) | Mitschnitt der Geräte am Router: `$cfmSniff host=<router> lease=<name> duration=12h` (DU2.3), Datei aus `sniff/` per scp holen, Ziele mit `tools/pcap-targets.py` ermitteln, Liste in `allow` anlegen, `policy` z.B. `"iot"="allow:tuya"` (mit NAT `*allow:tuya`) → Release. Feiner als je Zone geht es über kleinere Zonen (eigenes VLAN je Gerätegruppe) |
 | Eigene Firewall-Regel | Chain `local-input`/`local-forward` per `hosts/<router>.post.rsc` |
 | Gerät sofort aktualisieren | `$cfmPush host=<name>`; Voll-Apply trotz gleicher Version: `force=yes` |
 | Ring eines Geräts ändern | Inventar editieren (wirkt sofort) |
@@ -1569,7 +1583,10 @@ $cfmUpgrade ver=7.25.1 host=core via=internet           # eingebautes Update, Ge
   (`<paket>-<ver>-<arch>.npk`, bei x86 ohne Architektur). Welche ein Gerät hat, steht in dessen
   Status (`pkgs`); am einfachsten vorab `$cfmUpgrade ver=… all=yes check=yes` aufrufen, das listet
   alle fehlenden Dateien. Platz auf dem Manager beachten; nicht mehr gebrauchte Pakete einer
-  laufenden Version darfst du von Hand löschen.
+  laufenden Version darfst du von Hand löschen. Prüfe die Dateien vor dem Hochladen mit
+  `tools/npk-verify.py <dateien|verzeichnis>` (DV1.4.1): NPK-Kennung und SHA-256 gegen die Prüfsumme, die MikroTik
+  neben jedes Paket legt (`<paket>.npk.sha256`). Der Manager selbst prüft nur die NPK-Kennung – RouterOS kann per
+  Skript keine SHA-256 rechnen.
 * **Geräte mit 16 MB Flash** (hEX, CRS328 …) haben oft nur 2–3 MB frei, `routeros` braucht ~12 MB:
   Dort lehnt `$cfmUpgrade` den normalen Auftrag ab (TODO 38). Für sie gibt es das **eingebaute
   Update** (DV1.5, `via=`): Das Gerät lädt selbst und kommt mit wenig Flash zurecht (RouterOS lädt dann
@@ -1584,7 +1601,8 @@ $cfmUpgrade ver=7.25.1 host=core via=internet           # eingebautes Update, Ge
     `routeros/` wieder löschen). Der Agent leitet `upgrade.mikrotik.com` per statischem DNS-Eintrag
     (`cfm-sys:upgrade-mirror`) auf den Spiegel um und stellt das eingebaute Update auf HTTP; nach
     dem Update nimmt er beides zurück. Die Pakete sind von MikroTik signiert, RouterOS prüft das beim
-    Installieren. Beim Wartungsfenster (`at=`) muss der Spiegel zu dieser Zeit laufen.
+    Installieren; der Spiegel prüft vorher die SHA-256-Prüfsumme von MikroTik (DV1.4.1) und liefert ein Paket mit
+    falscher Prüfsumme nicht aus. Beim Wartungsfenster (`at=`) muss der Spiegel zu dieser Zeit laufen.
   * Nur Upgrades, und nur auf die Version, die Internet bzw. Spiegel anbieten: Bietet das Internet
     inzwischen eine neuere Version an, installiert der Agent nichts und meldet
     „fehlgeschlagen: internet bietet … statt …“. Vorabversionen holt er über den Kanal, in dem
@@ -1838,7 +1856,9 @@ Kosten ein (auch mit `data=yes`; gelesen wird der Arbeitsstand in `work/`, kein 
 * **Kanalvorschlag:** Für jedes Zigbee-/Thread-Netz mit `"ch"="auto"` nennt der Befehl unter jedem
   Vorschlag den 802.15.4-Kanal, den dessen WLAN-Kanäle am wenigsten überdecken (APs aus `near`
   dreifach). Ein Kanal, auf dem schon ein anderes 802.15.4-Netz funkt, kostet 100, ein direkter
-  Nachbarkanal 2. Kanal 26 verliert jeden Gleichstand (manche Geräte können ihn nicht oder nur mit
+  Nachbarkanal 2. Hat der Koordinator die Energie je Kanal gemessen (`energy`, unten), kostet ein lauter Kanal mehr:
+  dBm wie ein WLAN mit diesem Signal (`(dBm + 95) / 5`, −60 dBm = 7), Prozent mal 0,12 (100 % = 12) – zum Vergleich:
+  ein voll überlappender AP kostet 4, an einem `near`-AP 12. Kanal 26 verliert jeden Gleichstand (manche Geräte können ihn nicht oder nur mit
   weniger Leistung), danach gewinnt der größere Abstand zum nächsten WLAN-Kanal.
 * **`$cfmCheck`** prüft Typ, Kanal und Gewicht, warnt bei unbekannten `near`-APs, bei zwei
   802.15.4-Netzen auf demselben Kanal und wenn ein Pin in `radios` (2,4 GHz) einen festen
@@ -1848,6 +1868,32 @@ Kosten ein (auch mit `data=yes`; gelesen wird der Arbeitsstand in `work/`, kein 
   überdeckt das ganze Band; für ein Netz auf 24–26 eignen sich 1/6/11 (25/26) oder 1/5/9.
 * Auch auf einem freien Kanal kann ein AP direkt neben einem Koordinator dessen Empfänger
   übersteuern: 1–2 m Abstand halten.
+
+#### Werte finden: Kanal, Energie, `near` (DW3.5.1)
+
+Die Einträge pflegst du von Hand. Beim Zusammentragen hilft `tools/rf-others.py` (fragt nach oder liest die Dateien
+unten, gibt die Zeile `"others"={…}` aus) und im Konfigurations-Wizard der Abschnitt „Andere Funknetze“ (WLAN, unter
+„Alle Optionen“). `"energy"={"11"=-82;"12"=-75;…}` ist optional, nur für `zigbee`/`thread`: ganze Zahlen, negativ =
+dBm, sonst Prozent; `$cfmCheck` prüft Kanal 11–26 und Wert −100…100. Die Messung gilt am Ort des Koordinators – sie
+sagt, welche 802.15.4-Kanäle dort ohnehin laut sind (WLAN der Nachbarn, Mikrowelle), und hilft bei `"ch"="auto"`.
+
+| Quelle | Kanal | Energie je Kanal | mit `rf-others.py` |
+|---|---|---|---|
+| **Zigbee2MQTT** | Frontend unter Einstellungen (Settings, Advanced); `configuration.yaml` → `advanced: channel:`; MQTT `zigbee2mqtt/bridge/info` → `network.channel` | keine eigene Messung | `--z2m configuration.yaml` oder die gespeicherte `bridge/info` (`mosquitto_sub -t zigbee2mqtt/bridge/info -C 1 > info.json`) |
+| **ZHA** (Home Assistant) | Einstellungen → Geräte & Dienste → Zigbee → Konfigurieren: Kanal; in der Diagnose unter `network_info.channel` | „Diagnose herunterladen“ der ZHA-Integration: `energy_scan` (Prozent je Kanal, gemessen beim Start von ZHA) | `--zha config_entry-zha-….json` |
+| **OpenThread Border Router** (OTBR, auch das Add-on in HA, Matter über Thread) | `ot-ctl channel`; in HA: Thread-Integration → Netzwerk | `ot-ctl scan energy 300` (RSSI in dBm je Kanal, kurz vorher ohne Last messen) | Ausgabe beider Befehle in eine Datei, `--ot datei.txt` |
+| **Andere Koordinatoren** (deCONZ/Phoscon, Hersteller-Bridges wie Hue oder IKEA) | in deren Oberfläche bzw. App, meist unter Gateway/Netzwerk | selten verfügbar | von Hand |
+| **Milight/MiBoxer**, **BLE**, **Bluetooth classic** | fest (Tabelle oben), kein Kanal | – | nur Typ und `near` |
+
+* **`near`:** die APs, die näher als etwa 5 m am Sender stehen oder im selben Raum – beim Koordinator (USB-Stick am
+  Server, Bridge), nicht bei den Endgeräten. Mehrere mit Komma; die Namen wie im Inventar.
+* **Mehrere Zigbee-/Thread-Netze** je ein Eintrag; zwei auf demselben Kanal meldet `$cfmCheck`.
+* **hAP be³ Media als Messgerät:** Sein Thread-Funkmodul misst auch ohne Thread-Netz, der OpenThread Border Router läuft
+  als Container (App `otbr`, braucht einen Speicher am USB-Port). Ohne Netz erst `ot-ctl ifconfig up`; `ot-ctl channel`
+  zeigt dann nur die Vorgabe 11 – `"ch"="auto"` eintragen, nicht 11. Rund um den eigenen 2,4-GHz-Kanal misst das Gerät
+  vor allem sein eigenes WLAN.
+* **Werte veralten:** Ein neuer Nachbar oder ein umgestellter AP ändert die Energie. Nach einem Kanalwechsel des WLANs
+  lohnt ein neuer Scan am Koordinator, bevor du den 802.15.4-Kanal anfasst.
 
 ### 8.8 WireGuard-Fernzugang
 
@@ -2144,7 +2190,7 @@ ins Internet (vorher auf den Internet-Router zurückstellen). Der saubere Endzus
 Transfernetz für den Internet-Router (dann ist die VIP für alle das Gateway, auch für einen zweiten
 Internet-Anschluss); dort entfällt der Schalter.
 
-### 8.14 DNS: Sperren ansehen und freischalten (DN3.1, DN3.2)
+### 8.14 DNS: Sperren ansehen und freischalten (DN3.1, DN3.2, DN3.2.1)
 
 Die Router sperren Werbung und Tracker nach `dns.rsc` (`adlists`, 4. Datenmodell). Klemmt dadurch eine
 Seite, gibt es drei Wege:
@@ -2162,12 +2208,30 @@ Seite, gibt es drei Wege:
    das Skript `cfm-dnsreq` und WebFig/REST aus den Zonen.
 3. `$cfmSecret key=user.dns value="…"` – Passwort für alle Clients gemeinsam. Der Manager verteilt es im
    nächsten Tick (`mgrTick`, nach der nächsten Statusmeldung der Router), sofort mit
-   `$cfmSecretPush host=<router>` je Router. Erst dann ist der User `dns` an.
+   `$cfmSecretPush host=<router>` je Router. Erst dann ist der User `dns` an. Stand das Passwort schon vorher im
+   Vault oder fehlt einem Router nach einem Update das Passwort für die Weitergabe an die anderen, fordert er es
+   selbst an (`cfm-XDN003`), der nächste Tick bringt es.
+
+**Anmeldung per https (optional, DN3.2.1):** Ohne weiteres melden sich die Clients per http an, das Passwort geht
+unverschlüsselt durchs VLAN. Mit Zertifikaten (8.20) geht es per https unter einem eigenen Namen:
+1. In `self` zusätzlich `"name"="dns";"addr"="192.168.20.2"` – `name` ohne Punkt bekommt die Domain
+   (`dns.<domain>`), `addr` ist eine feste Adresse, die alle Clients der Zonen erreichen (mit VRRP die VIP ihres
+   Netzes). Die Router legen den A-Eintrag `dns.<domain>` → `addr` an. Voraussetzung: `tls` in `global.rsc` und
+   `www-ssl` in `services` (sonst warnt `$cfmCheck` und es bleibt bei http).
+2. Beim Signer den Namen in `extra_names` eintragen (`tools/cert-signer/`, README) und beim DNS-Anbieter
+   `_acme-challenge.dns.<domain>` als CNAME auf dasselbe Ziel wie die Geräte (`cfm-cert-signer.py --cnames` nennt
+   die Zeile).
+3. `$cfmRelease`. Jeder Router erzeugt einen neuen CSR mit beiden Namen; sein bisheriges Zertifikat bleibt bis dahin
+   aktiv. Trägt das neue Zertifikat den Namen, wendet der Router gut eine halbe Minute später an (`cfm-XTL009`, Folgelauf): Die Zonen
+   bekommen `www-ssl` statt `www`, die Firewall öffnet den https-Port statt Port 80.
+
+Die Clients öffnen dann `https://dns.<domain>/` statt `http://<Gateway>/`.
 
 **Für die Clients** (zum Weitergeben):
 1. Einmal `install.html` öffnen (vom Admin, liegt in `tools/editor/`) und den Knopf „cfm“ in die
    Lesezeichen-Leiste ziehen.
-2. `http://<Gateway>/` öffnen – die Adresse des Routers im eigenen Netz, mit VRRP die VIP – und das
+2. `http://<Gateway>/` öffnen – die Adresse des Routers im eigenen Netz, mit VRRP die VIP; mit https
+   `https://dns.<domain>/` – und das
    Lesezeichen „cfm“ anklicken, „cfm-DNS“ wählen, als `dns` anmelden.
 3. Reiter **Gesperrt**: gesperrte Namen der letzten Minuten; Reiter **Abfragen**: die häufigsten Namen;
    Reiter **Freischaltungen**: was gerade frei ist und bis wann. Die Ansicht zeigt nur die eigene IP.
@@ -2181,8 +2245,15 @@ Einträge und machst eine befristete **dauerhaft** (bleibt auf diesem Router, je
 nach `allow` zu übernehmen) oder **löschst** sie. Hardware-Test 2026-10-31 (hAP ax³ als VRRP-Master):
 Freischaltung nach 3 s wirksam, dauerhaft machen und löschen ok.
 
-**Wichtig:** Eine Freischaltung gilt für alle Clients dieses Routers und nur auf ihm; fällt die VIP auf
-einen anderen Router, ist eine befristete dort nicht da. Clients mit „DNS über HTTPS“ im Browser gehen am
+**Mehrere Router (VRRP):** Eine befristete Freischaltung reicht der Router, der sie annimmt, sofort per REST an die
+anderen Router weiter (MGMT-Adressen aus dem Inventar, User `dns`, http bzw. https wie für die Clients; DN3.2.1):
+`cfm-XDQ011` bei ihm, `cfm-XDQ008` bei den anderen, mit demselben Ablauf und ohne zweite Meldung. Ist ein Router
+gerade nicht erreichbar, bekommt er sie nicht nachgereicht (`cfm-XDQ010`). Steht dort `401`, passt das Passwort in
+`/ppp/secret` `cfm:dnsui` nicht: `$cfmSecretPush host=<router>`. Der Nachbar übernimmt im Hintergrund, auf einem
+CRS3xx mit großem Abfrage-Log nach rund 10 s. Dauerhafte (`dnsui:perm`) gelten weiter
+nur auf dem einen Router – dafür ist `allow` da.
+
+**Wichtig:** Eine Freischaltung gilt für alle Clients des Routers. Clients mit „DNS über HTTPS“ im Browser gehen am
 Router vorbei – ihre Abfragen sieht er nicht, sperrt sie aber auch nicht. Sicherheit: 10.
 
 ### 8.15 Graylog: zentraler Syslog, LibreNMS liest mit (DU4.3, DU3.4)
@@ -2324,9 +2395,11 @@ darf). `mgmt`↔`mgmt` bewusst nicht (Entscheidung 2026-11-11); Router↔Router 
    **Läuft der Weg bis dahin über ein VPN des Internet-Routers** (z.B. LAN-LAN-VPN der Fritz!Boxen), an beiden
    Standorten `"via"="wan"` dazu (DR4.3.2): Dann leiten die Router `domain` schon jetzt an `dns` weiter (über ihre
    Standardroute, also den Internet-Router) und nehmen DNS (Port 53) aus `nets` auch am WAN an – sonst verwerfen sie
-   Anfragen des anderen Standorts, weil das LAN des Internet-Routers ihr WAN ist. Ohne Warnung; `$cfmShow` nennt den
-   Zustand und lässt den Routen-Vorschlag aus Schritt 4 weg. Ab dem `pubkey` (Schritt 3) wirkt `via` nicht mehr
-   (Hinweis in `$cfmCheck`) und kann weg.
+   Anfragen des anderen Standorts, weil das LAN des Internet-Routers ihr WAN ist. Bei VRRP mit festem WAN-Gateway
+   kommen dazu die Tabelle `cfm-wan` und Mangle-Regeln in `output`: Sie schicken die Antworten der VIP an `nets` über
+   das WAN-Gateway raus (sonst verliert RouterOS sie, TODO 128). Ohne Warnung; `$cfmShow` nennt den Zustand und lässt
+   den Routen-Vorschlag aus Schritt 4 weg. Ab dem `pubkey` (Schritt 3) wirkt `via` nicht mehr (Hinweis in `$cfmCheck`)
+   und kann weg.
 3. Den `wgsitepub` der Gegenseite als `pubkey` eintragen → Release. Beide Seiten gleich: Der Tunnel steht, sobald
    beide Peers ihre Endpoints aufgelöst haben (`cfm-wgsite` alle 2 min; `/interface/wireguard/peers/print` zeigt
    `last-handshake`). Ab jetzt routen die Router die Netze der Gegenseite durch den Tunnel. Lief der Weg bisher über
@@ -2356,7 +2429,7 @@ eine eigene Liste an seiner Lease:
 1. **Mitschneiden:** `$cfmSniff host=<router> lease=<Name> duration=2h` (DU2.3; das Gerät dabei einmal neu starten und
    bedienen, App-Anmeldung eingeschlossen). Nach Ablauf liegt die Datei unter `sniff/` auf dem Manager (`scp`). Ohne
    cfm-Router geht auch der Mitschnitt der Fritz!Box (`http://fritz.box/html/capture.html`).
-2. **Auswerten:** `tools/pcap-ziele.py <datei> --mac <MAC> --leases site/leases.rsc --list <name>` zeigt je Gerät
+2. **Auswerten:** `tools/pcap-targets.py <datei> --mac <MAC> --leases site/leases.rsc --list <name>` zeigt je Gerät
    DNS-Anfragen, TLS-Servernamen (SNI), HTTP-Hosts und Verbindungen und schlägt eine `allow`-Liste vor. Viele Namen
    unter einer Domain (`a3-eu.lifeaiot.com`, `m3-eu.lifeaiot.com`, …) → als Domain zusammenfassen:
    `"*.lifeaiot.com:tcp/443,8883"`. Feste Adressen oder Netze wie bisher.
@@ -2548,7 +2621,9 @@ sind auch die Namen englisch: `netbox-compare.py` (bis 0.9.0 `netbox-abgleich.py
    fehlende `links` (fertige Zeile fürs Hostfile), abgeschaltete Ports, Geräte außerhalb von cfm, Geräte ohne Ist,
    Kabel an einem Patchfeld (Rear-/Front-Port: der Weg dahinter wird nicht verglichen). Nachbarn vergleicht der
    Abgleich ohne Rücksicht auf Groß-/Kleinschreibung, ein DNS-Name passt auch über sein erstes Label
-   (`host.example.org:LAN` = Gerät `host`, Interface `lan`).
+   (`host.example.org:LAN` = Gerät `host`, Interface `lan`); ein Nachbar ohne Namen (z.B. ein PC) passt über seine
+   MAC, wenn das Interface am anderen Kabelende in NetBox sie trägt – so ordnet ihn auch der Import zu. Steht ein umschaltbarer Port (`portSwitch`) gerade im
+   `alt`-Profil, ist das kein ausstehender Release: `--all` zeigt ihn als Info „umgeschaltet“; NetBox behält das Soll.
 5. Ab jetzt planst du in NetBox. Ändern geht immer über die Site-Daten: `netbox-adopt.py` zeigt den Vorschlag,
    `--write` trägt ihn ins Overlay, dann `git diff`, `upload-seed.sh --site`, `$cfmCheck`, `$cfmRelease`. Danach
    wieder abgleichen. Umgekehrt: Was du direkt in cfm änderst, zeigt der Abgleich als Abweichung, bis es in NetBox
@@ -2611,6 +2686,14 @@ LLDP/MNDP), alle Adressen (am Interface, MGMT als primary IPv4 mit DNS-Namen, VI
 Rolle VRRP, feste Leases mit DNS-Namen) und die Standortkopplung als Tunnel. Vorhandenes ändert oder löscht es nicht,
 es füllt nur leere Felder; ein zweiter Lauf legt nichts mehr an. Ports, die `portDefault` erben, bekommen kein
 `cfm_port`, damit sie weiter `cfm_port_default` folgen.
+
+**Kabel zu Geräten außerhalb von cfm** (Server, NAS, Internet-Router; TODO 112): Geräte ohne `cfm_role` legt der Import
+nicht an, das bleibt bei dir (Typ, Rolle, Standort). Stehen sie schon in NetBox, legt er das Kabel an, wenn der Nachbar
+eindeutig passt: über `links` (`"ether7"="pve1:lan"`) oder LLDP/MNDP mit dem Namen des Geräts (voll oder erstes Label
+des DNS-Namens) und genau einem Interface dieses Namens (Groß-/Kleinschreibung egal); ohne Treffer, oder wenn der
+Nachbar keinen Namen meldet (PC), über seine MAC am NetBox-Interface. Beide Enden müssen frei sein. Melden an einem Port
+mehrere Nachbarn (Switch ohne cfm dahinter) oder passt nichts eindeutig, sagt der Import das mit `!` und legt kein
+Kabel an.
 
 ```bash
 tools/netbox-import.py --site <slug> --manager admin@<manager>                                  # nur der Plan aus cfm
@@ -3115,7 +3198,7 @@ Inventarname.
 | `$cfmNetbox [ver=<N>]` | Soll-Daten als JSON nach `state/netbox.json` und `state/<name>/netbox.json` für den NetBox-Abgleich (8.21); Standard letztes Release, `ver=0` = `work/` |
 | `$cfmFind [text] [host=<n>] [port=<p>] [ap=<ap>] [ssid=<s>] [vlan=<vid>] [signal=<dBm>]` | Gerät suchen: live über alle Geräte, Endpunkt-Port bzw. AP mit Band, SSID und Signal (8.11, DU1.4) |
 | `$cfmChannels` | Kanäle der APs (und des mitfunkenden CAPsMAN) live vom CAPsMAN, Sendeleistung am Anschluss + Antennengewinn = EIRP (Spalte `dBm`), Warnung bei gleichem Kanal an einem Switch |
-| `$cfmSniff host=<router> mac=<MAC,…>\|lease=<Name,…> [duration=2h] [max=20] [iface=…] [mirror=<Port>]` | Mitschnitt nur dieser Geräte auf einem Gerät mit Rolle `router`/`manager` (DU2.3); nach `dauer` holt der Manager-Tick die Datei nach `sniff/` (abholen per scp, auswerten mit `tools/pcap-ziele.py`); `stop=yes` beendet vorzeitig, ohne Argumente Übersicht. Sieht nur Verkehr über die CPU (geroutet oder eigene Radios); vom Switch-Chip gebrückten Verkehr holt `mirror=<Port>` dazu (Port zur CPU spiegeln, DU2.3.1, auf Hardware ungetestet; Last auf der CPU, am Ende zurückgebaut) |
+| `$cfmSniff host=<router> mac=<MAC,…>\|lease=<Name,…> [duration=2h] [max=20] [iface=…] [mirror=<Port>]` | Mitschnitt nur dieser Geräte auf einem Gerät mit Rolle `router`/`manager` (DU2.3); nach `dauer` holt der Manager-Tick die Datei nach `sniff/` (abholen per scp, auswerten mit `tools/pcap-targets.py`); `stop=yes` beendet vorzeitig, ohne Argumente Übersicht. Sieht nur Verkehr über die CPU (geroutet oder eigene Radios); vom Switch-Chip gebrückten Verkehr holt `mirror=<Port>` dazu (Port zur CPU spiegeln, DU2.3.1, auf Hardware ungetestet; Last auf der CPU, am Ende zurückgebaut) |
 | `$cfmWifiScan [host=<ap>] [band=2\|5\|6] [duration=10s] [data=yes] [all=yes]` | Kanal-Scan aller APs (und des mitfunkenden CAPsMAN) nacheinander über den CAPsMAN (Clients wechseln kurz), Pin-Vorschlag für 2,4 GHz (Kostenmodell 8.7, mit den anderen Funknetzen aus `others` und einem Kanalvorschlag für neue Zigbee-/Thread-Netze), für 5/6 GHz Kanal und Breite je AP als Plan „wide“ und „robust“ (DW3.9, DW3.9.2: Leistung als EIRP, Start beim laufenden Plan, Vorschlag auch bei freiem Spektrum, APs ohne Radio im Band übersprungen; `all=yes`: alle EU-Kanäle statt des Pools); `host=` ersetzt nur diesen AP in der letzten Messung; Leitfaden 8.19 |
 | `$cfmRegister name= serial= ip= [role=] [ring=] [pw=]` | Gerät für das Onboarding registrieren |
 | `$cfmOnboard sw= port= [name=]` · `$cfmOnboardStatus` · `$cfmOnboardAbort` | automatisches Onboarding |
@@ -3168,7 +3251,12 @@ es mit dem API-User aus `capsmanApi`, DU4.5).
 `cfm-agent` (Takt) und `cfm-agent-boot` (20 s nach jedem Neustart), Geräteschlüssel als `/ppp secret` `cfm:key`, Dateien `cfm/state.json`, `cfm/out/`,
 `cfm/dl/` (auf Manager und CAPsMAN mit `web/` für das Lesezeichen „cfm“, DT3.2; auf Routern `web/cfm-dns.js`), `cfm/pre.backup`, mit `hosts/<name>.post.rsc` `cfm/post.json` (deren cfm-Objekte, für
 den Probelauf), beim Probelauf `cfm/pl/` und `cfm/out/plan.txt` – auf Geräten mit `flash/` (Verzeichnis oder Disk,
-z.B. hEX) alles unter `flash/cfm/`, sonst läge es im RAM und wäre nach einem Neustart weg; Firewall-Blöcke
+z.B. hEX, CRS328) liegen `state.json`, `post.json`, `pre.backup`, Schalterstände und der TLS-Schlüssel unter
+`flash/cfm/` (übersteht einen Neustart), Manifeste, `dl/`, `pl/` und `out/` unter `cfm/` im RAM (jeder Lauf schreibt
+sie neu; schont den Flash, TODO 129). `state.json` schreibt der Agent nur, wenn sich etwas geändert hat. Vor der
+Sicherung prüft er den Platz auf dem Flash (alte Sicherung + 256 KB, ohne sie 1,25 MB); reicht er nicht, wendet er
+nicht an (`cfm-APL078`). Ein Agent 0.9.1 legte alles unter `flash/cfm/`, der erste Lauf ab 0.9.2
+räumt das Kurzlebige dort weg (`cfm-APL077`); Firewall-Blöcke
 `cfm:fwb…` (Nicht-Router) und `cfm:fw6…` (IPv6); Interface-Liste `DISC` (Nachbarsuche); Bonds
 `cfm:bond:<name>` (Peer-Bond eines MLAG-Paars `peer-<Paar>`); mit isolierten VLANs die Interface-Liste
 `cfm-iso` und der Bridge-Filter-Block `cfm:iso…`; mit `syslog` die Log-Aktion `cfmremote` samt Regeln, mit

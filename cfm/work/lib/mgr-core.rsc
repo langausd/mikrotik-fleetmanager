@@ -392,6 +392,21 @@
   :global cfmKhPin; :global cfmKhMgr; :local mk ({})
   :if ([:typeof $cfmKhPin] != "nothing") do={ :if ([$cfmKhPin]) do={ :set mk [$cfmKhMgr] } }
   :local cnt 0
+  # DNS-Selbstbedienung per https (TODO 69, DN3.2.1): Name aus dns.rsc self.name als zweiter Name im Zertifikat der
+  # Router (tls "a"), dazu je Router die MGMT-Adressen der anderen ("rpeer") - befristete Freischaltungen gehen per
+  # REST an sie weiter
+  :global cfmDns
+  :local selfFq ""
+  :local rtrIp ({})
+  :if ([:len ($cfmDns->"self"->"zones")] > 0) do={
+    :local sn [:tostr ($cfmDns->"self"->"name")]
+    :if ([:len $sn] > 0) do={
+      :set selfFq $sn
+      :if ([:typeof [:find $sn "."]] != "num") do={ :set selfFq ($sn . "." . [:tostr ($cfmG->"domain")]) }
+      :set selfFq [:convert $selfFq transform=lc]
+    }
+    :foreach rn,rd in=$inv do={ :if ((("," . [:tostr ($rd->"role")] . ",") ~ ",router,") and [:len [:tostr ($rd->"ip")]] > 0 and [$cfmEnrolled $rd]) do={ :set ($rtrIp->$rn) [:tostr ($rd->"ip")] } }
+  }
   # MACs der Router (DP3.1): Die Filter isolierter VLANs erkennen das Gateway an ihnen (ein Bridge-Filter
   # kann IP-Adressen nicht zuverlässig prüfen). Nur, wenn ein VLAN isoliert ist - sonst bliebe jedes
   # Manifest gleich
@@ -408,6 +423,12 @@
       }
     }
   }
+  # APs im Inventar (TODO 58, DW4.2.1): Der CAPsMAN entfernt feste WLAN-Interfaces von Identities, die hier
+  # fehlen (AP abgebaut, Hostfile weg). Nur im Manifest der CAPsMAN-Geräte
+  :local apl ({})
+  :local cmset ({})
+  :foreach an,ad in=$inv do={ :if (("," . [:tostr ($ad->"role")] . ",") ~ ",ap,") do={ :set ($apl->[:len $apl]) $an } }
+  :foreach c in=$cms do={ :set ($cmset->($c->"n")) 1 }
   # Version je Gerät, Quellen sammeln (archive/vN bzw. plan)
   :local dv ({})
   :local srcs ({})
@@ -474,8 +495,14 @@
           :if ($rl ~ ",router,") do={ :set ($m->"dns") $dnsH }
           :if ($rl ~ ",router," and [:len $wgpub] > 0) do={ :set ($m->"wgpub") $wgpub }
           :if ($rl ~ ",router," and [:len $wgsp] > 0) do={ :set ($m->"wgsitepub") $wgsp }
+          :if ($rl ~ ",router," and [:len $rtrIp] > 1) do={
+            :local rp ({})
+            :foreach rn,ri in=$rtrIp do={ :if ($rn != $name) do={ :set ($rp->[:len $rp]) $ri } }
+            :set ($m->"rpeer") $rp
+          }
           :if ([:len $rmac] > 0) do={ :set ($m->"rmac") $rmac }
           :if ([:len $mk] > 0) do={ :set ($m->"mk") $mk }
+          :if ([:typeof ($cmset->$name)] != "nothing" or $rl ~ ",capsman,") do={ :set ($m->"aps") $apl }
           # Zertifikat (DS3.6, lib/mgr-tls.rsc): Name, bereitliegendes Zertifikat mit Hash; ändert den Manifest-Hash
           # des Agents nicht (ein neues Zertifikat ist kein Apply)
           :if ([:len [:tostr ($cfmG->"tls"->"signer")]] > 0) do={
@@ -486,6 +513,7 @@
             :local tsv ($cfmG->"tls"->"services")
             :if ([:typeof $tsv] = "nothing") do={ :set tsv {"www-ssl";"api-ssl"} }
             :set ($m->"tls") ({"cn"=[$cfmTlsCn $name];"f"=$tf;"h"=$th;"r"=[:tonum ($cfmG->"tls"->"renew")];"s"=$tsv})
+            :if ($rl ~ ",router," and [:len $selfFq] > 0) do={ :set ($m->"tls"->"a") ({$selfFq}) }
           }
           # offener RouterOS-Auftrag ($cfmUpgrade); ändert den Manifest-Hash des Agents nicht
           :if ($pl = 0 and [:typeof ($ord->$name)] = "array") do={ :set ($m->"ros") ($ord->$name) }
@@ -764,8 +792,9 @@
         :local sd ($b . "/state/" . [$cfmLower $name])
         :local old [$cfmJson ($sd . "/status.dat")]
         :local got ""
-        # flash/ zuerst (Geräte mit Flash-Verzeichnis), sonst cfm/
-        :foreach p in={"flash/cfm/out";"cfm/out"} do={
+        # cfm/out zuerst: seit 0.9.2 liegen Status und Export dort, auch auf Geräten mit flash/ (RAM, TODO 129); flash/cfm/out
+        # nur noch für Agents 0.9.1 (APL077 räumt es beim ersten Lauf von 0.9.2 weg)
+        :foreach p in={"cfm/out";"flash/cfm/out"} do={
           :if ($got = "") do={
             :onerror e in={ /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $p . "/status.json") user="cfm" dst-path=($sd . "/status.dat") as-value; :set got $p } do={}
           }

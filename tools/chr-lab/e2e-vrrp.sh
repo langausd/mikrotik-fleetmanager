@@ -293,13 +293,19 @@ mgr '$cfmRelease all=yes' >/dev/null
 for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 5 $n || bad "$n: v5 not applied ($(stat $n res))"; done
 for i in 2 3 1; do
   expect $i '[/ip/dns/static/get [find where comment="cfm:dnssite:site2"] forward-to] = "192.168.77.1" and [:len [/ip/route/find where comment~"^cfm:rt[sb]:site2"]] = 0 and [:len [/interface/wireguard/peers/find where comment~"^cfm:wgp:site:"]] = 0 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and chain=input and in-interface-list="WAN" and src-address="192.168.77.0/24" and dst-port="53" and action=accept]] = 2' "vm$i: via=wan - DNS forwarding site2.lab and DNS from 192.168.77.0/24 on the WAN (udp+tcp), still without peer and routes (DR4.3.2)"
+  # TODO 128: answers of the VIP to the site network via the table cfm-wan (default via the WAN gateway)
+  expect $i '[/routing/table/get [find where name="cfm-wan" and comment="cfm:rtab:wan"] fib] and [:len [/ip/route/find where comment="cfm:rtw:wan" and routing-table="cfm-wan" and dst-address="0.0.0.0/0" and gateway="192.168.20.1"]] = 1 and [:len [/ip/firewall/mangle/find where comment~"^cfm:mgl:site:site2:0:" and chain=output and action=mark-routing and new-routing-mark="cfm-wan" and src-port="53" and dst-address="192.168.77.0/24"]] = 2' "vm$i: via=wan - table cfm-wan, route via the WAN gateway, mark-routing for answers from port 53 to 192.168.77.0/24 (udp+tcp, TODO 128)"
 done
 out=$(mgr '$cfmShow host=r1')
 echo "$out" | grep -q "$(txr SHW071 t='.*site2.*')" && ! echo "$out" | grep -q "192.168.77.0/24 -> " && ok "\$cfmShow: site2 via the internet router, no route proposal" || { bad "\$cfmShow via=wan"; echo "$out" | grep -A1 "site2" | head -4; }
-dn=$(r 2 ':put [/ip/dns/static/get [:pick [find where comment~"^cfm:" and type="A"] 0] name]' | tail -1)
-wandnsq() { r 4 "/ip/firewall/nat/remove [find comment=lab-dns]; /ip/firewall/nat/add chain=srcnat dst-address=192.168.20.2 protocol=udp dst-port=53 action=src-nat to-addresses=$1 comment=lab-dns; :do { :put (\"R=\" . [:resolve domain-name=$dn server=192.168.20.2]) } on-error={ :put R=err }" | grep -o 'R=.*' | tail -1; }
+dn=$(r 2 ':put [/ip/dns/static/get [:pick [find where comment~"#cfm:dns:" and type="A"] 0] name]' | tail -1)
+# query from the internet router with source $1 (src-nat) to the VIP. A new NAT rule only takes effect after a moment (before
+# that, queries left without NAT with source .20.1 and were answered - false green, 2026-12-18) -> :delay 2s.
+# Also checked: whether the rule rewrote the query (counter); plus the ARP entry on the master:
+# without TODO 128, r1 looks for the source on vrrp20 via ARP and the answer is lost
+wandnsq() { r 4 "/ip/firewall/nat/remove [find comment=lab-dns]; /ip/firewall/nat/add chain=srcnat dst-address=192.168.20.2 protocol=udp dst-port=53 action=src-nat to-addresses=$1 comment=lab-dns; :delay 2s; /ip/dns/cache/flush; :onerror e in={ :put (\"R=\" . [:resolve domain-name=$dn server=192.168.20.2]) } do={ :put \"R=err\" }; :put (\"N=\" . [/ip/firewall/nat/get [find comment=lab-dns] packets])" | grep -o '[RN]=.*' | tr '\n' ' '; }
 a=$(wandnsq 192.168.98.9); b=$(wandnsq 192.168.77.9)
-[ -n "$dn" ] && ! echo "$a" | grep -q "^R=[0-9]" && [ "${b#R=}" != err ] && [ -n "${b#R=}" ] && ok "DNS via the internet router: $dn answered from 192.168.77.9, not from 192.168.98.9 (no site network)" || bad "DNS via the internet router: $dn from .98.9 $a, from .77.9 $b"
+[ -n "$dn" ] && ! echo "$a" | grep -q "R=[0-9]" && echo "$a" | grep -q "N=[1-9]" && echo "$b" | grep -q "R=[0-9]" && echo "$b" | grep -q "N=[1-9]" && ok "DNS via the internet router: $dn answered via the VIP from 192.168.77.9 (TODO 128), not from 192.168.98.9 (no site network)" || { bad "DNS via the internet router: $dn from .98.9 $a, from .77.9 $b"; r 2 '/ip/arp/print terse where address~"192.168.77"' | head -2; }
 r 4 '/ip/firewall/nat/remove [find comment=lab-dns]' >/dev/null
 # jetzt mit dem Schlüssel der Gegenstelle; via=wan bleibt stehen -> ohne Wirkung, Hinweis in der Prüfung
 wgsite "$spub" wan
@@ -308,7 +314,7 @@ echo "$out" | grep -q "^E=0" && echo "$out" | grep -q "W cfm-CHK040 .*VLAN 20.*1
 echo "$out" | grep -q "$(txr CHK234 sw='.*site2: ')" && ok "check: via=wan with pubkey -> note (DR4.3.2)" || { bad "check via=wan with pubkey"; echo "$out" | grep -E "site2" | head -4; }
 mgr '$cfmRelease all=yes' >/dev/null
 for n in r1 r2 cm1 sw1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac; agentwait $vm 6 $n || bad "$n: v6 not applied ($(stat $n res))"; done
-for i in 2 3 1; do expect $i '[:len [/ip/firewall/filter/find where comment~"^cfm:fw" and src-address="192.168.77.0/24"]] = 0' "vm$i: with pubkey no DNS allow rule on the WAN for 192.168.77.0/24 any more (DR4.3.2)"; done
+for i in 2 3 1; do expect $i '[:len [/ip/firewall/filter/find where comment~"^cfm:fw" and src-address="192.168.77.0/24"]] = 0 and [:len [/ip/firewall/mangle/find where comment~"^cfm:mgl:"]] = 0 and [:len [/ip/route/find where comment="cfm:rtw:wan"]] = 0 and [:len [/routing/table/find where name="cfm-wan"]] = 0' "vm$i: with pubkey no DNS allow rule on the WAN for 192.168.77.0/24 any more (DR4.3.2), table cfm-wan with route and mark-routing cleaned up (TODO 128)"; done
 for i in 2 3 1; do
   expect $i '[:len [/ip/firewall/raw/find where comment~"^cfm:raw:" and dst-address="192.168.77.0/24"]] = 0 and [:len [/ip/firewall/raw/find where comment~"^cfm:raw:" and dst-address="192.168.99.0/24"]] = 1 and [:len [/ip/firewall/raw/find where comment~"^cfm:raw:"]] = 2' "vm$i: notrack for 192.168.77.0/24 goes away with the tunnel, internet and 192.168.99.0/24 stay (DR3.2.1)"
 done
@@ -419,7 +425,7 @@ r 2 ':put [:len [/log/find where message~"^cfm-RTR006 "]]' | tail -1 | grep -qE 
 kill $dpid 2>/dev/null
 
 step "14. Own DNS records (dns.rsc records, DN3.3): A, AAAA, CNAME, name with subdomains, move from post.rsc"
-dom=$(r 2 ':put [/ip/dns/static/get [find comment="cfm:dns:labpc2"] name]' | tail -1 | sed 's/^labpc2\.//')
+dom=$(r 2 ':put [/ip/dns/static/get [find comment="labpc2#cfm:dns:labpc2"] name]' | tail -1 | sed 's/^labpc2\.//')
 [ -n "$dom" ] && ok "domain of the lab: $dom" || bad "domain not readable (entry dns:labpc2 missing)"
 wf() { mgr ':local f [/file/find name="cfm/work/'"$1"'"]; :if ([:len $f] = 0) do={ /file/add name="cfm/work/'"$1"'" contents="" ; :delay 1s; :set f [/file/find name="cfm/work/'"$1"'"] }; /file/set $f contents="'"$2"'"' >/dev/null; }
 rel() { mgr '$cfmRelease all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9; }
@@ -443,7 +449,7 @@ v=$(rel)
 for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
   agentwait $vm "$v" $n && [ "$(stat $n res)" = ok ] && ok "$n: v$v with records ok" || bad "$n: v$v $(stat $n res)"
 done
-expect 2 '[:len [/ip/dns/static/find where name="mosq.'"$dom"'"]] = 1 and [:len [/ip/dns/static/find where name="mosq.'"$dom"'" and comment~"^cfm:dnsrec:"]] = 1' "r1: mosq taken over (one entry, now dnsrec)"
+expect 2 '[:len [/ip/dns/static/find where name="mosq.'"$dom"'"]] = 1 and [:len [/ip/dns/static/find where name="mosq.'"$dom"'" and comment~"cfm:dnsrec:"]] = 1' "r1: mosq taken over (one entry, now dnsrec)"
 for i in 2 3 1; do
   expect $i '[:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="A" and address=192.168.20.5]] = 1 and [:len [/ip/dns/static/find where name="nas.'"$dom"'" and type="AAAA"]] = 1 and [/ip/dns/static/get [find where name="wiki.'"$dom"'"] cname] = "nas.'"$dom"'" and [/ip/dns/static/get [find where name="wild.example"] match-subdomain] and [/ip/dns/static/get [find where name="wild.example"] ttl] = 1h' "vm$i: A, AAAA, CNAME, name with subdomains"
 done
@@ -457,5 +463,50 @@ r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get [:pick $l 
 wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"wiki\"=\"nas\"}}\n'
 v=$(rel); agentwait 2 "$v" r1 && agentwait 3 "$v" r2 >/dev/null
 for i in 2 3; do expect $i '[:len [/ip/dns/static/find where name="wild.example"]] = 0 and [:len [/ip/dns/static/find where name="nas.'"$dom"'"]] = 2' "vm$i: removed entry cleaned up, the rest stays"; done
+
+step "15. DNS self-service: a temporary unblock goes to the other routers (TODO 69, DN3.2.1)"
+wf dns.rsc ':global cfmDns {\"log\"={\"memory\"=500};\"self\"={\"zones\"={\"lan\"};\"hours\"=1}}\n'
+mgr '$cfmSecret key=user.dns value="Dns-Lab-2026"' >/dev/null
+v=$(rel)
+for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
+  agentwait $vm "$v" $n && [ "$(stat $n res)" = ok ] && ok "$n: v$v with self-service ok" || bad "$n: v$v $(stat $n res)"
+done
+# The password was in the vault before the release, its version does not change any more: the role requests the
+# secret push itself (sv=0, XDN003), the tick does it ($cfmSecretSync, here without waiting for mgrTick).
+# dnsui <vm>: true if /ppp/secret cfm:dnsui carries the password from the vault and the user dns is enabled
+dnsui() { r "$1" ':put ([:len [/ppp/secret/find where name="cfm:dnsui" and password="Dns-Lab-2026"]] = 1 and [:len [/user/find where name=dns and !disabled]] = 1)' | tail -1; }
+ssync() { mgr ':global cfmSpTry ({}); :global cfmCollect; $cfmCollect; :global cfmSecretSync; $cfmSecretSync' >/dev/null; }
+for i in 2 3 1; do expect $i '[:len [/log/find where message~"^cfm-XDN003 "]] >= 1' "vm$i: secret push requested (XDN003)"; done
+ssync
+for i in 2 3 1; do for _ in $(seq 1 10); do dnsui $i | grep -q true && break; sleep 3; done; dnsui $i | grep -q true && ok "vm$i: password there without a manual \$cfmSecretPush" || bad "vm$i: password of the self-service missing"; done
+# update from a version without forwarding (second site 2026-12-24): user and SV are right, only cfm:dnsui is missing
+r 3 '/ppp/secret/remove [find where name="cfm:dnsui"]' >/dev/null
+svz() { r 3 ':put [/ppp/secret/get [find where name="cfm:key"] comment]' | tail -1; }
+sv0=$(svz); t0=$(stat r2 t); mgr '$cfmPush host=r2 force=yes' >/dev/null
+for _ in $(seq 1 45); do [ "$(stat r2 t)" != "$t0" ] && break; sleep 4; done
+[ "$(svz)" != "$sv0" ] && svz | grep -q 'sv=0' && ok "r2: cfm:dnsui missing after the update - secret push requested" || bad "r2: no secret push requested ($sv0 -> $(svz))"
+ssync
+for _ in $(seq 1 10); do dnsui 3 | grep -q true && break; sleep 3; done
+dnsui 3 | grep -q true && [ "$(svz)" = "$sv0" ] && ok "r2: password there after the tick, SV current again" || bad "r2: password after the tick ($(dnsui 3), $(svz))"
+expect 2 '[:typeof [:find [/system/script/get [find name=cfm-dnsreq] source] ":local peers ({\"192.168.10.2\";\"192.168.10.22\"})"]] = "num" and [/system/script/get [find name=cfm-dnsreq] policy] ~ "sensitive" and [:len [/ppp/secret/find where name="cfm:dnsui" and comment="cfm-sys:dnsui"]] = 1' "r1: cfm-dnsreq knows cm1 and r2 (rpeer), password in /ppp/secret by secret push"
+# request from cm1 to r1 via REST (like the bookmark), client 192.168.20.42
+r 1 ':onerror e in={ :put ("B=" . ([/tool/fetch url="http://192.168.10.21/rest/execute" http-method=post http-header-field="Content-Type: application/json" http-data="{\"script\":\":log info \\\"cfm-dnsreq: heise.de 192.168.20.42\\\"; /system/script/run cfm-dnsreq\",\"as-string\":\"yes\"}" user=dns password="Dns-Lab-2026" output=user as-value]->"data")) } do={ :put ("B=ERROR " . $e) }' | grep -q "B=ERROR" && bad "REST request to r1 failed" || ok "REST request to r1 (heise.de)"
+expect 2 '[:len [/ip/dns/static/find where name="heise.de" and comment~"^dnsui:tmp:[0-9]+ 192.168.20.42\$"]] = 1 and [:len [/log/find where message~"^cfm-XDQ011 .*heise.de.* 2 "]] = 1' "r1: heise.de unblocked and forwarded to 2 routers"
+for i in 3 1; do
+  # the neighbour works in the background (without as-string)
+  for _ in $(seq 1 15); do r $i ':put [:len [/log/find where message~"^cfm-XDQ008:heise.de:"]]' | tail -1 | grep -qx 1 && break; sleep 1; done
+  expect $i '[:len [/ip/dns/static/find where name="heise.de" and forward-to="cfm-upstream" and comment~"^dnsui:tmp:[0-9]+ 192.168.20.42\$"]] = 1 and [:len [/log/find where message~"^cfm-XDQ008:heise.de:"]] = 1 and [:len [/log/find where message~"^cfm-DNS010:"]] = 0' "vm$i: unblock taken over from r1 (same expiry, no notification of its own)"
+done
+u1=$(r 2 ':put [/ip/dns/static/get [find where name="heise.de"] comment]' | tail -1 | cut -d: -f3 | cut -d' ' -f1)
+u2=$(r 3 ':put [/ip/dns/static/get [find where name="heise.de"] comment]' | tail -1 | cut -d: -f3 | cut -d' ' -f1)
+[ -n "$u1" ] && [ "$u1" = "$u2" ] && ok "r2 has the same expiry as r1 ($u1)" || bad "expiry r1=$u1 r2=$u2"
+# forwarded request that has expired: not taken over
+r 3 ':log info "cfm-dnsfwd: alt.example 1 192.168.20.42"; /system/script/run cfm-dnsreq' >/dev/null
+expect 3 '[:len [/ip/dns/static/find where name="alt.example"]] = 0 and [:len [/log/find where message~"^cfm-XDQ009:alt.example:"]] = 1' "r2: expired forward not taken over (XDQ009)"
+r 3 '/system/script/run cfm-dnsreq' >/dev/null
+expect 3 '[:len [/log/find where message~"^cfm-XDQ00[89]:"]] = 2' "r2: second run processes nothing twice"
+wf dns.rsc ':global cfmDns ({})\n'
+v=$(rel); agentwait 2 "$v" r1 >/dev/null; agentwait 3 "$v" r2 >/dev/null; agentwait 1 "$v" cm1 >/dev/null
+for i in 2 3 1; do expect $i '[:len [/ip/dns/static/find where comment~"^dnsui:"]] = 0 and [:len [/ppp/secret/find where name="cfm:dnsui"]] = 0 and [:len [/system/script/find where name=cfm-dnsreq]] = 0' "vm$i: without self-service unblocks, password and script are gone"; done
 
 echo; echo "Result: $pass ok, $fail failed"; [ $fail -eq 0 ]

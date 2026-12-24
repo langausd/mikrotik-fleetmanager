@@ -35,7 +35,9 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`doc-sync.py`](#doc-syncpy) | track translations of the docs per section: what needs updating in a language? |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor and cfm-DNS as bookmarks for WebFig |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS update for devices without internet |
-| [`pcap-ziele.py`](#pcap-zielepy) | internet targets of a device from a capture, proposal for `allow` |
+| [`rf-others.py`](#rf-otherspy) | other radio networks (Zigbee, Thread …) for `wifi.rsc` `others`: channel and energy from Zigbee2MQTT, ZHA, OpenThread |
+| [`npk-verify.py`](#npk-verifypy) | check RouterOS packages before uploading (NPK signature, SHA-256 from MikroTik) |
+| [`pcap-targets.py`](#pcap-targetspy) | internet targets of a device from a capture, proposal for `allow` |
 | [`wlan-btm.py`](#wlan-btmpy) | Wi-Fi capture: can a client do transition suggestions (802.11v), does it get any? |
 | [`wifi-sign.py`](#wifi-signpy) | Wi-Fi sign as an A4 PDF: QR code, SSID, passphrase (de/en) |
 | [`netbox-compare.py`](#netbox-comparepy) | compare the planning in NetBox with cfm (intended) and the devices (live) |
@@ -405,8 +407,48 @@ is through, stop the mirror with Ctrl+C.
 * Without root: `--port 8080` and a forward from port 80 to it; `--bind <IP>` listens only on one address.
 * The devices must reach your computer on port 80 (firewall of the computer). The packages are signed by MikroTik,
   RouterOS checks that when installing.
+* Checksums (DV1.4.1): for every package the mirror also fetches `<package>.npk.sha256` from MikroTik and discards a
+  package whose SHA-256 does not match. Without a checksum (offline, not in the cache) it warns and checks only the
+  NPK signature; so put it next to packages you place by hand (`npk-verify.py --save`).
 
-## `pcap-ziele.py`
+## `npk-verify.py`
+
+Checks RouterOS packages before you put them on the manager (`cfm/pkg/<ver>/`, manager without internet) or into the
+mirror's cache (TODO 37, DV1.4.1): NPK signature (for `all_packages-*.zip` the zip header) and SHA-256 against the
+checksum MikroTik places next to every package.
+
+```bash
+tools/npk-verify.py ~/Downloads/routeros-7.25.2-arm64.npk ~/Downloads/wifi-qcom-7.25.2-arm64.npk
+tools/npk-verify.py --save pkg/7.25.2/          # directory; store fetched checksums next to the files as .sha256
+tools/npk-verify.py --offline --strict pkg/     # only checksums next to the files; no checksum = error
+```
+
+* The checksum comes from `<file>.sha256` next to the file, otherwise from `download.mikrotik.com/routeros/<ver>/`
+  (version from the file name); `--offline` fetches nothing.
+* Per file `ok`, `WRONG`, `no NPK signature` or `unchecked`; exit code 1 on `WRONG` or a missing signature, with
+  `--strict` also on `unchecked`.
+* The manager itself only checks the NPK signature when downloading: RouterOS cannot compute SHA-256 in a script
+  (`:convert transform=` only knows `md5` and `sha512`).
+
+## `rf-others.py`
+
+Puts together the entries for `wifi.rsc` `others` (TODO 51, DW3.5.1): other radio networks in the 2.4 GHz band that
+`$cfmWifiScan` takes into account for the channel proposal. Without a file it asks per network (type, channel,
+energy, next to which AP); with a file it reads channel and energy itself:
+
+```bash
+tools/rf-others.py --overlay site-x                         # interactive, APs of the site to choose from
+tools/rf-others.py --z2m configuration.yaml --near ap1      # Zigbee2MQTT (also bridge/info as JSON)
+tools/rf-others.py --zha config_entry-zha.json --near ap2   # ZHA diagnostics from Home Assistant: channel, energy in %
+tools/rf-others.py --ot ot-ctl.txt --key otbr               # output of "ot-ctl channel" and "ot-ctl scan energy"
+```
+
+The output is the line `"others"={…}` for `wifi.rsc` and per network the value for the energy field of the wizard.
+Where the values are in Zigbee2MQTT, ZHA and OpenThread: admin guide 8.7 ("Finding the values").
+
+## `pcap-targets.py`
+
+*Called `pcap-ziele.py` up to 0.9.1; old name and option `--liste` (now `--list`) are gone since 1.0.*
 
 A device is to go into a zone without internet (e.g. IoT), but needs its cloud. You can permit it with an `allow` list
 in `global.rsc` (admin guide, `policy`/`allow`) – before that you have to know which names and ports the device
@@ -420,8 +462,8 @@ talks to. The script reads a capture for that.
 2. Evaluate:
 
 ```bash
-tools/pcap-ziele.py mitschnitt.eth --leases site/leases.rsc        # which devices are in it?
-tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --list iot-geraet
+tools/pcap-targets.py mitschnitt.eth --leases site/leases.rsc        # which devices are in it?
+tools/pcap-targets.py mitschnitt.eth --mac 02:00:00:00:00:AA --list iot-geraet
 ```
 
 Per device you see the DNS queries, the connections to the internet (port, address, name from DNS, TLS or HTTP) and

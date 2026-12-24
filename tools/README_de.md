@@ -35,7 +35,9 @@ unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst d
 | [`doc-sync.py`](#doc-syncpy) | Übersetzungen der Doku abschnittsweise verfolgen: was ist in einer Sprache nachzuziehen? |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor und cfm-DNS als Lesezeichen für WebFig |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS-Update für Geräte ohne Internet |
-| [`pcap-ziele.py`](#pcap-zielepy) | Internet-Ziele eines Geräts aus einem Mitschnitt, Vorschlag für `allow` |
+| [`rf-others.py`](#rf-otherspy) | andere Funknetze (Zigbee, Thread …) für `wifi.rsc` `others`: Kanal und Energie aus Zigbee2MQTT, ZHA, OpenThread |
+| [`npk-verify.py`](#npk-verifypy) | RouterOS-Pakete vor dem Hochladen prüfen (NPK-Kennung, SHA-256 von MikroTik) |
+| [`pcap-targets.py`](#pcap-targetspy) | Internet-Ziele eines Geräts aus einem Mitschnitt, Vorschlag für `allow` |
 | [`wlan-btm.py`](#wlan-btmpy) | WLAN-Mitschnitt: kann ein Client Wechselvorschläge (802.11v), bekommt er welche? |
 | [`wifi-sign.py`](#wifi-signpy) | WLAN-Schild als A4-PDF: QR-Code, SSID, Passphrase (de/en) |
 | [`netbox-compare.py`](#netbox-comparepy) | Planung in NetBox mit cfm (Soll) und den Geräten (Ist) abgleichen |
@@ -413,8 +415,48 @@ Ist das Update durch, beendest du den Spiegel mit Strg+C.
 * Ohne root: `--port 8080` und eine Weiterleitung von Port 80 dorthin; `--bind <IP>` lauscht nur auf einer Adresse.
 * Die Geräte müssen deinen Rechner auf Port 80 erreichen (Firewall des Rechners). Die Pakete sind
   von MikroTik signiert, RouterOS prüft das beim Installieren.
+* Prüfsummen (DV1.4.1): Zu jedem Paket holt der Spiegel `<paket>.npk.sha256` von MikroTik mit und verwirft ein Paket,
+  dessen SHA-256 nicht passt. Ohne Prüfsumme (offline, nicht im Zwischenspeicher) warnt er und prüft nur die
+  NPK-Kennung; lege sie deshalb neben von Hand abgelegte Pakete (`npk-verify.py --save`).
 
-## `pcap-ziele.py`
+## `npk-verify.py`
+
+Prüft RouterOS-Pakete, bevor du sie auf den Manager (`cfm/pkg/<ver>/`, Manager ohne Internet) oder in den
+Zwischenspeicher des Spiegels legst (TODO 37, DV1.4.1): NPK-Kennung (bei `all_packages-*.zip` der Zip-Kopf) und
+SHA-256 gegen die Prüfsumme, die MikroTik neben jedes Paket legt.
+
+```bash
+tools/npk-verify.py ~/Downloads/routeros-7.25.2-arm64.npk ~/Downloads/wifi-qcom-7.25.2-arm64.npk
+tools/npk-verify.py --save pkg/7.25.2/          # Verzeichnis; geholte Prüfsummen als .sha256 daneben ablegen
+tools/npk-verify.py --offline --strict pkg/     # nur Prüfsummen daneben; ohne Prüfsumme = Fehler
+```
+
+* Die Prüfsumme kommt aus `<datei>.sha256` daneben, sonst von `download.mikrotik.com/routeros/<ver>/` (Version aus
+  dem Dateinamen); `--offline` holt nichts.
+* Je Datei `ok`, `FALSCH`, `keine NPK-Kennung` oder `ungeprüft`; Exit-Code 1 bei `FALSCH` oder fehlender Kennung, mit
+  `--strict` auch bei `ungeprüft`.
+* Der Manager prüft beim Download selbst nur die NPK-Kennung: RouterOS kann per Skript keine SHA-256 rechnen
+  (`:convert transform=` kennt nur `md5` und `sha512`).
+
+## `rf-others.py`
+
+Stellt die Einträge für `wifi.rsc` `others` zusammen (TODO 51, DW3.5.1): andere Funknetze im 2,4-GHz-Band, die
+`$cfmWifiScan` in den Kanalvorschlag einrechnet. Ohne Datei fragt es je Netz nach (Typ, Kanal, Energie, neben welchem
+AP), mit Datei liest es Kanal und Energie selbst:
+
+```bash
+tools/rf-others.py --overlay site-x                         # interaktiv, APs des Standorts zur Auswahl
+tools/rf-others.py --z2m configuration.yaml --near ap1      # Zigbee2MQTT (auch bridge/info als JSON)
+tools/rf-others.py --zha config_entry-zha.json --near ap2   # ZHA-Diagnose aus Home Assistant: Kanal, Energie in %
+tools/rf-others.py --ot ot-ctl.txt --key otbr               # Ausgabe von "ot-ctl channel" und "ot-ctl scan energy"
+```
+
+Ausgabe ist die Zeile `"others"={…}` für `wifi.rsc` und je Netz der Wert für das Energie-Feld des Wizards. Wo die
+Werte in Zigbee2MQTT, ZHA und OpenThread stehen: Admin-Guide 8.7 („Werte finden“).
+
+## `pcap-targets.py`
+
+*Bis 0.9.1 `pcap-ziele.py`; der alte Name und die Option `--liste` (jetzt `--list`) sind mit 1.0 entfallen.*
 
 Ein Gerät soll in eine Zone ohne Internet (z.B. IoT), braucht aber seine Cloud. Freigeben kannst du
 sie mit einer `allow`-Liste in `global.rsc` (Admin-Guide, `policy`/`allow`) – vorher musst du wissen,
@@ -429,8 +471,8 @@ welche Namen und Ports das Gerät anspricht. Das Skript liest dazu einen Mitschn
 2. Auswerten:
 
 ```bash
-tools/pcap-ziele.py mitschnitt.eth --leases site/leases.rsc        # welche Geräte sind drin?
-tools/pcap-ziele.py mitschnitt.eth --mac 02:00:00:00:00:AA --list iot-geraet
+tools/pcap-targets.py mitschnitt.eth --leases site/leases.rsc        # welche Geräte sind drin?
+tools/pcap-targets.py mitschnitt.eth --mac 02:00:00:00:00:AA --list iot-geraet
 ```
 
 Je Gerät siehst du die DNS-Anfragen, die Verbindungen ins Internet (Port, Adresse, Name aus DNS,

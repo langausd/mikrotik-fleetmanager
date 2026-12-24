@@ -316,6 +316,7 @@
     :if ($t = "bt") do={ :set fs ",2402-2480" }
     :if ([:len $fs] > 0) do={ :set d ($d . ", " . [:pick $fs 1 [:len $fs]] . " MHz") }
     :if ([:len $nr] > 0) do={ :set d ($d . {%SCN049 nr=$nr%}) }
+    :if ([:typeof ($e->"energy")] = "array") do={ :set d ($d . {%SCN054 n=[:len ($e->"energy")]%}) }
     :put ({%SCN043 k=$k d=$d%})
   }
   # aktueller Stand (Status-Feld radios: "c2412/ax/…")
@@ -403,6 +404,14 @@
             :if ($d < 0) do={ :set d (0 - $d) }
             :if ($d = 0) do={ :set sc ($sc + 100) }
             :if ($d = 1) do={ :set sc ($sc + 2) }
+          }
+          # am Koordinator gemessene Energie (TODO 51, wifi.rsc energy): dBm wie ein WLAN mit diesem Signal
+          # ((dBm + 95) / 5, -60 = 7 = fast zwei voll überlappende APs), Prozent (ZHA) * 0,12 (100 % = 12)
+          :local ev [:tonum ($e->"energy"->[:tostr $z])]
+          :if ([:typeof $ev] = "num") do={
+            :local ew (($ev * 12) / 100)
+            :if ($ev < 0) do={ :set ew (($ev + 95) / 5) }
+            :if ($ew > 0) do={ :set sc ($sc + $ew) }
           }
           # 26 verliert nur gleiche Kosten (halber Punkt), der Abstand entscheidet erst danach
           :set sc ($sc * 2)

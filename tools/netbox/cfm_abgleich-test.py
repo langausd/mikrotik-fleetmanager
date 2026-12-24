@@ -49,7 +49,8 @@ def objekte(nb, rk="role"):
         ifs[i] = NS(pk=i, name=o["name"], device=devs[o["device"]], type=o["type"], enabled=o.get("enabled", True),
                     mode=o.get("mode") or "", untagged_vlan=vl.get(o.get("untagged_vlan")),
                     tagged_vlans=Menge(vl[x] for x in o.get("tagged_vlans") or []),
-                    custom_field_data=o.get("custom_fields") or {}, cable=o.get("cable"), link_peers=[], lag=None)
+                    custom_field_data=o.get("custom_fields") or {}, cable=o.get("cable"), link_peers=[], lag=None,
+                    mac_address=o.get("mac_address"))
     for i, o in nb._all("dcim/interfaces").items():
         if o.get("lag"):
             ifs[i].lag = ifs[o["lag"]]
@@ -96,6 +97,8 @@ class OrmTest(unittest.TestCase):
     def test_orm_gleich_rest(self):
         nb = it.MemNB()
         self.t.importiere(nb)
+        i1 = next(iter(nb._all("dcim/interfaces")))
+        nb.patch("dcim/interfaces", i1, {"mac_address": "02:00:00:00:00:4a"})   # TODO 112: MAC im Plan, beide Wege
         rest = ab.plan_from_netbox(nb, "s1")
         orm = cs.plan_aus_objekten("s1", *objekte(nb))
         for k in ("devices", "interfaces", "vlans", "prefixes", "tunnels"):

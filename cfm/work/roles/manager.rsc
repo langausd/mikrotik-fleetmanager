@@ -160,6 +160,19 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
 # --- SFTP-Zugang der Geräte (User cfmd-<name> legt $cfmEnroll an) ---
 $cfmEnsure m="/user/group" k="grp:dev" n=({"name"="cfm-dev"}) p=({"name"="cfm-dev";"policy"="ssh,ftp,read"})
 
+# --- Onboarding-Schlüssel (O3 Variante A2, DO1.8.1): User cfm-onb, sobald der Vault onboard.key hat. Nur von der
+#     eigenen MGMT-IP (der Manager ruft ihn per ssh-exec an sich selbst), nur per Key; den privaten
+#     Onboarding-Schlüssel und als erlaubten Key den Host-Schlüssel des Managers setzt $cfmOnbKey je Onboarding-Sitzung
+#     (lib/mgr-onboard.rsc). fetch (sftp) braucht read,write,test,ftp. Ohne Schlüssel räumt die GC auf ---
+:local onbMe ""
+:foreach m in=($cfmG->"managers") do={
+  :if ([:len $onbMe] = 0 and [:len [/ip/address/find where address~("^" . [:tostr $m] . "/")]] > 0) do={ :set onbMe [:tostr $m] }
+}
+:if ([:len $onbMe] > 0 and [:len [/ppp/secret/find where name="cfm:onboard.key"]] > 0) do={
+  $cfmEnsure m="/user/group" k="grp:onb" n=({"name"="cfm-onb"}) p=({"name"="cfm-onb";"policy"="ssh,ftp,read,write,test"})
+  $cfmEnsure m="/user" k="user:cfm-onb" n=({"name"="cfm-onb"}) p=({"name"="cfm-onb";"group"="cfm-onb";"address"=($onbMe . "/32");"disabled"="no"}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
+}
+
 # --- Manager-Schlüssel auch für die Admin-User aus users: $cfm*-Befehle nutzen ssh-exec mit dem
 #     Schlüssel des angemeldeten Users – nötig, sobald der Werks-User admin abgeschaltet ist ---
 :foreach u,g in=($cfmG->"users") do={

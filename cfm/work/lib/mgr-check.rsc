@@ -209,7 +209,7 @@
   # DNS-Selbstbedienung (DN3.2): Zonen vorhanden, deny als Domainnamen, hours 1..168, User-Name, RAM-Log nötig
   :local ds ($cfmDns->"self")
   :if ([:typeof $ds] = "array") do={
-    :foreach k,v in=$ds do={ :if (!($k ~ "^(zones|deny|hours|user)\$")) do={ :set ($warn->[:len $warn]) ({%CHK111 dn=$dn k=$k%}) } }
+    :foreach k,v in=$ds do={ :if (!($k ~ "^(zones|deny|hours|user|name|addr)\$")) do={ :set ($warn->[:len $warn]) ({%CHK111 dn=$dn k=$k%}) } }
     :if ([:len ($ds->"zones")] = 0) do={ :set ($warn->[:len $warn]) ({%CHK112 dn=$dn%}) }
     :foreach z in=($ds->"zones") do={
       :local zf false
@@ -228,6 +228,12 @@
       :if ([:len [:tostr ($cfmG->"notify"->"url")]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK119 dn=$dn%}) }
       :if ([:len ($cfmDns->"servers")] = 0) do={ :set ($warn->[:len $warn]) ({%CHK120 dn=$dn%}) }
     }
+    # Name für https (TODO 69, DN3.2.1): Label oder voller Name, feste IPv4-Adresse dazu; ohne tls nur http
+    :local sn [:tostr ($ds->"name")]
+    :local sa [:tostr ($ds->"addr")]
+    :if ([:len $sn] > 0 and ((![$dnOk $sn] and !($sn ~ "^[a-z0-9]([a-z0-9-]*[a-z0-9])?\$")) or $sn ~ "[A-Z]")) do={ :set ($err->[:len $err]) ({%CHK235 dn=$dn sn=$sn%}) }
+    :if (([:len $sn] > 0) != ([:len $sa] > 0) or ([:len $sa] > 0 and [:typeof [:toip $sa]] != "ip")) do={ :set ($err->[:len $err]) ({%CHK236 dn=$dn sn=$sn sa=$sa%}) }
+    :if ([:len $sn] > 0 and ([:len [:tostr ($cfmG->"tls"->"signer")]] = 0 or [:len [:tostr ($cfmG->"services"->"www-ssl")]] = 0)) do={ :set ($warn->[:len $warn]) ({%CHK237 dn=$dn sn=$sn%}) }
   }
   # Asymmetrisches Routing (DR3.2, DR3.2.1): in lib/mgr-checkn.rsc ($cfmCheckNet), neben den Standort-Netzen
   # Bandbreitenlimit (DR2.7): "Download/Upload" mit k/M/G, wirkt nur mit Router-Interface und Subnetz

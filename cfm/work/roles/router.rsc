@@ -242,7 +242,8 @@ $cfmSet m="/ip/dns" p=$dp
 # (DG4.6), nur mit dns.rsc. Ohne baut die Rolle selbst ab, was die GC nicht kennt - so muss das Modul dafür nicht auf
 # dem Manager liegen (tools/upload-seed.sh lädt es nur für Sites mit dns.rsc hoch): Log-Regeln (ohne comment) der
 # Aktion cfmdns und dns,!packet an cfmremote, solange es die Aktion noch gibt (sonst blieben sie ungültig stehen,
-# und find action= träfe die Standardregeln), dazu befristete Freischaltungen (liefen sonst nie ab)
+# und find action= träfe die Standardregeln), dazu befristete Freischaltungen (liefen sonst nie ab) und das Passwort
+# der Weitergabe an die anderen Router (/ppp/secret cfm:dnsui)
 :if ([:len $cfmDns] > 0) do={ :set cfmCtx ({"dup"=$dup}); $cfmFeat "router.dns" } else={
   :if ($cfmDry != true) do={
     :if ([:len [/system/logging/action/find where name="cfmdns"]] > 0) do={ /system/logging/remove [find where action="cfmdns"] }
@@ -250,6 +251,8 @@ $cfmSet m="/ip/dns" p=$dp
       :foreach i in=[/system/logging/find where action="cfmremote"] do={ :if ([:tostr [/system/logging/get $i topics]] = "dns;!packet") do={ /system/logging/remove $i } }
     }
     /ip/dns/static/remove [find where comment~"^dnsui:tmp:"]
+    # Passwort der Weitergabe (DN3.2.1, Secret-Push) - kein cfm:-Objekt, die GC kennt es nicht
+    /ppp/secret/remove [find where name="cfm:dnsui"]
   }
 }
 # DNS-Namen (DN1.1): feste Leases und alle aufgenommenen Geräte (MGMT-Adresse, Liste im Manifest) als
@@ -260,7 +263,7 @@ $cfmSet m="/ip/dns" p=$dp
     :foreach hn,hip in=($cfmMf->"dns") do={ :if ([:typeof ($dnsN->$hn)] = "nothing") do={ :set ($dnsN->$hn) $hip } }
   }
   :foreach hn,hip in=$dnsN do={
-    $cfmEnsure m="/ip/dns/static" k=("dns:" . $hn) n=({"name"=($hn . "." . $dom)}) p=({"name"=($hn . "." . $dom);"address"=[:tostr $hip]})
+    $cfmEnsure m="/ip/dns/static" k=("dns:" . $hn) h=$hn n=({"name"=($hn . "." . $dom)}) p=({"name"=($hn . "." . $dom);"address"=[:tostr $hip]})
   }
 }
 # Zeit der Router selbst (TODO 59): wan.ntp (Text oder Liste), sonst der DNS-Server aus wan (meist der
@@ -284,11 +287,12 @@ $cfmSet m="/system/ntp/server" p=({"enabled"="yes"})
 }
 # --- Standortkopplung (DR4.3): Feature-Modul lib/router.site.rsc, nur mit sites in wireguard.rsc. Je Standort ein
 #     Interface wg-site-<name> in der Zone Z-<name>, Routen zu dessen Netzen (bei VRRP mit Rückfall über die MGMT-VIP),
-#     DNS-Weiterleitung seiner Domain; erster Upstream für die Auflösung der Endpoint-Namen ---
+#     DNS-Weiterleitung seiner Domain; erster Upstream für die Auflösung der Endpoint-Namen; WAN-Gateway für die
+#     DNS-Antworten der VIP an Standorte über das WAN (DR4.3.2, TODO 128) ---
 :local up1 ""
 :if ([:len $dup] > 0) do={ :set up1 [:tostr [:pick [:toarray $dup] 0]] } else={ :onerror e in={ :set up1 [:tostr [:pick [:toarray [/ip/dns/get dynamic-servers]] 0]] } do={} }
 :if ($siteOn) do={
-  :set cfmCtx ({"wgV"=$wgV;"mv"=$mv;"up"=$up1}); $cfmFeat "router.site"
+  :set cfmCtx ({"wgV"=$wgV;"mv"=$mv;"up"=$up1;"wgw"=[:tostr ($cfmHost->"wan"->"gw")]}); $cfmFeat "router.site"
 }
 # --- DynDNS (DR4.4, wireguard.rsc self.ddns): type "cloud" = MikroTik-Cloud-Name je Gerät (<SN>.sn.mynetname.net);
 #     type "dyndns2" = Skript cfm-ddns (Rumpf lib/router.ddns.rsc) meldet die öffentliche Adresse an den Anbieter, nur auf
@@ -385,6 +389,9 @@ $cfmSet m="/system/ntp/server" p=({"enabled"="yes"})
 :if ([:len ($cfmDns->"self"->"zones")] > 0) do={
   :local wp [:tostr ($cfmG->"services"->"www")]
   :if ([:len $wp] = 0) do={ :set wp "80" }
+  # per https (TODO 69, DN3.2.1), sobald das Zertifikat den Namen aus self.name trägt
+  :global cfmSelfHttps
+  :if ([$cfmSelfHttps]) do={ :set wp [:tostr ($cfmG->"services"->"www-ssl")] }
   :foreach z in=($cfmDns->"self"->"zones") do={
     :if (($zones->$z) = 1) do={ :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"in-interface-list"=("Z-" . $z);"protocol"="tcp";"dst-port"=$wp}) }
   }

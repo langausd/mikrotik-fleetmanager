@@ -39,7 +39,11 @@ Then:
 
 * **DNS:** for each device `_acme-challenge.<name>.<domain> CNAME <cname_target>` (the same target for all). A device
   added later only needs this record – no new registration. `cfm-cert-signer.py -c … --cnames` prints the lines for
-  all known names.
+  all known names, including those from `extra_names`.
+* **Additional names (`extra_names`):** apart from its CN, a CSR may only carry names from this list, e.g. the name of
+  the DNS self-service (`dns.rsc` `self.name`, admin guide 8.14, DN3.2.1), which every router also takes into its
+  certificate: `"extra_names": ["dns.site.example.org"]`. Each of these names needs the CNAME `_acme-challenge.<name>`
+  to the same target as well.
 * **Firewall of the signer:** open port 8080 only for the managers; the acme-dns API only for localhost or the hosts
   with their own client.
 * **Manager:** `tls` in `global.rsc` (admin guide 8.20), `authorized_keys.cfm-cert`, release.
@@ -49,7 +53,7 @@ Then:
 
 ## What the signer checks
 
-* CSR signature valid, CN below one of the `domains`, no further names in the SAN.
+* CSR signature valid, CN below one of the `domains`, in the SAN apart from the CN only names from `extra_names`.
 * A CSR whose public key was already signed is not signed again (`state`); `--force <CN>` forces it. Renewal is
   triggered by the device (new key, `tls.renew` in `global.rsc`).
 * The issued certificate must match the public key of the CSR, otherwise it is discarded.

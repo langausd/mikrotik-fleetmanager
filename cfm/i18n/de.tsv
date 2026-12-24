@@ -76,6 +76,10 @@ APL072	-	# Soll-Objekte
 APL074	L	Watchdog - Apply läuft noch, einmal ausgesetzt: nächste Prüfung nach einem weiteren Intervall, dann auch bei hängendem Apply Rollback
 APL075	L	{f} per Name nicht lesbar, über die Dateiliste gelesen (Versuch {t})
 APL076	L	Datei {f} nicht lesbar ({n} Versuche)
+APL077	L	kurzlebige Dateien aus {dir} entfernt ({n}) - Manifeste, Downloads und Ausgaben liegen jetzt unter {tmp} (RAM, schont den Flash)
+APL078	L	v{v} nicht angewendet: zu wenig Platz für die Sicherung ({free} KB frei, nötig {req} KB) - alte Dateien vom Flash löschen
+APL079	L	Dateien von v{v} nach dem Neustart neu geladen (dl/ liegt im RAM)
+APL080	L	Dateien der angewendeten Version nicht ladbar: {e}
 APL900	-	Warnung: 
 AUT000	-	Automatik des Managers
 AUT001	L	{name} meldet nach dem Push Secrets v{sv} (Vault v{vv}) - Secret-Push sofort
@@ -269,7 +273,7 @@ CHK107	L	{dn}forward {fd}: {a} ist keine IPv4-Adresse
 CHK108	L	{dn}log memory {dlm} (Zeilen als Zahl, 0 = aus)
 CHK109	L	{dn}log syslog {dls} (yes oder no)
 CHK110	L	{dn}log syslog=yes wirkt nur mit syslog in global.rsc
-CHK111	L	{dn}self: unbekannter Schlüssel {k} (zones, deny, hours, user)
+CHK111	L	{dn}self: unbekannter Schlüssel {k} (zones, deny, hours, user, name, addr)
 CHK112	L	{dn}self ohne zones - Selbstbedienung aus
 CHK113	L	{dn}self zones: keine geroutete Zone {z} in vlans.rsc
 CHK114	L	{dn}self deny: {a} ist kein Domainname (klein geschrieben)
@@ -393,9 +397,9 @@ CHK231	-	dns.rsc records
 CHK232	L	{dn}{name}: {v} nimmt RouterOS als Eintrag nicht an (bad A data) - Sperren gehen über adlists
 CHK233	L	{sw}via {via} unbekannt - nur "wan" (Standort über den Internet-Router, DR4.3.2)
 CHK234	L	{sw}via=wan wirkt mit pubkey nicht mehr (Tunnel statt Internet-Router) - Eintrag entfernen
-CHK235	L	capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"
-CHK236	L	capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 6.7)
-CHK237	L	capsmanApi: "plain" wirkt nur mit "ssl"="yes"
+CHK235	L	{dn}self name {sn} ist kein gültiger Name (Label oder voller Name, klein)
+CHK236	L	{dn}self name und addr gehören zusammen, addr als IPv4-Adresse (name={sn}, addr={sa})
+CHK237	L	{dn}self name {sn} ohne tls.signer oder www-ssl in services - die Selbstbedienung bleibt bei http
 CHK238	L	capsmanApi: "sslPort" ist keine Zahl ({csp})
 CHK239	L	global.rsc sshHostKeys: "pin" oder leer, nicht "{shk}"
 CHK240	L	global.rsc hook.hostKey: OpenSSH-Format "ssh-ed25519 AAAA..." (z.B. aus ssh-keyscan -t ed25519 <host>)
@@ -403,6 +407,9 @@ CHK241	L	sshHostKeys=pin: keine Adresse aus managers gehört zu einem Manager mi
 CHK242	L	sshHostKeys=pin: privater Host-Key von {n} nicht im Vault - $cfmHostKeySave host={n} (für den Ersatz des Managers, $cfmHostKeyRestore)
 CHK243	L	sshHostKeys=pin: hook.host ohne hook.hostKey - die externe Sicherung scheitert an der Host-Key-Prüfung
 CHK244	L	sshHostKeys=pin: zur Adresse {ip} aus managers gibt es keinen Manager mit Host-Key im Inventar - die Geräte nutzen sie nicht, bis er aufgenommen ist
+CHK245	L	capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"
+CHK246	L	capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 6.7)
+CHK247	L	capsmanApi: "plain" wirkt nur mit "ssl"="yes"
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
 CHW002	L	wifi.rsc: SSID-Schlüssel cap ist reserviert (Datapath cfm-cap der APs, DW1.3)
@@ -491,6 +498,8 @@ CHW084	L	wifi.rsc: channels 5: {over} MHz mit bis zu {w5} MHz reicht über 5725 
 CHW085	-	wifi.rsc: 5 GHz mit DFS-Kanälen (
 CHW086	-	{s}Pool {dc}
 CHW087	L	{s}): nach jedem Start eines Radios dort mindestens 60 s kein 5 GHz (CAC), bei Radar Kanalwechsel - auch im lokalen Fallback der APs
+CHW088	L	wifi.rsc others {k}: energy gilt nur für zigbee und thread (Typ {t}), wird ignoriert
+CHW089	L	wifi.rsc others {k}: energy als {{"11"=-82;...}} - Kanal 11 bis 26, ganze Zahl von -100 bis 100 (dBm oder Prozent)
 DNS000	-	DNS-Freischaltung
 DNS010	L	:{res}:{d}:{req} {t}
 DNU000	-	Web-Oberfläche DNS-Freischaltung
@@ -1114,6 +1123,13 @@ ONB126	L	CSV-Kopfzeile braucht die Spalten name sowie sw und port (oder manual);
 ONB127	-	Name fehlt
 ONB128	-	{f} enthielt Passwörter und ist gelöscht
 ONB129	-	{n} Gerät(e) aus {f} in der Warteschlange – weiter mit $cfmOnboardQueue start
+ONB130	-	Onboarding-Schlüssel im Vault, aber kein User cfm-onb – erst den Manager anwenden ($cfmPush host=<Manager> force=yes oder $cfmRelease)
+ONB131	-	Onboarding-Schlüssel: keine eigene MGMT-IP aus managers gefunden
+ONB132	-	Onboarding-Schlüssel: Einrichten von cfm-onb gescheitert: {e} (onboard.key als PEM, PKCS#8, oder nur dessen Base64-Zeile)
+ONB133	-	Onboarding-Schlüssel: ssh-exec als cfm-onb an {me} gescheitert: {e}
+ONB134	L	Onboarding ohne Onboarding-Schluessel (nur Aufkleber-Passwort): {e}
+ONB136	L	Onboarding: Geraet {name} unter {a} mit dem Onboarding-Schluessel erreicht (ohne Passwort)
+ONB135	-	Probe an {a} übertragen (Onboarding-Schlüssel)
 ROS000	-	RouterOS-Updates
 ROS001	-	keine NPK-Kennung
 ROS002	L	Download {fn} Versuch {n} fehlgeschlagen ({fe}) - neuer Versuch in {w} s
@@ -1219,6 +1235,7 @@ SCN050	-	  {k} ({t}): Kanal {bk} ({mhz} MHz)\n
 SCN051	-	 (Grenze {x})
 SCN052	-	{pl0} - bis 23 gerechnet wie gemessen (schafft jedes Radio), darüber Reserve bis 30 angenommen, zählt 1 je dB (sonst txPower)
 SCN053	-	Band 2,4 GHz (Standard); 5/6 GHz: band=5|6
+SCN054	-	, Energie für {n} Kanäle
 SEC000	-	Vault und Secrets
 SEC001	L	Aufruf: $cfmSecret key=<user.NAME|psk.SSIDKEY|vaultpw|wg.admin|wg.site|ddns.auth> value=<geheim>
 SEC002	-	Vault: {key} gesetzt (Vault-Version {ver}). Verteilung folgt automatisch.
@@ -1318,7 +1335,7 @@ SHW075	-	RAM frei
 SHW076	-	cfm-Dateien
 SHW077	-	noch keine Messung (erst nach dem nächsten Apply mit diesem Agent)
 SNF000	-	Mitschnitt
-SNF001	-	Mitschnitte (cfm/sniff/, auswerten mit tools/pcap-ziele.py):
+SNF001	-	Mitschnitte (cfm/sniff/, auswerten mit tools/pcap-targets.py):
 SNF002	-	  {name} {size} Byte
 SNF003	L	cfmSniff: {host} nicht im Inventar
 SNF004	L	cfmSniff: {host} hat weder Rolle router noch manager - dort läuft der Verkehr der Clients nicht durch
@@ -1382,7 +1399,7 @@ TCS007	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TCS008	-	diesen CN neu signieren, auch wenn der CSR bekannt ist
 TCS009	-	FEHLER {e}
 TCS010	-	CN {c} liegt unter keiner erlaubten Domain {d}
-TCS011	-	CSR {c} nennt weitere Namen {s}
+TCS011	-	CSR {c} nennt Namen, die nicht in extra_names stehen: {s}
 TCS012	-	{d} ({c}): neuer CSR - würde signieren
 TCS013	-	{d} ({c}): signiere ({m})
 TCS014	-	Zertifikat passt nicht zum CSR
@@ -1734,6 +1751,7 @@ TNC096	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TNC097	-	keiner
 TNC098	-	keins
 TNC099	-	LLDP/MNDP sieht {s}, in NetBox endet das Kabel an {t} (Weg über Patchfeld nicht verglichen)
+TNC100	-	umgeschaltet (portSwitch {n}): {a} statt {c}
 TNE000	-	Werkzeug netbox-export.py
 TNE001	-	Site {s}: kein Gerät mit cfm_role in NetBox – nichts zu exportieren
 TNE002	-	kein Gerät mit MGMT-Adresse (primary IPv4) – MGMT-Netz im Wizard eintragen
@@ -1811,6 +1829,10 @@ TNI071	-	Probelauf (nichts wird angelegt)
 TNI072	-	  Entwurf für die Device-Type-Library: {f}
 TNI073	-	Mit --write anlegen (Token mit Schreibrecht), danach tools/netbox-compare.py.
 TNI074	-	FEHLER: NetBox {c} {r}: {b}
+TNI075	-	{n} {p}: mehrere Nachbarn ({s}) - kein Kabel zu einem Gerät außerhalb von cfm
+TNI076	-	{n} {p}: Nachbar {s} - in NetBox kein eindeutiges Gerät mit passendem Interface (Name oder MAC), kein Kabel
+TNI077	-	Kabel {a}:{ai} - {b}:{bi} (Gerät außerhalb von cfm, über den Namen)
+TNI078	-	Kabel {a}:{ai} - {b}:{bi} (Gerät außerhalb von cfm, über die MAC)
 TNS000	-	Werkzeug new-site.py
 TNS001	-	new-site: {w} nicht gefunden (Beispieldaten geändert?)
 TNS002	-	Lokale Site aus den Beispieldaten anlegen (Overlay für upload-seed.sh).
@@ -1839,6 +1861,22 @@ TNS024	-	Site aus den Antworten des Konfigurations-Wizards (wizard.json) erzeuge
 TNS025	-	DIR fehlt (oder --from wizard.json)
 TNS026	-	new-site: {f} nicht lesbar: {e}
 TNS027	-	new-site: {r} angelegt ({n} Geräte im Inventar). Weiter mit {r2}/ONBOARDING.md
+TNV000	-	Werkzeug npk-verify.py
+TNV001	-	RouterOS-Pakete vor dem Hochladen prüfen: NPK-Kennung und SHA-256 gegen die Prüfsumme von MikroTik (TODO 37, DV1.4.1); Einzelheiten im Kopf von tools/npk-verify.py.
+TNV002	-	keine NPK-Kennung  {f}
+TNV003	-	ungeprüft  {f} (keine Prüfsumme gefunden)
+TNV004	-	FALSCH  {f} (MikroTik {e}, Datei {g})
+TNV005	-	ok  {f} ({s})
+TNV006	-	Prüfsumme daneben
+TNV007	-	Prüfsumme von download.mikrotik.com
+TNV008	-	Paketdateien (.npk, all_packages-*.zip) oder Verzeichnisse
+TNV009	-	nichts von MikroTik holen, nur <datei>.sha256 daneben
+TNV010	-	geholte Prüfsummen als <datei>.sha256 daneben ablegen (für upgrade-mirror.py --offline)
+TNV011	-	auch ungeprüfte Dateien (ohne Prüfsumme) als Fehler werten
+TNV012	-	Sprache der Ausgabe (de, en)
+TNV013	-	keine Paketdateien gefunden
+TNV014	-	nicht gefunden: {f}
+TNV015	-	Ergebnis: {o} ok, {b} fehlerhaft, {u} ungeprüft
 TNX000	-	NetBox Custom Script cfm_abgleich.py
 TNX001	-	Planung der Site mit cfm (Soll) und den Geräten (Ist) vergleichen – ändert nichts
 TNX002	-	Site = cfm-Standort (Eintrag in /etc/cfm-netbox.json)
@@ -1869,8 +1907,8 @@ TPS008	-	  alte lokale Fassung jeweils als <datei>~
 TPS009	-	{p}Hostfiles klein umbenannt (TODO 103):{l}
 TPS010	-	{p}neu vom Manager:{l}
 TPS011	-	nur im Overlay (nicht auf dem Manager):{l}
-TPZ000	-	Werkzeug pcap-ziele.py
-TPZ001	-	pcap-ziele.py – Internet-Ziele von Geräten aus einem Mitschnitt (Fritz!Box, /tool/sniffer).
+TPZ000	-	Werkzeug pcap-targets.py
+TPZ001	-	pcap-targets.py – Internet-Ziele von Geräten aus einem Mitschnitt (Fritz!Box, /tool/sniffer).
 TPZ002	-	Mitschnitt(e), pcap oder pcapng
 TPZ003	-	nur dieses Gerät (mehrfach möglich)
 TPZ004	-	leases.rsc für Gerätenamen
@@ -1911,6 +1949,35 @@ TRC022	-	rsc-check: git nicht verwendbar ({e}); Pfade angeben
 TRC023	-	rsc-check: {n} Dateien geprüft, {f} Fehler, {h} Hinweise
 TRC024	-	rsc-check: Commit abgebrochen (Ausnahme: # rsc-check: erlaubt <regel>; übergehen: git commit --no-verify)
 TRC025	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
+TRF000	-	Werkzeug rf-others.py
+TRF001	-	Andere Funknetze im 2,4-GHz-Band für wifi.rsc others zusammenstellen (TODO 51, DW3.5.1); Einzelheiten im Kopf von tools/rf-others.py und im Admin-Guide 8.7 (Andere Funknetze).
+TRF002	-	Zigbee2MQTT: configuration.yaml oder bridge/info als JSON (Kanal)
+TRF003	-	ZHA: Diagnose aus Home Assistant als JSON (Kanal, Energie-Scan in Prozent)
+TRF004	-	OpenThread: Ausgabe von ot-ctl channel und ot-ctl scan energy (Kanal, Energie in dBm)
+TRF005	-	Schlüssel des Eintrags (Standard z2m, zha bzw. otbr)
+TRF006	-	AP(s) neben dem Sender, mit Komma
+TRF007	-	Overlay des Standorts: APs zur Auswahl und Prüfung von --near
+TRF008	-	Sprache der Ausgabe (de, en)
+TRF010	-	{k}: Schlüssel nur aus Kleinbuchstaben und Ziffern, erstes Zeichen ein Buchstabe
+TRF011	-	{k}: Typ {t} unbekannt
+TRF012	-	{k}: Kanal {c} – bei Zigbee/Thread 11 bis 26 oder auto, bei anderen Typen leer
+TRF013	-	{k}: Energie nur bei Zigbee/Thread, Kanal 11 bis 26, Wert -100 bis 100
+TRF014	-	{f}: weder Kanal noch Energie gefunden - Kanal bleibt auto
+TRF015	-	{k}: neben AP {n} - kein AP dieses Namens im Inventar
+TRF020	-	  bitte eins von: {c}
+TRF021	-	Typ (zigbee, thread, milight-rgbw, milight-cct, milight-rgbcct, ble, bt)
+TRF022	-	Schlüssel in wifi.rsc
+TRF023	-	Werte aus 1 = Zigbee2MQTT-Datei, 2 = ZHA-Diagnose, 3 = ot-ctl-Ausgabe, 4 = von Hand
+TRF024	-	Datei
+TRF025	-	  nicht gelesen: {e}
+TRF026	-	Kanal (11-26 oder auto)
+TRF027	-	Energie je Kanal, z.B. 11=-82 12=-75 (leer = keine)
+TRF028	-	  APs des Standorts: {a}
+TRF029	-	neben AP (Name, mehrere mit Komma, leer = keiner)
+TRF030	-	Weiteres Funknetz? (j/n)
+TRF031	-	Keine Datei angegeben - interaktiv. Wo die Werte stehen: Admin-Guide 8.7 (Andere Funknetze).
+TRF032	-	Für wifi.rsc (ersetzt "others"={{}}):
+TRF033	-	Wizard, Energie für {k}: {f}
 TRL000	-	Werkzeug release-check.py
 TRL001	-	Standortname
 TRL002	-	MAC
@@ -1960,6 +2027,9 @@ TUM009	-	Version {v} nicht erkannt
 TUM010	-	Vorab laden fehlgeschlagen: {p} ({a})
 TUM011	-	Spiegel für RouterOS {v} nach {d} geschrieben ({n} Dateien + NEWESTa7.{c}) - nach dem Update wieder löschen
 TUM012	-	Spiegel für RouterOS {v} (Kanal {c}) auf {b}:{p}, Zwischenspeicher {d} - Ende mit Strg+C
+TUM013	-	  {r}: SHA-256-Prüfsumme falsch (MikroTik {e}, Datei {g}), verworfen
+TUM014	-	  {r}: keine Prüfsumme (.sha256) gefunden, nur die NPK-Kennung geprüft
+TUM015	-	  {r}: Prüfsumme stimmt
 TUP000	-	Werkzeug upload-seed.sh
 TUP003	-	--bootstrap ohne Pfad braucht --overlay
 TUP004	-	Bootstrap-Datei fehlt: {f}
@@ -2116,6 +2186,9 @@ WIF045	-	# cfm (Rolle capsman): CAPs mit veralteten Interfaces nacheinander neu 
 WIF046	-	# cfm (Rolle capsman): ALLE CAPs nacheinander neu provisionieren (~3 s ohne WLAN je AP), mit capsmanRadios\n# zuletzt die eigenen Radios; danach den Schaltzustand der SSIDs durchsetzen. Z.B. nach dem Umschalten von MLO.\n
 WIF047	-	# cfm (Rolle capsman, DW4.1/DW4.2): Zustand der schaltbaren SSIDs für Home Assistant, Auto-Aus, Interfaces\n
 WIF048	-	# cfm (Rolle ap, DW1.12): lokale Fallback-SSIDs nach der CAPsMAN-Verbindung schalten, cfm-iso nachtragen. Jeder Apply schreibt es neu\n
+WIF049	L	AP {id} nicht mehr im Inventar: feste Interfaces würden entfernt:{l}
+WIF050	L	AP {id} nicht mehr im Inventar: feste Interfaces entfernt:{l}
+WIF051	L	festes Interface eines abgebauten AP nicht entfernt: {e}
 WIZ000	-	Konfigurations-Wizard (tools/wizard/site-wizard.html, new-site.py --from)
 WIZ001	-	Site-Name {s}: site oder site-<name> (Buchstaben, Ziffern, - und _), damit Git das Verzeichnis ignoriert
 WIZ002	-	Sprache {l} unbekannt ({ls})
@@ -2409,3 +2482,15 @@ WIZ372	-	Management-Port: {dev} Port {port} – PC mit fester Adresse {ip}/24.
 WIZ373	-	WireGuard-Fernzugang über {r} – einrichten nach dem Onboarding, die Schritte stehen im Onboarding-Plan.
 WIZ374	-	Nach dem ersten Apply lassen die Geräte SSH und Winbox nur noch über die Wege zu, die du hier wählst. Ohne VLAN-Kenntnisse am einfachsten: der Management-Port.
 WIZ375	-	Schlüssel: kurzer Name für die Passphrase der SSID, Kleinbuchstaben und Ziffern, z.B. gast. Am Manager setzt du sie mit $cfmSecret key=psk.<schlüssel>.
+WIZ376	-	Funknetz {k}: Schlüssel nur aus Kleinbuchstaben und Ziffern (erstes Zeichen ein Buchstabe), jeder nur einmal
+WIZ377	-	Funknetz {k}: Typ {t} unbekannt
+WIZ378	-	Funknetz {k}: Kanal {c} – bei Zigbee/Thread 11 bis 26 oder auto, bei anderen Typen leer
+WIZ379	-	Funknetz {k}: Energie nur bei Zigbee/Thread, als Kanal=Wert (Kanal 11 bis 26, Wert in dBm oder Prozent, -100 bis 100)
+WIZ380	-	Funknetz {k}: neben AP {n} – kein Gerät dieses Namens
+WIZ381	-	Andere Funknetze im 2,4-GHz-Band
+WIZ382	-	Typ
+WIZ383	-	Kanal
+WIZ384	-	neben AP
+WIZ385	-	Energie je Kanal (optional)
+WIZ386	-	+ Funknetz
+WIZ387	-	Zigbee, Thread, Milight, Bluetooth im Haus: Der Kanalvorschlag ($cfmWifiScan) rechnet sie ein. Kanal 11–26 oder auto (cfm schlägt einen vor), neben AP: der AP nahe am Sender (mehrere mit Komma), Energie z.B. 11=-82 12=-75 … (dBm aus ot-ctl scan energy oder Prozent aus der ZHA-Diagnose). Wo du die Werte findest und wie tools/rf-others.py sie ausliest:

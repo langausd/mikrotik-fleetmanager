@@ -315,6 +315,9 @@ expect 2 '[:len [/queue/simple/find where comment~"^cfm:q:40" and name="vlan40" 
 expect 2 '[/queue/type/get [find name="cfm-pcq40-down"] pcq-rate] = 10000000 and [/queue/type/get [find name="cfm-pcq40-down"] pcq-classifier] = "dst-address" and [/queue/type/get [find name="cfm-pcq40-up"] pcq-rate] = 1500000 and [/queue/type/get [find name="cfm-pcq40-up"] pcq-classifier] = "src-address"' "sw1: PCQ types per client (10M/1500k)"
 r 2 ':local l [/ip/firewall/filter/find where chain="forward" and comment~"^cfm:fw"]; :local f [:find $l [:pick [/ip/firewall/filter/find where comment~"^cfm:fw" and action="fasttrack-connection"] 0]]; :local s [:find $l [:pick [/ip/firewall/filter/find where comment~"^cfm:fw" and action="accept" and src-address="192.168.40.0/24"] 0]]; :local d [:find $l [:pick [/ip/firewall/filter/find where comment~"^cfm:fw" and action="accept" and dst-address="192.168.40.0/24"] 0]]; :put ("FT " . ($s < $f and $d < $f) . " " . [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and (src-address~"^192.168" or dst-address~"^192.168")]])' | grep -q "FT true 2" && ok "sw1: VLAN 40 exempted before the fasttrack rule (one rule per direction)" || bad "sw1: fasttrack exemption VLAN 40"
 expect 2 '[:len [/ip/dns/static/find where name="drucker.internal" and address="192.168.30.20"]] = 1 and [:len [/ip/dns/static/find where name="sw1.internal" and address="192.168.10.21"]] = 1 and [:len [/ip/dns/static/find where name="cm1.internal"]] = 1' "sw1: DNS names for lease and devices (.internal)"
+# TODO 118: name before the comment (Home Assistant takes the text before "#"), nothing left with the old "cfm:dns:"
+expect 2 '[/ip/dns/static/get [find where name="drucker.internal"] comment] = "drucker#cfm:dns:drucker" and [:len [/ip/dns/static/find where comment~"^cfm:dns:"]] = 0' "sw1: DNS comment <host>#cfm:dns:<host> (TODO 118)"
+mgr '$cfmAudit host=sw1' | grep -q "drucker.internal" && bad "\$cfmAudit reports <host>#cfm:dns: entries as unmanaged" || ok "\$cfmAudit: <host>#cfm:dns: entries count as cfm's own"
 mgr '$cfmDiff' | grep -q "$(txr SHW037)" && ok "\$cfmDiff after the release: no differences" || bad "\$cfmDiff after the release"
 out=$(mgr "\$cfmDiff ver=$((rv-1)) to=$rv")
 echo "$out" | grep -q "$(txr SHW036): leases.rsc" && ok "\$cfmDiff between two releases" || { bad "\$cfmDiff ver/to"; echo "$out" | tail -5; }
@@ -616,6 +619,14 @@ l=$(echo "$out" | grep "^$(txr "SCN015|SCN045" md="1/6/11.*" cs="1/6/11.*")")
 echo "$out" | grep -q "$(txr SCN043 k=zb d="$(txr SCN042 d=zigbee ch=18), 2440 MHz.*apA")" && echo "$out" | grep -q "$(txr SCN043 k="ml" d="milight-rgbw, 2411,2442,2473 MHz.*")" && ok "Wi-Fi scan names the other wireless networks" || { bad "other wireless networks missing in the output"; echo "$out" | grep -i netz; }
 echo "$l" | grep -q "apA=2462" && echo "$l" | grep -q "apB=2412" && ok "Wi-Fi scan: Zigbee at apA moves its channel" || { bad "Zigbee not taken into account"; echo "$out" | tail -12; }
 echo "$out" | grep -A3 "^$(txr 'SCN015|SCN045' md='1/6/11.*' cs='1/6/11.*')" | grep -q "$(txr SCN050 k=ot t=thread bk=16 mhz=2430)" && ok "Wi-Fi scan: channel proposal for Thread with auto" || { bad "channel proposal Thread"; echo "$out" | tail -12; }
+# energy at the coordinator (TODO 51): Thread measures a lot on 15 and 16 (-40 dBm) -> the proposal moves away; check
+mgr '/file/set [/file/find name="cfm/work/wifi.rsc"] contents=([/file/get [/file/find name="cfm/work/wifi.rsc"] contents] . ":set (\$cfmWifi->\"others\"->\"ot\"->\"energy\") {\"15\"=-40;\"16\"=-40;\"20\"=-90}\n")' >/dev/null
+out=$(mgr '$cfmWifiScan data=yes')
+bk=$(echo "$out" | grep -A3 "^$(txr 'SCN015|SCN045' md='1/6/11.*' cs='1/6/11.*')" | sed -n 's/.*ot (thread)[^0-9]*\([0-9][0-9]*\).*/\1/p' | head -1)
+echo "$out" | grep -q "$(txr SCN054 n=3)" && [ -n "$bk" ] && [ "$bk" != 15 ] && [ "$bk" != 16 ] && ok "Wi-Fi scan: energy at the coordinator moves the Thread channel away from 15/16 to $bk (TODO 51)" || { bad "energy not taken into account"; echo "$out" | grep -i "thread\|energ" | tail -4; }
+out=$(mgr ':global cfmCheck; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=([/file/get [/file/find name="cfm/work/wifi.rsc"] contents] . ":set (\$cfmWifi->\"others\"->\"ot\"->\"energy\") {\"10\"=-40}\n:set (\$cfmWifi->\"others\"->\"ml\"->\"energy\") {\"11\"=5}\n"); :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }; :foreach e in=($ck->"warn") do={ :put ("W " . $e) }')
+echo "$out" | grep -q "ERR cfm-CHW089.*ot" && echo "$out" | grep -q "W cfm-CHW088.*ml.*milight" && ok "\$cfmCheck: energy with a wrong channel, energy with Milight" || { bad "energy check"; echo "$out" | grep -i "CHW08" | tail -3; }
+mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eW . ":set (\$cfmWifi->\"others\") {\"zb\"={\"type\"=\"zigbee\";\"ch\"=18;\"near\"=\"apA\"};\"ot\"={\"type\"=\"thread\";\"ch\"=\"auto\";\"near\"=\"apB\"};\"ml\"={\"type\"=\"milight-rgbw\"}}\n")' >/dev/null
 out=$(mgr ':global cfmCheck; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=([/file/get [/file/find name="cfm/work/wifi.rsc"] contents] . ":set (\$cfmWifi->\"radios\") {\"cm1\"={\"2\"=\"2437\"}}\n:set (\$cfmWifi->\"others\"->\"zb\"->\"near\") \"cm1\"\n:set (\$cfmWifi->\"others\"->\"x\") {\"type\"=\"wlan\"}\n:set (\$cfmWifi->\"others\"->\"y\") {\"type\"=\"thread\";\"ch\"=27}\n"); :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }; :foreach e in=($ck->"warn") do={ :put ("W " . $e) }')
 echo "$out" | grep -q "W cfm-CHW068.*cm1.*2437.*zb.*zigbee.*18.*2440" && ok "\$cfmCheck: pin covers the Zigbee channel" || { bad "warning pin/Zigbee missing"; echo "$out" | grep -i others; }
 echo "$out" | grep -q "ERR cfm-CHW060.*x.*wlan" && echo "$out" | grep -q "ERR cfm-CHW061.*y.*27" && ok "\$cfmCheck: others with wrong type and channel" || { bad "check others"; echo "$out" | grep -i others; }
@@ -1043,6 +1054,16 @@ expect 1 '![/ip/service/get [find name=api] disabled] and [/user/get [find name=
 expect 2 '![/ip/service/get [find name=api] disabled] and [/user/get [find name=hatest] group] = "cfm-api" and ![/user/get [find name=hatest] disabled]' "sw1: API access moved, user active after the secret push"
 expect 2 '[:len [/ip/firewall/filter/find where comment~"^cfm:fw:" and chain=forward and out-interface-list="Z-mgmt" and dst-port="8728"]] = 1' "sw1: as CAPsMAN still a forward rule into the MGMT zone (for further API devices), itself via local-input"
 applied cm2 manager-backup,ap && ok "cm2 applied as manager-backup,ap" || bad "cm2 ap: $(stat cm2 res)"
+# removed APs (TODO 58, DW4.2.1): the CAPsMAN (sw1) removes fixed cfm interfaces of an identity without the role ap in the
+# inventory (ap9, slave first); cm2 (role ap) and interfaces with a foreign configuration stay. CHR: created statically
+r 2 '/interface/wifi/configuration/add name=cfm-e2e58 ssid=e2e58; /interface/wifi/configuration/add name=fremd58 ssid=f58; /interface/wifi/add name=ap9-2g radio-mac=02:00:00:00:58:09 configuration=cfm-e2e58; /interface/wifi/add name=ap9-2g1 master-interface=ap9-2g configuration=cfm-e2e58; /interface/wifi/add name=cm2-5g radio-mac=02:00:00:00:58:02 configuration=cfm-e2e58; /interface/wifi/add name=foo-2g radio-mac=02:00:00:00:58:0f configuration=fremd58' >/dev/null
+out=$(mgr '$cfmPlan host=sw1')
+echo "$out" | grep -qF "$(tx WIF049 id=ap9 l=)" && ! echo "$out" | grep -qF "$(tx WIF049 id=cm2 l=)" && ok "dry run sw1: fixed interfaces of ap9 would be removed, cm2 not (TODO 58)" || { bad "dry run sw1 without a note on ap9"; echo "$out" | grep -i "wif04\|wif05" | tail -3; }
+expect 2 '[:len [/interface/wifi/find where name~"^ap9-"]] = 2' "sw1: the dry run removed nothing"
+t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
+for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 3; done
+expect 2 '[:len [/interface/wifi/find where name~"^ap9-"]] = 0 and [:len [/interface/wifi/find where name="cm2-5g"]] = 1 and [:len [/interface/wifi/find where name="foo-2g"]] = 1 and [:len [/log/find where message~"^cfm-WIF050 .*ap9-2g1 ap9-2g"]] = 1' "sw1 (CAPsMAN): interfaces of the removed AP ap9 removed, cm2 and foreign ones stay (TODO 58)"
+r 2 '/interface/wifi/remove [find name~"^(cm2-5g|foo-2g)\$"]; /interface/wifi/configuration/remove [find name~"^(cfm-e2e58|fremd58)\$"]' >/dev/null
 expect 3 '[:tostr [/interface/wifi/cap/get caps-man-addresses]] = "192.168.10.21" and [:tostr [/interface/wifi/cap/get caps-man-names]] = "sw1" and [/interface/wifi/datapath/get [find name="cfm-cap"] comment] = "cfm:wdp-cap cm=sw1"' "cm2: CAP points to sw1 (address and name from the manifest, remembered in the datapath)"
 expect 3 '[:len [/interface/wifi/configuration/find where comment~"^cfm:wcf:l"]] = 2 and [/interface/wifi/datapath/get [find name="cfm-main"] vlan-id] = 20 and [:tostr [/interface/wifi/capsman/get enabled]] ~ "no|false"' "cm2: local fallback configuration per band, datapath with VLAN, no CAPsMAN"
 mgr '$cfmSecretPush host=cm2' >/dev/null
@@ -1053,7 +1074,7 @@ printf '{"user":"hatest","password":"Api-Lab-2026"}' > "$LAB/fleet-ha.json"
 out=$(python3 "$ROOT/tools/home-assistant/cfm_fleet.py" --config "$LAB/fleet-ha.json" "127.0.0.1:$((LABPORT+18)),127.0.0.1:$((LABPORT+38))" 2>&1)
 echo "$out" | python3 -c 'import json,sys; j=json.load(sys.stdin); g=j["devices"]; assert j["manager"]=="cm1" and set(g)>={"cm1","sw1","cm2"} and g["sw1"]["apply"]=="ok" and isinstance(g["sw1"]["live"],int) and isinstance(g["sw1"]["intended"],int) and g["sw1"]["silent"] is False and j["updated"], j' 2>/dev/null && ok "cfm_fleet.py: script cfm-fleet via the API of the managers (cm1, sw1, cm2)" || { bad "cfm_fleet.py"; echo "$out" | tail -3; }
 # api-ssl (DU2.1.1): capsmanApi mit "ssl"="yes"; sslPort 8728, weil das Labor nur diesen Port weiterleitet
-mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"warn") do={ :put $e }' | grep -q "cfm-CHK236" && ok "\$cfmCheck: capsmanApi without ssl warns (CHK236)" || bad "\$cfmCheck: CHK236 missing"
+mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"warn") do={ :put $e }' | grep -q "cfm-CHK246" && ok "\$cfmCheck: capsmanApi without ssl warns (CHK246)" || bad "\$cfmCheck: CHK246 missing"
 mgr ':global e2eGs [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eGs . ":set (\$cfmG->\"capsmanApi\") {\"from\"={\"10.0.2.2/32\"};\"user\"=\"hatest\";\"ssl\"=\"yes\";\"sslPort\"=8728}\n")' >/dev/null
 rv=$(mgr '$cfmRelease msg=" capsmanApi ssl" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 1 "$rv" cm1 && ok "cm1 applied v$rv (capsmanApi ssl)" || bad "cm1 apply v$rv (ssl)"
@@ -1384,7 +1405,8 @@ expect 3 '[:len [/ip/firewall/filter/find where src-address-list="cfm-bkssh"]] =
 for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 2 '/ip/firewall/filter/add chain=output protocol=tcp dst-address=192.168.10.2 dst-port=22 action=reject reject-with=tcp-reset comment=e2e-dr' >/dev/null
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+# wait for a report via cm2: the first change of t can still be a late status of an earlier run via cm1 (mgr=.2, flake 18.12.)
+for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && [ "$(stat sw1 mgr)" = 192.168.10.3 ] && break; sleep 4; done
 [ "$(stat sw1 mgr)" = 192.168.10.3 ] && [ "$(stat sw1 res)" = ok ] && ok "sw1 pulls from the backup manager cm2 (res=ok)" || { bad "sw1 from the backup: mgr=$(stat sw1 mgr) res=$(stat sw1 res)"; r 3 '/log/print where message~"login failure"' | tail -3; }
 r 2 '/ip/firewall/filter/remove [find where comment=e2e-dr]' >/dev/null
 expect 2 '[:len [/ip/firewall/filter/find where comment="e2e-dr"]] = 0' "sw1: test rule removed"
@@ -1694,6 +1716,44 @@ for _ in $(seq 1 45); do f=$(r 2 ':put [/certificate/get [find name="cfm-tls"] f
 [ -n "$f" ] && [ "$f" != "$fp0" ] && ok "sw1: new certificate after renew (new key)" || { bad "sw1: no new certificate after renew"; echo "$o" | tail -5; }
 expect 2 '[:len [/certificate/find where common-name="sw1.internal"]] = 1 and [:len [/certificate/find where name~"^cfm-tls-ca-"]] = 1' "sw1: old certificate and duplicate chain removed"
 mgr ':global cfmTlsStatus; $cfmTlsStatus' | grep -q "sw1 .*sw1.internal" && ok "\$cfmTlsStatus shows sw1" || bad "\$cfmTlsStatus"
+# DNS self-service via https (TODO 69, DN3.2.1): self.name "dns" + addr -> second name in the CSR of sw1, A record;
+# the signer rejects it without extra_names; after the import sw1 applies by itself: www-ssl instead of www for the zones
+mgr ':global e2eD14u [/file/get [/file/find name="cfm/work/dns.rsc"] contents]; /file/set [/file/find name="cfm/work/dns.rsc"] contents=($e2eD14u . ":set cfmDns {\"servers\"={\"10.0.2.3\"};\"log\"={\"memory\"=500};\"self\"={\"zones\"={\"mgmt\";\"lan\"};\"hours\"=1;\"name\"=\"dns\";\"addr\"=\"192.168.10.21\"}}\n")' >/dev/null
+out=$(mgr ':global cfmCheck; :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }')
+echo "$out" | grep -q "ERR" && { bad "check self.name/addr reports errors"; echo "$out" | grep ERR | tail -3; } || ok "check: self name and addr without errors"
+rv=$(mgr '$cfmRelease msg=" self.name" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+agentwait 2 "$rv" sw1 && ok "sw1 applied v$rv (self.name)" || bad "Apply v$rv (self.name): sw1 $(stat sw1 res)"
+mgr '$cfmSecretPush host=sw1' >/dev/null
+expect 2 '[/ip/dns/static/get [find where name="dns.internal" and type="A"] address] = 192.168.10.21 and [:tostr [/ip/service/get [find name="www" and !dynamic] available-from]] ~ "192.168.20.0/24"' "sw1: A record dns.internal, www for the zones until the certificate is there"
+for _ in $(seq 1 45); do r 2 ':put [:len [/file/find where name="cfm/out/tls.csr"]]' | tail -1 | grep -qx 1 && break; sleep 4; done
+mgr ':global cfmCollect; $cfmCollect' >/dev/null
+get 1 cfm/state/sw1/tls.csr "$T/csr-sw1.pem"
+openssl req -in "$T/csr-sw1.pem" -noout -text 2>/dev/null | grep -q "DNS:sw1.internal, DNS:dns.internal" && ok "CSR of sw1 names sw1.internal and dns.internal" || { bad "CSR without dns.internal"; openssl req -in "$T/csr-sw1.pem" -noout -text 2>&1 | grep -A1 "Alternative" | tail -2; }
+o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
+echo "$o" | grep -q "dns.internal" && ! echo "$o" | grep -q "$(txr TCS015 d=sw1 c=sw1.internal)" && ok "signer without extra_names rejects the additional name" || { bad "signer signs without extra_names"; echo "$o" | tail -3; }
+python3 - "$T/signer.json" <<'EOP'
+import json, sys
+c = json.load(open(sys.argv[1])); c["extra_names"] = ["dns.internal"]; json.dump(c, open(sys.argv[1], "w"))
+EOP
+o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
+echo "$o" | grep -q "$(txr TCS015 d=sw1 c=sw1.internal)" && ok "signer with extra_names signs sw1.internal + dns.internal" || { bad "signer with extra_names"; echo "$o" | tail -5; }
+python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" --cnames | grep -q "^_acme-challenge.dns.internal. " && ok "signer --cnames also names dns.internal" || bad "--cnames without dns.internal"
+# first the certificate (push after cfm-cert-pull), then the follow-up run after XTL009 (cfm-agent-retry, 30 s); www without
+# its own port in services is only disabled (available-from stays)
+for _ in $(seq 1 60); do r 2 ':put [:len [/log/find where message~"^cfm-XTL009 "]]' | tail -1 | grep -q '^[1-9]' && break; sleep 4; done
+for _ in $(seq 1 45); do r 2 ':put [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="443"]]' | tail -1 | grep -qx 1 && break; sleep 4; done
+r 2 ':put ([:typeof [:find [:tostr [/certificate/get [find name="cfm-tls"] subject-alt-name]] "dns.internal"]] = "num" and [:len [/log/find where message~"^cfm-XTL009 .*dns.internal"]] >= 1)' | grep -q true && ok "sw1: certificate with dns.internal installed, follow-up run triggered (XTL009)" || {
+  bad "sw1: certificate with dns.internal installed, follow-up run triggered (XTL009)"
+  r 2 ':put ("SAN " . [/certificate/get [find name="cfm-tls"] subject-alt-name]); /log/print where message~"^cfm-(XTL|APL070)"; /system/scheduler/print where name~"retry"' | tail -12; }
+expect 2 '[:tostr [/ip/service/get [find name="www-ssl" and !dynamic] available-from]] ~ "192.168.20.0/24" and ([/ip/service/get [find name="www" and !dynamic] disabled] or !([:tostr [/ip/service/get [find name="www" and !dynamic] available-from]] ~ "192.168.20.0/24")) and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="443"]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="80"]] = 0' "sw1: zones get www-ssl instead of www, firewall on 443 (TODO 69)"
+# up to 3 attempts: right after the switch to www-ssl the first request once ran into "timeout waiting data"
+for v in 1 2 3; do
+  r 1 ':onerror e in={ :put ("B=" . ([/tool/fetch url="https://192.168.10.21/rest/system/identity" user=dns password="Dns-Lab-2026" check-certificate=no output=user as-value]->"data")) } do={ :put ("B=ERROR " . $e) }' > "$T/https.out"
+  grep -q 'B=.*"name":"sw1"' "$T/https.out" && break; grep -a "B=" "$T/https.out" | tail -1 | sed "s/^/  (attempt $v) /"; sleep 10
+done
+grep -q 'B=.*"name":"sw1"' "$T/https.out" && ok "cm1 reaches the self-service via https as user dns (attempt $v)" || { bad "https to the self-service"; grep -a "B=" "$T/https.out" | tail -2
+  r 2 '/ip/service/print detail where name~"www"; /user/print where name=dns; /ip/firewall/filter/print where dst-port~"443"' | tail -20; }
+mgr ':global e2eD14u; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2eD14u' >/dev/null
 # aufräumen: tls aus -> GC entfernt User cfm-cert und Skript; das Zertifikat bleibt (kein cfm-Objekt), Dienste wie in services
 mgr ':global e2eG14n; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14n; /file/remove [find name="cfm/work/authorized_keys.cfm-cert"]' >/dev/null
 rv=$(mgr '$cfmRelease msg=" ohne TLS" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
@@ -1850,17 +1910,18 @@ step "14s. Own DNS records (dns.rsc records, DN3.3): routers always, other devic
 mgr ':global e2eD19 [/file/get [/file/find name="cfm/work/dns.rsc"] contents]; /file/set [/file/find name="cfm/work/dns.rsc"] contents=($e2eD19 . ":set (\$cfmDns->\"records\") {\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}\n")' >/dev/null
 rv=$(mgr '$cfmRelease msg=" dnsrec" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 1 "$rv" cm1 && agentwait 2 "$rv" sw1 && ok "cm1 and sw1 applied v$rv (records)" || bad "Apply v$rv: cm1 $(stat cm1 res), sw1 $(stat sw1 res)"
-expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:" and name="nas.example"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "sw1 (Router): A, AAAA, CNAME"
-expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "cm1 (manager without DNS server): no entries"
+expect 2 '[:len [/ip/dns/static/find where comment~"^nas#cfm:dnsrec:" and name="nas.example"]] = 2 and [:len [/ip/dns/static/find where comment~"^cfm:dnsrec:" and name="alias.example"]] = 1' "sw1: A/AAAA with name before the comment, CNAME without (TODO 118)"
+expect 2 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:" and name="nas.example"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "sw1 (Router): A, AAAA, CNAME"
+expect 1 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:"]] = 0' "cm1 (manager without DNS server): no entries"
 r 1 '/ip/dns/set allow-remote-requests=yes' >/dev/null
 applied cm1 && ok "cm1 applied again (DNS server on)" || bad "cm1: $(stat cm1 res)"
-expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 3 and [:tostr [:resolve "alias.example"]] = "192.168.10.5"' "cm1 (DNS server on): entries there, CNAME resolves"
+expect 1 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:"]] = 3 and [:tostr [:resolve "alias.example"]] = "192.168.10.5"' "cm1 (DNS server on): entries there, CNAME resolves"
 r 1 '/ip/dns/set allow-remote-requests=no' >/dev/null
 applied cm1 && ok "cm1 applied again (DNS server off)" || bad "cm1: $(stat cm1 res)"
-expect 1 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "cm1 (DNS server off): entries cleaned up"
+expect 1 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:"]] = 0' "cm1 (DNS server off): entries cleaned up"
 mgr ':global e2eD19; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2eD19' >/dev/null
 rv=$(mgr '$cfmRelease msg=" dnsrec zurück" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
-agentwait 2 "$rv" sw1 && expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsrec:"]] = 0' "sw1: records removed -> entries cleaned up" || bad "sw1 apply v$rv (back)"
+agentwait 2 "$rv" sw1 && expect 2 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:"]] = 0' "sw1: records removed -> entries cleaned up" || bad "sw1 apply v$rv (back)"
 agentwait 1 "$rv" cm1 || true
 
 step "14t. SSH host keys (DS1.5.1): sshHostKeys=pin, wrong key, rekey, vault and restore, back to off"

@@ -609,7 +609,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   mit VRRP, 7.25.2: Zertifikate aller elf Geräte von Let's Encrypt, die der Router mit beiden Namen (`cfm-XTL009`);
   `https://dns.<domain>/` aus dem LAN ohne Warnung, http dort zu; Freischaltung im Browser am Master sofort wirksam.
   Die Weitergabe scheiterte zuerst mit 401, weil `cfm:dnsui` nach dem Update fehlte; nach `$cfmSecretPush` standen
-  die Einträge auf allen vier Routern (`cfm-XDQ008`, gleicher Ablauf). Fixes dazu (DN3.2.1, Nachtrag) nur im Labor.
+  die Einträge auf allen vier Routern (`cfm-XDQ008`, gleicher Ablauf). Mit den Fixes (DN3.2.1, Nachtrag; Release am 24.12.): Weitergabe an alle drei
+  Nachbarn ohne falsche `cfm-XDQ010`, obwohl der CRS328 14 s für die Übernahme brauchte. VRRP-Wechsel mit aktiver
+  Freischaltung (Priorität des Masters gesenkt, kein Ausfall): eine DNS-Anfrage an die VIP ohne Antwort, danach löste
+  der neue Master die Domain weiter auf, `https://dns.<domain>/` mit seinem gültigen Zertifikat; Verlängerung dort kam
+  auf den anderen drei an; Rückwechsel ohne verlorene Anfrage. Nur im Labor: `cfm-XDN003` (Passwort selbst angefordert).
 * **Abgebauter AP und Wiederaufnahme** (DW4.2.1, TODO 58) – 2026-12-23, zweiter Standort: cAP ax per PoE am Switch
   abgeschaltet, aus Inventar und Hostfiles genommen; Probelauf am CAPsMAN `cfm-WIF049` mit allen sechs festen
   Interfaces (Slaves zuerst) und dem DNS-Eintrag, Release: `cfm-WIF050`, keine Interfaces mehr, alle übrigen Geräte
@@ -619,10 +623,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
-* **DNS-Selbstbedienung, Rest** (DN3.2.1, TODO 69): Der Grundtest ist bestanden (siehe „Bestanden“, 2026-12-24).
-  Offen: Release mit den Fixes vom 24.12. – fehlt `cfm:dnsui`, fordert der Router es selbst an (`cfm-XDN003`), am CRS328
-  keine falsche `cfm-XDQ010`; eine befristete Freischaltung nach einem VRRP-Wechsel; https mit nur einem Router am
-  ersten Standort.
+* **DNS-Selbstbedienung, Rest** (DN3.2.1, TODO 69): Mit vier Routern und VRRP bestanden (siehe „Bestanden“,
+  2026-12-24). Offen: https mit nur einem Router am ersten Standort.
 * **Energie anderer Funknetze** (DW3.5.1, TODO 51, 2026-12-20, Tool-Tests): `tools/rf-others.py` mit echten Daten
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA-Diagnose, `ot-ctl`), Werte in `wifi.rsc` `others`; dabei die
   Angaben zur Oberfläche im Admin-Guide 8.7 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).

@@ -849,7 +849,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 69. ~~**DNS-Selbstbedienung – Rest**~~ – *umgesetzt 2026-12-20 (DN3.2.1, Admin-Guide 8.14):* Anmeldung per https unter
     `self.name` (A-Eintrag auf `self.addr`, zweiter Name im Zertifikat der Router, Signer `extra_names`; http für die
     Zonen zu, sobald das Zertifikat ihn trägt); befristete Freischaltungen reicht der annehmende Router per REST an die
-    anderen weiter. Labor `e2e.sh` 14n, `e2e-vrrp.sh` 15; Hardware offen (TEST-STATUS). Früher: `www-ssl` für die
+    anderen weiter. Labor `e2e.sh` 14n, `e2e-vrrp.sh` 15; Hardware 2026-12-24 mit vier Routern bestanden, mit nur einem offen (TEST-STATUS). Früher: `www-ssl` für die
     Anmeldung; befristete Freischaltung auch auf den anderen Routern (VRRP-Wechsel).
 70. ~~**Umlaute im Syslog**~~ – *umgesetzt 2026-11-01 (DU3.4):* Log-Meldungen (`:log`, `$cfmLog`, `$cfmWarn`,
     `:error` des Agenten, Bootstrap) in ASCII, `rsc-check` Regel `log-ascii`; Labor-Greps angepasst; `e2e.sh` 405 grün. –

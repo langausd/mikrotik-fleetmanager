@@ -134,7 +134,7 @@ class Syntax(unittest.TestCase):
 
 class Ausnahme(unittest.TestCase):
     def test_zeile_darueber(self):
-        self.assertEqual(rules('# rsc-check: erlaubt klammer-anfang\n[$f]\n'), [])
+        self.assertEqual(rules('# rsc-check: allow klammer-anfang\n[$f]\n'), [])
 
     def test_zeilenende(self):
         self.assertEqual(rules('/import x.rsc verbose=yes ;# rsc-check: erlaubt import-verbose\n'), [])
@@ -162,7 +162,7 @@ class JsonTyp(unittest.TestCase):
         self.assertEqual(rules(':set ($s->"ros") [/system/resource/get version]\n'), [])
         self.assertEqual(rules(':global a do={\n  :local cur [/system/resource/get version]\n}\n'
                                ':global b do={\n  :set ($s->"f") $cur\n  :put [:serialize to=json $s]\n}\n'), [])
-        self.assertEqual(rules('# rsc-check: erlaubt json-typ\n:set ($s->"ros") [/system/resource/get version]\n'
+        self.assertEqual(rules('# rsc-check: allow json-typ\n:set ($s->"ros") [/system/resource/get version]\n'
                                ':put [:serialize to=json $s]\n'), [])
 
 class Dateien(unittest.TestCase):

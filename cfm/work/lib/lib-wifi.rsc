@@ -1,23 +1,22 @@
 # ============================================================
-# cfm lib/lib-wifi.rsc – WLAN-Teil der Reconciler-Bibliothek (Geräteseite, DG4.3)
-# Nur im Manifest der Rollen ap, capsman und manager ($cfmManifests); der Agent importiert sie
-# direkt nach lib/lib.rsc. Switches, Router und der Backup-Manager laden sie nicht. Die Bausteine
-# ($cfmEnsure, $cfmBlock, $cfmSet …) und $cfmIsCapsman (braucht auch base) stehen in lib/lib.rsc;
-# deren Syntaxfallen gelten hier ebenso.
+# cfm lib/lib-wifi.rsc – Wi-Fi part of the reconciler library (device side, DG4.3)
+# Only in the manifest of the roles ap, capsman and manager ($cfmManifests); the agent imports it right after
+# lib/lib.rsc. Switches, routers and the backup manager do not load it. The building blocks ($cfmEnsure, $cfmBlock,
+# $cfmSet …) and $cfmIsCapsman (also needed by base) are in lib/lib.rsc; its syntax traps apply here as well.
 # ============================================================
 
 :global cfmDfsSkip do={
-  # dfs (DW3.10, höchste erlaubte CAC) -> skip-dfs-channels von RouterOS (meidet, was darüber liegt);
-  # ohne Angabe RouterOS-Standard (alle DFS-Kanäle)
+  # dfs (DW3.10, highest CAC allowed) -> skip-dfs-channels of RouterOS (avoids whatever is above it); without a value
+  # the RouterOS default (all DFS channels)
   :local v [:tostr $1]
   :if ($v = "no-cac") do={ :return "all" }
   :if ($v = "1min-cac") do={ :return "10min-cac" }
   :return "disabled"
 }
-# MLO je SSID (DW2.3.1): {"<SSID-Schlüssel>"=true|false} aus "mlo" im ssids-Eintrag ("enabled"/"disabled"), sonst aus
-# dem globalen "mlo" (Standard disabled): Master an bei master/all/auto, weitere SSIDs nur bei all/auto. RouterOS kann je
-# Provisioning-Regel nur die Master-SSID (multi-link-mode=master) oder alle (all) ins MLD nehmen - welche Kombination
-# erlaubt ist, prüft $cfmCheck; $cfmMloMode liefert den Wert für eine Regel mit diesen Slave-Schlüsseln.
+# MLO per SSID (DW2.3.1): {"<SSID key>"=true|false} from "mlo" in the ssids entry ("enabled"/"disabled"), otherwise from
+# the global "mlo" (default disabled): master on with master/all/auto, further SSIDs only with all/auto. Per
+# provisioning rule RouterOS can only put the master SSID (multi-link-mode=master) or all of them (all) into the MLD -
+# $cfmCheck verifies which combination is allowed; $cfmMloMode returns the value for a rule with these slave keys.
 :global cfmMloOf do={
   :local g [:tostr ($w->"mlo")]
   :local mk [:tostr ($w->"master")]
@@ -36,20 +35,20 @@
   :local en 0
   :foreach k in=$sk do={ :if (($ml->$k) = true) do={ :set en ($en + 1) } }
   :if ($en = 0) do={ :return "master" }
-  # gemischt: nur die Master-SSID ($cfmCheck meldet den Fehler); alle: auto, wenn global so gewünscht
+  # mixed: only the master SSID ($cfmCheck reports the error); all: auto if wanted globally
   :if ($en < [:len $sk]) do={ :return "master" }
   :if ([:tostr ($w->"mlo")] = "auto") do={ :return "auto" }
   :return "all"
 }
 
-# WLAN-Profile aus wifi.rsc (DW1.5/DW1.6), gemeinsam für den CAPsMAN und den lokalen Fallback der APs:
-# Steering, Kanal-Pools, je SSID Security (Passphrase nur per Secret-Push), Datapath (Bridge + VLAN)
-# und Konfiguration, PPSK-Einträge, dazu je Band die Master-Konfiguration mit dem Kanal.
-#  ohne ap    CAPsMAN: cfm-m<Band>, je gepinntem AP cfm-m<Band>-<AP> -> Liste der Provisioning-Regeln
-#  ap=<Name>  lokal auf dem AP: cfm-l<Band> mit dem Pin dieses APs bzw. dem Pool -> {Band=Konfiguration}
+# Wi-Fi profiles from wifi.rsc (DW1.5/DW1.6), shared by the CAPsMAN and the local fallback of the APs: steering, channel
+# pools, per SSID security (passphrase only by secret push), datapath (bridge + VLAN) and configuration, PPSK entries,
+# plus per band the master configuration with the channel.
+#  without ap  CAPsMAN: cfm-m<band>, per pinned AP cfm-m<band>-<AP> -> list of provisioning rules
+#  ap=<name>   local on the AP: cfm-l<band> with the pin of this AP or the pool -> {band=configuration}
 :global cfmSsidState do={
-  # Schaltbare SSID (DW4.1): Zustand "on"/"off" aus <cfm>/ssid-<key>.txt auf dem CAPsMAN (schreiben die
-  # Skripte cfm-ssid-<key>-on/-off), ohne Datei der Grundzustand aus wifi.rsc ("switch")
+  # Switchable SSID (DW4.1): state "on"/"off" from <cfm>/ssid-<key>.txt on the CAPsMAN (written by the scripts
+  # cfm-ssid-<key>-on/-off), without a file the basic state from wifi.rsc ("switch")
   :global cfmDir; :global cfmWifi; :global cfmFGet
   :local st [:tostr ($cfmWifi->"ssids"->$1->"switch")]
   :local c ""
@@ -66,10 +65,10 @@
   :local mk ($w->"master")
   :local loc ([:len $ap] > 0)
   $cfmEnsure m="/interface/wifi/steering" k="wst" n=({"name"="cfm-steer"}) p=({"name"="cfm-steer";"rrm"=($d->"rrm");"wnm"=($d->"wnm")})
-  # Steering je Band (TODO 39, DW2.4): Liegt ein Client länger als "after" unter "threshold" (dBm), schickt
-  # der AP ihm unaufgefordert BSS-Transition-Requests (802.11v, RouterOS >= 7.21) mit den Nachbar-APs
-  # derselben SSID; "kick" trennt ihn, wenn er danach immer noch bleibt (leer = nie trennen).
-  # Eigenes Profil cfm-steer-<Band>g, die Konfigurationen dieses Bands zeigen darauf.
+  # Steering per band (TODO 39, DW2.4): if a client stays below "threshold" (dBm) for longer than "after", the AP sends
+  # it unsolicited BSS transition requests (802.11v, RouterOS >= 7.21) with the neighbor APs of the same SSID; "kick"
+  # disconnects it if it still stays after that (empty = never disconnect). Own profile cfm-steer-<band>g, the
+  # configurations of this band point to it.
   :local stn ({})
   :foreach b,c in=($w->"channels") do={
     :local st ($w->"steer"->$b)
@@ -85,20 +84,20 @@
       :set ($stn->$b) $sn
     }
   }
-  # Mindestsignal bei der Anmeldung (TODO 39): schwächere Clients weist der AP ab. Ein Wert für alle
-  # Bänder; je Band gibt es die Trennschwelle (unten).
+  # Minimum signal when logging in (TODO 39): the AP rejects weaker clients. One value for all bands; per band there is
+  # the disconnect threshold (below).
   :local msg [:tostr ($w->"minSignal")]
   :if ([:len $msg] > 0) do={
     $cfmEnsure m="/interface/wifi/access-list" k="wacl:min" p=({"signal-range"=("-120.." . ([:tonum $msg] - 1));"action"="reject"})
   }
-  # Trennschwelle je Band (TODO 61, DW2.5): "drop" im steer-Eintrag. Anders als der Kick des Steerings
-  # trennt sie auch Clients mit FT (Befund 2026-10-22). Zwei Regeln je Band, in dieser Reihenfolge:
-  # Anmeldung unter "join" (Standard = drop) abweisen, sonst annehmen und laufend prüfen - liegt der
-  # Client länger als "hold" (Standard 0s) unter "drop", trennt ihn der AP. join über drop = Abstand,
-  # sonst pendelt ein Client am Rand (getrennt, Sekunden später wieder angemeldet). Die Regeln zeigen
-  # auf die Liste cfm-wifi-<Band>g, nicht auf Interfaces: Ein Verweis auf ein Interface zeigt nach dem
-  # Neu-Provisionieren ins Leere, in die Liste trägt RouterOS die Interfaces über den datapath je Band
-  # (unten) selbst ein. Isolierte VLANs (DP3.1) haben schon die Liste cfm-iso und bleiben ausgenommen.
+  # Disconnect threshold per band (TODO 61, DW2.5): "drop" in the steer entry. Unlike the kick of the steering it also
+  # disconnects clients with FT (found 2026-10-22). Two rules per band, in this order: reject logins below "join"
+  # (default = drop), otherwise accept and keep checking - if the client stays below "drop" for longer than "hold"
+  # (default 0s), the AP disconnects it. join above drop = distance, otherwise a client at the edge oscillates
+  # (disconnected, logged in again seconds later). The rules point to the list cfm-wifi-<band>g, not to interfaces: a
+  # reference to an interface points nowhere after provisioning again, whereas RouterOS adds the interfaces to the list
+  # itself through the datapath per band (below). Isolated VLANs (DP3.1) already have the list cfm-iso and stay
+  # excluded.
   :local cut ({})
   :local acl ({})
   :foreach b,c in=($w->"channels") do={
@@ -116,12 +115,12 @@
       :set ($acl->[:len $acl]) $ra
     }
   }
-  # Client-VLAN je MAC (TODO 65a, DW2.6): Eine Lease mit "wifi"="yes" in leases.rsc schickt dieses Gerät an
-  # jeder SSID in das VLAN der Lease (z.B. ein Firmen-Laptop mit der Haupt-SSID ins Gäste-VLAN). Die
-  # Einträge stehen vorn im Block wcut, vor dessen Regeln und wacl:min (die Access-List nimmt den ersten
-  # passenden Eintrag; im selben Block bleibt die Reihenfolge auch, wenn wcut später erst entsteht). Sie
-  # bilden die Grenzen je MAC nach und enden mit "annehmen mit VLAN": Fiele das Gerät bei schwachem Signal
-  # durch, griffen die allgemeinen Regeln ohne vlan-id - es landete doch im VLAN der SSID.
+  # Client VLAN per MAC (TODO 65a, DW2.6): a lease with "wifi"="yes" in leases.rsc sends this device into the VLAN of
+  # the lease on every SSID (e.g. a company laptop on the main SSID into the guest VLAN). The entries are at the front
+  # of the block wcut, before its rules and wacl:min (the access list takes the first matching entry; within the same
+  # block the order also holds if wcut is only created later). They copy the limits per MAC and end with "accept with
+  # VLAN": if the device fell through because of a weak signal, the general rules without vlan-id would apply - and it
+  # would end up in the VLAN of the SSID after all.
   :global cfmLeases
   :local mac ({})
   :if ([:typeof $cfmLeases] = "array") do={
@@ -147,30 +146,30 @@
   }
   :foreach r in=$acl do={ :set ($mac->[:len $mac]) $r }
   $cfmBlock m="/interface/wifi/access-list" k="wcut" l=$mac
-  # Kanal-Pools: RouterOS wählt selbst und prüft nachts neu (reselect, DW2.2), DFS-Kanäle optional meiden
+  # Channel pools: RouterOS chooses by itself and checks again at night (reselect, DW2.2), optionally avoid DFS channels
   :foreach b,c in=($w->"channels") do={
     :local cp ({"name"=("cfm-" . $b . "g");"band"=($c->"band");"frequency"=($c->"freq");"width"=($c->"width")})
-    # als HH:MM:SS angeben: "03:00" liest RouterOS als 3 Minuten, der Vergleich schlüge jedes Mal fehl
+    # give it as HH:MM:SS: RouterOS reads "03:00" as 3 minutes, and the comparison would fail every time
     :local rs [:tostr ($w->"reselect")]
     :if ([:len $rs] = 5) do={ :set rs ($rs . ":00") }
     :if ([:len $rs] > 0) do={ :set ($cp->"reselect-time") $rs }
-    # dfs (DW3.10) = höchste erlaubte CAC -> skip-dfs-channels (meidet, was darüber liegt)
+    # dfs (DW3.10) = highest CAC allowed -> skip-dfs-channels (avoids whatever is above it)
     :global cfmDfsSkip
     :if ($b = "5") do={ :set ($cp->"skip-dfs-channels") [$cfmDfsSkip ($c->"dfs")] }
     $cfmEnsure m="/interface/wifi/channel" k=("wch:" . $b) n=({"name"=("cfm-" . $b . "g")}) p=$cp
   }
-  # Security je Band (z.B. 6 GHz: nur WPA3 mit PMF required): Ein Kanal-Eintrag mit sec/ft/ftOverDs/pmf
-  # überschreibt die Werte der SSIDs auf diesem Band -> eigenes Profil cfm-<SSID>-<Band>g (gleiche
-  # Passphrase per Secret-Push), für Slave-SSIDs dazu eine eigene Konfiguration gleichen Namens
+  # Security per band (e.g. 6 GHz: only WPA3 with PMF required): a channel entry with sec/ft/ftOverDs/pmf overrides the
+  # values of the SSIDs on this band -> own profile cfm-<SSID>-<band>g (same passphrase by secret push), for slave SSIDs
+  # also a configuration of the same name
   :local bov ({})
   :foreach b,c in=($w->"channels") do={
     :foreach f in={"sec";"ft";"ftOverDs";"pmf"} do={ :if ([:len [:tostr ($c->$f)]] > 0) do={ :set ($bov->$b) 1 } }
   }
-  # eigene Konfiguration je Band für weitere SSIDs: bei eigener Security (bov), eigenem Steering oder
-  # Trennschwelle (eigener datapath)
+  # own configuration per band for further SSIDs: with their own security (bov), their own steering or a disconnect
+  # threshold (own datapath)
   :local bcf ({})
   :foreach b,c in=($w->"channels") do={ :if ([:typeof ($bov->$b)] != "nothing" or ($stn->$b) != "cfm-steer" or [:typeof ($cut->$b)] != "nothing") do={ :set ($bcf->$b) 1 } }
-  # datapath je Band der Master-SSID (Trennschwelle), sonst cfm-<Master>
+  # datapath per band of the master SSID (disconnect threshold), otherwise cfm-<master>
   :local mdp ({})
   :foreach b,c in=($w->"channels") do={ :set ($mdp->$b) ("cfm-" . $mk) }
   :foreach k,s in=($w->"ssids") do={
@@ -181,7 +180,7 @@
     }
     :local nm ("cfm-" . $k)
     :local sp ({"name"=$nm;"authentication-types"=($o->"sec");"ft"=($o->"ft");"ft-over-ds"=($o->"ftOverDs");"management-protection"=($o->"pmf")})
-    # PPSK (DW2.2): Multi-Passphrase-Gruppe = Name des Profils; entfällt PPSK, wird sie gelöst
+    # PPSK (DW2.2): multi-passphrase group = name of the profile; if PPSK is dropped, it is detached
     :local pp ([:typeof ($w->"ppsk"->$k)] = "array")
     :if ($pp) do={ :set ($sp->"multi-passphrase-group") $nm }
     $cfmEnsure m="/interface/wifi/security" k=("wsec:" . $k) n=({"name"=$nm}) p=$sp
@@ -193,12 +192,12 @@
         }
       } do={}
     }
-    # Beim CAPsMAN gehen davon vlan-id und client-isolation an die CAPs; "bridge" gilt nur für
-    # eigene Radios, die CAPs hängen ihre Radios selbst an die Bridge (Rolle ap, DW1.3)
+    # Of these, the CAPsMAN passes vlan-id and client-isolation on to the CAPs; "bridge" only applies to its own radios,
+    # the CAPs attach their radios to the bridge themselves (role ap, DW1.3)
     :local dpp ({"name"=$nm;"bridge"="bridge";"vlan-id"=($s->"vlan");"client-isolation"=($o->"isolation")})
-    # Isoliertes VLAN (DP3.1): Client-Isolation an, Interfaces in die Liste cfm-iso (dort filtert die Bridge
-    # des AP). Der CAPsMAN gibt interface-list nicht an die CAPs weiter (Hardware 2026-11-04): Dort tragen Rolle ap
-    # und Agent die Interfaces selbst ein (DP3.1.1), lokale Datapaths (Fallback) haben die Liste ohnehin
+    # Isolated VLAN (DP3.1): client isolation on, interfaces into the list cfm-iso (the bridge of the AP filters there).
+    # The CAPsMAN does not pass interface-list on to the CAPs (hardware 2026-11-04): there the role ap and the agent
+    # enter the interfaces themselves (DP3.1.1), local datapaths (fallback) have the list anyway
     :local isoS ([:tostr ($cfmVlans->[:tostr ($s->"vlan")]->"isolate")] = "yes")
     :if ($isoS) do={ :set ($dpp->"client-isolation") "yes"; :set ($dpp->"interface-list") "cfm-iso" }
     $cfmEnsure m="/interface/wifi/datapath" k=("wdp:" . $k) n=({"name"=$nm}) p=$dpp
@@ -208,7 +207,7 @@
         :if ([:len $il] > 0 and $il != "none") do={ /interface/wifi/datapath/unset [find where name=$nm] interface-list; $cfmLog ({%WIF011 nm=$nm%}) }
       } do={}
     }
-    # datapath je Band mit Trennschwelle: wie oben, dazu die Liste des Bands (nicht bei isolierten VLANs)
+    # datapath per band with a disconnect threshold: as above, plus the list of the band (not for isolated VLANs)
     :local dpb ({})
     :foreach b,ln in=$cut do={
       :if (!$isoS and ($k = $mk or (("," . ($s->"bands") . ",") ~ ("," . $b . ",")))) do={
@@ -242,25 +241,25 @@
       }
     }
   }
-  # PPSK-Einträge: je Passphrase ein VLAN. Angelegt mit Zufallswert, die echte Passphrase kommt per
-  # Secret-Push aus dem Vault (ppsk.<ssid>.<name>) – sie steht nie in Daten, Log oder Probelauf.
+  # PPSK entries: one VLAN per passphrase. Created with a random value, the real passphrase comes from the vault by
+  # secret push (ppsk.<ssid>.<name>) – it never appears in data, log or dry run.
   :foreach k,ents in=($w->"ppsk") do={
     :foreach e,o in=$ents do={
       :local mp ({"group"=("cfm-" . $k);"vlan-id"=($o->"vlan");"isolation"="no"})
       :if ([:len [:tostr ($o->"isolation")]] > 0) do={ :set ($mp->"isolation") ($o->"isolation") }
       :if ([:len [:tostr ($o->"expires")]] > 0) do={ :set ($mp->"expires") ($o->"expires") }
-      # Neuer Eintrag: Secret-Push anfordern (SV 0) - ein Push vor dem Release (Secret wie empfohlen vorher gesetzt)
-      # fand den Eintrag noch nicht und wiederholt sich nicht (Hardware 2026-11-28: "wrong pass" bis $cfmSecretPush)
+      # New entry: request a secret push (SV 0) - a push before the release (secret set beforehand as recommended) did
+      # not find the entry yet and does not repeat itself (hardware 2026-11-28: "wrong pass" until $cfmSecretPush)
       :if ($cfmDry != true and [:len [/interface/wifi/security/multi-passphrase/find where comment=("cfm:mpp:" . $k . "." . $e)]] = 0) do={
         :onerror err in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={}
         $cfmLog ({%WIF012 k=$k e=$e%})
       }
       $cfmEnsure m="/interface/wifi/security/multi-passphrase" k=("mpp:" . $k . "." . $e) p=$mp a=({"passphrase"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
     }
-    # Normale Passphrase der SSID als Eintrag ohne vlan-id (VLAN der SSID): Mit multi-passphrase-group nimmt
-    # RouterOS die passphrase des Profils nicht mehr an (Hardware 7.25, 2026-11-04). Wert aus dem Profil (dort
-    # setzt ihn der Secret-Push); nur bei Abweichung setzen - jede Änderung trennt die Clients des Eintrags.
-    # "ppskOnly"="yes" an der SSID: nur die PPSK-Passphrasen gelten, kein solcher Eintrag
+    # Normal passphrase of the SSID as an entry without vlan-id (VLAN of the SSID): with multi-passphrase-group RouterOS
+    # no longer accepts the passphrase of the profile (hardware 7.25, 2026-11-04). Value from the profile (set there by
+    # the secret push); only set it if it differs - every change disconnects the clients of the entry. "ppskOnly"="yes"
+    # on the SSID: only the PPSK passphrases are valid, no such entry
     :local ss ($w->"ssids"->$k)
     :if ([:typeof $ss] = "array" and [:tostr ($ss->"ppskOnly")] != "yes") do={
       :local iso [:tostr ($d->"isolation")]
@@ -282,23 +281,23 @@
       }
     }
   }
-  # Master-Konfiguration je Band (trägt den Kanal; Security und datapath des Bands, s.o.)
+  # Master configuration per band (carries the channel; security and datapath of the band, see above)
   :local ms ($w->"ssids"->$mk)
   :local msec ({})
   :foreach b,c in=($w->"channels") do={
     :set ($msec->$b) ("cfm-" . $mk)
     :if ([:typeof ($bov->$b)] != "nothing") do={ :set ($msec->$b) ("cfm-" . $mk . "-" . $b . "g") }
   }
-  # Sendeleistung je AP und Band (TODO 72, DW3.7): tx = dBm am Anschluss (configuration.tx-power), leer = RouterOS
-  # wählt (Landeslimit). antenna-gain wirkt nicht (CRS418, Pegelmessung 2026-11-16) - die EIRP-Grenze bei externen
-  # Antennen hält der Wert selbst ein. Entfällt er, nimmt die Konfiguration ihn wieder heraus
+  # Transmit power per AP and band (TODO 72, DW3.7): tx = dBm at the connector (configuration.tx-power), empty =
+  # RouterOS chooses (country limit). antenna-gain has no effect (CRS418, level measurement 2026-11-16) - with external
+  # antennas the value itself has to respect the EIRP limit. If it is dropped, the configuration takes it out again
   :local mcfg do={
     :global cfmEnsure; :global cfmDry; :global cfmLog
     :local p ({"name"=$name;"mode"="ap";"ssid"=($s->"ssid");"country"=$country;"security"=$sec;"datapath"=$dp;"steering"=$stg;"channel"=$ch})
     :if ([:len [:tostr $tx]] > 0) do={ :set ($p->"tx-power") [:tonum $tx] }
     $cfmEnsure m="/interface/wifi/configuration" k=("wcf:" . $key) n=({"name"=$name}) p=$p
     :if ([:len [:tostr $tx]] = 0 and $cfmDry != true) do={
-      # eigene Variable: in "find where name=$name" läse RouterOS $name als Eigenschaft (träfe alle Einträge)
+      # own variable: in "find where name=$name" RouterOS would read $name as the property (would match all entries)
       :local cn $name
       :onerror e in={
         :local i [/interface/wifi/configuration/find where name=$cn]
@@ -309,8 +308,8 @@
       } do={}
     }
   }
-  # Kanal je AP: f = "5500", "5180,5200" oder mit Breite "5500/80" (DW3.8: 20/40/80/160 = höchstens so breit;
-  # ohne "/" gilt width aus channels)
+  # Channel per AP: f = "5500", "5180,5200" or with a width "5500/80" (DW3.8: 20/40/80/160 = this wide at most; without
+  # "/" the width from channels applies)
   :local pinch do={
     :global cfmEnsure
     :local chn ("cfm-" . $b . "g-" . $apn)
@@ -325,14 +324,15 @@
       :if ($wn = "80") do={ :set wd "20/40/80mhz" }
       :if ($wn = "160") do={ :set wd "20/40/80/160mhz" }
     }
-    # Wi-Fi 7 je AP (DW3.11): be auf den Bändern aus "be" (abwärtskompatibel zu a/n/ac/ax)
+    # Wi-Fi 7 per AP (DW3.11): be on the bands from "be" (backward compatible with a/n/ac/ax)
     :local bd ($c->"band")
     :if (("," . [:tostr ($w->"be"->$apn)] . ",") ~ ("," . $b . ",")) do={ :set bd ($b . "ghz-be") }
     :local cp ({"name"=$chn;"band"=$bd;"width"=$wd})
-    # nur dfs je AP ohne Pin/Liste: Pool aus channels; ohne Pool wählt RouterOS aus allen Kanälen des Bands
+    # only dfs per AP without a pin/list: pool from channels; without a pool RouterOS chooses from all channels of the
+    # band
     :if ([:len $fq] = 0) do={ :set fq [:tostr ($c->"freq")] }
     :if ([:len $fq] > 0) do={ :set ($cp->"frequency") $fq }
-    # DFS je AP (DW3.10): eigener Wert aus dfs, sonst der des Bands - auch für Pins und Listen aus radios
+    # DFS per AP (DW3.10): own value from dfs, otherwise that of the band - for pins and lists from radios as well
     :if ($b = "5") do={
       :global cfmDfsSkip
       :local dv [:tostr ($w->"dfs"->$apn)]
@@ -342,16 +342,16 @@
     $cfmEnsure m="/interface/wifi/channel" k=("wch:" . $b . "-" . $apn) n=({"name"=$chn}) p=$cp
     :return $chn
   }
-  # radios je AP und Band (DW3.1, DW3.7, DW3.8): eine Frequenz (Pin), eine Liste (Pool dieses AP, RouterOS wählt
-  # daraus), je mit "/<Breite>" (DW3.8), oder "off" (Band an diesem AP aus: keine Provisionierung, lokal Radio aus)
+  # radios per AP and band (DW3.1, DW3.7, DW3.8): a frequency (pin), a list (pool of this AP, RouterOS chooses from it),
+  # each with "/<width>" (DW3.8), or "off" (band off on this AP: no provisioning, radio off locally)
   :if ($loc) do={
-    # {Band=Konfiguration}, "off" = Radio abschalten (die Konfiguration bleibt, damit sie nicht verwaist, solange
-    # das Radio noch darauf zeigt)
+    # {band=configuration}, "off" = switch the radio off (the configuration stays so that it does not become orphaned
+    # while the radio still points to it)
     :local cf ({})
     :foreach b,c in=($w->"channels") do={
       :local chn ("cfm-" . $b . "g")
       :local f [:tostr ($w->"radios"->$ap->$b)]
-      # dfs je AP ohne Pin (DW3.10): eigenes Kanal-Objekt mit dem Pool des Bands
+      # dfs per AP without a pin (DW3.10): own channel object with the pool of the band
       :local dv ($b = "5" and [:len [:tostr ($w->"dfs"->$ap)]] > 0)
       :local be (("," . [:tostr ($w->"be"->$ap)] . ",") ~ ("," . $b . ","))
       :if (([:len $f] > 0 and $f != "off") or ([:len $f] = 0 and ($dv or $be))) do={ :set chn [$pinch b=$b apn=$ap c=$c f=$f w=$w] }
@@ -361,17 +361,17 @@
     }
     :return $cf
   }
-  # CAPsMAN: APs mit eigener Einstellung (radios, txPower) vor den generischen Regeln - je Band eine eigene
-  # Master-Konfiguration cfm-m<Band>-<AP>, bei "off" eine Regel ohne Provisionierung (action=none)
+  # CAPsMAN: APs with their own settings (radios, txPower) before the generic rules - per band an own master
+  # configuration cfm-m<band>-<AP>, with "off" a rule without provisioning (action=none)
   :local rules ({})
   :local own ({})
   :foreach apn,x in=($w->"radios") do={ :set ($own->$apn) 1 }
   :foreach apn,x in=($w->"txPower") do={ :set ($own->$apn) 1 }
   :foreach apn,x in=($w->"dfs") do={ :set ($own->$apn) 1 }
   :foreach apn,x in=($w->"be") do={ :set ($own->$apn) 1 }
-  # MLO-Schutz (TODO 48, Hardware 2026-11-29): Mit multi-link-mode an den eigenen Radios legte der CAPsMAN sie an
-  # das statische, abgeschaltete Werks-MLD (mld1), sie blieben aus - für eigene Radios gibt es kein mld-datapath.
-  # Bis das gelöst ist: mit MLO und capsmanRadios eigene Regeln für den CAPsMAN selbst, ohne MLO
+  # MLO protection (TODO 48, hardware 2026-11-29): with multi-link-mode on its own radios the CAPsMAN attached them to
+  # the static, disabled factory MLD (mld1), and they stayed off - there is no mld-datapath for own radios. Until that
+  # is solved: with MLO and capsmanRadios, own rules for the CAPsMAN itself, without MLO
   :local nomlo ""
   :if (!$loc) do={
     :global cfmHost; :global cfmMloOf
@@ -389,7 +389,7 @@
       :local f [:tostr ($w->"radios"->$apn->$b)]
       :local tx [:tostr ($w->"txPower"->$apn->$b)]
       :local dv ($b = "5" and [:len [:tostr ($w->"dfs"->$apn)]] > 0)
-      # Wi-Fi 7 (DW3.11): Regel nur für Radios mit be - ein AP ohne be fällt auf die generische Regel (ax) zurück
+      # Wi-Fi 7 (DW3.11): rule only for radios with be - an AP without be falls back to the generic rule (ax)
       :local be (("," . [:tostr ($w->"be"->$apn)] . ",") ~ ("," . $b . ","))
       :local nm ($apn = $nomlo)
       :if ($f = "off") do={
@@ -410,12 +410,12 @@
     $mcfg key=("m" . $b) name=("cfm-m" . $b) s=$ms mk=$mk country=($w->"country") ch=("cfm-" . $b . "g") sec=($msec->$b) stg=($stn->$b) dp=($mdp->$b)
     :set ($rules->[:len $rules]) ({"b"=$b;"cfg"=("cfm-m" . $b);"re"=""})
   }
-  # MLO (Wi-Fi 7): Standard aus - ein MLD bot bis 7.24 kein FT an ("MLO does not support Fast Transition"),
-  # Clients im FT-Verbund mieden deshalb die Wi-Fi-7-APs; außerdem gibt es nur ein mld-datapath je CAP
-  # (VLAN der Master-SSID), weitere SSIDs landeten per MLO dort. Je SSID (DW2.3.1): $cfmMloOf/$cfmMloMode
-  # -> multi-link-mode je Regel (disabled, master = nur die Master-SSID, all/auto = alle SSIDs der Regel).
-  # multi-link-mode kennt nicht jede RouterOS-Version: Probe gegen eine Regel, die es nicht gibt
-  # ("no such item" = Parameter bekannt).
+  # MLO (Wi-Fi 7): off by default - up to 7.24 an MLD did not offer FT ("MLO does not support Fast Transition"), so
+  # clients in the FT group avoided the Wi-Fi 7 APs; besides, there is only one mld-datapath per CAP (VLAN of the master
+  # SSID), and further SSIDs would end up there through MLO. Per SSID (DW2.3.1): $cfmMloOf/$cfmMloMode ->
+  # multi-link-mode per rule (disabled, master = only the master SSID, all/auto = all SSIDs of the rule). Not every
+  # RouterOS version knows multi-link-mode: test it against a rule that does not exist ("no such item" = parameter
+  # known).
   :global cfmMloOf; :global cfmMloMode
   :local mlx [$cfmMloOf w=$w]
   :local mlOk true
@@ -424,9 +424,9 @@
     $f
   } do={ :if ($e ~ "bad parameter") do={ :set mlOk false } }
   :local pl ({})
-  # Schaltbare SSIDs (DW4.1): stehen seit DW4.2 immer in den Regeln, mit festen Interfaces (create-enabled);
-  # geschaltet werden ihre Interfaces am CAPsMAN (Skripte cfm-ssid-<key>-on/-off, $cfmCapsmanOn).
-  # cfmSsidSw = Menge der schaltbaren Schlüssel
+  # Switchable SSIDs (DW4.1): since DW4.2 they are always in the rules, with fixed interfaces (create-enabled); their
+  # interfaces are switched on the CAPsMAN (scripts cfm-ssid-<key>-on/-off, $cfmCapsmanOn). cfmSsidSw = set of the
+  # switchable keys
   :global cfmSsidSw; :set cfmSsidSw ({})
   :foreach k,s in=($w->"ssids") do={
     :if ($k != $mk and [:len [:tostr ($s->"switch")]] > 0) do={ :set ($cfmSsidSw->$k) 1 }
@@ -434,13 +434,13 @@
   :foreach r in=$rules do={
     :local b ($r->"b")
     :if (($r->"off") = true) do={
-      # Band an diesem AP aus (DW3.7): Die Regel greift vor der generischen und provisioniert nichts
+      # Band off on this AP (DW3.7): the rule matches before the generic one and provisions nothing
       :set ($pl->[:len $pl]) ({"action"="none";"supported-bands"=($w->"channels"->$b->"band");"identity-regexp"=($r->"re")})
     } else={
     :local sl ({})
     :local slk ({})
-    # schaltbare SSIDs immer hinter den festen: so behalten die virtuellen Interfaces der übrigen ihre
-    # Nummern (Home Assistant ordnet Clients nach Interfaces zu, Befund 2026-10-14)
+    # switchable SSIDs always after the fixed ones: this way the virtual interfaces of the others keep their numbers
+    # (Home Assistant assigns clients by interface, found 2026-10-14)
     :foreach sw in={false;true} do={
       :foreach k,s in=($w->"ssids") do={
         :if ($k != $mk and ([:typeof ($cfmSsidSw->$k)] != "nothing") = $sw and (("," . ($s->"bands") . ",") ~ ("," . $b . ","))) do={
@@ -451,10 +451,9 @@
         }
       }
     }
-    # Feste Interfaces (create-enabled, DW4.2): Anders als dynamische lassen sie sich einzeln ab- und
-    # anschalten - eine SSID schaltet so, ohne alle Radios neu zu provisionieren. Interface-Namen aus
-    # Identity und Band (z.B. ap1-2g) statt cap-wifiN - so ist in Registration-Tabelle und Monitoring der
-    # AP erkennbar (DU2.1)
+    # Fixed interfaces (create-enabled, DW4.2): unlike dynamic ones they can be switched off and on individually - so an
+    # SSID switches without provisioning all radios again. Interface names from identity and band (e.g. ap1-2g) instead
+    # of cap-wifiN - this makes the AP recognizable in the registration table and in monitoring (DU2.1)
     :local sb ($w->"channels"->$b->"band")
     :if ([:len [:tostr ($r->"sb")]] > 0) do={ :set sb ($r->"sb") }
     :local pr ({"action"="create-enabled";"supported-bands"=$sb;"master-configuration"=($r->"cfg");"slave-configurations"=$sl;"name-format"=("%I-" . $b . "g")})
@@ -469,17 +468,17 @@
   :return $pl
 }
 
-# Master-SSID ohne Passphrase (Profil neu angelegt: CAPsMAN nach einem Umzug, lokaler Fallback der
-# APs)? Dann die Secrets als veraltet markieren – der Manager schiebt beim nächsten Tick alle PSKs aus
-# dem Vault nach ($cfmSecretSync vergleicht die gemeldete Vault-Version). Nur die Master-SSID zählt:
-# Fehlt für eine andere SSID die PSK im Vault, meldet das $cfmCheck. Liefert true, wenn sie fehlt.
+# Master SSID without a passphrase (profile newly created: CAPsMAN after a move, local fallback of the APs)? Then mark
+# the secrets as outdated – with the next tick the manager pushes all PSKs from the vault ($cfmSecretSync compares the
+# reported vault version). Only the master SSID counts: if the PSK for another SSID is missing in the vault, $cfmCheck
+# reports it. Returns true if it is missing.
 :global cfmPskMissing do={
   :global cfmDry; :global cfmLog; :global cfmWifi
   :if ($cfmDry = true) do={ :return false }
   :local nm ("cfm-" . [:tostr ($cfmWifi->"master")])
   :local miss false
   :onerror e in={
-    # samt der Profile je Band (cfm-<SSID>-<Band>g, z.B. 6 GHz)
+    # including the profiles per band (cfm-<SSID>-<band>g, e.g. 6 GHz)
     :foreach i in=[/interface/wifi/security/find where (name=$nm or name~("^" . $nm . "-[0-9]+g\$"))] do={
       :if ([:len [:tostr [/interface/wifi/security/get $i passphrase]]] = 0) do={ :set miss true }
     }
@@ -491,10 +490,10 @@
   :return $miss
 }
 
-# CAPsMAN rendern und einschalten (Rolle capsman bzw. übergangsweise der Primary-Manager, DW1.5).
-# Ohne Passphrasen bliebe der Dienst an, die APs verteilten aber SSIDs, an denen sich niemand anmelden
-# kann – deshalb erst einschalten, wenn der Secret-Push sie gesetzt hat (er schaltet ihn dann selbst
-# ein). Bis dahin senden die APs mit ihrer lokalen Kopie weiter (DW1.6).
+# Render the CAPsMAN and switch it on (role capsman or, for the time being, the primary manager, DW1.5). Without
+# passphrases the service would stay on but the APs would announce SSIDs nobody can log in to – so only switch it on
+# once the secret push has set them (it then switches it on itself). Until then the APs keep transmitting with their
+# local copy (DW1.6).
 :global cfmCapsmanOn do={
   :global cfmG; :global cfmWifiRender; :global cfmBlock; :global cfmSet; :global cfmPskMissing; :global cfmWarn; :global cfmEnsure
   :local pl [$cfmWifiRender]
@@ -505,19 +504,18 @@
     $cfmWarn {%WIF017%}
   }
   $cfmSet m="/interface/wifi/capsman" p=({"enabled"=$en;"interfaces"=("vlan" . [:tostr ($cfmG->"mgmtVlan")]);"certificate"="auto";"ca-certificate"="auto";"require-peer-certificate"="no";"upgrade-policy"="none"})
-  # Schaltbare SSIDs (DW4.1, DW4.2): Jede SSID mit "switch" hat feste Interfaces (Regeln mit create-enabled).
-  # Die Skripte cfm-ssid-<key>-on/-off schalten nur deren Interfaces ab bzw. an - an allen CAPs und den
-  # eigenen Radios; neu provisioniert wird dabei nichts. Zustand in <cfm>/ssid-<key>.txt, den jeder Apply
-  # und cfm-ssid-check (alle 10 min, auch Auto-Aus) an den Interfaces durchsetzen - auch an denen eines neu
-  # verbundenen CAP, die eingeschaltet entstehen. dont-require-permissions: der API-User aus capsmanApi
-  # (Gruppe read,api,test) darf die Skripte starten, ohne selbst schreiben zu dürfen. :global
-  # cfmSsid<key> ("on"/"off") gilt für die Konsole, HA liest Interfaces und Datei
+  # Switchable SSIDs (DW4.1, DW4.2): every SSID with "switch" has fixed interfaces (rules with create-enabled). The
+  # scripts cfm-ssid-<key>-on/-off only switch these off and on - on all CAPs and on its own radios; nothing is
+  # provisioned again. State in <cfm>/ssid-<key>.txt, which every apply and cfm-ssid-check (every 10 min, automatic
+  # switch-off too) enforce on the interfaces - including those of a newly connected CAP, which are created enabled.
+  # dont-require-permissions: the API user from capsmanApi (group read,api,test) may start the scripts without being
+  # allowed to write itself. :global cfmSsid<key> ("on"/"off") is for the console, HA reads interfaces and file
   # (tools/home-assistant/cfm_ssid.py).
-  # Die Skripte selbst stehen als Rumpf in lib/capsman.ssid.rsc und lib/capsman.ssidcheck.rsc (DG4.6); hier
-  # kommen nur die Werte als Locals davor und der Aufruf dahinter.
+  # The scripts themselves are bodies in lib/capsman.ssid.rsc and lib/capsman.ssidcheck.rsc (DG4.6); here only the
+  # values are put in front as locals and the call behind.
   :global cfmSsidSw; :global cfmSsidState; :global cfmDir; :global cfmWifi; :global cfmDry; :global cfmLog; :global cfmFGet
   :global cfmStat; :global cfmBody
-  # Wert als RouterOS-String-Literal samt Anführungszeichen: Backslash, Anführungszeichen und $ escapen
+  # Value as a RouterOS string literal including quotation marks: escape backslash, quotation marks and $
   :local esc do={
     :local o ""
     :if ([:len $1] = 0) do={ :return "\"\"" }
@@ -530,7 +528,7 @@
   :foreach k,x in=$cfmSsidSw do={
     :local s ($cfmWifi->"ssids"->$k)
     :local sf ($cfmDir . "/ssid-" . $k . ".txt")
-    # Interfaces der SSID: Konfiguration cfm-<key> bzw. je Band cfm-<key>-<Band>g (Schlüssel nur a-z0-9)
+    # Interfaces of the SSID: configuration cfm-<key> or per band cfm-<key>-<band>g (keys only a-z0-9)
     :local sel ({%WIF018 k=$k k2=$k%})
     :local aos 0
     :if ([:len [:tostr ($s->"autoOff")]] > 0) do={ :set aos ([:tonsec [:totime ($s->"autoOff")]] / 1000000000) }
@@ -540,11 +538,11 @@
       :set src ($src . $bsw . "\n\$ssidsw st=\$st k=\$k ssid=\$ssid sf=\$sf aos=\$aos\n")
       $cfmEnsure m="/system/script" k=("sys:ssid-" . $k . "-" . $act) n=({"name"=("cfm-ssid-" . $k . "-" . $act)}) p=({"name"=("cfm-ssid-" . $k . "-" . $act);"source"=$src;"policy"="ftp,read,write,test";"dont-require-permissions"="yes"})
     }
-    # Prüfung: Zustand aus der Datei (ohne Datei der Grundzustand), Auto-Aus nach autoOff, dann den Zustand an
-    # den Interfaces durchsetzen
+    # Check: state from the file (without a file the basic state), automatic switch-off after autoOff, then enforce the
+    # state on the interfaces
     :if ([:len $ck] > 0) do={ :set ck ($ck . ";") }
     :set ck ($ck . "{\"k\"=\"" . $k . "\";\"f\"=" . [$esc $sf] . ";\"d\"=" . [$esc [:tostr ($s->"switch")]] . ";\"a\"=" . $aos . "}")
-    # Zustand gleich jetzt setzen: Variable für die Konsole und die Interfaces (Probelauf: nur melden)
+    # Set the state right now: variable for the console and the interfaces (dry run: only report)
     :local st [$cfmSsidState $k]
     :local fs [:parse (":global cfmSsid" . $k . "; :set cfmSsid" . $k . " \"" . $st . "\"")]
     $fs
@@ -562,8 +560,8 @@
       }
     }
   }
-  # Nicht mehr schaltbar ("switch" entfernt), Zustandsdatei noch da: Die SSID gilt wieder fest - abgeschaltete
-  # Interfaces einschalten, Datei weg (sonst blieben die festen Interfaces einer zuletzt ausgeschalteten aus)
+  # No longer switchable ("switch" removed) but the state file is still there: the SSID is fixed again - switch on
+  # disabled interfaces, remove the file (otherwise the fixed interfaces of one that was off last would stay off)
   :foreach k,s in=($cfmWifi->"ssids") do={
     :local sf ($cfmDir . "/ssid-" . $k . ".txt")
     :local ex false
@@ -584,14 +582,13 @@
     $cfmEnsure m="/system/script" k="sys:ssid-check" n=({"name"="cfm-ssid-check"}) p=({"name"="cfm-ssid-check";"source"=$ck;"policy"="ftp,read,write,test"})
     $cfmEnsure m="/system/scheduler" k="sys:ssid-check" n=({"name"="cfm-ssid-check"}) p=({"name"="cfm-ssid-check";"interval"="10m";"start-time"="startup";"on-event"="/system/script/run cfm-ssid-check";"disabled"="no"})
   }
-  # Veraltete CAP-Interfaces (Hardware 2026-10-26): Ändern sich die Konfigurationen in den Regeln (neue
-  # SSID, Aufteilung nach Band), behalten die festen Interfaces der CAPs ihre alten, bis ihr Radio neu
-  # provisioniert wird - der Apply provisioniert nur die eigenen Radios. Je CAP-Radio die erste passende
-  # Regel (Identity, Band) gegen die Konfigurationen von Master und Slaves (nach Namen, also in der Folge
-  # aus slave-configurations bis 9 Slaves); dynamische Interfaces (vor DW4.2) gelten auch als veraltet. Nur
-  # melden und cfm-reprov mit den betroffenen APs schreiben: Wann die ~3 s je AP passen, entscheidet der
-  # Mensch (Nutzer 2026-10-26). Neuprovisionieren legt die festen Interfaces neu an, eingeschaltet - das
-  # Skript setzt danach gleich den Schaltzustand durch.
+  # Outdated CAP interfaces (hardware 2026-10-26): if the configurations in the rules change (new SSID, split by band),
+  # the fixed interfaces of the CAPs keep their old ones until their radio is provisioned again - the apply only
+  # provisions its own radios. Per CAP radio, compare the first matching rule (identity, band) with the configurations
+  # of master and slaves (by name, so in the order of slave-configurations up to 9 slaves); dynamic interfaces (before
+  # DW4.2) count as outdated as well. Only report it and write cfm-reprov with the APs concerned: a human decides when
+  # the ~3 s per AP are convenient. Provisioning again creates the fixed interfaces anew, enabled - the script then
+  # enforces the switch state right away.
   :local stale ({})
   :onerror e in={
     :foreach r in=[/interface/wifi/radio/find where !local] do={
@@ -604,7 +601,7 @@
         :local re [:tostr ($p->"identity-regexp")]
         :if ([:len $want] = 0 and ([:len $re] = 0 or $id ~ $re) and $bs ~ (($p->"supported-bands") . ":")) do={
           :set want (($p->"master-configuration") . ";" . [:tostr ($p->"slave-configurations")])
-          # Band an diesem AP aus (action=none, DW3.7): nichts zu vergleichen
+          # Band off on this AP (action=none, DW3.7): nothing to compare
           :if ([:tostr ($p->"action")] = "none") do={ :set want "-" }
         }
       }
@@ -643,10 +640,10 @@
   :local rp ({%WIF045%} . ":local aps ({" . $al . "})\n")
   :set rp ($rp . [$cfmBody "capsman.reprov"] . "\n\$reprov aps=\$aps\n")
   $cfmEnsure m="/system/script" k="sys:reprov" n=({"name"="cfm-reprov"}) p=({"name"="cfm-reprov";"source"=$rp;"policy"="read,write,test"})
-  # Abgebaute APs (TODO 58, DW4.2.1): Feste Interfaces (DW4.2) bleiben am CAPsMAN stehen, wenn ein AP abgebaut
-  # wird. Der Manager nennt im Manifest alle Geräte mit Rolle ap ("aps"); feste cfm-Interfaces (Konfiguration
-  # cfm-*, ohne default-name) einer Identity, die dort fehlt, fliegen raus - aber nicht, solange ein Radio sie
-  # nutzt (CAP verbunden) und nie die eigenen Radios. Ein AP, der nur offline ist, behält sie. Name = <Identity>-<Band>g[n] (name-format %I-<Band>g)
+  # Dismantled APs (TODO 58, DW4.2.1): fixed interfaces (DW4.2) stay on the CAPsMAN when an AP is dismantled. The
+  # manager names all devices with role ap in the manifest ("aps"); fixed cfm interfaces (configuration cfm-*, without
+  # default-name) of an identity missing there are removed - but not while a radio uses them (CAP connected) and never
+  # its own radios. An AP that is only offline keeps them. Name = <identity>-<band>g[n] (name-format %I-<band>g)
   :global cfmMf
   :if ([:typeof ($cfmMf->"aps")] = "array") do={
     :local known ({})
@@ -661,7 +658,7 @@
         :local d [/interface/wifi/get $i]
         :local nm [:tostr ($d->"name")]
         :local mi [:tostr ($d->"master-interface")]
-        # erst die Slaves (mit master-interface), dann die Master
+        # first the slaves (with master-interface), then the masters
         :if ([:len [:tostr ($d->"default-name")]] = 0 and ([:len $mi] > 0) = $pass) do={
           :local p -1
           :for k from=0 to=([:len $nm] - 1) do={ :if ([:pick $nm $k] = "-") do={ :set p $k } }
@@ -681,16 +678,15 @@
     :if ($cfmDry != true) do={ :foreach i in=$gone do={ :onerror e in={ /interface/wifi/remove $i } do={ $cfmWarn ({%WIF051 e=$e%}) } } }
     :set ($cfmStat->"rem") (($cfmStat->"rem") + [:len $gone])
   }
-  # Eigene Radios (TODO 24, DW1.7): Ein CAPsMAN verwaltet sich laut MikroTik nicht selbst als CAP, kann
-  # seine Radios aber über /interface/wifi/radio/provision mit denselben Regeln provisionieren
-  # (Profile, Pins, virtuelle APs; der Datapath trägt "bridge" für genau diesen Fall). Hostfile
-  # capsmanRadios="yes". Neu provisioniert wird nur, wenn sich WLAN-Daten oder Regeln geändert haben
-  # (kurzer Aussetzer nur der eigenen Radios); der Stand steht in <cfm>/wifi-local.txt. Schalter
-  # wieder aus: cfm-Regeln kurz abschalten und neu provisionieren -> Radios unkonfiguriert (Doku).
+  # Own radios (TODO 24, DW1.7): according to MikroTik a CAPsMAN does not manage itself as a CAP but can provision its
+  # radios through /interface/wifi/radio/provision with the same rules (profiles, pins, virtual APs; the datapath
+  # carries "bridge" for exactly this case). Host file capsmanRadios="yes". Provisioned again only when Wi-Fi data or
+  # rules have changed (short interruption of its own radios only); the state is in <cfm>/wifi-local.txt. Switched off
+  # again: briefly disable the cfm rules and provision again -> radios unconfigured (docs).
   :global cfmHost
   :local lr ([:tostr ($cfmHost->"capsmanRadios")] = "yes")
-  # cfm-reprov-all: alle CAPs und (mit capsmanRadios) die eigenen Radios - für Änderungen, die die Prüfung
-  # oben nicht sieht (multi-link-mode beim Umschalten von MLO), selten, vom Menschen gestartet
+  # cfm-reprov-all: all CAPs and (with capsmanRadios) its own radios - for changes that the check above does not see
+  # (multi-link-mode when switching MLO), rare, started by a human
   :local ow "no"
   :if ($lr) do={ :set ow "yes" }
   :local rpa ({%WIF046%} . ":local aps ({})\n")
@@ -710,17 +706,17 @@
         :if ($lr) do={ $cfmLog ({%WIF026 nr=$nr%}) } else={ $cfmLog ({%WIF027 nr=$nr%}) }
       } else={
         :if ($lr) do={
-          # Wi-Fi 7 (hAP be³): ab Werk hängen die Radios am statischen, abgeschalteten MLD - so blieben sie aus
-          # ("mld-interface not enabled"), wie bei den APs (DW1.6) lösen. Seit 2026-11-29 immer, auch mit MLO:
-          # die eigenen Radios bleiben ohne MLO (MLO-Schutz in $cfmWifiRender, TODO 48)
+          # Wi-Fi 7 (hAP be³): from the factory the radios are attached to the static, disabled MLD - they would stay
+          # off that way ("mld-interface not enabled"), so detach them as on the APs (DW1.6). Always since 2026-11-29,
+          # with MLO too: its own radios stay without MLO (MLO protection in $cfmWifiRender, TODO 48)
           :local smld false
           :foreach x in=[/interface/wifi/find where !dynamic] do={ :if ([:len [:tostr ([/interface/wifi/get $x]->"mld-name")]] > 0) do={ :set smld true } }
           :if ($smld) do={ :foreach i in=[/interface/wifi/find where default-name~"^wifi" and !dynamic] do={ :onerror e in={ /interface/wifi/unset $i value-name=mld-interface } do={} } }
           /interface/wifi/radio/provision [find where local]
           :if ([:len $old] = 0) do={ /file/add name=$sf contents=$h } else={ /file/set $sf contents=$h }
           $cfmLog ({%WIF028 nr=$nr%})
-          # Schaltbare SSIDs (DW4.2): Die eigenen Radios haben jetzt neue feste Interfaces, alle eingeschaltet -
-          # den Schaltzustand gleich durchsetzen, nicht erst mit dem nächsten cfm-ssid-check (bis zu 10 min)
+          # Switchable SSIDs (DW4.2): its own radios now have new fixed interfaces, all enabled - enforce the switch
+          # state right away, not only with the next cfm-ssid-check (up to 10 min)
           :if ([:len $cfmSsidSw] > 0) do={ :delay 3s; :onerror e in={ /system/script/run [find name="cfm-ssid-check"] } do={} }
         } else={
           :local on [/interface/wifi/provisioning/find where comment~"^cfm:" and !disabled]
@@ -735,9 +731,9 @@
       }
     }
   }
-  # Band aus an den eigenen Radios (radios "off" mit der eigenen Identity, DW3.7): Die Regel mit action=none
-  # provisioniert nichts, das Interface bliebe im alten Zustand an - abschalten; ohne "off" (Band in channels)
-  # wieder einschalten
+  # Band off on its own radios (radios "off" with its own identity, DW3.7): the rule with action=none provisions
+  # nothing, the interface would stay on in its old state - switch it off; without "off" (band in channels) switch it on
+  # again
   :if ($lr and $nr > 0) do={
     :local me [/system/identity/get name]
     :onerror e in={
@@ -761,6 +757,6 @@
       }
     } do={ $cfmWarn ({%WIF032 e=$e%}) }
   }
-  # Lese-Zugang per API (DU2.1): User, Gruppe und Freigabe legt die Rolle base an (auch für umschaltbare Ports)
+  # Read access through the API (DU2.1): the role base creates user, group and permission (for switchable ports as well)
   :return true
 }

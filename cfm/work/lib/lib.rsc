@@ -1,50 +1,48 @@
 # ============================================================
-# cfm lib/lib.rsc – Reconciler-Bibliothek (Geräteseite)
-# Wird vom Agent bei jedem Apply als erstes importiert und definiert
-# globale Funktionen für die Rollen-Templates. Der WLAN-Teil (CAPsMAN, lokale WLAN-Profile der
-# APs) steht in lib/lib-wifi.rsc und kommt nur zu den Rollen ap, capsman und manager (DG4.3). Code, den nur
-# Sites mit einem bestimmten Feature brauchen, steht in Feature-Modulen lib/<Rolle>.<Feature>.rsc; die
-# Rolle lädt sie per $cfmFeat nur bei Nutzung (DG4.6).
+# cfm lib/lib.rsc – reconciler library (device side)
+# The agent imports it first with every apply. It defines the global functions for the role templates. The Wi-Fi part
+# (CAPsMAN, local Wi-Fi profiles of the APs) is in lib/lib-wifi.rsc and only goes to the roles ap, capsman and manager
+# (DG4.3). Code that only sites with a certain feature need is in feature modules lib/<role>.<feature>.rsc; the role
+# loads them with $cfmFeat only when they are used (DG4.6).
 #
-# Kommentar-Konvention an RouterOS-Objekten:
-#   "cfm:<key> [text]"  verwaltet: wird angelegt/angeglichen, verwaist -> entfernt
-#   "cfm-override .."   manuell und bewusst behalten (per Audit markiert)
-#   "cfm-sys:<key>"     framework-intern (Onboarding), kein GC, nicht im Audit
-#   (kein Präfix)       lokal/Hand angelegt: nie angefasst, im Audit gelistet
+# Comment convention on RouterOS objects:
+#   "cfm:<key> [text]"  managed: created/adjusted, orphaned -> removed
+#   "cfm-override .."   manual and kept on purpose (marked by the audit)
+#   "cfm-sys:<key>"     internal to the framework (onboarding), no GC, not in the audit
+#   (no prefix)         created locally/by hand: never touched, listed in the audit
 #
-# Probelauf ($cfmPlan am Manager): Der Agent setzt :global cfmDry true. cfmRun führt dann
-# kein add/set/remove aus, cfmLog/cfmWarn sammeln die Meldungen in cfmPlanOut (= der Plan).
-# Direkte Befehle in Rollen/Hostfiles deshalb nur mit  :if ($cfmDry != true) do={ ... }
+# Dry run ($cfmPlan on the manager): the agent sets :global cfmDry true. cfmRun then does not run any add/set/remove,
+# cfmLog/cfmWarn collect the messages in cfmPlanOut (= the plan). Direct commands in roles/host files therefore only
+# with  :if ($cfmDry != true) do={ ... }
 #
-# RouterOS-Syntaxfallen (auf 7.24 verifiziert) – für eigene Templates wichtig:
-#  * Funktionen als Anweisung OHNE eckige Klammern aufrufen. Eine Zeile, die
-#    mit "[" beginnt, liest RouterOS u.U. als Fortsetzung der vorigen Anweisung
-#    ("expected end of command"):
+# RouterOS syntax traps (verified on 7.24) – important for your own templates:
+#  * Call functions as statements WITHOUT square brackets. RouterOS may read a line that starts with "[" as a
+#    continuation of the previous statement ("expected end of command"):
 #      $cfmEnsure m="/interface/bridge" k="br" p=({"name"="bridge"})
-#  * Array-Literale in Aufrufen in runde Klammern setzen: p=({...})
-#  * Ein leeres Array direkt nach :global/:local ({} oder {\n}) liest RouterOS als Codeblock -
-#    Syntaxfehler beim /import. ({}) schreiben (tools/rsc-check.py: leeres-array).
-#  * Ein String-Literal mit Escape (\n, \", \$) direkt als Argument einer eigenen Funktion ist ein
-#    Syntaxfehler (positionell und k="…", Konsole wie /import, 7.24.5; eingebaute Befehle wie :pick
-#    sind nicht betroffen). In runde Klammern setzen oder vorher in eine Local legen:
+#  * Put array literals in calls into parentheses: p=({...})
+#  * RouterOS reads an empty array directly after :global/:local ({} or {\n}) as a code block - syntax error with
+#    /import. Write ({}) (tools/rsc-check.py: leeres-array).
+#  * A string literal with an escape (\n, \", \$) directly as an argument of your own function is a syntax error
+#    (positional and k="…", console as well as /import, 7.24.5; built-in commands such as :pick are not affected). Put
+#    it into parentheses or into a local first:
 #      $cfmWrite "x.json" ("{\"a\":1}")      (tools/rsc-check.py: escape-argument)
-#  * /import ... verbose=yes führt Zeilen einzeln aus -> Locals gehen verloren.
-#  * :return innerhalb von :onerror ... in={} verlässt die Funktion nicht –
-#    Ergebnis in ein Flag schreiben und am Ende zurückgeben.
-#  * Fehlertexte aus :onerror nie per = vergleichen: RouterOS 7.24.4 hängt an
-#    :error "x" noch " (:error; line N)" an -> per ~ "^x" prüfen.
-#  * Kein Operator !~ ("cannot invert string") -> !($x ~ "re") schreiben.
-#  * :parse prüft keine Parameternamen. Ob eine Version einen Parameter kennt, zeigt ein set gegen
-#    eine ID, die es nicht gibt: "no such item" = bekannt, "bad parameter" = unbekannt.
-#  * Neue Felder lieber am Eigenschafts-Array von get erkennen ([:typeof ($a->"feld")] = "nothing"
-#    heißt unbekannt) als an der Versionsnummer. get auf [find name=..] scheitert, wenn es den
-#    Namen auch dynamisch gibt (z.B. /ip/service ssh) -> "and !dynamic" bzw. [:pick .. 0].
-#  * Globale Namen hier nicht doppelt zu mgr-*.rsc vergeben: Der Manager importiert
-#    diese Datei ebenfalls und überschreibt damit gleichnamige Manager-Befehle.
-#  * Weitere Eigenheiten (Dateiendungen, Vergleiche): docs/de/ROUTEROS-QUIRKS.md
+#  * /import ... verbose=yes runs lines one by one -> locals get lost.
+#  * :return inside :onerror ... in={} does not leave the function – write the result into a flag and return it at the
+#    end.
+#  * Never compare error texts from :onerror with =: RouterOS 7.24.4 appends " (:error; line N)" to :error "x" -> check
+#    with ~ "^x".
+#  * There is no operator !~ ("cannot invert string") -> write !($x ~ "re").
+#  * :parse does not check parameter names. Whether a version knows a parameter shows in a set on an ID that does not
+#    exist: "no such item" = known, "bad parameter" = unknown.
+#  * Better detect new fields in the property array of get ([:typeof ($a->"field")] = "nothing" means unknown) than by
+#    the version number. get on [find name=..] fails if the name also exists as dynamic (e.g. /ip/service ssh) -> "and
+#    !dynamic" or [:pick .. 0].
+#  * Do not reuse global names from mgr-*.rsc here: the manager imports this file as well and would overwrite manager
+#    commands of the same name.
+#  * More peculiarities (file extensions, comparisons): docs/en/ROUTEROS-QUIRKS.md
 # ============================================================
 
-# Verwaltete Menüs in Abhängigkeitsreihenfolge (GC läuft rückwärts)
+# Managed menus in order of dependency (GC runs backwards)
 :global cfmMenus {
   "/interface/bonding";"/interface/bridge";"/interface/bridge/port";"/interface/vlan";"/interface/bridge/vlan";
   "/interface/vrrp";"/interface/wireguard";"/interface/wireguard/peers";"/interface/list";"/interface/list/member";
@@ -58,26 +56,26 @@
   "/system/logging/action";"/system/logging";"/snmp/community";"/user/group";"/user";
   "/system/script";"/system/scheduler";"/tool/netwatch"
 }
-# Menüs ohne "comment" (DR2.7, DR5.1): {Feld; Muster} - Schlüssel ist der Wert des Feldes, cfm gehören die Objekte, deren
-# Feld auf das Muster passt. /queue/type: Name "cfm-…"; /ipv6/nd: Interface "vlan<VID>" (die VLAN-Interfaces gehören
-# cfm; der Standardeintrag "all" bleibt unberührt)
+# Menus without "comment" (DR2.7, DR5.1): {field; pattern} - the key is the value of the field, cfm owns the objects
+# whose field matches the pattern. /queue/type: name "cfm-…"; /ipv6/nd: interface "vlan<VID>" (the VLAN interfaces
+# belong to cfm; the default entry "all" stays untouched)
 :global cfmByName {"/queue/type"={"name";"^cfm-"};"/ipv6/nd"={"interface";"^vlan[0-9]"}}
-# Menüs, in denen cfm nur Kommentare mit diesem Muster als eigene zählt: Unter /interface/wifi zeigt RouterOS den
-# Kommentar des Datapaths als Kommentar jedes Interfaces ohne eigenen (Radios, Slaves des CAPsMAN: "cfm:wdp:…",
-# Hardware 2026-11-17) - ohne das Muster hätte der Index sie als doppelte cfm-Objekte entfernt
-# DNS-Einträge tragen den Namen vor dem Kommentar ("<host>#cfm:dns:<host>", TODO 118)
+# Menus in which cfm only counts comments with this pattern as its own: under /interface/wifi RouterOS shows the comment
+# of the datapath as the comment of every interface without one (radios, slaves of the CAPsMAN: "cfm:wdp:…", hardware
+# 2026-11-17) - without the pattern the index would have removed them as duplicate cfm objects. DNS entries carry the
+# name in front of the comment ("<host>#cfm:dns:<host>", TODO 118)
 :global cfmIdxPat {"/interface/wifi"="^cfm:wfb:";"/ip/dns/static"="^cfm:|^[^ #]+#cfm:"}
 
-# Menüs mit vielen Objekten: $cfmIndex liest sie in einem Zug (print as-value) nach cfmObj, $cfmEnsure vergleicht
-# dagegen und spart je unverändertem Objekt ein get (DG4.8). as-value lässt manche Eigenschaften weg, die Werte sonst
-# sind dieselben - fehlt eine oder weicht sie ab, entscheidet wie immer das get. Nicht für /system/script (Quelltexte)
+# Menus with many objects: $cfmIndex reads them in one go (print as-value) into cfmObj, $cfmEnsure compares against that
+# and saves one get per unchanged object (DG4.8). as-value omits some properties, the values are the same otherwise - if
+# one is missing or differs, the get decides as usual. Not for /system/script (source texts)
 :global cfmPre {"/ip/dhcp-server/lease"=1;"/ip/dns/static"=1;"/ip/firewall/address-list"=1;"/interface/list/member"=1}
 
-# Probelauf: cfmDry=true (setzt der Agent), Meldungen landen dann in cfmPlanOut statt im Log
+# Dry run: cfmDry=true (set by the agent), messages then go to cfmPlanOut instead of the log
 :global cfmDry
 :global cfmPlanOut
-# Soll-Objekte anzeigen ($cfmShow objects=yes, DU1.2): im Probelauf zusätzlich cfmShowAll=true - jedes
-# Objekt, das $cfmEnsure/$cfmBlock/$cfmSet verlangt, landet (Werte gekürzt) in cfmShowOut
+# Show target objects ($cfmShow objects=yes, DU1.2): in the dry run additionally cfmShowAll=true - every object that
+# $cfmEnsure/$cfmBlock/$cfmSet requires goes to cfmShowOut (values shortened)
 :global cfmShowAll
 :global cfmShowOut
 :global cfmShowObj do={
@@ -90,7 +88,7 @@
 :global cfmLog do={
   :global cfmDry; :global cfmPlanOut; :global cfmMsgId; :global cfmAsc
   :if ($cfmDry = true) do={ :set cfmPlanOut ($cfmPlanOut . [$cfmMsgId $1] . "\n") } else={
-    # Umlaute aus Werten (Texte in Variablen) zur Laufzeit in ASCII; $cfmAsc definiert agent.rsc
+    # Umlauts from values (texts in variables) to ASCII at runtime; $cfmAsc is defined in agent.rsc
     :local t [$cfmMsgId $1]
     :if ([:typeof $cfmAsc] != "nothing") do={ :set t [$cfmAsc $t] }
     :log info $t
@@ -99,7 +97,7 @@
 :global cfmWarn do={
   :global cfmDry; :global cfmPlanOut; :global cfmMsgId; :global cfmAsc
   :if ($cfmDry = true) do={ :set cfmPlanOut ($cfmPlanOut . {%APL900%} . [$cfmMsgId $1] . "\n") } else={
-    # Umlaute aus Werten (Texte in Variablen) zur Laufzeit in ASCII; $cfmAsc definiert agent.rsc
+    # Umlauts from values (texts in variables) to ASCII at runtime; $cfmAsc is defined in agent.rsc
     :local t [$cfmMsgId $1]
     :if ([:typeof $cfmAsc] != "nothing") do={ :set t [$cfmAsc $t] }
     :log warning $t
@@ -113,19 +111,19 @@
   :return ("cfm-APL000 " . $m)
 }
 
-# Wert für die Probelauf-Ausgabe kürzen: Skript-Quelltexte (z.B. neue Manager-Module) sprengten
-# sonst plan.txt – /file/set scheitert mit "maximum message size exceeded"
+# Shorten a value for the dry run output: script sources (e.g. new manager modules) would blow up plan.txt – /file/set
+# fails with "maximum message size exceeded"
 :global cfmShort do={
   :local v [:tostr $1]
   :if ([:len $v] > 120) do={ :return ([:pick $v 0 80] . {%APL071 n=[:len $v]%}) }
   :return $v
 }
 
-# Kommando auf Menüpfad ausführen. $1="/menu/verb", P=Props-Array, I=Item-ID
-# Werte werden als Variablen übergeben -> kein Quoting/Escaping nötig. Ein Wert vom Typ bool ist ein Schalter ohne
-# Wert (z.B. /routing/table fib): true -> "fib", false -> "!fib" (fib=yes kennt RouterOS dort nicht, 7.25.2)
+# Run a command on a menu path. $1="/menu/verb", P=props array, I=item ID. Values are passed as variables -> no
+# quoting/escaping needed. A value of type bool is a switch without a value (e.g. /routing/table fib): true -> "fib",
+# false -> "!fib" (RouterOS does not know fib=yes there, 7.25.2)
 :global cfmRun do={
-  # Probelauf: nichts ändern, nur lesen
+  # Dry run: change nothing, only read
   :global cfmDry
   :if ($cfmDry = true and $1 ~ "/(add|set|remove)\$") do={ :return "*dry" }
   :local c ""
@@ -146,11 +144,9 @@
   :return $r
 }
 
-# IDs per natürlichem Schlüssel finden. $1=Menü, N={"prop"=wert;...}
-# !dynamic ist Pflicht: dynamische Objekte (z.B. vom Switch-Chip gelernte
-# /interface/bridge/vlan-Einträge, sobald viele Ports gleichzeitig eine neue PVID
-# bekommen) darf $cfmEnsure nie übernehmen - ein "set" darauf scheitert mit
-# RouterOS-Fehler "can not change dynamic".
+# Find IDs by natural key. $1=menu, N={"prop"=value;...}. !dynamic is mandatory: $cfmEnsure must never take over dynamic
+# objects (e.g. /interface/bridge/vlan entries learned by the switch chip as soon as many ports get a new PVID at once)
+# - a "set" on them fails with the RouterOS error "can not change dynamic".
 :global cfmIds do={
   :local w ""
   :foreach k,v in=$N do={ :set w ($w . " and " . $k . "=(\$N->\"" . $k . "\")") }
@@ -160,7 +156,7 @@
   :return [$f N=$N]
 }
 
-# Ist-Wert ($1) und Soll-Wert ($2) typgerecht vergleichen
+# Compare actual value ($1) and target value ($2) according to their type
 :global cfmSame do={
   :local t [:typeof $1]
   :if ($t = "bool") do={
@@ -169,14 +165,14 @@
     :return ($1 = $d)
   }
   :if ($t = "time" and [:len $2] > 0) do={ :return ($1 = [:totime $2]) }
-  # Schalter, die aus sind, lässt RouterOS im get weg (z.B. /ip/dns/static match-subdomain, CHR 7.25.2): fehlt der
-  # Wert und soll "no" sein, ist das gleich - sonst setzte jeder Apply den Eintrag neu
+  # RouterOS omits switches that are off in get (e.g. /ip/dns/static match-subdomain, CHR 7.25.2): if the value is
+  # missing and "no" is wanted, that is equal - otherwise every apply would set the entry again
   :if (($t = "nothing" or $t = "nil") and ($2 = "no" or $2 = "false" or ([:typeof $2] = "bool" and $2 = false))) do={ :return true }
-  # "unlimited" liefert RouterOS als 2^32-1 (z.B. /interface/wifi/steering transition-request-count)
+  # RouterOS returns "unlimited" as 2^32-1 (e.g. /interface/wifi/steering transition-request-count)
   :if ($t = "num" and $2 = "unlimited") do={ :return ($1 = 4294967295) }
   :if ($t = "num" and [:len $2] > 0) do={ :return ($1 = [:tonum $2]) }
   :if ($t = "array" or [:typeof $2] = "array" or ([:typeof $2] = "str" and $2 ~ ",")) do={
-    # als Mengen vergleichen; negierte Einträge ("!local" bei Policies) ignorieren
+    # compare as sets; ignore negated entries ("!local" in policies)
     :local a ({}); :local b ({})
     :foreach e in=[:toarray $1] do={ :if ([:pick [:tostr $e] 0 1] != "!") do={ :set ($a->[:tostr $e]) 1 } }
     :foreach e in=[:toarray $2] do={ :if ([:pick [:tostr $e] 0 1] != "!") do={ :set ($b->[:tostr $e]) 1 } }
@@ -184,20 +180,20 @@
   }
   :local a [:tostr $1]
   :local b [:tostr $2]
-  # Hostadresse: Adresslisten und Firewall-Regeln speichern x.x.x.x/32 (IPv6 /128) ohne Präfix
+  # Host address: address lists and firewall rules store x.x.x.x/32 (IPv6 /128) without the prefix
   :if ($a != $b and [:typeof [:find $a "/"]] = "nil" and $b ~ "/(32|128)\$") do={ :set b [:pick $b 0 [:find $b "/"]] }
-  # Zahl als Text: RouterOS liefert z.B. die Bridge-Priorität als "0xe000" - "0xE000" oder 57344 im
-  # Hostfile sind derselbe Wert (TODO 27)
+  # Number as text: RouterOS returns e.g. the bridge priority as "0xe000" - "0xE000" or 57344 in the host file are the
+  # same value (TODO 27)
   :local nre "^(0[xX][0-9a-fA-F]+|[0-9]+)\$"
   :if ($a != $b and $a ~ $nre and $b ~ $nre) do={ :return ([:tonum $a] = [:tonum $b]) }
-  # Dauer als Text: manche Menüs (z.B. /interface/wifi/steering transition-time) liefern "1m30s" für "90s"
+  # Duration as text: some menus (e.g. /interface/wifi/steering transition-time) return "1m30s" for "90s"
   :local tre "^([0-9]+[wdhms])+\$"
   :if ($a != $b and $a ~ $tre and $b ~ $tre) do={ :return ([:totime $a] = [:totime $b]) }
   :return ($a = $b)
 }
 
-# MAC-Adresse in Großbuchstaben: RouterOS meldet sie so, $cfmSame vergleicht Text (sonst erschiene
-# eine klein geschriebene MAC aus leases.rsc bei jedem Apply als Änderung, vgl. TODO 27)
+# MAC address in upper case: RouterOS reports it that way and $cfmSame compares text (otherwise a MAC in lower case from
+# leases.rsc would show up as a change with every apply, cf. TODO 27)
 :global cfmMacUp do={
   :local r ""
   :local s [:tostr $1]
@@ -210,21 +206,21 @@
   :return $r
 }
 
-# Mitglieder einer Menge {key=1|0} als Liste
+# Members of a set {key=1|0} as a list
 :global cfmKeys do={
   :local r ({})
   :foreach k,v in=$1 do={ :if ($v = 1) do={ :set ($r->[:len $r]) $k } }
   :return $r
 }
 
-# Rolle aktiv? ($1 = Rollenname, bezogen auf das aktuelle Manifest)
+# Role active? ($1 = role name, refers to the current manifest)
 :global cfmHas do={
   :global cfmMf
   :return ((("," . ($cfmMf->"role") . ",") ~ ("," . $1 . ",")) or ($1 = "base"))
 }
 
-# Ist dieses Gerät CAPsMAN? (DW1.5) Rolle capsman oder im Manifest-Feld cm genannt – das setzt der
-# Manager: alle Geräte mit Rolle capsman, ohne solche der Primary-Manager.
+# Is this device the CAPsMAN? (DW1.5) Role capsman or named in the manifest field cm – the manager sets it: all devices
+# with role capsman, without any the primary manager.
 :global cfmIsCapsman do={
   :global cfmMf
   :local rl ("," . [:tostr ($cfmMf->"role")] . ",")
@@ -234,9 +230,9 @@
   :return $r
 }
 
-# DNS-Selbstbedienung per https (TODO 69, DN3.2.1): Name aus dns.rsc self.name (ohne Punkt + Domain, klein) und ob
-# https schon trägt - Zertifikat cfm-tls gültig, mit diesem Namen, www-ssl in services. Dann geben base und router
-# den Zonen www-ssl statt www frei. $cfmSelfFqdn -> "" ohne Namen
+# DNS self-service over https (TODO 69, DN3.2.1): name from dns.rsc self.name (without a dot + domain, lower case) and
+# whether https is ready - certificate cfm-tls valid and with this name, www-ssl in services. Then base and router open
+# www-ssl instead of www for the zones. $cfmSelfFqdn -> "" without a name
 :global cfmSelfFqdn do={
   :global cfmDns; :global cfmG
   :if ([:len ($cfmDns->"self"->"zones")] = 0) do={ :return "" }
@@ -260,14 +256,14 @@
   :return $ok
 }
 
-# Index "key -> id" aller cfm-getaggten Objekte eines Menüs (einmal pro Lauf)
+# Index "key -> id" of all objects of a menu tagged by cfm (once per run)
 :global cfmIndex do={
   :global cfmIdx; :global cfmSeen; :global cfmMenus; :global cfmDry; :global cfmByName; :global cfmIdxPat
   :global cfmPre; :global cfmObj
   :if ([:typeof ($cfmIdx->$1)] = "array") do={ :return true }
   :local pat "^cfm:"
   :if ([:len ($cfmIdxPat->$1)] > 0) do={ :set pat ($cfmIdxPat->$1) }
-  # doppelt getaggte Objekte entfernen (im Probelauf nur überspringen: D=true)
+  # remove objects tagged twice (in the dry run only skip them: D=true)
   :local code (":local r ({}); :foreach i in=[" . $1 . "/find where comment~\"" . $pat . "\"] do={ :local c [:tostr [" . $1 . "/get \$i comment]]; :set c [:pick \$c ([:find \$c \"cfm:\"] + 4) [:len \$c]]; :local s [:find \$c \" \"]; :if ([:typeof \$s] = \"nil\") do={ :set s [:len \$c] }; :local k [:pick \$c 0 \$s]; :if ([:typeof (\$r->\$k)] = \"nothing\") do={ :set (\$r->\$k) \$i } else={ :if (!\$D) do={ " . $1 . "/remove \$i } } }; :return \$r")
   :if ([:typeof ($cfmPre->$1)] != "nothing") do={
     :global cfmPreO ({})
@@ -286,7 +282,7 @@
   :return true
 }
 
-# Neuen Lauf beginnen: Indizes aller bekannten Menüs aufbauen, Zähler nullen
+# Start a new run: build the indexes of all known menus, reset the counters
 :global cfmBegin do={
   :global cfmIdx; :global cfmSeen; :global cfmStat; :global cfmMenus; :global cfmIndex; :global cfmObj
   :set cfmIdx ({}); :set cfmSeen ({}); :set cfmObj ({})
@@ -295,13 +291,13 @@
   :return true
 }
 
-# Objekt sicherstellen.
-#  m=Menü  k=Schlüssel (-> comment "cfm:<k>")  p=Soll-Props
-#  n=natürlicher Schlüssel zum Übernehmen vorhandener Objekte (optional)
-#  a=Props nur beim Anlegen (optional)  x=Kommentar-Zusatztext (optional)
-#  h=Name vor dem Kommentar (optional, TODO 118): comment "<h>#cfm:<k>" - die HA-Integration "Mikrotik Router" nimmt den
-#    Text vor "#" als Gerätenamen; das Menü braucht dann ein Muster in cfmIdxPat, das auch "<h>#cfm:" erfasst
-#  Menüs in cfmByName: k ist der Wert des Schlüsselfeldes (Name "cfm-…" bzw. Interface, steht in p), kein Kommentar
+# Ensure an object.
+#  m=menu  k=key (-> comment "cfm:<k>")  p=target props
+#  n=natural key for taking over existing objects (optional)
+#  a=props only on creation (optional)  x=additional comment text (optional)
+#  h=name in front of the comment (optional, TODO 118): comment "<h>#cfm:<k>" - the HA integration "Mikrotik Router"
+#  takes the text before "#" as the device name; the menu then needs a pattern in cfmIdxPat that also covers "<h>#cfm:"
+#  Menus in cfmByName: k is the value of the key field (name "cfm-…" or interface, is in p), no comment
 :global cfmEnsure do={
   :global cfmIndex; :global cfmIdx; :global cfmSeen; :global cfmRun; :global cfmIds
   :global cfmSame; :global cfmStat; :global cfmLog; :global cfmDry; :global cfmShort; :global cfmByName; :global cfmObj
@@ -325,8 +321,8 @@
         :return $cid
       }
       :set id $cid
-      # trug es bisher einen anderen cfm-Schlüssel (z.B. umbenannte Lease), den alten aus dem Index nehmen -
-      # sonst entfernt $cfmPrune am Ende dasselbe Objekt als verwaist
+      # if it had another cfm key so far (e.g. a renamed lease), take the old one out of the index - otherwise $cfmPrune
+      # would remove the same object as orphaned at the end
       :local oc [:tostr ($cur->"comment")]
       :if ($oc ~ "^cfm:" or $oc ~ "^[^ #]+#cfm:") do={
         :set oc [:pick $oc ([:find $oc "cfm:"] + 4) [:len $oc]]
@@ -348,7 +344,8 @@
     $cfmLog ({%APL061 m=$m k=$k%})
     :return $id
   }
-  # laut Vorabliste unverändert (cfmPre): fertig ohne get; sonst gilt der Eintrag ab hier als veraltet
+  # unchanged according to the prefetched list (cfmPre): done without a get; otherwise the entry counts as outdated from
+  # here on
   :local ob ($cfmObj->$m->[:tostr $id])
   :if ([:typeof $ob] = "array") do={
     :local eq ([:tostr ($ob->"comment")] = $tag)
@@ -376,8 +373,8 @@
   :return $id
 }
 
-# Props setzen ohne Tagging: Singleton-Menü (ohne n) oder alle Treffer von n.
-# Für eingebaute Objekte (Identity, DNS, IP-Services, Ethernet-Ports, ...)
+# Set props without tagging: singleton menu (without n) or all matches of n. For built-in objects (identity, DNS, IP
+# services, Ethernet ports, ...)
 :global cfmSet do={
   :global cfmRun; :global cfmIds; :global cfmSame; :global cfmStat; :global cfmLog; :global cfmDry; :global cfmShort
   :global cfmShowAll
@@ -405,10 +402,10 @@
   :return [:len $ids]
 }
 
-# Reihenfolge-sensitiver Regelblock (Firewall, NAT, Provisioning).
-#  m=Menü k=Block-Schlüssel l=Liste von Props-Arrays (Reihenfolge = Priorität)
-# Unveränderte Signatur -> nichts tun. Sonst neuen Block VOR dem alten
-# einfügen und danach den alten löschen (nie ein Moment ohne Regeln).
+# Rule block in which the order matters (firewall, NAT, provisioning).
+#  m=menu k=block key l=list of props arrays (order = priority)
+# Unchanged signature -> do nothing. Otherwise insert the new block BEFORE the old one and delete the old one afterwards
+# (never a moment without rules).
 :global cfmBlock do={
   :global cfmIndex; :global cfmIdx; :global cfmSeen; :global cfmRun; :global cfmStat; :global cfmLog
   :global cfmShowAll
@@ -466,7 +463,7 @@
   :return true
 }
 
-# Verwaiste cfm-Objekte entfernen (alle bekannten Menüs, rückwärts)
+# Remove orphaned cfm objects (all known menus, backwards)
 :global cfmPrune do={
   :global cfmMenus; :global cfmIdx; :global cfmSeen; :global cfmRun; :global cfmStat
   :global cfmLog; :global cfmWarn
@@ -487,13 +484,12 @@
   :return true
 }
 
-# Datei robust lesen (DG4.4.1): Auf flash/ von CRS310/CRS328 (7.25.2, Ablage flash/cfm seit 0.9.1) meldet
-# /file/get per Name sporadisch "no such item", auch für eine Datei, die seit einem Tag unverändert dort liegt - im
-# Apply hieß das Rollback mit Neustart. Erst per Name (schnell, TODO 21), sonst über die Dateiliste; must=yes: die
-# Datei muss da sein, bis zu fünf Versuche mit 1 s Pause (wie DM1.1.1), danach Fehler. $1=Datei, p=Eigenschaft
-# (Standard contents). Gleiche Fassung in lib/agent.rsc (dort vor dem Import dieser Datei gebraucht); ein
-# Zugriff über die Dateiliste steht als Info im Log, als Warnung erst ab dem zweiten Versuch (häufig: am CRS328 etwa jeder
-# sechste Lauf, Nutzer 2026-12-20).
+# Read a file robustly (DG4.4.1): on flash/ of CRS310/CRS328 (7.25.2, storage flash/cfm since 0.9.1) /file/get by name
+# sporadically reports "no such item", even for a file that has been there unchanged for a day - during an apply this
+# meant a rollback with a reboot. First by name (fast, TODO 21), otherwise through the file list; must=yes: the file has
+# to exist, up to five attempts with a pause of 1 s (like DM1.1.1), then an error. $1=file, p=property (default
+# contents). Same version in lib/agent.rsc (needed there before this file is imported); an access through the file list
+# is logged as info, as a warning only from the second attempt on (frequent: about every sixth run on the CRS328).
 :global cfmFGet do={
   :local pp [:tostr $p]
   :if ([:len $pp] = 0) do={ :set pp "contents" }
@@ -518,12 +514,11 @@
   :return $r
 }
 
-# Feature-Modul laden (DG4.6): Code, den nur manche Sites brauchen, steht in lib/<Rolle>.<Feature>.rsc. Das
-# Manifest liefert die Module einer Rolle jedem Gerät mit dieser Rolle, ohne Import ($cfmMfWant); die Rolle
-# importiert eins per $cfmFeat "<Rolle>.<Feature>" nur, wenn das Gerät das Feature nutzt oder Reste davon
-# aufzuräumen sind. Locals der Rolle sieht ein Import nicht - Werte gehen über :global cfmCtx hinein. Fehlt
-# das Modul, bricht der Apply ab (Rollback), statt dass der Abgleich die Objekte des Features als verwaist
-# entfernt (wie DG4.3)
+# Load a feature module (DG4.6): code that only some sites need is in lib/<role>.<feature>.rsc. The manifest delivers
+# the modules of a role to every device with this role, without importing them ($cfmMfWant); the role imports one with
+# $cfmFeat "<role>.<feature>" only if the device uses the feature or leftovers of it have to be cleaned up. An import
+# does not see the locals of the role - values go in through :global cfmCtx. If the module is missing, the apply stops
+# (rollback) instead of the reconciler removing the objects of the feature as orphaned (like DG4.3)
 :global cfmFeat do={
   :global cfmDl; :global cfmFGet
   :local f ($cfmDl . "/lib/" . $1 . ".rsc")
@@ -533,8 +528,8 @@
   /import file-name=$f verbose=no
   :return true
 }
-# Rumpf eines Skripts, das eine Rolle als /system/script anlegt (DG4.6): lib/<Rolle>.<Name>.rsc, kommt wie ein
-# Feature-Modul per Manifest, wird aber als Text gelesen (die Rolle setzt Locals davor, den Aufruf dahinter)
+# Body of a script that a role creates as /system/script (DG4.6): lib/<role>.<name>.rsc, comes through the manifest like
+# a feature module but is read as text (the role puts locals in front of it and the call behind it)
 :global cfmBody do={
   :global cfmDl; :global cfmFGet
   :local t ""
@@ -543,9 +538,9 @@
   :return $t
 }
 
-# ---------- Daten-Helfer für Rollen ----------
+# ---------- Data helpers for roles ----------
 
-# Adressdaten eines VLANs: {"net";"addr";"pfx";"gw"} (leer, wenn kein Subnetz)
+# Address data of a VLAN: {"net";"addr";"pfx";"gw"} (empty without a subnet)
 :global cfmNet do={
   :global cfmVlans
   :local v ($cfmVlans->[:tostr $1])
@@ -561,12 +556,12 @@
   :return {"net"=$net;"addr"=$a;"pfx"=[:pick $net ($s + 1) [:len $net]];"gw"=($a + [:tonum $g])}
 }
 
-# Backup-Manager vor der Beförderung (DS2.5.1): SSH von den Geräten mit TCP-Reset abweisen, bevor sie sich
-# anmelden. Fällt der Primary aus, probieren ihre Agenten den Backup und scheiterten an den gesperrten Usern
-# cfmd-* - "login failure" (system,error,critical) mehrmals je Minute, nicht unterscheidbar von dem eines Admins.
-# Geräte = MGMT-Adressen aus dem gespiegelten Inventar ohne Manager (Liste cfm-bkssh); Admins aus anderen Netzen
-# oder per getaggtem MGMT-VLAN und die Manager bleiben frei. Liefert die Regel für den input-Block (leer ohne
-# Rolle manager-backup, nach $cfmPromoteManager, ohne Inventar); $cfmDevUsersOn entfernt sie sofort.
+# Backup manager before its promotion (DS2.5.1): reject SSH from the devices with a TCP reset before they log in. If the
+# primary fails, their agents try the backup and would fail at the locked users cfmd-* - "login failure"
+# (system,error,critical) several times a minute, indistinguishable from that of an admin. Devices = management
+# addresses from the mirrored inventory without managers (list cfm-bkssh); admins from other networks or through a
+# tagged management VLAN and the managers stay free. Returns the rule for the input block (empty without role
+# manager-backup, after $cfmPromoteManager, without an inventory); $cfmDevUsersOn removes it at once.
 :global cfmBkSsh do={
   :global cfmHas; :global cfmG; :global cfmEnsure; :global cfmFGet
   :local r ({})
@@ -600,7 +595,7 @@
   :return $r
 }
 
-# Größe in KiB (DN3.1, DNS-Cache): "64M", "1G", "512k" oder eine Zahl (KiB); ungültig -> ""
+# Size in KiB (DN3.1, DNS cache): "64M", "1G", "512k" or a number (KiB); invalid -> ""
 :global cfmKib do={
   :local t [:tostr $1]
   :local m 1
@@ -612,8 +607,8 @@
   :return ([:tonum $t] * $m)
 }
 
-# Bandbreite "Download/Upload" ($1, z.B. "50M/10M", Einheiten k/M/G ohne Komma, DR2.7) -> {"d";"u"} in bit/s,
-# "" wenn ungültig oder leer
+# Bandwidth "download/upload" ($1, e.g. "50M/10M", units k/M/G without decimals, DR2.7) -> {"d";"u"} in bit/s, "" if
+# invalid or empty
 :global cfmLimit do={
   :local s [:tostr $1]
   :local p [:find $s "/"]
@@ -632,18 +627,18 @@
   :return $r
 }
 
-# Natürlicher Schlüssel des VLAN-Interface vlan<VID> ($1 = VID, TODO 56): das Interface dieses Namens, sonst
-# eines auf der Bridge mit dieser VLAN-ID (z.B. "GAST" aus einer Konfiguration von Hand). $cfmEnsure übernimmt
-# es dann und benennt es in vlan<VID> um; Adressen, DHCP und Firewall verweisen in RouterOS über die ID und
-# bleiben daran. Im Probelauf unterbleibt das Umbenennen - Objekte am Interface erscheinen dort noch als neu
+# Natural key of the VLAN interface vlan<VID> ($1 = VID, TODO 56): the interface with this name, otherwise one on the
+# bridge with this VLAN ID (e.g. "GUEST" from a manual configuration). $cfmEnsure then takes it over and renames it to
+# vlan<VID>; addresses, DHCP and firewall refer to it by ID in RouterOS and stay attached. In the dry run the renaming
+# does not happen - objects on the interface still show up as new there
 :global cfmVlanKey do={
   :local n ("vlan" . $1)
   :if ([:len [/interface/vlan/find where name=$n]] > 0) do={ :return ({"name"=$n}) }
   :return ({"interface"="bridge";"vlan-id"=[:tonum $1]})
 }
 
-# Policy-Ziel zerlegen (DR2.3): "*wan" = mit masquerade, "wan@192.0.2.5" = src-nat auf feste Adresse,
-# "wan" = geroutet ohne NAT -> {"t"=Ziel;"nat"=""|"masq"|Adresse|"invalid" (beides angegeben)}
+# Split a policy target (DR2.3): "*wan" = with masquerade, "wan@192.0.2.5" = src-nat to a fixed address, "wan" = routed
+# without NAT -> {"t"=target;"nat"=""|"masq"|address|"invalid" (both given)}
 :global cfmTarget do={
   :local t [:tostr $1]
   :local nat ""
@@ -656,7 +651,7 @@
   :return {"t"=$t;"nat"=$nat}
 }
 
-# VLAN-Menge aus Spezifikation ("*", Zonen, VIDs, "!x" = ohne) -> {vid=1|0}
+# Set of VLANs from a specification ("*", zones, VIDs, "!x" = without) -> {vid=1|0}
 :global cfmVids do={
   :global cfmVlans
   :local r ({})
@@ -670,7 +665,7 @@
   :return $r
 }
 
-# Port-Profil auflösen: "name[:arg]" -> {"tag";"untag";"bridge";"edge";"disabled";"frame"}
+# Resolve a port profile: "name[:arg]" -> {"tag";"untag";"bridge";"edge";"disabled";"frame"}
 :global cfmProfile do={
   :global cfmProfiles; :global cfmVids
   :local name $1; :local arg ""
@@ -693,11 +688,11 @@
   :return {"tag"=$tg;"untag"=$u;"bridge"=$br;"edge"=$ed;"disabled"=$dis;"frame"=$fr}
 }
 
-# Eintrag einer Freigabeliste (global.rsc allow, DR2.4) zerlegen: "ziel" oder "ziel:tcp/443,8883" (Ports je
-# Eintrag, DP3.1) -> {"h"=Ziel;"p"=Protokoll|"";"d"=Ports|"";"l"=Adressliste;"w"=Domain|""}. $1 = Listenname,
-# $2 = Eintrag. Einträge ohne Ports bleiben in cfm-allow-<Liste>, mit Ports je Kombination eine eigene Liste.
-# "*.domain" (DR2.8): w = Domain - kein Adresslisten-Eintrag, sondern ein DNS-Eintrag (FWD, match-subdomain), der
-# die Antworten des Router-DNS in die Adressliste schreibt
+# Split an entry of an allow list (global.rsc allow, DR2.4): "target" or "target:tcp/443,8883" (ports per entry, DP3.1)
+# -> {"h"=target;"p"=protocol|"";"d"=ports|"";"l"=address list;"w"=domain|""}. $1 = list name, $2 = entry. Entries
+# without ports stay in cfm-allow-<list>, with ports there is a separate list per combination. "*.domain" (DR2.8): w =
+# domain - not an address list entry but a DNS entry (FWD, match-subdomain) that writes the answers of the router DNS
+# into the address list
 :global cfmAllowEntry do={
   :local e [:tostr $2]
   :local r ({"h"=$e;"p"="";"d"="";"l"=("cfm-allow-" . $1);"w"=""})
@@ -718,9 +713,9 @@
   :return $r
 }
 
-# MLAG-Paar eines Geräts ($1 = Name) aus mlag.rsc (DP2.2): ({}) oder {"pair";"partner";"primary" (bool);
-# "peer" (Name des Peer-Bonds);"peerSlaves";"stp";"fallback";"initDelay";"bonds"={Name={"id";"slaves";"profile"}}}.
-# Ports: Text = auf beiden Knoten gleich, Array = je Knoten ({"sw1"="ether1";"sw2"="ether3"})
+# MLAG pair of a device ($1 = name) from mlag.rsc (DP2.2): ({}) or {"pair";"partner";"primary" (bool); "peer" (name of
+# the peer bond);"peerSlaves";"stp";"fallback";"initDelay";"bonds"={name={"id";"slaves";"profile"}}}. Ports: text = the
+# same on both nodes, array = per node ({"sw1"="ether1";"sw2"="ether3"})
 :global cfmMlagOf do={
   :global cfmMlag
   :local r ({})
@@ -739,10 +734,10 @@
   :return $r
 }
 
-# ---------- Audit: von Hand angelegte Objekte ----------
-# op=report|mark|purge  sel="all" oder "A1,A7"  -> Report-Text
-# Eigener Name, nicht $cfmAudit: Den Manager-Befehl gleichen Namens (mgr-core) würde jeder Import
-# dieser Datei überschreiben, und $cfmLoadData importiert sie bei fast jedem Manager-Befehl.
+# ---------- Audit: objects created by hand ----------
+# op=report|mark|purge  sel="all" or "A1,A7"  -> report text
+# A name of its own, not $cfmAudit: every import of this file would overwrite the manager command of that name
+# (mgr-state), and $cfmLoadData imports it with almost every manager command.
 :global cfmAuditDev do={
   :global cfmMenus; :global cfmRun; :global cfmLog; :global cfmByName
   :local sa ({})
@@ -750,15 +745,15 @@
   :local all ($sel = "all")
   :local out ""; :local n 0
   :local skipNames {"read"=1;"write"=1;"full"=1}
-  # von base/router verwaltet, aber ohne cfm-Tag: Log-Regeln zu den Aktionen cfmremote, cfmdns, cfmwdebug (hAP
-  # lehnt dort "comment" ab) und der Werks-User admin (abgeschaltet oder bewusst behalten, DS3.1) - keine Fehlalarme
+  # managed by base/router but without a cfm tag: log rules for the actions cfmremote, cfmdns, cfmwdebug (the hAP
+  # rejects "comment" there) and the factory user admin (switched off or kept on purpose, DS3.1) - no false alarms
   :local skipLog "^cfm(remote|dns|wdebug)\$"
   :foreach m in=$cfmMenus do={
     :onerror e in={
       :local ff [:parse (":return [" . $m . "/find]")]
-      # Gibt es das Objekt noch? Dynamische Folgeobjekte (Connected-Route einer Adresse, Bridge-VLAN eines
-      # VLAN-Interface) verschwinden mit einem eben entfernten Objekt; get liefert dann ohne Fehler nur .id
-      # und Standardwerte - das sah aus wie ein unverwaltetes Objekt, remove meldete FEHLER (Befund 2026-10-17)
+      # Does the object still exist? Dynamic follow-up objects (connected route of an address, bridge VLAN of a VLAN
+      # interface) disappear with an object that was just removed; get then returns only .id and default values without
+      # an error - this looked like an unmanaged object, and remove reported an error (found 2026-10-17)
       :local fx [:parse (":return [:len [" . $m . "/find where .id=\$I]]")]
       :foreach id in=[$ff] do={
         :local g [$cfmRun ($m . "/get") I=$id]
@@ -793,14 +788,14 @@
   :return ({%APL056 out=$out n=$n%})
 }
 
-# ---------- Host-Keys der SSH-Gegenstellen (DS1.5.1, global.rsc "sshHostKeys"="pin") ----------
-# known-hosts mit Kommentar "cfm:kh:<t>" auf den Soll-Stand m={Adresse=Schlüssel} bringen (t: m = Manager, aus dem
-# Manifest; d = Geräte und Hook-Host, nur auf Managern). RouterOS kennt je Adresse nur einen Eintrag und kein set:
-# abweichende werden ersetzt, auch einer ohne cfm-Kommentar (er gehört dann cfm). Rückgabe: Zahl der Änderungen
+# ---------- Host keys of the SSH peers (DS1.5.1, global.rsc "sshHostKeys"="pin") ----------
+# Bring known-hosts with the comment "cfm:kh:<t>" to the target state m={address=key} (t: m = managers, from the
+# manifest; d = devices and hook host, only on managers). RouterOS only knows one entry per address and no set:
+# differing ones are replaced, even one without a cfm comment (it then belongs to cfm). Returns the number of changes
 :global cfmKhApply do={
   :global cfmLog; :global cfmDry; :global cfmStat
-  # RouterOS vor 7.25 kennt /ip/ssh/known-hosts nicht - schon das Lesen des Befehls wäre dort ein Syntaxfehler
-  # (7.24.5), lib.rsc lüde gar nicht. Deshalb erst zur Laufzeit per :parse und nur, wenn es die Prüfung gibt
+  # RouterOS before 7.25 does not know /ip/ssh/known-hosts - even reading the command would be a syntax error there
+  # (7.24.5), and lib.rsc would not load at all. So only at runtime with :parse and only if the check exists
   :if ([:typeof ([/ip/ssh/get]->"known-hosts-validation")] = "nothing") do={ :return 0 }
   :local ls [:parse ":local r ({}); :foreach i in=[/ip/ssh/known-hosts/find] do={ :set (\$r->[:len \$r]) ({\"id\"=\$i;\"h\"=[:tostr [/ip/ssh/known-hosts/get \$i host]];\"k\"=[:tostr [/ip/ssh/known-hosts/get \$i key]];\"c\"=[:tostr [/ip/ssh/known-hosts/get \$i comment]]}) }; :return \$r"]
   :local rm [:parse "/ip/ssh/known-hosts/remove \$1"]
@@ -809,7 +804,7 @@
   :if ([:typeof $w] != "array") do={ :set w ({}) }
   :local tag ("cfm:kh:" . $t)
   :local n 0
-  # host liest RouterOS als IPv4-gemappte IPv6-Adresse zurück ("::ffff:10.1.1.1", 7.25.2)
+  # RouterOS returns host as an IPv4-mapped IPv6 address ("::ffff:10.1.1.1", 7.25.2)
   :local cur ({})
   :foreach e in=[$ls] do={
     :local h ($e->"h")
@@ -845,8 +840,8 @@
   :if ($n > 0 and [:typeof $cfmStat] = "array") do={ :set ($cfmStat->"set") (($cfmStat->"set") + $n) }
   :return $n
 }
-# Vertraute Netze des SSH-Clients auf Managern: Onboarding-VLAN(s) (erster Kontakt mit Werksgeräten) und Adressen,
-# denen $cfmEnroll bzw. das Onboarding gerade vertraut (cfmKhTmp {Adresse=Ablauf in s seit Epoche}, 30 min)
+# Trusted networks of the SSH client on managers: onboarding VLAN(s) (first contact with factory devices) and addresses
+# that $cfmEnroll or the onboarding trusts right now (cfmKhTmp {address=expiry in s since the epoch}, 30 min)
 :global cfmKhTrusted do={
   :global cfmVlans; :global cfmNet; :global cfmKhTmp
   :local r ({})
@@ -857,8 +852,8 @@
   :foreach x in=$r do={ :set s ($s . "," . $x) }
   :return [:pick $s 1 [:len $s]]
 }
-# trusted-subnets setzen, wenn sie sich gegenüber dem zuletzt gesetzten Wert ändern (RouterOS liest IPv4-Netze dort
-# als "::/24" zurück, ein Vergleich mit dem Gerät taugt nicht; nach einem Neustart einmal neu gesetzt)
+# set trusted-subnets when they change compared to the last value set (RouterOS returns IPv4 networks there as "::/24",
+# so comparing with the device is no use; set once again after a reboot)
 :global cfmKhTsSet do={
   :global cfmKhTsLast; :global cfmDry
   :if ($cfmDry = true or [:tostr $cfmKhTsLast] = [:tostr $1]) do={ :return false }

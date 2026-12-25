@@ -1,10 +1,10 @@
 # ============================================================
-# cfm lib/mgr-enroll.rsc – Manager-Funktionen: Geräte aufnehmen
+# cfm lib/mgr-enroll.rsc – manager functions: adopt devices
 #   $cfmEnroll, $cfmBootstrap, $cfmTrust, $cfmDevUser, $cfmDevUserSync, $cfmRekeySsh
-#   (Übersicht aller Befehle: lib/mgr-core.rsc)
+#   (overview of all commands: lib/mgr-core.rsc)
 # ============================================================
-# ---------- Vertrauen: alle Manager-Schlüssel auf Geräte verteilen ----------
-# (nötig, damit ein später enrollter Backup-Manager im DR-Fall steuern kann)
+# ---------- Trust: distribute all manager keys to devices ----------
+# (needed so that a backup manager enrolled later can take control in an emergency)
 :global cfmTrust do={
   :global cfmLower
   :global cfmInvLoad; :global cfmMB; :global cfmRead; :global cfmExec; :global cfmEnrolled; :global cfmPemEsc; :global cfmHostName
@@ -30,20 +30,19 @@
       :if (($r->"output") ~ "true") do={ :set cnt ($cnt + 1) } else={ :log warning ({%ONB006 n=$n output=[:pick ($r->"output") 0 120]%}) }
     }
   }
-  # sshHostKeys=pin (DS1.5.1): Host-Keys der Manager gleich mit
+  # sshHostKeys=pin (DS1.5.1): host keys of the managers along with it
   :global cfmKhPush; :if ([:typeof $cfmKhPush] != "nothing") do={ $cfmKhPush host=$host }
   :return $cnt
 }
 
 
-# ---------- SFTP-User eines Geräts (cfmd-<name>) aus meta/keys/<name>.pem (DS2.5) ----------
-# Primary: bei $cfmEnroll und $cfmRekey sftp=yes. Backup-Manager: nach jedem Spiegel - ohne die User
-# könnten die Geräte im Ernstfall nicht von ihm ziehen. Der Kommentar trägt einen Hash des Schlüssels;
-# stimmt er und hat der User genau einen Schlüssel, bleibt alles stehen. pem= statt der Datei,
-# add=yes: Schlüssel zusätzlich aufnehmen, die vorhandenen bleiben (Rotation, Phase 2).
-# dis=yes (Backup-Manager): User gesperrt - ein unbeförderter Backup lieferte sonst seinen älteren Spiegel
-# aus, sobald der Primary kurz nicht antwortet (Labor: ein Gerät wandte v6 statt v12 an). Frei schaltet
-# sie erst $cfmPromoteManager ($cfmDevUsersOn).
+# ---------- SFTP user of a device (cfmd-<name>) from meta/keys/<name>.pem (DS2.5) ----------
+# Primary: with $cfmEnroll and $cfmRekey sftp=yes. Backup manager: after every mirroring - without the users the devices
+# could not pull from it in an emergency. The comment carries a hash of the key; if it matches and the user has exactly
+# one key, everything stays. pem= instead of the file, add=yes: add the key, the existing ones stay (rotation, phase 2).
+# dis=yes (backup manager): user locked - otherwise a backup that has not been promoted would deliver its older mirror
+# as soon as the primary does not answer for a moment (lab: a device applied v6 instead of v12). Only $cfmPromoteManager
+# enables them ($cfmDevUsersOn).
 :global cfmDevUser do={
   :global cfmLower
   :global cfmMB; :global cfmRead
@@ -73,24 +72,24 @@
   :return $ok
 }
 
-# Beförderung eines Backup-Managers: alle Geräte-User freischalten, den eigenen anlegen
+# Promotion of a backup manager: enable all device users, create its own
 :global cfmDevUsersOn do={
   :global cfmInvLoad; :global cfmDevUser
   :local n 0
   :foreach name,d in=[$cfmInvLoad] do={ :if ([$cfmDevUser name=$name serial=($d->"serial")]) do={ :set n ($n + 1) } }
-  # SSH der Geräte nicht mehr abweisen (DS2.5.1): sofort, nicht erst beim nächsten Apply. Fehlt meta/PROMOTED
-  # (von Hand freigeschaltet), setzt der nächste Apply die Regel wieder
+  # No longer reject SSH of the devices (DS2.5.1): at once, not only with the next apply. If meta/PROMOTED is missing
+  # (enabled by hand), the next apply sets the rule again
   :onerror e in={ /ip/firewall/filter/remove [find where src-address-list="cfm-bkssh"] } do={ :log warning ({%ONB008 e=$e%}) }
   :return $n
 }
 
-# Geräte-User mit dem Inventar abgleichen (DS2.5.2), in jedem Tick: Ein Gerät, das nicht mehr im Inventar steht, verliert
-# seinen Lesezugang. Der User enthält nichts Eigenes: Schlüssel (meta/keys/<name>.pem) und mac.<Seriennummer> im Vault
-# bleiben, steht die Zeile wieder da, legt der Primary ihn neu an. Gelöscht wird erst, wenn auch der vorige Abgleich das
-# Gerät vermisste (cfmDevGone): $cfmEnroll legt den User kurz vor dem Eintrag im Inventar an. Umbenannt (Seriennummer
-# noch im Inventar): bleibt. Eine offene Sitzung überlebt das Löschen und liest weiter (Labor 7.25.3), deshalb danach
-# Sitzung und Jobs beenden. Inventar leer oder nicht lesbar: nichts anfassen. del=yes (Backup-Manager): nur löschen,
-# anlegen tut der Spiegel
+# Reconcile device users with the inventory (DS2.5.2), in every tick: a device that is no longer in the inventory loses
+# its read access. The user holds nothing of its own: key (meta/keys/<name>.pem) and mac.<serial number> in the vault
+# stay, and when the line is back, the primary creates it again. It is only deleted if the previous comparison missed
+# the device as well (cfmDevGone): $cfmEnroll creates the user shortly before the entry in the inventory. Renamed
+# (serial number still in the inventory): stays. An open session survives the deletion and keeps reading (lab 7.25.3),
+# so end session and jobs afterwards. Inventory empty or not readable: touch nothing. del=yes (backup manager): only
+# delete, the mirror creates them
 :global cfmDevUserSync do={
   :global cfmInvLoad; :global cfmDevUser; :global cfmEnrolled; :global cfmDevGone
   :local inv [$cfmInvLoad]
@@ -122,14 +121,14 @@
   :return true
 }
 
-# PEM für einen RouterOS-String in einem ssh-exec-Befehl: Zeilenumbrüche als \n, ohne \r
+# PEM for a RouterOS string in an ssh-exec command: line breaks as \n, without \r
 :global cfmPemEsc do={
   :local k [:tostr $1]
   :local e ""
   :for j from=0 to=([:len $k] - 1) do={ :local ch [:pick $k $j]; :if ($ch = "\n") do={ :set e ($e . "\\n") } else={ :if ($ch != "\r") do={ :set e ($e . $ch) } } }
   :return $e
 }
-# Text zwischen zwei Marken der ssh-exec-Ausgabe, \r entfernt
+# Text between two marks of the ssh-exec output, \r removed
 :global cfmBetween do={
   :local s [:tostr $1]
   :local a [:find $s $2]
@@ -143,17 +142,18 @@
   :return $r
 }
 
-# ---------- Private Schlüssel als Datei (DS2.6) ----------
-# RouterOS gibt private SSH-Schlüssel nur als Datei her und nimmt sie nur aus einer Datei. In dieser Zeit liest sie jeder
-# User mit: cfmd-<gerät>, cfm-lease, der API-User … (Labor 7.25.3: 10 von 10 Exporten). Ein anderer Dateiname oder eine
-# RAM-Disk hilft nicht (Dateiliste), sperren allein auch nicht (offene Sitzungen lesen weiter). $cfmKeyGuard liefert Code
-# als Text, für :parse hier oder ssh-exec auf einem anderen Gerät (dort ohne Bibliothek):
-#   "on"   alle User ohne Recht "policy" sperren, ihre Sitzungen und Jobs beenden. Bleibt eine offen: Fehler, kein Export
-#   "off"  wieder freigeben
-#   "cmd"  mit c=<Code>: on, Code, off; ein Fehler darin erscheint als "key-fail …" in der Ausgabe
-# Der Scheduler cfm-keyguard ist Sperre gegen einen zweiten Export, merkt sich die User und gibt sie nach 2 min frei, falls
-# der Lauf abbricht. Vorher höchstens 20 s auf cfm-lease, cfm-netbox-run und cfm-cert-pull warten: Sie laufen in einer
-# Sitzung, die gleich getrennt wird. Alles zusammen unter 60 s, dann bricht ssh-exec ab
+# ---------- Private keys as a file (DS2.6) ----------
+# RouterOS only hands out private SSH keys as a file and only accepts them from a file. During that time every user can
+# read it: cfmd-<device>, cfm-lease, the API user … (lab 7.25.3: 10 of 10 exports). Another file name or a RAM disk does
+# not help (file list), neither does locking alone (open sessions keep reading). $cfmKeyGuard returns code as text, for
+# :parse here or ssh-exec on another device (without the library there):
+#   "on"   lock all users without the permission "policy", end their sessions and jobs. If one stays open: error, no
+#   export
+#   "off"  enable them again
+#   "cmd"  with c=<code>: on, code, off; an error in it shows up as "key-fail …" in the output
+# The scheduler cfm-keyguard is the lock against a second export, remembers the users and enables them after 2 min if
+# the run is aborted. Before that, wait 20 s at most for cfm-lease, cfm-netbox-run and cfm-cert-pull: they run in a
+# session that is about to be closed. Everything together below 60 s, then ssh-exec gives up
 :global cfmKeyGuard do={
   :local off ":local ge [/system/scheduler/find where name=\"cfm-keyguard\"]; :if ([:len \$ge] > 0) do={ :local gx [:parse [/system/scheduler/get \$ge on-event]]; \$gx }"
   :local on ":local gw 0; :while ([:len [/system/scheduler/find where name=\"cfm-keyguard\"]] > 0 and \$gw < 20) do={ :delay 1s; :set gw (\$gw + 1) }; "
@@ -169,8 +169,8 @@
   :set on ($on . ":if (\$gw > 0) do={ " . $off . "; :error \"" . {%SEC036%} . "\" }")
   :return ({"on"=$on;"off"=$off;"cmd"=($on . "; :onerror ke in={ " . $c . " } do={ :put (\"key-fail \" . \$ke) }; " . $off)})
 }
-# Schlüssel $2 (PEM) als Datei <$1>.txt ablegen, nur unter $cfmKeyGuard. Nicht mit /file/add: RouterOS protokolliert den
-# Inhalt vollständig (system,info), mit Syslog ginge er übers Netz (TODO 71)
+# Store key $2 (PEM) as file <$1>.txt, only under $cfmKeyGuard. Not with /file/add: RouterOS logs the complete content
+# (system,info), with syslog it would go over the network (TODO 71)
 :global cfmKeyFile do={
   :local f ($1 . ".txt")
   :global cfmHkPem $2
@@ -183,20 +183,20 @@
   :return $f
 }
 
-# ---------- SFTP-/Host-Schlüssel erneuern ($cfmRekey sftp=yes, DS2.5) ----------
-# Der SFTP-Schlüssel eines Geräts ist sein exportierter ed25519-Host-Key (DS1.4): Die Erneuerung ändert
-# deshalb auch den Host-Key (SSH-Clients melden ihn einmal als geändert). Ablauf ohne Lücke:
-#  1. Gerät: neuen Host-Key erzeugen, exportieren, öffentlichen Teil ausgeben, Dateien sofort löschen. Ein Manager
-#     gibt auch den privaten Teil aus, er lebt danach nur in dieser Funktion. Jeder Export unter $cfmKeyGuard (DS2.6).
-#  2. Manager: neuen Schlüssel zusätzlich bei cfmd-<name>. Bei einem Manager-Gerät zusätzlich beim
-#     User cfm ALLER aufgenommenen Geräte (er ist dort der Trust-Key, DS3.2); fehlt auch nur eines,
-#     Abbruch: $cfmTrust stellt den alten Stand her, der alte Schlüssel gilt weiter.
-#  3. Gerät: neuen privaten Schlüssel importieren (cfm; bei Managern jeder User mit privatem Schlüssel,
-#     das sind alles Kopien des Host-Keys), die alten entfernen. Das Gerät exportiert dafür seinen
-#     Host-Key je User neu (der Import verbraucht die Datei) - nie /file/add mit dem Schlüssel: RouterOS
-#     protokolliert Dateiinhalte vollständig (system,info), mit Syslog ginge er übers Netz (TODO 71).
-#  4. meta/keys/<name>.pem, cfmd-<name> nur noch mit dem neuen Schlüssel; Manager: $cfmTrust (alter
-#     Schlüssel überall weg), Bootstrap-Datei neu. Der Backup-Manager zieht mit seinem nächsten Spiegel nach.
+# ---------- Renew SFTP/host keys ($cfmRekey sftp=yes, DS2.5) ----------
+# The SFTP key of a device is its exported ed25519 host key (DS1.4): so renewing it also changes the host key (SSH
+# clients report it as changed once). Procedure without a gap:
+#  1. Device: create a new host key, export it, print the public part, delete the files at once. A manager also prints
+#     the private part, which then only lives in this function. Every export under $cfmKeyGuard (DS2.6).
+#  2. Manager: additionally store the new key with cfmd-<name>. For a manager device also with the user cfm of ALL
+#     adopted devices (it is the trust key there, DS3.2); if even one is missing, abort: $cfmTrust restores the old
+#     state, the old key stays valid.
+#  3. Device: import the new private key (cfm; on managers every user with a private key, these are all copies of the
+#     host key), remove the old ones. For this the device exports its host key anew per user (the import consumes the
+#     file) - never /file/add with the key: RouterOS logs file contents completely (system,info), with syslog it would
+#     go over the network (TODO 71).
+#  4. meta/keys/<name>.pem, cfmd-<name> only with the new key; manager: $cfmTrust (old key gone everywhere), new
+#     bootstrap file. The backup manager follows with its next mirroring.
 :global cfmRekeySsh do={
   :global cfmLower
   :global cfmInvLoad; :global cfmChallenge; :global cfmExec; :global cfmEnrolled; :global cfmDevUser
@@ -220,17 +220,18 @@
     :return false
   }
   :set pub [:pick $pub [:find $pub "-----BEGIN"] [:len $pub]]
-  # Host-Key ist ab jetzt der neue, egal wie es weitergeht (DS1.5.1): festhalten, im Vault sichern und mit pin
-  # sofort bekannt machen - beim Manager allen Geräten, sonst dem Manager selbst
+  # From now on the host key is the new one, whatever happens next (DS1.5.1): record it, save it in the vault and with
+  # pin announce it at once - for a manager to all devices, otherwise to the manager itself
   :global cfmHostKeySet; :global cfmHostKeyVault; :global cfmKhPin; :global cfmKhPush; :global cfmKhLocal
   $cfmHostKeySet name=$host pem=$pub
   :if ($mgr) do={ $cfmHostKeyVault name=$host prv=$prv }
   :if ([$cfmKhPin]) do={
-    # erst hier selbst (ssh-exec zur eigenen Adresse prüfte sonst schon gegen den alten Schlüssel), dann alle Geräte
+    # first here itself (ssh-exec to its own address would otherwise already check against the old key), then all
+    # devices
     :if ($mgr) do={ :global cfmKhApply; :global cfmKhMgr; $cfmKhApply m=[$cfmKhMgr] t="m"; :local kn [$cfmKhPush]; :log info ({%SEC033 n=$kn host=$host%}) }
     $cfmKhLocal
   }
-  # 2) neuen Schlüssel zusätzlich hinterlegen
+  # 2) store the new key in addition
   :if (![$cfmDevUser name=$host serial=($d->"serial") pem=$pub add=yes]) do={ :put ({%ONB013 host=$host host2=$host%}); :return false }
   :if ($mgr) do={
     :local ac ("/file/add name=cfm-rk.pem contents=\"" . [$cfmPemEsc $pub] . "\"; :delay 300ms; :onerror x in={ /user/ssh-keys/import user=cfm public-key-file=cfm-rk.pem; :put rk-ok } do={ :put (\"rk-fail \" . \$x) }; :onerror x in={ /file/remove cfm-rk.pem } do={}")
@@ -249,7 +250,7 @@
       :return false
     }
   }
-  # 3) Gerät stellt um
+  # 3) the device switches over
   :local sc ":local us ({\"cfm\"=1});"
   :if ($mgr) do={ :set sc ":local us ({}); :foreach i in=[/user/ssh-keys/private/find] do={ :set (\$us->[/user/ssh-keys/private/get \$i user]) 1 };" }
   :set sc ($sc . " :local ok true; :foreach u,x in=\$us do={ :local old [/user/ssh-keys/private/find where user=\$u]; :onerror e in={ /file/remove [find where name~\"^cfm-rk\"] } do={}; /ip/ssh/export-host-key key-file-prefix=cfm-rk; :delay 1s; :onerror e in={ /user/ssh-keys/private/import user=\$u private-key-file=cfm-rk_ed25519.pem; :foreach i in=\$old do={ /user/ssh-keys/private/remove \$i } } do={ :set ok false; :put (\"rk-fail \" . \$e) }; :onerror e in={ /file/remove [find where name~\"^cfm-rk\"] } do={} }; :if (\$ok) do={ :put rk-ok }")
@@ -261,7 +262,7 @@
     :if ($mgr) do={ $cfmTrust }
     :return false
   }
-  # 4) neuer Schlüssel ist maßgeblich
+  # 4) the new key is authoritative
   $cfmWrite ([$cfmMB] . "/meta/keys/" . [$cfmLower $host] . ".pem") $pub
   $cfmDevUser name=$host serial=($d->"serial")
   :if ($mgr) do={
@@ -287,27 +288,28 @@
   :if ([:len $name] = 0 or [:len $ip] = 0) do={ :error {%ONB023%} }
   :local b [$cfmMB]
   $cfmLoadData
-  # sshHostKeys=pin (DS1.5.1): der Adresse bis zu Schritt 2 vertrauen (erster Kontakt), danach gilt ihr Schlüssel
+  # sshHostKeys=pin (DS1.5.1): trust the address until step 2 (first contact), then its key counts
   :global cfmKhTrust; $cfmKhTrust ip=$ip on=yes
-  # 1) Seriennummer
+  # 1) serial number
   :local sc ":local s; :onerror e in={:set s [/system routerboard get serial-number]} do={}; :if ([:len \$s]=0) do={:onerror e in={:set s [/system/license/get system-id]} do={}}; :if ([:len \$s]=0) do={:onerror e in={:set s [/system/license/get software-id]} do={}}; :put \$s"
   :local r [$cfmExec ip=$ip cmd=$sc]
   :if (($r->"exit-code") != 0) do={ :error ({%ONB024 output=($r->"output")%}) }
   :local serial [:pick ($r->"output") 0 [:find ($r->"output") "\r"]]
   :if ([:typeof [:find ($r->"output") "\r"]] = "nil") do={ :set serial [:pick ($r->"output") 0 [:find (($r->"output") . "\n") "\n"]] }
-  # Das Gerät ist hier noch nicht geprüft: nur Zeichen echter Seriennummern und System-IDs, mit serial= (Onboarding)
-  # genau die erwartete
+  # The device has not been verified here yet: only characters of real serial numbers and system IDs, with expect=
+  # (onboarding) exactly the expected one
   :if (!($serial ~ "^[A-Za-z0-9+/=_-]+\$") or [:len $serial] > 64) do={ :error ({%ONB137 s=[:pick $serial 0 40]%}) }
   :local xs [:tostr $expect]
   :if ([:len $xs] > 0 and $xs != $serial) do={ :error ({%ONB138 s=$serial x=$xs%}) }
-  # 2) Geräteschlüssel (asymmetrisch): Host-Key ed25519 erzeugen/exportieren, Private-Key für User cfm
+  # 2) device key (asymmetric): create/export host key ed25519, private key for user cfm
   :local rk "no"; :if ($rekey = "yes") do={ :set rk "yes" }
-  # Manager: privaten Host-Key für den Vault mitgeben (DS1.5.1, $cfmHostKeyRestore); der Import für cfm verbraucht die
-  # Datei, also vorher lesen
+  # Manager: hand over the private host key for the vault (DS1.5.1, $cfmHostKeyRestore); the import for cfm consumes the
+  # file, so read it before
   :local isM (("," . [:tostr $role] . "," . [:tostr ([$cfmInvLoad]->$name->"role")] . ",") ~ ",manager")
   :local pv ""
   :if ($isM) do={ :set pv ":put \"<<PRV\"; :put [/file/get cfm-id_ed25519.pem contents]; :put \"PRV>>\";" }
-  # Manager: seine lesenden User solange aussperren ($cfmKeyGuard). Andere Geräte haben beim Aufnehmen noch keine
+  # Manager: lock out its users with read access meanwhile ($cfmKeyGuard). Other devices have none yet when they are
+  # adopted
   :local kc (":if ([:len [/user/ssh-keys/private/find where user=cfm]] = 0 or \"" . $rk . "\" = \"yes\") do={ /ip/ssh/set host-key-type=ed25519; /ip/ssh/regenerate-host-key; :delay 1s; /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; " . $pv . " /user/ssh-keys/private/remove [find where user=cfm]; /user/ssh-keys/private/import user=cfm private-key-file=cfm-id_ed25519.pem } else={ /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; " . $pv . " }; :put [/file/get cfm-id_ed25519_pub.pem contents]; /file/remove [find where name~\"^cfm-id\"]")
   :if ($isM) do={ :global cfmKeyGuard; :set kc ([$cfmKeyGuard c=$kc]->"cmd") }
   :set r [$cfmExec ip=$ip cmd=$kc]
@@ -317,7 +319,7 @@
   :if (!($pub ~ "BEGIN PUBLIC KEY")) do={ :error ({%ONB025 pub=$pub%}) }
   :local kf ($b . "/meta/keys/" . [$cfmLower $name] . ".pem")
   $cfmWrite $kf [:pick $pub [:find $pub "-----BEGIN"] [:len $pub]]
-  # Host-Key festhalten (= dieser Schlüssel), mit pin gleich als known-host statt der vertrauten Adresse
+  # Record the host key (= this key), with pin right away as known host instead of the trusted address
   :global cfmHostKeySet; :global cfmKhLocal; :global cfmHostKeyVault
   $cfmHostKeySet name=$name pem=[:pick $pub [:find $pub "-----BEGIN"] [:len $pub]]
   :if ([:len $prv] > 0) do={ $cfmHostKeyVault name=$name prv=$prv }
@@ -325,7 +327,7 @@
   :local du ("cfmd-" . $name)
   :global cfmDevUser
   :if (![$cfmDevUser name=$name serial=$serial]) do={ :error ({%ONB026 du=$du%}) }
-  # 3) Inventar (Ersatzgerät: alte Seriennummer + MAC-Schlüssel entfernen)
+  # 3) inventory (replacement device: remove the old serial number + MAC key)
   :local inv [$cfmInvLoad]
   :local d ($inv->$name)
   :if ([:typeof $d] != "array") do={ :set d ({"role"="switch";"ring"=2}) }
@@ -339,21 +341,21 @@
   :if ([:len [:tostr $ring]] > 0) do={ :set ($d->"ring") [:tonum $ring] }
   :set ($inv->$name) $d
   $cfmInvSave $inv
-  # 4) MAC-Schlüssel erzeugen, im Vault ablegen und per SSH ins Gerät schreiben
+  # 4) create the MAC key, store it in the vault and write it to the device over SSH
   :local k [:rndstr length=64 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]
   $cfmVaultSet ("mac." . $serial) $k
   $cfmManifests
-  # ab hier gilt das Gerät als aufgenommen: mit pin seinen Schlüssel eintragen statt der vertrauten Adresse
+  # from here on the device counts as adopted: with pin enter its key instead of the trusted address
   $cfmKhLocal
   $cfmKhTrust ip=$ip on=no
-  # 5) Agent-Konfiguration + Agent + Scheduler auf dem Gerät
+  # 5) agent configuration + agent + scheduler on the device
   :local ms ""
   :foreach a in=($cfmG->"managers") do={ :set ms ($ms . ";\\\"" . $a . "\\\"") }
   :local conf (":global cfmConf {\\\"mgrs\\\"={" . [:pick $ms 1 [:len $ms]] . "};\\\"path\\\"=\\\"" . ($cfmG->"mgrPath") . "\\\";\\\"user\\\"=\\\"" . $du . "\\\"}")
   :local v ([$cfmRings]->("r" . ($d->"ring")))
   :local p0 [:pick ($cfmG->"managers") 0]
-  # Hash des Agents mitgeben: Das Gerät lädt ihn per SFTP und kennt den Manager noch nicht - ohne Prüfung installierte
-  # es, was ihm eine fremde Gegenstelle liefert
+  # Pass on the hash of the agent: the device loads it over SFTP and does not know the manager yet - without a check it
+  # would install whatever a foreign peer delivers
   :global cfmJson
   :local ah [:tostr ([$cfmJson ($b . "/archive/v" . $v . "/index.dat")]->"files"->"lib/agent.rsc")]
   :if ([:len $ah] = 0) do={ :error ({%ONB139 v=$v%}) }
@@ -361,18 +363,18 @@
   :set c ($c . "/system/script/remove [find where name=\"cfm-conf\"]; /system/script/add name=cfm-conf policy=read comment=\"cfm-sys:conf\" source=\"" . $conf . "\";")
   :set c ($c . "/tool/fetch url=\"sftp://" . $p0 . "/" . ($cfmG->"mgrPath") . "/archive/v" . $v . "/lib/agent.rsc\" user=" . $du . " dst-path=cfm/agent-init.rsc as-value; :delay 1s; :local ax [/file/get cfm/agent-init.rsc contents]; /file/remove cfm/agent-init.rsc; :if ([:convert \$ax transform=sha512 to=hex] != \"" . $ah . "\") do={ :error \"agent.rsc: hash\" };")
   :set c ($c . "/system/script/remove [find where name=\"cfm-agent\"]; /system/script/add name=cfm-agent comment=\"cfm-sys:agent\" policy=ftp,reboot,read,write,policy,test,password,sensitive source=\$ax;")
-  # noapply=yes: Bestandsgerät erst prüfen - Scheduler aus, kein erster Lauf. Danach $cfmPlan host=<n>,
-  # anwenden mit $cfmExec ip=<ip> cmd="/system/scheduler/enable [find name=cfm-agent]" + $cfmPush host=<n>
+  # noapply=yes: check an existing device first - scheduler off, no first run. Afterwards $cfmPlan host=<n>, apply with
+  # $cfmExec ip=<ip> cmd="/system/scheduler/enable [find name=cfm-agent]" + $cfmPush host=<n>
   :local sdis "no"; :if ($noapply = "yes") do={ :set sdis "yes" }
   :set c ($c . "/system/scheduler/remove [find where name=\"cfm-agent\"]; /system/scheduler/add name=cfm-agent comment=\"cfm-sys:agent\" start-time=startup interval=" . ($cfmG->"interval") . " disabled=" . $sdis . " on-event=\"/system script run cfm-agent\"; :put ok")
   :set r [$cfmExec ip=$ip cmd=$c]
   :if (!(($r->"output") ~ "ok")) do={
-    # device-mode home sperrt fetch und scheduler (TODO 101): Freigabe nur am Gerät
+    # device-mode home blocks fetch and scheduler (TODO 101): can only be released at the device
     :local dh ""
     :if (($r->"output") ~ "device-mode") do={ :set dh {%ONB031%} }
     :global cfmAsc; :error ({%ONB032 output=($r->"output") dh=[$cfmAsc $dh]%})
   }
-  # 6) Vertrauen: neues Gerät kennt alle Manager; neuer Manager wird allen Geräten bekannt
+  # 6) trust: the new device knows all managers; a new manager is made known to all devices
   :global cfmTrust
   :if (("," . ($d->"role") . ",") ~ ",manager") do={ $cfmTrust } else={ $cfmTrust host=$name }
   :if ($noapply = "yes") do={
@@ -386,7 +388,7 @@
   :log info ({%ONB036 name=$name serial=$serial%})
 }
 
-# ---------- Bootstrap-Datei für neue Geräte ----------
+# ---------- Bootstrap file for new devices ----------
 :global cfmBootstrap do={
   :global cfmLower
   :global cfmMB; :global cfmWrite; :global cfmInvLoad; :global cfmG; :global cfmLoadData; :global cfmRead
@@ -414,7 +416,7 @@
   :local up "ether1"
   :local out ($b . "/cfm-bootstrap.rsc")
   :local hint {%ONB037%}
-  # name=<n>: gerätespezifisch für den Onboarding-Push (MGMT-IP aus dem Inventar, alle Ports)
+  # name=<n>: specific to a device for the onboarding push (management IP from the inventory, all ports)
   :global cfmHostName
   :local nn [$cfmHostName $name]; :local name $nn
   :if ([:len $name] > 0) do={
@@ -436,19 +438,19 @@
   :return $out
 }
 
-# ---------- Host-Keys prüfen (DS1.5.1, global.rsc "sshHostKeys"="pin") ----------
-# Geräte kennen die Host-Keys der Manager (Manifest "mk" -> Rolle base, known-hosts "cfm:kh:m"; nach Enroll und
-# Schlüsselwechsel sofort per $cfmKhPush), Manager die aller aufgenommenen Geräte ("cfm:kh:d", $cfmKhLocal). Erster
-# Kontakt: Onboarding-VLAN vertraut (Rolle base), $cfmEnroll und das Onboarding vertrauen der Adresse des Geräts, bis
-# sein Schlüssel feststeht ($cfmKhTrust). Host-Key = meta/hostkeys/<n>.pub (OpenSSH), sonst aus meta/keys/<n>.pem
-# (beim Enroll ist beides derselbe Schlüssel). Der private Host-Key jedes Managers liegt im Vault (hostkey.<n>,
-# nur der Base64-Teil), $cfmHostKeyRestore spielt ihn auf einem Ersatzgerät ein.
+# ---------- Check host keys (DS1.5.1, global.rsc "sshHostKeys"="pin") ----------
+# Devices know the host keys of the managers (manifest "mk" -> role base, known-hosts "cfm:kh:m"; right after enroll and
+# key change with $cfmKhPush), managers those of all adopted devices ("cfm:kh:d", $cfmKhLocal). First contact:
+# onboarding VLAN trusted (role base), $cfmEnroll and the onboarding trust the address of the device until its key is
+# known ($cfmKhTrust). Host key = meta/hostkeys/<n>.pub (OpenSSH), otherwise from meta/keys/<n>.pem (at the enroll both
+# are the same key). The private host key of every manager is in the vault (hostkey.<n>, only the Base64 part),
+# $cfmHostKeyRestore imports it on a replacement device.
 :global cfmKhPin do={
   :global cfmG; :global cfmLoadData
   :if ([:typeof $cfmG] != "array") do={ :onerror e in={ $cfmLoadData } do={ :global cfmMgrData; :set cfmMgrData 0 } }
   :return ([:tostr ($cfmG->"sshHostKeys")] = "pin")
 }
-# Base64-Teil eines PEM (ohne Kopf, Fuß und Zeilenumbrüche)
+# Base64 part of a PEM (without header, footer and line breaks)
 :global cfmPemB64 do={
   :local p [:tostr $1]
   :local a [:find $p "-----" 5]
@@ -460,7 +462,7 @@
   :for i from=($a + 1) to=($z - 1) do={ :local c [:pick $p $i]; :if ($c != "\n" and $c != "\r") do={ :set r ($r . $c) } }
   :return $r
 }
-# öffentlicher ed25519-Schlüssel als PEM -> "ssh-ed25519 AAAA…" (Format von /ip/ssh/known-hosts), sonst ""
+# public ed25519 key as PEM -> "ssh-ed25519 AAAA…" (format of /ip/ssh/known-hosts), otherwise ""
 :global cfmSshPub do={
   :global cfmPemB64
   :local b [$cfmPemB64 $1]
@@ -478,15 +480,15 @@
   :if ($k ~ "^ssh-") do={ :return $k }
   :return [$cfmSshPub [$cfmRead ([$cfmMB] . "/meta/keys/" . [$cfmLower $name] . ".pem")]]
 }
-# Host-Key eines Geräts festhalten (pem = öffentlicher Schlüssel als PEM)
+# Record the host key of a device (pem = public key as PEM)
 :global cfmHostKeySet do={
   :global cfmMB; :global cfmWrite; :global cfmLower; :global cfmSshPub
   :local k [$cfmSshPub $pem]
   :if ([:len $k] > 0) do={ $cfmWrite ([$cfmMB] . "/meta/hostkeys/" . [$cfmLower $name] . ".pub") ($k . "\n") }
   :return $k
 }
-# {Adresse=Host-Key} der Manager-Adressen aus global.rsc managers (je Adresse der Manager mit dieser IP im
-# Inventar); ov/ok: Schlüssel eines Managers vorab ersetzen (Schlüsselwechsel)
+# {address=host key} of the manager addresses from global.rsc managers (per address the manager with this IP in the
+# inventory); ov/ok: replace the key of a manager beforehand (key change)
 :global cfmKhMgr do={
   :global cfmG; :global cfmInvLoad; :global cfmHostKey
   :local inv [$cfmInvLoad]
@@ -501,11 +503,11 @@
   }
   :return $r
 }
-# Soll der Manager selbst: aufgenommene Geräte (ohne die Manager-Adressen, die pflegt die Rolle base) und der
-# Hook-Host (hook.hostKey)
+# Target of the manager itself: adopted devices (without the manager addresses, which the role base maintains) and the
+# hook host (hook.hostKey)
 :global cfmKhLocal do={
   :global cfmKhPin; :global cfmInvLoad; :global cfmEnrolled; :global cfmHostKey; :global cfmKhApply; :global cfmG
-  # ohne Daten (Backup vor dem ersten Spiegel) nichts ändern
+  # without data (backup before the first mirroring) change nothing
   :if (![$cfmKhPin] and [:typeof $cfmG] != "array") do={ :return 0 }
   :local w ({})
   :if ([$cfmKhPin]) do={
@@ -524,8 +526,8 @@
   }
   :return [$cfmKhApply m=$w t="d"]
 }
-# Host-Keys der Manager per ssh-exec auf die Geräte (host= nur eines), wie das Manifest es beim nächsten Apply täte -
-# nach Enroll und Schlüsselwechsel eines Managers sofort, sonst zögen die Geräte bis dahin nicht mehr
+# Host keys of the managers to the devices with ssh-exec (host= only one), as the manifest would do with the next apply
+# - right after enroll and key change of a manager, otherwise the devices would stop pulling until then
 :global cfmKhPush do={
   :global cfmKhPin; :global cfmKhMgr; :global cfmInvLoad; :global cfmEnrolled; :global cfmExec
   :if (![$cfmKhPin]) do={ :return 0 }
@@ -542,7 +544,7 @@
   }
   :return $n
 }
-# Adresse vorübergehend vertrauen (on=yes, 30 min) bzw. nicht mehr (on=no): erster Kontakt beim Enroll
+# Trust an address temporarily (on=yes, 30 min) or no longer (on=no): first contact at the enroll
 :global cfmKhTrust do={
   :global cfmKhPin; :global cfmKhTmp; :global cfmKhTrusted; :global cfmKhTsSet
   :if (![$cfmKhPin]) do={ :return false }
@@ -551,8 +553,8 @@
   $cfmKhTsSet [$cfmKhTrusted]
   :return true
 }
-# Privaten Host-Key eines Managers im Vault ablegen (hostkey.<n>): prv = PEM, sonst vom Manager holen (ssh-exec; der
-# Primary bei sich selbst ohne SSH). Für $cfmHostKeySave und Enroll/Schlüsselwechsel
+# Store the private host key of a manager in the vault (hostkey.<n>): prv = PEM, otherwise fetch it from the manager
+# (ssh-exec; the primary at itself without SSH). For $cfmHostKeySave and enroll/key change
 :global cfmHostKeyVault do={
   :global cfmVaultSet; :global cfmPemB64; :global cfmExec; :global cfmBetween; :global cfmInvLoad
   :local p [:tostr $prv]
@@ -578,7 +580,7 @@
   $cfmVaultSet ("hostkey." . $name) $b
   :return true
 }
-# $cfmHostKeySave [host=<manager>]: private Host-Keys aller (bzw. eines) Manager im Vault sichern
+# $cfmHostKeySave [host=<manager>]: save the private host keys of all managers (or one) in the vault
 :global cfmHostKeySave do={
   :global cfmInvLoad; :global cfmEnrolled; :global cfmHostKeyVault; :global cfmHostName
   :local hn [$cfmHostName $host]; :local host $hn
@@ -590,16 +592,16 @@
   }
   :return $n
 }
-# $cfmHostKeyRestore [name=<manager>]: Host-Key aus dem Vault einspielen (Ersatzgerät für einen Manager, Admin-Guide 12):
-# Host-Key und die Kopien als private Schlüssel der User (cfm, Admin-User) - die Geräte kennen den alten Manager
-# dann wieder als Host und als User cfm. Datei per :execute file= statt /file/add (das protokolliert den Inhalt)
+# $cfmHostKeyRestore [name=<manager>]: import the host key from the vault (replacement device for a manager, admin guide
+# 12): host key and its copies as private keys of the users (cfm, admin users) - the devices then know the old manager
+# again as a host and as user cfm. File with :execute file= instead of /file/add (which logs the content)
 :global cfmHostKeyRestore do={
   :global cfmVaultGet
   :local nm [:tostr $name]
   :if ([:len $nm] = 0) do={ :set nm [/system/identity/get name] }
   :local b [$cfmVaultGet ("hostkey." . $nm)]
   :if ([:len $b] < 40) do={ :error ({%SEC029 nm=$nm%}) }
-  # alles unter $cfmKeyGuard (DS2.6): Auf einem Ersatz mit wiederhergestellten Usern läse sonst jemand mit
+  # everything under $cfmKeyGuard (DS2.6): on a replacement with restored users someone could otherwise read along
   :global cfmKeyGuard; :global cfmKeyFile
   :local kg [$cfmKeyGuard]
   :local x [[:parse ($kg->"on")]]

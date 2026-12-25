@@ -1,31 +1,31 @@
 # ============================================================
-# cfm lib/agent.rsc – Geräte-Agent (installiert als Skript "cfm-agent")
-# Läuft beim Boot, alle <interval> und per Push-Trigger vom Manager.
+# cfm lib/agent.rsc – device agent (installed as script "cfm-agent")
+# Runs at boot, every <interval> and when the manager pushes.
 #
-#  1. Manifest live/m/<serial>.mf vom ersten erreichbaren Manager holen
-#  2. MAC mit Geräteschlüssel (cfm:key) prüfen – sonst verwerfen
-#  3. Neu/geändert (oder Reapply fällig)? -> Dateien laden, SHA-512 prüfen
-#  4. /system backup save, Watchdog scharf schalten
-#  5. lib + Daten + Host + Rollen importieren, verwaiste Objekte entfernen
-#     Fehler -> Version als "bad" merken, Rollback per /system backup load
-#  6. Erreichbarkeit bestätigen -> Watchdog aus; sonst Rollback nach Timeout
-#  7. RouterOS-Auftrag im Manifest ("ros", $cfmUpgrade)? -> Pakete vom Manager laden,
-#     Neustart sofort oder zum Zeitpunkt at (Scheduler cfm-upgrade)
-#  8. AP mit isolierten VLANs: neu angelegte WLAN-Interfaces in cfm-iso nachtragen (DP3.1.1)
-#  9. Status (JSON) + Export (ohne Secrets) nach cfm/out/ – der Manager holt sie ab
+#  1. Fetch manifest live/m/<serial>.mf from the first manager that can be reached
+#  2. Check the MAC with the device key (cfm:key) – otherwise discard it
+#  3. New/changed (or reapply due)? -> load files, check SHA-512
+#  4. /system backup save, arm the watchdog
+#  5. Import lib + data + host + roles, remove orphaned objects
+#     Error -> remember the version as "bad", roll back with /system backup load
+#  6. Confirm that the manager is reachable -> watchdog off; otherwise rollback after the timeout
+#  7. RouterOS order in the manifest ("ros", $cfmUpgrade)? -> load the packages from the manager,
+#     reboot at once or at the time in at (scheduler cfm-upgrade)
+#  8. AP with isolated VLANs: add newly created Wi-Fi interfaces to cfm-iso (DP3.1.1)
+#  9. Status (JSON) + export (without secrets) to cfm/out/ – the manager collects them
 #
-# Modus über :global cfmArg (wird vom Aufrufer gesetzt, hier gelöscht):
-#   ""  normal | "force" erzwingt Apply (auch "bad") | "wd" Watchdog
+# Mode through :global cfmArg (set by the caller, deleted here):
+#   ""  normal | "force" forces the apply ("bad" versions too) | "wd" watchdog
 #   {"mode"="audit";"op"="report|mark|purge";"sel"="all|A1,A3"}
-#   {"mode"="plan"}  Probelauf mit plan/m/<serial>.mf: zeigt Änderungen, wendet nichts an
+#   {"mode"="plan"}  dry run with plan/m/<serial>.mf: shows changes, applies nothing
 # ============================================================
 :global cfmConf; :global cfmArg; :global cfmMf; :global cfmDl; :global cfmDir; :global cfmTmp
 
 :local arg $cfmArg
 :set cfmArg
 
-# Datei robust lesen (DG4.4.1): per Name, sonst über die Dateiliste; must=yes bis zu 5 Versuche. $1=Datei,
-# p=Eigenschaft (contents). Begründung und gleiche Fassung in lib/lib.rsc (dort für Rollen, hier vor deren Import)
+# Read a file robustly (DG4.4.1): by name, otherwise through the file list; must=yes up to 5 attempts. $1=file,
+# p=property (contents). Reasons and the same version in lib/lib.rsc (there for roles, here before they are imported)
 :global cfmFGet do={
   :local pp [:tostr $p]
   :if ([:len $pp] = 0) do={ :set pp "contents" }
@@ -51,15 +51,14 @@
 }
 
 :global cfmWrite do={
-  # über den Namen statt /file/find (TODO 21, auf dem Manager liegen Hunderte Dateien). Eine gelöschte
-  # Datei liefert /file/get u.U. weiter als Eintrag ohne Namen - dann neu anlegen
-  # gleicher Inhalt: nicht schreiben (Flash, DG4.7.1)
+  # by name instead of /file/find (TODO 21, there are hundreds of files on the manager). /file/get may still return a
+  # deleted file as an entry without a name - then create it again. Same content: do not write (flash, DG4.7.1)
   :local ex false
   :local eq false
   :onerror e in={ :if ([:len [/file/get $1 name]] > 0) do={ :set ex true; :set eq ([/file/get $1 contents] = $2) } } do={}
   :if ($eq) do={ :return true }
   :if ($ex) do={ :onerror e in={ /file/set $1 contents=$2 } do={ /file/add name=$1 contents=$2 } } else={
-    # "file already exists": per Name nicht greifbar (DG4.4.1)
+    # "file already exists": cannot be reached by name (DG4.4.1)
     :onerror e in={ /file/add name=$1 contents=$2 } do={
       :local id [/file/find where name=$1]
       :if ([:len $id] = 0) do={ :error $e }
@@ -69,9 +68,9 @@
   }
 }
 
-# RAM-Disk "cfm-ram" für Kurzlebiges (DG4.7.1): Auf Geräten, deren Wurzel der Flash ist (hAP, cAP, CRS mit NAND, CHR),
-# schriebe sonst jeder Lauf Manifest und Status in den Flash. Legt sie an, falls sie fehlt; Rückgabe "cfm-ram" oder "",
-# wenn RouterOS keine anlegt. Gleiche Fassung in lib/agent.rsc und lib/mgr-core.rsc
+# RAM disk "cfm-ram" for short-lived data (DG4.7.1): on devices whose root is the flash (hAP, cAP, CRS with NAND, CHR)
+# every run would otherwise write manifest and status to the flash. Creates it if missing; returns "cfm-ram" or "" if
+# RouterOS does not create one. Same version in lib/agent.rsc and lib/mgr-core.rsc
 :global cfmRamD do={
   :local ok false
   :onerror e in={ :set ok ([:tostr [/file/get "cfm-ram" type]] = "disk") } do={}
@@ -79,7 +78,7 @@
     :onerror e in={
       :local f [:parse "/disk/add type=tmpfs slot=cfm-ram tmpfs-max-size=32M"]
       $f
-      # eingehängt ist sie erst einen Moment später
+      # it is only mounted a moment later
       :local w 0
       :while (!$ok and $w < 10) do={ :delay 300ms; :set w ($w + 1); :onerror e2 in={ :set ok ([:tostr [/file/get "cfm-ram" type]] = "disk") } do={} }
     } do={}
@@ -88,13 +87,14 @@
   :return ""
 }
 
-# Text in ASCII für das Log (Remote-Syslog macht aus Nicht-ASCII "?", DU3.4): für Meldungstexte, die erst in einer
-# Variablen landen (der Generator schreibt nur Texte direkt im Log-Aufruf um, DG1.7.2). Gleiche Fassung wie in
-# lib/mgr-core.rsc (dort für Manager-Sitzungen ohne Agent-Lauf), Abgleich mit ASCII_MAP in tools/i18n-test.py.
+# Text to ASCII for the log (remote syslog turns non-ASCII into "?", DU3.4): for message texts that end up in a variable
+# first (the generator only converts texts directly in the log call, DG1.7.2). Same version as in lib/mgr-core.rsc
+# (there for manager sessions without an agent run), compared with ASCII_MAP in tools/i18n-test.py.
 :global cfmAsc do={
   :local s [:tostr $1]
   :if ([:typeof [:find $s "\C3"]] = "nil" and [:typeof [:find $s "\E2"]] = "nil" and [:typeof [:find $s "\C2"]] = "nil") do={ :return $s }
-  # Paare statt Schlüssel: RouterOS verstümmelt Array-Schlüssel aus Escape-Bytes ("\C3\A4"="ae" wird Länge 1, Wert false)
+  # Pairs instead of keys: RouterOS garbles array keys made of escape bytes ("\C3\A4"="ae" becomes length 1, value
+  # false)
   :local m {{"\C3\A4";"ae"};{"\C3\B6";"oe"};{"\C3\BC";"ue"};{"\C3\84";"Ae"};{"\C3\96";"Oe"};{"\C3\9C";"Ue"};{"\C3\9F";"ss"};{"\E2\80\93";"-"};{"\E2\80\94";"-"};{"\E2\80\A6";"..."};{"\E2\86\92";"->"};{"\E2\86\90";"<-"};{"\E2\80\9E";"\""};{"\E2\80\9C";"\""};{"\E2\80\9D";"\""};{"\E2\80\9A";"'"};{"\E2\80\98";"'"};{"\E2\80\99";"'"};{"\C3\97";"x"};{"\E2\89\A5";">="};{"\E2\89\A4";"<="};{"\C2\B0";" Grad"};{"\C2\B7";"-"};{"\C2\A0";" "}}
   :foreach p in=$m do={
     :local k ($p->0)
@@ -107,12 +107,12 @@
   :return $s
 }
 
-# Datei vom Manager holen (SFTP, Key-Login als cfmd-<name>). r=Pfad auf dem Manager (relativ zu cfm/, mit abs="yes"
-# relativ zur Wurzel), l=lokale Datei, prefer=zuerst zu probierender Manager. Rückgabe: benutzter Manager
-# Eigene Adressen: Der Primary (dort gibt es den User der Geräte) kopiert örtlich, statt sich per SFTP selbst zu fragen - das
-# kostet nur CPU und brach auf dem CHR vereinzelt erst nach 40 s ab. Ein Backup-Manager überspringt sie (TODO 44).
-# Zieht ein Backup-Manager gerade seinen Spiegel (cfmMirBusy, mgr-auto), erst warten (bis 5 min): Solange
-# beantwortet der SFTP-Server des Primary keine weiteren Downloads (sonst "kein Manager erreichbar").
+# Fetch a file from the manager (SFTP, key login as cfmd-<name>). r=path on the manager (relative to cfm/, with
+# abs="yes" relative to the root), l=local file, prefer=manager to try first. Returns the manager used. Own addresses:
+# the primary (which has the user of the devices) copies locally instead of asking itself over SFTP - that only costs
+# CPU and on the CHR occasionally only gave up after 40 s. A backup manager skips them (TODO 44). If a backup manager is
+# fetching its mirror right now (cfmMirBusy, mgr-auto), wait first (up to 5 min): meanwhile the SFTP server of the
+# primary does not answer any further downloads (otherwise "no manager reachable").
 :global cfmFetch do={
   :global cfmConf; :global cfmMirBusy
   :local mw 0
@@ -148,8 +148,8 @@
   :return ""
 }
 
-# Status + (optional) Export lokal ablegen (<cfmTmp>/out/, TODO 129). Der Manager holt beides per
-# SFTP ab ($cfmCollect) – Geräte haben am Manager bewusst nur Lesezugriff.
+# Store status + (optional) export locally (<cfmTmp>/out/, TODO 129). The manager collects both over SFTP ($cfmCollect)
+# – devices only have read access on the manager on purpose.
 :global cfmReport do={
   :global cfmWrite; :global cfmTmp
   :local d $cfmTmp
@@ -157,43 +157,44 @@
   :set ($s->"serial") $serial
   :set ($s->"target") $target
   :set ($s->"sv") $sv
-  # RouterOS 7.25 meldet die Version ohne Kanal ("7.25.1" statt "7.24.5 (stable)"); :deserialize machte
-  # beim Manager daraus eine IP-Adresse (7.25.0.1, "7.25" -> 7.0.0.25). Mit dem Kanal bleibt sie Text,
-  # der Manager schneidet beim ersten Leerzeichen ab
+  # RouterOS 7.25 reports the version without the channel ("7.25.1" instead of "7.24.5 (stable)"); :deserialize on the
+  # manager turned that into an IP address (7.25.0.1, "7.25" -> 7.0.0.25). With the channel it stays text, the manager
+  # cuts it at the first space
   :local ros [/system/resource/get version]
   :if ([:typeof [:find $ros " "]] = "nil") do={
     :local ch "-"
     :onerror e in={ :set ch [/system/package/update/get channel] } do={}
     :set ros ($ros . " (" . $ch . ")")
   }
-  # rsc-check: erlaubt json-typ (Kanal dahinter, siehe oben)
+  # rsc-check: allow json-typ (channel behind it, see above)
   :set ($s->"ros") $ros
   :set ($s->"model") [/system/resource/get board-name]
-  # Routerboard-Modell (z.B. C52iG-5HaxD2HaxD statt "hAP ax²"): damit findet der NetBox-Import den Gerätetyp der
-  # Device-Type-Library (DT2.3). CHR/x86 kennen /system/routerboard nicht - schon das Einlesen scheitert, daher :parse
+  # RouterBOARD model (e.g. C52iG-5HaxD2HaxD instead of "hAP ax²"): with it the NetBox import finds the device type in
+  # the Device Type Library (DT2.3). CHR/x86 do not know /system/routerboard - even reading it in fails, hence :parse
   :onerror e in={ :set ($s->"rb") [[:parse ":return [/system/routerboard/get model]"]] } do={}
-  # Bridge-MAC (DP3.1): Daran erkennen die Filter isolierter VLANs die Router (der Manager schreibt die MACs
-  # der Router ins Manifest). Bleibt bei :deserialize Text (Labor 2026-10-12)
+  # Bridge MAC (DP3.1): the filters of isolated VLANs recognize the routers by it (the manager writes the MACs of the
+  # routers into the manifest). Stays text with :deserialize (lab 2026-10-12)
   :onerror e in={ :set ($s->"mac") [:tostr [/interface/bridge/get [find where name="bridge"] mac-address]] } do={}
   :set ($s->"seen") $now
-  # Architektur + installierte Pakete: daraus stellt der Manager RouterOS-Pakete bereit
+  # Architecture + installed packages: the manager provides RouterOS packages based on them
   :set ($s->"arch") [/system/resource/get architecture-name]
   :local pk ({})
   :onerror e in={
     :foreach i in=[/system/package/find where !disabled and !available] do={ :set ($pk->[:len $pk]) [/system/package/get $i name] }
   } do={ :foreach i in=[/system/package/find] do={ :set ($pk->[:len $pk]) [/system/package/get $i name] } }
   :set ($s->"pkgs") $pk
-  # freier Platz für RouterOS-Pakete ($cfmUpgrade, TODO 38). Mit flash/-Verzeichnis liegt die Wurzel
-  # (Ablage der Pakete) im RAM, free-hdd-space beschreibt sie dann nicht -> keine Angabe
+  # free space for RouterOS packages ($cfmUpgrade, TODO 38). With a flash/ directory the root (where packages go) is in
+  # RAM, and free-hdd-space does not describe it -> no value
   :if (!($d ~ "^flash/")) do={ :set ($s->"fs") [/system/resource/get free-hdd-space] }
-  # Versionen, die RouterOS installiert (device-mode, ab 7.25.3): "7.24.4..7.*,7.23.7..7.23.*,…"; $cfmUpgrade prüft sie
+  # Versions that RouterOS installs (device-mode, 7.25.3 or later): "7.24.4..7.*,7.23.7..7.23.*,…"; $cfmUpgrade checks
+  # them
   :onerror e in={
     :local dm [/system/device-mode/get]
     :local av [:tostr ($dm->"allowed-versions")]
     :if ([:len $av] > 0 and ($dm->"install-any-version") != true) do={ :set ($s->"av") ("v" . $av) }
   } do={}
-  # Nachbarn je physischem Port ($cfmLinks): {Port;Identität;Port der Gegenseite;"m"MAC;Plattform}
-  # (interface ist bei Bridge-Ports eine Liste "ether2;bridge", interface-name z.B. "bridge/ether3")
+  # Neighbors per physical port ($cfmLinks): {port;identity;port of the other side;"m"MAC;platform} (for bridge ports,
+  # interface is a list "ether2;bridge", interface-name e.g. "bridge/ether3")
   :local nb ({})
   :onerror e in={
     :foreach n in=[/ip/neighbor/find] do={
@@ -210,18 +211,17 @@
     }
   } do={}
   :set ($s->"nb") $nb
-  # Ethernet-Ports des Geräts (NetBox-Abgleich, TODO 55): Der Export nennt nur Ports mit eigener Einstellung
+  # Ethernet ports of the device (NetBox comparison, TODO 55): the export only names ports with a setting of their own
   :local eth ({})
   :onerror e in={ :foreach i in=[/interface/ethernet/find] do={ :set ($eth->[:len $eth]) [/interface/ethernet/get $i name] } } do={}
   :set ($s->"eth") $eth
-  # Von BPDU-Guard gesperrte Bridge-Ports (TODO 100): RouterOS setzt die Rolle auf disabled und schreibt den Grund in
-  # about; der Port bleibt inaktiv, bis ihn jemand aus- und wieder einschaltet - im Log steht es nur einmal
+  # Bridge ports blocked by BPDU guard (TODO 100): RouterOS sets the role to disabled and writes the reason into about;
+  # the port stays inactive until someone switches it off and on again - the log only mentions it once
   :local bg ({})
   :onerror e in={ :foreach i in=[/interface/bridge/port/find where inactive and !disabled and about~"BPDU guard"] do={ :set ($bg->[:len $bg]) [:tostr [/interface/bridge/port/get $i interface]] } } do={}
   :if ([:len $bg] > 0) do={ :set ($s->"bpdu") $bg }
-  # APs: aktueller Kanal je Radio ($cfmChannels, $cfmWifiScan), {Radio;"c"Kanal}. Ein CAPsMAN meldet nur
-  # seine eigenen Radios, wenn sie senden (capsmanRadios, TODO 46) - seine Interface-Liste enthält
-  # auch die aller CAPs
+  # APs: current channel per radio ($cfmChannels, $cfmWifiScan), {radio;"c"channel}. A CAPsMAN only reports its own
+  # radios if they transmit (capsmanRadios, TODO 46) - its interface list also contains those of all CAPs
   :global cfmMf
   :local isAp (("," . [:tostr ($cfmMf->"role")] . ",") ~ ",ap,")
   :local ownR false
@@ -234,13 +234,13 @@
     } do={}
     :onerror e in={
       :foreach i in=$sel do={
-       # virtuelle APs (master-interface gesetzt) haben keinen eigenen Kanal (TODO 91: leere Zeilen in $cfmChannels)
+       # virtual APs (master-interface set) have no channel of their own (TODO 91: empty lines in $cfmChannels)
        :local mi ""
        :onerror e3 in={ :set mi [:tostr [/interface/wifi/get $i master-interface]] } do={}
        :if ([:len $mi] = 0) do={
         :local ch ""
-        # Unter CAPsMAN liefert monitor kein Feld channel, nur about "… channel: 2472/ax"
-        # (Hardware 2026-10-03) - dann daraus lesen
+        # Under CAPsMAN monitor does not return a field channel, only about "… channel: 2472/ax" (hardware 2026-10-03) -
+        # then read it from there
         :onerror e2 in={
           :local mo [/interface/wifi/monitor $i once as-value]
           :set ch [:tostr ($mo->"channel")]
@@ -258,8 +258,8 @@
       }
     } do={}
     :set ($s->"radios") $rd
-    # Lokaler Fallback (DW1.6): CAP eingeschaltet, aber mit keinem CAPsMAN verbunden -> die Radios senden
-    # mit der lokalen Kopie der Master-SSID, weitere nur mit fallback (DW1.12) ($cfmStatus: "WLAN lokal", TODO 40d)
+    # Local fallback (DW1.6): CAP enabled but not connected to any CAPsMAN -> the radios transmit with the local copy of
+    # the master SSID, further ones only with fallback (DW1.12) ($cfmStatus: "Wi-Fi local", TODO 40d)
     :local fb false
     :if ($isAp) do={
       :onerror e in={
@@ -271,7 +271,7 @@
       :log warning {%APL001%}
     }
   }
-  # status.json zuerst: legt cfm/out/ an (auf frischen Geräten sonst "invalid file name" beim Export)
+  # status.json first: it creates cfm/out/ (otherwise "invalid file name" for the export on fresh devices)
   $cfmWrite ($d . "/out/status.json") [:serialize to=json $s]
   :if ($exp = true) do={
     :onerror e in={ /export terse file=($d . "/out/export") } do={ :log warning ({%APL002 e=$e%}) }
@@ -279,7 +279,7 @@
   :return true
 }
 
-# Manifest prüfen: MAC = sha512(Geräteschlüssel . sha512(Body)). $1=Datei, key= -> Manifest
+# Check a manifest: MAC = sha512(device key . sha512(body)). $1=file, key= -> manifest
 :global cfmMfRead do={
   :global cfmFGet
   :local raw [$cfmFGet $1 must=yes]
@@ -291,10 +291,10 @@
   :return [:deserialize from=json $body]
 }
 
-# Dateien eines Manifests (mf=) nach d= laden und per SHA-512 prüfen (mgr= bevorzugt). Was schon mit dem
-# richtigen Hash liegt, bleibt (DG4.4, jeder SFTP-Abruf dauert >= 1 s); was das Manifest nicht nennt, kommt weg.
-# Geänderte Dateien überschreibt /tool/fetch an Ort und Stelle: gelöscht und gleich neu geladen, fand /file/get
-# sie im Apply nicht mehr (Hardware 7.25, ROUTEROS-QUIRKS).
+# Load the files of a manifest (mf=) to d= and check them by SHA-512 (mgr= preferred). What is already there with the
+# right hash stays (DG4.4, every SFTP fetch takes >= 1 s); what the manifest does not name goes away. /tool/fetch
+# overwrites changed files in place: deleted and loaded again right away, /file/get no longer found them during the
+# apply (hardware 7.25, ROUTEROS-QUIRKS).
 :global cfmGetFiles do={
   :global cfmFetch; :global cfmFGet
   :local need ({})
@@ -312,7 +312,7 @@
   :foreach fe in=($mf->"files") do={
     :local lp ($d . "/" . ($fe->0))
     :if ([:typeof ($need->$lp)] != "nothing") do={
-      # bis zu fünf Versuche, dazwischen 8/16/32/64 s (Download unvollständig, Spiegel des Backups, TODO 44)
+      # up to five attempts with 8/16/32/64 s in between (incomplete download, mirroring by the backup, TODO 44)
       :local ok false
       :local info ""
       :local w 8s
@@ -321,7 +321,7 @@
           :if ($t > 1) do={ :delay $w; :set w ($w * 2) }
           :if ([$cfmFetch r=($src . "/" . ($fe->0)) l=$lp prefer=$mgr] != "") do={
             :delay 300ms
-            # nicht lesbar: wie ein unvollständiger Download, neu laden (DG4.4.1)
+            # not readable: like an incomplete download, load it again (DG4.4.1)
             :local c ""
             :onerror e in={ :set c [$cfmFGet $lp must=yes] } do={}
             :if ([:convert $c transform=sha512 to=hex] = ($fe->1)) do={ :set ok true } else={ :set info ({%APL005 c=[:len $c] t=$t%}) }
@@ -334,16 +334,15 @@
   :return true
 }
 
-# lib + Daten + Host + Rollen aus d= importieren (Reihenfolge laut Manifest mf=), danach
-# verwaiste Objekte entfernen. skip="post": *.post.rsc überspringen (Probelauf).
-# Die cfm-Objekte, die eine *.post.rsc anlegt, merkt sich der echte Lauf in <cfm>/post.json.
-# Der Probelauf behält genau diese, statt sie als verwaist zu melden (DG3.4).
-# Rückgabe: "" oder "<datei>: <fehler>"
-# Auf dem Manager teilen sich Apply und Manager-Befehle die Globals (cfmG, cfmHost, Bibliothek): cfmApplyBusy
-# hält $cfmLoadData an, cfmMgrData (Zeitstempel eines Manager-Befehls, jünger als 30 s) den Apply, höchstens
-# 120 s. Beide setzen erst ihren Merker, dann prüfen sie den anderen.
+# Import lib + data + host + roles from d= (order as in the manifest mf=), then remove orphaned objects. skip="post":
+# skip *.post.rsc (dry run). The real run remembers the cfm objects that a *.post.rsc creates in <cfm>/post.json. The
+# dry run keeps exactly these instead of reporting them as orphaned (DG3.4).
+# Returns: "" or "<file>: <error>"
+# On the manager, apply and manager commands share the globals (cfmG, cfmHost, library): cfmApplyBusy holds up
+# $cfmLoadData, cfmMgrData (time stamp of a manager command, younger than 30 s) the apply, 120 s at most. Both first set
+# their own flag, then check the other one.
 :global cfmImportAll do={
-  # erst den eigenen Merker setzen, dann auf einen laufenden Manager-Befehl warten ($cfmLoadData weicht dann aus)
+  # first set the own flag, then wait for a running manager command ($cfmLoadData then steps aside)
   :global cfmMgrData
   :global cfmApplyBusy; :set cfmApplyBusy true
   :local mw 0
@@ -352,7 +351,7 @@
     :if ($mw > 0) do={ :log info ({%APL009 mw=$mw%}) }
   }
   :global cfmHost; :set cfmHost ({})
-  # optionale Datendatei (DN1.1): ohne sie keine alten Werte aus einem früheren Lauf behalten
+  # optional data file (DN1.1): without it, do not keep old values from an earlier run
   :global cfmLeases; :set cfmLeases ({})
   :global cfmMlag; :set cfmMlag ({})
   :global cfmDns; :set cfmDns ({})
@@ -384,7 +383,7 @@
           /import file-name=($d . "/" . $cur) verbose=no
           :if ($cur = "lib/lib.rsc") do={ :global cfmBegin; $cfmBegin }
           :if ($cur ~ "\\.post\\.rsc\$") do={
-            # Schlüssel, die erst diese Datei gesehen hat = ihre Objekte
+            # keys that only this file has seen = its objects
             :local keys ({})
             :foreach m,ks in=$cfmSeen do={
               :foreach k,x in=$ks do={
@@ -394,7 +393,7 @@
                 }
               }
             }
-            # nur für den Probelauf: ein Schreibfehler darf den Apply nicht zurückrollen
+            # only for the dry run: a write error must not roll back the apply
             :onerror e3 in={ $cfmWrite $pf [:serialize to=json ({"file"=$cur;"keys"=$keys})] } do={ $cfmLog ({%APL011 e3=$e3%}) }
           }
         }
@@ -409,49 +408,48 @@
 
 /system/script/run cfm-conf
 :local dir "cfm"
-# Geräte mit wenig Flash (hEX, hAP ac lite …) halten die Wurzel im RAM, nur flash/ bleibt über einen Neustart.
-# RouterOS meldet flash/ als "directory" oder "disk" (hEX 7.25.2); per Name statt /file/find (DG4.1)
+# Devices with little flash (hEX, hAP ac lite …) keep the root in RAM, only flash/ survives a reboot. RouterOS reports
+# flash/ as "directory" or "disk" (hEX 7.25.2); by name instead of /file/find (DG4.1)
 :onerror e in={ :if ([$cfmFGet "flash" p="type"] ~ "^(directory|disk)\$") do={ :set dir "flash/cfm" } } do={}
 :set cfmDir $dir
-# /system/backup/save und /export legen kein Verzeichnis an ("invalid file name", 7.25.3) - ein frisch aufgenommenes Gerät mit
-# flash/ hat flash/cfm noch nicht
+# /system/backup/save and /export do not create a directory ("invalid file name", 7.25.3) - a freshly adopted device
+# with flash/ does not have flash/cfm yet
 :local dex false
 :onerror e in={ :set dex ([:len [/file/get $dir name]] > 0) } do={}
 :if (!$dex) do={ :onerror e in={ /file/add type=directory name=$dir } do={} }
-# Kurzlebiges (Manifeste, Probelauf pl/, Ausgaben out/) schreibt jeder Lauf neu und gehört deshalb in den RAM (DG4.7,
-# DG4.7.1): auf Geräten mit flash/ in die Wurzel (dort RAM), sonst auf die RAM-Disk cfm-ram. In der Ablage bleibt nur,
-# was einen Neustart überstehen muss: state.json, post.json, Schalterstände, TLS-Schlüssel, pre.backup. Downloads (dl/)
-# ändern sich nur mit einem Release: neben flash/ im RAM (16 MB sind knapp), sonst im Flash
+# Every run writes short-lived data anew (manifests, dry run pl/, outputs out/), so it belongs into RAM (DG4.7,
+# DG4.7.1): on devices with flash/ into the root (RAM there), otherwise onto the RAM disk cfm-ram. The storage only
+# keeps what has to survive a reboot: state.json, post.json, switch states, TLS keys, pre.backup. Downloads (dl/) only
+# change with a release: in RAM next to flash/ (16 MB are tight), otherwise in the flash
 :local tmp "cfm"
 :set cfmDl "cfm/dl"
 :if ($dir = "cfm") do={
   :local rd [$cfmRamD]
   :if ([:len $rd] > 0) do={
     :set tmp $rd
-    # Übergang von 0.9.2, einmal: Dort lag Kurzlebiges in cfm/. Ein offener CSR zieht mit um; nur bekannte Namen
+    # Transition from 0.9.2, once: short-lived data was in cfm/ there. An open CSR moves along; only known names
     :local old false
     :onerror e in={ :set old ([:len [/file/get "cfm/mf.mf" name]] > 0) } do={}
     :if ($old) do={
       :onerror e in={ $cfmWrite ($tmp . "/out/tls.csr") [/file/get "cfm/out/tls.csr" contents] } do={}
       :local fl [/file/find where type!="directory" and name~"^cfm/(pl/.*|out/(status\\.json|export\\.rsc|plan\\.txt|audit\\.txt|tls\\.csr)|(mf|mf2|plan)\\.mf)\$"]
       :foreach f in=$fl do={ :onerror e in={ /file/remove $f } do={} }
-      # leere Verzeichnisse: je Durchgang fällt die unterste Ebene
+      # empty directories: every pass removes the lowest level
       :for i from=1 to=4 do={ :foreach f in=[/file/find where type="directory" and name~"^cfm/(pl|out)(/.*)?\$"] do={ :onerror e in={ /file/remove $f } do={} } }
       :log info ({%APL077 dir="cfm" n=[:len $fl] tmp=$tmp%})
     }
   }
 } else={
-  # gab es hier einmal die RAM-Disk, läse der Manager dort sonst weiter den alten Status
+  # if this device once had the RAM disk, the manager would keep reading the old status there
   :onerror e in={ /file/remove "cfm-ram/out/status.json" } do={}
 }
 :set cfmTmp $tmp
 :local now ([:tonsec [:timestamp]] / 1000000000)
 
-# Nur ein Lauf gleichzeitig, geprüft über die Job-Liste: gilt unabhängig davon, aus welcher
-# Sitzung (Scheduler, Push per SSH) der Lauf kam. Ein übersprungener Lauf, z.B. ein Push
-# während eines Applys, wird nach 30 s nachgeholt; ein erzwungener bleibt dabei erzwungen.
-# Der Watchdog läuft auch neben einem Apply, setzt dann aber einmal aus (cfmWdSkip, DG2.3.1): Ein hängender
-# Apply wird nach höchstens dem doppelten Intervall zurückgerollt.
+# Only one run at a time, checked through the job list: applies no matter which session (scheduler, push over SSH) the
+# run came from. A skipped run, e.g. a push during an apply, is made up for after 30 s; a forced one stays forced. The
+# watchdog also runs next to an apply but then pauses once (cfmWdSkip, DG2.3.1): an apply that hangs is rolled back
+# after twice the interval at most.
 :global cfmWdSkip
 :local wdWait false
 :if ($arg = "wd") do={
@@ -472,15 +470,15 @@
 :onerror err in={
   :global cfmFetch; :global cfmWrite; :global cfmReport; :global cfmMfRead; :global cfmGetFiles
   :global cfmImportAll; :global cfmDry
-  # nie im Trockenlauf-Zustand eines abgebrochenen Probelaufs anwenden
+  # never apply in the dry run state of an aborted dry run
   :set cfmDry false
 
-  # --- Identität & Schlüssel ---
+  # --- Identity & keys ---
   :local serial ""
   :onerror e in={ :set serial [/system routerboard get serial-number] } do={}
   :if ([:len $serial] = 0) do={ :onerror e in={ :set serial [/system/license/get system-id] } do={} }
   :if ([:len $serial] = 0) do={ :onerror e in={ :set serial [/system/license/get software-id] } do={} }
-  # Dateiname des Manifests: "/" (System-ID einer CHR) wie am Manager durch "_" ersetzt (TODO 42)
+  # File name of the manifest: "/" (system ID of a CHR) replaced by "_" as on the manager (TODO 42)
   :local sfn ""
   :for i from=0 to=([:len $serial] - 1) do={ :local c [:pick $serial $i]; :if ($c = "/") do={ :set c "_" }; :set sfn ($sfn . $c) }
   :local mfr ("live/m/" . $sfn . ".mf")
@@ -493,13 +491,13 @@
     :set sv [/ppp/secret/get $kid comment]
   } do={ :error {%APL014%} }
   :local st ({})
-  # must: ohne Zustand wüsste der Lauf nichts von "bad" (DG4.4.1)
+  # must: without the state the run would know nothing about "bad" (DG4.4.1)
   :onerror e in={ :set st [:deserialize from=json [$cfmFGet ($dir . "/state.json") must=yes]] } do={}
-  # Stand beim Lesen: state.json am Ende nur schreiben, wenn sich etwas geändert hat (Flash, TODO 129)
+  # State when read: only write state.json at the end if something has changed (flash, TODO 129)
   :local sj0 [:serialize to=json $st]
 
   :if ([:typeof $arg] = "array") do={
-    # --- Audit-Modus (vom Manager per $cfmAudit ausgelöst) ---
+    # --- Audit mode (triggered by the manager with $cfmAudit) ---
     :if (($arg->"mode") = "audit") do={
       /import file-name=($cfmDl . "/lib/lib.rsc") verbose=no
       :global cfmAuditDev
@@ -508,7 +506,7 @@
       :put $rep
       :error "cfm-done"
     }
-    # --- Probelauf (vom Manager per $cfmPlan ausgelöst): nichts anwenden, nur berichten ---
+    # --- Dry run (triggered by the manager with $cfmPlan): apply nothing, only report ---
     :if (($arg->"mode") = "plan") do={
       :local pmgr [$cfmFetch r=("plan/m/" . $sfn . ".mf") l=($tmp . "/plan.mf") prefer=($st->"mgr")]
       :if ($pmgr = "") do={ :error {%APL015%} }
@@ -519,7 +517,7 @@
       :set cfmDl $pd
       :set cfmMf $pm
       :global cfmPlanOut; :set cfmPlanOut ""
-      # show=yes ($cfmShow objects=yes, DU1.2): alle Soll-Objekte statt nur der Änderungen
+      # show=yes ($cfmShow objects=yes, DU1.2): all target objects instead of only the changes
       :global cfmShowAll; :global cfmShowOut; :set cfmShowOut ""
       :set cfmShowAll (($arg->"show") = "yes")
       :set cfmDry true
@@ -528,8 +526,8 @@
       :set cfmShowAll false
       :set cfmDl $dl0
       :global cfmStat
-      # /file/set schreibt höchstens 61 439 Byte, /file/get liest größere Dateien als "" (CHR 7.25.1, TODO 6): langen
-      # Plan an einer Zeilengrenze kürzen; die Summe darunter zählt weiter alles. :find mit Start sucht erst danach.
+      # /file/set writes 61,439 bytes at most, /file/get reads larger files as "" (CHR 7.25.1, TODO 6): cut a long plan
+      # at a line end; the total below still counts everything. :find with a start only searches after it.
       :local body $cfmPlanOut
       :local lim 56000
       :if ([:len $body] > $lim) do={
@@ -542,7 +540,7 @@
       }
       :local rep ("# id=" . [:tostr ($arg->"id")] . "\n" . $body . "# Plan " . ($pm->"name") . {%APL017%} . [:tostr $cfmStat] . "\n")
       :if (($arg->"show") = "yes") do={
-        # /file/get liest nur ~60 KB: lange Listen (Manager mit vielen Skripten) kürzen
+        # /file/get only reads ~60 KB: shorten long lists (managers with many scripts)
         :if ([:len $cfmShowOut] > 50000) do={ :set cfmShowOut ([:pick $cfmShowOut 0 50000] . {%APL068%}) }
         :set rep ("# id=" . [:tostr ($arg->"id")] . "\n" . {%APL072%} . " " . ($pm->"name") . {%APL018%} . $cfmShowOut)
       }
@@ -556,8 +554,8 @@
   # --- Manifest holen ---
   :local mgr [$cfmFetch r=$mfr l=$mfl prefer=($st->"mgr")]
   :if ($mgr = "") do={
-    # Von Hand aus einer Admin-Sitzung gestartet (TODO 35): /tool/fetch nimmt den privaten Schlüssel
-    # des aufrufenden Users, den nur cfm hat - Wiederholen hilft dann nicht
+    # Started by hand from an admin session (TODO 35): /tool/fetch uses the private key of the calling user, which only
+    # cfm has - retrying does not help then
     :local ow ""
     :onerror e in={
       :foreach j in=[/system/script/job/find where script="cfm-agent"] do={
@@ -566,16 +564,15 @@
       }
     } do={}
     :if ([:len $ow] > 0) do={
-      # :put für das Terminal, aus dem der Agent gestartet wurde; der Fehler selbst landet im Log
+      # :put for the terminal from which the agent was started; the error itself goes to the log
       :local m ({%APL020 ow=$ow name=[/system/identity/get name]%})
       :put $m
       :error $m
     }
   }
-  # RouterOS-Eigenheit (7.24, im CHR-Labor): Nach einem Neustart – besonders nach /system backup
-  # load (Rollback) – nimmt die Bridge getaggte Frames ihrer Ports u.U. erst wieder an, wenn die
-  # Ports neu starten. Findet der Boot-Lauf keinen Manager, die Ethernet-Ports der Bridge einmal
-  # aus- und einschalten, erneut versuchen.
+  # RouterOS peculiarity (7.24, in the CHR lab): after a reboot – especially after /system backup load (rollback) – the
+  # bridge may only accept tagged frames of its ports again once the ports restart. If the boot run finds no manager,
+  # switch the Ethernet ports of the bridge off and on once and try again.
   :if ($mgr = "" and $arg = "boot") do={
     :log warning {%APL021%}
     :local bp ({})
@@ -590,7 +587,7 @@
     :set mgr [$cfmFetch r=$mfr l=$mfl prefer=($st->"mgr")]
     :if ($mgr != "") do={ :log warning {%APL022%} }
   }
-  # Wiederholungen mit 8/16/32/64 s Pause (TODO 44, Spiegel des Backups), auch für den Watchdog-Lauf
+  # Retries with a pause of 8/16/32/64 s (TODO 44, mirroring by the backup), for the watchdog run as well
   :local w 8s
   :while ($mgr = "" and $w <= 64s) do={
     :log info ({%APL023 w=[:tostr $w]%})
@@ -599,7 +596,7 @@
     :set mgr [$cfmFetch r=$mfr l=$mfl prefer=($st->"mgr")]
   }
 
-  # --- Watchdog-Lauf: Apply bestätigen oder zurückrollen ---
+  # --- Watchdog run: confirm the apply or roll back ---
   :if ($arg = "wd") do={
     /system/scheduler/remove [find where name="cfm-watchdog"]
     :if ([:len [:tostr ($st->"pending")]] > 0) do={
@@ -622,12 +619,12 @@
   :if ($mgr = "") do={ :error {%APL026%} }
   :set ($st->"mgr") $mgr
 
-  # --- Manifest prüfen ---
+  # --- Check the manifest ---
   :local mf [$cfmMfRead $mfl key=$key]
   :set cfmMf $mf
   :local v ($mf->"v")
-  # Hash ohne RouterOS-Auftrag und TLS-Zertifikat (DS3.6): ein neuer oder erledigter Auftrag, ein neues Zertifikat
-  # lösen keinen Apply aus
+  # Hash without RouterOS order and TLS certificate (DS3.6): a new or finished order or a new certificate do not trigger
+  # an apply
   :local m2 ({})
   :foreach k,x in=$mf do={ :if ($k != "ros" and $k != "tls") do={ :set ($m2->$k) $x } }
   :local mfh [:convert [:serialize to=json $m2] transform=md5 to=hex]
@@ -636,7 +633,7 @@
   :set ($st->"role") ($mf->"role")
 
   :local need (($st->"mfh") != $mfh)
-  # rea: nur der regelmäßige Reapply ist fällig, das Manifest ist unverändert
+  # rea: only the regular reapply is due, the manifest is unchanged
   :local rea false
   :if (!$need and ($now - [:tonum ($st->"t")]) > [:tonum ($mf->"reapply")]) do={ :set need true; :set rea ($arg != "force") }
   :if ($arg = "force") do={ :set need true }
@@ -644,14 +641,14 @@
     :set need false
     :log warning ({%APL027 v=$v name=($mf->"name")%})
   }
-  # dl/ liegt im RAM (TODO 129): nach einem Neustart fehlen die Dateien der angewendeten Version - der TLS-Teil unten und
-  # ein Audit lesen sie aber in jedem Lauf. Nur für die angewendete Version nachladen (nicht für eine übersprungene)
+  # dl/ is in RAM (TODO 129): after a reboot the files of the applied version are missing - but the TLS part below and
+  # an audit read them in every run. Only reload them for the applied version (not for a skipped one)
   :if (!$need and [:tostr ($st->"v")] = [:tostr $v] and [:len [/file/find where name=($cfmDl . "/lib/lib.rsc")]] = 0) do={
     :onerror e in={ $cfmGetFiles mf=$mf d=$cfmDl mgr=$mgr; :log info ({%APL079 v=$v%}) } do={ :log warning ({%APL080 e=$e%}) }
   }
 
-  # Fälliger Reapply (DG2.3.2): erst im Trockenlauf prüfen. Weicht nichts ab, ist er damit erledigt - ohne Sicherung,
-  # Watchdog und Schreibzugriffe. Mit einer post.rsc immer richtig anwenden: Ihre Befehle kennt der Trockenlauf nicht
+  # Reapply due (DG2.3.2): check it in a dry run first. If nothing differs, it is done - without backup, watchdog and
+  # writes. With a post.rsc always apply for real: the dry run does not know its commands
   :if ($need and $rea) do={
     :foreach fe in=($mf->"files") do={ :if (($fe->0) ~ "\\.post\\.rsc\$") do={ :set rea false } }
     :if ($rea) do={
@@ -669,9 +666,9 @@
     }
   }
 
-  # Platz für die Sicherung auf flash/ (TODO 129): Eine halbe pre.backup füllte einen 16-MB-Flash, Config-Änderungen
-  # und der Rollback scheiterten. Die alte Sicherung zählt als frei (sie wird ersetzt); fehlt sie, 1 MB. Reserve 256 KB.
-  # Zu wenig: kein Apply, nicht als "bad" markiert - nach dem Aufräumen läuft der nächste Lauf normal
+  # Space for the backup on flash/ (TODO 129): half a pre.backup filled a 16 MB flash, config changes and the rollback
+  # failed. The old backup counts as free (it gets replaced); if it is missing, 1 MB. Reserve 256 KB. Too little: no
+  # apply, not marked as "bad" - after cleaning up, the next run works normally
   :if ($need and $dir ~ "^flash/") do={
     :local bk ($dir . "/pre.backup")
     :local old 0
@@ -691,7 +688,8 @@
   :local applied false
   :if ($need) do={
     :log info ({%APL028 v=$v role=($mf->"role")%})
-    # Messung für $cfmPerf (Kompaktheit auf kleinen Geräten, Plan 1.0): Dauer von Download+Sicherung und Import in ms
+    # Measurement for $cfmPerf (compactness on small devices, plan for 1.0): duration of download+backup and import in
+    # ms
     :local pt0 [:tonsec [:timestamp]]
     $cfmGetFiles mf=$mf d=$cfmDl mgr=$mgr
     # Sicherung + Watchdog
@@ -721,24 +719,24 @@
     :set ($st->"mfh") $mfh
     :set ($st->"t") $now
     :set ($st->"res") "ok"
-    # Eine erzwungene, früher gescheiterte Version ist jetzt angewendet - sonst übersprang der tägliche
-    # Reapply sie als fehlerhaft, und $cfmStatus und die Meldung apply:<Gerät> blieben bei "bad"
+    # A forced version that failed before is now applied - otherwise the daily reapply would skip it as broken, and
+    # $cfmStatus and the notification apply:<device> would stay at "bad"
     :if ([:tostr ($st->"bad")] = [:tostr $v]) do={ :set ($st->"bad") }
     :set ($st->"stats") $cfmStat
-    # perf: dl/imp = ms, mf/mt = freier/gesamter RAM nach dem Import (Byte), fb = Byte der geladenen cfm-Dateien
+    # perf: dl/imp = ms, mf/mt = free/total RAM after the import (bytes), fb = bytes of the loaded cfm files
     :local fb 0
     :onerror e in={ :foreach f in=[/file/find where name~("^" . $cfmDl . "/") and type!="directory"] do={ :set fb ($fb + [:tonum [/file/get $f size]]) } } do={}
     :set ($st->"perf") ({"dl"=(($pt1 - $pt0) / 1000000);"imp"=(($pt2 - $pt1) / 1000000);"mf"=[/system/resource/get free-memory];"mt"=[/system/resource/get total-memory];"fb"=$fb})
-    # effektiver adminUser-Wert (inkl. Hostfile-Ausnahme), danach richtet sich der Secret-Push
+    # effective adminUser value (including the exception in the host file), the secret push goes by it
     :global cfmAU
     :set ($st->"au") [:tostr $cfmAU]
-    # isolierte VLANs der Rolle ap (DP3.1), für das Nachtragen in cfm-iso zwischen zwei Applys (unten)
+    # isolated VLANs of the role ap (DP3.1), for adding interfaces to cfm-iso between two applies (below)
     :global cfmIsoV
     :set ($st->"iso")
     :if ([:typeof $cfmIsoV] = "array" and [:len $cfmIsoV] > 0) do={ :set ($st->"iso") $cfmIsoV }
     :set cfmIsoV
     :set applied true
-    # Erreichbarkeit direkt bestätigen (sonst entscheidet der Watchdog)
+    # Confirm directly that the manager is reachable (otherwise the watchdog decides)
     :if ([$cfmFetch r=$mfr l=($tmp . "/mf2.mf") prefer=$mgr] != "") do={
       :set ($st->"pending")
       /system/scheduler/remove [find where name="cfm-watchdog"]
@@ -746,14 +744,14 @@
     :log info ({%APL070 v=$v st=[:tostr $cfmStat]%})
   }
 
-  # --- RouterOS-Auftrag ($cfmUpgrade am Manager) ---
+  # --- RouterOS order ($cfmUpgrade on the manager) ---
   :local boot ""
   :local ro ($mf->"ros")
   :local cur [/system/resource/get version]
   :set cur [:pick $cur 0 [:find ($cur . " ") " "]]
   :local upn [/system/scheduler/find where name="cfm-upgrade"]
-  # Werte tragen ein Präfix (v…, @…, i…): :deserialize macht sonst aus "7.24.1" eine
-  # IP-Adresse (7.24.0.1) und aus "2026-10-01 02:00" einen Zeitwert
+  # Values carry a prefix (v…, @…, i…): otherwise :deserialize turns "7.24.1" into an IP address (7.24.0.1) and
+  # "2026-10-01 02:00" into a time value
   :local tv ""
   :if ([:typeof $ro] = "array") do={ :set tv [:pick [:tostr ($ro->"rv")] 1 99] }
   :local clean false
@@ -763,8 +761,8 @@
     :if ([:len $upn] > 0) do={ :if ([/system/scheduler/get $upn comment] = $tag) do={ :set planned true } }
     :if (!$planned) do={
       :if (($st->"upa") = $tag) do={
-        # Auftrag schon ausgeführt (Neustart oder Fenster verpasst), Gerät trotzdem nicht auf der
-        # Zielversion: nicht endlos wiederholen, der Admin erteilt bei Bedarf einen neuen Auftrag
+        # Order already carried out (reboot, or window missed), but the device is not on the target version: do not
+        # repeat it forever, the admin places a new order if needed
         :if (!([:tostr ($st->"upg")] ~ "^cfm-APL0(33|37|57|58)")) do={
           :log error ({%APL031 tv=$tv%})
           :set ($st->"upg") ({%APL057 tv=$tv%})
@@ -775,9 +773,9 @@
        :local fl ({})
        :local via [:tostr ($ro->"via")]
        :if ([:len $via] > 0) do={
-        # eingebautes Update (TODO 38, DV1.5): Das Gerät lädt selbst - aus dem Internet oder von einem
-        # Spiegel (befristeter DNS-Eintrag + mode=http, nach dem Update zurück). Kommt auch mit wenig
-        # Flash zurecht (lädt dann in den RAM), installiert aber nur die angebotene Version.
+        # built-in update (TODO 38, DV1.5): the device downloads by itself - from the internet or from a mirror
+        # (temporary DNS entry + mode=http, reverted after the update). Also copes with little flash (then loads into
+        # RAM) but only installs the version on offer.
         :set ($st->"upa") $tag
         :set ($st->"upf") ({})
         :if ($via = "mirror") do={
@@ -785,11 +783,11 @@
           /ip/dns/static/add name="upgrade.mikrotik.com" address=[:pick [:tostr ($ro->"mirror")] 1 99] comment="cfm-sys:upgrade-mirror"
           /ip/dns/cache/flush
           /system/package/update/set mode=http
-          # nicht "yes": :deserialize macht daraus beim nächsten Lauf ein Bool
+          # not "yes": :deserialize turns that into a bool in the next run
           :set ($st->"upm") "spiegel"
         }
-        # Kanal der Zielversion: RCs liegen in testing, Betas in development (2026-10-20: NEWESTa7.testing
-        # 7.25rc2, NEWESTa7.development 7.26beta3) - mit testing bot das Internet für eine Beta nur den RC an
+        # Channel of the target version: RCs are in testing, betas in development (2026-10-20: NEWESTa7.testing 7.25rc2,
+        # NEWESTa7.development 7.26beta3) - with testing the internet only offered the RC for a beta
         :local ch "stable"
         :if ($tv ~ "rc") do={ :set ch "testing" }
         :if ($tv ~ "(alpha|beta)") do={ :set ch "development" }
@@ -803,9 +801,9 @@
           :log error ({%APL032 tv=$tv via=$via lv=$lv%})
         }
        } else={
-        # Platz vorab prüfen (TODO 38): Ein voller Flash lässt auch Config und Log scheitern. Der Manager
-        # prüft beim Auftrag schon den gemeldeten Wert; 1 MB Reserve wie dort. Kein neuer Versuch - nach
-        # dem Aufräumen einen neuen Auftrag erteilen.
+        # Check the space beforehand (TODO 38): a full flash also makes config and log fail. The manager already checks
+        # the reported value when placing the order; 1 MB reserve as there. No new attempt - place a new order after
+        # cleaning up.
         :local req 1048576
         :foreach pf in=($ro->"files") do={ :set req ($req + [:tonum ($pf->1)]) }
         :local free [/system/resource/get free-hdd-space]
@@ -815,7 +813,7 @@
          :set ($st->"upg") ({%APL033 free=($free / 1024) req=($req / 1024)%})
          :log error ({%APL034 tv=$tv free=($free / 1024) req=($req / 1024)%})
         } else={
-         # Pakete in die Wurzel laden: dort installiert RouterOS sie beim nächsten Start
+         # Load packages into the root: RouterOS installs them from there at the next boot
          :foreach pf in=($ro->"files") do={
            :local fn ($pf->0)
            :if ([$cfmFetch r=(($ro->"path") . "/" . $fn) l=$fn prefer=$mgr abs="yes"] = "") do={ :error ({%APL035 fn=$fn%}) }
@@ -834,13 +832,13 @@
         :local at [:tostr ($ro->"at")]
         :if ([:pick $at 0 1] = "@") do={ :set at [:pick $at 1 99] } else={ :set at "" }
         :if ([:len $at] > 0) do={
-          # Zeitpunkte als Zahl JJJJMMTTHHMM vergleichen (Strings kennen kein < / >)
+          # Compare times as a number YYYYMMDDHHMM (strings do not know < / >)
           :local nw ([/system/clock/get date] . " " . [:pick [/system/clock/get time] 0 5])
           :local an [:tonum ([:pick $at 0 4] . [:pick $at 5 7] . [:pick $at 8 10] . [:pick $at 11 13] . [:pick $at 14 16])]
           :local nn [:tonum ([:pick $nw 0 4] . [:pick $nw 5 7] . [:pick $nw 8 10] . [:pick $nw 11 13] . [:pick $nw 14 16])]
           :if ($an <= $nn) do={
-            # Fenster schon vorbei (Gerät war offline oder der Download dauerte zu lange):
-            # nicht außerhalb des Fensters neu starten, Pakete verwerfen
+            # Window already over (device was offline or the download took too long): do not reboot outside the window,
+            # discard the packages
             :foreach fn in=$fl do={ :onerror e in={ /file/remove [find where name=$fn] } do={} }
             :set ($st->"upg") ({%APL037 at=$at%})
             :log warning ({%APL038 tv=$tv at=$at%})
@@ -857,41 +855,41 @@
       }
     }
   } else={
-    # kein offener Auftrag (mehr): geplanten Neustart verwerfen
+    # no open order (any more): discard the planned reboot
     :if ([:len $upn] > 0) do={ /system/scheduler/remove $upn; :log info {%APL041%} }
     :set ($st->"upa"); :set ($st->"upg")
     :set clean true
   }
-  # Auftrag erledigt, gescheitert oder verworfen: geladene Pakete und den befristeten Spiegel des
-  # eingebauten Updates (DV1.5) nicht stehen lassen
+  # Order finished, failed or discarded: do not leave the loaded packages and the temporary mirror of the built-in
+  # update (DV1.5) behind
   :if ($clean) do={
     :foreach fn in=($st->"upf") do={ :onerror e in={ /file/remove [find where name=$fn] } do={} }
     :set ($st->"upf")
     /ip/dns/static/remove [find where comment="cfm-sys:upgrade-mirror"]
-    # mode=https erst als erledigt merken, wenn ein späterer Lauf es vorfindet: direkt nach dem Neustart
-    # in die neue Version blieb es auf einem hEX (7.24.5) trotz set auf http (Hardware 2026-10-03)
+    # only remember mode=https as done when a later run finds it: directly after the reboot into the new version it
+    # stayed at http on a hEX (7.24.5) in spite of the set (hardware 2026-10-03)
     :if ([:tostr ($st->"upm")] = "spiegel") do={
       :if ([:tostr [/system/package/update/get mode]] = "https") do={ :set ($st->"upm") } else={ /system/package/update/set mode=https }
     }
   }
 
-  # --- RouterBOARD-Firmware: Nach einem RouterOS-Update passt "current-firmware" nicht mehr zu
-  #     "upgrade-firmware"; eine geflashte Firmware wird erst nach einem WEITEREN Neustart aktiv
-  #     (RouterOS-Eigenheit). Nur prüfen, wenn nicht schon ein Neustart ansteht (oben).
+  # --- RouterBOARD firmware: after a RouterOS update "current-firmware" no longer matches "upgrade-firmware"; flashed
+  # firmware only becomes active after ANOTHER reboot (RouterOS peculiarity). Only check this if no reboot is pending
+  # already (above).
   :if ([:len $boot] = 0) do={
     :local rbCur ""; :local rbUpg ""
-    # /system/routerboard fehlt auf Geräten ohne RouterBOARD (CHR/x86) komplett - in fester
-    # Slash-Schreibweise wäre das schon ein Parse-Fehler, den :onerror nicht abfängt. Deshalb per
-    # :parse zur Laufzeit auflösen (wie $cfmRun es für alle dynamischen Menüs tut).
+    # /system/routerboard is missing completely on devices without a RouterBOARD (CHR/x86) - written with fixed slashes
+    # this would be a parse error that :onerror does not catch. So resolve it at runtime with :parse (as $cfmRun does
+    # for all dynamic menus).
     :onerror e in={
       :local fc [:parse ":return [/system/routerboard/get current-firmware]"]
       :set rbCur [$fc]
       :local fu [:parse ":return [/system/routerboard/get upgrade-firmware]"]
       :set rbUpg [$fu]
     } do={}
-    # auto-upgrade flasht nur beim Neustart direkt nach einem RouterOS-Update (lief es vor dem ersten Apply,
-    # drehte sich ein bloßer Neustart im Kreis). Deshalb selbst flashen, je Firmware höchstens ein Neustart;
-    # "fw" mit Präfix "v" (:deserialize machte aus "7.24.5" eine IP)
+    # auto-upgrade only flashes during the reboot directly after a RouterOS update (if that happened before the first
+    # apply, a mere reboot went round in circles). So flash it ourselves, one reboot per firmware at most; "fw" with the
+    # prefix "v" (:deserialize would turn "7.24.5" into an IP)
     :local fwv ("v" . $rbUpg)
     :if ([:len $rbUpg] > 0 and $rbUpg != $rbCur) do={
       :if ([:tostr ($st->"fw")] = $fwv) do={
@@ -912,9 +910,9 @@
     } else={ :set ($st->"fw"); :set ($st->"fwe") }
   }
 
-  # --- Isolierte VLANs (DP3.1) an einem AP: Der CAP legt seine WLAN-Interfaces bei jedem Verbinden neu an, der
-  #     CAPsMAN gibt interface-list nicht weiter. Daher je Lauf in cfm-iso nachtragen bzw. aufräumen (Schlüssel wie
-  #     die Rolle ap, ilm:ISO:<Interface>); gleich nach dem Verbinden tut das cfm-fallback (DW1.12)
+  # --- Isolated VLANs (DP3.1) on an AP: the CAP creates its Wi-Fi interfaces anew with every connection, and the
+  # CAPsMAN does not pass on interface-list. So add them to cfm-iso or clean up in every run (keys as in the role ap,
+  # ilm:ISO:<interface>); cfm-fallback does it right after the connection (DW1.12)
   :if (("," . [:tostr ($mf->"role")] . ",") ~ ",ap," and [:typeof ($st->"iso")] = "array" and [:len [/interface/list/find where name="cfm-iso"]] > 0) do={
     :onerror e in={
       :foreach bp in=[/interface/bridge/port/find where dynamic] do={
@@ -930,7 +928,7 @@
       :foreach mi in=[/interface/list/member/find where list="cfm-iso" and comment~"^cfm:ilm:ISO:" and !dynamic] do={
         :local inm [:tostr [/interface/list/member/get $mi interface]]
         :if ([:len [/interface/find where name=$inm]] = 0) do={
-          # Name aus dem Kommentar - das Interface selbst zeigt nur noch *<Nummer>
+          # Name from the comment - the interface itself only shows *<number> now
           :local cm [:tostr [/interface/list/member/get $mi comment]]
           /interface/list/member/remove $mi
           :log info ({%APL046 cm=[:pick $cm 12 [:len $cm]]%})
@@ -939,7 +937,8 @@
     } do={ :log warning ({%APL047 e=$e%}) }
   }
 
-  # --- TLS-Zertifikat (DS3.6): bei jedem Lauf, nicht nur beim Apply - Code aus lib/base.tls.rsc der angewendeten Version ---
+  # --- TLS certificate (DS3.6): with every run, not only with the apply - code from lib/base.tls.rsc of the applied
+  # version ---
   :if ([:typeof ($mf->"tls")] = "array" and [:len [:tostr (($mf->"tls")->"cn")]] > 0) do={
     :onerror e in={
       :local tf [:parse [$cfmFGet ($cfmDl . "/lib/base.tls.rsc") must=yes]]
@@ -951,9 +950,9 @@
     :if ([:typeof ($st->"tls")] != "nothing") do={ :set ($st->"tls"); :set ($st->"csr") }
   }
 
-  # --- Bericht ---
-  # Vault-Stand neu lesen: Eine Rolle kann beim Apply einen Secret-Push anfordern (sv=0, z.B. neue
-  # WLAN-Profile ohne Passphrase, DW1.6) – so sieht der Manager das schon beim nächsten Collect
+  # --- Report ---
+  # Read the vault state again: a role can request a secret push during the apply (sv=0, e.g. new Wi-Fi profiles without
+  # a passphrase, DW1.6) – this way the manager sees it with the next collect already
   :onerror e in={ :set sv [/ppp/secret/get [find where name="cfm:key"] comment] } do={}
   :local exp ($applied or ($now - [:tonum ($st->"et")]) > 86400)
   :if ($exp) do={ :set ($st->"et") $now }

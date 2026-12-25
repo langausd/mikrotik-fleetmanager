@@ -1,10 +1,10 @@
 # ============================================================
-# cfm lib/mgr-auto.rsc – Manager-Funktionen: Automatik
-#   $cfmTick (Scheduler cfm-mgr-tick, Intervall global.rsc "mgrTick"), $cfmOnbTickRun (Scheduler
-#   cfm-mgr-onb-tick, fest 1m), $cfmAutoPromote, $cfmSecretSync, $cfmFollow (Scheduler cfm-mgr-follow,
-#   Nachfassen nach einem Push), $cfmHookState, $cfmMirror, $cfmPromoteManager; Benachrichtigungen: lib/mgr-notify.rsc
+# cfm lib/mgr-auto.rsc – manager functions: automation
+#   $cfmTick (scheduler cfm-mgr-tick, interval global.rsc "mgrTick"), $cfmOnbTickRun (scheduler cfm-mgr-onb-tick, fixed
+#   1m), $cfmAutoPromote, $cfmSecretSync, $cfmFollow (scheduler cfm-mgr-follow, checking after a push), $cfmHookState,
+#   $cfmMirror, $cfmPromoteManager; notifications: lib/mgr-notify.rsc
 # ============================================================
-# ---------- Automatik (Scheduler cfm-mgr-tick) ----------
+# ---------- Automation (scheduler cfm-mgr-tick) ----------
 :global cfmAutoPromote do={
   :global cfmSt
   :global cfmRings; :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmNow; :global cfmPromote
@@ -18,7 +18,7 @@
       :local soak [:tostr [:pick ($cfmG->"ringSoak") ($r - 1)]]
       :if ($soak != "manual" and ($now - [:tonum ($rg->("t" . ($r - 1)))]) > ([:tonsec [:totime $soak]] / 1000000000)) do={
         :local ok true
-        # nicht aufgenommene Geräte (Platzhalter) melden nie einen Status und hielten den Ring sonst auf
+        # devices that are not adopted (placeholders) never report a status and would hold up the ring otherwise
         :foreach name,d in=[$cfmInvLoad] do={
           :if ([:tonum ($d->"ring")] = ($r - 1) and [$cfmEnrolled $d]) do={
             :local s [$cfmSt $name]
@@ -52,12 +52,12 @@
   }
 }
 
-# Nachfassen nach einem Push (Befund 2026-10-28): Legt der Apply auf einem CAPsMAN eine neue Master-SSID
-# an, fehlt ihrem Profil die Passphrase - er bleibt aus, bis der Secret-Push kommt ($cfmPskMissing meldet
-# SV 0), mit dem allgemeinen Tick bis zu mgrTick ohne WLAN. $cfmPush trägt angestoßene CAPsMAN-Geräte
-# deshalb in meta/follow.dat ein (Name -> Zeitpunkt), der Scheduler cfm-mgr-follow holt alle 30 s ihren
-# Status ab. Meldet einer einen Lauf seit dem Push mit veraltetem SV, pusht er die Secrets sofort. Nach
-# 10 min ohne Meldung übernimmt wieder der allgemeine Tick ($cfmSecretSync); leer, entfernt er sich.
+# Checking after a push (found 2026-10-28): if the apply on a CAPsMAN creates a new master SSID, its profile has no
+# passphrase - it stays off until the secret push arrives ($cfmPskMissing reports SV 0), with the general tick up to
+# mgrTick without Wi-Fi. So $cfmPush enters CAPsMAN devices it has pushed into meta/follow.dat (name -> time), and the
+# scheduler cfm-mgr-follow fetches their status every 30 s. If one reports a run since the push with an outdated SV, it
+# pushes the secrets at once. After 10 min without a report the general tick takes over again ($cfmSecretSync); when
+# empty, it removes itself.
 :global cfmFollowAdd do={
   :global cfmMB; :global cfmJson; :global cfmWrite
   :local f ([$cfmMB] . "/meta/follow.dat")
@@ -84,7 +84,7 @@
     :if (!$done) do={
       $cfmCollect host=$name
       :local s [$cfmSt $name]
-      # seen = Start des Laufs, der den Status geschrieben hat: erst ein Lauf nach dem Push zählt
+      # seen = start of the run that wrote the status: only a run after the push counts
       :if ([:tonum ($s->"seen")] >= [:tonum $t]) do={
         :set done true
         :local sv [:tostr ($s->"sv")]
@@ -109,8 +109,7 @@
 :global cfmHookState do={
   :global cfmMB; :global cfmJson; :global cfmWrite; :global cfmHook
   :local b [$cfmMB]
-  # Signatur über Name + Änderungszeit aller Exporte/Audits (Strings lassen sich
-  # in RouterOS nicht mit < / > vergleichen)
+  # Signature over name + modification time of all exports/audits (strings cannot be compared with < / > in RouterOS)
   :local all ""
   :foreach f in=[/file/find where name~("^" . $b . "/state/(.*/(export.rsc|audit.txt)|topology.md)\$")] do={
     :set all ($all . [/file/get $f name] . "@" . [:tostr [/file/get $f last-modified]] . ";")
@@ -125,12 +124,13 @@
   }
 }
 
-# Verzeichnis für den Spiegel (DM3.4): welche Dateien der Backup braucht, je mit Größe und Änderungszeit - als
-# <cfmRamB>/mirror.idx im RAM des Primary. Der Backup lädt damit nur, was sich geändert hat, statt alle 5-10 min alles.
-# "t" = letzter Tick des Primary (tick=yes setzt ihn): Daran sieht der Backup, dass der Tick noch läuft
+# Index for the mirror (DM3.4): which files the backup needs, each with size and modification time - as
+# <cfmRamB>/mirror.idx in the RAM of the primary. With it the backup only loads what has changed instead of everything
+# every 5-10 min. "t" = last tick of the primary (set with tick=yes): by this the backup sees that the tick is still
+# running
 :global cfmMirIdx do={
   :global cfmMB; :global cfmRamB; :global cfmWrite; :global cfmNow; :global cfmMirTick
-  # nach einem Neustart zählt der erste Aufruf als Tick, sonst meldete der Backup bis zum ersten Tick einen Ausfall
+  # after a reboot the first call counts as a tick, otherwise the backup would report a failure until the first tick
   :if ([:tostr $tick] = "yes" or [:typeof $cfmMirTick] != "num") do={ :set cfmMirTick [$cfmNow] }
   :local b [$cfmMB]
   :local l ({})
@@ -142,12 +142,11 @@
   :return [:len $l]
 }
 
-# Spiegel des Backup-Managers. Höchstens alle 5 min; nie zwei Läufe zugleich (Sperre cfmMirBusy: zwei Abrufe in
-# dieselbe Datei - z.B. ein großes Paket - löschen sich gegenseitig die Teildatei, Labor 2026-11-05). Der Tick
-# überspringt den Lauf dann, wait=yes (Aufruf von Hand) wartet; eine Sperre älter als 30 min gilt als liegengeblieben.
-# Mit dem Verzeichnis des Primary ($cfmMirIdx) kommen nur geänderte Dateien (cfmMirHave = Stand je Datei, nur im RAM:
-# nach einem Neustart einmal alle, geschrieben wird auch dann nur, was anders ist). Ohne Verzeichnis (Primary noch auf
-# 0.9.2) wie dort alles
+# Mirror of the backup manager. Every 5 min at most; never two runs at once (lock cfmMirBusy: two fetches into the same
+# file - e.g. a large package - delete each other's partial file, lab 2026-11-05). The tick then skips the run, wait=yes
+# (call by hand) waits; a lock older than 30 min counts as left behind. With the index of the primary ($cfmMirIdx) only
+# changed files come (cfmMirHave = state per file, only in RAM: after a reboot all of them once, and even then only what
+# differs is written). Without an index (primary still on 0.9.2) everything as there
 :global cfmMirror do={
   :global cfmLower
   :global cfmFileEx; :global cfmMB; :global cfmConf; :global cfmJson; :global cfmInvLoad; :global cfmNow; :global cfmMirT; :global cfmRings
@@ -168,11 +167,11 @@
   :local root ("sftp://" . [:pick ($cfmConf->"mgrs") 0] . "/")
   :local src ($root . ($cfmConf->"path") . "/")
   :local u ($cfmConf->"user")
-  # Flag statt :return im :onerror-Block (dort verlässt :return die Funktion nicht)
+  # Flag instead of :return in the :onerror block (:return does not leave the function there)
   :local get do={ :local ok false; :onerror e in={ /tool/fetch url=($s . $r) user=$u dst-path=$l as-value; :set ok true } do={}; :return $ok }
   :global cfmMirLast
   :if ([:typeof $cfmMirHave] != "array") do={ :set cfmMirHave ({}) }
-  # Verzeichnis: auf der RAM-Disk des Primary, bei einem Primary mit flash/ in cfm/ (dort RAM)
+  # Index: on the RAM disk of the primary, with flash/ on the primary in cfm/ (RAM there)
   :local tf ([$cfmRamB] . "/mirror.new")
   :local ix ({})
   :foreach p in={"cfm-ram/mirror.idx";"cfm/mirror.idx"} do={
@@ -181,8 +180,8 @@
   :local fx ($ix->"f")
   :local hasIx ([:len $fx] > 0)
   :if ($hasIx) do={ :set cfmMirLast $now; :set cfmMirTickP [:tonum [:pick [:tostr ($ix->"t")] 1 99]] }
-  # eine Datei spiegeln: r= Pfad unter der Ablage. Über den RAM, in die Ablage nur bei anderem Inhalt; größer als ~60 KB
-  # (/file/get liest sie nicht) direkt. true = Datei ist da und auf dem Stand des Primary
+  # mirror a file: r= path below the storage. Through RAM, into the storage only if the content differs; larger than ~60
+  # KB (/file/get does not read it) directly. true = file exists and matches the state of the primary
   :local mir do={
     :global cfmMirHave; :global cfmFileEx; :global cfmWrite; :global cfmRead
     :local sg ""
@@ -204,7 +203,7 @@
     :if ($ok and $hx) do={ :set ($cfmMirHave->$r) $sg }
     :return $ok
   }
-  # erfolgreicher Abruf = Primary erreichbar (Überwachung durch den Backup, $cfmNotifyBackupTick)
+  # successful fetch = primary reachable (monitoring by the backup, $cfmNotifyBackupTick)
   :if ([$mir s=$src u=$u r="meta/rings.dat" b=$b t=$tf fx=$fx hx=$hasIx]) do={ :set cfmMirLast $now }
   :foreach f in={"meta/inventory.rsc";"meta/vault.dat"} do={ $mir s=$src u=$u r=$f b=$b t=$tf fx=$fx hx=$hasIx }
   :local rg [$cfmRings]
@@ -212,13 +211,13 @@
     :local v ($rg->$r)
     :if ([:len [:tostr $v]] > 0 and ![$cfmFileEx ($b . "/archive/v" . $v . "/index.dat")]) do={
       :local ip ("archive/v" . $v . "/")
-      # Hilfsdatei ohne führenden Punkt (RouterOS listet Dotfiles nicht in /file).
-      # index.dat erst schreiben, wenn ALLE Dateien da sind – sonst beim nächsten Lauf erneut.
+      # Helper file without a leading dot (RouterOS does not list dotfiles in /file). Only write index.dat when ALL
+      # files are there – otherwise again with the next run.
       :if ([$get s=$src u=$u r=($ip . "index.dat") l=$tf]) do={
         :local ax ([$cfmJson $tf]->"files")
         :local okAll ([:len $ax] > 0)
         :foreach rel,h in=$ax do={
-          # in der vorigen Version unverändert: kopieren statt laden
+          # unchanged in the previous version: copy instead of loading
           :local lp ($b . "/" . $ip . $rel)
           :local pv ($b . "/archive/v" . ([:tonum $v] - 1) . "/" . $rel)
           :local done false
@@ -239,29 +238,29 @@
   }
   :global cfmKhPin; :local khp false; :onerror e in={ :set khp [$cfmKhPin] } do={}
   :foreach name,d in=[$cfmInvLoad] do={
-    # Dateiname aus der Seriennummer: Die System-ID einer CHR kann "/" enthalten (TODO 42)
+    # File name from the serial number: the system ID of a CHR may contain "/" (TODO 42)
     :local sfn ""
     :for i from=0 to=([:len ($d->"serial")] - 1) do={ :local c [:pick ($d->"serial") $i]; :if ($c = "/") do={ :set c "_" }; :set sfn ($sfn . $c) }
     $mir s=$src u=$u r=("live/m/" . $sfn . ".mf") b=$b t=$tf fx=$fx hx=$hasIx
-    # SFTP-User der Geräte (DS2.5), gesperrt bis zur Beförderung: Der Spiegel kann älter sein als der
-    # Primary, ein Gerät darf daraus nur nach $cfmPromoteManager ziehen. Nicht für dieses Gerät selbst -
-    # sein Agent überspringt die eigenen Adressen, solange der User fehlt (TODO 44)
+    # SFTP users of the devices (DS2.5), locked until the promotion: the mirror may be older than the primary, and a
+    # device may only pull from it after $cfmPromoteManager. Not for this device itself - its agent skips its own
+    # addresses while the user is missing (TODO 44)
     :local own ([:len [/ip/address/find where address~("^" . [:tostr ($d->"ip")] . "/")]] > 0)
     :if ([$mir s=$src u=$u r=("meta/keys/" . [$cfmLower $name] . ".pem") b=$b t=$tf fx=$fx hx=$hasIx] and !$own) do={ $cfmDevUser name=$name serial=($d->"serial") dis=yes }
     :foreach f in={"status.dat";"export.rsc";"audit.txt"} do={ $mir s=$src u=$u r=("state/" . [$cfmLower $name] . "/" . $f) b=$b t=$tf fx=$fx hx=$hasIx }
-    # Host-Keys (DS1.5.1): auch der Backup prüft sie mit sshHostKeys=pin
+    # Host keys (DS1.5.1): the backup checks them with sshHostKeys=pin as well
     :if ($khp) do={ $mir s=$src u=$u r=("meta/hostkeys/" . [$cfmLower $name] . ".pub") b=$b t=$tf fx=$fx hx=$hasIx }
   }
   :onerror e in={ /file/remove $tf } do={}
   :global cfmKhLocal; :if ($khp) do={ :onerror e in={ $cfmKhLocal } do={} }
-  # RouterOS-Aufträge und ihre Pakete (TODO 7): Nach einer Beförderung bauen die Manifeste auf meta/upgrade.dat
-  # auf, die Geräte laden die Pakete dann hier. Pfad im Auftrag auf die eigene Ablage umschreiben (pkgPath kann
-  # abweichen). Nur Pakete offener Aufträge, je Datei nur einmal (Größe stimmt); zu wenig Platz: Warnung, der
-  # Auftrag selbst wird trotzdem gespiegelt (die Geräte melden dann den fehlenden Download)
+  # RouterOS orders and their packages (TODO 7): after a promotion the manifests are based on meta/upgrade.dat, and the
+  # devices then load the packages here. Rewrite the path in the order to its own storage (pkgPath may differ). Only
+  # packages of open orders, each file only once (size matches); too little space: warning, the order itself is mirrored
+  # nevertheless (the devices then report the missing download)
   :global cfmPkgDir; :global cfmWrite
   :local uf ([$cfmRamB] . "/upgrade.new")
   :local got [$get s=$src u=$u r="meta/upgrade.dat" l=$uf]
-  # Primary erreichbar (rings.dat kam eben), aber keine Auftragsdatei: keine offenen Aufträge
+  # Primary reachable (rings.dat just arrived) but no file with orders: no open orders
   :if ($got or $cfmMirLast = $now) do={
     :local ord ({})
     :if ($got) do={ :set ord [$cfmJson $uf] }
@@ -292,13 +291,13 @@
     }
     :if ([:len $ord] > 0) do={ $cfmWrite ($b . "/meta/upgrade.dat") [:serialize to=json $ord] } else={ :onerror e in={ /file/remove [find where name=($b . "/meta/upgrade.dat")] } do={} }
     :onerror e in={ /file/remove [find where name=$uf] } do={}
-    # Paketversionen ohne offenen Auftrag löschen (der Primary räumt seine eigene Ablage selbst auf)
+    # Delete package versions without an open order (the primary cleans up its own storage itself)
     :foreach f in=[/file/find where name~("^" . $pd . "/[^/]+\$") and type="directory"] do={
       :local fv [:pick [/file/get $f name] ([:len $pd] + 1) 99]
       :if ([:typeof ($need->$fv)] = "nothing") do={ /file/remove $f; :log info ({%AUT005 fv=$fv%}) }
     }
   }
-  # der Spiegel wächst sonst unbegrenzt (gleiche Regel wie auf dem Primary)
+  # otherwise the mirror would grow without limit (same rule as on the primary)
   :global cfmArchivePrune; $cfmArchivePrune
   } do={ :set ok false; :log warning ({%AUT006 me=$me%}) }
   :set cfmMirBusy
@@ -315,8 +314,8 @@
     :local rel [:pick $n ([:len ($b . "/archive/v" . $v)] + 1) [:len $n]]
     :if ($rel != "index.dat") do={ $cfmWrite ($b . "/work/" . $rel) [/file/get $f contents] }
   }
-  # Geräte-User freischalten, den eigenen anlegen (DS2.5): ab hier ziehen die Geräte - und der eigene
-  # Agent - bei diesem Manager
+  # Enable the device users, create its own (DS2.5): from here on the devices - and its own agent - pull from this
+  # manager
   :global cfmDevUsersOn
   :put ({%AUT007 devUsersOn=[$cfmDevUsersOn]%})
   :put ({%AUT008 v=$v%})
@@ -327,7 +326,7 @@
   :global cfmHookState; :global cfmVaultBackup; :global cfmJson; :global cfmMB; :global cfmVaultGet
   :onerror e in={
     :if ([$cfmIsPrimary]) do={
-      # Schrittmarken im Log: bleibt ein Lauf hängen, zeigt die letzte Zeile, wo
+      # Step marks in the log: if a run hangs, the last line shows where
       :log info {%AUT009%}
       :global cfmCollect; $cfmCollect
       :log info {%AUT010%}
@@ -347,7 +346,7 @@
       :global cfmDevUserSync; $cfmDevUserSync
       :global cfmMirIdx; $cfmMirIdx tick=yes
       :local vj [$cfmJson ([$cfmMB] . "/meta/vault.dat")]
-      # als String vergleichen: [:tonum nothing] ist nil, und "3 != nil" ist weder wahr noch falsch
+      # compare as strings: [:tonum nothing] is nil, and "3 != nil" is neither true nor false
       :if ([:tostr ($vj->"ver")] != [:tostr ($vj->"bver")] and [:len [$cfmVaultGet "vaultpw"]] > 0) do={ $cfmVaultBackup }
       :log info {%AUT016%}
     } else={
@@ -358,10 +357,9 @@
   } do={ :log warning ({%AUT017 e=$e%}) }
 }
 
-# Eigener, schneller Tick nur fürs Onboarding (Scheduler cfm-mgr-onb-tick, fest 1m): der
-# allgemeine Tick (cfm-mgr-tick) ist über global.rsc "mgrTick" konfigurierbar und meist deutlich
-# langsamer (Default 10m) - eine laufende Onboarding-Sitzung (DHCP-Warten, Probe, Fail-safe-Timer)
-# würde sonst proportional langsamer voranschreiten.
+# Own, fast tick only for the onboarding (scheduler cfm-mgr-onb-tick, fixed 1m): the general tick (cfm-mgr-tick) can be
+# configured in global.rsc "mgrTick" and is usually much slower (default 10m) - a running onboarding session (waiting
+# for DHCP, probe, fail-safe timer) would otherwise progress proportionally slower.
 :global cfmOnbTickRun do={
   :global cfmIsPrimary; :global cfmOnbTick
   :onerror e in={ :if ([$cfmIsPrimary]) do={ $cfmOnbTick } } do={ :log warning ({%AUT018 e=$e%}) }

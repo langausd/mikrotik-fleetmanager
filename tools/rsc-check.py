@@ -12,7 +12,7 @@ Aufruf:
   tools/rsc-check.py --rules      Regeln auflisten
 
 Ausnahme für eine Zeile: Kommentar in der Zeile darüber oder am Zeilenende (;#)
-  # rsc-check: erlaubt <regel>[,<regel>]
+  # rsc-check: allow <regel>[,<regel>]
 Exit-Code 1 bei Fehlern; Hinweise ändern ihn nicht.
 """
 import argparse
@@ -55,7 +55,7 @@ FEATRUF = re.compile(r'\$cfmFeat\s+"([^"]*)"|\[\s*\$cfmBody\s+"([^"]*)"')
 FEATNAME = re.compile(r"[a-z-]+\.[a-z0-9-]+")
 GROESSE_MAX = 60000        # wie cfmParseWork in cfm/work/lib/mgr-core.rsc
 GROESSE_HINWEIS = 50000
-ERLAUBT = re.compile(r"rsc-check:\s*erlaubt\s+([\w,-]+)")
+ALLOW = re.compile(r"rsc-check:\s*(?:allow|erlaubt)\s+([\w,-]+)")  # erlaubt: name until 0.9.2
 IMPORT = ("/import", ":import", "import")
 # Unterverzeichnisse eines Overlays, die tools/upload-seed.sh hochlädt (dazu Dateien der obersten Ebene)
 UPLOAD_DIRS = ("hosts", "roles", "lib", "meta")
@@ -287,7 +287,7 @@ def check_rsc(path, text):
 
     erlaubt = {}
     for line, txt in comments:
-        m = ERLAUBT.search(txt)
+        m = ALLOW.search(txt)
         if m:
             erlaubt.setdefault(line, set()).update(m.group(1).split(","))
     out = [f for f in out if f.rule not in erlaubt.get(f.line, set()) | erlaubt.get(f.line - 1, set())]

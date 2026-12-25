@@ -1,58 +1,56 @@
 # ============================================================
-# cfm lib/mgr-core.rsc – Manager-Funktionen: Kern
-# Die Manager-Funktionen liegen in lib/mgr-*.rsc (je Datei < 60 KB, Grenze von /file get).
-# Jede Datei wird als Skript cfm-mgr-<modul> installiert; das Skript cfm-mgr lädt alle, danach jedes Modul aus
-# work/lib/, das davon abweicht oder neu ist ($cfmMgrFromWork, DM1.4; nicht nach einem Rollback auf dem Manager).
-#   mgr-core     Hilfsfunktionen, Daten, Release/Ringe, Manifeste, Archiv
-#   mgr-state    Geräte anstoßen ($cfmPush), Status holen und zeigen ($cfmCollect, $cfmStatus), Audit ($cfmAudit)
-#   mgr-vault    Vault, Secrets und Secret-Push, Identitätsprüfung, Geräteschlüssel ($cfmRekey)
-#   mgr-check    inhaltliche Prüfung von work/ ($cfmCheck)
-#   mgr-checkw   WLAN-Teil der Prüfung ($cfmCheckWifi, lädt $cfmCheck aus demselben Stand nach)
-#   mgr-show     effektive Konfiguration ($cfmShow), Probelauf ($cfmPlan), Unterschiede zweier Stände ($cfmDiff), Messwerte je Gerät ($cfmPerf)
-#   mgr-enroll   Geräte aufnehmen, Bootstrap-Datei, Manager-Schlüssel verteilen
-#   mgr-onboard  Onboarding per Push in die Werks-Config
-#   mgr-ros      RouterOS-Pakete und -Updates ($cfmUpgrade)
-#   mgr-net      Verkabelung per LLDP ($cfmLinks, Netzplan), WLAN-Kanäle ($cfmChannels), Gerätesuche
-#   mgr-scan     Kanal-Scan der APs mit Pin-Vorschlag ($cfmWifiScan; 2,4 GHz)
-#   mgr-scan5    Vorschlag 5/6 GHz mit Breite ($cfmScanPlan), DFS beim Scan (CAC abwarten, TODO 104)
-#   mgr-sniff    Mitschnitt einzelner Geräte auf einem Router, Abholung im Tick ($cfmSniff, DU2.3)
-#   mgr-auto     Automatik (Scheduler cfm-mgr-tick), Spiegel des Backups, Beförderung
-#   mgr-notify   Benachrichtigungen per HTTP-POST bei Zustandswechseln (DU4.1)
-#   mgr-netbox   Soll-Daten als JSON für den NetBox-Abgleich ($cfmNetbox, TODO 55)
-#   mgr-lease    feste Leases von außen eintragen ($cfmLease, Skript cfm-lease, DN1.3)
-#   mgr-version  Version des Frameworks ($cfmVersion, von tools/upload-seed.sh ergänzt)
-#   mgr-mf       Manifest-Regeln (welche Dateien ein Gerät bekommt); lädt $cfmManifests aus der
-#                jeweiligen Version (DG2.5)
-# Die Module hängen nur beim Aufruf voneinander ab (:global in den Funktionen), die Ladereihenfolge ist egal.
-# Laden im Terminal des Managers: /system script run cfm-mgr. Befehle: Admin-Guide 16 (Befehlsreferenz).
-# Automatisch: $cfmTick (Scheduler cfm-mgr-tick, global.rsc mgrTick), $cfmOnbTickRun (cfm-mgr-onb-tick, fest 1m,
-# Onboarding), $cfmFollow (cfm-mgr-follow, 30 s, nach einem Push an einen CAPsMAN, bis er gemeldet hat)
+# cfm lib/mgr-core.rsc – manager functions: core
+# The manager functions are in lib/mgr-*.rsc (< 60 KB per file, limit of /file get). Every file is installed as script
+# cfm-mgr-<module>; the script cfm-mgr loads all of them, then every module from work/lib/ that differs or is new
+# ($cfmMgrFromWork, DM1.4; not after a rollback on the manager).
+#   mgr-core     helper functions, data, releases/rings, manifests, archive
+#   mgr-state    push devices ($cfmPush), fetch and show their status ($cfmCollect, $cfmStatus), audit ($cfmAudit)
+#   mgr-vault    vault, secrets and secret push, identity check, device keys ($cfmRekey)
+#   mgr-check    check of the contents of work/ ($cfmCheck)
+#   mgr-checkw   Wi-Fi part of the check ($cfmCheckWifi, loaded by $cfmCheck from the same state)
+#   mgr-show     effective configuration ($cfmShow), dry run ($cfmPlan), differences of two states ($cfmDiff), measurements per device ($cfmPerf)
+#   mgr-enroll   adopt devices, bootstrap file, distribute manager keys
+#   mgr-onboard  onboarding by push into the factory config
+#   mgr-ros      RouterOS packages and updates ($cfmUpgrade)
+#   mgr-net      cabling by LLDP ($cfmLinks, network map), Wi-Fi channels ($cfmChannels), device search
+#   mgr-scan     channel scan of the APs with a pin proposal ($cfmWifiScan; 2.4 GHz)
+#   mgr-scan5    proposal for 5/6 GHz with width ($cfmScanPlan), DFS during the scan (wait for the CAC, TODO 104)
+#   mgr-sniff    capture of single devices on a router, collected in the tick ($cfmSniff, DU2.3)
+#   mgr-auto     automation (scheduler cfm-mgr-tick), mirror of the backup, promotion
+#   mgr-notify   notifications by HTTP POST when states change (DU4.1)
+#   mgr-netbox   target data as JSON for the NetBox comparison ($cfmNetbox, TODO 55)
+#   mgr-lease    enter static leases from outside ($cfmLease, script cfm-lease, DN1.3)
+#   mgr-version  version of the framework ($cfmVersion, completed by tools/upload-seed.sh)
+#   mgr-mf       manifest rules (which files a device gets); $cfmManifests loads it from the version concerned (DG2.5)
+# The modules only depend on each other when called (:global in the functions), the loading order does not matter.
+# Loading in the terminal of the manager: /system script run cfm-mgr. Commands: admin guide 16 (command reference).
+# Automatic: $cfmTick (scheduler cfm-mgr-tick, global.rsc mgrTick), $cfmOnbTickRun (cfm-mgr-onb-tick, fixed 1m,
+# onboarding), $cfmFollow (cfm-mgr-follow, 30 s, after a push to a CAPsMAN until it has reported)
 # ============================================================
 
-# Dateien über den Namen ansprechen statt per /file/find (TODO 21): find wertet jede Datei aus
-# (Hardware ~0,2 ms je Datei, CHR mit 600 Dateien 8 ms je Suche), /file/get <Name> braucht
-# 0,05 ms. Suchen per Regex nur noch dort, wo wirklich mehrere Dateien gemeint sind.
+# Address files by name instead of /file/find (TODO 21): find evaluates every file (hardware ~0.2 ms per file, CHR with
+# 600 files 8 ms per search), /file/get <name> takes 0.05 ms. Only search by regex where several files are really meant.
 :global cfmFileEx do={
-  # Eine gelöschte Datei liefert /file/get u.U. dauerhaft weiter - als Eintrag ohne Namen (nur .id,
-  # Labor 7.24.5, 2026-10-04); /file/find sieht sie nicht. Deshalb auf den Namen prüfen
+  # /file/get may keep returning a deleted file permanently - as an entry without a name (only .id, lab 7.24.5,
+  # 2026-10-04); /file/find does not see it. So check for the name
   :local r false
   :onerror e in={ :if ([:len [/file/get $1 name]] > 0) do={ :set r true } } do={}
   :return $r
 }
-# Ablage einmal je Sitzung bestimmen (das flash/-Verzeichnis kommt und geht nicht im Betrieb)
+# Determine the storage once per session (the flash/ directory does not come and go during operation)
 :global cfmMB do={
   :global cfmMBv
   :if ([:typeof $cfmMBv] = "str") do={ :return $cfmMBv }
   :local r "cfm"
-  # flash/ meldet RouterOS je nach Version als "directory" oder "disk" (Hardware 2026-12-07); beides ist der
-  # Flash, cfm/ daneben liegt im RAM. Gleiche Regel in cfmBkSsh (lib.rsc) und roles/manager.rsc.
+  # RouterOS reports flash/ as "directory" or "disk" depending on the version (hardware 2026-12-07); both are the flash,
+  # cfm/ next to it is in RAM. Same rule in cfmBkSsh (lib.rsc) and roles/manager.rsc.
   :onerror e in={ :if ([/file/get "flash" type] ~ "^(directory|disk)\$") do={ :set r "flash/cfm" } } do={}
   :set cfmMBv $r
   :return $r
 }
-# RAM-Disk "cfm-ram" für Kurzlebiges (DG4.7.1): Auf Geräten, deren Wurzel der Flash ist (hAP, cAP, CRS mit NAND, CHR),
-# schriebe sonst jeder Lauf Manifest und Status in den Flash. Legt sie an, falls sie fehlt; Rückgabe "cfm-ram" oder "",
-# wenn RouterOS keine anlegt. Gleiche Fassung in lib/agent.rsc und lib/mgr-core.rsc
+# RAM disk "cfm-ram" for short-lived data (DG4.7.1): on devices whose root is the flash (hAP, cAP, CRS with NAND, CHR)
+# every run would otherwise write manifest and status to the flash. Creates it if missing; returns "cfm-ram" or "" if
+# RouterOS does not create one. Same version in lib/agent.rsc and lib/mgr-core.rsc
 :global cfmRamD do={
   :local ok false
   :onerror e in={ :set ok ([:tostr [/file/get "cfm-ram" type]] = "disk") } do={}
@@ -60,7 +58,7 @@
     :onerror e in={
       :local f [:parse "/disk/add type=tmpfs slot=cfm-ram tmpfs-max-size=32M"]
       $f
-      # eingehängt ist sie erst einen Moment später
+      # it is only mounted a moment later
       :local w 0
       :while (!$ok and $w < 10) do={ :delay 300ms; :set w ($w + 1); :onerror e2 in={ :set ok ([:tostr [/file/get "cfm-ram" type]] = "disk") } do={} }
     } do={}
@@ -68,7 +66,7 @@
   :if ($ok) do={ :return "cfm-ram" }
   :return ""
 }
-# Ablage im RAM (DG4.7.1): RAM-Disk, auf Managern mit flash/ die Wurzel (dort RAM); ohne beides die normale Ablage
+# Storage in RAM (DG4.7.1): RAM disk, on managers with flash/ the root (RAM there); without either the normal storage
 :global cfmRamB do={
   :global cfmRamBv; :global cfmMB; :global cfmRamD
   :if ([:typeof $cfmRamBv] = "str") do={ :return $cfmRamBv }
@@ -79,14 +77,15 @@
 }
 :global cfmWrite do={
   :global cfmFileEx
-  # gleicher Inhalt: nicht schreiben (Flash, DG4.7.1)
+  # same content: do not write (flash, DG4.7.1)
   :local eq false
   :onerror e in={ :set eq ([:len [/file/get $1 name]] > 0 and [/file/get $1 contents] = $2) } do={}
   :if ($eq) do={ :return true }
-  # Eine gelöschte Datei meldet /file/get u.U. noch, /file/set scheitert dann mit "no such item"
-  # (Hardware 2026-10-03: zweimal $cfmPlan hintereinander, der zweite leert plan/ und schreibt neu)
+  # /file/get may still report a deleted file, /file/set then fails with "no such item" (hardware 2026-10-03: $cfmPlan
+  # twice in a row, the second one empties plan/ and writes it anew)
   :if ([$cfmFileEx $1]) do={ :onerror e in={ /file/set $1 contents=$2 } do={ /file/add name=$1 contents=$2 } } else={ /file/add name=$1 contents=$2 }
-  # Was der Backup-Manager spiegelt (Schlüssel, Inventar, Ringe), gleich ins Verzeichnis, nicht erst im nächsten Tick (DM3.4)
+  # What the backup manager mirrors (keys, inventory, rings) goes into the index right away, not only with the next tick
+  # (DM3.4)
   :if ($1 ~ "/meta/((rings|vault)\\.dat|inventory\\.rsc|(host)?keys/.*)\$") do={
     :global cfmMirIdx
     :if ([:typeof $cfmMirIdx] != "nothing") do={ :onerror e in={ $cfmMirIdx } do={} }
@@ -97,14 +96,15 @@
   :onerror e in={ :set r [/file/get $1 contents] } do={}
   :return $r
 }
-# Text aus einer Variablen für eine Log-Zeile in ASCII (DG1.7.2, DU3.4: Remote-Syslog macht aus jedem Nicht-ASCII-
-# Byte "?"). Der Generator schreibt nur Tabellentexte um, die direkt im Log-Aufruf stehen; ein Text, der erst in einer
-# Variablen landet (z.B. der Fehlergrund des Onboardings), kam mit Umlauten an (Hardware 2026-12-07: "best??tigt").
-# Gleiche Umschrift wie ASCII_MAP in tools/i18n.py (Auszug).
+# Text from a variable for a log line in ASCII (DG1.7.2, DU3.4: remote syslog turns every non-ASCII byte into "?"). The
+# generator only converts table texts that are directly in the log call; a text that ends up in a variable first (e.g.
+# the reason for a failed onboarding) arrived with umlauts (hardware 2026-12-07: "best??tigt"). Same transliteration as
+# ASCII_MAP in tools/i18n.py (extract).
 :global cfmAsc do={
   :local s [:tostr $1]
   :if ([:typeof [:find $s "\C3"]] = "nil" and [:typeof [:find $s "\E2"]] = "nil" and [:typeof [:find $s "\C2"]] = "nil") do={ :return $s }
-  # Paare statt Schlüssel: RouterOS verstümmelt Array-Schlüssel aus Escape-Bytes ("\C3\A4"="ae" wird Länge 1, Wert false)
+  # Pairs instead of keys: RouterOS garbles array keys made of escape bytes ("\C3\A4"="ae" becomes length 1, value
+  # false)
   :local m {{"\C3\A4";"ae"};{"\C3\B6";"oe"};{"\C3\BC";"ue"};{"\C3\84";"Ae"};{"\C3\96";"Oe"};{"\C3\9C";"Ue"};{"\C3\9F";"ss"};{"\E2\80\93";"-"};{"\E2\80\94";"-"};{"\E2\80\A6";"..."};{"\E2\86\92";"->"};{"\E2\86\90";"<-"};{"\E2\80\9E";"\""};{"\E2\80\9C";"\""};{"\E2\80\9D";"\""};{"\E2\80\9A";"'"};{"\E2\80\98";"'"};{"\E2\80\99";"'"};{"\C3\97";"x"};{"\E2\89\A5";">="};{"\E2\89\A4";"<="};{"\C2\B0";" Grad"};{"\C2\B7";"-"};{"\C2\A0";" "}}
   :foreach p in=$m do={
     :local k ($p->0)
@@ -124,10 +124,10 @@
   :return $r
 }
 :global cfmNow do={ :return ([:tonsec [:timestamp]] / 1000000000) }
-# Status der Geräte (DG4.7.1): Jeder Abruf ($cfmCollect) kommt in den RAM (<cfmRamB>/state/<name>/status.dat). In die
-# Ablage (<cfm>/state/<name>/status.dat) geht er nur, wenn sich mehr geändert hat als Zeitpunkt, freier Platz, Kanäle oder die
-# Reihenfolge der Nachbarn - bei 15 min Takt und vielen Geräten schrieb der Manager sonst ständig in den Flash. Nach
-# einem Neustart gilt die Ablage, bis der erste Tick neu abholt. Immer über $cfmSt <Name> lesen.
+# Status of the devices (DG4.7.1): every fetch ($cfmCollect) goes to RAM (<cfmRamB>/state/<name>/status.dat). It only
+# goes to the storage (<cfm>/state/<name>/status.dat) if more has changed than time, free space, channels or the order
+# of the neighbors - with a cycle of 15 min and many devices the manager would otherwise write to the flash all the
+# time. After a reboot the storage applies until the first tick fetches again. Always read it with $cfmSt <name>.
 :global cfmSt do={
   :global cfmJson; :global cfmRamB; :global cfmMB; :global cfmLower
   :local p ("/state/" . [$cfmLower $1] . "/status.dat")
@@ -135,7 +135,7 @@
   :if ([:len $r] = 0) do={ :set r [$cfmJson ([$cfmMB] . $p)] }
   :return $r
 }
-# Vergleichswert eines Status ohne die Felder, die sich bei jedem Lauf ändern
+# Value of a status for comparisons, without the fields that change with every run
 :global cfmStSig do={
   :local s $1
   :foreach k in={"seen";"fs";"radios"} do={ :set ($s->$k) }
@@ -144,7 +144,7 @@
   :set ($s->"nb") $nb
   :return [:serialize to=json $s]
 }
-# Neuen Status übernehmen: name= c=<JSON-Text> -> true, wenn lesbar
+# Take over a new status: name= c=<JSON text> -> true if readable
 :global cfmStPut do={
   :global cfmJson; :global cfmRamB; :global cfmMB; :global cfmLower; :global cfmWrite; :global cfmStSig
   :local j
@@ -158,7 +158,7 @@
   :if ([$cfmStSig $j] != [$cfmStSig [$cfmJson ($b . $p)]]) do={ $cfmWrite ($b . $p) $c }
   :return true
 }
-# Stand aus dem RAM in die Ablage, für Werkzeuge, die state/ per SFTP lesen (NetBox-Abgleich, $cfmNetbox)
+# State from RAM to the storage, for tools that read state/ over SFTP (NetBox comparison, $cfmNetbox)
 :global cfmStFlush do={
   :global cfmInvLoad; :global cfmRamB; :global cfmMB; :global cfmLower; :global cfmRead; :global cfmWrite
   :local rb [$cfmRamB]
@@ -183,14 +183,14 @@
   :return $o
 }
 :global cfmPad do={
-  # mindestens ein Leerzeichen als Trenner, auch wenn der Wert die Spalte füllt
+  # at least one space as a separator, even if the value fills the column
   :local s ([:tostr $1] . " ")
   :while ([:len $s] < $2) do={ :set s ($s . " ") }
   :return $s
 }
-# Kopfzeile einer Tabelle (TODO 105): $cfmHead ({({"Gerät";12});({"Name";28});({"Fehler";0})}) [color=no]
-# Spalten {Text;Breite} in Zeichen (Umlaute zählen als eins, Breite 0 = letzte Spalte ohne Auffüllen), fett per ANSI
-# wie die Tabellen von RouterOS. color=no ohne Escapes - für Aufrufer ohne Terminal (cfm-Editor, Skripte, Logs).
+# Header of a table (TODO 105): $cfmHead ({({"Device";12});({"Name";28});({"Error";0})}) [color=no]. Columns
+# {text;width} in characters (umlauts count as one, width 0 = last column without padding), bold with ANSI like the
+# tables of RouterOS. color=no without escapes - for callers without a terminal (cfm-Editor, scripts, logs).
 :global cfmHead do={
   :local o ""
   :foreach c in=$1 do={
@@ -211,8 +211,8 @@
   :if ([:tostr $color] = "no") do={ :return $o }
   :return ("\1B[1m" . $o . "\1B[0m")
 }
-# mehrzeiligen Text zeilenweise ausgeben: Ein :put mit "\n" im Text bricht im SSH-Terminal nur mit
-# Linefeed um (ohne Wagenrücklauf), die Folgezeilen stehen dann treppenförmig versetzt
+# print a text with several lines line by line: in an SSH terminal a :put with "\n" in the text only breaks with a line
+# feed (without carriage return), the following lines are then shifted like stairs
 :global cfmPutLines do={
   :local t [:tostr $1]
   :while ([:len $t] > 0) do={
@@ -224,14 +224,14 @@
   }
 }
 
-# ---------- Daten laden (vom Manager selbst geschrieben -> vertrauenswürdig) ----------
+# ---------- Load data (written by the manager itself -> trusted) ----------
 :global cfmRings do={
   :global cfmJson; :global cfmMB
   :local f ([$cfmMB] . "/meta/rings.dat")
   :local r [$cfmJson $f]
   :if ([:typeof ($r->"latest")] = "nothing") do={
-    # Datei da, aber nicht lesbar (DG4.4.1) oder beschädigt: nach drei Versuchen Fehler. Mit latest 0 begänne das
-    # nächste Release wieder bei v1
+    # File exists but is not readable (DG4.4.1) or damaged: error after three attempts. With latest 0 the next release
+    # would start at v1 again
     :local n 0
     :while ([:typeof ($r->"latest")] = "nothing" and [:len [/file/find where name=$f]] > 0) do={
       :if ($n >= 3) do={ :error ({%MGR069 f=$f%}) }
@@ -243,9 +243,9 @@
   }
   :return $r
 }
-# Wert einer Datendatei lesen, ohne ihre Globale anzufassen: $1 = Text mit ":global <name> …", $2 = Name. Lief ein zweiter
-# Aufruf dazwischen, sah der erste dessen leeren Anfangswert (Labor 2026-12-25: 3 Skripte zugleich, 53 von 1200 Aufrufen
-# von $cfmInvLoad ohne Geräte - das nächste Speichern hätte alle übrigen verloren)
+# Read the value of a data file without touching its global: $1 = text with ":global <name> …", $2 = name. If a second
+# call ran in between, the first one saw its empty initial value (lab 2026-12-25: 3 scripts at once, 53 of 1200 calls of
+# $cfmInvLoad without devices - the next save would have lost all the others)
 :global cfmParseVar do={
   :local t ("\n" . $1)
   :local k ("\n:global " . $2)
@@ -253,8 +253,8 @@
   :if ([:typeof $p] != "num") do={ :error (":global " . $2 . "?") }
   :return [[:parse ([:pick $t 0 $p] . "\n:local " . $2 . [:pick $t ($p + [:len $k]) [:len $t]] . "\n:return \$" . $2)]]
 }
-# cfmInvBad = true: Datei vorhanden, aber nicht lesbar oder fehlerhaft - $cfmInvSave schriebe dann ein Inventar, in dem
-# alle übrigen Geräte fehlen, und lehnt ab
+# cfmInvBad = true: file exists but is not readable or broken - $cfmInvSave would then write an inventory in which all
+# other devices are missing, and refuses
 :global cfmInvLoad do={
   :global cfmMB; :global cfmInvBad; :global cfmParseVar
   :local f ([$cfmMB] . "/meta/inventory.rsc")
@@ -272,7 +272,7 @@
   :if (!$ok) do={ :set inv ({}); :log warning ({%MGR001 e=$le%}) }
   :return $inv
 }
-# Kleinschreibung (nur A-Z; RouterOS kennt kein tolower). Leer bleibt leer - ":for … to=-1" liefe rückwärts.
+# Lower case (only A-Z; RouterOS has no tolower). Empty stays empty - ":for … to=-1" would run backwards.
 :global cfmLower do={
   :local lo "abcdefghijklmnopqrstuvwxyz"; :local up "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
   :local s [:tostr $1]; :local r ""
@@ -284,11 +284,11 @@
   }
   :return $r
 }
-# host=/name= ohne Rücksicht auf Groß-/Kleinschreibung (TODO 77): $1 = Eingabe, $2 = Inventar (optional, sonst
-# geladen) -> Name, wie er im Inventar steht. Exakter Treffer zuerst; unbekannt -> Eingabe unverändert (der Befehl
-# meldet dann wie bisher „unbekannter Host“); leer -> "". Danach gilt nur der Inventarname (Pfade state/<host>,
-# Hostfile, Meldungen). In den Befehlen: ":local hn [$cfmHostName $host]; :local host $hn" - ein Argument lässt
-# sich nicht per :set ändern, und in ":local host [… $host]" wäre $host schon die neue, leere Variable.
+# host=/name= regardless of upper/lower case (TODO 77): $1 = input, $2 = inventory (optional, otherwise loaded) -> name
+# as in the inventory. Exact match first; unknown -> input unchanged (the command then reports "unknown host" as
+# before); empty -> "". From then on only the inventory name counts (paths state/<host>, host file, messages). In the
+# commands: ":local hn [$cfmHostName $host]; :local host $hn" - an argument cannot be changed with :set, and in ":local
+# host [… $host]" $host would already be the new, empty variable.
 :global cfmHostName do={
   :global cfmInvLoad; :global cfmLower
   :local h [:tostr $1]
@@ -300,11 +300,11 @@
   :foreach n,d in=$inv do={ :if ([$cfmLower $n] = $l) do={ :return $n } }
   :return $h
 }
-# Der Manager führt inventory.rsc aus (:parse): Werte maskieren, die Seriennummer meldet das Gerät selbst
+# The manager executes inventory.rsc (:parse): escape values, the serial number is reported by the device itself
 :global cfmInvSave do={
   :global cfmWrite; :global cfmMB; :global cfmEsc; :global cfmInvBad; :global cfmInvLoad; :global cfmRead
-  # Es kommen nur Geräte dazu: Fehlt eins, das in der Datei steht (inzwischen von einem anderen Lauf eingetragen oder
-  # nicht lesbar), nicht speichern. Entfernt wird ein Gerät nur von Hand in der Datei
+  # Devices are only added: if one that is in the file is missing (entered by another run in the meantime, or not
+  # readable), do not save. A device is only removed by hand in the file
   :local cur [$cfmInvLoad]
   :local bad ($cfmInvBad = true or ([:len $cur] = 0 and [:typeof [:find [$cfmRead ([$cfmMB] . "/meta/inventory.rsc")] "\"serial\""]] = "num"))
   :foreach n,d in=$cur do={ :if ([:typeof ($1->$n)] != "array") do={ :set bad true } }
@@ -319,17 +319,17 @@
   }
   $cfmWrite ([$cfmMB] . "/meta/inventory.rsc") ($s . "\n}\n")
 }
-# Aufgenommen = Geräteschlüssel im Vault (wie bei den Manifesten). Platzhalter (SERIAL-…) und per
-# $cfmRegister eingetragene, noch nicht aufgenommene Geräte haben keinen: Push, Secret-Push, Trust,
-# Rekey, Collect, Auto-Promote und Upgrade lassen sie aus (TODO 28). $1 = Inventar-Eintrag
+# Adopted = device key in the vault (as for the manifests). Placeholders (SERIAL-…) and devices entered with
+# $cfmRegister but not adopted yet have none: push, secret push, trust, rekey, collect, automatic promotion and upgrade
+# leave them out (TODO 28). $1 = inventory entry
 :global cfmEnrolled do={
   :global cfmVaultGet
   :local s [:tostr ($1->"serial")]
   :return ([:len $s] > 0 and [:len [$cfmVaultGet ("mac." . $s)]] > 0)
 }
-# CAPsMAN-Geräte (DW1.5): alle mit Rolle capsman, ohne solche übergangsweise der Primary-Manager
-# (Rolle manager) -> Liste {"n"=Name;"ip"=MGMT-IP}. Steht als Feld cm in jedem Manifest: Die Rolle
-# ap setzt daraus caps-man-addresses/-names, cfmIsCapsman entscheidet damit über den Dienst.
+# CAPsMAN devices (DW1.5): all with role capsman, without any the primary manager for the time being (role manager) ->
+# list {"n"=name;"ip"=management IP}. Is in every manifest as field cm: the role ap sets caps-man-addresses/-names from
+# it, cfmIsCapsman decides about the service with it.
 :global cfmCapsmen do={
   :local r ({})
   :foreach rr in={",capsman,";",manager,"} do={
@@ -341,15 +341,15 @@
   }
   :return $r
 }
-# Globale Daten halten (DM2.4): cfmG, cfmVlans, cfmHost … und die Bibliothek gibt es auf dem Gerät nur einmal, Apply,
-# Tick und Befehle von Hand teilen sie sich. $cfmDataLock wartet, bis niemand sonst damit rechnet, und setzt cfmMgrData
-# (Zeitstempel in s; 0 = frei, älter als 30 s = liegengeblieben, z.B. nach Strg-C):
-# - ein anderer Manager-Befehl: Der Tick lud sonst mitten in einer Release-Prüfung die neueste Version nach, die Prüfung
-#   rechnete dann halb mit work/, halb mit ihr (Labor 2026-12-25). cfmMgrId entscheidet, wenn zwei zugleich zugreifen
-# - ein Apply des Agents auf diesem Gerät, er verlöre die Werte aus dem Hostfile (Labor 2026-10-11). Gegenrichtung: Ein
-#   Apply, der jetzt startet, wartet auf cfmMgrData. Beide setzen erst ihren Merker und prüfen dann den anderen; sieht
-#   dieser Befehl den Apply, nimmt er seinen zurück und wartet, solange der läuft (Sperre gesetzt und Job vorhanden)
-# Je höchstens 120 s. Wer länger hält (hold=yes), frischt cfmMgrData selbst auf und setzt es am Ende auf 0
+# Hold the global data (DM2.4): cfmG, cfmVlans, cfmHost … and the library exist only once on the device; apply, tick and
+# commands by hand share them. $cfmDataLock waits until nobody else works with them and sets cfmMgrData (time stamp in
+# s; 0 = free, older than 30 s = left behind, e.g. after Ctrl-C):
+# - another manager command: otherwise the tick loaded the latest version in the middle of a release check, which then
+#   worked half with work/ and half with that version (lab 2026-12-25). cfmMgrId decides if two access it at once
+# - an apply of the agent on this device, it would lose the values from the host file (lab 2026-10-11). Other direction:
+#   an apply that starts now waits for cfmMgrData. Both first set their own flag and then check the other one; if this
+#   command sees the apply, it takes its flag back and waits while the apply runs (lock set and job present)
+# 120 s each at most. Whoever holds it longer (hold=yes) refreshes cfmMgrData itself and sets it to 0 at the end
 :global cfmDataLock do={
   :global cfmMgrData; :global cfmMgrId; :global cfmApplyBusy
   :local aw 0
@@ -371,8 +371,8 @@
   }
   :if ($aw >= 120) do={ :log warning {%MGR002%} }
 }
-# globale Daten (cfmG, cfmVlans, cfmWifi …) der Version ver (Default: neueste; 0 = work/). hold=yes: danach nicht
-# freigeben, der Aufrufer importiert noch Hostfiles ($cfmCheck, $cfmShow). own=yes: Der Aufrufer hält die Daten schon
+# global data (cfmG, cfmVlans, cfmWifi …) of version ver (default: latest; 0 = work/). hold=yes: do not release it
+# afterwards, the caller still imports host files ($cfmCheck, $cfmShow). own=yes: the caller already holds the data
 :global cfmLoadData do={
   :global cfmMB; :global cfmRings; :global cfmMgrData; :global cfmDataLock
   :if ($own = "yes") do={ :set cfmMgrData ([:tonsec [:timestamp]] / 1000000000) } else={ $cfmDataLock }
@@ -382,15 +382,15 @@
   :local d ($b . "/archive/v" . $v)
   # ver=0: Arbeitsstand work/ bzw. dir=<verzeichnis> ($cfmPlan from=)
   :if ($v = 0) do={ :set d ($b . "/work"); :if ([:len [:tostr $dir]] > 0) do={ :set d ($b . "/" . $dir) } }
-  # Zur Version gehörende Gerätebibliothek mitladen: Manager-Funktionen nutzen ihre Helfer
-  # ($cfmNet, $cfmTarget). Global sind sie sonst erst nach einem Apply des Agents - direkt nach
-  # Bootstrap oder Neustart fehlen sie, und RouterOS meldet den Aufruf einer unbekannten Funktion
-  # nicht, sondern liefert stillschweigend "nothing" (siehe docs/de/ROUTEROS-QUIRKS.md).
-  # Laden per :parse statt /import: /import schreibt je Datei "Script file loaded and executed successfully" ins
-  # Terminal (bei $cfmCheck/$cfmPlan Dutzende Zeilen); /file/get liest bis ~60 KB - mehr lässt $cfmRelease nicht zu
+  # Also load the device library that belongs to the version: manager functions use its helpers ($cfmNet, $cfmTarget).
+  # Otherwise they are only global after an apply of the agent - right after bootstrap or reboot they are missing, and
+  # RouterOS does not report calling an unknown function but silently returns "nothing" (see
+  # docs/en/ROUTEROS-QUIRKS.md). Load with :parse instead of /import: /import writes "Script file loaded and executed
+  # successfully" to the terminal for every file (dozens of lines with $cfmCheck/$cfmPlan); /file/get reads up to ~60 KB
+  # - $cfmRelease does not allow more
   :onerror e in={ [[:parse [/file/get ($d . "/lib/lib.rsc") contents]]] } do={}
   :foreach f in={"global.rsc";"vlans.rsc";"profiles.rsc";"wifi.rsc";"wireguard.rsc"} do={ [[:parse [/file/get ($d . "/" . $f) contents]]] }
-  # leases.rsc (DN1.1) ist optional
+  # leases.rsc (DN1.1) is optional
   :global cfmLeases; :set cfmLeases ({})
   :onerror e in={ [[:parse [/file/get ($d . "/leases.rsc") contents]]] } do={}
   # mlag.rsc (DP2.2) ebenso optional
@@ -403,11 +403,10 @@
   :return $v
 }
 
-# ---------- Manager-Module aus work/ (TODO 78, DM1.4) ----------
-# Rollback auf diesem Manager? Liefert die zurückgerollte Version oder "". Aus dem Zustand des eigenen Agents
-# (state.json): "bad" neuer als die angewendete Version "v" heißt, der letzte Apply scheiterte bzw. der
-# Watchdog rollte zurück. Das Flag löscht sich selbst - mit dem nächsten Apply, der durchläuft (v > bad), oder
-# einem erzwungenen der markierten Version (DG2.6).
+# ---------- Manager modules from work/ (TODO 78, DM1.4) ----------
+# Rollback on this manager? Returns the version rolled back or "". From the state of its own agent (state.json): "bad"
+# newer than the applied version "v" means that the last apply failed or the watchdog rolled back. The flag clears
+# itself - with the next apply that succeeds (v > bad) or a forced one of the marked version (DG2.6).
 :global cfmMgrRollback do={
   :global cfmMB
   :local r ""
@@ -417,14 +416,14 @@
   } do={}
   :return $r
 }
-# Ruft der Lader cfm-mgr nach den installierten Skripten cfm-mgr-* auf: Jedes Modul work/lib/mgr-<m>.rsc, das vom
-# installierten Skript abweicht oder neu ist, wird darübergeladen - nach einem Framework-Update (upload-seed.sh)
-# laufen $cfmCheck, $cfmPlan, $cfmRelease und der Tick also gleich mit dem neuen Code, nicht erst nach dem
-# ersten Release (Falle aus Admin-Guide 8.1). Die Funktionen sind global: getrennt für Tick und Admin geht es
-# nicht, der Tick lädt cfm-mgr alle mgrTick neu. Nach dem Release (die Rolle manager installiert die Module der
-# Version) sind beide gleich. Rollback auf diesem Manager ($cfmMgrRollback): nichts aus work/, es gilt der Code
-# des letzten angewendeten Release - sonst lüde der Lader den Code, der den Rollback ausgelöst hat, gleich wieder.
-# Merkt sich cfmMgrWork (geladene Module) und cfmMgrRb (Version des Rollbacks); Ausgabe nur, wenn etwas gilt.
+# Called by the loader cfm-mgr after the installed scripts cfm-mgr-*: every module work/lib/mgr-<m>.rsc that differs
+# from the installed script or is new is loaded on top - so after a framework update (upload-seed.sh) $cfmCheck,
+# $cfmPlan, $cfmRelease and the tick run with the new code right away, not only after the first release (trap from admin
+# guide 8.1). The functions are global: separating them for tick and admin is not possible, the tick loads cfm-mgr anew
+# every mgrTick. After the release (the role manager installs the modules of the version) both are the same. Rollback on
+# this manager ($cfmMgrRollback): nothing from work/, the code of the last applied release is valid - otherwise the
+# loader would load the code that caused the rollback right again. Remembers cfmMgrWork (loaded modules) and cfmMgrRb
+# (version of the rollback); output only if something applies.
 :global cfmMgrFromWork do={
   :global cfmMB; :global cfmMgrRollback; :global cfmMgrWork; :global cfmMgrRb
   :local b [$cfmMB]
@@ -458,18 +457,18 @@
   :return [:len $cfmMgrWork]
 }
 
-# ---------- SSH zu Geräten ----------
+# ---------- SSH to devices ----------
 :global cfmExec do={
   :local r ({"exit-code"=255;"output"=""})
   :onerror e in={ :set r [/system/ssh-exec address=$ip user="cfm" command=$cmd as-value] } do={ :set ($r->"output") ("ssh-exec: " . $e) }
   :return $r
 }
 
-# ---------- Rolle / Primary ----------
-# Lädt die Daten, falls noch nicht geschehen (Aufrufer wie $cfmTick nutzen cfmG danach). Scheitert das - auf
-# einem Backup gibt es kein work/, und solange rings.dat oder die neueste Version noch nicht gespiegelt ist,
-# fehlen auch die Daten (Labor 2026-11-08: "no such item (/file/get)", der Tick und damit der Spiegel fielen
-# aus) -, kommt die Managerliste aus cfm-conf, das die Rolle base auf jedem Gerät anlegt.
+# ---------- Role / primary ----------
+# Loads the data if not done yet (callers such as $cfmTick use cfmG afterwards). If that fails - there is no work/ on a
+# backup, and as long as rings.dat or the latest version has not been mirrored yet, the data are missing as well (lab
+# 2026-11-08: "no such item (/file/get)", the tick and with it the mirror stopped working) -, the list of managers comes
+# from cfm-conf, which the role base creates on every device.
 :global cfmIsPrimary do={
   :global cfmMB; :global cfmG; :global cfmLoadData; :global cfmFileEx
   :if ([$cfmFileEx ([$cfmMB] . "/meta/PROMOTED")]) do={ :return true }
@@ -495,11 +494,11 @@
   :return ""
 }
 
-# ---------- Manifeste (pro Gerät, mit MAC) ----------
-# plan=<host>: nur für diesen Host ein Plan-Manifest aus dem Schnappschuss plan/ ($cfmPlan);
-# role=<rollen>: dabei statt der Rollen aus dem Inventar (Probe eines Rollenwechsels)
-# Welche Dateien ein Gerät bekommt, regelt $cfmMfWant aus lib/mgr-mf.rsc der Version, die es bekommt
-# (DG2.5): je Version einmal geladen; fehlt sie dort, bekommen die Geräte dieser Version kein neues Manifest.
+# ---------- Manifests (per device, with MAC) ----------
+# plan=<host>: only for this host a plan manifest from the snapshot plan/ ($cfmPlan); role=<roles>: with these instead
+# of the roles from the inventory (trying out a change of roles). Which files a device gets is decided by $cfmMfWant
+# from lib/mgr-mf.rsc of the version it gets (DG2.5): loaded once per version; if it is missing there, the devices of
+# this version get no new manifest.
 :global cfmManifests do={
   :global cfmSt
   :global cfmMB; :global cfmRings; :global cfmInvLoad; :global cfmVaultGet; :global cfmWrite
@@ -508,14 +507,14 @@
   :local rg [$cfmRings]
   :local pl [:len $plan]
   :if ($pl > 0) do={ $cfmLoadData ver=0 } else={ $cfmLoadData }
-  # Gemeinsamer WireGuard-Schlüssel der Router (DR4.2): öffentlicher Schlüssel in die Manifeste der Router;
-  # erzeugt bzw. übernommen wird er nur beim echten Release, nicht im Probelauf
+  # Shared WireGuard key of the routers (DR4.2): public key into the manifests of the routers; it is only created or
+  # taken over with a real release, not in the dry run
   :global cfmWg
   :local wgpub ""
   :if ([:typeof $cfmWg] = "array" and [:len ($cfmWg->"peers")] > 0) do={
     :if ($pl = 0) do={ :global cfmWgKey; :set wgpub [$cfmWgKey] } else={ :set wgpub [:tostr ([$cfmJson ($b . "/meta/vault.dat")]->"wgpub")] }
   }
-  # Schlüssel der Standortkopplung (DR4.3) ebenso: wg.site, öffentlich "wgsitepub"
+  # Key of the site coupling (DR4.3) likewise: wg.site, public "wgsitepub"
   :local wgsp ""
   :if ([:typeof $cfmWg] = "array" and [:len ($cfmWg->"sites")] > 0) do={
     :if ($pl = 0) do={ :global cfmWgKey; :set wgsp [$cfmWgKey k="site"] } else={ :set wgsp [:tostr ([$cfmJson ($b . "/meta/vault.dat")]->"wgsitepub")] }
@@ -523,20 +522,20 @@
   :local reap ([:tonsec [:totime ($cfmG->"reapply")]] / 1000000000)
   :local inv [$cfmInvLoad]
   :local cms [$cfmCapsmen $inv]
-  # DNS-Namen der Geräte für die Router (DN1.1): aufgenommene Geräte mit Namen aus Buchstaben, Ziffern, "-"
+  # DNS names of the devices for the routers (DN1.1): adopted devices with names made of letters, digits, "-"
   :global cfmEnrolled
   :local dnsH ({})
   :foreach hn,hd in=$inv do={
     :if ([$cfmEnrolled $hd] and [:len [:tostr ($hd->"ip")]] > 0 and $hn ~ "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\$") do={ :set ($dnsH->$hn) [:tostr ($hd->"ip")] }
   }
   :local ord [$cfmJson ($b . "/meta/upgrade.dat")]
-  # Host-Keys der Manager (DS1.5.1), nur mit sshHostKeys=pin
+  # Host keys of the managers (DS1.5.1), only with sshHostKeys=pin
   :global cfmKhPin; :global cfmKhMgr; :local mk ({})
   :if ([:typeof $cfmKhPin] != "nothing") do={ :if ([$cfmKhPin]) do={ :set mk [$cfmKhMgr] } }
   :local cnt 0
-  # DNS-Selbstbedienung per https (TODO 69, DN3.2.1): Name aus dns.rsc self.name als zweiter Name im Zertifikat der
-  # Router (tls "a"), dazu je Router die MGMT-Adressen der anderen ("rpeer") - befristete Freischaltungen gehen per
-  # REST an sie weiter
+  # DNS self-service over https (TODO 69, DN3.2.1): name from dns.rsc self.name as the second name in the certificate of
+  # the routers (tls "a"), plus per router the management addresses of the others ("rpeer") - temporary permissions are
+  # passed on to them over REST
   :global cfmDns
   :local selfFq ""
   :local rtrIp ({})
@@ -549,9 +548,8 @@
     }
     :foreach rn,rd in=$inv do={ :if ((("," . [:tostr ($rd->"role")] . ",") ~ ",router,") and [:len [:tostr ($rd->"ip")]] > 0 and [$cfmEnrolled $rd]) do={ :set ($rtrIp->$rn) [:tostr ($rd->"ip")] } }
   }
-  # MACs der Router (DP3.1): Die Filter isolierter VLANs erkennen das Gateway an ihnen (ein Bridge-Filter
-  # kann IP-Adressen nicht zuverlässig prüfen). Nur, wenn ein VLAN isoliert ist - sonst bliebe jedes
-  # Manifest gleich
+  # MACs of the routers (DP3.1): the filters of isolated VLANs recognize the gateway by them (a bridge filter cannot
+  # check IP addresses reliably). Only if a VLAN is isolated - otherwise every manifest would stay the same
   :global cfmVlans
   :local rmac ({})
   :local anyIso false
@@ -565,13 +563,13 @@
       }
     }
   }
-  # APs im Inventar (TODO 58, DW4.2.1): Der CAPsMAN entfernt feste WLAN-Interfaces von Identities, die hier
-  # fehlen (AP abgebaut, Hostfile weg). Nur im Manifest der CAPsMAN-Geräte
+  # APs in the inventory (TODO 58, DW4.2.1): the CAPsMAN removes fixed Wi-Fi interfaces of identities that are missing
+  # here (AP dismantled, host file gone). Only in the manifest of the CAPsMAN devices
   :local apl ({})
   :local cmset ({})
   :foreach an,ad in=$inv do={ :if (("," . [:tostr ($ad->"role")] . ",") ~ ",ap,") do={ :set ($apl->[:len $apl]) $an } }
   :foreach c in=$cms do={ :set ($cmset->($c->"n")) 1 }
-  # Version je Gerät, Quellen sammeln (archive/vN bzw. plan)
+  # Version per device, collect the sources (archive/vN or plan)
   :local dv ({})
   :local srcs ({})
   :foreach name,d in=$inv do={
@@ -605,7 +603,7 @@
       :local isrc ("archive/v" . $v)
       :if ($pl > 0) do={ :set isrc "plan" }
       :if ($isrc = $src) do={
-       # Dateiname aus der Seriennummer: Die System-ID einer CHR kann "/" enthalten (TODO 42)
+       # File name from the serial number: the system ID of a CHR may contain "/" (TODO 42)
        :local sfn ""
        :for i from=0 to=([:len ($d->"serial")] - 1) do={ :local c [:pick ($d->"serial") $i]; :if ($c = "/") do={ :set c "_" }; :set sfn ($sfn . $c) }
        :local out ($b . "/live/m/" . $sfn . ".mf")
@@ -638,8 +636,8 @@
           :if ([:len $rmac] > 0) do={ :set ($m->"rmac") $rmac }
           :if ([:len $mk] > 0) do={ :set ($m->"mk") $mk }
           :if ([:typeof ($cmset->$name)] != "nothing" or $rl ~ ",capsman,") do={ :set ($m->"aps") $apl }
-          # Zertifikat (DS3.6, lib/mgr-tls.rsc): Name, bereitliegendes Zertifikat mit Hash; ändert den Manifest-Hash
-          # des Agents nicht (ein neues Zertifikat ist kein Apply)
+          # Certificate (DS3.6, lib/mgr-tls.rsc): name, available certificate with hash; does not change the manifest
+          # hash of the agent (a new certificate is not an apply)
           :if ([:len [:tostr ($cfmG->"tls"->"signer")]] > 0) do={
             :global cfmTlsCn
             :local tf ("live/c/" . $sfn . ".pem")
@@ -650,7 +648,7 @@
             :set ($m->"tls") ({"cn"=[$cfmTlsCn $name];"f"=$tf;"h"=$th;"r"=[:tonum ($cfmG->"tls"->"renew")];"s"=$tsv})
             :if ($rl ~ ",router," and [:len $selfFq] > 0) do={ :set ($m->"tls"->"a") ({$selfFq}) }
           }
-          # offener RouterOS-Auftrag ($cfmUpgrade); ändert den Manifest-Hash des Agents nicht
+          # open RouterOS order ($cfmUpgrade); does not change the manifest hash of the agent
           :if ($pl = 0 and [:typeof ($ord->$name)] = "array") do={ :set ($m->"ros") ($ord->$name) }
           :local body [:serialize to=json $m]
           :local mac [:convert ($key . [:convert $body transform=sha512 to=hex]) transform=sha512 to=hex]
@@ -662,16 +660,16 @@
      }
     }
   }
-  # neue Manifeste gleich für den Backup-Manager ankündigen (DM3.4)
+  # announce new manifests to the backup manager right away (DM3.4)
   :if ($pl = 0) do={ :global cfmMirIdx; :if ([:typeof $cfmMirIdx] != "nothing") do={ :onerror e in={ $cfmMirIdx } do={} } }
   :return $cnt
 }
 
-# work/-Dateien auf Größe (/file get liest nur ~60 KB), Syntax (:parse) und nicht eingesetzte Texte prüfen -> "" oder Liste.
+# Check work/ files for size (/file get only reads ~60 KB), syntax (:parse) and texts not inserted -> "" or a list.
 # Not inserted texts: a file copied from the source tree instead of an archive of tools/release-build.py or
-# tools/upload-seed.sh still holds markers (DG1.7.2); the marker start is written in two parts here, so the
-# generator leaves this line alone
-# dir=<verzeichnis>: statt work/ ($cfmPlan from=)
+# tools/upload-seed.sh still holds markers (DG1.7.2); the marker start is written in two parts here, so the generator
+# leaves this line alone.
+# dir=<directory>: instead of work/ ($cfmPlan from=)
 :global cfmParseWork do={
   :global cfmMB
   :local b [$cfmMB]
@@ -689,12 +687,12 @@
   :return $bad
 }
 
-# ---------- Release / Ringe ----------
-# Nie zwei Releases oder Aufstiege zugleich (DM2.5): Admin, cfm-lease und der Tick ($cfmAutoPromote) lesen rings.dat, rechnen
-# und schreiben es zurück - ein Release kopiert dazwischen sekundenlang das Archiv. $cfmRelLock wartet bis zu 120 s auf
-# einen laufenden Vorgang (älter als 10 min = liegengeblieben) und liefert die Kennung der Sperre, 0 = der andere läuft
-# noch. $cfmRelLock free=<Kennung> gibt nur die eigene frei: Ein Release tut das vor Hook und Push, danach kann schon der
-# nächste Vorgang die Sperre haben
+# ---------- Releases / rings ----------
+# Never two releases or promotions at once (DM2.5): admin, cfm-lease and the tick ($cfmAutoPromote) read rings.dat,
+# compute and write it back - in between, a release copies the archive for seconds. $cfmRelLock waits up to 120 s for a
+# running operation (older than 10 min = left behind) and returns the ID of the lock, 0 = the other one is still
+# running. $cfmRelLock free=<ID> only releases one's own: a release does so before hook and push, after that the next
+# operation may already hold the lock
 :global cfmRelLock do={
   :global cfmRelBusy
   :if ([:typeof $free] != "nothing") do={ :if ([:tostr $cfmRelBusy] = [:tostr $free]) do={ :set cfmRelBusy }; :return 0 }
@@ -704,7 +702,7 @@
     :if (![$busy]) do={
       :local t [:tonsec [:timestamp]]
       :set cfmRelBusy $t
-      # haben zwei zugleich zugegriffen, gilt der spätere Eintrag
+      # if two accessed it at once, the later entry counts
       :delay 50ms
       :if ($cfmRelBusy = $t) do={ :return $t }
     }
@@ -713,7 +711,7 @@
   }
   :return 0
 }
-# Fehlertext ohne den Zusatz " (:error; line N)", den RouterOS anhängt - für das Weiterreichen eines Fehlers
+# Error text without the addition " (:error; line N)" that RouterOS appends - for passing an error on
 :global cfmErrTxt do={
   :local t [:tostr $1]
   :local p [:find $t " (:error"]
@@ -739,12 +737,12 @@
   :if (![$cfmIsPrimary]) do={ :error {%MGR014%} }
   :local bad [$cfmParseWork]
   :if ([:len $bad] > 0) do={ :error ({%MGR015 bad=$bad%}) }
-  # inhaltliche Prüfung (mgr-check): Fehler stoppen das Release, force=yes übergeht sie.
-  # Der Prüfer kommt aus work/ (TODO 21): Nach einem Framework-Update kennt der installierte die
-  # neuen Kennzeichen noch nicht und hielte das erste Release auf. Lädt die neue Fassung nicht,
-  # prüft die installierte. Den WLAN-Teil (lib/mgr-checkw.rsc) lädt $cfmCheck selbst aus work/.
-  # Rollback auf diesem Manager (DM1.4): Warnung, aber kein Abbruch - der Code des letzten Release gilt, auch für den
-  # Prüfer; scheitert der Apply der neuen Version wieder, rollt er zurück und markiert sie als bad wie sonst auch
+  # check of the contents (mgr-check): errors stop the release, force=yes ignores them. The checker comes from work/
+  # (TODO 21): after a framework update the installed one does not know the new settings yet and would hold up the first
+  # release. If the new version does not load, the installed one checks. $cfmCheck itself loads the Wi-Fi part
+  # (lib/mgr-checkw.rsc) from work/. Rollback on this manager (DM1.4): warning but no abort - the code of the last
+  # release is valid, for the checker as well; if the apply of the new version fails again, it rolls back and marks it
+  # as bad as usual
   :global cfmMgrRollback
   :local rb [$cfmMgrRollback]
   :if ([:len $rb] > 0) do={
@@ -764,8 +762,8 @@
   :local rg [$cfmRings]
   :local v (($rg->"latest") + 1)
   :local idx ({})
-  # Archiv per /file/copy (TODO 71): /file/add|set contents= protokolliert RouterOS samt Inhalt (system,info,
-  # mit Syslog ~750 KB je Release übers Netz), /file/copy gar nicht. Ohne /file/copy wie bisher
+  # Archive with /file/copy (TODO 71): RouterOS logs /file/add|set contents= including the content (system,info, with
+  # syslog ~750 KB per release over the network), /file/copy not at all. Without /file/copy as before
   :foreach f in=$files do={
     :local n [/file/get $f name]
     :local rel [:pick $n ([:len $b] + 6) [:len $n]]
@@ -775,7 +773,7 @@
     :onerror e in={ /file/copy $f name=$t } do={ $cfmWrite $t $c }
     :set ($idx->$rel) [:convert $c transform=sha512 to=hex]
   }
-  # rsc-check: erlaubt json-typ (date nur für Menschen, cfm liest es nicht zurück)
+  # rsc-check: allow json-typ (date only for humans, cfm does not read it back)
   :local ix ({"v"=$v;"msg"=[:tostr $msg];"date"=([/system/clock/get date] . " " . [/system/clock/get time]);"files"=$idx})
   $cfmWrite ($b . "/archive/v" . $v . "/index.dat") [:serialize to=json $ix]
   :local now [$cfmNow]
@@ -785,9 +783,9 @@
   }
   $cfmWrite ($b . "/meta/rings.dat") [:serialize to=json $rg]
   :local n [$cfmManifests]
-  # Ringe und Manifeste stehen: Sperre auf, Hook und Push können bei nicht erreichbaren Geräten dauern
+  # Rings and manifests are done: release the lock, hook and push can take long if devices cannot be reached
   $cfmRelLock free=$lk
-  # Kommentar mit Leerzeichen absetzen (msg="Text" wie msg=" Text")
+  # Separate the comment with a space (msg="text" like msg=" text")
   :local mt [:tostr $msg]
   :if ([:len $mt] > 0 and [:pick $mt 0 1] != " ") do={ :set mt (" " . $mt) }
   :put ({%MGR048 v=$v f=[:len $idx] n=$n mt=$mt%})
@@ -831,8 +829,8 @@
   :global cfmMB; :global cfmRelease; :global cfmWrite; :global cfmHook; :global cfmFileEx
   :local b [$cfmMB]
   :if (![$cfmFileEx ($b . "/archive/v" . $ver . "/index.dat")]) do={ :error ({%MGR024 ver=$ver%}) }
-  # work/ durch den alten Stand ersetzen (nicht gesichert, Admin-Guide 12), dann normal releasen. Nur Abweichendes anfassen
-  # (Flash); erst kopieren, dann entfernen, was es in der alten Version nicht gab
+  # replace work/ by the old state (not saved, admin guide 12), then release normally. Only touch what differs (flash);
+  # copy first, then remove what did not exist in the old version
   :global cfmRelLock; :global cfmErrTxt
   :local lk [$cfmRelLock]
   :if ($lk = 0) do={ :error {%MGR072%} }
@@ -859,14 +857,14 @@
   } do={ :set er [$cfmErrTxt $e] }
   $cfmRelLock free=$lk
   :if ([:len $er] > 0) do={ :error $er }
-  # force: ein alter, bewährter Stand soll nicht an neueren Prüfregeln scheitern
+  # force: an old, proven state should not fail because of newer check rules
   :local v [$cfmRelease msg=({%MGR049 ver=$ver%}) all=$all force="yes"]
   $cfmHook ev="rollback" ver=$v host=("from-v" . $ver)
 }
 
-# ---------- Archiv aufräumen (DG2.4) ----------
-# Behält die letzten archiveKeep Versionen (global.rsc, Standard 5) und alle Versionen, die ein
-# Ring nutzt oder die ein Gerät meldet (angewendet, ausstehend, als fehlerhaft markiert).
+# ---------- Clean up the archive (DG2.4) ----------
+# Keeps the last archiveKeep versions (global.rsc, default 5) and all versions that a ring uses or a device reports
+# (applied, pending, marked as broken).
 :global cfmArchivePrune do={
   :global cfmSt
   :global cfmMB; :global cfmRings; :global cfmInvLoad; :global cfmJson; :global cfmG
@@ -889,7 +887,7 @@
     :local vs [:pick [/file/get $f name] [:len $pre] 99]
     :if ([:tonum $vs] <= $lim and [:typeof ($used->$vs)] = "nothing") do={
       :local dd ($pre . $vs)
-      # index.dat zuerst: eine halb gelöschte Version gilt damit sofort als nicht vorhanden
+      # index.dat first: this way a half deleted version counts as missing right away
       :onerror e in={ /file/remove [find where name=($dd . "/index.dat")] } do={}
       :foreach x in=[/file/find where name~("^" . $dd . "/") and type!="directory"] do={ /file/remove $x }
       :local ds [/file/find where name~("^" . $dd . "(/|\$)") and type="directory"]

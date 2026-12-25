@@ -1583,7 +1583,7 @@ rv=$(mgr '$cfmRelease msg=" e2e DG2.5"' | grep -o 'Release v[0-9]*' | tr -dc 0-9
 [ -n "$rv" ] && ok "release v$rv with a rule only in this version" || bad "release with new rule"
 for v in 1 3; do
   h=cm1; [ $v = 3 ] && h=cm2
-  expect $v '[:len [/log/find where message~"PRIVATE KEY"]] = 0 and [:len [/log/find where message~"Reconciler-Bibliothek"]] = 0 and [:len [/log/find where message~"^e2e71"]] > 0' "$h: neither private key (rekey) nor archive content (release) in the log, system,info recorded (TODO 71)"
+  expect $v '[:len [/log/find where message~"PRIVATE KEY"]] = 0 and [:len [/log/find where message~"reconciler library"]] = 0 and [:len [/log/find where message~"^e2e71"]] > 0' "$h: neither private key (rekey) nor archive content (release) in the log, system,info recorded (TODO 71)"
   r $v '/system/logging/remove [find where prefix="e2e71"]' >/dev/null
 done
 a=$(mfhas sw1 e2e-mark); [ "$a" = true ] && ok "sw1 (ring 0): manifest by the rules of v$rv" || bad "sw1 (ring 0): rule of the new version missing ($a)"

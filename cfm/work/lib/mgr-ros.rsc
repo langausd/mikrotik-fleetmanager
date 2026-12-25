@@ -135,7 +135,8 @@
 }
 
 # Liegt Version $1 in einem der Bereiche $2 (device-mode allowed-versions, "7.24.4..7.*,7.23.7..7.23.*")? "*" steht für
-# jede Fortsetzung, ein Eintrag ohne ".." für genau diese Version
+# jede Fortsetzung, ein Eintrag ohne ".." für genau diese Version. Eine Angabe in anderer Form hält nichts auf (7.25.2
+# nennt "7186604..7ffffff,7.23.7+,6.49.22+" und installierte 7.24.1 trotzdem, Labor 2026-12-25)
 :global cfmVerIn do={
   :global cfmVerGe
   :local v [:tostr $1]
@@ -145,6 +146,7 @@
     :local p [:find $t ","]
     :local x [:pick $t 0 $p]
     :set t [:pick $t ($p + 1) [:len $t]]
+    :if ([:len $x] > 0 and !($x ~ "^[0-9]+\\.[0-9][0-9.]*(\\.\\.[0-9]+\\.[0-9.]*\\*?)?\$")) do={ :return true }
     :local q [:find $x ".."]
     :local lo $x; :local hi $x
     :if ([:typeof $q] = "num") do={ :set lo [:pick $x 0 $q]; :set hi [:pick $x ($q + 2) [:len $x]] }

@@ -1653,7 +1653,8 @@ einer älteren startet es neu und bleibt auf seiner Version. cfm meldete danach 
 
 **Entscheidung:** Der Agent meldet die Bereiche im Status (`av`). `$cfmUpgrade` erteilt für eine Version außerhalb keinen
 Auftrag und nennt den Grund, auch mit `check=yes`. Die übrigen Geräte bekommen ihren Auftrag. Hat jemand am Gerät
-`install-any-version` freigegeben, gilt keine Grenze.
+`install-any-version` freigegeben, gilt keine Grenze. Angaben in anderer Form (7.25.2: `7186604..7ffffff,7.23.7+,…`)
+halten nichts auf.
 
 ## <a id="dp"></a>DP · Ports und VLANs
 

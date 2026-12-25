@@ -13,8 +13,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Überblick
 
-* **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-25 für
-  1.0 (Gesamttest 730 und 731 Prüfungen, VRRP 246, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
+* **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-26 für
+  1.0 (Gesamttest 733 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
   unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
 * **Hardware:** cfm läuft an zwei Standorten mit 14 Geräten, alle mit RouterOS 7.25.2 (zweiter Standort seit
   2026-11-28, erster seit 2026-12-01); am zweiten routen seit dem
@@ -335,6 +335,19 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     Release, beide Ringe. Kurzlebiges zieht auf die RAM-Disk um (`cfm-APL077`), der Spiegel holt danach nur Geändertes.
     Zurück mit `$cfmRollback` auf die Version mit 0.9.2 und noch einmal auf 1.0, ohne Fehler.
   * **Tool-Tests** grün, auch mit `LC_ALL=C`.
+* **7.25.2, Kandidat für 1.0, 2026-12-25/26** (CAPsMAN nur mit Rolle `capsman` DW1.5.1, Fix für den Adresstausch bei Leases DG4.8):
+  * **Gesamttest** auf `a17cc55` deutsch **733/733**. Davor auf `3ff05d3` englisch die Grundschritte **119/119** und 14b/14c
+    **75/75**.
+  * **Aufnahme** auf `3ff05d3`, zum ersten Mal mit den zweisprachigen Vorlagen: `key pin` **44/44**, `dhcp queue` englisch
+    **46/46**, `manual` **31/31**, `devmode` englisch **37/37**. **Wizard 24/24, MLAG 78/78.**
+  * **VRRP** auf `3ff05d3` **246/246**, auf `a17cc55` **254/255** (neu: Schritt 13b, Adresstausch). Das ✘ war ein Rennen im Test:
+    Der Tick reparierte den Schlüssel von r2 kurz vor der Prüfung. Der Test hält ihn jetzt an.
+  * **Gegenprobe:** Schritt 13b mit dem alten Code schlägt auf allen drei Routern fehl.
+  * **Update 0.9.2 → 1.0 ohne die Rolle `capsman`**, 21 Prüfungen ohne Fehler: Rolle vorher vergeben ändert am WLAN nichts
+    (0/0/0). Vergessen: Release abgelehnt, der Manager bleibt CAPsMAN. Danach Rolle nachgeholt, Release, zurück auf 0.9.2 und
+    wieder vor.
+  * **Rote Läufe durch den Testrechner:** Mit drei Laboren zugleich und vollem Swap kamen in MLAG 10 und in einem VRRP-Lauf 10
+    Fehlschläge dazu. MLAG war danach grün. Hinter dem VRRP-Lauf steckt ein Rennen, siehe TODO 135.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 * **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `44258a5`):**
   `e2e.sh fresh` 656/663. Alle sieben ✘ haben eine Ursache: 7.26rc2 setzt im device-mode

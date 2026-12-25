@@ -4,7 +4,7 @@
 
 Hier steht nur, was noch offen ist. Erledigtes mit Nummern, Verlauf und behobene Fehler: [DONE.md](DONE.md). Was auf
 Hardware noch zu prüfen ist: [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). Neue Punkte bekommen die nächste freie
-Nummer (zuletzt vergeben: 134).
+Nummer (zuletzt vergeben: 135).
 
 **Vor 1.0**
 
@@ -36,6 +36,7 @@ Nummer (zuletzt vergeben: 134).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 80, 81 | Standortkopplung | Messung gegen den Tunnel der Internet-Router, danach entscheiden; DynDNS per Anbieter-API |
+| 135 | VRRP: DHCP und WireGuard bleiben selten auf dem dritten Router an | Rennen beim Wechsel, bisher zweimal im Labor; Abhilfe entscheiden |
 | 67 | VIP als Gateway | Ausfall des Internet-Routers prüfen; Ziel: Transfernetz |
 | 13 | IPv6 | Hardware; VRRP, feste Adressen, isolierte VLANs |
 | 68, 63 | DNS und Zeit | alte Resolver abbauen; OpenBeken-Uhrzeit prüfen |
@@ -308,3 +309,10 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     dazu Fixe für SSH, Port-Zustände im Switch-Chip nach einem Neustart und die Verzögerung nach falschen Anmeldungen. Labor mit
     7.25.3 grün ([TEST-STATUS.md](TEST-STATUS.md)). Offen: ringweise einspielen. Danach gehen Downgrades nur noch bis
     7.24.4 (DV1.7).
+135. **VRRP: Nach einem Wechsel bleiben DHCP und WireGuard selten auf einem Backup an** (Rest von 110, DR1.5.1; Labor 2026-12-25,
+    `e2e-vrrp.sh` Schritt 6, 7.25.2): r1 fällt aus, cm1 (dritter Router) wird Master und in derselben Sekunde wieder Backup.
+    `on-master` fand `running` nach 5 s trotzdem wahr und schaltete `dhcp20`, `wg-admin` und den Standort-Tunnel ein, die
+    Wiederholung von `on-backup` nach 7 s schaltete nicht ab. So blieb es bis zum nächsten echten Wechsel, eine
+    Anfrage durch den Tunnel scheiterte. *Nachstellen gelang nicht:* 90 Wechsel mit r1 aus/an (in 40 davon 2600 Proben, nie
+    `running` und `backup` zugleich wahr) und 25-mal cm1 für 1,6 s eingefroren. Aufgetreten nur bei stark ausgelastetem Testrechner. Wege: `on-master`
+    und `on-backup` zusätzlich nach `backup` fragen; oder ein Minuten-Takt auf Routern mit VRRP, der auf einem Backup abschaltet.

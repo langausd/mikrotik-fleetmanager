@@ -964,6 +964,8 @@ steht, speichert es nicht (`cfm-MGR070`). Entfernt wird ein Gerät nur von Hand 
 * Der Onboarding-Tick schreibt seine Sitzung nicht zurück, wenn `$cfmOnboardAbort` sie inzwischen beendet hat.
 * `cfm-port-*` und `cfm-ssid-*` schreiben erst ihre Zustandsdatei und schalten dann. `cfm-port-*` wartet einen laufenden
   Apply ab (höchstens 60 s), der den Port sonst zurückstellte.
+* `$cfmPlan` wartet, bis ein laufender Agent auf dem Gerät fertig ist. Vorher blieb der Probelauf ohne Ergebnis und
+  meldete nach zwei Minuten einen Fehler.
 
 ### <a id="dm3"></a>DM3 · Redundanz
 

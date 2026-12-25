@@ -477,7 +477,8 @@
   # show=yes: alle Soll-Objekte statt der Änderungen ($cfmShow objects=yes, DU1.2)
   :local sh ""
   :if ($show = "yes") do={ :set sh ";\\\"show\\\"=\\\"yes\\\"" }
-  :local c (":execute \":global cfmArg {\\\"mode\\\"=\\\"plan\\\";\\\"id\\\"=\\\"" . $id . "\\\"" . $sh . "}; /system script run cfm-agent\"")
+  # Läuft der Agent dort gerade (Takt, Apply), erst sein Ende abwarten: Ein zweiter Start bliebe ohne Ergebnis
+  :local c (":execute \":local w 0; :while ([:len [/system/script/job/find where script=\\\"cfm-agent\\\"]] > 0 and \\\$w < 60) do={ :delay 1s; :set w (\\\$w + 1) }; :global cfmArg {\\\"mode\\\"=\\\"plan\\\";\\\"id\\\"=\\\"" . $id . "\\\"" . $sh . "}; /system script run cfm-agent\"")
   :local r [$cfmExec ip=($d->"ip") cmd=$c]
   :if (($r->"exit-code") != 0) do={ :error ({%SHW047 output=($r->"output")%}) }
   :put ({%SHW048 host=$host%})

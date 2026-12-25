@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/i18n.py (DG1.7.2): Marker, Escaping je Zielsprache, Log-IDs, Muster für das Labor."""
+"""Tests for tools/i18n.py (DG1.7.2): markers, escaping per target language, log IDs, patterns for the lab."""
 import os
 import re
 import subprocess
@@ -39,7 +39,7 @@ class Render(unittest.TestCase):
         self.assertEqual(i18n.expand("{%TST004%}", TAB, "js"), '"Klammer {x} bleibt"')
 
     def test_einzelner_platzhalter_bleibt_string(self):
-        # nur ein Platzhalter: "" davor, damit das Ergebnis ein String ist
+        # only one placeholder: "" in front, so that the result is a string
         self.assertEqual(i18n.expand("{%TST005 a=$n%}", TAB, "rsc"), '"nur " . $n')
         self.assertEqual(i18n.expand("{%TST005 a=n%}", TAB, "js"), '"nur " + (n)')
 
@@ -47,14 +47,14 @@ class Render(unittest.TestCase):
         self.assertIn("<\\/script>", i18n.expand("{%TST006 n=1%}", TAB, "js"))
 
     def test_log_text_ascii(self):
-        # Remote-Syslog macht aus Nicht-ASCII "?": :log und :error bekommen die Umschrift beim Bauen
+        # Remote syslog turns non-ASCII into "?": :log and :error get the conversion when building
         want = '"cfm-TST007 Geraet " . $n . " laeuft - Groesse uebrig"'
         for pre in (":log warning (", ":error (", ':if ($x) do={ :log info (', '$cfmWarn ("x"); :log info ('):
             self.assertEqual(i18n.expand(pre + "{%TST007 n=$n%})", TAB, "rsc"), pre + want + ")", pre)
 
     def test_log_huelle_setzt_zur_laufzeit_um(self):
-        # $cfmLog/$cfmWarn setzen selbst um ($cfmAsc) und zeigen den Text im Probelauf: Umlaute bleiben (TODO 111),
-        # Zeichen ohne Umschrift sind trotzdem ein Fehler beim Bauen
+        # $cfmLog/$cfmWarn convert themselves ($cfmAsc) and show the text in the dry run: umlauts stay (TODO 111),
+        # characters without a conversion are an error when building nevertheless
         for pre in ("$cfmLog (", "$cfmWarn (", ':log info "x"; $cfmWarn ('):
             self.assertIn("Gerät", i18n.expand(pre + "{%TST007 n=$n%})", TAB, "rsc"), pre)
         tab = dict(TAB, TST008={"log": True, "text": "Smiley ☺"})
@@ -62,7 +62,7 @@ class Render(unittest.TestCase):
             i18n.expand("$cfmWarn ({%TST008%})", tab, "rsc")
 
     def test_asc_tabelle_wie_generator(self):
-        # $cfmAsc (agent.rsc, mgr-core.rsc) muss dieselben Zeichen umsetzen wie ASCII_MAP
+        # $cfmAsc (agent.rsc, mgr-core.rsc) has to convert the same characters as ASCII_MAP
         import re
         for fn in ("cfm/work/lib/agent.rsc", "cfm/work/lib/mgr-core.rsc"):
             s = open(os.path.join(i18n.ROOT, fn), encoding="utf-8").read()
@@ -102,7 +102,7 @@ class Render(unittest.TestCase):
 
 class Tabellen(unittest.TestCase):
     def test_sprachen_gleich(self):
-        # beide Tabellen: gleiche IDs, Flags, Platzhalter und Maschinenwerte
+        # both tables: same IDs, flags, placeholders and machine values
         de, en = i18n.load_table("de"), i18n.load_table("en")
         self.assertEqual(sorted(de), sorted(en))
         for m in de:
@@ -126,7 +126,7 @@ class Tabellen(unittest.TestCase):
 
 
 class Einbetten(unittest.TestCase):
-    """embed (0.9.1): Werkzeuge als einzelne Datei tragen ihre Texte in einem erzeugten Block"""
+    """embed (0.9.1): tools as a single file carry their texts in a generated block"""
 
     SRC = ('import sys\n\n' + i18n.EMBED_START + "\nalt\n" + i18n.EMBED_END + "\n\n"
            'def f(n):\n    return T("TQQ001", n=n) + "|" + T("TQQ002")\n')
@@ -154,13 +154,13 @@ class Einbetten(unittest.TestCase):
             self.tabellen(d)
             out = i18n.embed(self.SRC, table_dir=d)
             self.assertNotIn("TQQ003", out)
-            self.assertEqual(i18n.embed(out, table_dir=d), out)  # zweimal gleich
+            self.assertEqual(i18n.embed(out, table_dir=d), out)  # twice the same
             self.assertEqual(self.lauf(out, "de")["f"](3), "cfm-TQQ001 Gerät 3 fehlt|Klammer {x} bleibt")
             g = self.lauf(out, "en")
             self.assertEqual(g["f"](3), "cfm-TQQ001 device 3 missing|brace {x} stays")
             g["set_lang"]("de")
             self.assertEqual(g["LANG"], "de")
-            g["set_lang"]("xx")  # unbekannt: weiter mit CFM_LANG/Locale
+            g["set_lang"]("xx")  # unknown: go on with CFM_LANG/locale
             self.assertIn(g["LANG"], ("de", "en"))
 
     def test_shell(self):
@@ -215,13 +215,13 @@ class Muster(unittest.TestCase):
         r = subprocess.run([sys.executable, os.path.join(HERE, "i18n.py"), "text", "--lang", "de", "--re", "APL" + "999"],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 1)
-        self.assertTrue(r.stdout)  # grep -q "" träfe alles
+        self.assertTrue(r.stdout)  # grep -q "" would match everything
         self.assertNotIn(r.stdout, "cfm-APL033 Platz fehlt")
 
 
     def test_cfmasc_gleich_ascii_map(self):
-        # $cfmAsc (Umschrift zur Laufzeit, TODO 115) steht in agent.rsc und mgr-core.rsc: beide gleich und mit
-        # denselben Paaren wie ASCII_MAP des Generators
+        # $cfmAsc (conversion at run time, TODO 115) is in agent.rsc and mgr-core.rsc: both the same and with the same
+        # pairs as ASCII_MAP of the generator
         lib = os.path.join(HERE, "..", "cfm", "work", "lib")
         fns = []
         for f in ("agent.rsc", "mgr-core.rsc"):

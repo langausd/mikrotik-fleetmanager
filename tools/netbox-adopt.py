@@ -1,32 +1,33 @@
 #!/usr/bin/env python3
-"""netbox-adopt – Plan aus NetBox als Vorschlag für die Site-Daten (TODO 55, DT2.5).
+"""netbox-adopt – plan from NetBox as a proposal for the site data (TODO 55, DT2.5).
 
-Gegenrichtung zu netbox-import.py: Was in NetBox geplant ist, wird als unified diff gegen ein Site-Overlay gezeigt
-(oder mit --write dort eingetragen). NetBox selbst schreibt nie in cfm (DT2.2) – das Tool läuft beim Admin, und
-übernommen wird erst mit upload-seed.sh --site (bzw. dem cfm-Editor) und einem Release.
+Other direction than netbox-import.py: what is planned in NetBox is shown as a unified diff against a site overlay
+(or entered there with --write). NetBox itself never writes to cfm (DT2.2) – the tool runs at the admin's side, and
+it only takes effect with upload-seed.sh --site (or the cfm editor) and a release.
 
-  hosts/<gerät>.rsc  "ports" aus dem Custom Field cfm_port der Interfaces, "portDefault" aus cfm_port_default,
-                     "links" aus Kabeln zwischen zwei Geräten mit Hostfile ("<port>"="<gerät>:<port>")
-  leases.rsc         Adressen mit DNS-Namen in einem Prefix mit VLAN mit MAC (am Interface des Geräts bzw. der VM, sonst
-                     "cfm-Lease <MAC>" in der Beschreibung wie vom Start-Import), die keinem cfm-Gerät gehören: neue Lease bzw. geänderte MAC/Adresse (Name = erstes Label des DNS-Namens)
-  vlans.rsc          VLANs, die es nur in NetBox gibt, als Kommentar-Vorschlag am Ende (Zone, DHCP usw. entscheidet der Admin)
-  Bonds (DP2.1)      LAG-Interfaces eines Geräts -> "bonds"={"<LAG>"={"slaves"="<Mitglieder>"}} im Hostfile (andere
-                     Schlüssel wie mode bleiben), das Profil (cfm_port der LAG) unter "ports"
-  MLAG (DP2.2)       LAG gleichen Namens an beiden Knoten eines Paars aus mlag.rsc -> Zeile
-                     :set ($cfmMlag->"<Paar>"->"bonds"->"<LAG>") {"id"=…;"ports"=…;"profile"=…} am Ende von mlag.rsc
-                     (neue id = höchste des Paars + 1, prüfen); peer-<Paar> nur verglichen
-  wireguard.rsc      Tunnel wg-site-<Standort> nur in NetBox -> Kommentar-Vorschlag für "sites" (pubkey, nets ergänzt
-                     der Admin; endpoint aus der outside IP der Termination, wenn gepflegt)
+  hosts/<device>.rsc "ports" from the custom field cfm_port of the interfaces, "portDefault" from cfm_port_default,
+                     "links" from cables between two devices with a host file ("<port>"="<device>:<port>")
+  leases.rsc         addresses with a DNS name in a prefix with a VLAN with a MAC (on the interface of the device or VM,
+                     otherwise "cfm-Lease <MAC>" in the description as from the initial import) that belong to no cfm
+                     device: new lease or changed MAC/address (name = first label of the DNS name)
+  vlans.rsc          VLANs that only exist in NetBox, as a comment proposal at the end (zone, DHCP etc. are up to the admin)
+  Bonds (DP2.1)      LAG interfaces of a device -> "bonds"={"<LAG>"={"slaves"="<members>"}} in the host file (other
+                     keys like mode stay), the profile (cfm_port of the LAG) under "ports"
+  MLAG (DP2.2)       LAG of the same name on both nodes of a pair from mlag.rsc -> line
+                     :set ($cfmMlag->"<pair>"->"bonds"->"<LAG>") {"id"=…;"ports"=…;"profile"=…} at the end of mlag.rsc
+                     (new id = highest one of the pair + 1, check it); peer-<pair> only compared
+  wireguard.rsc      tunnel wg-site-<site> only in NetBox -> comment proposal for "sites" (the admin adds pubkey and
+                     nets; endpoint from the outside IP of the termination if maintained)
 
-Nichts wird gelöscht: Was nur in cfm steht, nennt das Tool als Hinweis. Kommentare und Reihenfolge der Dateien bleiben;
-neue Einträge kommen ans Ende des jeweiligen Blocks. Lässt sich ein Block nicht sicher lesen, gibt es einen Hinweis.
+Nothing is deleted: what is only in cfm is reported as a note. Comments and order of the files stay;
+new entries go to the end of their block. If a block cannot be read safely, there is a note.
 
-Aufruf (aus dem Wurzelverzeichnis des Repos):
+Usage (from the root directory of the repo):
   tools/netbox-adopt.py --overlay site-a --netbox https://netbox.example --token-file <ro-token> --site <slug>
-  tools/netbox-adopt.py --overlay site-a --plan plan.json         # Plan aus netbox-compare.py --save-plan
-  … --diff-file vorschlag.diff    Diff zusätzlich als Datei (anwenden: patch -p1 -d site-a < vorschlag.diff)
-  … --write                    die Dateien im Overlay ändern
-Exit-Code: 0 = keine Änderung, 1 = Vorschlag vorhanden, 2 = Fehler.
+  tools/netbox-adopt.py --overlay site-a --plan plan.json         # plan from netbox-compare.py --save-plan
+  … --diff-file proposal.diff  diff additionally as a file (apply: patch -p1 -d site-a < proposal.diff)
+  … --write                    change the files in the overlay
+Exit code: 0 = no change, 1 = proposal available, 2 = error.
 """
 import argparse
 import difflib
@@ -44,7 +45,7 @@ _spec = importlib.util.spec_from_file_location("nbabgleich", _ab)
 ab = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(ab)
 
-# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---
+# --- cfm-i18n: generated by tools/i18n.py embed from cfm/i18n/*.tsv, do not edit by hand ---
 _I18N = {
     'de': {
         'TNA001': "{w}: kein ':global cfmHost {{' über mehrere Zeilen - {k} von Hand",
@@ -166,7 +167,7 @@ _I18N = {
 import os as _i18n_os  # noqa: E402
 
 def _i18n_lang(cli=None):
-    """--lang, CFM_LANG, release-lang neben tools/, Locale (de_* -> de, sonst en)"""
+    """--lang, CFM_LANG, release-lang next to tools/, locale (de_* -> de, otherwise en)"""
     loc = _i18n_os.environ.get("LC_ALL") or _i18n_os.environ.get("LC_MESSAGES") or _i18n_os.environ.get("LANG") or ""
     cands = [cli, _i18n_os.environ.get("CFM_LANG")]
     try:
@@ -183,14 +184,14 @@ LANG = _i18n_lang()
 
 
 def set_lang(lang):
-    """Sprache umstellen (z.B. --lang oder Einstellung des Aufrufers); unbekannte bleiben ohne Wirkung."""
+    """Switch the language (e.g. --lang or a setting of the caller); unknown ones have no effect."""
     global LANG
     LANG = _i18n_lang(lang)
 
 
 def T(mid, **kw):
     return _I18N[LANG][mid].format(**kw)
-# --- cfm-i18n Ende ---
+# --- cfm-i18n end ---
 
 ENTRY = re.compile(r'^(\s*)"([^"]+)"="([^"]*)"(;?)\s*$')
 NAME_OK = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$")
@@ -203,7 +204,7 @@ def natkey(s):
 # ---------------------------------------------------------------- Hostfile
 
 def _host_block(lines):
-    """Zeilenbereich von ':global cfmHost {' bis zur schließenden '}' -> (start, ende) oder None"""
+    """Line range from ':global cfmHost {' to the closing '}' -> (start, end) or None"""
     st = next((i for i, l in enumerate(lines) if re.match(r"^:global cfmHost \{\s*$", l)), None)
     if st is None:
         return None
@@ -212,7 +213,7 @@ def _host_block(lines):
 
 
 def set_map(text, key, want, hinweise, wer):
-    """Block "key"={…} im Hostfile: Werte aus want setzen (nichts löschen). -> neuer Text"""
+    """Block "key"={…} in the host file: set values from want (delete nothing). -> new text"""
     if not want:
         return text
     lines = text.split("\n")
@@ -224,7 +225,7 @@ def set_map(text, key, want, hinweise, wer):
     kre = re.compile(r'^(\s*)"%s"=\{(.*)$' % re.escape(key))
     bi = next((i for i in range(st + 1, en) if kre.match(lines[i])), None)
     if bi is None:
-        # neuer Block als erster Eintrag (endet mit ";", weil danach noch etwas kommt) oder einziger
+        # new block as the first entry (ends with ";" because something follows) or the only one
         last = en - 1 > st
         body = ['    "%s"="%s"%s' % (k, v, ";" if j < len(want) - 1 else "")
                 for j, (k, v) in enumerate(sorted(want.items(), key=lambda x: natkey(x[0])))]
@@ -290,7 +291,7 @@ def set_scalar(text, key, val, hinweise, wer):
 
 
 def host_values(text, key):
-    """aktuelle Einträge eines Blocks (ein- oder mehrzeilig) und Skalare -> dict"""
+    """current entries of a block (one or several lines) and scalars -> dict"""
     m = re.search(r'"%s"=\{(.*?)\}' % re.escape(key), text, re.S)
     return dict(re.findall(r'"([^"]+)"="([^"]*)"', m.group(1))) if m else {}
 
@@ -315,7 +316,7 @@ def _tokens(text):
 
 
 def _val(tk, i):
-    """Wert ab tk[i] -> (wert, nächster Index); Arrays als dict (mit Schlüsseln) bzw. list"""
+    """Value from tk[i] on -> (value, next index); arrays as dict (with keys) or list"""
     t = tk[i]
     if t == "(":
         v, i = _val(tk, i + 1)
@@ -343,7 +344,7 @@ def _val(tk, i):
 
 
 def ros_global(text, var):
-    """:global <var> {…} bzw. ({}) samt späterer Zeilen :set ($var->"a"->"b") <wert> -> dict"""
+    """:global <var> {…} or ({}) including later lines :set ($var->"a"->"b") <value> -> dict"""
     r = {}
     tk = _tokens(text)
     i = 0
@@ -372,7 +373,7 @@ def ros_global(text, var):
 
 
 def ros_lit(v):
-    """Python-Wert -> RouterOS-Literal (dict mit Schlüsseln, Text in Anführungszeichen, Zahlen ohne)"""
+    """Python value -> RouterOS literal (dict with keys, text in quotation marks, numbers without)"""
     if isinstance(v, dict):
         return "{" + ";".join('"%s"=%s' % (k, ros_lit(x)) for k, x in v.items()) + "}"
     if isinstance(v, list):
@@ -383,7 +384,7 @@ def ros_lit(v):
 
 
 def set_bonds(text, want, hinweise, wer):
-    """Hostfile "bonds" setzen: want {LAG: slaves}; vorhandene Einträge behalten ihre übrigen Schlüssel -> neuer Text"""
+    """Set "bonds" of the host file: want {LAG: slaves}; existing entries keep their other keys -> new text"""
     if not want:
         return text
     lines = text.split("\n")
@@ -397,7 +398,7 @@ def set_bonds(text, want, hinweise, wer):
         body = {k: {"slaves": v} for k, v in sorted(want.items(), key=lambda x: natkey(x[0]))}
         lines.insert(st + 1, '  "bonds"=%s%s' % (ros_lit(body), ";" if en - 1 > st else ""))
         return "\n".join(lines)
-    # Ende des Blocks per Klammerzählung (Zeichenketten mit Klammern gibt es in bonds nicht)
+    # End of the block by counting brackets (there are no strings with brackets in bonds)
     depth, ei = 0, None
     for i in range(bi, en + 1):
         for ch in lines[i]:
@@ -431,7 +432,7 @@ def set_bonds(text, want, hinweise, wer):
 
 
 def host_bonds(text):
-    """Hostfile "bonds" -> dict (leer, wenn es keinen Block gibt oder er nicht lesbar ist)"""
+    """Host file "bonds" -> dict (empty if there is no block or it is not readable)"""
     m = re.search(r'"bonds"=\{', text)
     if not m:
         return {}
@@ -449,7 +450,7 @@ def host_bonds(text):
 
 
 def _lags(ifs):
-    """LAG-Interfaces eines Geräts -> {LAG: (spec, [Mitglieder])}"""
+    """LAG interfaces of a device -> {LAG: (spec, [members])}"""
     out = {}
     for n, e in ifs.items():
         if e.get("type") == "lag":
@@ -464,7 +465,7 @@ LENTRY = re.compile(r'^(\s*)"([A-Za-z0-9-]+)"=\{(.*)\}(;?)\s*$')
 
 
 def parse_leases(text):
-    """-> {vid: {name: {"mac", "ip", "line"}}} aus Block- und :set-Form"""
+    """-> {vid: {name: {"mac", "ip", "line"}}} from the block and the :set form"""
     r = {}
     vid = None
     for i, l in enumerate(text.split("\n")):
@@ -502,7 +503,7 @@ def lease_text(mac, ip):
 
 
 def leases_apply(text, changes, hinweise):
-    """changes: [(vid, name, mac, ip, alt)] alt = bestehender Eintrag oder None -> neuer Text"""
+    """changes: [(vid, name, mac, ip, old)] old = existing entry or None -> new text"""
     lines = text.split("\n")
     for vid, name, mac, ip, alt in changes:
         if alt:
@@ -533,7 +534,7 @@ def leases_apply(text, changes, hinweise):
                 lines[be - 1] = lines[be - 1].rstrip() + ";"
             lines.insert(be, "    " + ent)
             continue
-        # neuer Block vor der schließenden Klammer von cfmLeases
+        # new block before the closing bracket of cfmLeases
         ce = next((i for i in range(g + 1, len(lines)) if re.match(r"^\}\s*$", lines[i])), None)
         if ce is None:
             hinweise.append(T("TNA012", n=name))
@@ -545,8 +546,8 @@ def leases_apply(text, changes, hinweise):
 
 
 def netbox_leases(nb, site, cfm_devs):
-    """Adressen mit DNS-Namen in Prefixen mit VLAN, Interface mit MAC, kein cfm-Gerät ->
-    [{"vid", "name", "mac", "addr", "net"}], Hinweise"""
+    """Addresses with a DNS name in prefixes with a VLAN, interface with a MAC, not a cfm device ->
+    [{"vid", "name", "mac", "addr", "net"}], notes"""
     sites = nb.get("dcim/sites", slug=site)
     if not sites:
         raise RuntimeError(T("TNC013", s=site))
@@ -566,7 +567,7 @@ def netbox_leases(nb, site, cfm_devs):
             owner = ((ao.get("device") or {}).get("name") if typ == "dcim.interface"
                      else (ao.get("virtual_machine") or {}).get("name") if typ == "virtualization.vminterface" else None)
             if owner and owner.lower() in low:
-                continue  # Adresse eines cfm-Geräts
+                continue  # address of a cfm device
             if ab._v(a.get("role")) in ("vip", "vrrp", "anycast"):
                 continue
             name = dns.split(".")[0]
@@ -580,7 +581,7 @@ def netbox_leases(nb, site, cfm_devs):
                 i = i[0] if i else {}
                 mac = i.get("mac_address") or (i.get("primary_mac_address") or {}).get("mac_address") or ""
             if not mac:
-                # vom Start-Import (netbox-import.py): Beschreibung "cfm-Lease <MAC>"
+                # from the initial import (netbox-import.py): description "cfm-Lease <MAC>"
                 m = re.search(r"cfm-Lease ((?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2})", a.get("description") or "")
                 mac = m.group(1) if m else ""
             if not mac:
@@ -597,10 +598,10 @@ def vlan_ids(text):
     return set(re.findall(r'^\s*"(\d+)"=\{', text, re.M))
 
 
-# ---------------------------------------------------------------- Ablauf
+# ---------------------------------------------------------------- Procedure
 
 def vorschlag(plan, overlay, nb_leases=None):
-    """-> ({relpfad: (alt, neu)}, hinweise)"""
+    """-> ({relpath: (old, new)}, notes)"""
     files, hin = {}, []
 
     def rd(rel):
@@ -615,7 +616,7 @@ def vorschlag(plan, overlay, nb_leases=None):
         for fn in os.listdir(hdir):
             if fn.endswith(".rsc") and not fn.endswith(".post.rsc"):
                 hosts[fn[:-4].lower()] = fn[:-4]
-    # MLAG-Paare aus dem Overlay (DP2.2): LAGs gleichen Namens an beiden Knoten gehören nach mlag.rsc
+    # MLAG pairs from the overlay (DP2.2): LAGs of the same name on both nodes belong into mlag.rsc
     mtext = rd("mlag.rsc")
     try:
         mlag = ros_global(mtext, "cfmMlag") if mtext else {}
@@ -629,7 +630,7 @@ def vorschlag(plan, overlay, nb_leases=None):
                 if nd.strip():
                     node_of[nd.strip().lower()] = pn
     lags = {dn: _lags(plan.get("interfaces", {}).get(dn) or {}) for dn in plan.get("devices") or {}}
-    mlag_lags = set()   # (gerät, LAG)
+    mlag_lags = set()   # (device, LAG)
     for pn, pr in mlag.items():
         if not isinstance(pr, dict):
             continue
@@ -667,7 +668,7 @@ def vorschlag(plan, overlay, nb_leases=None):
                 want[ifn] = spec
         for ifn in sorted(set(cur) & slaves, key=natkey):
             hin.append(T("TNA018", d=dn, i=ifn, c=cur[ifn]))
-        # Bonds (DP2.1): LAGs mit Mitgliedern, die nicht zu einem MLAG-Paar gehören
+        # Bonds (DP2.1): LAGs with members that do not belong to an MLAG pair
         hbo = host_bonds(alt)
         bw = {}
         for ln, (spec, ms) in sorted(lags.get(dn, {}).items(), key=lambda x: natkey(x[0])):
@@ -691,7 +692,7 @@ def vorschlag(plan, overlay, nb_leases=None):
         pd = (d.get("port_default") or "").strip()
         if pd and host_scalar(alt, "portDefault") != pd:
             neu = set_scalar(neu, "portDefault", pd, hin, rel)
-        # Kabel zwischen zwei Geräten mit Hostfile
+        # Cables between two devices with a host file
         cl = host_values(alt, "links")
         lw = {}
         for a, ai, b, bi in plan.get("cables") or []:
@@ -777,7 +778,7 @@ def vorschlag(plan, overlay, nb_leases=None):
         if add:
             files["mlag.rsc"] = (mtext, mtext.rstrip("\n") + "\n\n" + T("TNA033") + "\n" +
                                  "\n".join(add) + "\n")
-    # WireGuard: Standortkopplung (DR4.3) als Kommentar-Vorschlag
+    # WireGuard: site coupling (DR4.3) as a comment proposal
     tun = plan.get("tunnels")
     wtext = rd("wireguard.rsc")
     if tun and wtext is not None:
@@ -833,7 +834,7 @@ def vorschlag(plan, overlay, nb_leases=None):
 
 
 def hat_vorschlag(text):
-    """Steht schon ein Vorschlag aus NetBox in der Datei (Kommentar in einer der Sprachen)?"""
+    """Is there already a proposal from NetBox in the file (comment in one of the languages)?"""
     return any(m in text for m in ("# Vorschlag aus NetBox", "# Proposal from NetBox"))
 
 

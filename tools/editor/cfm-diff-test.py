@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Tests für tools/editor/cfm-diff.js (Zeilen-Diff im cfm-Editor, TODO 102, DT3.1.3).
+"""Tests for tools/editor/cfm-diff.js (line diff in the cfm editor, TODO 102, DT3.1.3).
 
-Läuft die Datei in gjs oder node und vergleicht mit erwarteten Ausgaben: gleicher Inhalt leer, eingefügte Lease
-mitten im Block, geänderte Zeile, entfernte Zeile am Ende, zwei getrennte Stellen, Zeilennummern der Blöcke.
-Ohne gjs und node werden die Tests übersprungen.
+Runs the file in gjs or node and compares with expected outputs: same content empty, a lease inserted
+in the middle of the block, changed line, removed line at the end, two separate places, line numbers of the blocks.
+Without gjs and node the tests are skipped.
 
   tools/editor/cfm-diff-test.py
 """
@@ -29,7 +29,7 @@ def diff(a, b, k=2):
     prog = src + "\nconst r = lineDiff(" + json.dumps(a) + ", " + json.dumps(b) + ", " + str(k) + ");\n"
     if GJS:
         prog += "print(JSON.stringify(r));\n"
-        # gjs bricht bei Umlauten im Argument ab, wenn das Locale C ist
+        # gjs aborts with umlauts in the argument if the locale is C
         out = subprocess.run([GJS, "-c", prog], capture_output=True, encoding="utf-8", check=True,
                              env={**os.environ, "LC_ALL": "C.UTF-8"}).stdout
     else:

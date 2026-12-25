@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""Prüft vor einem Push oder Release, ob Standortdaten im öffentlichen Teil des Repos stehen (TODO 106, DG1.5).
+"""Checks before a push or release whether the public part of the repo contains site data (TODO 106, DG1.5).
 
-Aufruf: tools/release-check.py [--since <ref>] [--tree-only] [--overlay DIR ...] [--release]
+Usage: tools/release-check.py [--since <ref>] [--tree-only] [--overlay DIR ...] [--release]
 
-Mit --release zusätzlich: Übersetzungen der Doku (tools/doc-sync.py check --release, DG1.7.1). Offene Abschnitte
-ohne Hinweis verhindern das Release; markierte Abschnitte stehen als Liste für „Known issues“ in den Notes. Dazu die
-Meldungstabellen (tools/i18n.py check) und der Katalog docs/<sprache>/messages.md (tools/i18n.py catalog --check).
+With --release additionally: translations of the docs (tools/doc-sync.py check --release, DG1.7.1). Pending sections
+without a notice prevent the release; marked sections are listed for "Known issues" in the notes. Plus the
+message tables (tools/i18n.py check) and the catalog docs/<language>/messages.md (tools/i18n.py catalog --check).
 
-Die Muster kommen aus den lokalen Overlays (site-*/, von Git ignoriert): MAC-Adressen, Seriennummern, Gerätenamen
-aus dem Inventar, Domains, Webhook-IDs, WireGuard-Schlüssel, private Netze (/24) und die Standortnamen selbst
-(Verzeichnisname ohne "site-"). Geprüft werden
-  * alle getrackten Dateien außerhalb von site-* (Stand im Arbeitsverzeichnis),
-  * die Commits seit <ref> (Standard: letzter Tag v*, ohne Tag der Upstream-Zweig, z.B. origin/main): Text der
-    Commit-Nachricht und hinzugefügte Zeilen. Ältere Historie prüft das Skript nicht (vom Nutzer als unkritisch
-    eingestuft, kein Umschreiben).
-Die Ausgabe nennt Datei bzw. Commit, Zeile und Art des Treffers, nie das Muster selbst: Sie darf in ein Ticket
-oder einen Chat. Exit-Code 1 bei Treffern, 2 ohne Overlay.
+The patterns come from the local overlays (site-*/, ignored by Git): MAC addresses, serial numbers, device names
+from the inventory, domains, webhook IDs, WireGuard keys, private networks (/24) and the site names themselves
+(directory name without "site-"). Checked are
+  * all tracked files outside site-* (state in the working directory),
+  * the commits since <ref> (default: last tag v*, without a tag the upstream branch, e.g. origin/main): text of the
+    commit message and added lines. The script does not check older history (considered uncritical,
+    no rewriting).
+The output names file or commit, line and kind of the match, never the pattern itself: it may go into a ticket
+or a chat. Exit code 1 with matches, 2 without an overlay.
 
-Allgemeine Werte gelten nicht als Standortdaten: Beispiele (example.*, beispiel.de, 02:00:… u.ä.), was in der
-Vorlage cfm/work/*.rsc und im Labor tools/chr-lab/ steht, Werks-Netze (192.168.88.0/24 u.ä.) und die Einträge in
-tools/release-check.allow (je Zeile ein Wert, # Kommentar). Die Ausnahmeliste und der Test mit erfundenen Werten
-(tools/release-check-test.py) werden nicht geprüft.
+General values do not count as site data: examples (example.*, beispiel.de, 02:00:… and the like), what is in the
+template cfm/work/*.rsc and in the lab tools/chr-lab/, factory networks (192.168.88.0/24 and the like) and the entries
+in tools/release-check.allow (one value per line, # comment). The exception list and the test with made-up values
+(tools/release-check-test.py) are not checked.
 """
 import argparse
 import collections
@@ -48,13 +48,13 @@ ALLGEMEIN = {
     "openssh.com", "letsencrypt.org", "cloudflare.com", "google.com", "quad9.net", "home-assistant.io",
     "192.168.88.", "192.168.0.", "192.168.1.", "192.168.178.", "10.0.0.", "172.16.0.",
 }
-# eigene Dateien: Ausnahmeliste und Test (erfundene Standortdaten)
+# own files: exception list and test (made-up site data)
 EIGENE = {"tools/release-check.allow", "tools/release-check-test.py"}
 ALLGEMEIN_MAC = re.compile(r"(?i)^(02:00:|00:00:00|ff:ff:ff|01:00:|33:33:|01:80:c2|00:00:5e|aa:bb:cc)")
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import i18n  # noqa: E402
 T = i18n.translator(i18n.tool_lang(i18n.argv_opt("--lang")))
-# Arten bleiben intern deutsch (Logik, release-check.allow); übersetzt nur in der Ausgabe
+# The kinds stay German internally (logic, release-check.allow); translated only in the output
 _ART = {'Standortname': 'TRL001', 'MAC': 'TRL002', 'Netz': 'TRL003', 'Domain': 'TRL004', 'Seriennummer': 'TRL005', 'Gerätename': 'TRL006', 'Webhook-ID': 'TRL007', 'Schlüssel': 'TRL008'}
 
 
@@ -70,13 +70,13 @@ def lesen(p):
 
 
 def git(*args):
-    # errors="replace": der kombinierte Diff eines Merges schneidet Kopfzeilen mitten in einem Umlaut ab
+    # errors="replace": the combined diff of a merge cuts off header lines in the middle of an umlaut
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, encoding="utf-8",
                           errors="replace").stdout
 
 
 def allgemein_aus_repo():
-    """Werte aus Vorlage und Labor sind per Definition allgemein (sonst stünden sie nicht dort)."""
+    """Values from template and lab are general by definition (otherwise they would not be there)."""
     werte = set()
     quellen = [ROOT / "cfm" / "work" / f for f in git("ls-files", "cfm/work").split() if f.count("/") == 2]
     quellen += [ROOT / f for f in git("ls-files", "tools/chr-lab").split()]
@@ -105,7 +105,7 @@ def muster(overlays):
         w = wert.lower()
         if w in frei or (art == "MAC" and ALLGEMEIN_MAC.match(w)):
             return
-        # Subdomain einer allgemeinen Domain (cdn.mikrotik.com, 0.de.pool.ntp.org, <SN>.sn.mynetname.net)
+        # Subdomain of a general domain (cdn.mikrotik.com, 0.de.pool.ntp.org, <SN>.sn.mynetname.net)
         if art == "Domain" and any(w.endswith("." + f) for f in frei):
             return
         m.setdefault(w, (art, ov))
@@ -134,7 +134,7 @@ def muster(overlays):
                     neu(x, "Webhook-ID", f"Overlay {i}")
                 for x in PUBKEY.findall(t):
                     neu(x, "Schlüssel", f"Overlay {i}")
-            # Hostfiles: Dateiname = Gerätename (kurze wie sw1 sind allgemein)
+            # Host files: file name = device name (short ones like sw1 are general)
             if os.path.basename(wurzel) == "hosts":
                 for f in dateien:
                     n = f.split(".", 1)[0]
@@ -144,7 +144,7 @@ def muster(overlays):
 
 
 def suchmuster(m):
-    # Namen und Netze nur als ganzes Wort (ein Standortname "qx4" soll nicht in "0xqx4f" treffen)
+    # Names and networks only as a whole word (a site name "qx4" must not match in "0xqx4f")
     teile = []
     for w in sorted(m, key=len, reverse=True):
         e = re.escape(w)
@@ -185,7 +185,7 @@ def main():
             print(T("TRL013") + "\n" + ki, end="")
         if rc:
             print(T("TRL014"))
-        # Meldungstabellen und Katalog (DG1.7.2): Fehler oder veralteter Katalog verhindern das Release
+        # Message tables and catalog (DG1.7.2): errors or an outdated catalog prevent the release
         for args in (["check"], ["catalog", "--check"]):
             r = subprocess.run([sys.executable, str(ROOT / "tools" / "i18n.py"), *args], capture_output=True, text=True)
             print(r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr.strip())
@@ -207,7 +207,7 @@ def main_standortdaten(a):
     treffer = collections.Counter()
     zeilen = []
     if rx:
-        # auch neue, noch nicht committete Dateien (nicht ignoriert): sie gehen mit dem nächsten Commit hinaus
+        # also new files that are not committed yet (not ignored): they go out with the next commit
         for f in git("ls-files", "--cached", "--others", "--exclude-standard").split("\n"):
             if not f or f.startswith("site-") or f in EIGENE:
                 continue
@@ -233,7 +233,7 @@ def main_standortdaten(a):
                             zeilen.append(T("TRL019", c=kurz, d=datei, a=ART(art), o=ov))
                             treffer[art] += 1
     bereich = "" if a.nur_baum or not (a.seit or seit_standard()) else T("TRL016", s=a.seit or seit_standard())
-    # Overlays nur gezählt: ihre Namen sind Standortnamen (die Ausgabe darf in ein Ticket)
+    # Overlays only counted: their names are site names (the output may go into a ticket)
     print(T("TRL017", m=len(m), o=len(overlays), b=bereich))
     for z in zeilen:
         print("  " + z)

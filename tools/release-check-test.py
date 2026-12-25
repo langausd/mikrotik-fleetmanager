@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tests für tools/release-check.py (Standortdaten-Prüfung, TODO 106) mit einem erfundenen Overlay."""
+"""Tests for tools/release-check.py (check for site data, TODO 106) with a made-up overlay."""
 import os as _os
-_os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte
+_os.environ["CFM_LANG"] = "de"  # the tests check the German texts
 import importlib.util
 import pathlib
 import shutil
@@ -15,7 +15,7 @@ spec = importlib.util.spec_from_file_location("rc", HIER / "release-check.py")
 rc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rc)
 
-# erfundene Standortdaten (keine echten): MAC mit Hersteller-Präfix, Seriennummer, Gerätename, Domain, Netz
+# made-up site data (not real ones): MAC with a vendor prefix, serial number, device name, domain, network
 OVERLAY = {
     "global.rsc": ':global cfmG {"domain"="haus-zz9.de";"notify"={"url"="http://ha:8123/api/webhook/AbCdEf123456XyZ"}}\n',
     "vlans.rsc": ':global cfmVlans {"lan"={"id"=10;"net"="192.168.231.0/24"};"lab"={"net"="192.168.88.0/24"}}\n',
@@ -50,19 +50,19 @@ class ReleaseCheck(unittest.TestCase):
             self.assertEqual(self.m.get(w, ("fehlt",))[0], art, w)
 
     def test_allgemeine_werte_kein_muster(self):
-        # Werks-Netz, Beispiel-MAC, kurzer Hostname, Werte aus Vorlage/Labor
+        # Factory network, example MAC, short host name, values from template/lab
         for w in ["192.168.88.", "02:00:00:00:00:07", "sw1", "192.168.10."]:
             self.assertNotIn(w, self.m)
 
     def test_treffer_im_text(self):
         self.assertEqual(self.arten("Gateway 192.168.231.1 am kuechen-ap"), ["Gerätename", "Netz"])
         self.assertEqual(self.arten('"mac"="4c:5e:0c:12:34:56"'), ["MAC"])
-        # nur ganze Wörter bzw. ganze Netze
+        # only whole words or whole networks
         self.assertEqual(self.arten("10.192.168.2310 und 0xzz9f und kuechen-apx"), [])
         self.assertEqual(self.arten("site-zz9 und ZZ9"), ["Standortname", "Standortname"])
 
     def test_ausgabe_ohne_muster(self):
-        # ohne Treffer im Repo: Exit 0, die Werte des Overlays tauchen nicht auf
+        # without a match in the repo: exit 0, the values of the overlay do not show up
         r = subprocess.run([sys.executable, str(HIER / "release-check.py"), "--tree-only", "--overlay", str(self.ov)],
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -71,8 +71,8 @@ class ReleaseCheck(unittest.TestCase):
             self.assertNotIn(w, r.stdout)
 
     def test_treffer_ohne_wert_in_der_ausgabe(self):
-        # ein Overlay "site-probelauf": das Wort steht in der Doku -> Treffer, Ausgabe nennt Datei und Art, nicht
-        # das Wort und nicht den Namen des Overlays
+        # an overlay "site-probelauf": the word is in the docs -> match, the output names file and kind, not the word
+        # and not the name of the overlay
         ov = self.tmp / "site-probelauf"
         ov.mkdir()
         r = subprocess.run([sys.executable, str(HIER / "release-check.py"), "--tree-only", "--overlay", str(ov)],
@@ -83,7 +83,7 @@ class ReleaseCheck(unittest.TestCase):
         self.assertNotIn("probelauf", r.stdout.lower())
 
     def test_ohne_overlay(self):
-        leer = self.tmp / "site-q"   # Name zu kurz für ein Muster
+        leer = self.tmp / "site-q"   # name too short for a pattern
         leer.mkdir()
         r = subprocess.run([sys.executable, str(HIER / "release-check.py"), "--tree-only", "--overlay", str(leer)],
                            capture_output=True, text=True)

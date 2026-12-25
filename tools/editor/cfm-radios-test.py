@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Tests für tools/editor/cfm-radios.js (Kanalvorschlag von $cfmWifiScan in wifi.rsc übernehmen, cfm-Editor DT3.5).
+"""Tests for tools/editor/cfm-radios.js (take over the channel proposal of $cfmWifiScan into wifi.rsc, cfm editor DT3.5).
 
-Läuft die Datei in node und prüft: nur das gescannte Band wird je AP ersetzt (Pins anderer Bänder, Listen und "off"
-bleiben), Kommentarzeilen und Zeichenketten mit "radios" stören nicht, der Rückweg steht als Kommentar hinter dem
-Array, ein Vorschlag gleich dem Plan ändert nichts, die Vorschläge werden aus der Ausgabe gelesen. Ohne node werden
-die Tests übersprungen.
+Runs the file in node and checks: only the scanned band is replaced per AP (pins of other bands, lists and "off"
+stay), comment lines and strings with "radios" do not disturb, the way back is a comment behind the
+array, a proposal equal to the plan changes nothing, the proposals are read from the output. Without node
+the tests are skipped.
 
   tools/editor/cfm-radios-test.py
 """
@@ -68,7 +68,7 @@ class Radios(unittest.TestCase):
         self.assertTrue(p[1]["line"].startswith('wifi.rsc: "radios"={"apA"'))
 
     def test_vorschlaege_englisch(self):
-        # Wörter der Zeile kommen aus SCN015 der gebauten Sprache (DG1.7.2)
+        # The words of the line come from SCN015 of the built language (DG1.7.2)
         code = i18n.expand_lang(JS.read_text(encoding="utf-8"), "en") + "\nconst A = " + json.dumps({"o": AUSGABE_EN}) + \
             ";\nprocess.stdout.write(JSON.stringify(cfmRadios.proposals(A.o)));\n"
         r = subprocess.run([NODE, "-e", code], capture_output=True, text=True, timeout=30)
@@ -81,11 +81,11 @@ class Radios(unittest.TestCase):
         t = r["text"]
         self.assertIn('    "apA"={"2"="2412";"5"="5745/80"};\n', t)
         self.assertIn('    "apB"={"2"="2437";"5"="5260/80";"6"="6215"};\n', t)
-        # Liste je AP wird durch den Pin ersetzt, die Reihenfolge der Bänder bleibt
+        # A list per AP is replaced by the pin, the order of the bands stays
         self.assertIn('    "apC"={"5"="5660/40";"2"="2462"};\n', t)
         self.assertIn('    "apX"={"5"="off"}\n  };\n', t)
         self.assertEqual(len(r["changes"]), 3)
-        # Rückweg-Kommentar direkt hinter dem Array, vor dem älteren Eintrag; alte Kommentarzeile unverändert
+        # Way-back comment directly behind the array, before the older entry; old comment line unchanged
         self.assertIn('}\n# Test (apA 5: 5745 -> 5745/80, apB 5: 5180 -> 5260/80, apC 5: 5640,5660,5680 -> 5660/40). Rückweg: "radios"={"apA"={"2"="2412";"5"="5745"};"apB"', t)
         self.assertLess(t.index("# Test ("), t.index("# 2026-11-01"))
         self.assertIn('# alter Kommentar mit "radios"={"x"={"5"="5180"}}', t)
@@ -110,7 +110,7 @@ class Radios(unittest.TestCase):
         t1 = js("cfmRadios.apply(A.t, A.l, '5', 'Eins').text", t=WIFI, l=p[0]["line"])
         t2 = js("cfmRadios.apply(A.t, A.l, '5', 'Zwei').text", t=t1, l=p[1]["line"])
         self.assertIn('"apB"={"2"="2437";"5"="5825/20";"6"="6215"}', t2)
-        # beide Rückwege bleiben, der neuere oben; der Kommentar mit "radios" stört das Finden nicht
+        # both ways back stay, the newer one at the top; the comment with "radios" does not disturb the search
         self.assertLess(t2.index("# Zwei ("), t2.index("# Eins ("))
         self.assertEqual(t2.count('  "radios"={'), 1)
 

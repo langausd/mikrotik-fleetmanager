@@ -1,21 +1,21 @@
 # /etc/cfm-lease-pve.conf – cfm-lease-pve.py (TODO 102, DN1.3)
-# Primary-Manager: User cfm-lease (global.rsc lease.from = Adresse dieses PVE-Hosts) und SSH-Port aus services
+# Primary manager: user cfm-lease (global.rsc lease.from = address of this PVE host) and SSH port from services
 MANAGER=cfm-lease@192.168.10.2
 PORT=22
-# Schlüssel: ssh-keygen -t ed25519 -N "" -C cfm-lease-pve -f /etc/cfm-lease-pve/id_ed25519
-# der öffentliche Teil kommt nach work/authorized_keys.cfm-lease am Manager (danach Release)
+# Key: ssh-keygen -t ed25519 -N "" -C cfm-lease-pve -f /etc/cfm-lease-pve/id_ed25519
+# the public part goes into work/authorized_keys.cfm-lease on the manager (then release)
 KEY=/etc/cfm-lease-pve/id_ed25519
 KNOWN_HOSTS=/etc/cfm-lease-pve/known_hosts
-# nur Gäste mit diesem PVE-Tag
+# only guests with this PVE tag
 TAG=cfm
-# VLAN, wenn net0 kein tag= hat: je Bridge (VLAN_MAP="vmbr0=30 vmbr1=40") oder für alle
+# VLAN if net0 has no tag=: per bridge (VLAN_MAP="vmbr0=30 vmbr1=40") or for all
 VLAN_MAP=""
 DEFAULT_VLAN=
-# acme=yes mitschicken: der Manager gibt die CNAME-Zeile für acme-dns aus (Ziel aus global.rsc lease.acme)
+# send acme=yes along: the manager prints the CNAME line for acme-dns (target from global.rsc lease.acme)
 ACME=no
-# hier merkt sich das Tool, was es schon eingetragen hat (ein Gast wird nur bei einer Änderung erneut gefragt)
+# here the tool remembers what it has already entered (a guest is only requested again after a change)
 STATE=/var/lib/cfm-lease-pve
-# Leases gelöschter Gäste (im ganzen Cluster weg) wieder entfernen
+# Remove leases of deleted guests (gone in the whole cluster) again
 DEL_GONE=yes
-# Sprache der Meldungen (de, en; ohne: CFM_LANG bzw. Locale, 0.9.1)
-#CFM_LANG=de
+# Language of the messages (de, en; without: CFM_LANG or locale, 0.9.1)
+# CFM_LANG=en

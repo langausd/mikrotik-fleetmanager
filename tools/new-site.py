@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""new-site – eine lokale Site (Overlay für tools/upload-seed.sh) aus den Beispieldaten anlegen.
+"""new-site – create a local site (overlay for tools/upload-seed.sh) from the sample data.
 
-Kopiert die neutralen Beispieldaten aus cfm/work und cfm/meta in ein neues Verzeichnis, setzt
-Manager-Name, Uplink, Admin-User und mgmtExtra ein und legt dazu an:
-  STAND.md               Stand der Site: aktueller Stand, Logbuch, nächste Schritte (was vor dem
-                         Einsatz zu prüfen und zu ergänzen ist), offene Punkte
-  bootstrap-manager.rsc  bootstrap/bootstrap-manager.rsc mit ausgefülltem Kopf, Texte in der Sprache der Site
-  lang                   Sprache der Site (de/en, DG1.7.2) für tools/upload-seed.sh; --lang, sonst CFM_LANG,
-                         sonst die Locale (de_* → de, sonst en)
-Beide lädt tools/upload-seed.sh nicht mit hoch (ebenso eine BEFUNDE.md für ausführliche Analysen).
+Copies the neutral sample data from cfm/work and cfm/meta into a new directory, inserts manager
+name, uplink, admin user and mgmtExtra and additionally creates:
+  STAND.md               state of the site: current state, log, next steps (what has to be checked and
+                         added before use), open points
+  bootstrap-manager.rsc  bootstrap/bootstrap-manager.rsc with the head filled in, texts in the language of the site
+  lang                   language of the site (de/en, DG1.7.2) for tools/upload-seed.sh; --lang, otherwise CFM_LANG,
+                         otherwise the locale (de_* → de, otherwise en)
+tools/upload-seed.sh does not upload the first two (nor a file with detailed analyses).
 
-Mit --from wizard.json (TODO 113, DT2.10) entsteht die Site aus den Antworten des Konfigurations-Wizards
-(tools/wizard/site-wizard.html) statt aus den Beispieldaten: dieselben Dateien wie der Download der Seite, dazu
-ONBOARDING.md (Onboarding-Plan, DO2.3) und die wizard.json selbst. Sprache und Datum kommen aus der Datei; ohne DIR
-heißt das Verzeichnis wie die Site (site-…) im aktuellen Verzeichnis. Den Generator teilt sich new-site.py mit der
-Seite über tools/sitewizard.py; tools/wizard/wizard-parity-test.py prüft, dass beide dasselbe erzeugen.
+With --from wizard.json (TODO 113, DT2.10) the site is created from the answers of the configuration wizard
+(tools/wizard/site-wizard.html) instead of the sample data: the same files as the download of the page, plus
+ONBOARDING.md (onboarding plan, DO2.3) and the wizard.json itself. Language and date come from the file; without DIR
+the directory is called like the site (site-…) in the current directory. new-site.py shares the generator with the
+page through tools/sitewizard.py; tools/wizard/wizard-parity-test.py checks that both create the same.
 
-Aufruf:
+Usage:
   tools/new-site.py site-lab
   tools/new-site.py site-lab --lang en --name cm-lab --uplink ether2 --user netadmin --mgmt-extra 192.168.10.100/32
   tools/new-site.py --from ~/Downloads/site-lab/wizard.json [site-lab]
-Verzeichnisse site/ und site-*/ im Repo ignoriert Git.
+Git ignores the directories site/ and site-*/ in the repo.
 """
 import argparse
 import datetime
@@ -117,12 +117,12 @@ def main(argv=None):
         shutil.copy(os.path.join(WORK, f), os.path.join(ziel, f))
     shutil.copytree(os.path.join(WORK, "hosts"), os.path.join(ziel, "hosts"), dirs_exist_ok=True)
     write(os.path.join(ziel, "meta", "inventory.rsc"), inv)
-    # Sprache der Site: upload-seed.sh liest sie aus dieser Datei (lädt sie nicht hoch)
+    # Language of the site: upload-seed.sh reads it from this file (does not upload it)
     write(os.path.join(ziel, "lang"), lang + "\n")
 
-    # Manager-Name: Inventar-Schlüssel, Hostfile, Verweise in den Daten
+    # Name of the manager: inventory key, host file, references in the data
     if name != old:
-        # Dateiname klein (TODO 103), Inventar und Identity behalten die Schreibweise
+        # File name in lower case (TODO 103), inventory and identity keep the spelling
         os.replace(os.path.join(ziel, "hosts", old + ".rsc"), os.path.join(ziel, "hosts", name.lower() + ".rsc"))
         word = re.compile(r"(?<![A-Za-z0-9_-])" + re.escape(old) + r"(?![A-Za-z0-9_-])")
         for d, _, fs in os.walk(ziel):
@@ -130,7 +130,7 @@ def main(argv=None):
                 if f.endswith(".rsc"):
                     p = os.path.join(d, f)
                     write(p, word.sub(name, read(p)))
-    # Manager-Hostfile: nur der Uplink als Trunk (Ports, die es nicht gibt, ließen den Apply scheitern)
+    # Host file of the manager: only the uplink as a trunk (ports that do not exist would make the apply fail)
     hp = os.path.join(ziel, "hosts", name.lower() + ".rsc")
     write(hp, sub1(read(hp), r'"ports"=\{[^}]*\}', f'"ports"={{"{a.uplink}"="trunk"}}', t("TNS021")))
     # global.rsc: Admin-User, mgmtExtra
@@ -141,12 +141,12 @@ def main(argv=None):
         user = a.user
     if a.mgmt_extra:
         s = sub1(s, r'"mgmtExtra"=\{[^}]*\}', '"mgmtExtra"={' + ";".join(f'"{n}"' for n in a.mgmt_extra) + "}", "mgmtExtra")
-    # Syslog aus: das Labor-Muster schickt an den Manager, RouterOS nimmt aber keinen Syslog entgegen
+    # Syslog off: the lab sample sends to the manager, but RouterOS does not accept syslog
     s = sub1(s, r'"syslog"="[^"]*"', '"syslog"=""', "syslog")
     write(gp, s)
 
-    # bootstrap-manager.rsc mit ausgefülltem Kopf
-    # Texte in der Sprache der Site einsetzen (die Quelle trägt nur Marker, DG1.7.2)
+    # bootstrap-manager.rsc with the head filled in. Insert the texts in the language of the site (the source only has
+    # markers, DG1.7.2)
     b = i18n.expand_lang(read(os.path.join(ROOT, "bootstrap", "bootstrap-manager.rsc")), lang, "rsc")
     for key, val in (("myname", f'"{name}"'), ("ip", f'"{ip}/24"'), ("uplink", f'"{a.uplink}"'), ("mv", mv),
                      ("gw", f'"{gw}"'), ("role", f'"{role}"')):
@@ -155,7 +155,7 @@ def main(argv=None):
     write(os.path.join(ziel, "bootstrap-manager.rsc"),
           t("TNS014", s=os.path.basename(ziel), d=heute) + "\n" + b)
 
-    # Stand der Site: aktueller Stand, Logbuch (neueste oben), nächste Schritte, offene Punkte
+    # State of the site: current state, log (latest first), next steps, open points
     geraete = re.findall(r'^\s*"([^"]+)"=\{', read(os.path.join(ziel, "meta", "inventory.rsc")), re.M)
     extra = ", ".join(a.mgmt_extra) if a.mgmt_extra else t("TNS015")
     rel = os.path.relpath(ziel, ROOT) if ziel.startswith(ROOT + os.sep) else ziel
@@ -167,7 +167,7 @@ def main(argv=None):
         name_lower=name.lower(), bst025=i18n.text("BST025", lang), origin=t("TNS023")))
 
 
-    # Prüfen und Hinweise
+    # Checks and notes
     rc = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "rsc-check.py"), ziel])
     if ziel.startswith(ROOT + os.sep):
         ign = subprocess.run(["git", "-C", ROOT, "check-ignore", "-q", ziel]).returncode == 0
@@ -178,7 +178,7 @@ def main(argv=None):
 
 
 def from_wizard(a):
-    """Site aus einer wizard.json (Konfigurations-Wizard) erzeugen - dieselben Dateien wie die HTML-Seite."""
+    """Create a site from a wizard.json (configuration wizard) - the same files as the HTML page."""
     global t
     try:
         with open(a.src, encoding="utf-8") as fh:

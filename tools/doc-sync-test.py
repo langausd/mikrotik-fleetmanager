@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tests für tools/doc-sync.py (Übersetzungen abschnittsweise verfolgen, DG1.7.1) in einem Wegwerf-Verzeichnis."""
+"""Tests for tools/doc-sync.py (tracking translations section by section, DG1.7.1) in a throwaway directory."""
 import os as _os
-_os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte
+_os.environ["CFM_LANG"] = "de"  # the tests check the German texts
 import contextlib
 import importlib.util
 import io
@@ -151,12 +151,12 @@ class DocSync(unittest.TestCase):
         self.run_("status")
         self.assertIn("nur-de", self.out)
         self.assertIn("5 markiert", self.out)
-        # Korrektur in de bestätigen, en bleibt ausstehend
+        # confirm a correction in de, en stays pending
         self.ersetze(self.de, "Ende.", "Ende!")
         self.run_("ok", "nur-de", "2", "--nur", "de")
         self.assertIn("Translation pending", (self.tmp / "docs" / "stub.md").read_text().split("## 2.")[1])
         self.run_("check", "--release")
-        self.assertNotIn("nur-de", self.out)  # (guide teilt sich guide_de.md und meldet die Änderung)
+        self.assertNotIn("nur-de", self.out)  # (guide shares guide_de.md and reports the change)
 
     def test_kaputter_link(self):
         self.ersetze(self.en, "(#11-part)", "(#11-teil)")
@@ -168,7 +168,7 @@ class DocSync(unittest.TestCase):
         self.ersetze(self.en, "$cfmStatus   # shows", "$cfmStatus detail=yes  # shows")
         self.run_("check")
         self.assertIn("Warnung guide 1.1: Codeblöcke", self.out)
-        self.run_("ok", "guide", "1.1")                 # nennt den Unterschied beim Bestätigen, danach Ruhe
+        self.run_("ok", "guide", "1.1")                 # names the difference when confirming, then silence
         self.assertIn("Warnung guide 1.1: Codeblöcke", self.out)
         self.run_("check")
         self.assertNotIn("Codeblöcke", self.out)

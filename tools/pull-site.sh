@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Holt die Site-Daten vom Manager ins Overlay (DT2.2): Der Manager führt sie (bearbeitet mit dem
-# cfm-Editor, tools/editor/, oder per /file edit), das Overlay ist Sicherung und Referenz. Geholt werden die Dateien
-# direkt in work/ (global.rsc, vlans.rsc, …, authorized_keys.<user>), work/hosts/ und
-# meta/inventory.rsc; lib/, roles/ und web/ (Framework-Code) bleiben, wie sie sind.
+# Fetches the site data from the manager into the overlay (DT2.2): the manager maintains them (edited with the
+# cfm editor, tools/editor/, or with /file edit), the overlay is backup and reference. Fetched are the files
+# directly in work/ (global.rsc, vlans.rsc, …, authorized_keys.<user>), work/hosts/ and
+# meta/inventory.rsc; lib/, roles/ and web/ (framework code) stay as they are.
 #   tools/pull-site.sh admin@192.168.10.2 --overlay site [--port 22] [--base cfm] [--dry-run]
-# Geänderte lokale Dateien bleiben als <datei>~ liegen (upload-seed.sh lädt sie nie hoch), Dateien
-# nur im Overlay werden genannt, nicht gelöscht. --dry-run zeigt nur die Unterschiede.
+# Changed local files are kept as <file>~ (upload-seed.sh never uploads them), files that are only
+# in the overlay are listed, not deleted. --dry-run only shows the differences.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd); . "$root/tools/i18n.sh"
 [ $# -ge 1 ] || { t TOL001 >&2; exit 1; }
@@ -20,7 +20,7 @@ while [ $# -gt 0 ]; do case $1 in
 t_lang "" "$overlay"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 sf() { sftp -q -b - -P "$port" ${SFTP_OPTS:-} "$dest"; }
-# Liste: RouterOS nennt bei "ls -1" den Pfad samt Verzeichnis; hosts/, lib/, roles/, web/ sind Verzeichnisse
+# List: with "ls -1" RouterOS lists the path including the directory; hosts/, lib/, roles/, web/ are directories
 if ! printf 'ls -1 %s/work\nls -1 %s/work/hosts\n' "$base" "$base" | sf > "$tmp/ls" 2>/dev/null; then
   t TOL003 dest="$dest" port="$port" >&2
   exit 1
@@ -36,7 +36,7 @@ while IFS= read -r f; do
   case $f in meta/*) src="$tmp/$f";; *) src="$tmp/work/$f";; esac
   [ -f "$src" ] || continue
   dst="$overlay/$f"
-  # Hostfiles klein (TODO 103): liegt im Overlay noch hosts/hAP-Flur.rsc, wird es zu hosts/hap-flur.rsc
+  # Host files in lower case (TODO 103): if the overlay still has hosts/AP-Floor.rsc, it becomes hosts/ap-floor.rsc
   case $f in hosts/*)
     if [ ! -f "$dst" ]; then
       for o in "$overlay"/hosts/*; do
@@ -53,7 +53,7 @@ while IFS= read -r f; do
   fi
   [ -n "$dry" ] || { mkdir -p "$(dirname "$dst")"; cp "$src" "$dst"; }
 done < <(cat "$tmp/liste"; echo "meta/inventory.rsc")
-# nur im Overlay (auf dem Manager gelöscht oder nie hochgeladen)
+# only in the overlay (deleted on the manager or never uploaded)
 nurlokal=""
 for d in "$overlay"/*.rsc "$overlay"/authorized_keys.* "$overlay"/hosts/*; do
   [ -f "$d" ] || continue

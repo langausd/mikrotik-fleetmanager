@@ -262,7 +262,7 @@ python3 tools/i18n-test.py                 # Tests des Generators (auch in der G
   liegen je Sprache in `tools/templates/` (z.B. `STAND.<sprache>.md` für `new-site.py`).
 * Werkzeuge, die als einzelne Datei auf einem anderen Host laufen (NetBox-Skript, PVE, Home Assistant,
   Zertifikate, `cfm-git-sync`, `cfm-lease.sh`), finden die Tabellen dort nicht. Sie tragen zwischen
-  `# --- cfm-i18n:` und `# --- cfm-i18n Ende ---` einen erzeugten Block mit den Texten ihrer IDs in allen Sprachen
+  `# --- cfm-i18n:` und `# --- cfm-i18n end ---` einen erzeugten Block mit den Texten ihrer IDs in allen Sprachen
   und `T(ID, name=wert)` (Shell: `$(T ID name=wert)`). Nach einer Änderung an den Tabellen oder neuen IDs
   `tools/i18n.py embed` aufrufen; `check` meldet einen veralteten Block.
 

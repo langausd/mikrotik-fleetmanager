@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""rsc-check – RouterOS-Skripte (.rsc) statisch auf bekannte Fallen prüfen.
+"""rsc-check – check RouterOS scripts (.rsc) statically for known pitfalls.
 
-Die Regeln stammen aus den im CHR-Labor verifizierten RouterOS-Eigenheiten (docs/de/ROUTEROS-QUIRKS.md).
-Sie ergänzen den Syntaxcheck (:parse in $cfmRelease) um Fehler, die erst beim echten /import
-oder erst auf bestimmten Geräten auftreten.
+The rules come from the RouterOS peculiarities verified in the CHR lab (docs/en/ROUTEROS-QUIRKS.md).
+They complement the syntax check (:parse in $cfmRelease) by errors that only show up with the real /import
+or only on certain devices.
 
-Aufruf:
-  tools/rsc-check.py              alle von Git verwalteten .rsc-Dateien und cfm/work/
-  tools/rsc-check.py <pfad> …     Dateien oder Verzeichnisse, z.B. site/
-  tools/rsc-check.py --staged     gestagte Dateien, Stand im Index (Pre-Commit-Hook)
-  tools/rsc-check.py --rules      Regeln auflisten
+Usage:
+  tools/rsc-check.py              all .rsc files tracked by Git and cfm/work/
+  tools/rsc-check.py <path> …     files or directories, e.g. site/
+  tools/rsc-check.py --staged     staged files, state in the index (pre-commit hook)
+  tools/rsc-check.py --rules      list the rules
 
-Ausnahme für eine Zeile: Kommentar in der Zeile darüber oder am Zeilenende (;#)
-  # rsc-check: allow <regel>[,<regel>]
-Exit-Code 1 bei Fehlern; Hinweise ändern ihn nicht.
+Exception for a line: comment in the line above or at the end of the line (;#)
+  # rsc-check: allow <rule>[,<rule>]
+Exit code 1 with errors; notes do not change it.
 """
 import argparse
 import glob
@@ -28,12 +28,12 @@ FEHLER, HINWEIS = "FEHLER", "HINWEIS"
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import i18n  # noqa: E402
 T = i18n.translator(i18n.tool_lang(i18n.argv_opt("--lang")))
-LEVEL = {FEHLER: "TRC015", HINWEIS: "TRC016"}  # Stufe in der Ausgabe (Sprache), FEHLER/HINWEIS bleiben die Codes
+LEVEL = {FEHLER: "TRC015", HINWEIS: "TRC016"}  # level in the output (language), FEHLER/HINWEIS stay the codes
 
 REGELN = {'klammer-anfang': T('TRC001'), 'escape-argument': T('TRC002'), 'return-onerror': T('TRC003'), 'geraetemenue': T('TRC004'), 'array-klammern': T('TRC005'), 'leeres-array': T('TRC006'), 'kommentar-im-array': T('TRC007'), 'import-verbose': T('TRC008'), 'syntax': T('TRC009'), 'dateigroesse': T('TRC010'), 'dotfile': T('TRC011'), 'json-typ': T('TRC012'), 'log-ascii': T('TRC013'), 'feature-modul': T('TRC014'), 'global-fehlt': T('TRC026'), 'funktion-fehlt': T('TRC027')}
 
-# Menüs, die es nur auf bestimmten Geräten, mit Zusatzpaketen oder erst ab einer RouterOS-Version gibt
-# (ip/ssh/known-hosts: ab 7.25, auf 7.24.5 ein Syntaxfehler beim Parsen von lib.rsc, DS1.5.1)
+# Menus that only exist on certain devices, with additional packages or from a certain RouterOS version on
+# (ip/ssh/known-hosts: from 7.25 on, on 7.24.5 a syntax error when parsing lib.rsc, DS1.5.1)
 GERAETEMENUES = re.compile(r"^/(system/routerboard|system/gps|interface/ethernet/switch|"
                            r"interface/ethernet/poe|interface/wireless|interface/lte|interface/w60g|"
                            r"ip/ssh/known-hosts)(/|$)")
@@ -41,34 +41,34 @@ GERAETEMENUES = re.compile(r"^/(system/routerboard|system/gps|interface/ethernet
 JSON_QUELLE = (r"\[\s*/system[/ ](?:resource[/ ]get\s+version|routerboard[/ ]get\s+[\w-]*firmware"
                r"|clock[/ ]get\s+(?:date|time)|package[/ ](?:update[/ ])?get\s+[\w-]*version)\s*\]")
 JSON_VAR = re.compile(r":(?:local|set)\s+(\w+)\s+" + JSON_QUELLE)
-# auch über :parse (Menüs, die es nicht überall gibt): :local f [:parse ":return [/system/…]"] … [$f]
+# also through :parse (menus that do not exist everywhere): :local f [:parse ":return [/system/…]"] … [$f]
 JSON_FN = re.compile(r':(?:local|set)\s+(\w+)\s+\[\s*:parse\s+"[^"]*?' + JSON_QUELLE.replace(r"\[", r"\[", 1))
-# Wert eines Array-Felds: :set ($a->"k") <Wert> bzw. "k"=<Wert> in einem Array-Literal
+# Value of an array field: :set ($a->"k") <value> or "k"=<value> in an array literal
 JSON_FELD = re.compile(r':set\s+\(\$\w+->"[^"]*"\)\s+|(?<!\\)"[\w.-]+"=')
-# Log-Aufrufe (TODO 70): :log <topic> - dessen Texte gehen an den Syslog. $cfmLog/$cfmWarn setzen Umlaute zur Laufzeit
-# selbst um ($cfmAsc) und zeigen den Text im Probelauf (TODO 111), sie sind deshalb ausgenommen.
+# Log calls (TODO 70): :log <topic> - their texts go to the syslog. $cfmLog/$cfmWarn convert umlauts at run time
+# themselves ($cfmAsc) and show the text in the dry run (TODO 111), so they are excepted.
 LOGRUF = re.compile(r":log\s+(?:info|warning|error|debug)\b")
 STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
-# Feature-Module (DG4.6): $cfmFeat "<Rolle>.<Feature>" lädt cfm/work/lib/<Rolle>.<Feature>.rsc, $cfmBody liest
-# einen Skript-Rumpf derselben Form
+# Feature modules (DG4.6): $cfmFeat "<role>.<feature>" loads cfm/work/lib/<role>.<feature>.rsc, $cfmBody reads a script
+# body of the same form
 FEATRUF = re.compile(r'\$cfmFeat\s+"([^"]*)"|\[\s*\$cfmBody\s+"([^"]*)"')
 FEATNAME = re.compile(r"[a-z-]+\.[a-z0-9-]+")
-GROESSE_MAX = 60000        # wie cfmParseWork in cfm/work/lib/mgr-core.rsc
+GROESSE_MAX = 60000        # like cfmParseWork in cfm/work/lib/mgr-core.rsc
 GROESSE_HINWEIS = 50000
 ALLOW = re.compile(r"rsc-check:\s*(?:allow|erlaubt)\s+([\w,-]+)")  # erlaubt: name until 0.9.2
 IMPORT = ("/import", ":import", "import")
-# Unterverzeichnisse eines Overlays, die tools/upload-seed.sh hochlädt (dazu Dateien der obersten Ebene)
+# Subdirectories of an overlay that tools/upload-seed.sh uploads (plus files at the top level)
 UPLOAD_DIRS = ("hosts", "roles", "lib", "meta")
 
 
 def tokenize(text):
-    """Zerlegt ein Skript in Tokens (Art, Wert, Zeile, String enthält \\").
+    """Splits a script into tokens (kind, value, line, string contains \\").
 
-    Arten: W (Wort), STR, NL (Zeilenende), ; [ ] ( ) { }. Kommentare (# am Anfang einer Anweisung)
-    kommen getrennt als (Zeile, Text) zurück, nicht abgeschlossene Strings als Zeilennummern."""
+    Kinds: W (word), STR, NL (line end), ; [ ] ( ) { }. Comments (# at the start of a statement)
+    are returned separately as (line, text), strings that are not closed as line numbers."""
     toks, comments, unclosed = [], [], []
     i, n, line = 0, len(text), 1
-    stmt_pos = True                          # hier darf ein Kommentar beginnen
+    stmt_pos = True                          # a comment may start here
     while i < n:
         c = text[i]
         if c == "\\" and text.startswith("\n", i + 1):      # Zeilenfortsetzung
@@ -125,18 +125,18 @@ class Frame:
 
     def __init__(self, kind, line, onerr, data=False):
         self.kind, self.line = kind, line
-        self.onerr = onerr     # liegt in :onerror … in={} (bis zu einem Funktionsrumpf)
-        self.data = data       # Array-Literal (Ausdruck), kein Anweisungsblock
+        self.onerr = onerr     # is in :onerror … in={} (up to a function body)
+        self.data = data       # array literal (expression), not a statement block
         self.call = False      # bracket: [$f …]
-        self.ntok = 0          # Tokens innerhalb dieser Klammer (ohne Zeilenenden)
-        self.assign = False    # block direkt nach :global/:local <name>
+        self.ntok = 0          # tokens within this bracket (without line ends)
+        self.assign = False    # block directly after :global/:local <name>
         self.new_stmt()
 
     def new_stmt(self):
-        self.first = True      # nächstes Token beginnt die Anweisung bzw. den Klammerinhalt
-        self.prev = None       # voriges Token auf dieser Ebene
-        self.words = []        # Wörter der laufenden Anweisung (block)
-        self.stmt_call = False  # Anweisung ist ein Funktionsaufruf $f …
+        self.first = True      # next token starts the statement or the content of the bracket
+        self.prev = None       # previous token on this level
+        self.words = []        # words of the current statement (block)
+        self.stmt_call = False  # statement is a function call $f …
 
 
 def check_rsc(path, text):
@@ -196,9 +196,8 @@ def check_rsc(path, text):
                     onerr = True
                 elif pw == "do=" and fr.words[:1] in ([":global"], [":local"]):
                     onerr = False                   # Funktionsrumpf
-                # Anweisungen stehen in do={…}, else={…}, :onerror … in={…} und in einem Block
-                # am Anweisungsanfang; alles andere ist ein Array-Literal, und darin verträgt
-                # RouterOS keine Kommentarzeilen.
+                # Statements are in do={…}, else={…}, :onerror … in={…} and in a block at the start of a statement;
+                # everything else is an array literal, and RouterOS does not tolerate comment lines in there.
                 stmt = pw in ("do=", "else=") or (pw == "in=" and fr.words[:1] == [":onerror"])
                 data = not (stmt or (fr.kind == "block" and fr.first))
             assign = kind == "{" and fr.kind == "block" and fr.words[:1] in ([":global"], [":local"]) \
@@ -212,7 +211,7 @@ def check_rsc(path, text):
             if len(stack) == 1 or fr.kind != want:
                 add(line, "syntax")
                 if not any(f.kind == want for f in stack[1:]):
-                    continue                    # überzählige Klammer ignorieren
+                    continue                    # ignore a surplus bracket
                 while stack[-1].kind != want:
                     stack.pop()
             if stack[-1].data:
@@ -231,8 +230,8 @@ def check_rsc(path, text):
         if any(a <= line < e for a, e in daten):
             add(line, "kommentar-im-array")
 
-    # json-typ: nur in Dateien, die JSON schreiben; Variablen je Abschnitt (Funktion :global … do={
-    # bis zur "}" am Zeilenanfang), damit gleichnamige Locals anderswo nicht zählen
+    # json-typ: only in files that write JSON; variables per section (function :global … do={ up to the "}" at the start
+    # of a line), so that locals of the same name elsewhere do not count
     if ":serialize" in text:
         quelle = re.compile(JSON_QUELLE)
         zeilen = text.split("\n")
@@ -261,8 +260,8 @@ def check_rsc(path, text):
         if any(re.search(r"[^\x00-\x7f]", t) for t in STRING.findall(zeile)):
             add(no, "log-ascii", stufe)
 
-    # Feature-Module (DG4.6): Name wie in $cfmMfWant, Rolle base oder die der Datei (roles/<r>.rsc,
-    # lib/<r>.<f>.rsc), Datei vorhanden (nur prüfbar, wenn cfm/work/ erreichbar ist)
+    # Feature modules (DG4.6): name as in $cfmMfWant, role base or that of the file (roles/<r>.rsc, lib/<r>.<f>.rsc),
+    # file exists (can only be checked if cfm/work/ is reachable)
     q = path.replace(os.sep, "/")
     m = re.search(r"(?:^|/)(?:roles/([a-z-]+)|lib/([a-z-]+)\.[a-z0-9-]+)\.rsc$", q)
     eigen = (m.group(1) or m.group(2)) if m else None
@@ -299,8 +298,8 @@ DEFINIERT = re.compile(r":(?:global|set|local)\s+(cfm\w+)\s+(?:do=|\[|\$|\()")
 
 
 def ohne_deklaration(toks):
-    """Globals, die ein Funktionsrumpf nutzt, ohne sie dort per :global anzumelden -> [(Name, Zeile)]. RouterOS sieht sie
-    dann als leer, ohne Fehler. Jeder Rumpf (do={…} nach :global/:local/:set <name>) zählt für sich."""
+    """Globals that a function body uses without declaring them there with :global -> [(name, line)]. RouterOS then sees
+    them as empty, without an error. Every body (do={…} after :global/:local/:set <name>) counts on its own."""
     rumpf = [(set(), [])]
     alle, klammern, prev = [rumpf[0]], [], []
     for art, wert, zeile, _ in toks:
@@ -314,7 +313,7 @@ def ohne_deklaration(toks):
                 use.append((wert, zeile))
             if vor in (":global", ":local", ":for", ":foreach"):
                 decl.update(wert.split(","))
-        elif art == "STR":                    # "… $cfmX …" setzt den Wert ein, "\\$cfmX" gehört zu einem fremden Skript
+        elif art == "STR":                    # "… $cfmX …" inserts the value, "\\$cfmX" belongs to a foreign script
             rumpf[-1][1].extend((n, zeile) for n in re.findall(r"(?<!\\)\$(cfm\w+)", wert))
         elif art == "{":
             fn = len(prev) >= 3 and prev[-1][1] == "do=" and prev[-3][1] in (":global", ":local", ":set")
@@ -329,8 +328,8 @@ def ohne_deklaration(toks):
 
 
 def check_calls(files, root):
-    """Aufrufe von cfm-Funktionen in lib/ und roles/, die es nirgends gibt (z.B. beim Umbau mit entfernt). RouterOS führt
-    einen solchen Aufruf ohne Fehler aus und liefert nichts. files: [(Pfad, Bytes, …)]; dazu der Baum unter root."""
+    """Calls of cfm functions in lib/ and roles/ that do not exist anywhere (e.g. removed with a rebuild). RouterOS runs
+    such a call without an error and returns nothing. files: [(path, bytes, …)]; plus the tree below root."""
     da, rufe = set(), []
     baum = [(p, open(p, "rb").read()) for d in ("lib", "roles") for p in glob.glob(os.path.join(root, "cfm/work", d, "*.rsc"))]
     for path, data in [(f[0], f[1]) for f in files] + baum:
@@ -348,9 +347,9 @@ def check_calls(files, root):
 
 
 def check_file(path, data, upload=True):
-    """Prüft eine Datei: Inhalt (.rsc), Größe und Name (unter cfm/work/). upload=False: liegt in einem
-    Overlay dort, wo tools/upload-seed.sh nichts hochlädt (z.B. Exporte als Notiz) - ohne Größenregel.
-    Quellen mit Message-IDs ({%ID …%}, DG1.7.2) are checked once per language, as the generator builds them
+    """Checks a file: content (.rsc), size and name (below cfm/work/). upload=False: is at a place in an
+    overlay from which tools/upload-seed.sh uploads nothing (e.g. exports as a note) - without the size rule.
+    Sources with message IDs ({%ID …%}, DG1.7.2) are checked once per language, as the generator builds them
     (line numbers stay the same, the markers never span lines)."""
     if b"{%" in data and path.endswith(".rsc"):
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -407,13 +406,13 @@ def files_from_git(root, staged):
 
 
 def hochgeladen(rel):
-    """Lädt upload-seed.sh diese Datei eines Overlays hoch? rel = Pfad relativ zum Overlay (TODO 60)"""
+    """Does upload-seed.sh upload this file of an overlay? rel = path relative to the overlay (TODO 60)"""
     teile = rel.replace(os.sep, "/").split("/")
     return len(teile) == 1 or teile[0] in UPLOAD_DIRS
 
 
 def files_from_paths(paths):
-    def emacs(name):                          # Sicherungs-, Auto-Save- und Sperrdateien
+    def emacs(name):                          # backup, auto-save and lock files
         return name.endswith("~") or name.startswith(".#") or (name.startswith("#") and name.endswith("#"))
 
     def want(p):

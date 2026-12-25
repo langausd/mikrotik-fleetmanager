@@ -1,5 +1,5 @@
-# Statische Prüfung aller RouterOS-Skripte auf bekannte Fallen (tools/rsc-check.py).
-# :parse und e2e.sh laufen bewusst lokal im CHR-Labor (tools/chr-lab), siehe docs/de/DECISIONS.md DT1.2.
+# Static check of all RouterOS scripts for known pitfalls (tools/rsc-check.py).
+# :parse and e2e.sh deliberately run locally in the CHR lab (tools/chr-lab), see docs/de/DECISIONS.md DT1.2.
 name: rsc-check
 
 on:
@@ -36,7 +36,7 @@ jobs:
         run: python3 tools/branding/build-test.py -v
       - name: wifi-sign.py (WLAN-Schild als PDF)
         run: |
-          # Paketindex des Runner-Images kann veraltet sein ("Unable to locate package")
+          # Package index of the runner image may be outdated ("Unable to locate package")
           sudo apt-get update -q
           sudo apt-get install -y -q python3-segno python3-cairo
           /usr/bin/python3 tools/wifi-sign-test.py -v

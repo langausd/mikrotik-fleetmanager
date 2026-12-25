@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Tests für tools/git-host/cfm-git-sync mit einem nachgemachten sftp: Commit, unveränderter Stand, Ausfall des Primary,
-unvollständig geholter Stand, abgelehnte Argumente."""
+"""Tests for tools/git-host/cfm-git-sync with a mocked sftp: commit, unchanged state, failure of the primary,
+incompletely fetched state, rejected arguments."""
 import os
 import pathlib
 import shutil
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 HERE = pathlib.Path(__file__).resolve().parent
-# kopiert "-get -r <pfad> <ziel>" aus $FAKE/<host>/<pfad>; ohne das Verzeichnis des Hosts keine Verbindung
+# copies "-get -r <path> <target>" from $FAKE/<host>/<path>; without the directory of the host no connection
 SFTP = """#!/usr/bin/env bash
 while [ $# -gt 1 ]; do [ "$1" = -b ] && batch=$2; shift; done
 src="$FAKE/${1#*@}"
@@ -56,7 +56,7 @@ class Sync(unittest.TestCase):
         (self.d / "m1/cfm/work/global.rsc").unlink()
         self.put("m1", "work/vlans.rsc", "zwei\n")
         r = self.sync()
-        # in work/ gelöscht -> auch im Repo; meta/ fehlt ganz -> der letzte Stand bleibt
+        # deleted in work/ -> in the repo as well; meta/ missing completely -> the last state stays
         self.assertEqual(self.git("ls-files").split(), [".gitattributes", "meta/inventory.rsc", "work/vlans.rsc"])
         self.assertIn("meta kam nicht von m1", r.stderr)
 

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Tests zum Weg „Laufender Gerätepark“ im Konfigurations-Wizard (TODO 121).
+"""Tests for the path "running fleet" in the configuration wizard (TODO 121).
 
-* Kern (node): Sammeldatei teilen, Nachbarn (LLDP/MNDP) lesen und als Uplink/Gegenstelle vorbelegen, MGMT am Namen,
-  Netze der VLANs, gefundene VLANs der Vorlage zuordnen, erkannte Profile an Kabel-Ports behalten, portDefault-Vorschlag.
-* Manager im Bestand bzw. als Router (121.1): Bootstrap ohne Reset und ohne ersten Apply, Plan dazu – JS und Python
-  erzeugen dieselben Dateien.
-* Oberfläche (Chromium über Playwright in node, sonst übersprungen): Sammeldatei einlesen, VLANs zuordnen, Rollen
-  setzen, Uplinks aus den Nachbarn, Portnamen als Auswahl.
+* Core (node): split the collection file, read neighbors (LLDP/MNDP) and prefill them as uplink/other side, management by
+  name, networks of the VLANs, map found VLANs to the template, keep recognized profiles on cable ports, portDefault
+  proposal.
+* Manager among the existing devices or as a router (121.1): bootstrap without a reset and without a first apply, the
+  plan for it – JS and Python create the same files.
+* Interface (Chromium with Playwright in node, otherwise skipped): read the collection file, map VLANs, set roles,
+  uplinks from the neighbors, port names to choose from.
 
   tools/wizard/import-test.py
 """
@@ -27,7 +28,7 @@ import sitewizard as sw  # noqa: E402
 NODE = shutil.which("node")
 DATE = "2026-12-10"
 
-# Sammeldatei wie aus der SSH-Schleife in Admin-Guide 6.5: Router, Switch, AP; MGMT heißt "MGMT" (VLAN 99)
+# Collection file as from the SSH loop in admin guide 6.5: router, switch, AP; management is called "MGMT" (VLAN 99)
 BUNDLE = """### cfm-device 10.0.99.1
 # 2026-12-08 21:00:00 by RouterOS 7.20.4
 # software id = AAAA-BBBB
@@ -82,13 +83,13 @@ board=CRS328-24P-4S+ interface-name=bridge/ether24 system-caps=bridge,router dis
 /system identity set name=ap1
  0 interface=ether1,bridge address=10.0.99.21 identity=sw1 interface-name=bridge/ether2 discovered-by=lldp,mndp
 """
-# ohne Trennzeilen: zwei Exporte hintereinander, geteilt an der Kopfzeile
+# without separator lines: two exports one after the other, split at the header line
 PLAIN2 = """# 2026-12-08 21:00:00 by RouterOS 7.20.4
 /system identity set name=a1
 # 2026-12-08 21:00:01 by RouterOS 7.20.4
 /system identity set name=a2
 """
-# Nachbarn im Format "print detail" (eingerückte Folgezeilen, Werte mit Leerzeichen in Anführungszeichen)
+# Neighbors in the format "print detail" (indented continuation lines, values with spaces in quotation marks)
 DETAIL = """Flags: X - disabled
  0   interface=sfp-sfpplus1,bridge address=10.0.99.5 mac-address=02:00:00:00:00:05 identity="core sw" platform=MikroTik
      version="7.20.4 (stable)" interface-name=bridge/sfp-sfpplus2 discovered-by=lldp
@@ -167,7 +168,7 @@ def node(script, *args):
 
 
 def manager_cases():
-    """Manager im Bestand (Switch) und Router-Manager im Bestand."""
+    """Manager among the existing devices (switch) and router manager among the existing devices."""
     base = {"date": DATE, "lang": "de", "site": "site-bestand", "net": {"mgmtVlan": 99, "prefix": "10.0.99", "gw": 1},
             "admin": {"user": "netadmin"}, "vlans": [{"vid": 100, "name": "daten", "zone": "lan", "net": "10.0.100.0/24"}],
             "wifi": {"ssids": [{"key": "main", "ssid": "Haus", "vlan": 100}]}}
@@ -238,12 +239,12 @@ class Core(unittest.TestCase):
     def test_export(self):
         rtr, swi, ap = self.r["exp"]
         self.assertEqual((rtr["name"], rtr["ip"]), ("rtr1", "10.0.99.1"))
-        # MGMT am Namen, obwohl das eingestellte MGMT-VLAN 10 ist
+        # Management by name although the management VLAN set is 10
         self.assertEqual(rtr["mgmt"], {"vid": 99, "name": "MGMT", "net": "10.0.99.0/24", "gw": 1, "len": 24})
-        self.assertEqual(swi["mgmt"]["gw"], 1)     # Gateway aus der Default-Route, nicht die eigene Adresse
+        self.assertEqual(swi["mgmt"]["gw"], 1)     # gateway from the default route, not the own address
         v = {x["vid"]: x for x in rtr["vlans"]}
         self.assertEqual((v[100]["name"], v[100]["net"]), ("daten", "10.0.100.0/24"))
-        self.assertEqual(v[110]["net"], "")          # Standardnetz 192.168.110.0/24 bleibt leer
+        self.assertEqual(v[110]["net"], "")          # default network 192.168.110.0/24 stays empty
         self.assertEqual(swi["bare"], [])
         self.assertEqual(ap["bare"], ["ether2"])
         self.assertEqual(swi["ifaces"][:2], ["ether24", "ether1"])
@@ -260,7 +261,7 @@ class Core(unittest.TestCase):
         self.assertEqual(self.r["lldp"], ["sw1", "ap1"])
         self.assertEqual(self.r["lldpDevs"], [["rtr1", "", "", ""], ["sw1", "ether24", "rtr1", "ether2"],
                                               ["ap1", "ether1", "sw1", "ether2"]])
-        self.assertEqual(self.r["lldp2"], [])        # von Hand geändert: bleibt
+        self.assertEqual(self.r["lldp2"], [])        # changed by hand: stays
         self.assertEqual(self.r["lldpNoRoot"], [])
 
     def test_absorb(self):
@@ -377,7 +378,7 @@ class Browser(unittest.TestCase):
         self.assertEqual((d["sw1"]["peer"], d["sw1"]["peerPort"], d["sw1"]["uplink"], d["sw1"]["uplinkProfile"]),
                          ("rtr1", "ether2", "ether24", "hybrid:100"))
         self.assertEqual((d["ap1"]["peer"], d["ap1"]["peerPort"], d["ap1"]["uplink"]), ("sw1", "ether2", "ether1"))
-        self.assertEqual(d["rtr1"]["ports"], [])        # ether2 = trunk wie automatisch
+        self.assertEqual(d["rtr1"]["ports"], [])        # ether2 = trunk as automatically
         self.assertEqual([p["port"] for p in d["sw1"]["ports"]], ["ether5"])
         self.assertIn("duplink1:ether24,ether1,ether2,ether3,ether4,ether5", r["lists"])
         self.assertIn("dpeerport1:ether2", r["lists"])

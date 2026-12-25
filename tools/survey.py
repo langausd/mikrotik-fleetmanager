@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""survey – Antworten auf die Umfrage zu 1.0 auswerten (docs/de/SURVEY.md, Plan 1.0 Schritt 4).
+"""survey – evaluate answers to the survey about 1.0 (docs/en/SURVEY.md, plan for 1.0 step 4).
 
-Liest Antworten aus zwei Quellen und zählt sie zusammen, egal in welcher Sprache sie ausgefüllt wurden:
-  * GitHub-Issues aus den Formularen „Umfrage 1.0“ / „Survey 1.0“ (.github/ISSUE_TEMPLATE/), mit --github
-  * ausgefüllte Kopien von SURVEY.md (per Mail zurück, Kästchen als [x]), als Dateien
+Reads answers from two sources and adds them up, no matter in which language they were filled in:
+  * GitHub issues from the forms "Umfrage 1.0" / "Survey 1.0" (.github/ISSUE_TEMPLATE/), with --github
+  * filled-in copies of SURVEY.md (sent back by mail, boxes as [x]), as files
 
-Aufruf:
-  tools/survey.py --github [--repo besitzer/name]      Issues abrufen (öffentlich; GITHUB_TOKEN wird genutzt, falls gesetzt)
-  tools/survey.py antwort1.md antwort2.md …           Dateien auswerten (auch zusammen mit --github)
-  Optionen: --lang de|en (Sprache des Berichts), --contacts (Kontaktangaben aus Frage 18 mit ausgeben), -o bericht.md
+Usage:
+  tools/survey.py --github [--repo owner/name]        fetch issues (public; GITHUB_TOKEN is used if set)
+  tools/survey.py answer1.md answer2.md …             evaluate files (also together with --github)
+  Options: --lang de|en (language of the report), --contacts (print contact details from question 18 too), -o report.md
 
-Der Bericht (Markdown) zählt je Frage die Antworten, sortiert die Funktionen aus Frage 13 nach Stimmen und listet die
-Freitexte. Kontaktangaben bleiben ohne --contacts draußen. Nur Standardbibliothek.
+The report (Markdown) counts the answers per question, sorts the functions from question 13 by votes and lists the
+free texts. Without --contacts contact details are left out. Only the standard library.
 """
 import json
 import os
@@ -31,7 +31,7 @@ LEER = ("", "_No response_", "____", "-", "None")
 
 
 def bogen(lang):
-    """{Nr: {"q": Frage, "opts": [Option …], "frei": bool}} aus docs/<lang>/SURVEY.md"""
+    """{no: {"q": question, "opts": [option …], "frei": bool}} from docs/<lang>/SURVEY.md"""
     out, cur = {}, None
     with open(os.path.join(ROOT, "docs", lang, "SURVEY.md"), encoding="utf-8") as fh:
         for z in fh:
@@ -66,7 +66,7 @@ class Auswertung:
         self.quellen = []
 
     def option(self, nr, text):
-        """Index der Option in einer der Sprachen, sonst None"""
+        """Index of the option in one of the languages, otherwise None"""
         t = norm(text)
         for b in self.boegen.values():
             for i, o in enumerate(b.get(nr, {}).get("opts", [])):
@@ -92,7 +92,7 @@ class Auswertung:
 
     # ------------------------------------------------------------ Quellen
     def issue(self, body, quelle):
-        """Text eines Issues aus dem Formular: Abschnitte '### <Nr>. <Frage>'"""
+        """Text of an issue from the form: sections '### <no>. <question>'"""
         felder = {}
         for m in re.finditer(r"^### (\d+)\. [^\n]*\n(.*?)(?=^### |\Z)", body or "", re.M | re.S):
             nr, inhalt = int(m.group(1)), m.group(2).strip()
@@ -109,7 +109,7 @@ class Auswertung:
         self.antwort(felder, quelle)
 
     def datei(self, text, quelle):
-        """ausgefüllte Kopie von SURVEY.md"""
+        """filled-in copy of SURVEY.md"""
         if re.search(r"^### \d+\. ", text, re.M):
             return self.issue(text, quelle)
         felder, nr, block = {}, None, []
@@ -123,14 +123,14 @@ class Auswertung:
                 for x, t in KASTEN.findall(z.strip().lstrip("* ").strip()):
                     if x in "xX":
                         if self.option(nr, t) is None and ":" in t:
-                            # "anderes: eigene Skripte" – der Text nach dem Doppelpunkt ist die Antwort
+                            # "other: own scripts" – the text after the colon is the answer
                             frei.append(t.split(":", 1)[1].strip().strip("_ "))
                         else:
                             a.append(t.strip())
                     rest = rest.replace("[" + x + "] " + t, "")
                 rest = rest.replace("____", "").strip().lstrip("*").strip()
                 if re.fullmatch(r"[\d.\s]*", rest):
-                    rest = ""  # nur die Nummern "1. 2. 3." von Frage 14, nichts eingetragen
+                    rest = ""  # only the numbers "1. 2. 3." of question 14, nothing entered
                 if rest and not KASTEN.search(z):
                     frei.append(rest)
             felder[nr] = (a, " ".join(f for f in frei if f and f not in LEER))

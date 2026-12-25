@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für cfm_fleet.py (TODO 99) ohne Gerät: API-Client durch eine Attrappe ersetzt."""
+"""Tests for cfm_fleet.py (TODO 99) without a device: API client replaced by a mock."""
 import contextlib
 import io
 import json
@@ -56,7 +56,7 @@ class FleetTest(unittest.TestCase):
         return rc, out.getvalue(), err.getvalue()
 
     def test_neueste_gewinnt(self):
-        # Backup (10.0.0.3) mit älterem Stand
+        # Backup (10.0.0.3) with an older state
         FakeApi.files = {"10.0.0.2": json.dumps(FLEET_A), "10.0.0.3": json.dumps(FLEET_B)}
         rc, out, _ = self.run_()
         self.assertEqual(rc, 0)
@@ -76,7 +76,7 @@ class FleetTest(unittest.TestCase):
         FakeApi.files = {"10.0.0.2": None}
         rc, out, err = self.run_()
         self.assertEqual(rc, 1)
-        self.assertIn(cf.T("THA023", h="10.0.0.2"), err)  # in der Sprache des Laufs (CI: englische Locale)
+        self.assertIn(cf.T("THA023", h="10.0.0.2"), err)  # in the language of the run (CI: English locale)
         self.assertIn("10.0.0.3: keine Verbindung", err)
 
 

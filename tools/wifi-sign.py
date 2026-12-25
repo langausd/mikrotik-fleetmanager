@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""wifi-sign.py – WLAN-Schild als A4-PDF: QR-Code, SSID und Passphrase, zweisprachig (de/en).
+"""wifi-sign.py – Wi-Fi sign as an A4 PDF: QR code, SSID and passphrase, bilingual (de/en).
 
-Wofür: Ein Schild fürs Gäste-WLAN (oder jede andere SSID) zum Aushängen. Der QR-Code nutzt das übliche
-Format für WLAN-Zugänge (WIFI:T:…;S:…;P:…;;) – iOS und Android verbinden sich direkt aus der Kamera.
+What for: a sign for the guest Wi-Fi (or any other SSID) to put up. The QR code uses the usual
+format for Wi-Fi credentials (WIFI:T:…;S:…;P:…;;) – iOS and Android connect directly from the camera.
 
   tools/wifi-sign.py --overlay site-b --ssid guest --manager netadmin@192.168.10.1
-  tools/wifi-sign.py --overlay site-b --ssid guest -o ~/Schilder/gast.pdf   # Passphrase abfragen
-  echo -n 'geheim' | tools/wifi-sign.py --name Demo-Gast --passphrase-stdin
+  tools/wifi-sign.py --overlay site-b --ssid guest -o ~/signs/guest.pdf   # ask for the passphrase
+  echo -n 'secret' | tools/wifi-sign.py --name Demo-Guest --passphrase-stdin
 
-Die SSID kommt aus wifi.rsc des Overlays ("ssids" -> <Schlüssel> -> "ssid", Verschlüsselung aus "sec" bzw.
-"defaults"). Die Passphrase liegt nur im Vault des Managers (cfm:psk.<Schlüssel>): mit --manager liest das
-Tool sie per SSH (/ppp/secret, braucht einen Admin mit Lese- und sensitive-Rechten), sonst fragt es verdeckt.
-Sie landet nur im PDF – das Tool schreibt es mit Rechten 0600; nicht ins Repo legen.
+The SSID comes from wifi.rsc of the overlay ("ssids" -> <key> -> "ssid", encryption from "sec" or
+"defaults"). The passphrase is only in the vault of the manager (cfm:psk.<key>): with --manager the
+tool reads it over SSH (/ppp/secret, needs an admin with read and sensitive rights), otherwise it asks without echo.
+It only ends up in the PDF – the tool writes it with permissions 0600; do not put it into the repo.
 
-Braucht segno (QR) und pycairo (PDF): Debian/Ubuntu `sudo apt install python3-segno python3-cairo`.
+Needs segno (QR) and pycairo (PDF): Debian/Ubuntu `sudo apt install python3-segno python3-cairo`.
 """
 import argparse
 import getpass
@@ -39,10 +39,10 @@ TEXT = {
 
 
 def parse_wifi(path):
-    """Liest aus wifi.rsc die Felder "defaults" und "ssids" (je SSID-Schlüssel ein Dict)."""
+    """Reads the fields "defaults" and "ssids" from wifi.rsc (a dict per SSID key)."""
     with open(path, encoding="utf-8") as f:
         txt = f.read()
-    # Kommentarzeilen weg, sonst stören Beispiele wie "ppsk"={"test"=…}
+    # Remove comment lines, otherwise examples like "ppsk"={"test"=…} disturb
     txt = "\n".join(l for l in txt.splitlines() if not l.lstrip().startswith("#"))
     pairs = lambda s: dict(re.findall(r'"([A-Za-z0-9_]+)"\s*=\s*"([^"]*)"', s))
     d = re.search(r'"defaults"\s*=\s*\{([^{}]*)\}', txt)
@@ -60,7 +60,7 @@ def parse_wifi(path):
 
 
 def auth_type(sec):
-    """WIFI-QR "T:": WPA für WPA2 (auch gemischt mit WPA3), SAE nur bei reinem WPA3, nopass ohne Schlüssel."""
+    """WIFI QR "T:": WPA for WPA2 (also mixed with WPA3), SAE only for pure WPA3, nopass without a key."""
     s = (sec or "").lower()
     if not s or s == "none":
         return "nopass"
@@ -70,7 +70,7 @@ def auth_type(sec):
 
 
 def esc(s):
-    """Sonderzeichen im WIFI-QR mit Backslash maskieren: \\ ; , : \""""
+    """Escape special characters in the WIFI QR with a backslash: \\ ; , : \""""
     return re.sub(r'([\\;,:"])', r"\\\1", s)
 
 
@@ -84,7 +84,7 @@ def qr_payload(ssid, passphrase, typ, hidden=False):
 
 
 def from_manager(target, key, port=None):
-    """Passphrase aus dem Vault des Managers (deaktiviertes /ppp secret cfm:psk.<key>) per SSH."""
+    """Passphrase from the vault of the manager (disabled /ppp secret cfm:psk.<key>) over SSH."""
     cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"]
     if port:
         cmd += ["-p", str(port)]
@@ -100,7 +100,7 @@ def from_manager(target, key, port=None):
 
 
 def fit(ctx, text, family, weight, max_w, size):
-    """Größte Schrift <= size, bei der text in max_w passt."""
+    """Biggest font <= size with which text fits into max_w."""
     import cairo
     ctx.select_font_face(family, cairo.FONT_SLANT_NORMAL, weight)
     while size > 6:
@@ -147,7 +147,7 @@ def render(out, ssid, passphrase, typ, title=None, hint=None, hidden=False):
         centered(ctx, t_en, y, sans, normal, 26, max_w, grey)
     y += 10 * MM
 
-    # QR-Code: Module als Rechtecke, Ruhezone 4 Module (in der Matrix nicht enthalten)
+    # QR code: modules as rectangles, quiet zone 4 modules (not contained in the matrix)
     side = 120 * MM
     n = len(qr.matrix)
     mod = side / (n + 8)
@@ -172,7 +172,7 @@ def render(out, ssid, passphrase, typ, title=None, hint=None, hidden=False):
     if typ != "nopass":
         label("pass", y)
         y += 12 * MM
-        # Monospace: 0/O und l/1 unterscheidbar; lange Passphrasen umbrechen statt zu klein setzen
+        # Monospace: 0/O and l/1 distinguishable; wrap long passphrases instead of setting them too small
         lines = wrap_mono(passphrase, 24)
         size = min(fit(ctx, l, mono, bold, max_w, 28) for l in lines)
         for l in lines:

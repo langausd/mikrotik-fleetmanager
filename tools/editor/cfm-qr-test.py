@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Tests für tools/editor/cfm-qr.js (QR-Encoder des WLAN-Schilds im cfm-Editor, DT3.4.1).
+"""Tests for tools/editor/cfm-qr.js (QR encoder of the Wi-Fi sign in the cfm editor, DT3.4.1).
 
-Der Encoder läuft in gjs (GNOME-JavaScript), die Matrix wird als Graustufenbild mit libzbar dekodiert – geprüft
-wird also, was ein Scanner liest, nicht eine bestimmte Maskenwahl. Dazu: die WIFI-Zeichenkette gleicht der von
-tools/wifi-sign.py. Ohne gjs oder libzbar werden die Tests übersprungen (Debian: gjs, libzbar0t64).
+The encoder runs in gjs (GNOME JavaScript), the matrix is decoded as a grayscale image with libzbar – so what is
+checked is what a scanner reads, not a certain choice of the mask. Plus: the WIFI string equals that of
+tools/wifi-sign.py. Without gjs or libzbar the tests are skipped (Debian: gjs, libzbar0t64).
 
   tools/editor/cfm-qr-test.py
 """
@@ -53,7 +53,7 @@ GJS = shutil.which("gjs")
 
 
 def encode(texts):
-    """Liste von Texten -> Liste von (version, mask, matrix) aus cfm-qr.js (ein gjs-Lauf für alle)."""
+    """List of texts -> list of (version, mask, matrix) from cfm-qr.js (one gjs run for all)."""
     drv = i18n.expand_lang(QR_JS.read_text(encoding="utf-8"), "de") + """
 const T = JSON.parse(%s);
 T.forEach((t) => {
@@ -102,7 +102,7 @@ def decode(matrix, scale=4):
                     img[o:o + scale] = b"\x00" * scale
     sc = ZBAR.zbar_image_scanner_create()
     ZBAR.zbar_image_scanner_set_config(sc, 0, 0, 1)          # ZBAR_NONE, ZBAR_CFG_ENABLE
-    ZBAR.zbar_image_scanner_set_config(sc, 64, 4, 1)         # ZBAR_QRCODE, ZBAR_CFG_BINARY: Bytes ohne Zeichensatz-Raten
+    ZBAR.zbar_image_scanner_set_config(sc, 64, 4, 1)         # ZBAR_QRCODE, ZBAR_CFG_BINARY: bytes without guessing the character set
     im = ZBAR.zbar_image_create()
     ZBAR.zbar_image_set_format(im, int.from_bytes(b"Y800", "little"))
     ZBAR.zbar_image_set_size(im, w, w)
@@ -131,7 +131,8 @@ class QrTest(unittest.TestCase):
                     "WIFI:T:WPA;S:a\\;b\\,c;P:x\\:y\\\\z\\\";;"])
 
     def test_versionen(self):
-        # Längen an den Grenzen der Versionen 1-12: Länge im 8- und 16-Bit-Feld, Versionsinfo ab 7, kurze/lange Blöcke
+        # Lengths at the limits of versions 1-12: length in the 8 and 16 bit field, version info from 7 on, short/long
+        # blocks
         rnd = random.Random(1)
         texts = []
         for n in (14, 15, 26, 27, 42, 43, 62, 63, 84, 85, 106, 107, 122, 123, 152, 153, 180, 181, 213, 214, 251, 252, 287, 288):
@@ -146,7 +147,7 @@ class QrTest(unittest.TestCase):
         self.check(["".join(chr(rnd.randrange(32, 127)) for _ in range(n)) for n in (500, 1000, 2331)])
 
     def test_masken(self):
-        # alle acht Masken kommen vor und dekodieren
+        # all eight masks occur and can be decoded
         rnd = random.Random(3)
         texts = ["".join(chr(rnd.randrange(32, 127)) for _ in range(rnd.randrange(5, 120))) for _ in range(60)]
         res = encode(texts)

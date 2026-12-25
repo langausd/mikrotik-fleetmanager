@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/survey.py: Auswertung der Umfrage zu 1.0 aus Issues und ausgefüllten Kopien, beide Sprachen."""
+"""Tests for tools/survey.py: evaluation of the survey about 1.0 from issues and filled-in copies, both languages."""
 import contextlib
 import importlib.util
 import io
@@ -13,7 +13,7 @@ sv = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(sv)
 T = sv.i18n.translator("de")
 
-# so rendert GitHub ein Issue aus dem Formular (Abschnitte ### Label, Kästchen als - [X], leere Felder _No response_)
+# this is how GitHub renders an issue from the form (sections ### label, boxes as - [X], empty fields _No response_)
 ISSUE = """### 1. How many MikroTik devices do you manage?
 
 11–20
@@ -66,7 +66,8 @@ class Bogen(unittest.TestCase):
         self.assertEqual(len(de[13]["opts"]), 21)
 
     def test_formulare_passen_zum_bogen(self):
-        # jede Option der Issue-Formulare ist eine Option des Bogens (sonst zählt die Auswertung sie als Freitext)
+        # every option of the issue forms is an option of the questionnaire (otherwise the evaluation counts it as free
+        # text)
         a = sv.Auswertung()
         for f, lang in (("umfrage-de.yml", "de"), ("survey-en.yml", "en")):
             y = (ROOT / ".github/ISSUE_TEMPLATE" / f).read_text(encoding="utf-8")
@@ -97,7 +98,7 @@ class Auswerten(unittest.TestCase):
         self.assertIn("2 Antworten.", r)
         self.assertNotIn("a@b.de", r)
         self.assertIn("a@b.de", a.bericht("de", T, kontakte=True))
-        # Frage 13 nach Stimmen sortiert: IPv6 (2) vor Redundanz (1) vor dem Rest
+        # Question 13 sorted by votes: IPv6 (2) before redundancy (1) before the rest
         teil = r[r.index("## 13."):r.index("## 14.")]
         self.assertLess(teil.index("IPv6"), teil.index("Redundanz"))
 

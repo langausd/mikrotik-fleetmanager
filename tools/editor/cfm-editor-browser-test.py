@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Browser-Test des cfm-Editors (TODO 102, DT3.1.3): Hinweis, wenn eine offene Datei auf dem Manager geändert wird;
-abgelaufene Anmeldung (TODO 116): neu anmelden über der Ansicht, nichts Leeres anzeigen oder speichern.
+"""Browser test of the cfm editor (TODO 102, DT3.1.3): notice if an open file is changed on the manager;
+expired login (TODO 116): log in again above the view, show or save nothing empty.
 
-Startet eine nachgebildete REST-API (wie WebFig des Managers), lädt die gebaute Fassung cfm/work/web/cfm-editor.js
-in Firefox headless, öffnet leases.rsc, ändert sie lokal, lässt die Attrappe eine Lease "von außen" eintragen (wie
-cfm-lease) und prüft: Hinweis nach höchstens 30 s, „Unterschiede“ zeigt die neue Lease und die eigene Änderung,
-„Neu laden“ übernimmt den Stand des Managers und zeigt die verworfene eigene Änderung. Ohne firefox übersprungen.
+Starts a mocked REST API (like WebFig of the manager), loads the built version cfm/work/web/cfm-editor.js
+in Firefox headless, opens leases.rsc, changes it locally, has the mock enter a lease "from outside" (like
+cfm-lease) and checks: notice after 30 s at most, "Differences" shows the new lease and the own change,
+"Reload" takes over the state of the manager and shows the discarded own change. Skipped without firefox.
 
   tools/editor/cfm-editor-browser-test.py
 """
@@ -118,9 +118,9 @@ class EditorBrowserTest(unittest.TestCase):
         self.assertEqual(r["neu"]["banner"], "none")
 
 
-# Abgelaufene Anmeldung (TODO 116). Die Attrappe antwortet wie RouterOS 7.25.2 im Labor: ohne Authorization 401 mit
-# WWW-Authenticate (der Browser schickt dann die gemerkten Daten), mit falschen/alten Daten 401 OHNE den Kopf (der
-# Browser fragt nicht selbst), leere Datei per /file/get als []. "Ablaufen" = das Passwort ändert sich.
+# Expired login (TODO 116). The mock answers like RouterOS 7.25.2 in the lab: without Authorization 401 with
+# WWW-Authenticate (the browser then sends the remembered credentials), with wrong/old credentials 401 WITHOUT the
+# header (the browser does not ask itself), an empty file through /file/get as []. "Expire" = the password changes.
 D0 = '# dns\n:global cfmDns {"domain"="example"}\n'
 PAGE2 = """<!doctype html><meta charset=utf-8><body><script>
 window.confirm=()=>true;
@@ -216,21 +216,21 @@ class AnmeldungTest(unittest.TestCase):
         r = srv.res
         self.assertNotIn("fehler", r, r.get("fehler"))
         self.assertIn("fertig", r, "kein Ergebnis aus dem Browser: " + json.dumps(r, ensure_ascii=False))
-        # Speichern mit abgelaufener Anmeldung: Anmeldung über der Ansicht, Änderung bleibt, nach der Anmeldung gespeichert
+        # Saving with an expired login: login above the view, the change stays, saved after the login
         self.assertIn("Anmeldung abgelaufen", r["overlay"])
         self.assertTrue(r["ta1"])
         self.assertTrue(r["falsch"]["da"]); self.assertIn("fehlgeschlagen", r["falsch"]["msg"])
         self.assertTrue(r["gespeichert"]["weg"], r["gespeichert"])
         self.assertIn("(lokal)", F["*2"][1])
-        # Abbrechen: roter Hinweis oben, die offene Datei bleibt
+        # Cancel: red notice at the top, the open file stays
         self.assertIn("Nicht angemeldet", r["abbruch"]["warn"]); self.assertTrue(r["abbruch"]["rot"])
         self.assertEqual(r["abbruch"]["sicht"], "flex")
         self.assertEqual(r["abbruch"]["name"], "cfm/work/leases.rsc"); self.assertTrue(r["abbruch"]["ta"])
-        # leer gelesen trotz Inhalt, HTML statt JSON: nicht übernehmen
+        # read as empty despite content, HTML instead of JSON: do not take it over
         self.assertIn("Leer gelesen", r["leer"]["warn"]); self.assertEqual(r["leer"]["name"], "cfm/work/leases.rsc")
         self.assertTrue(r["leer"]["ta"])
         self.assertIn("Unerwartete Antwort", r["html"]["warn"]); self.assertEqual(r["html"]["name"], "cfm/work/leases.rsc")
-        # wieder normal: Datei geladen, Hinweis weg
+        # back to normal: file loaded, notice gone
         self.assertEqual(r["ok"]["ta"], D0); self.assertEqual(r["ok"]["name"], "cfm/work/dns.rsc")
         self.assertEqual(r["ok"]["sicht"], "none")
 

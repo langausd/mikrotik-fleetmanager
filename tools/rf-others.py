@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Andere Funknetze im 2,4-GHz-Band für wifi.rsc "others" zusammenstellen (TODO 51, DW3.5, DW3.5.1).
+"""Compile other radio networks in the 2.4 GHz band for wifi.rsc "others" (TODO 51, DW3.5, DW3.5.1).
 
-$cfmWifiScan rechnet Zigbee, Thread, Milight und Bluetooth in den Kanalvorschlag ein; für Zigbee/Thread mit Kanal
-"auto" schlägt er einen 802.15.4-Kanal vor und nimmt dabei die Energie je Kanal, die der Koordinator gemessen hat.
-Die Werte trägst du von Hand in wifi.rsc ein – dieses Werkzeug hilft, sie zu finden, und gibt den fertigen Eintrag
-aus. Wo die Werte stehen: Admin-Guide 9.5 (Andere Funknetze).
+$cfmWifiScan takes Zigbee, Thread, Milight and Bluetooth into account for the channel proposal; for Zigbee/Thread with
+channel "auto" it proposes an 802.15.4 channel, based on the energy per channel measured by the coordinator.
+You enter the values in wifi.rsc by hand – this tool helps to find them and prints the finished entry.
+Where the values are found: admin guide 9.5 (other radio networks).
 
-  tools/rf-others.py                                   # fragt je Funknetz nach (Typ, Quelle, neben welchem AP)
-  tools/rf-others.py --overlay site-x                  # dazu die APs des Standorts zur Auswahl
-  tools/rf-others.py --z2m configuration.yaml --near ap1           # Zigbee2MQTT: Kanal (auch bridge/info als JSON)
-  tools/rf-others.py --zha zha-diagnostics.json --near ap2         # ZHA: Kanal und Energie-Scan (Prozent)
+  tools/rf-others.py                                   # asks per radio network (type, source, next to which AP)
+  tools/rf-others.py --overlay site-x                  # plus the APs of the site to choose from
+  tools/rf-others.py --z2m configuration.yaml --near ap1           # Zigbee2MQTT: channel (also bridge/info as JSON)
+  tools/rf-others.py --zha zha-diagnostics.json --near ap2         # ZHA: channel and energy scan (percent)
   tools/rf-others.py --ot ot-ctl.txt --near ap1 --key otbr         # OpenThread: ot-ctl channel / scan energy (dBm)
 
-Ausgabe: die Zeile "others"={...} für wifi.rsc (ersetzt "others"={}) und je Netz das Energie-Feld für den Wizard.
-Mehrere Quellen auf einmal ergeben mehrere Einträge.
+Output: the line "others"={...} for wifi.rsc (replaces "others"={}) and per network the energy field for the wizard.
+Several sources at once give several entries.
 """
 import argparse
 import json
@@ -39,7 +39,7 @@ def _round(v):
 
 
 def from_z2m(text):
-    """Zigbee2MQTT: configuration.yaml (advanced: channel: N) oder bridge/info als JSON -> {"ch": N} oder {}."""
+    """Zigbee2MQTT: configuration.yaml (advanced: channel: N) or bridge/info as JSON -> {"ch": N} or {}."""
     try:
         j = json.loads(text)
     except ValueError:
@@ -52,7 +52,7 @@ def from_z2m(text):
             if isinstance(v, int):
                 return {"ch": v}
         return {}
-    # YAML ohne Bibliothek: "channel:" unter "advanced:"
+    # YAML without a library: "channel:" below "advanced:"
     adv = False
     for line in text.splitlines():
         if re.match(r"^advanced\s*:", line):
@@ -77,7 +77,7 @@ def _walk(o):
 
 
 def from_zha(text):
-    """ZHA-Diagnose (Home Assistant, JSON): Kanal aus network_info, Energie aus energy_scan (Prozent je Kanal)."""
+    """ZHA diagnostics (Home Assistant, JSON): channel from network_info, energy from energy_scan (percent per channel)."""
     j = json.loads(text)
     out = {}
     for d in _walk(j):
@@ -96,7 +96,7 @@ def from_zha(text):
 
 
 def from_ot(text):
-    """OpenThread: Ausgabe von "ot-ctl channel" (eine Zahl) und "ot-ctl scan energy" (| Ch | RSSI |) -> dBm."""
+    """OpenThread: output of "ot-ctl channel" (a number) and "ot-ctl scan energy" (| Ch | RSSI |) -> dBm."""
     out = {}
     en = {}
     for line in text.splitlines():
@@ -115,7 +115,7 @@ def from_ot(text):
 # ---------------------------------------------------------------- Ausgabe
 
 def check(e):
-    """Fehler eines Eintrags als Liste von Texten (wie $cfmCheck und der Wizard)."""
+    """Errors of an entry as a list of texts (like $cfmCheck and the wizard)."""
     err = []
     if not KEY_RE.match(e["key"]):
         err.append(T("TRF010", k=e["key"]))
@@ -132,7 +132,7 @@ def check(e):
 
 
 def literal(e):
-    """Ein Eintrag als RouterOS-Literal "key"={...} (Reihenfolge wie der Wizard)."""
+    """An entry as a RouterOS literal "key"={...} (order like the wizard)."""
     f = '"type"="%s"' % e["type"]
     ch = e.get("ch", "")
     if ch not in ("", None):
@@ -149,7 +149,7 @@ def wizard_field(e):
 
 
 def overlay_aps(site):
-    """Namen der Geräte mit Rolle ap aus dem Inventar eines Overlays (meta/inventory.rsc)."""
+    """Names of the devices with role ap from the inventory of an overlay (meta/inventory.rsc)."""
     aps = []
     try:
         with open(os.path.join(site, "meta", "inventory.rsc"), encoding="utf-8") as f:

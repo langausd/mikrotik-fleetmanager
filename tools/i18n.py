@@ -1,38 +1,41 @@
 #!/usr/bin/env python3
-"""cfm i18n – Sprachvarianten aus Message-IDs erzeugen (DG1.7, DG1.7.2, TODO 108).
+"""cfm i18n – create language variants from message IDs (DG1.7, DG1.7.2, TODO 108).
 
-Der Code (cfm/work/lib, roles, web, bootstrap) enthält keine Meldungstexte, sondern Marker
+The code (cfm/work/lib, roles, web, bootstrap) contains no message texts but markers
 
     {%APL012 host=$h err=$e%}
 
-Die Texte stehen je Sprache in cfm/i18n/<sprache>.tsv (Zeilen "ID<TAB>Flags<TAB>Text"). Der Generator ersetzt
-jeden Marker durch die Verkettung für die Zielsprache, in .rsc z.B.
+The texts are per language in cfm/i18n/<language>.tsv (lines "ID<TAB>flags<TAB>text"). The generator replaces
+every marker by the concatenation for the target language, in .rsc e.g.
 
-    "cfm-APL012 Apply auf " . $h . " fehlgeschlagen: " . $e
+    "cfm-APL012 Apply on " . $h . " failed: " . $e
 
-Flags: "L" = Log-Meldung, der Generator setzt "cfm-<ID> " davor (Text, der mit ":" beginnt, schließt direkt an:
-"cfm-WIF666:{n} …" – Maschinenwerte, in allen Sprachen gleich); "-" = ohne ID (Konsole, Web-Oberfläche).
-Im Text: {name} = Platzhalter, {{ und }} = Klammer, \\n = Zeilenumbruch, \\t = Tab, \\\\ = Backslash.
+Flags: "L" = log message, the generator puts "cfm-<ID> " in front (text that starts with ":" follows directly:
+"cfm-WIF666:{n} …" – machine values, the same in all languages); "-" = without an ID (console, web interface).
+In the text: {name} = placeholder, {{ and }} = brace, \\n = line break, \\t = tab, \\\\ = backslash.
 
-Feature-Module (lib/<rolle>.<feature>.rsc, DG4.6) bringen ihre Texte neben dem Modul mit:
-lib/<rolle>.<feature>.<sprache>.tsv, IDs mit X am Anfang (z.B. XFB001 für ap.fbwatch). Der Generator liest sie
-zusätzlich zur Haupttabelle und entfernt sie beim Bauen (build), aufs Gerät gehen nur die erzeugten Texte.
+Feature modules (lib/<role>.<feature>.rsc, DG4.6) bring their texts next to the module:
+lib/<role>.<feature>.<language>.tsv, IDs starting with X (e.g. XFB001 for ap.fbwatch). The generator reads them
+in addition to the main table and removes them while building (build), only the generated texts go to the device.
 
-Aufruf:
-    i18n.py build --lang en DIR      Marker in allen .rsc/.js/.html unter DIR ersetzen (in place, z.B. Staging)
-    i18n.py expand --lang de DATEI   eine Datei ersetzt auf stdout
-    i18n.py text --lang de ID k=v    Klartext einer ID (Tests, Skripte); mit --re/--ere als grep-Muster
-    i18n.py check                    Tabellen und alle Marker im Repo prüfen (Exit 1 bei Fehlern)
-    i18n.py embed [DATEI ...]        Textblock in Werkzeugen erneuern, die als einzelne Datei laufen (ohne DATEI: alle)
-    i18n.py catalog [--check]        Meldungskatalog docs/<sprache>/messages.md je Sprache schreiben (prüfen)
-    i18n.py langs                    vorhandene Sprachen
+In templates that users edit (comments in both languages, DG1.7.4), a comment line starting with "#de " or "#en "
+belongs to that language only: the generator keeps the lines of the target language as "# …" and drops the others.
 
-Die ID <Bereich>000 (z.B. APL000) ist der Name des Bereichs im Katalog.
+Usage:
+    i18n.py build --lang en DIR      replace markers in all .rsc/.js/.html below DIR (in place, e.g. staging)
+    i18n.py expand --lang de FILE    print one file with the markers replaced
+    i18n.py text --lang de ID k=v    plain text of an ID (tests, scripts); with --re/--ere as a grep pattern
+    i18n.py check                    check tables and all markers in the repo (exit 1 on errors)
+    i18n.py embed [FILE ...]         renew the text block in tools that run as a single file (without FILE: all)
+    i18n.py catalog [--check]        write (check) the message catalog docs/<language>/messages.md per language
+    i18n.py langs                    available languages
 
-Werkzeuge, die als einzelne Datei installiert werden (NetBox, PVE, Home Assistant, Zertifikatsserver), können die
-Tabellen nicht lesen. Sie tragen zwischen EMBED_START und EMBED_END einen erzeugten Block: die Texte ihrer IDs in allen
-Sprachen, die Sprachwahl (CFM_LANG, release-lang, Locale) und T(ID, name=wert). `embed` schreibt ihn, `check` meldet
-einen veralteten Block.
+The ID <area>000 (e.g. APL000) is the name of the area in the catalog.
+
+Tools that are installed as a single file (NetBox, PVE, Home Assistant, certificate server) cannot read the
+tables. Between EMBED_START and EMBED_END they carry a generated block: the texts of their IDs in all
+languages, the choice of the language (CFM_LANG, release-lang, locale) and T(ID, name=value). `embed` writes it,
+`check` reports an outdated block.
 """
 import os
 import re
@@ -56,7 +59,7 @@ class I18nError(Exception):
 
 # ---------------------------------------------------------------- Tabellen
 def load_table(lang, table_dir=TABLE_DIR, lib_dir=LIB_DIR):
-    """Haupttabelle der Sprache, dazu die Tabellen der Feature-Module in lib_dir (None: ohne)."""
+    """Main table of the language plus the tables of the feature modules in lib_dir (None: without)."""
     tab = load_table_file(os.path.join(table_dir, lang + ".tsv"))
     for mid in tab:
         if mid.startswith("X"):
@@ -67,7 +70,7 @@ def load_table(lang, table_dir=TABLE_DIR, lib_dir=LIB_DIR):
 
 
 def module_tables(lib_dir, lang):
-    """Pfade lib/<rolle>.<feature>.<lang>.tsv in lib_dir (ohne Unterverzeichnisse)."""
+    """Paths lib/<role>.<feature>.<lang>.tsv in lib_dir (without subdirectories)."""
     if not os.path.isdir(lib_dir):
         return []
     return sorted(os.path.join(lib_dir, f) for f in os.listdir(lib_dir)
@@ -125,7 +128,7 @@ def unescape(text):
 
 
 def parse_text(text):
-    """Text -> Liste aus ("lit", str) und ("ph", name)."""
+    """Text -> list of ("lit", str) and ("ph", name)."""
     segs, pos = [], 0
     lit = []
     for m in PH_RE.finditer(text):
@@ -152,7 +155,7 @@ def placeholders(text):
 
 
 def machine_prefix(text):
-    """':{n}:{m} rest' -> ':{n}:{m}' (Maschinenwerte direkt an der ID)."""
+    """':{n}:{m} rest' -> ':{n}:{m}' (machine values directly at the ID)."""
     if not text.startswith(":"):
         return ""
     return text.split(" ", 1)[0]
@@ -160,7 +163,7 @@ def machine_prefix(text):
 
 # ---------------------------------------------------------------- Marker
 def _scan_expr(s, i):
-    """Ausdruck ab s[i] bis zum nächsten Leerzeichen bzw. Markerende auf Klammerebene 0."""
+    """Expression from s[i] to the next space or end of the marker at bracket level 0."""
     depth, j, q = 0, i, None
     while j < len(s):
         c = s[j]
@@ -225,14 +228,14 @@ def esc_js(s):
             .replace("\r", "\\r").replace("</", "<\\/"))
 
 
-# Remote-Syslog macht aus jedem Nicht-ASCII-Byte "?" (ROUTEROS-QUIRKS, DU3.4): Texte, die ins Log gehen, setzt der
-# Generator in ASCII um (DG1.7.2, Nutzer 2026-12-05); die Tabellen schreiben Umlaute.
+# Remote syslog turns every non-ASCII byte into "?" (ROUTEROS-QUIRKS, DU3.4): the generator converts texts that go to
+# the log to ASCII (DG1.7.2); the tables use umlauts.
 ASCII_MAP = {"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue", "ß": "ss", "–": "-", "—": "-",
              "…": "...", "→": "->", "←": "<-", "„": '"', "“": '"', "”": '"', "‚": "'", "‘": "'", "’": "'",
              "×": "x", "≥": ">=", "≤": "<=", "°": " Grad", "·": "-", "\u00a0": " "}
-# Zusammenhang im .rsc, in dem ein Text ins Log geht: :log <stufe>, :error (landet aus Scheduler/SSH im Log).
-# $cfmLog und $cfmWarn (lib.rsc) setzen selbst zur Laufzeit um ($cfmAsc, dieselbe Tabelle wie ASCII_MAP) und geben
-# den Text im Probelauf aus - dort bleiben die Umlaute im Code, geprüft wird trotzdem (TODO 111).
+# Context in .rsc in which a text goes to the log: :log <level>, :error (ends up in the log from scheduler/SSH). $cfmLog
+# and $cfmWarn (lib.rsc) convert at run time themselves ($cfmAsc, the same table as ASCII_MAP) and print the text in the
+# dry run - there the umlauts stay in the code, checked nevertheless (TODO 111).
 LOG_CTX = re.compile(r"(:log\s+\w+|:error)\b[^;]*$")
 WRAP_CTX = re.compile(r"(\$cfmLog|\$cfmWarn)\b[^;]*$")
 
@@ -246,8 +249,8 @@ def to_ascii(s):
 
 
 def log_context(src, pos):
-    """True, wenn der Marker an pos in einer Anweisung steht, deren Text ins Log geht (nur .rsc); "check" für
-    $cfmLog/$cfmWarn: Umschrift erst zur Laufzeit, beim Bauen nur prüfen."""
+    """True if the marker at pos is in a statement whose text goes to the log (only .rsc); "check" for
+    $cfmLog/$cfmWarn: conversion only at run time, when building just check."""
     line = src[src.rfind("\n", 0, pos) + 1:pos]
     m = LOG_CTX.search(line)
     w = WRAP_CTX.search(line)
@@ -264,11 +267,11 @@ def render(mid, args, tab, kind, ascii_out=False):
     if ent["log"]:
         text = ("cfm-" + mid + text) if text.startswith(":") else ("cfm-" + mid + " " + text)
     if ascii_out == "check":
-        to_ascii(text)  # Zeichen ohne Umschrift bleiben ein Fehler; umgesetzt wird zur Laufzeit ($cfmAsc)
+        to_ascii(text)  # characters without a conversion stay an error; the conversion happens at run time ($cfmAsc)
     elif ascii_out:
         text = to_ascii(text)
     segs = parse_text(text)
-    # Marker in Argumenten (z.B. JS: (a ? {%X%} : '')) zuerst ersetzen
+    # Replace markers in arguments first (e.g. JS: (a ? {%X%} : ''))
     amap = {n: (expand(e, tab, kind, ascii_out) if MARK_START in e else e) for n, e in args}
     names = [s[1] for s in segs if s[0] == "ph"]
     missing = [n for n in names if n not in amap]
@@ -311,12 +314,12 @@ def table(lang, table_dir=TABLE_DIR):
 
 
 def expand_lang(src, lang, kind="js", table_dir=TABLE_DIR):
-    """Quelltext mit Markern für eine Sprache (Tests, build.py)."""
+    """Source with markers for one language (tests, build.py)."""
     return expand(src, table(lang, table_dir), kind)
 
 
 def text(mid, lang, table_dir=TABLE_DIR, **kw):
-    """Klartext einer ID (ohne Code-Escaping), Platzhalter aus kw - für Python-Werkzeuge und HTML."""
+    """Plain text of an ID (without code escaping), placeholders from kw - for Python tools and HTML."""
     ent = table(lang, table_dir)[mid]
     t = ent["text"]
     if ent["log"]:
@@ -394,16 +397,16 @@ def _re_char(c, meta, ere):
     if c in meta:
         return "\\" + c
     if c in ASCII_MAP:
-        # im Log steht die ASCII-Umschrift (to_ascii), sonst das Zeichen selbst: beides treffen
+        # the log has the ASCII conversion (to_ascii), otherwise the character itself: match both
         alt = "".join("\\" + x if x in meta else x for x in ASCII_MAP[c])
         return f"({c}|{alt})" if ere else f"\\({c}\\|{alt}\\)"
     return c
 
 
 def text_re(mid, lang, ere=False, table_dir=TABLE_DIR, **kw):
-    """Suchmuster für grep (BRE, mit ere=True ERE) aus dem Text einer ID: Literale maskiert, Werte aus kw
-    unverändert (dürfen selbst Muster sein), fehlende Platzhalter als ".*" - für Tests in jeder Sprache.
-    Mehrere IDs "A|B": Alternative (Varianten derselben Meldung), Werte je ID nur für ihre Platzhalter."""
+    """Search pattern for grep (BRE, ERE with ere=True) from the text of an ID: literals escaped, values from kw
+    unchanged (may be patterns themselves), missing placeholders as ".*" - for tests in every language.
+    Several IDs "A|B": alternative (variants of the same message), values per ID only for its placeholders."""
     if "|" in mid:
         alts = [text_re(m, lang, ere, table_dir, **kw) for m in mid.split("|")]
         return "(" + "|".join(alts) + ")" if ere else "\\(" + "\\|".join(alts) + "\\)"
@@ -418,12 +421,12 @@ def text_re(mid, lang, ere=False, table_dir=TABLE_DIR, **kw):
             out.append("".join(_re_char(c, meta, ere) for c in v))
         else:
             out.append(str(kw[v]) if v in kw else ".*")
-    # grep sucht zeilenweise und liest ein Muster mit Zeilenumbruch als mehrere Muster: nur die längste Zeile
+    # grep searches line by line and reads a pattern with a line break as several patterns: only the longest line
     return max("".join(out).split("\n"), key=len)
 
 
 def build_dir(d, lang, table_dir=TABLE_DIR):
-    """Marker unter d ersetzen; Tabellen der Feature-Module aus d (lib/*.tsv) lesen und danach entfernen."""
+    """Replace markers below d; read the tables of the feature modules from d (lib/*.tsv) and remove them afterwards."""
     tab = load_table(lang, table_dir, lib_dir=None)
     mods = []
     for base, _, files in os.walk(d):
@@ -475,7 +478,7 @@ def _code(t):
 
 
 def catalog(lang, root=ROOT, table_dir=TABLE_DIR):
-    """Markdown des Meldungskatalogs: nur Meldungen mit sichtbarer ID (Flag L), nach Bereich."""
+    """Markdown of the message catalog: only messages with a visible ID (flag L), by area."""
     title, intro, feat, msgs = CATALOG.get(lang, CATALOG["en"])
     main = load_table(lang, table_dir, lib_dir=None)
     out = [f"# {title}", "", intro, ""]
@@ -515,16 +518,16 @@ def write_catalogs(check_only=False, root=ROOT):
     return stale
 
 
-# ---------------------------------------------------------------- Prüfung
-EMBED_START = "# --- cfm-i18n: erzeugt von tools/i18n.py embed aus cfm/i18n/*.tsv, nicht von Hand ändern ---"
-EMBED_END = "# --- cfm-i18n Ende ---"
+# ---------------------------------------------------------------- Check
+EMBED_START = "# --- cfm-i18n: generated by tools/i18n.py embed from cfm/i18n/*.tsv, do not edit by hand ---"
+EMBED_END = "# --- cfm-i18n end ---"
 EMBED_ID_RE = re.compile(r"[\"']([A-Z]{3}[0-9]{3})[\"']")
 
 EMBED_CODE = '''
 import os as _i18n_os  # noqa: E402
 
 def _i18n_lang(cli=None):
-    """--lang, CFM_LANG, release-lang neben tools/, Locale (de_* -> de, sonst en)"""
+    """--lang, CFM_LANG, release-lang next to tools/, locale (de_* -> de, otherwise en)"""
     loc = _i18n_os.environ.get("LC_ALL") or _i18n_os.environ.get("LC_MESSAGES") or _i18n_os.environ.get("LANG") or ""
     cands = [cli, _i18n_os.environ.get("CFM_LANG")]
     try:
@@ -541,7 +544,7 @@ LANG = _i18n_lang()
 
 
 def set_lang(lang):
-    """Sprache umstellen (z.B. --lang oder Einstellung des Aufrufers); unbekannte bleiben ohne Wirkung."""
+    """Switch the language (e.g. --lang or a setting of the caller); unknown ones have no effect."""
     global LANG
     LANG = _i18n_lang(lang)
 
@@ -568,7 +571,7 @@ def _strip_embed(src):
 
 
 EMBED_SH = '''
-# Sprache: CFM_LANG (Umgebung oder Konfiguration), release-lang neben tools/, Locale (de_* -> de, sonst en)
+# Language: CFM_LANG (environment or configuration), release-lang next to tools/, locale (de_* -> de, otherwise en)
 _cfm_lang() {
   local c rl
   rl="$(dirname "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")")/release-lang"
@@ -579,7 +582,7 @@ _cfm_lang() {
   echo en
 }
 CFM_L=$(_cfm_lang)
-# T ID [name=wert ...] - Text der ID in $CFM_L, Platzhalter {name} ersetzt
+# T ID [name=value ...] - text of the ID in $CFM_L, placeholders {name} replaced
 T() {
   local id=$1 t kv k
   shift
@@ -595,8 +598,8 @@ def _sh_quote(s):
 
 
 def embed(src, table_dir=TABLE_DIR, kind="py"):
-    """Quelltext mit EMBED_START/EMBED_END -> Quelltext mit aktuellem Block (IDs: alle "ABC123" außerhalb des Blocks).
-    kind "sh": Shell-Funktionen T/_cfm_text statt Python."""
+    """Source with EMBED_START/EMBED_END -> source with the current block (IDs: all "ABC123" outside the block).
+    kind "sh": shell functions T/_cfm_text instead of Python."""
     head, tail = _strip_embed(src)
     if head is None:
         raise I18nError(_t("TIN016", a=repr(EMBED_START), b=repr(EMBED_END)))
@@ -609,7 +612,7 @@ def embed(src, table_dir=TABLE_DIR, kind="py"):
             if miss:
                 raise I18nError(_t("TIN017", id=" ".join(miss), f=f"{lg}.tsv"))
             for m in ids:
-                # Vorlage mit {name}; {{ }} bleiben bis T() (Platzhalter zuerst ersetzen)
+                # Template with {name}; {{ }} stay until T() (replace placeholders first)
                 t = tab[m]["text"]
                 if tab[m]["log"]:
                     t = ("cfm-" + m + t) if t.startswith(":") else ("cfm-" + m + " " + t)
@@ -631,7 +634,7 @@ def embed(src, table_dir=TABLE_DIR, kind="py"):
 
 
 def embed_kind(path):
-    """py oder sh (Endung .sh oder Shebang einer Shell)"""
+    """py or sh (extension .sh or shebang of a shell)"""
     if path.endswith(".sh"):
         return "sh"
     if path.endswith(".py"):
@@ -716,7 +719,7 @@ def check(root=ROOT, table_dir=TABLE_DIR):
         except I18nError as ex:
             errs.append(f"{rel}: {ex}")
             continue
-        # auch Marker in Argumenten anderer Marker zählen
+        # markers in arguments of other markers count as well
         for m in re.finditer(r"\{%([A-Z]{3}[0-9]{3})", src):
             used.setdefault(m.group(1), []).append(f"{rel}:{src.count(chr(10), 0, m.start()) + 1}")
         for a, e, mid, args in marks:
@@ -731,14 +734,14 @@ def check(root=ROOT, table_dir=TABLE_DIR):
                     render(mid, args, tab, kind_of(p))
                 except I18nError as ex:
                     errs.append(f"{rel}:{line} [{lg}] {ex}")
-    # IDs, die Werkzeuge zur Laufzeit nutzen: Python per i18n.text("ABC001"), Shell per t/tx ABC001; eine
-    # unbekannte ID eines vorhandenen Bereichs ist ein Fehler (im Labor wäre die Prüfung sonst wirkungslos)
+    # IDs that tools use at run time: Python with i18n.text("ABC001"), shell with t/tx ABC001; an unknown ID of an
+    # existing area is an error (otherwise the check would have no effect in the lab)
     areas = {m[:3] for m in ref}
     for base, _, files in os.walk(os.path.join(root, "tools")):
         for f in files:
-            # .py, .sh und Skripte ohne Endung mit Shell-Shebang (z.B. tools/git-host/cfm-git-sync)
+            # .py, .sh and scripts without an extension with a shell shebang (e.g. tools/git-host/cfm-git-sync)
             noext = "." not in f and embed_kind(os.path.join(base, f)) == "sh"
-            # .js des Konfigurations-Wizards (tools/wizard/, Texte zur Laufzeit aus der eingebetteten Tabelle)
+            # .js of the configuration wizard (tools/wizard/, texts at run time from the embedded table)
             wiz = f.endswith(".js") and os.path.basename(base) == "wizard"
             if f.endswith(".py") or f.endswith(".sh") or noext or wiz:
                 pat = r"[\"']([A-Z]{3}[0-9]{3})[\"']" if f.endswith((".py", ".js")) else r"\b([A-Z]{3}[0-9]{3})\b"
@@ -752,7 +755,7 @@ def check(root=ROOT, table_dir=TABLE_DIR):
                             errs.append(_t("TIN026", f=rel))
                     except I18nError as ex:
                         errs.append(f"{rel}: {ex}")
-                    # Block nicht als Nutzung zählen, Zeilennummern danach bleiben
+                    # Do not count the block as usage, line numbers after it stay
                     src = head + "\n" * src[len(head):len(src) - len(tail)].count("\n") + tail
                 for m in re.finditer(pat, src):
                     used.setdefault(m.group(1), []).append(f)

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Stellt das cfm-Branding-Paket baufertig zusammen (DO1.8, DT3.3, TODO 79): ein Ordner mit allen Dateien für
-MikroTiks „Branding maker“ (mikrotik.com-Konto) und einer Anleitung, welche Datei in welches Feld gehört.
+"""Puts the cfm branding package together ready to build (DO1.8, DT3.3, TODO 79): a folder with all files for
+MikroTik's "Branding maker" (mikrotik.com account) and instructions which file belongs into which field.
 
-  tools/branding/build.py --key <onboard.pub> [--index2 <index2.html>] [--lang de|en] [--out <ordner>]
+  tools/branding/build.py --key <onboard.pub> [--index2 <index2.html>] [--lang de|en] [--out <folder>]
 
-  --key     öffentlicher Onboarding-Schlüssel (eine Zeile, ssh-ed25519 oder ssh-rsa), kommt in den Stub (@ONBKEY@)
-  --index2  MikroTiks Standard-index2.html aus dem Branding Maker: Das Skript bindet cfm.css und cfm.js ein und prüft
-            die Pflichtelemente der Login-Seite. Ohne die Datei liegt der Ausschnitt zum Einfügen von Hand bei.
-  --lang    Sprache der Texte (Stub, Login-Knopf, Anleitung); Standard wie die anderen Werkzeuge (CFM_LANG, Locale)
-  --out     Zielordner, Standard dist/branding-<lang>/ im Repo (von Git ignoriert); wird neu angelegt
+  --key     public onboarding key (one line, ssh-ed25519 or ssh-rsa), goes into the stub (@ONBKEY@)
+  --index2  MikroTik's standard index2.html from the branding maker: the script includes cfm.css and cfm.js and checks
+            the mandatory elements of the login page. Without the file, the snippet to insert by hand is included.
+  --lang    language of the texts (stub, login button, instructions); default as for the other tools (CFM_LANG, locale)
+  --out     target folder, default dist/branding-<lang>/ in the repo (ignored by Git); is created anew
 
-Den Bau selbst (MAKE) und den Download des .dpk machst du im Branding Maker; danach Paket aufs Gerät, Neustart.
-Plan und offene Fragen: docs/de/NETINSTALL.md. Nur Standardbibliothek. Exit 0 = fertig, 1 = Fehler in den Eingaben.
+You do the build itself (MAKE) and the download of the .dpk in the branding maker; then package to the device, reboot.
+Plan and open questions: docs/en/NETINSTALL.md. Only the standard library. Exit 0 = done, 1 = errors in the input.
 """
 import os
 import re
@@ -25,9 +25,9 @@ ROOT = os.path.dirname(TOOLS)
 sys.path.insert(0, TOOLS)
 import i18n  # noqa: E402
 
-# Ein Schlüssel im OpenSSH-Format; keine Zeichen, die im RouterOS-String des Stubs etwas bedeuten (" $ \ ;)
+# A key in OpenSSH format; no characters that mean something in the RouterOS string of the stub (" $ \ ;)
 SCHLUESSEL = re.compile(r"^(ssh-ed25519|ssh-rsa) [A-Za-z0-9+/]+={0,3}( [A-Za-z0-9@._+-]{1,64})?$")
-# Pflichtelemente der Login-Seite (MikroTik-Doku zum Branding: WebFig login page)
+# Mandatory elements of the login page (MikroTik docs on branding: WebFig login page)
 PFLICHT = [("form#login", r"<form\b[^>]*\bid=[\"']login[\"']"), ("input#name", r"<input\b[^>]*\bid=[\"']name[\"']"),
            ("input#password", r"<input\b[^>]*\bid=[\"']password[\"']"), ("div#error", r"<div\b[^>]*\bid=[\"']error[\"']"),
            ("assets/script.js", r"<script\b[^>]*\bsrc=[\"'][^\"']*assets/script\.js[\"']")]
@@ -61,7 +61,7 @@ def schluessel(pfad, T):
 
 
 def block_weg(src, name):
-    """entfernt die Zeilen von '# @<name>-START@' bis '# @<name>-END@' (einschließlich)"""
+    """removes the lines from '# @<name>-START@' to '# @<name>-END@' (inclusive)"""
     out, drin = [], False
     for z in src.split("\n"):
         if z.startswith(f"# @{name}-START@"):
@@ -76,19 +76,19 @@ def block_weg(src, name):
 
 
 def stubs(key, tab):
-    """(Default-Config, CAPs-Mode-Skript) mit Schlüssel und Texten"""
+    """(default config, CAPs mode script) with key and texts"""
     src = lesen(os.path.join(HIER, "cfm-stub.rsc")).replace("@ONBKEY@", key)
     marken = re.compile(r"^# @(CAPS|DEFAULT)-(START|END)@.*\n", re.M)
     default = marken.sub("", block_weg(src, "CAPS"))
     caps = marken.sub("", block_weg(src, "DEFAULT"))
-    # Kommentarzeilen der Quelle fallen weg (sie beschreiben die Quelle, nicht das Ergebnis); eine Kopfzeile bleibt
+    # Comment lines of the source are dropped (they describe the source, not the result); one header line stays
     kopf = "# cfm stub (DO1.8): tools/branding/build.py <- tools/branding/cfm-stub.rsc\n"
     ohne = lambda t: kopf + "\n".join(z for z in t.split("\n") if not z.lstrip().startswith("#"))
     return ohne(i18n.expand(default, tab, "rsc")), ohne(i18n.expand(caps, tab, "rsc"))
 
 
 def login_seite(html, T):
-    """bindet cfm.css und cfm.js in MikroTiks index2.html ein (ein zweiter Lauf ändert nichts)"""
+    """includes cfm.css and cfm.js in MikroTik's index2.html (a second run changes nothing)"""
     fehlt = [n for n, rx in PFLICHT if not re.search(rx, html, re.I)]
     if fehlt:
         raise Fehler(T("BRB003", x=", ".join(fehlt)))
@@ -102,7 +102,7 @@ def login_seite(html, T):
         if not m:
             raise Fehler(T("BRB004", x="</body>"))
         html = html[:m[-1].start()] + JS_TAG + "\n" + html[m[-1].start():]
-    # cfm.js nach MikroTiks script.js: Der Knopf hängt sich an das Formular, das script.js vorbereitet
+    # cfm.js after MikroTik's script.js: the button attaches to the form that script.js prepares
     if html.index(JS_TAG) < re.search(PFLICHT[4][1], html, re.I).start():
         raise Fehler(T("BRB005"))
     return html

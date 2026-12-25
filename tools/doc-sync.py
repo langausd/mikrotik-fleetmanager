@@ -1,36 +1,36 @@
 #!/usr/bin/env python3
-"""Übersetzungen der Doku abschnittsweise verfolgen (DG1.7.1, TODO 108).
+"""Track translations of the docs section by section (DG1.7.1, TODO 108).
 
-Aufruf (aus dem Wurzelverzeichnis des Repos):
-  tools/doc-sync.py check [--release] [--hook]   offene Abschnitte, Gerüst, Links, Codeblöcke prüfen
-  tools/doc-sync.py status                         je Dokument: Abschnitte gesamt, offen, markiert
-  tools/doc-sync.py ok <doc> <nr> ... | --all [--only <sprache>]
-                                                   Abschnitte als gleichwertig bestätigen (nach dem Nachziehen
-                                                   oder bei reinen Korrekturen); entfernt ihre Hinweise. Mit
-                                                   --nur nur diese Fassung (z.B. Korrektur, Übersetzung steht aus)
-  tools/doc-sync.py mark <doc> <nr> <sprache> [--pending]
-                                                   Hinweis „möglicherweise veraltet“ (bzw. „Übersetzung
-                                                   ausstehend“) mit Link auf die aktuelle Fassung einsetzen
-  tools/doc-sync.py init <doc> <sprache>=<datei> ...  Dokument aufnehmen und alle Abschnitte bestätigen
-  tools/doc-sync.py stub <doc> <sprache> <datei>   neue Sprachfassung als Gerüst anlegen: alle Überschriften,
-                                                   jeder Abschnitt mit „Übersetzung ausstehend“
-  tools/doc-sync.py known-issues                   markierte Abschnitte als Markdown-Liste (Release-Notes)
+Usage (from the root directory of the repo):
+  tools/doc-sync.py check [--release] [--hook]   check pending sections, structure, links, code blocks
+  tools/doc-sync.py status                         per document: sections in total, pending, marked
+  tools/doc-sync.py ok <doc> <no> ... | --all [--only <language>]
+                                                   confirm sections as equivalent (after following a change up
+                                                   or with mere corrections); removes their notices. With
+                                                   --only just this version (e.g. a correction, translation pending)
+  tools/doc-sync.py mark <doc> <no> <language> [--pending]
+                                                   insert the notice "possibly outdated" (or "translation
+                                                   pending") with a link to the current version
+  tools/doc-sync.py init <doc> <language>=<file> ...  add a document and confirm all sections
+  tools/doc-sync.py stub <doc> <language> <file>   create a new language version as a skeleton: all headings,
+                                                   every section with "translation pending"
+  tools/doc-sync.py known-issues                   marked sections as a Markdown list (release notes)
 
-Ein Abschnitt ist der Text von einer Überschrift bis zur nächsten (Codeblöcke zählen nicht als Überschriften).
-Codeblöcke sollen in allen Sprachen bis auf Kommentare gleich sein (Warnung bis zum Bestätigen mit ok), außer ```text (Diagramme, Ausgaben).
-Alle Fassungen eines Dokuments haben dasselbe Gerüst (Ebene und Nummer jeder Überschrift, in gleicher
-Reihenfolge). Schlüssel eines Abschnitts ist die Nummer am Anfang der Überschrift (8.23), ohne Nummer die
-Elternnummer und die Position unter ihr (8.6/2); der Text vor der ersten Überschrift heißt 0.
-docs/i18n-sync.json hält je Abschnitt den Hash jeder Fassung zum Zeitpunkt der letzten Bestätigung. Der Hash
-ignoriert Leerzeichen, Zeilenumbrüche, die Nummer der Überschrift (Umnummerieren ist keine Änderung) und die
-Hinweise von „mark“/„stub“.
+A section is the text from one heading to the next (code blocks do not count as headings).
+Code blocks should be the same in all languages except for comments (warning until confirmed with ok), except ```text (diagrams, outputs).
+All versions of a document have the same structure (level and number of every heading, in the same
+order). The key of a section is the number at the start of the heading (8.23), without a number the
+number of the parent and the position below it (8.6/2); the text before the first heading is called 0.
+docs/i18n-sync.json holds per section the hash of every version at the time of the last confirmation. The hash
+ignores spaces, line breaks, the number of the heading (renumbering is not a change) and the
+notices of "mark"/"stub".
 
-Status eines Abschnitts: gleich (keine Fassung geändert) · offen (eine Fassung geändert, die anderen nachziehen;
-oder alle geändert: prüfen und bestätigen) · markiert (offen, aber die veraltete Fassung trägt den Hinweis: für
-ein Release erlaubt, steht unter „Known issues“).
+State of a section: same (no version changed) · pending (one version changed, the others have to follow;
+or all changed: check and confirm) · marked (pending, but the outdated version carries the notice: allowed for
+a release, listed under "Known issues").
 
-Exit-Code von check: 0 ohne Befund; 1 bei offenen Abschnitten (mit --release: nur unmarkierte), Fehlern im
-Gerüst oder kaputten Links. --hook gibt nur aus und endet immer mit 0 (pre-commit warnt, blockiert nicht).
+Exit code of check: 0 without a finding; 1 with pending sections (with --release: only unmarked ones), errors in
+the structure or broken links. --hook only prints and always ends with 0 (pre-commit warns, does not block).
 """
 import argparse
 import hashlib
@@ -62,7 +62,7 @@ class Abschnitt:
     def __init__(self, ebene, titel, nr_zeile):
         self.ebene, self.titel, self.zeile = ebene, titel, nr_zeile
         self.schluessel = ""
-        self.text = []          # Zeilen ohne Überschrift
+        self.text = []          # lines without the heading
         self.hinweis = False
 
     def hash(self):
@@ -72,8 +72,8 @@ class Abschnitt:
         return hashlib.sha256(norm.encode()).hexdigest()[:16]
 
     def code(self):
-        """Codeblöcke ohne Kommentare und Leerraum (Vergleich zwischen den Sprachen). Blöcke mit ```text
-        (Diagramme, Beispielausgaben) sind übersetzbarer Text und zählen nicht."""
+        """Code blocks without comments and whitespace (comparison between the languages). Blocks with ```text
+        (diagrams, sample outputs) are translatable text and do not count."""
         bloecke, akt, text_block = [], None, False
         for z in self.text:
             if ZAUN_RX.match(z):
@@ -89,7 +89,7 @@ class Abschnitt:
 
 
 def zerlege(text):
-    """Text → Liste von Abschnitten (erster = Vorspann mit Schlüssel 0)."""
+    """Text → list of sections (the first one = preamble with key 0)."""
     vor = Abschnitt(0, "", 0)
     vor.schluessel = "0"
     teile, im_code = [vor], False
@@ -101,7 +101,7 @@ def zerlege(text):
             teile.append(Abschnitt(len(m.group(1)), m.group(2), i))
         else:
             teile[-1].text.append(z)
-    # Schlüssel: Nummer, sonst Elternschlüssel/Position unter den unnummerierten Kindern
+    # Key: number, otherwise key of the parent/position among the children without a number
     stapel, zaehler = [vor], {}
     for a in teile[1:]:
         while stapel[-1].ebene >= a.ebene:
@@ -123,7 +123,7 @@ def zerlege(text):
 
 
 def slug(titel, vergeben):
-    """Anker wie GitHub ihn aus einer Überschrift bildet (mit -1, -2 … bei Dopplungen)."""
+    """Anchor as GitHub builds it from a heading (with -1, -2 … for duplicates)."""
     t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", titel).lower()
     t = re.sub(r"<[^>]+>", "", t)
     s = re.sub(r"[^\w\- ]", "", t).replace(" ", "-")
@@ -144,7 +144,7 @@ def laden():
 
 
 def speichern(st):
-    """Eine Zeile je Abschnitt: kleine, lesbare Diffs bei jeder Bestätigung."""
+    """One line per section: small, readable diffs with every confirmation."""
     j = lambda x: json.dumps(x, ensure_ascii=False)
     out = ['{', f' "version": {j(st.get("version", 1))},', ' "docs": {']
     docs = list(st["docs"].items())
@@ -173,7 +173,7 @@ def fassungen(st, doc):
 
 
 def geruest_fehler(doc, fs):
-    """Gleiches Gerüst in allen Fassungen? Liefert Fehlertexte (leer = gleich)."""
+    """Same structure in all versions? Returns error texts (empty = same)."""
     sp = list(fs)
     ref = [(a.ebene, a.schluessel) for a in fs[sp[0]][1]]
     fehler = []
@@ -193,7 +193,7 @@ def geruest_fehler(doc, fs):
 
 
 def link_fehler(st):
-    """Links auf Anker (#…) in getrackten Dateien: kommen sie an?"""
+    """Links to anchors (#…) in tracked files: do they arrive?"""
     anker_je_datei, fehler = {}, []
     dateien = {d for doc in st["docs"].values() for d in doc["files"].values()}
 
@@ -228,11 +228,11 @@ def link_fehler(st):
 
 
 def zustand(st, doc, fs, paare=None):
-    """Je Schlüssel: (status, geändert, nachzuziehen, unbestätigt, markiert).
+    """Per key: (state, changed, to follow, unconfirmed, marked).
 
-    status: gleich · neu (noch nie bestätigt) · beide (alle bestätigten Fassungen geändert) · offen.
-    nachzuziehen: Fassungen, die der Änderung einer anderen folgen müssen; unbestätigt: Fassungen ohne Hash
-    (z.B. aus stub), die noch übersetzt bzw. bestätigt werden müssen.
+    state: gleich (same) · neu (never confirmed) · beide (all confirmed versions changed) · offen (pending).
+    to follow: versions that have to follow the change of another one; unconfirmed: versions without a hash
+    (e.g. from stub) that still have to be translated or confirmed.
     """
     gesp = st["docs"][doc].setdefault("sections", {})
     paare = paare or {}
@@ -259,7 +259,7 @@ def zustand(st, doc, fs, paare=None):
 
 
 def umnummeriert(st, doc, fs):
-    """Abschnitte, deren Schlüssel sich nur durch Umnummerieren geändert hat: neu → alt."""
+    """Sections whose key only changed by renumbering: new → old."""
     gesp = st["docs"][doc].get("sections", {})
     sp = list(fs)
     je = {s: {a.schluessel: a.hash() for a in fs[s][1]} for s in sp}
@@ -314,8 +314,8 @@ def bewerte(st, doc, fs):
 
 
 def code_unterschiede(doc, fs, nimm):
-    """Codeblöcke sollen sich nur in Kommentaren unterscheiden (Warnung, kein Fehler). check nennt sie nur für Abschnitte,
-    die noch nicht bestätigt sind, ok beim Bestätigen: Übersetzte Beispielnamen sind gewollt, danach stören sie nicht mehr."""
+    """Code blocks should only differ in comments (warning, not an error). check only lists them for sections that are
+    not confirmed yet, ok when confirming: translated sample names are intended, afterwards they no longer disturb."""
     zeilen, sp = [], list(fs)
     for i, a0 in enumerate(fs[sp[0]][1]):
         for s in sp[1:]:
@@ -381,7 +381,7 @@ def hinweise_entfernen(datei, schluessel):
             aktiv = nr in weg
         if aktiv and HINWEIS_RX.match(zeilen[i]):
             if out and out[-1] == "" and i + 1 < len(zeilen) and zeilen[i + 1] == "":
-                i += 1  # Leerzeile nach dem Hinweis mit entfernen
+                i += 1  # remove the empty line after the notice as well
             i += 1
             continue
         out.append(zeilen[i])

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für cfm-cert-signer.py: CSR-Übernahme vom Manager und Namensprüfung (ohne Netz, mit openssl und Test-CA)."""
+"""Tests for cfm-cert-signer.py: taking over CSRs from the manager and check of the names (without network, with openssl and a test CA)."""
 import base64
 import importlib.util
 import json
@@ -58,7 +58,7 @@ class Signer(unittest.TestCase):
         self.assertIn("cm1.example.net", log)
 
     def test_zweiter_cn(self):
-        # openssl zeigt beide CN, die CA nähme womöglich den zweiten
+        # openssl shows both CNs, the CA might take the second one
         subprocess.run(["openssl", "req", "-new", "-key", str(self.tmp / "ca.key"), "-out", str(self.tmp / "c2"),
                         "-subj", "/CN=sw1.example.net/CN=cm1.example.net"], check=True, capture_output=True)
         rc, da, _ = self.lauf(zeile("sw1", (self.tmp / "c2").read_text()))
@@ -73,7 +73,7 @@ class Signer(unittest.TestCase):
                          (0, ["rtr1.example.net.pem"]))
 
     def test_kopfzeile_im_inhalt(self):
-        # der Inhalt kommt vom Gerät: eine eingebaute Kopfzeile darf den CSR keinem anderen Gerät zuordnen
+        # the content comes from the device: a header line built into it must not assign the CSR to another device
         c = csr(self.tmp, "cm1.example.net")
         text = zeile("sw1", "##CFM cfm/state/cm1/tls.csr\n" + c)
         self.assertEqual(list(S.parse_csrs(text)), ["sw1"])

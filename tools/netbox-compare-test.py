@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/netbox-compare.py: Export-Parser, Soll/Ist aus state/, NetBox-REST-Abbildung, Abgleich."""
+"""Tests for tools/netbox-compare.py: export parser, target/actual from state/, NetBox REST mapping, comparison."""
 import contextlib
 import importlib.util
 import io
@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte (englisch: eigener Test)
+os.environ["CFM_LANG"] = "de"  # the tests check the German texts (English: own test)
 spec = importlib.util.spec_from_file_location("nbabgleich", os.path.join(HERE, "netbox-compare.py"))
 nb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(nb)
@@ -39,7 +39,7 @@ EXPORT_SW1 = r"""# 2026-11-24 19:41:09 by RouterOS 7.25.1
 
 
 def soll_basis():
-    """state/netbox.json wie von $cfmNetbox (Zahlen als 10.000000, leere Arrays als [])"""
+    """state/netbox.json as from $cfmNetbox (numbers as 10.000000, empty arrays as [])"""
     return {
         "v": 7, "t": 1, "g": {"domain": "internal", "mgmtVlan": 10.0},
         "vlans": {
@@ -125,7 +125,7 @@ def ist_basis():
 
 
 def finde(items, bereich=None, obj=None, art=None, text=""):
-    # Bereich und Art wie im Bericht (deutsch), die Befunde tragen die Codes (DG1.7.2)
+    # Area and kind as in the report (German), the findings carry the codes (DG1.7.2)
     return [x for x in items if (bereich is None or x["area"] == nb.AREA[bereich]) and (obj is None or x["object"] == obj)
             and (art is None or x["kind"] == nb.KIND[art]) and text in x["text"]]
 
@@ -145,7 +145,7 @@ class ExportTest(unittest.TestCase):
         self.assertEqual(ex["wg"], ["wg-admin"])
         self.assertIn(("192.168.30.1", "vrrp30"), ex["ips"])
         self.assertIn(("192.168.250.1/24", "wg-admin"), ex["ips"])
-        # Fortsetzungszeile (\ am Zeilenende)
+        # Continuation line (\ at the end of the line)
         self.assertTrue(any(bv["vids"] == {20} and "ether3" in bv["tagged"] for bv in ex["bvlans"]))
 
     def test_ist_ports(self):
@@ -159,7 +159,7 @@ class ExportTest(unittest.TestCase):
         self.assertTrue(nb.modell_passt("C52iG-5HaxD2HaxD-TC", "", "hAP ax²", "C52iG-5HaxD2HaxD"))
         self.assertTrue(nb.modell_passt("CRS326-24G-2S+RM", "", "CRS326-24G-2S+"))
         self.assertFalse(nb.modell_passt("CRS326-24G-2S+RM", "", "hAP ax²"))
-        self.assertFalse(nb.modell_passt("RB", "", "RB5009UG+S+"))  # zu kurz für einen Präfix-Treffer
+        self.assertFalse(nb.modell_passt("RB", "", "RB5009UG+S+"))  # too short for a prefix match
 
     def test_s(self):
         self.assertEqual(nb._s(10.0), "10")
@@ -170,9 +170,9 @@ class ExportTest(unittest.TestCase):
 
 class LesendTest(unittest.TestCase):
     def test_ro_parse(self):
-        # so gibt RouterOS es über SSH aus: :put hängt \r\n an, Stücke zu je CHUNK Bytes
+        # this is how RouterOS prints it over SSH: :put appends \r\n, pieces of CHUNK bytes each
         daten = "zeile1\nzweite Zeile mit Ümlaut\n".encode("utf-8")
-        a, b = daten[:20], daten[20:]   # Schnitt mitten im Ü
+        a, b = daten[:20], daten[20:]   # cut in the middle of the Ü
         raw = (b"##CFMF cfm/state/a\r\n##CFMC 0\r\n" + a + b"\r\n##CFMC 20\r\n" + b + b"\r\n"
                b"##CFMF cfm/state/b NONE\r\n##CFMF cfm/state/c\r\n")
         r = nb._ro_parse(raw)
@@ -284,13 +284,13 @@ class NetBoxTest(unittest.TestCase):
         self.assertEqual(set(p["devices"]), {"rtr1", "sw1"})
         self.assertEqual(p["devices"]["rtr1"]["nbrole"], "Router")  # device_role (3.x)
         self.assertEqual(p["devices"]["rtr1"]["ip"], "192.168.10.251")
-        self.assertIsNone(p["devices"]["rtr1"]["port_default"])  # leerer Text = nicht gesetzt
+        self.assertIsNone(p["devices"]["rtr1"]["port_default"])  # empty text = not set
         self.assertEqual(p["devices"]["sw1"]["port_default"], "access:20")
         self.assertEqual(p["interfaces"]["rtr1"]["ether1"]["tag"], [10, 20])
         self.assertEqual(p["interfaces"]["rtr1"]["ether1"]["mode"], "tagged")
         self.assertEqual(p["interfaces"]["sw1"]["ether5"]["lag"], "bond1")
         self.assertEqual(p["cables"], [["rtr1", "ether1", "sw1", "uplink"]])
-        # Kabel von sw1:ether9 an einen Front-Port: Ende gemerkt (TODO 112)
+        # Cable from sw1:ether9 to a front port: end remembered (TODO 112)
         self.assertEqual(p["cable_ends"], [["sw1", "ether9", "frontport 1"]])
         self.assertEqual(p["vlans"], {"10": "MGMT"})
         self.assertEqual(sorted(a["addr"] for a in p["ips"]), ["10.0.0.2/30", "192.168.10.1/24", "192.168.10.251/24"])
@@ -298,7 +298,7 @@ class NetBoxTest(unittest.TestCase):
         self.assertIn(("ipam/vlans", {"site_id": 5}), f.calls)
 
     def test_plan_adressen_aus_der_vrf_des_prefix(self):
-        """DT2.6: Adressen eines Prefix nur aus seiner VRF (globale Prefixe: vrf_id=null)"""
+        """DT2.6: addresses of a prefix only from its VRF (global prefixes: vrf_id=null)"""
         d = self.daten()
         d["ipam/prefixes"] = [{"prefix": "192.168.10.0/24", "vlan": {"vid": 10}, "vrf": {"id": 7}}]
         d["ipam/ip-addresses?parent=192.168.10.0/24&vrf_id=7"] = d.pop("ipam/ip-addresses?parent=192.168.10.0/24&vrf_id=null")[1:]
@@ -371,7 +371,7 @@ class AbgleichTest(unittest.TestCase):
         self.assertFalse(finde(items, "Geräte", "sw1", text="Modell"))
 
     def test_fremdgeraet_ohne_cfm_role(self):
-        """DT2.7: Server/NAS in NetBox ohne cfm_role = Hinweis, mit cfm_role weiter Abweichung"""
+        """DT2.7: server/NAS in NetBox without cfm_role = note, with cfm_role still a deviation"""
         p = plan_basis()
         p["devices"]["nas"] = dict(p["devices"]["sw1"], role=None)
         p["devices"]["sw9"] = dict(p["devices"]["sw1"])
@@ -381,7 +381,7 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(finde(items, "Geräte", "sw9", "abweichung", "nicht im cfm-Inventar"))
 
     def test_nicht_ethernet_port_ausgenommen(self):
-        """DT2.7: USB-Port der Library (Typ lte) - cfm meldet ihn nicht: kein Befund, auch kein Profil-Befund"""
+        """DT2.7: USB port of the library (type lte) - cfm does not report it: no finding, no profile finding either"""
         p = plan_basis()
         p["interfaces"]["sw1"]["usb"] = iface("lte")
         p["interfaces"]["sw1"]["usb2"] = iface("other")
@@ -407,13 +407,13 @@ class AbgleichTest(unittest.TestCase):
     def test_ports(self):
         p = plan_basis()
         ifs = p["interfaces"]["sw1"]
-        ifs["ether3"]["spec"] = "access:30"           # Profil weicht ab
+        ifs["ether3"]["spec"] = "access:30"           # profile differs
         ifs["ether2"]["untag"] = 30                    # erbt access:20, 802.1Q sagt 30
-        ifs["ether9"] = iface()                        # gibt es am Gerät nicht
-        ifs["ether6"]["lag"] = None                    # Slave nicht im LAG
-        del ifs["ether7"]                              # am Gerät, fehlt in NetBox
+        ifs["ether9"] = iface()                        # does not exist on the device
+        ifs["ether6"]["lag"] = None                    # slave not in the LAG
+        del ifs["ether7"]                              # on the device, missing in NetBox
         del ifs["ether8"]
-        ifs["uplink"]["mode"] = None                   # Modus nicht gepflegt
+        ifs["uplink"]["mode"] = None                   # mode not maintained
         items = self.run_(p)
         self.assertTrue(finde(items, "Ports", "sw1 ether3", "abweichung", "Profil NetBox access:30, cfm hybrid:30"))
         self.assertTrue(finde(items, "Ports", "sw1 ether2", "abweichung", "untagged 30, Profil access:20 ergibt untagged 20"))
@@ -436,21 +436,21 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(finde(items, "Ports", "sw1 ether2", "hinweis", "Release noch nicht angewendet"))
 
     def test_port_umgeschaltet(self):
-        """TODO 112: Port im alt-Profil des portSwitch - Info statt „Release noch nicht angewendet“"""
+        """TODO 112: port in the alt profile of portSwitch - info instead of "release not applied yet\""""
         soll, ist = soll_basis(), ist_basis()
         soll["hosts"]["sw1"]["portAlt"] = {"ether2": {"spec": "access:40", "name": "dock", "untag": "40", "tag": "",
                                                        "bridge": True, "disabled": False}}
         ist["sw1"]["export"]["bports"]["ether2"]["pvid"] = 40
-        items = self.run_(soll=soll, ist=ist, alle=True)   # Info nur mit --all
+        items = self.run_(soll=soll, ist=ist, alle=True)   # info only with --all
         self.assertTrue(finde(items, "Ports", "sw1 ether2", "info", "umgeschaltet (portSwitch dock): access:40 statt access:20"))
         self.assertFalse(finde(items, "Ports", "sw1 ether2", "hinweis", "Release noch nicht angewendet"))
-        ist["sw1"]["export"]["bports"]["ether2"]["pvid"] = 50   # weder Soll noch alt
+        ist["sw1"]["export"]["bports"]["ether2"]["pvid"] = 50   # neither target nor alt
         self.assertTrue(finde(self.run_(soll=soll, ist=ist), "Ports", "sw1 ether2", "hinweis", "Release noch nicht angewendet"))
-        soll["hosts"]["sw1"]["portAlt"] = []                    # leer, wie RouterOS es serialisiert
+        soll["hosts"]["sw1"]["portAlt"] = []                    # empty, as RouterOS serializes it
         self.assertTrue(finde(self.run_(soll=soll, ist=ist), "Ports", "sw1 ether2", "hinweis", "Release noch nicht angewendet"))
 
     def test_port_bpdu_gesperrt(self):
-        # TODO 100: der Agent meldet den von BPDU-Guard gesperrten Port; statt "Release noch nicht angewendet"
+        # TODO 100: the agent reports the port blocked by BPDU guard; instead of "release not applied yet"
         ist = ist_basis()
         ist["sw1"]["status"]["bpdu"] = ["ether2"]
         ist["sw1"]["export"]["bports"]["ether2"]["pvid"] = 40
@@ -475,7 +475,7 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(finde(items, "Kabel", "rtr1 ether1", "abweichung", "LLDP/MNDP sieht sw1:uplink, in NetBox kein Kabel"))
 
     def test_kabel_extern_hinweis(self):
-        """Pilot-Standort 2026-11-25: Fritzbox und PC (nur MAC) am Router - kein Gerät von cfm, daher Hinweis"""
+        """Pilot site 2026-11-25: Fritzbox and PC (only MAC) at the router - not a device of cfm, therefore a note"""
         ist = ist_basis()
         ist["rtr1"]["status"]["nb"] += [["ether5", "fritz.box", "LAN:1", "m02:00:00:00:00:41", "AVM"],
                                         ["ether6", "", "", "m02:00:00:00:00:42", ""]]
@@ -484,7 +484,7 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(finde(items, "Kabel", "rtr1 ether6", "hinweis", "LLDP/MNDP sieht 02:00:00:00:00:42, in NetBox"))
 
     def test_kabel_nachbar_dns_name_und_schreibweise(self):
-        """TODO 112: LLDP meldet host.example.org:LAN, in NetBox heißt es host/lan - keine Abweichung"""
+        """TODO 112: LLDP reports host.example.org:LAN, in NetBox it is host/lan - no deviation"""
         p = plan_basis()
         p["cables"].append(["rtr1", "ether5", "pve1", "lan"])
         ist = ist_basis()
@@ -497,7 +497,7 @@ class AbgleichTest(unittest.TestCase):
         self.assertFalse(nb.same_neighbor(("pve1.x", "eth0"), ("pve1", "eth1")))
 
     def test_kabel_nachbar_per_mac(self):
-        """TODO 112, Hardware 2026-12-22: PC ohne LLDP-Identität, Kabel in NetBox per MAC angelegt - keine Abweichung"""
+        """TODO 112, hardware 2026-12-22: PC without an LLDP identity, cable in NetBox created by MAC - no deviation"""
         p = plan_basis()
         p["cables"].append(["rtr1", "ether6", "pc9", "eth0"])
         p["interfaces"]["pc9"] = {"eth0": {"type": "1000base-t", "mac": "02:00:00:00:00:42"}}
@@ -509,7 +509,7 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(finde(self.run_(p, ist=ist), "Kabel", "rtr1 ether6", "abweichung", "LLDP/MNDP sieht 02:00:00:00:00:99"))
 
     def test_kabel_an_patchfeld(self):
-        """TODO 112: Kabel endet in NetBox an einem Rear Port - eigener Hinweis statt „kein Kabel“"""
+        """TODO 112: the cable ends at a rear port in NetBox - own note instead of "no cable\""""
         p = plan_basis()
         p["cable_ends"] = [["rtr1", "ether5", "rearport Patch:3"]]
         ist = ist_basis()
@@ -566,7 +566,7 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(finde(items, "IP-Adressen", "192.168.10.99", "abweichung", "nicht auf dem Gerät"))
         self.assertTrue(finde(items, "IP-Adressen", "192.168.30.20", "hinweis", "DNS-Name in NetBox printer.internal, cfm drucker"))
         self.assertTrue(finde(items, "IP-Adressen", "192.168.10.251", "hinweis", "Interface rtr1 ether1"))
-        # Adresse nur in NetBox (nicht cfm, nicht Gerät): nur mit --all
+        # Address only in NetBox (not cfm, not the device): only with --all
         self.assertFalse(finde(items, "IP-Adressen", "192.168.20.50"))
         self.assertTrue(finde(self.run_(p, ist=ist, alle=True), "IP-Adressen", "192.168.20.50", "info"))
 
@@ -623,7 +623,7 @@ class MainTest(unittest.TestCase):
                 self.assertEqual(json.load(f), json.loads(json.dumps(plan_basis())))
 
     def test_alte_optionen_entfallen(self):
-        # deutsche Optionen vor cfm 0.9.0 gingen bis 1.0.0 mit Warnung (DG1.7.2), seit 1.0.0 nicht mehr
+        # German options from before cfm 0.9.0 worked with a warning until 1.0.0 (DG1.7.2), no longer since 1.0.0
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             nb.main(["--plan", "p", "--plan-speichern", "z.json"])
 
@@ -681,7 +681,7 @@ class Englisch(unittest.TestCase):
 
 class AlteNamen(unittest.TestCase):
     def test_entfallen(self):
-        """1.0.0: netbox-abgleich.py/-uebernahme.py (Weiterleitungen seit 0.9.1) gibt es nicht mehr"""
+        """1.0.0: netbox-abgleich.py/-uebernahme.py (redirections since 0.9.1) no longer exist"""
         for alt in ("netbox-abgleich.py", "netbox-uebernahme.py"):
             self.assertFalse(os.path.exists(os.path.join(HERE, alt)))
 

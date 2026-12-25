@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""sitewizard – Site-Dateien und Onboarding-Plan aus einer wizard.json erzeugen (TODO 113, DT2.10, DO2.3).
+"""sitewizard – create site files and onboarding plan from a wizard.json (TODO 113, DT2.10, DO2.3).
 
-Referenz für den Generator der HTML-Seite tools/wizard/site-wizard.html (wizard.js): Beide erzeugen aus derselben
-wizard.json (mit demselben Datum) byteweise dieselben Dateien; tools/wizard/wizard-parity-test.py prüft das. Wer hier
-etwas ändert, ändert wizard.js genauso (und umgekehrt).
+Reference for the generator of the HTML page tools/wizard/site-wizard.html (wizard.js): both create byte-identical
+files from the same wizard.json (with the same date); tools/wizard/wizard-parity-test.py checks that. Whoever changes
+something here changes wizard.js in the same way (and vice versa).
 
-Benutzt von tools/new-site.py --from wizard.json. Als Bibliothek:
-  w = sitewizard.normalize(json.load(fh))      Antworten in kanonische Form (Schlüsselreihenfolge, Typen)
-  errs = sitewizard.validate(w)                 Liste aus (ID, {Platzhalter}) - Texte WIZnnn in cfm/i18n/<lang>.tsv
-  files = sitewizard.generate(w, tpl)           {relativer Pfad: Inhalt} für das Site-Verzeichnis
-  tpl = sitewizard.templates(root)              Vorlagen aus dem Repo (Beispieldaten, STAND, Bootstrap je Sprache)
+Used by tools/new-site.py --from wizard.json. As a library:
+  w = sitewizard.normalize(json.load(fh))      answers in canonical form (order of keys, types)
+  errs = sitewizard.validate(w)                 list of (ID, {placeholder}) - texts WIZnnn in cfm/i18n/<lang>.tsv
+  files = sitewizard.generate(w, tpl)           {relative path: content} for the site directory
+  tpl = sitewizard.templates(root)              templates from the repo (sample data, STAND, bootstrap per language)
 """
 import json
 import math
@@ -26,7 +26,7 @@ ROLES = ["router", "switch", "ap", "capsman", "manager", "manager-backup"]
 STATES = ["new", "reset", "keep", "foreign"]
 ZONES = ["lan", "iot", "guest", "mgmt"]
 COPY = ["wireguard.rsc", "leases.rsc", "mlag.rsc", "dns.rsc"]
-# Reihenfolge innerhalb einer Ebene des Baums (Admin-Guide 6.4)
+# Order within a level of the tree (admin guide 6.4)
 ROLE_PRIO = {"router": 0, "switch": 1, "manager-backup": 2, "capsman": 3, "ap": 4}
 FEATURES = ["WIZ160", "WIZ161", "WIZ162", "WIZ163", "WIZ164", "WIZ165", "WIZ166", "WIZ167", "WIZ168", "WIZ169",
             "WIZ170", "WIZ171"]
@@ -39,7 +39,7 @@ IP_RE = re.compile(r"^\d{1,3}(\.\d{1,3}){3}$")
 PREFIX_RE = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")
 PROFILE_RE = re.compile(r"^(trunk|trunk-ap|wan|off|(access|vport|hybrid):(\d+))$")
 SSID_BAD = re.compile(r'["\\$]')
-# andere Funknetze im 2,4-GHz-Band (wifi.rsc others, DW3.5, TODO 51)
+# other radio networks in the 2.4 GHz band (wifi.rsc others, DW3.5, TODO 51)
 OTH_TYPES = ["zigbee", "thread", "milight-rgbw", "milight-cct", "milight-rgbcct", "ble", "bt"]
 
 
@@ -61,8 +61,8 @@ def _b(v):
 
 
 def normalize(w):
-    """Antworten in die kanonische Form bringen: feste Schlüssel und Reihenfolge, Zahlen als int, Texte getrimmt.
-    Muss dieselbe Struktur liefern wie normalize() in wizard.js (Parität der wizard.json)."""
+    """Bring the answers into the canonical form: fixed keys and order, numbers as int, texts trimmed.
+    Has to return the same structure as normalize() in wizard.js (parity of the wizard.json)."""
     w = w or {}
     net = w.get("net") or {}
     adm = w.get("admin") or {}
@@ -152,7 +152,7 @@ def normalize(w):
 
 
 def dumps(w):
-    """wizard.json wie JSON.stringify(w, null, 2) + Zeilenumbruch."""
+    """wizard.json like JSON.stringify(w, null, 2) + line break."""
     return json.dumps(w, indent=2, ensure_ascii=False) + "\n"
 
 
@@ -182,7 +182,7 @@ def routers(w):
 
 
 def router_id(w, d):
-    """VRRP ab zwei Routern: routerId 1..n in der Reihenfolge der Liste; ein einzelner Router ohne."""
+    """VRRP from two routers on: routerId 1..n in the order of the list; a single router without."""
     rs = routers(w)
     if len(rs) < 2 or d not in rs:
         return 0
@@ -194,7 +194,7 @@ def gw_ip(w):
 
 
 def ip_hint(w, d):
-    """Erwartete MGMT-IP eines Routers (DR1: Einzelrouter = Gateway, VRRP = .250+routerId), sonst leer."""
+    """Expected management IP of a router (DR1: single router = gateway, VRRP = .250+routerId), otherwise empty."""
     if not has(d, "router"):
         return ""
     rid = router_id(w, d)
@@ -202,8 +202,8 @@ def ip_hint(w, d):
 
 
 def link_profile(child):
-    """Profil beider Enden eines Kabels: wie angegeben (Bestand, Admin-Guide 7.3), sonst trunk-ap zu einem reinen AP,
-    sonst trunk."""
+    """Profile of both ends of a cable: as given (existing devices, admin guide 7.3), otherwise trunk-ap to a pure AP,
+    otherwise trunk."""
     if child["uplinkProfile"]:
         return child["uplinkProfile"]
     rs = roles(child)
@@ -236,7 +236,7 @@ def depth(w, d, seen=None):
 
 
 def upstream(w, d):
-    """Kette der Gegenstellen von d bis ins Bestandsnetz (ohne d), nächste zuerst."""
+    """Chain of the other ends from d to the existing network (without d), nearest first."""
     out, seen = [], {d["name"]}
     m = by_name(w)
     p = m.get(d["peer"])
@@ -247,11 +247,11 @@ def upstream(w, d):
     return out
 
 
-# ---------------------------------------------------------------- Prüfung
+# ---------------------------------------------------------------- Check
 
 def energy_of(t):
-    """Energie je 802.15.4-Kanal (TODO 51): "11=-82 12=-75" (dBm) oder Prozent (ZHA) -> [(Kanal, gerundet), ...];
-    None, wenn etwas anderes darin steht (wie energyOf in wizard-core.js)."""
+    """Energy per 802.15.4 channel (TODO 51): "11=-82 12=-75" (dBm) or percent (ZHA) -> [(channel, rounded), ...];
+    None if there is something else in it (like energyOf in wizard-core.js)."""
     r = []
 
     def take(m):
@@ -266,7 +266,7 @@ def _near(t):
 
 
 def validate(w):
-    """Fehler als Liste aus (ID, Platzhalter). Leer = die Antworten taugen für generate()."""
+    """Errors as a list of (ID, placeholders). Empty = the answers are fit for generate()."""
     e = []
     n = w["net"]
     if not SITE_RE.match(w["site"]):
@@ -439,7 +439,7 @@ def _profile_ok(p, vids):
 
 
 def warnings(w):
-    """Hinweise, die den Download nicht verhindern (stehen auch im Plan)."""
+    """Notes that do not prevent the download (they are in the plan as well)."""
     out = []
     mgr = primary(w)
     if mgr:
@@ -452,7 +452,7 @@ def warnings(w):
 # ---------------------------------------------------------------- Vorlagen
 
 def templates(root):
-    """Vorlagen aus dem Repo, wie tools/wizard/build.py sie in die HTML-Seite einbettet."""
+    """Templates from the repo, as tools/wizard/build.py embeds them into the HTML page."""
     work = os.path.join(root, "cfm", "work")
 
     def rd(*p):
@@ -473,7 +473,7 @@ def templates(root):
 
 
 def fmt(text, kw):
-    """Text einer ID mit Platzhaltern {name}, {{ }} und \\n (wie i18n.parse_text)."""
+    """Text of an ID with placeholders {name}, {{ }} and \\n (like i18n.parse_text)."""
     out = []
     for k, v in i18n.parse_text(text):
         out.append(v if k == "lit" else str(kw[v]))
@@ -481,7 +481,7 @@ def fmt(text, kw):
 
 
 def pyformat(s, kw):
-    """str.format nur mit {name}, {{ und }} (STAND-Vorlage) - wizard.js macht dasselbe."""
+    """str.format only with {name}, {{ and }} (STAND template) - wizard.js does the same."""
     return re.sub(r"\{\{|\}\}|\{([a-z_0-9]+)\}",
                   lambda m: "{" if m.group(0) == "{{" else "}" if m.group(0) == "}}" else str(kw[m.group(1)]), s)
 
@@ -504,18 +504,18 @@ def _list(xs):
 
 
 def zones(w):
-    """Zonen der Site: mgmt und onboard immer, dazu die der VLANs."""
+    """Zones of the site: always mgmt and onboard, plus those of the VLANs."""
     return ["mgmt", "onboard"] + [z for z in ZONES if z not in ("mgmt",) and any(v["zone"] == z for v in w["vlans"])]
 
 
 def _zone_item_ok(it, zs):
-    """Ziel einer policy-Zeile behalten? Zonen nur, wenn es sie gibt; *, wan, mtupdate, allow:… immer."""
+    """Keep the target of a policy line? Zones only if they exist; *, wan, mtupdate, allow:… always."""
     b = it.lstrip("*")
     return it == "*" or b in zs or b in ("wan", "mtupdate") or b.startswith("wan@") or b.startswith("allow:")
 
 
 def gen_policy(w, s):
-    """policy der Vorlage auf die Zonen der Site kürzen (sonst lehnt $cfmCheck das Release ab: CHK130/CHK132)."""
+    """Reduce the policy of the template to the zones of the site (otherwise $cfmCheck refuses the release: CHK130/CHK132)."""
     zs = zones(w)
 
     def block(m):
@@ -531,7 +531,7 @@ def gen_policy(w, s):
 
 
 def gen_profiles(w, src):
-    """trunk-ap tagt nur die Zonen, die es gibt (sonst CHK071)."""
+    """trunk-ap only tags the zones that exist (otherwise CHK071)."""
     zs = zones(w)
     return _sub1(src, r'("trunk-ap"=\{"tag"=")([^"]*)(")',
                  lambda m: m.group(1) + ",".join(z for z in m.group(2).split(",") if z in zs) + m.group(3))
@@ -634,12 +634,12 @@ def gen_inventory(w, src):
 
 
 def host_ports(w, d):
-    """Ports und links eines Geräts: Uplink, Kabel zu den Geräten dahinter, WAN-Port, eigene Ports."""
+    """Ports and links of a device: uplink, cables to the devices behind it, WAN port, own ports."""
     ports, links = [], []
     prof = link_profile(d)
     ports.append((d["uplink"], prof))
     p = by_name(w).get(d["peer"])
-    # links nur zwischen cfm-Geräten: $cfmCheck erwartet die Gegenstelle im Inventar (CHK180)
+    # links only between cfm devices: $cfmCheck expects the other side in the inventory (CHK180)
     if p is not None and p["state"] != "foreign":
         links.append((d["uplink"], d["peer"] + (":" + d["peerPort"] if d["peerPort"] else "")))
     for c in children(w, d):
@@ -686,7 +686,7 @@ def gen_bootstrap(w, tpl):
                      ("mv", str(w["net"]["mgmtVlan"])), ("gw", _q(gw_ip(w))), ("role", _q(mgr["role"]))):
         b = _sub1(b, r'^(:local ' + key + r' )(?:"[^"]*"|\d+)', lambda m, val=val: m.group(1) + val)
     if mgr["state"] == "keep":
-        # laufender Manager (Bestand): ohne Reset und ohne ersten Apply übernehmen (TODO 121.1)
+        # running manager (existing device): take it over without a reset and without a first apply (TODO 121.1)
         for key in ("clean", "apply"):
             b = _sub1(b, r'^(:local ' + key + r' )"[^"]*"', lambda m: m.group(1) + '"no"')
     return fmt(t["WIZ050"], {"s": w["site"], "d": w["date"]}) + "\n" + b
@@ -707,8 +707,8 @@ def gen_stand(w, tpl):
 
 
 def plan_order(w):
-    """Reihenfolge der Geräte nach dem Primary-Manager (DO2.3): Router samt ihrem Weg, dann Ebene für Ebene,
-    innerhalb einer Ebene nach Rolle; ein Gerät nie vor seiner Gegenstelle (außer dem Manager selbst)."""
+    """Order of the devices after the primary manager (DO2.3): routers including their path, then level by level,
+    within a level by role; a device never before its other side (except the manager itself)."""
     mgr = primary(w)
     rest = [d for d in cfm_devices(w) if d is not mgr]
     out, done = [], {mgr["name"]} if mgr else set()
@@ -738,13 +738,13 @@ def _code(lines, ind=""):
 
 
 def mgmt_ports(w):
-    """Management-Ports ohne VLAN-Tagging (Profil access:<MGMT-VLAN>) als (Gerät, Port), für den Admin-PC."""
+    """Management ports without VLAN tagging (profile access:<management VLAN>) as (device, port), for the admin PC."""
     prof = "access:" + str(w["net"]["mgmtVlan"])
     return [(d, p["port"]) for d in cfm_devices(w) for p in d["ports"] if p["profile"] == prof]
 
 
 def queue_devs(w):
-    """Warteschlange am Manager (TODO 114, DO2.4): neue Geräte, deren Gegenstelle cfm vorher im Plan aufnimmt."""
+    """Queue on the manager (TODO 114, DO2.4): new devices whose other side cfm adopts earlier in the plan."""
     placed, q = {primary(w)["name"]}, []
     for d in plan_order(w):
         if d["state"] == "new" and d["peer"] in placed:
@@ -754,7 +754,7 @@ def queue_devs(w):
 
 
 def gen_queue_csv(w):
-    """onboarding-queue.csv für $cfmOnboardQueue add file= (Seriennummern und Passwörter ergänzt der Admin)."""
+    """onboarding-queue.csv for $cfmOnboardQueue add file= (the admin adds serial numbers and passwords)."""
     L = ["name;sw;port;serial;ip;role;ring;pw"]
     for d in queue_devs(w):
         L.append(";".join([d["name"], d["peer"], d["peerPort"], d["serial"], d["ip"], d["role"], str(d["ring"]), ""]))
@@ -801,7 +801,8 @@ def gen_plan(w, tpl):
     for mid, kw in warnings(w):
         L.append(T(mid, **kw))
     if has(mgr, "router"):
-        # Manager ist selbst Router (TODO 121.1): MGMT kommt nicht getaggt an, er stellt es samt Gateway selbst
+        # The manager is a router itself (TODO 121.1): management does not arrive tagged, it provides it including the
+        # gateway itself
         L[L.index(T("WIZ104", mv=mv, uplink=mgr["uplink"], path=path))] = T("WIZ180", mv=mv, gw=gw_ip(w),
                                                                             uplink=mgr["uplink"])
         L.remove(T("WIZ105", gw=gw_ip(w)))
@@ -835,7 +836,7 @@ def gen_plan(w, tpl):
         L += [T("WIZ182", name=n), *_code(["$cfmPlan host=" + n, "$cfmPush host=" + n + " force=yes",
                                             "$cfmAudit host=" + n]), ""]
 
-    # 4. Geräte
+    # 4. Devices
     sec += 1
     L += [T("WIZ120", n=sec), ""]
     q = ["$cfmOnboardQueue add name=" + d["name"] + " sw=" + d["peer"] + " port=" + d["peerPort"] for d in queue_devs(w)]
@@ -909,7 +910,7 @@ def gen_plan(w, tpl):
 
 
 def generate(w, tpl):
-    """Alle Dateien der Site als {Pfad relativ zum Site-Verzeichnis: Inhalt}, Reihenfolge fest."""
+    """All files of the site as {path relative to the site directory: content}, fixed order."""
     work = tpl["work"]
     f = {}
     f["global.rsc"] = gen_global(w, work["global.rsc"])

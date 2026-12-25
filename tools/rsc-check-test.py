@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/rsc-check.py: je Regel ein Fund und die Fälle, die kein Fund sein dürfen."""
+"""Tests for tools/rsc-check.py: per rule one finding and the cases that must not be findings."""
 import importlib.util
 import os
 import pathlib
@@ -13,7 +13,7 @@ _spec.loader.exec_module(rc)
 
 
 def rules(text, path="x.rsc", ohne=("global-fehlt",)):
-    """Regeln mit Fund; global-fehlt nur auf Wunsch (die Schnipsel hier melden ihre Globals nicht an)"""
+    """Rules with a finding; global-fehlt only on request (the snippets here do not declare their globals)"""
     return sorted({f.rule for f in rc.check_file(path, text.encode())} - set(ohne))
 
 
@@ -29,7 +29,7 @@ class KlammerAnfang(unittest.TestCase):
     def test_kein_fund(self):
         self.assertEqual(rules(':local a [$f x=1]\n$f x=1\n'), [])
         self.assertEqual(rules(':local a ($x .\n  [$f])\n'), [])       # Fortsetzung in Klammern
-        self.assertEqual(rules(':if (true) do={ [$f] }\n'), [])        # nicht am Zeilenanfang
+        self.assertEqual(rules(':if (true) do={ [$f] }\n'), [])        # not at the start of the line
         self.assertEqual(rules('# [$f] im Kommentar\n'), [])
 
 
@@ -70,8 +70,8 @@ class EscapeArgument(unittest.TestCase):
     def test_kein_fund(self):
         self.assertEqual(rules(':local m "a \\"b\\""\n$cfmLog msg=$m\n'), [])
         self.assertEqual(rules('$f cmd=("a \\"" . $x . "\\"")\n'), [])  # Ausdruck in Klammern
-        self.assertEqual(rules(':put "a \\"b\\""\n'), [])               # kein Funktionsaufruf
-        self.assertEqual(rules('$f cmd=":put \\$x"\n'), [])             # \$ ist kein \"
+        self.assertEqual(rules(':put "a \\"b\\""\n'), [])               # not a function call
+        self.assertEqual(rules('$f cmd=":put \\$x"\n'), [])             # \$ is not \"
 
 
 class ReturnOnerror(unittest.TestCase):
@@ -149,7 +149,7 @@ class JsonTyp(unittest.TestCase):
                          [(2, "json-typ")])
         self.assertEqual(lines(':local v [/system routerboard get upgrade-firmware]\n:set ($st->"fw") $v\n'
                                ':put [:serialize to=json $st]\n'), [(2, "json-typ")])
-        # über eine :parse-Funktion (Menü fehlt auf CHR) wie beim Fehler der Firmware-Sperre
+        # through a :parse function (menu missing on a CHR) as with the error of the firmware lock
         self.assertEqual(lines(':local fu [:parse ":return [/system/routerboard/get upgrade-firmware]"]\n'
                                ':set u [$fu]\n:set ($st->"fw") $u\n:put [:serialize to=json $st]\n'),
                          [(3, "json-typ")])
@@ -157,7 +157,7 @@ class JsonTyp(unittest.TestCase):
                          ["json-typ"])
 
     def test_kein_fund(self):
-        # Präfix davor, kein JSON in der Datei, gleichnamige Local in einer anderen Funktion
+        # Prefix in front, no JSON in the file, local of the same name in another function
         self.assertEqual(rules(':set ($s->"fw") ("v" . [/system/resource/get version])\n:put [:serialize to=json $s]\n'), [])
         self.assertEqual(rules(':set ($s->"ros") [/system/resource/get version]\n'), [])
         self.assertEqual(rules(':global a do={\n  :local cur [/system/resource/get version]\n}\n'
@@ -174,7 +174,7 @@ class Dateien(unittest.TestCase):
         self.assertEqual(rc.check_file("cfm/work/meta/x.dat", big.encode())[0][2:4], (rc.FEHLER, "dateigroesse"))
 
     def test_groesse_overlay(self):
-        # TODO 60: in einem Overlay zählt die Größe nur für Dateien, die upload-seed.sh hochlädt
+        # TODO 60: in an overlay the size only counts for files that upload-seed.sh uploads
         big = "# " + "x" * (rc.GROESSE_MAX + 10) + "\n"
         self.assertEqual(rc.check_file("site/ist/export.rsc", big.encode(), upload=False), [])
         self.assertEqual(rc.check_file("site/hosts/sw1.rsc", big.encode())[0][2:4], (rc.FEHLER, "dateigroesse"))
@@ -187,7 +187,7 @@ class Dateien(unittest.TestCase):
         self.assertEqual(rules("", "tools/.x.rsc"), [])
 
     def test_git(self):
-        # Pre-Commit-Hook (--staged) und Standardlauf liefern je Datei (Pfad, Inhalt, hochgeladen)
+        # Pre-commit hook (--staged) and default run return per file (path, content, uploaded)
         with tempfile.TemporaryDirectory() as d:
             subprocess.run(["git", "init", "-q", d], check=True)
             os.makedirs(os.path.join(d, "cfm/work/lib"))
@@ -201,27 +201,27 @@ class Dateien(unittest.TestCase):
 class LogAscii(unittest.TestCase):
     def test_fund(self):
         self.assertEqual(lines(':log info "cfm: läuft"\n', "cfm/work/lib/a.rsc"), [(1, "log-ascii")])
-        # $cfmLog/$cfmWarn setzen zur Laufzeit um (TODO 111)
+        # $cfmLog/$cfmWarn convert at run time (TODO 111)
         self.assertEqual(rules('$cfmLog ("geändert: " . $k)\n', "cfm/work/lib/a.rsc"), [])
         self.assertEqual(rules(':log warning ("cfm: a – b")\n', "cfm/work/roles/r.rsc"), ["log-ascii"])
-        # außerhalb von cfm/work/ (Overlay, Bootstrap) nur Hinweis
+        # outside cfm/work/ (overlay, bootstrap) only a note
         f = rc.check_file("site/hosts/sw1.post.rsc", ':log warning "Prüfung"\n'.encode())
         self.assertEqual([(x.rule, x.level) for x in f], [("log-ascii", rc.HINWEIS)])
 
     def test_kein_fund(self):
         p = "cfm/work/lib/a.rsc"
         self.assertEqual(rules(':log info "cfm: laeuft"\n', p), [])
-        self.assertEqual(rules(':put "läuft"\n', p), [])                 # Terminal, nicht Log
+        self.assertEqual(rules(':put "läuft"\n', p), [])                 # terminal, not log
         self.assertEqual(rules('# :log info "läuft"\n', p), [])          # Kommentar
-        self.assertEqual(rules(':log info "x"; # läuft\n', p), [])       # Umlaut nur im Kommentar
+        self.assertEqual(rules(':log info "x"; # läuft\n', p), [])       # umlaut only in the comment
         self.assertEqual(rules('# rsc-check: erlaubt log-ascii\n:log info "ä"\n', p), [])
 
 
 class FeatureModul(unittest.TestCase):
     def test_fund(self):
         self.assertEqual(rules('$cfmFeat "Base.SNMP"\n'), ["feature-modul"])                  # Name
-        self.assertEqual(rules('$cfmFeat "snmp"\n'), ["feature-modul"])                       # ohne Rolle
-        self.assertEqual(rules('$cfmFeat "router.dns"\n', "site/roles/base.rsc"), ["feature-modul"])  # fremde Rolle
+        self.assertEqual(rules('$cfmFeat "snmp"\n'), ["feature-modul"])                       # without the role
+        self.assertEqual(rules('$cfmFeat "router.dns"\n', "site/roles/base.rsc"), ["feature-modul"])  # foreign role
         self.assertEqual(rules(':local b [$cfmBody "Router.DnsReq"]\n'), ["feature-modul"])             # Skript-Rumpf
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "cfm/work/lib"))
@@ -244,9 +244,9 @@ class FeatureModul(unittest.TestCase):
 class Framework(unittest.TestCase):
     def test_global_fehlt(self):
         fund = ':global cfmF do={\n  :global cfmMB\n  :local g do={ :put $cfmMB }\n  :return ([$cfmMB] . $cfmG)\n}\n'
-        self.assertEqual(lines(fund, "x/lib/mgr-x.rsc"), [(3, "global-fehlt"), (4, "global-fehlt")])   # je Rumpf eigen
+        self.assertEqual(lines(fund, "x/lib/mgr-x.rsc"), [(3, "global-fehlt"), (4, "global-fehlt")])   # each body on its own
         self.assertEqual(lines(':global cfmF do={\n  :put "a $cfmX"\n}\n', "x/roles/a.rsc"), [(2, "global-fehlt")])
-        self.assertEqual(lines(fund, "x/hosts/sw1.rsc"), [])                                    # nur lib/ und roles/
+        self.assertEqual(lines(fund, "x/hosts/sw1.rsc"), [])                                    # only lib/ and roles/
         self.assertEqual(lines(':global cfmF do={\n  :global cfmG; :set cfmG 1; :put "\\$cfmX"\n}\n', "x/lib/a.rsc"), [])
 
     def test_funktion_fehlt(self):

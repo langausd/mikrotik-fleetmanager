@@ -1,23 +1,23 @@
 #!/usr/bin/env python3
-"""footprint – wie viel cfm landet auf jedem Gerät? (Kompaktheit für hEX, CRS328 & Co., Plan 1.0)
+"""footprint – how much cfm ends up on every device? (compactness for hEX, CRS328 & co., plan for 1.0)
 
-Rechnet für jedes Gerät des Inventars nach, welche Dateien es vom Manager bekommt (Regeln wie $cfmMfWant in
-cfm/work/lib/mgr-mf.rsc, Feature-Module nur, wenn die Site sie nutzt, wie tools/feature-module.py) und wie groß sie
-nach dem Einsetzen der Meldungstexte sind (tools/i18n.py, Sprache der Site bzw. --lang). Die Summen zählen wie
-tools/upload-seed.sh: lib/ und roles/ ohne Kommentare (tools/rsc-strip.py, DG1.9), mit --keep-comments mit.
+Computes for every device of the inventory which files it gets from the manager (rules like $cfmMfWant in
+cfm/work/lib/mgr-mf.rsc, feature modules only if the site uses them, like tools/feature-module.py) and how big they
+are after the message texts have been inserted (tools/i18n.py, language of the site or --lang). The totals count like
+tools/upload-seed.sh: lib/ and roles/ without comments (tools/rsc-strip.py, DG1.9), with --keep-comments including them.
 
-Geprüft wird:
-  * jede Datei gegen die Grenze von RouterOS: /file get liest nur ~60 KB (ROUTEROS-QUIRKS, $cfmRelease weist
-    größere ab). Über 60 000 Byte ist ein Fehler, ab --warn (Standard 52 000) eine Warnung – immer mit
-    Kommentaren gemessen, damit auch ein Upload mit --keep-comments passt;
-  * die Summe je Gerät gegen --budget (Byte, Standard aus): darüber ein Fehler.
+Checked are:
+  * every file against the limit of RouterOS: /file get only reads ~60 KB (ROUTEROS-QUIRKS, $cfmRelease refuses
+    bigger ones). More than 60 000 bytes is an error, from --warn (default 52 000) on a warning – always measured
+    with comments, so that an upload with --keep-comments fits too;
+  * the total per device against --budget (bytes, default off): an error above it.
 
-Aufruf:
-  tools/footprint.py [<site-verzeichnis>] [--lang de|en] [--budget N] [--warn N] [--files] [--keep-comments]
-    ohne Site: die Beispieldaten aus cfm/work und cfm/meta
-    --files: zusätzlich je Gerät die Dateien mit Größe
+Usage:
+  tools/footprint.py [<site directory>] [--lang de|en] [--budget N] [--warn N] [--files] [--keep-comments]
+    without a site: the sample data from cfm/work and cfm/meta
+    --files: additionally the files with their size per device
 
-Exit 0 ohne Fehler, 1 bei Fehlern, 2 bei falschem Aufruf. Nur Standardbibliothek.
+Exit 0 without errors, 1 with errors, 2 with a wrong call. Only the standard library.
 """
 import importlib.util
 import os
@@ -48,7 +48,7 @@ def _feature_module():
 
 
 def quelle(site, rel):
-    """Pfad einer Datei: aus dem Overlay der Site, sonst aus cfm/work (lib/, roles/, web/ immer aus cfm/work)."""
+    """Path of a file: from the overlay of the site, otherwise from cfm/work (lib/, roles/, web/ always from cfm/work)."""
     if site and not rel.startswith(("lib/", "roles/", "web/")):
         p = os.path.join(site, rel)
         if os.path.isfile(p):
@@ -58,7 +58,7 @@ def quelle(site, rel):
 
 
 def inventar(site):
-    """[(Name, Rollen)] aus meta/inventory.rsc der Site bzw. cfm/meta"""
+    """[(name, roles)] from meta/inventory.rsc of the site or cfm/meta"""
     p = os.path.join(site, "meta", "inventory.rsc") if site else None
     if not p or not os.path.isfile(p):
         p = os.path.join(META, "inventory.rsc")
@@ -68,7 +68,7 @@ def inventar(site):
 
 
 def index(site):
-    """alle Pfade, die eine Version enthalten kann (wie der Dateiindex fx des Managers)"""
+    """all paths a version can contain (like the file index fx of the manager)"""
     fx = set()
     for d in ("lib", "roles", "web"):
         if os.path.isdir(os.path.join(WORK, d)):
@@ -83,7 +83,7 @@ def index(site):
 
 
 def want(name, role, fx, ungenutzt):
-    """Dateien eines Geräts, Nachbau von $cfmMfWant (mgr-mf.rsc); ungenutzte Feature-Module fehlen"""
+    """Files of a device, replica of $cfmMfWant (mgr-mf.rsc); unused feature modules are missing"""
     rl = "," + role + ","
     w = ["lib/lib.rsc"]
     if re.search(r",(ap|capsman|manager),", rl):
@@ -120,7 +120,7 @@ def want(name, role, fx, ungenutzt):
 
 
 def groesse(pfad, rel, tab, cache):
-    """(Byte mit Kommentaren, Byte wie hochgeladen ohne Kommentare); nur lib/ und roles/ verlieren sie"""
+    """(bytes with comments, bytes as uploaded without comments); only lib/ and roles/ lose them"""
     if rel not in cache:
         with open(pfad, encoding="utf-8") as fh:
             src = fh.read()

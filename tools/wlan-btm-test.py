@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/wlan-btm.py: Fähigkeiten (BTM-Bit, 802.11k, FT, AKM) je Fassung, WNM-Frames, Kapselungen 105/127/TZSP."""
+"""Tests for tools/wlan-btm.py: capabilities (BTM bit, 802.11k, FT, AKM) per version, WNM frames, encapsulations 105/127/TZSP."""
 import importlib.util
 import io
 import os
@@ -8,7 +8,7 @@ import tempfile
 import unittest
 import warnings
 
-os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte
+os.environ["CFM_LANG"] = "de"  # the tests check the German texts
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("wlanbtm", os.path.join(HERE, "wlan-btm.py"))
 wb = importlib.util.module_from_spec(spec)
@@ -63,7 +63,7 @@ def pcap(frames, link=105):
 
 
 def radiotap(f, sig=-67, fcs=True):
-    # present: Flags (Bit 1), dBm Antenna Signal (Bit 5); Länge 8 + 1 + 1 = 10
+    # present: flags (bit 1), dBm Antenna Signal (bit 5); length 8 + 1 + 1 = 10
     rt = struct.pack("<BBHI", 0, 0, 10, (1 << 1) | (1 << 5)) + bytes([0x10 if fcs else 0]) + struct.pack("b", sig)
     return rt + f + (b"\xde\xad\xbe\xef" if fcs else b"")
 
@@ -78,7 +78,7 @@ def tzsp(f):
 
 class T(unittest.TestCase):
     def setUp(self):
-        warnings.simplefilter("ignore", ResourceWarning)  # frames() aus pcap-targets.py schließt die Datei nicht
+        warnings.simplefilter("ignore", ResourceWarning)  # frames() from pcap-targets.py does not close the file
 
     def run_on(self, data, **kw):
         with tempfile.NamedTemporaryFile(suffix=".pcap", delete=False) as fh:
@@ -143,7 +143,7 @@ class T(unittest.TestCase):
         return hdr(4, BC, CL, BC) + ie(0, ssid) + ie(70, b"\x73\x00\x00\x00\x00") + ie(127, ext)
 
     def test_fassungen_getrennt_ohne_assoc(self):
-        # Befund 2026-11-22: gezielte Probes für die eigene SSID ohne BTM-Bit, Wildcard-Probes mit
+        # Found 2026-11-22: directed probes for the own SSID without the BTM bit, wildcard probes with it
         fr = [self.probe(b"Haus", False), self.probe(b"", True), self.probe(b"Haus", False), self.probe(b"", True)]
         res, out = self.run_on(pcap(fr), macs=[wb.mac_str(CL)])
         fa = res[wb.mac_str(CL)]["fassungen"]
@@ -153,7 +153,7 @@ class T(unittest.TestCase):
         self.assertIn("Probe Request Wildcard, ohne SSID: BTM (802.11v) ja, 802.11k ja (2×", out)
         self.assertIn("in manchen Probe Requests ja, in anderen nein – maßgeblich ist der Association Request", out)
         self.assertNotIn("meldet KEIN BSS Transition", out)
-        self.assertNotIn("FT nein", out)   # FT nicht aus Probe Requests ableiten
+        self.assertNotIn("FT nein", out)   # do not derive FT from Probe Requests
 
     def test_assoc_je_ssid(self):
         fr = [self.probe(b"Haus", False), assoc(CL, ssid=b"Haus"), assoc(CL, btm=False, ft=False, ssid=b"Gast")]
@@ -162,7 +162,7 @@ class T(unittest.TestCase):
         self.assertIn("Association Request, SSID Haus: BTM (802.11v) ja, 802.11k ja, FT ja, AKM SAE/FT-SAE", out)
         self.assertIn("→ SSID Haus: meldet BSS Transition", out)
         self.assertIn("→ SSID Gast: meldet KEIN BSS Transition", out)
-        # Association Request vor den Probe Requests
+        # Association Request before the Probe Requests
         self.assertLess(out.index("Association Request, SSID Gast"), out.index("Probe Request gezielt, SSID Haus"))
 
     def test_assoc_wechselnd(self):

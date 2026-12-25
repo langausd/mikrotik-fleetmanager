@@ -323,7 +323,7 @@ PVE-Host, Home-Assistant-Skripte, Zertifikats-Signer, `cfm-git-sync`, `cfm-lease
 leiten bis `1.0.0` mit Warnung weiter, die Custom Fields `cfm_ist_*` benennt der erste `--live`-Lauf in
 `cfm_live_*` um (NetBox zieht die Werte mit), Skript- und Jobnamen *cfm-Abgleich*/*cfm-Ist* bleiben – nichts bricht
 ohne Vorwarnung (DG1.8). Nur Auswertungen von `--json` sehen neue Schlüssel; das steht unter „Umstellung nötig“.
-Einzeldatei-Werkzeuge tragen zwischen `# --- cfm-i18n:` und `# --- cfm-i18n Ende ---` einen von `tools/i18n.py embed`
+Einzeldatei-Werkzeuge tragen zwischen `# --- cfm-i18n:` und `# --- cfm-i18n end ---` einen von `tools/i18n.py embed`
 erzeugten Block mit den Texten ihrer IDs in allen Sprachen und `T()` (Python) bzw. `T` (Shell); `i18n.py check`
 meldet einen veralteten Block (auch in der CI). Die Sprache kommt aus `--lang`, `CFM_LANG` (auch in der
 Konfigurationsdatei des Werkzeugs, NetBox: `"lang"` in `/etc/cfm-netbox.json`) oder der Locale. `tools/i18n.py`

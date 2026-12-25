@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""pcap-targets.py – Internet-Ziele von Geräten aus einem Mitschnitt (Fritz!Box, /tool/sniffer).
+"""pcap-targets.py – internet targets of devices from a capture (Fritz!Box, /tool/sniffer).
 
-Wofür: Ein Gerät soll ins IoT-VLAN, braucht aber die Cloud. Bevor es dort per allow-Liste (DR2.4, DP3.1)
-freigegeben wird, muss man wissen, welche Namen und Ports es anspricht. Das Skript liest einen
-Mitschnitt (pcap oder pcapng, z.B. von http://fritz.box/html/capture.html) und zeigt je Gerät (MAC):
-DNS-Anfragen, TLS-Servernamen (SNI), HTTP-Host, Verbindungen ins Internet und im LAN – jeweils mit
-dem Namen aus den DNS-Antworten – und schlägt am Ende eine allow-Liste für global.rsc vor.
+What for: a device is to move into the IoT VLAN but needs the cloud. Before it is allowed there with an
+allow list (DR2.4, DP3.1), you have to know which names and ports it talks to. The script reads a
+capture (pcap or pcapng, e.g. from http://fritz.box/html/capture.html) and shows per device (MAC):
+DNS requests, TLS server names (SNI), HTTP host, connections to the internet and in the LAN – each with
+the name from the DNS answers – and finally proposes an allow list for global.rsc.
 
-  tools/pcap-targets.py mitschnitt.eth                       # Übersicht aller Geräte
-  tools/pcap-targets.py mitschnitt.eth --mac 02:00:00:00:00:AA --leases site/leases.rsc
+  tools/pcap-targets.py capture.eth                       # overview of all devices
+  tools/pcap-targets.py capture.eth --mac 02:00:00:00:00:AA --leases site/leases.rsc
   tools/pcap-targets.py a.eth b.pcapng --mac … --mac … --list cloud
 
-Ohne Fremdpakete (nur Python 3). QUIC (udp/443) ist verschlüsselt: dort hilft nur der DNS-Name.
+Without third-party packages (only Python 3). QUIC (udp/443) is encrypted: only the DNS name helps there.
 """
 import argparse
 import ipaddress
@@ -43,8 +43,8 @@ def mac_str(b):
 
 # ---------- Dateiformate ----------
 
-# "Modifiziertes" pcap (Magic a1b2cd34, z.B. Fritz!Box capture.html): je Paket 8 Byte mehr im Kopf
-# (Interface-Index, Protokoll, Pakettyp, Füllbyte)
+# "Modified" pcap (magic a1b2cd34, e.g. Fritz!Box capture.html): 8 more bytes in the header per packet (interface index,
+# protocol, packet type, padding byte)
 MAGIC_MOD = (b"\xa1\xb2\xcd\x34", b"\x34\xcd\xb2\xa1")
 
 
@@ -60,7 +60,7 @@ def read_pcap(f, hdr):
         ts, tf, incl, _ = struct.unpack(e + "IIII", rh[:16])
         data = f.read(incl)
         if len(data) < incl:
-            return  # abgebrochener Mitschnitt (.part): letztes Paket unvollständig
+            return  # aborted capture (.part): last packet incomplete
         yield ts + tf / (1e9 if nano else 1e6), link, data
 
 
@@ -79,7 +79,7 @@ def read_pcapng(f, first):
         body = bh[8:12] + f.read(blen - 12)
         body = body[:blen - 12]
         if bt == 1:
-            # Zeitauflösung aus if_tsresol (Option 9), Standard Mikrosekunden; /tool/sniffer schreibt 9 = ns
+            # Time resolution from if_tsresol (option 9), default microseconds; /tool/sniffer writes 9 = ns
             div, p = 1e6, 8
             while p + 4 <= len(body):
                 code, olen = struct.unpack(e + "HH", body[p:p + 4])
@@ -100,7 +100,7 @@ def read_pcapng(f, first):
 
 
 def frames(path):
-    """Pakete einer Datei, stückweise gelesen (Mitschnitte vom ganzen LAN werden schnell GB groß)"""
+    """Packets of a file, read in pieces (captures of the whole LAN quickly become GB in size)"""
     f = open(path, "rb")
     hdr = f.read(24)
     if hdr[:4] == b"\x0a\x0d\x0d\x0a":
@@ -114,7 +114,7 @@ def frames(path):
 # ---------- Schichten ----------
 
 def l2(link, b):
-    """-> (src_mac, dst_mac, ethertype, payload) oder None"""
+    """-> (src_mac, dst_mac, ethertype, payload) or None"""
     if link == 1:  # Ethernet
         if len(b) < 14:
             return None
@@ -130,13 +130,13 @@ def l2(link, b):
     if link in (101, 228, 229, 12):  # rohes IP
         v = b[0] >> 4 if b else 0
         return "", "", 0x0800 if v == 4 else 0x86DD, b
-    if link in (105, 127):  # 802.11 (mit Radiotap)
+    if link in (105, 127):  # 802.11 (with Radiotap)
         if link == 127:
             b = b[struct.unpack("<H", b[2:4])[0]:]
         if len(b) < 24:
             return None
         fc = struct.unpack("<H", b[0:2])[0]
-        if (fc >> 2) & 3 != 2 or fc & 0x4000:  # nur unverschlüsselte Datenframes
+        if (fc >> 2) & 3 != 2 or fc & 0x4000:  # only unencrypted data frames
             return None
         tods, fromds = fc >> 8 & 1, fc >> 9 & 1
         a1, a2, a3 = b[4:10], b[10:16], b[16:22]
@@ -151,7 +151,7 @@ def l2(link, b):
 
 
 def l3(et, p):
-    """-> (src_ip, dst_ip, proto, l4payload) oder None"""
+    """-> (src_ip, dst_ip, proto, l4payload) or None"""
     if et == 0x0800 and len(p) >= 20:
         ihl = (p[0] & 15) * 4
         if (struct.unpack(">H", p[6:8])[0] & 0x1FFF) != 0:
@@ -187,7 +187,7 @@ QTYPES = {1: "A", 28: "AAAA", 5: "CNAME", 65: "HTTPS", 64: "SVCB", 12: "PTR", 16
 
 
 def dns(m):
-    """-> (is_response, [(qname, qtype)], [(owner, type, value)]) oder None"""
+    """-> (is_response, [(qname, qtype)], [(owner, type, value)]) or None"""
     if len(m) < 12:
         return None
     flags, qd, an = struct.unpack(">HHH", m[2:8])
@@ -250,7 +250,7 @@ class Dev:
         self.pkts = 0
         self.t0 = self.t1 = None
         self.queries = defaultdict(int)       # (name, typ) -> Anzahl
-        self.conns = defaultdict(lambda: [0, set()])  # (proto, ip, port) -> [Pakete, {Namen aus SNI/Host}]
+        self.conns = defaultdict(lambda: [0, set()])  # (proto, ip, port) -> [packets, {names from SNI/host}]
         self.lan = defaultdict(int)           # (proto, ip, port) -> Pakete
 
 
@@ -290,7 +290,7 @@ def main():
             if not r:
                 continue
             sip, dip, proto, l4 = r
-            # DNS-Antworten aller Geräte: IP -> Namen (auch der gefragte Name vor einem CNAME)
+            # DNS answers of all devices: IP -> names (also the requested name before a CNAME)
             if proto == 17 and len(l4) >= 8 and struct.unpack(">H", l4[0:2])[0] == 53:
                 d = dns(l4[8:])
                 if d and d[0]:
@@ -301,7 +301,7 @@ def main():
                             if asked:
                                 ip2names[val].add(asked)
             if not is_private(sip) and is_private(dip):
-                continue  # Antworten aus dem Internet: nur für die DNS-Zuordnung oben
+                continue  # answers from the internet: only for the DNS mapping above
             key = smac or sip
             if want and key not in want:
                 continue
@@ -317,7 +317,7 @@ def main():
                     for q in d[1]:
                         dv.queries[q] += 1
             if is_private(dip):
-                # Broadcast/Multicast, DHCP, mDNS und SSDP sagen nichts über Dienste im LAN
+                # Broadcast/multicast, DHCP, mDNS and SSDP say nothing about services in the LAN
                 if not dip.startswith(("224.", "239.", "255.", "ff")) and not (pr == "udp" and port in (67, 68, 5353, 1900)):
                     dv.lan[(pr, dip, port)] += 1
                 continue
@@ -352,7 +352,7 @@ def main():
             print(T("TPZ010"))
             for (n, t), c in sorted(dv.queries.items()):
                 print(f"  {n:50} {t:5} ×{c}")
-        allow = defaultdict(set)   # Name oder IP -> {proto/port}
+        allow = defaultdict(set)   # name or IP -> {proto/port}
         if dv.conns:
             print(T("TPZ011"))
             for (pr, ip, port), (c, sni) in sorted(dv.conns.items(), key=lambda x: (x[0][0], x[0][2], x[0][1])):
@@ -360,7 +360,7 @@ def main():
                 pp = f"{pr}/{port}" if port else pr
                 print(f"  {pp:9} {ip:39} ×{c:<5} {', '.join(nm)}")
                 if pr in ("tcp", "udp"):
-                    # Vorschlag: SNI/Host vor dem gefragten DNS-Namen; ohne Namen die IP (kann wechseln!)
+                    # Proposal: SNI/host before the requested DNS name; without a name the IP (may change!)
                     tgt = sorted(sni) or [n for n in sorted(ip2names.get(ip, ())) if (n, "A") in dv.queries or (n, "AAAA") in dv.queries] or [ip]
                     for t in tgt[:1]:
                         allow[t].add((pr, port))

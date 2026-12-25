@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Tests für tools/branding/build.py (Branding-Paket, DO1.8, DT3.3, TODO 79).
+"""Tests for tools/branding/build.py (branding package, DO1.8, DT3.3, TODO 79).
 
-Teil 1 ohne Browser: Stub mit Schlüssel und Texten, CAPs-Mode-Skript, Einbinden in eine nachgebaute index2.html,
-Ablehnen falscher Schlüssel und unvollständiger Login-Seiten, beide Sprachen.
-Teil 2 im Browser (Firefox oder Chromium headless, sonst übersprungen): Die gebaute Login-Seite gegen eine
-nachgebildete REST-API – Benutzer und Passwort aus dem Login-Formular, Knopf „cfm“, Anmeldung per XHR, Menü mit den
-Werkzeugen des Geräts, Start des einzigen vorhandenen Werkzeugs; falsches Passwort meldet sich in #error.
+Part 1 without a browser: stub with key and texts, CAPs mode script, inclusion in a replica of index2.html,
+rejection of wrong keys and incomplete login pages, both languages.
+Part 2 in the browser (Firefox or Chromium headless, otherwise skipped): the built login page against a
+mocked REST API – user and password from the login form, button "cfm", login by XHR, menu with the
+tools of the device, start of the only tool available; a wrong password shows up in #error.
 
   tools/branding/build-test.py [-v]
 """
@@ -32,7 +32,7 @@ bb = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(bb)
 
 KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJ8m9zcO0ZbJq1x7mH0uF3o4mWm1a2vS1n0tXc2lQe7D cfm-onboard"
-# nachgebaut wie MikroTiks index2.html: Formular, Pflichtelemente, assets/script.js am Ende
+# replica of MikroTik's index2.html: form, mandatory elements, assets/script.js at the end
 INDEX2 = """<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>RouterOS</title>
 <link rel="stylesheet" href="assets/style.css">
@@ -101,7 +101,7 @@ class Bauen(unittest.TestCase):
         self.assertIn("wifi/cap/set", c)
         self.assertIn("cfm-BRD013", c)
         self.assertNotIn("cfm-BRD012", c)
-        # Log-Texte in ASCII (RouterOS sendet Nicht-ASCII als ?)
+        # Log texts in ASCII (RouterOS sends non-ASCII as ?)
         for z in d.split("\n") + c.split("\n"):
             if ":log " in z:
                 self.assertTrue(z.isascii(), z)
@@ -117,7 +117,7 @@ class Bauen(unittest.TestCase):
         self.assertLess(h.index(bb.CSS_TAG), h.index("</head>"))
         self.assertLess(h.index("assets/script.js"), h.index(bb.JS_TAG))
         self.assertLess(h.index(bb.JS_TAG), h.index("</body>"))
-        # ein zweiter Lauf auf dem Ergebnis ändert nichts
+        # a second run on the result changes nothing
         self.assertEqual(bb.login_seite(h, bb.i18n.translator("de")), h)
 
     def test_ohne_index2(self):
@@ -140,8 +140,8 @@ class Bauen(unittest.TestCase):
             self.assertEqual(bb.main([]), 2)
 
 
-# ---------------------------------------------------------------- im Browser
-# RouterOS-artige REST-Attrappe: ohne Authorization 401 mit WWW-Authenticate, mit falschen Daten 401 ohne den Kopf
+# ---------------------------------------------------------------- in the browser
+# REST mock like RouterOS: without Authorization 401 with WWW-Authenticate, with wrong credentials 401 without the header
 WERKZEUG = "fetch('/report',{method:'POST',body:JSON.stringify({k:'gestartet',v:document.title})});" + " " * 100
 TREIBER = """<script>
 const rep=(k,v)=>fetch('/report',{method:'POST',body:JSON.stringify({k,v})});

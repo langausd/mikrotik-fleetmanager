@@ -255,7 +255,7 @@ python3 tools/i18n-test.py                 # tests of the generator (also in the
   `t <ID> name=value`, Python with `i18n.translator(i18n.tool_lang(...))`. Longer templates are per language in
   `tools/templates/` (e.g. `STAND.<language>.md` for `new-site.py`).
 * Tools that run as a single file on another host (NetBox script, PVE, Home Assistant, certificates, `cfm-git-sync`,
-  `cfm-lease.sh`) do not find the tables there. Between `# --- cfm-i18n:` and `# --- cfm-i18n Ende ---` they carry a
+  `cfm-lease.sh`) do not find the tables there. Between `# --- cfm-i18n:` and `# --- cfm-i18n end ---` they carry a
   generated block with the texts of their IDs in all languages and `T(ID, name=value)` (shell: `$(T ID name=value)`).
   After a change to the tables or new IDs call `tools/i18n.py embed`; `check` reports an outdated block.
 

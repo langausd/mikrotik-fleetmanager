@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/pve/cfm-lease-pve.py: net0 lesen, Name/VLAN, Sweep mit Tag, Hook, Zustand, Aufruf am Manager."""
+"""Tests for tools/pve/cfm-lease-pve.py: read net0, name/VLAN, sweep with a tag, hook, state, call on the manager."""
 import contextlib
 import importlib.util
 import io
@@ -9,7 +9,7 @@ import re
 import tempfile
 import unittest
 
-os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte
+os.environ["CFM_LANG"] = "de"  # the tests check the German texts
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("clp", os.path.join(HERE, "cfm-lease-pve.py"))
 P = importlib.util.module_from_spec(spec)
@@ -32,7 +32,7 @@ tags: cfm
 
 
 class Fake:
-    # {name}: Name aus dem Aufruf (der Sweep lässt nur Antworten mit dem angefragten Namen gelten)
+    # {name}: name from the call (the sweep only accepts answers with the requested name)
     def __init__(self, guests, cfgs, answer="LEASE ok vlan=30 name={name} mac=y ip=z\nRELEASE v9\nRESULT ok\n"):
         self.guests, self.cfgs, self.answer, self.calls = guests, cfgs, answer, []
 
@@ -88,28 +88,28 @@ class T(unittest.TestCase):
         a, _ = P.plan_guest(self.c, "qemu", "101", P.parse_config(VM))
         self.assertEqual(a, "add name=web-01-lab vlan=30 mac=02:00:00:AA:BB:01")
         a, _ = P.plan_guest(self.c, "lxc", "102", P.parse_config(CT))
-        self.assertEqual(a, "add name=db1 vlan=40 mac=02:00:00:AA:BB:02")  # VLAN aus VLAN_MAP
+        self.assertEqual(a, "add name=db1 vlan=40 mac=02:00:00:AA:BB:02")  # VLAN from VLAN_MAP
         a, why = P.plan_guest(self.c, "lxc", "103", P.parse_config(CT_STATIC))
         self.assertIsNone(a)
         self.assertIn("feste Adresse", why)
         self.c["ACME"] = "yes"
         a, _ = P.plan_guest(dict(self.c, VLAN_MAP=""), "lxc", "102", P.parse_config(CT))
-        self.assertIsNone(a)  # kein VLAN
+        self.assertIsNone(a)  # no VLAN
 
     def test_sweep_nur_mit_tag_und_zustand(self):
         f = Fake([("qemu", "101"), ("lxc", "102"), ("lxc", "103")], {"101": VM, "102": CT, "103": CT_STATIC})
         rc, out = self.run_main(f, ["sweep"])
         self.assertEqual(rc, 0, out)
         ssh = [c for c in f.calls if c[0] == "ssh"]
-        self.assertEqual(len(ssh), 1)  # 102 ohne Tag, 103 feste Adresse
+        self.assertEqual(len(ssh), 1)  # 102 without a tag, 103 static address
         self.assertIn(':global cfmLeaseArg "add name=web-01-lab vlan=30 mac=02:00:00:AA:BB:01"; /system script run cfm-lease', ssh[0][-1])
         self.assertIn("101: RELEASE v9", out)
         self.assertIn("103: übersprungen (feste Adresse", out)
-        # zweiter Lauf: Zustand bekannt -> kein Aufruf
+        # second run: state known -> no call
         f.calls.clear()
         rc, out = self.run_main(f, ["sweep"])
         self.assertEqual([c for c in f.calls if c[0] == "ssh"], [])
-        # net0 geändert (andere MAC) -> neuer Aufruf
+        # net0 changed (another MAC) -> new call
         f.cfgs["101"] = VM.replace("02:00:00:aa:bb:01", "02:00:00:aa:bb:09")
         rc, out = self.run_main(f, ["sweep"])
         self.assertEqual(len([c for c in f.calls if c[0] == "ssh"]), 1)
@@ -122,13 +122,13 @@ class T(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.d, "101.done")))
 
     def test_antwort_eines_anderen_aufrufs(self):
-        # zwei Aufrufe zugleich: Der Manager antwortet zu einem anderen Namen -> nicht als eingetragen merken
+        # two calls at once: the manager answers about another name -> do not remember it as entered
         f = Fake([("qemu", "101")], {"101": VM}, answer="LEASE ok vlan=30 name=db-02 mac=y ip=z\nRELEASE v9\nRESULT ok\n")
         rc, out = self.run_main(f, ["sweep"])
         self.assertEqual(rc, 1, out)
         self.assertIn(P.T("TLP018", v="web-01-lab"), out)
         self.assertFalse(os.path.exists(os.path.join(self.d, "101.done")))
-        # Sweep einer gelöschten Lease: "gibt es nicht" zu einem anderen Namen zählt nicht
+        # Sweep of a deleted lease: "does not exist" about another name does not count
         with open(os.path.join(self.d, "105.done"), "w") as fh:
             fh.write("add name=alt vlan=30 mac=02:00:00:AA:BB:05\n")
         f.answer = "RESULT error: lease db-02 does not exist\n"
@@ -148,7 +148,7 @@ class T(unittest.TestCase):
         f = Fake([("qemu", "101")], {"101": VM})
         self.run_main(f, ["sweep"])
         self.assertTrue(os.path.exists(os.path.join(self.d, "101.done")))
-        # 101 gelöscht, 104 auf einem anderen Knoten (migriert) -> nur 101 entfernen, mit MAC
+        # 101 deleted, 104 on another node (migrated) -> only remove 101, with the MAC
         with open(os.path.join(self.d, "104.done"), "w") as fh:
             fh.write("add name=mig vlan=30 mac=02:00:00:AA:BB:04\n")
         f.guests, f.elsewhere = [], [("qemu", "104")]
@@ -164,7 +164,7 @@ class T(unittest.TestCase):
         self.assertIn(':global cfmLeaseArg "del name=web-01-lab mac=02:00:00:AA:BB:01"', ssh[0][-1])
         self.assertFalse(os.path.exists(os.path.join(self.d, "101.done")))
         self.assertTrue(os.path.exists(os.path.join(self.d, "104.done")))
-        # Manager kennt die Lease nicht mehr -> Zustand trotzdem weg; pvesh kaputt -> nichts entfernen
+        # The manager no longer knows the lease -> state gone nevertheless; pvesh broken -> remove nothing
         with open(os.path.join(self.d, "105.done"), "w") as fh:
             fh.write("add name=alt vlan=30 mac=02:00:00:AA:BB:05\n")
         f.cluster_fail = True
@@ -177,7 +177,7 @@ class T(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.d, "105.done")))
 
     def test_sweep_leere_clusterliste(self):
-        # pvesh nennt keinen einzigen Gast (Cluster-Dienst startet noch) -> nichts entfernen
+        # pvesh names not a single guest (cluster service still starting) -> remove nothing
         with open(os.path.join(self.d, "101.done"), "w") as fh:
             fh.write("add name=web-01-lab vlan=30 mac=02:00:00:AA:BB:01\n")
         f = Fake([], {})
@@ -186,7 +186,7 @@ class T(unittest.TestCase):
         self.assertTrue(os.path.exists(os.path.join(self.d, "101.done")))
 
     def test_sweep_name_neu_vergeben(self):
-        # 101 gelöscht, 106 heißt genauso (neue VM) -> Lease bleibt, nur der alte Zustand geht
+        # 101 deleted, 106 has the same name (new VM) -> the lease stays, only the old state goes
         for v, mac in (("101", "01"), ("106", "06")):
             with open(os.path.join(self.d, v + ".done"), "w") as fh:
                 fh.write("add name=web-01-lab vlan=30 mac=02:00:00:AA:BB:%s\n" % mac)

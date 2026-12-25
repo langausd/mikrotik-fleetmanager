@@ -1,10 +1,10 @@
 #!/bin/sh
-# cfm: gestagte .rsc-Dateien auf RouterOS-Fallen prüfen (tools/rsc-check.py) und die gebauten Browser-Werkzeuge
-# (cfm/work/web/*.js) gegen ihre Quelle in tools/editor/ (build.py --check), ebenso den Konfigurations-Wizard
-# (tools/wizard/site-wizard.html; er bettet Beispieldaten, Vorlagen und Texte ein). Bei geänderter Doku: offene
-# Übersetzungen melden (tools/doc-sync.py, DG1.7.1) – nur Warnung, der Commit geht durch.
-# Einrichten:  git config core.hooksPath tools/git-hooks
-# Übergehen:   git commit --no-verify
+# cfm: check staged .rsc files for RouterOS pitfalls (tools/rsc-check.py) and the built browser tools
+# (cfm/work/web/*.js) against their source in tools/editor/ (build.py --check), likewise the configuration wizard
+# (tools/wizard/site-wizard.html; it embeds sample data, templates and texts). With changed docs: report pending
+# translations (tools/doc-sync.py, DG1.7.1) – only a warning, the commit goes through.
+# Set up:   git config core.hooksPath tools/git-hooks
+# Skip:     git commit --no-verify
 top="$(git rev-parse --show-toplevel)"
 python3 "$top/tools/rsc-check.py" --staged || exit 1
 if git diff --cached --name-only | grep -q '^\(tools/editor/\|cfm/work/web/\)'; then

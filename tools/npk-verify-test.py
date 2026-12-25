@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/npk-verify.py und die Prüfsummen in tools/upgrade-mirror.py (TODO 37, DV1.4.1), ohne Netz."""
+"""Tests for tools/npk-verify.py and the checksums in tools/upgrade-mirror.py (TODO 37, DV1.4.1), without network."""
 import hashlib
 import importlib.util
 import io
@@ -9,7 +9,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.environ["CFM_LANG"] = "de"  # Meldungen der Tests deutsch (DG1.7.2)
+os.environ["CFM_LANG"] = "de"  # messages of the tests in German (DG1.7.2)
 
 
 def load(name, fn):
@@ -61,7 +61,7 @@ class Verify(unittest.TestCase):
         p = write(os.path.join(self.d, "routeros-7.25.2-arm64.npk"), NPK)
         write(p + ".sha256", f"{sha(NPK)}  routeros-7.25.2-arm64.npk\n".encode())
         self.assertEqual(nv.check(p, fetch=self.fake(None))[0], "ok")
-        self.assertEqual(self.calls, [])                     # Prüfsumme daneben: kein Abruf
+        self.assertEqual(self.calls, [])                     # checksum next to the file: no fetch
         write(p + ".sha256", ("0" * 64 + "  x\n").encode())
         self.assertEqual(nv.check(p)[0], "bad")
 
@@ -95,7 +95,7 @@ class Verify(unittest.TestCase):
 
 
 class Mirror(unittest.TestCase):
-    """upgrade-mirror.py: Pakete aus dem Zwischenspeicher nur mit passender Prüfsumme (offline, ohne Netz)."""
+    """upgrade-mirror.py: packages from the cache only with a matching checksum (offline, without network)."""
 
     def setUp(self):
         self.d = tempfile.mkdtemp()

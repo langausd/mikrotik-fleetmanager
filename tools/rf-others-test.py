@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/rf-others.py (TODO 51): Quellen Zigbee2MQTT, ZHA, OpenThread, Prüfung, Ausgabe, interaktiv."""
+"""Tests for tools/rf-others.py (TODO 51): sources Zigbee2MQTT, ZHA, OpenThread, check, output, interactive."""
 import importlib.util
 import io
 import json
@@ -9,7 +9,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.environ["CFM_LANG"] = "de"  # Meldungen der Tests deutsch (DG1.7.2)
+os.environ["CFM_LANG"] = "de"  # messages of the tests in German (DG1.7.2)
 spec = importlib.util.spec_from_file_location("rfothers", os.path.join(HERE, "rf-others.py"))
 rf = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rf)
@@ -33,7 +33,7 @@ Done
 
 class Sources(unittest.TestCase):
     def test_z2m(self):
-        self.assertEqual(rf.from_z2m(Z2M_YAML), {"ch": 20})          # nur channel unter advanced
+        self.assertEqual(rf.from_z2m(Z2M_YAML), {"ch": 20})          # only channel below advanced
         self.assertEqual(rf.from_z2m(Z2M_INFO), {"ch": 25})
         self.assertEqual(rf.from_z2m("advanced:\n  pan_id: 1\n"), {})
 
@@ -94,7 +94,7 @@ class Cli(unittest.TestCase):
         zp = os.path.join(d, "configuration.yaml")
         with open(zp, "w") as f:
             f.write(Z2M_YAML)
-        # Zigbee aus Z2M-Datei (Kanal übernehmen), Energie von Hand; dann ein Milight-Netz ohne Kanal
+        # Zigbee from the Z2M file (take over the channel), energy by hand; then a Milight network without a channel
         ans = ["zigbee", "z2m", "1", zp, "", "11=-80 15:-70.4", "ap1", "j",
                "milight-cct", "", "ap2", "n"]
         rc, out, _ = self.run_main([], ans)

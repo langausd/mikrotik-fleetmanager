@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-"""Befristeter Spiegel für das eingebaute RouterOS-Update (TODO 38, DV1.5).
+"""Temporary mirror for the built-in RouterOS update (TODO 38, DV1.5).
 
-Geräte ohne Internet aktualisieren sich mit `$cfmUpgrade ver=<x.y.z> host=… via=mirror mirror=<IP>`:
-Der Agent leitet upgrade.mikrotik.com per statischem DNS-Eintrag auf diesen Rechner um, stellt das
-eingebaute Update auf HTTP und ruft /system/package/update/install auf. Das kommt auch mit 16 MB
-Flash zurecht (RouterOS lädt dann in den RAM).
+Devices without internet update with `$cfmUpgrade ver=<x.y.z> host=… via=mirror mirror=<IP>`:
+the agent redirects upgrade.mikrotik.com to this computer with a static DNS entry, sets the
+built-in update to HTTP and calls /system/package/update/install. That also copes with 16 MB
+of flash (RouterOS then downloads into the RAM).
 
-Der Spiegel liefert NEWESTa7.<Kanal> mit der festen Version (ein Update kann nur auf die angebotene
-Version gehen) und holt alles andere (CHANGELOG, Pakete, packages.csv) bei Bedarf von
-https://upgrade.mikrotik.com in den Zwischenspeicher. Ohne Internet hier vorher die Dateien unter
-<dir>/routeros/<ver>/ ablegen, am besten mit der Prüfsumme <paket>.npk.sha256 daneben. Pakete sind von
-MikroTik signiert; geprüft werden zusätzlich die NPK-Kennung und die SHA-256-Prüfsumme, die MikroTik neben jedes
-Paket legt (TODO 37, DV1.4.1): falsch = verworfen, fehlt sie = Warnung.
+The mirror delivers NEWESTa7.<channel> with the fixed version (an update can only go to the version
+offered) and fetches everything else (CHANGELOG, packages, packages.csv) on demand from
+https://upgrade.mikrotik.com into the cache. Without internet here, put the files below
+<dir>/routeros/<ver>/ beforehand, best with the checksum <package>.npk.sha256 next to them. Packages are
+signed by MikroTik; additionally checked are the NPK signature bytes and the SHA-256 checksum that MikroTik puts
+next to every package (TODO 37, DV1.4.1): wrong = discarded, missing = warning.
 
-  sudo tools/upgrade-mirror.py 7.24.5                # Port 80 auf allen Adressen
-  tools/upgrade-mirror.py 7.24.5 --port 8080         # ohne root (nur mit Weiterleitung auf 80)
+  sudo tools/upgrade-mirror.py 7.24.5                # port 80 on all addresses
+  tools/upgrade-mirror.py 7.24.5 --port 8080         # without root (only with forwarding to 80)
   tools/upgrade-mirror.py 7.24.5 --prefetch arm64:routeros,wifi-qcom mmips:routeros
 
-Läuft auf Port 80 schon ein Webserver, legt --export die Dateien statisch dort ab und beendet sich
-(danach wieder löschen):
+If a web server is already running on port 80, --export puts the files there statically and exits
+(delete them again afterwards):
   tools/upgrade-mirror.py 7.24.5 --prefetch mmips:routeros,dude
   sudo tools/upgrade-mirror.py 7.24.5 --dir ~/.cache/cfm-upgrade-mirror --offline --export /var/www/html
 
-Geräte erreichen den Spiegel auf Port 80 der angegebenen Adresse (RouterOS fragt immer Port 80).
+Devices reach the mirror on port 80 of the given address (RouterOS always asks port 80).
 """
 import argparse
 import hashlib
@@ -46,7 +46,7 @@ VER_RE = r"\d+\.\d+(?:\.\d+)?(?:(?:alpha|beta|rc)\d+)?"
 
 
 def channel(ver):
-    # wie der Agent (lib/agent.rsc): RCs liegen bei MikroTik in testing, Betas in development
+    # like the agent (lib/agent.rsc): at MikroTik, RCs are in testing, betas in development
     if re.search(r"(alpha|beta)", ver):
         return "development"
     return "testing" if "rc" in ver else "stable"
@@ -61,7 +61,7 @@ def sha256_file(path):
 
 
 def sha256_expected(path):
-    """Prüfsumme aus <path>.sha256 ("<hex>  <name>" wie bei MikroTik); None, wenn die Datei fehlt."""
+    """Checksum from <path>.sha256 ("<hex>  <name>" as at MikroTik); None if the file is missing."""
     try:
         with open(path + ".sha256", encoding="ascii", errors="replace") as f:
             m = re.match(r"\s*([0-9a-fA-F]{64})\b", f.read())
@@ -71,7 +71,7 @@ def sha256_expected(path):
 
 
 def pkg_name(pkg, ver, arch):
-    # x86 heißt ohne Suffix (routeros-7.24.5.npk), alle anderen mit (routeros-7.24.5-arm64.npk)
+    # x86 is named without a suffix (routeros-7.24.5.npk), all others with one (routeros-7.24.5-arm64.npk)
     return f"{pkg}-{ver}.npk" if arch in ("x86", "x86_64", "") else f"{pkg}-{ver}-{arch}.npk"
 
 
@@ -79,18 +79,18 @@ class Mirror:
     def __init__(self, ver, cache, offline=False):
         self.ver, self.cache, self.offline = ver, cache, offline
         self.newest = f"{ver} {int(time.time())}\n".encode()
-        # Der Server bedient Anfragen parallel (RouterOS fragt HEAD und GET derselben Datei zugleich):
-        # ohne Sperre schrieben beide dieselbe .part-Datei, und der zweite fand sie nach dem Umbenennen
-        # nicht mehr (Labor 2026-10-13, leerer Zwischenspeicher)
+        # The server handles requests in parallel (RouterOS requests HEAD and GET of the same file at the same time):
+        # without a lock both wrote the same .part file, and the second one no longer found it after the renaming (lab
+        # 2026-10-13, empty cache)
         self.lock = threading.Lock()
-        self.checked = {}                                   # Pfad -> Ergebnis von verify() (je Lauf einmal)
+        self.checked = {}                                   # path -> result of verify() (once per run)
 
     def local(self, rel):
         return os.path.join(self.cache, "routeros", rel)
 
     def fetch(self, rel):
-        """Datei aus dem Zwischenspeicher oder von MikroTik; None, wenn es sie nicht gibt (oder die Prüfsumme
-        eines Pakets nicht stimmt)."""
+        """File from the cache or from MikroTik; None if it does not exist (or the checksum
+        of a package is not right)."""
         path = self.local(rel)
         if os.path.isfile(path):
             return path if self.verify(rel) else None
@@ -100,9 +100,9 @@ class Mirror:
             return self._download(rel, path)
 
     def verify(self, rel):
-        """Paket gegen <rel>.sha256 prüfen (TODO 37). Fehlt die Prüfsumme im Zwischenspeicher, wird sie geholt
-        (außer --offline); ohne Prüfsumme bleibt es bei der NPK-Kennung und einer Warnung. False nur bei falscher
-        Prüfsumme."""
+        """Check a package against <rel>.sha256 (TODO 37). If the checksum is missing in the cache, it is fetched
+        (except with --offline); without a checksum it stays at the NPK signature bytes and a warning. False only
+        with a wrong checksum."""
         if not rel.endswith(".npk"):
             return True
         path = self.local(rel)
@@ -124,7 +124,7 @@ class Mirror:
         return ok
 
     def _download(self, rel, path, quiet=False):
-        if os.path.isfile(path):                            # inzwischen von einer anderen Anfrage geladen
+        if os.path.isfile(path):                            # meanwhile loaded by another request
             return path
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = path + ".part"
@@ -135,7 +135,7 @@ class Mirror:
                     if not b:
                         break
                     f.write(b)
-        except Exception as e:                              # noqa: BLE001 - jede Störung = nicht da
+        except Exception as e:                              # noqa: BLE001 - any failure = not there
             if not quiet:
                 print(f"  upstream {rel}: {e}", file=sys.stderr)
             if os.path.exists(tmp):
@@ -148,7 +148,7 @@ class Mirror:
                     os.remove(tmp)
                     return None
         if rel.endswith(".npk"):
-            # Prüfsumme von MikroTik (liegt neben jedem Paket, auch auf upgrade.mikrotik.com)
+            # Checksum from MikroTik (next to every package, also on upgrade.mikrotik.com)
             self._download(rel + ".sha256", path + ".sha256", quiet=True)
             exp = sha256_expected(path)
             got = sha256_file(tmp)
@@ -191,7 +191,7 @@ def make_handler(m):
             rel = rel[len("/routeros/"):]
             if rel == f"NEWESTa7.{channel(m.ver)}":
                 return self.send_body(data=m.newest, head=head)
-            # nur die feste Version ausliefern; packages.csv auch für die installierte (Größenrechnung)
+            # only deliver the fixed version; packages.csv also for the installed one (size calculation)
             mm = re.fullmatch(rf"({VER_RE})/([A-Za-z0-9._-]+)", rel)
             if not mm or (mm.group(1) != m.ver and mm.group(2) != "packages.csv"):
                 return self.send_error(404)
@@ -250,7 +250,7 @@ def main(argv=None):
             if not fn.endswith(".part"):
                 shutil.copyfile(os.path.join(src, fn), os.path.join(dst, a.version, fn))
                 n += 1
-        for root, dirs, files in os.walk(dst):           # für den Webserver lesbar
+        for root, dirs, files in os.walk(dst):           # readable for the web server
             for x in dirs:
                 os.chmod(os.path.join(root, x), 0o755)
             for x in files:

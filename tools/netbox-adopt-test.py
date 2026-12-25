@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/netbox-adopt.py: Hostfile (ports, portDefault, links), leases.rsc, vlans.rsc, Ablauf."""
+"""Tests for tools/netbox-adopt.py: host file (ports, portDefault, links), leases.rsc, vlans.rsc, procedure."""
 import contextlib
 import importlib.util
 import io
@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte (englisch: eigener Test)
+os.environ["CFM_LANG"] = "de"  # the tests check the German texts (English: own test)
 spec = importlib.util.spec_from_file_location("nbu", os.path.join(HERE, "netbox-adopt.py"))
 U = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(U)
@@ -103,8 +103,8 @@ class T(unittest.TestCase):
         self.assertIn('    "ether1"="trunk";\n    "ether2"="access:40";\n    "ether5"="hybrid:30"\n  };', neu)
         self.assertIn("# sw1 – Kommentar bleibt", neu)
         self.assertIn('"stpPrio"="0xE000"', neu)
-        self.assertNotIn("bond1", neu)  # LAG nicht als Port
-        self.assertIn('  "links"={\n    "ether1"="rtr1:ether1"\n  };', neu)  # nur Kabel zu Geräten mit Hostfile
+        self.assertNotIn("bond1", neu)  # LAG not as a port
+        self.assertIn('  "links"={\n    "ether1"="rtr1:ether1"\n  };', neu)  # only cables to devices with a host file
         self.assertNotIn("pc:eth0", neu)
 
     def test_hostfile_einzeilig_und_hinweis(self):
@@ -121,7 +121,7 @@ class T(unittest.TestCase):
         self.assertTrue(any("neu1: kein Hostfile" in h for h in hin))
 
     def test_parse_ergebnis_bleibt_routeros(self):
-        """jede geänderte Datei: Klammern ausgeglichen, letzte Zeile eines Blocks ohne ';'"""
+        """every changed file: brackets balanced, last line of a block without ';'"""
         files, _ = U.vorschlag(plan(), self.d)
         for rel, (_, neu) in files.items():
             body = "\n".join(l for l in neu.split("\n") if not l.startswith("#"))
@@ -143,17 +143,17 @@ class T(unittest.TestCase):
 
     def test_leases(self):
         nb = FakeNB([{"prefix": "192.168.30.0/24", "vlan": {"vid": 30}}, {"prefix": "192.168.10.0/24", "vlan": {"vid": 10}}], [
-            # aus dem Start-Import: MAC in der Beschreibung, gleich wie cfm
+            # from the initial import: MAC in the description, same as cfm
             {"address": "192.168.30.20/24", "dns_name": "drucker.internal", "description": "cfm-Lease 02:00:00:00:00:AA"},
-            # Adresse geändert
+            # address changed
             {"address": "192.168.30.25/24", "dns_name": "kamera.internal", "description": "cfm-Lease 02:00:00:00:00:BB"},
-            # neue VM mit MAC am Interface
+            # new VM with a MAC on the interface
             {"address": "192.168.30.60/24", "dns_name": "web1.internal", "assigned_object_type": "virtualization.vminterface",
              "assigned_object": {"id": 7, "virtual_machine": {"name": "web1"}}},
-            # cfm-Gerät: keine Lease
+            # cfm device: no lease
             {"address": "192.168.10.21/24", "dns_name": "sw1.internal", "assigned_object_type": "dcim.interface",
              "assigned_object": {"id": 3, "device": {"name": "sw1"}}},
-            # ohne MAC
+            # without a MAC
             {"address": "192.168.30.61/24", "dns_name": "ohne.internal"}],
             {"virtualization/interfaces": [{"id": 7, "primary_mac_address": {"mac_address": "02:00:00:00:00:07"}}]})
         l, hin = U.netbox_leases(nb, "s1", ["sw1", "rtr1"])
@@ -162,7 +162,7 @@ class T(unittest.TestCase):
         files, hin = U.vorschlag(plan(), self.d, l)
         neu = files["leases.rsc"][1]
         self.assertIn('    "kamera"={"mac"="02:00:00:00:00:BB";"ip"=25;"wifi"="yes"};\n    "web1"={"mac"="02:00:00:00:00:07";"ip"=60}\n  }', neu)
-        self.assertIn('#    "30"={"drucker"={"mac"="02:00:00:00:00:30";"ip"=20};', neu)  # Kopf unverändert
+        self.assertIn('#    "30"={"drucker"={"mac"="02:00:00:00:00:30";"ip"=20};', neu)  # header unchanged
 
     def test_leases_leere_form_und_neuer_block(self):
         l = [{"vid": "30", "name": "a", "mac": "02:00:00:00:00:01", "addr": "192.168.30.70", "net": "192.168.30.0/24"},
@@ -189,7 +189,7 @@ class T(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             U.main(["--overlay", self.d, "--plan", pf, "--write"])
             rc = U.main(["--overlay", self.d, "--plan", pf])
-        self.assertEqual(rc, 0)  # zweiter Lauf: nichts mehr (VLAN-Vorschlag steht schon drin)
+        self.assertEqual(rc, 0)  # second run: nothing more (the VLAN proposal is already there)
 
 
 MLAG = """# MLAG-Paare
@@ -215,7 +215,7 @@ SW3 = """:global cfmHost {
 
 
 class Bonds(unittest.TestCase):
-    """TODO 55: Bonds (DP2.1), MLAG (DP2.2) und Standortkopplung (DR4.3) aus NetBox"""
+    """TODO 55: bonds (DP2.1), MLAG (DP2.2) and site coupling (DR4.3) from NetBox"""
 
     def setUp(self):
         self.d = tempfile.mkdtemp()
@@ -255,8 +255,8 @@ class Bonds(unittest.TestCase):
         neu = files["hosts/sw1.rsc"][1]
         self.assertIn(':global cfmHost {\n  "bonds"={"up"={"slaves"="ether7,ether8"}};\n', neu)
         self.assertIn('    "up"="trunk"', neu)
-        self.assertNotIn('"ether7"="trunk"', neu)        # Slave nicht unter ports
-        self.assertNotIn('"pve1"=', neu)                  # MLAG-Bond gehört nach mlag.rsc
+        self.assertNotIn('"ether7"="trunk"', neu)        # slave not under ports
+        self.assertNotIn('"pve1"=', neu)                  # MLAG bond belongs into mlag.rsc
         self.assertNotIn('"nas"=', neu)
         self.assertNotIn('"peer-core"', neu)
 
@@ -271,7 +271,7 @@ class Bonds(unittest.TestCase):
         neu = files["mlag.rsc"][1]
         self.assertTrue(neu.startswith(MLAG))
         self.assertIn('# pve1: id 12 neu vergeben - prüfen (je Paar eindeutig)\n:set ($cfmMlag->"core"->"bonds"->"pve1") {"id"=12;"ports"="ether3";"profile"="trunk"}\n', neu)
-        self.assertNotIn('"nas")', neu)                   # gleich wie in mlag.rsc
+        self.assertNotIn('"nas")', neu)                   # same as in mlag.rsc
         self.assertEqual(U.ros_global(neu, "cfmMlag")["core"]["bonds"]["pve1"]["id"], 12)
         self.assertTrue(any("peer sfp-sfpplus3,sfp-sfpplus4, in NetBox LAG peer-core an sw2: sfp-sfpplus3,sfp-sfpplus9" in h for h in hin))
 
@@ -294,7 +294,7 @@ class Bonds(unittest.TestCase):
 
 class Sprache(unittest.TestCase):
     def test_vorschlag_in_beiden_sprachen_erkannt(self):
-        """0.9.1: ein Vorschlag in der anderen Sprache wird nicht ein zweites Mal angehängt"""
+        """0.9.1: a proposal in the other language is not appended a second time"""
         self.assertTrue(U.hat_vorschlag("x\n# Vorschlag aus NetBox (netbox-uebernahme.py) - zone ...\n"))
         self.assertTrue(U.hat_vorschlag("x\n# Proposal from NetBox (netbox-adopt.py) - add zone ...\n"))
         self.assertFalse(U.hat_vorschlag(":global cfmVlans {}\n"))

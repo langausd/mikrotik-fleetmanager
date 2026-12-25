@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/netbox-import.py: Plan aus cfm, Import in eine NetBox im Speicher, Rundlauf über den Abgleich."""
+"""Tests for tools/netbox-import.py: plan from cfm, import into a NetBox in memory, round trip through the comparison."""
 import contextlib
 import copy
 import importlib.util
@@ -9,7 +9,7 @@ import os
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte (englisch: eigener Test)
+os.environ["CFM_LANG"] = "de"  # the tests check the German texts (English: own test)
 
 
 def _load(name, fn):
@@ -25,7 +25,7 @@ T = _load("nbabtest", "netbox-compare-test.py")
 
 
 class MemNB:
-    """NetBox im Speicher: POST/PATCH speichern flach, GET liefert verschachtelt wie die REST-API."""
+    """NetBox in memory: POST/PATCH store flat, GET returns nested like the REST API."""
 
     def __init__(self, version="4.6.4"):
         self.version = version
@@ -57,7 +57,7 @@ class MemNB:
     def patch(self, path, oid, data):
         o = self._all(path)[oid]
         if path == "extras/custom-fields" and data.get("name", o["name"]) != o["name"]:
-            # NetBox (Signal handle_cf_renamed) benennt die Werte an allen Objekten mit um
+            # NetBox (signal handle_cf_renamed) renames the values on all objects along with it
             for objs in self.db.values():
                 for x in objs.values():
                     cf = x.get("custom_fields")
@@ -70,7 +70,7 @@ class MemNB:
                 o[k] = v
         return self.render(path, o)
 
-    # --- Darstellung wie die API ---
+    # --- Representation like the API ---
     def _dev_of_if(self, iid):
         i = self.obj("dcim/interfaces", iid)
         return self.obj("dcim/devices", i["device"]) if i else None
@@ -177,7 +177,7 @@ def abweichungen(plan, soll, ist):
 
 class PlanTest(unittest.TestCase):
     def test_plan_rundlauf_ohne_netbox(self):
-        """Der Plan aus cfm, als NetBox-Plan abgeglichen, ergibt keine Abweichung."""
+        """The plan from cfm, compared as a NetBox plan, gives no deviation."""
         soll, ist = T.soll_basis(), T.ist_basis()
         plan = imp.plan_from_cfm(soll, ist, "s1")
         self.assertEqual(abweichungen(plan, soll, ist), [])
@@ -187,11 +187,11 @@ class PlanTest(unittest.TestCase):
         sw = plan["interfaces"]["sw1"]
         self.assertEqual(sw["bond1"]["type"], "lag")
         self.assertEqual(sw["ether5"]["lag"], "bond1")
-        self.assertEqual(sw["uplink"]["type"], "1000base-x-sfp")  # umbenannt aus sfp1
+        self.assertEqual(sw["uplink"]["type"], "1000base-x-sfp")  # renamed from sfp1
         self.assertEqual((sw["ether3"]["mode"], sw["ether3"]["untag"], sw["ether3"]["tag"], sw["ether3"]["spec"]),
                          ("tagged", 30, [20], "hybrid:30"))
         self.assertEqual((sw["ether2"]["mode"], sw["ether2"]["untag"], sw["ether2"]["spec"]), ("access", 20, None))
-        self.assertTrue(sw["ether7"]["enabled"])  # im Soll aktiv (access:20); abgeschaltet ist er nur am Gerät
+        self.assertTrue(sw["ether7"]["enabled"])  # active in the target (access:20); it is only switched off on the device
         self.assertEqual(plan["devices"]["sw1"]["port_default"], "access:20")
         self.assertEqual(plan["cables"], [["rtr1", "ether1", "sw1", "uplink"]])
         ips = {ab._host(x["addr"]): x for x in plan["ips"]}
@@ -233,7 +233,7 @@ class ImportTest(unittest.TestCase):
         return i, out.getvalue()
 
     def test_rundlauf(self):
-        """Import in eine leere NetBox, dann Abgleich über die REST-Abbildung: keine Abweichung."""
+        """Import into an empty NetBox, then comparison through the REST mapping: no deviation."""
         nb = MemNB()
         i, _ = self.importiere(nb)
         self.assertGreater(i.neu, 30)
@@ -254,7 +254,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(len(nb.posts), n)
 
     def test_vorhandener_prefix_bekommt_vlan(self):
-        """Pilot-Standort 2026-11-25: Prefix von Hand angelegt, ohne VLAN -> VLAN ergänzen, nicht doppelt anlegen"""
+        """Pilot site 2026-11-25: prefix created by hand, without a VLAN -> add the VLAN, do not create it twice"""
         nb = MemNB()
         p, vid = next((p, v) for p, v in sorted(self.plan["prefixes"].items()) if v is not None)
         o = nb.post("ipam/prefixes", {"prefix": p, "status": "active"})
@@ -264,7 +264,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(len([x for x in nb._all("ipam/prefixes").values() if x["prefix"] == p]), 1)
 
     def test_ist_felder(self):
-        """--live (DT2.4): Ist-Felder nur bei Änderung, Plan-Felder bleiben, abweichende Seriennummer nur gemeldet"""
+        """--live (DT2.4): fields of the actual state only on a change, plan fields stay, deviating serial number only reported"""
         nb = MemNB()
         self.importiere(nb)
         self.ist["sw1"]["status"].update({"ros": "7.25.2", "seen": 1795000000})
@@ -283,17 +283,17 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(d["custom_fields"]["cfm_live_ros"], "7.25.2")
         self.assertEqual(d["custom_fields"]["cfm_live_seen"], "2026-11-18 11:06 UTC")
         self.assertGreaterEqual(n, 3)
-        # zweiter Lauf ohne Änderung schreibt nichts
+        # a second run without a change writes nothing
         out = io.StringIO()
         self.assertEqual(imp.ist_update(imp.Importer(nb, "s1", True, out=out), self.ist), 0)
-        # Nachbar weg -> Feld geleert
+        # neighbor gone -> field emptied
         self.ist["sw1"]["status"]["nb"] = []
         out = io.StringIO()
         imp.ist_update(imp.Importer(nb, "s1", True, out=out), self.ist)
         self.assertIn("~ Ist sw1 uplink: Nachbar (keiner)", out.getvalue())
 
     def fremd(self, nb, name, ifs, role=None):
-        """Gerät außerhalb von cfm in NetBox anlegen (ohne cfm_role); ifs = [(name, mac)]"""
+        """Create a device outside cfm in NetBox (without cfm_role); ifs = [(name, mac)]"""
         site = nb.get("dcim/sites", slug="s1")[0]["id"]
         dt = nb.post("dcim/device-types", {"model": "Server", "slug": "server-" + name})["id"]
         dr = nb.post("dcim/device-roles", {"name": "Server", "slug": "server-" + name})["id"]
@@ -312,13 +312,13 @@ class ImportTest(unittest.TestCase):
         return None
 
     def test_kabel_fremdgeraet(self):
-        """TODO 112: LLDP-Nachbar außerhalb von cfm, in NetBox vorhanden - Kabel über Name bzw. MAC"""
+        """TODO 112: LLDP neighbor outside cfm, exists in NetBox - cable by name or MAC"""
         self.ist["sw1"]["status"]["nb"] += [["ether7", "PVE1.example.org", "LAN", "m02:00:00:00:00:43", "Linux"],
                                             ["ether2", "", "", "m02:00:00:00:00:42", ""]]
         self.plan = imp.plan_from_cfm(self.soll, self.ist, "s1")
         self.assertEqual(sorted(x[:2] for x in self.plan["ext"]), [["sw1", "ether2"], ["sw1", "ether7"]])
         nb = MemNB()
-        self.importiere(nb)                       # Site und cfm-Geräte; Fremdgeräte gibt es noch nicht
+        self.importiere(nb)                       # site and cfm devices; there are no foreign devices yet
         self.assertIsNone(self.kabel_von(nb, "sw1", "ether7"))
         self.fremd(nb, "pve1", [("lan", "02:00:00:00:00:43"), ("lan2", "")])
         self.fremd(nb, "pc", [("eth0", "02:00:00:00:00:42")])
@@ -330,12 +330,12 @@ class ImportTest(unittest.TestCase):
         n = len(nb.posts)
         i, _ = self.importiere(nb)
         self.assertEqual((i.neu, len(nb.posts)), (0, n))    # zweiter Lauf legt nichts an
-        # Abgleich: kein Hinweis mehr auf ein fehlendes Kabel
+        # Comparison: no more note about a missing cable
         items = ab.abgleich(ab.plan_from_netbox(nb, "s1"), self.soll, self.ist)
         self.assertFalse([x for x in items if x["object"] in ("sw1 ether7", "sw1 ether2") and "kein Kabel" in x["text"]])
 
     def test_kabel_fremdgeraet_nicht_eindeutig(self):
-        """TODO 112: zwei Geräte mit derselben MAC, ein Gerät mit cfm_role, mehrere Nachbarn - kein Kabel"""
+        """TODO 112: two devices with the same MAC, a device with cfm_role, several neighbors - no cable"""
         self.ist["sw1"]["status"]["nb"] += [["ether2", "", "", "m02:00:00:00:00:42", ""],
                                             ["ether7", "nas", "eth0", "m02:00:00:00:00:44", ""]]
         self.plan = imp.plan_from_cfm(self.soll, self.ist, "s1")
@@ -343,7 +343,7 @@ class ImportTest(unittest.TestCase):
         self.importiere(nb)
         self.fremd(nb, "pc", [("eth0", "02:00:00:00:00:42")])
         self.fremd(nb, "pc2", [("eth0", "02:00:00:00:00:42")])
-        self.fremd(nb, "nas", [("eth0", "02:00:00:00:00:44")], role="switch")   # gehört cfm, nicht anfassen
+        self.fremd(nb, "nas", [("eth0", "02:00:00:00:00:44")], role="switch")   # belongs to cfm, do not touch
         i, out = self.importiere(nb)
         self.assertIsNone(self.kabel_von(nb, "sw1", "ether2"))
         self.assertIsNone(self.kabel_von(nb, "sw1", "ether7"))
@@ -355,7 +355,7 @@ class ImportTest(unittest.TestCase):
         self.assertTrue(any("sw1 ether2: mehrere Nachbarn" in x for x in plan["notes"]))
 
     def test_kabel_fremdgeraet_belegt_und_links(self):
-        """TODO 112: Gegenstelle hat schon ein Kabel - nichts anlegen; links "<gerät>:<port>" geht vor LLDP"""
+        """TODO 112: the other side already has a cable - create nothing; links "<device>:<port>" takes precedence over LLDP"""
         self.soll["hosts"]["sw1"]["links"]["ether7"] = "pve1:lan2"
         self.ist["sw1"]["status"]["nb"] += [["ether7", "pve1", "lan", "m02:00:00:00:00:43", "Linux"]]
         self.plan = imp.plan_from_cfm(self.soll, self.ist, "s1")
@@ -366,7 +366,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(self.kabel_von(nb, "sw1", "ether7"), ("pve1", "lan2"))
 
     def test_umschaltbarer_port_nimmt_soll(self):
-        """TODO 112: Import und --overwrite nehmen das Soll aus dem Hostfile, nie das alt-Profil des portSwitch"""
+        """TODO 112: import and --overwrite take the target from the host file, never the alt profile of portSwitch"""
         self.soll["hosts"]["sw1"]["portAlt"] = {"ether2": {"spec": "access:40", "name": "dock", "untag": "40", "tag": "",
                                                             "bridge": True, "disabled": False}}
         self.ist["sw1"]["export"]["bports"]["ether2"]["pvid"] = 40
@@ -394,12 +394,12 @@ class ImportTest(unittest.TestCase):
                                          "custom_fields": {"cfm_port": "access:30"}})
         i, out = self.importiere(nb)
         o = nb.obj("dcim/devices", d["id"])
-        self.assertEqual(o["serial"], "BBB222")                       # leer -> gefüllt
+        self.assertEqual(o["serial"], "BBB222")                       # empty -> filled
         self.assertEqual(o["custom_fields"]["cfm_role"], "switch,manager")  # vorhanden -> bleibt
         self.assertEqual(o["custom_fields"]["cfm_port_default"], "access:20")
         self.assertEqual(o["role"], ro["id"])
         self.assertEqual(nb.obj("dcim/interfaces", e2["id"])["custom_fields"]["cfm_port"], "access:30")
-        self.assertEqual(nb.obj("dcim/interfaces", e2["id"])["mode"], "access")  # Modus war leer
+        self.assertEqual(nb.obj("dcim/interfaces", e2["id"])["mode"], "access")  # mode was empty
         self.assertIn("~ Gerät sw1: custom_fields, serial", out)
         self.assertEqual(len([x for x in nb._all("dcim/devices").values() if x["name"] == "sw1"]), 1)
 
@@ -415,19 +415,19 @@ class ImportTest(unittest.TestCase):
         return d, e3
 
     def test_ueberschreiben(self):
-        """TODO 55: --overwrite ersetzt abweichende Plan-Werte (Probelauf zeigt nur), ohne bleibt alles"""
+        """TODO 55: --overwrite replaces deviating plan values (a dry run only shows them), without it everything stays"""
         nb = MemNB()
         d, e2 = self._handplan(nb)
         want_role = self.plan["devices"]["sw1"]["role"]
         want_spec = self.plan["interfaces"]["sw1"]["ether3"]["spec"]
         self.assertNotEqual(want_role, "switch,manager")
         self.assertNotEqual(want_spec, "access:30")
-        i, out = self.importiere(nb)                                   # ohne: bleibt
+        i, out = self.importiere(nb)                                   # without: stays
         self.assertNotIn("≠", out)
         self.assertEqual(nb.obj("dcim/devices", d["id"])["custom_fields"]["cfm_role"], "switch,manager")
         self.assertTrue(abweichungen(ab.plan_from_netbox(nb, "s1"), self.soll, self.ist))
         n = len(nb.posts)
-        i, out = self.importiere(nb, schreiben=False, ueber=True)      # Probelauf: zeigt, ändert nichts
+        i, out = self.importiere(nb, schreiben=False, ueber=True)      # dry run: shows, changes nothing
         self.assertIn("≠ Gerät sw1: cfm_role switch,manager -> %s" % want_role, out)
         self.assertIn("≠ Interface sw1 ether3: cfm_port access:30 -> %s" % want_spec, out)
         self.assertIn("≠ Interface sw1 ether3: 802.1Q tagged, keine VLANs -> ", out)
@@ -438,11 +438,11 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(nb.obj("dcim/devices", d["id"])["custom_fields"]["cfm_role"], want_role)
         self.assertEqual(nb.obj("dcim/interfaces", e2["id"])["custom_fields"]["cfm_port"], want_spec)
         self.assertEqual(abweichungen(ab.plan_from_netbox(nb, "s1"), self.soll, self.ist), [])
-        i, out = self.importiere(nb, ueber=True)                        # danach gleich: nichts mehr
+        i, out = self.importiere(nb, ueber=True)                        # same afterwards: nothing more
         self.assertEqual((i.ueberschrieben, i.ergaenzt, i.neu), (0, 0, 0))
 
     def test_ueberschreiben_adresse(self):
-        """DNS-Name und Interface einer Adresse; primary IPv4"""
+        """DNS name and interface of an address; primary IPv4"""
         nb = MemNB()
         self.importiere(nb)
         ip = next(x for x in nb._all("ipam/ip-addresses").values() if ab._host(x["address"]) == "192.168.10.21")
@@ -457,7 +457,7 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(o["assigned_object_id"], alt_if)
 
     def test_geraetetyp_aus_library(self):
-        """hAP ax² meldet board-name "hAP ax²", die Library heißt C52iG-5HaxD2HaxD-TC: Treffer über rb"""
+        """hAP ax² reports board-name "hAP ax²", the library calls it C52iG-5HaxD2HaxD-TC: match by rb"""
         self.ist["rtr1"]["status"].update({"model": "hAP ax²", "rb": "C52iG-5HaxD2HaxD"})
         self.ist["sw1"]["status"]["model"] = "CRS326-24G-2S+"
         self.plan = imp.plan_from_cfm(self.soll, self.ist, "s1")
@@ -469,14 +469,14 @@ class ImportTest(unittest.TestCase):
         i, out = self.importiere(nb)
         devs = {d["name"]: d for d in nb._all("dcim/devices").values()}
         self.assertEqual(devs["rtr1"]["device_type"], hap["id"])
-        self.assertEqual(devs["sw1"]["device_type"], din["id"])  # mehrere passen: kürzester, dann alphabetisch
+        self.assertEqual(devs["sw1"]["device_type"], din["id"])  # several match: the shortest, then alphabetical
         self.assertIn("mehrere passen", out)
         self.assertNotIn("+ Gerätetyp", out)
         plan = ab.plan_from_netbox(nb, "s1")
         self.assertFalse([x for x in ab.abgleich(plan, self.soll, self.ist) if "Modell" in x["text"]])
 
     def test_geraetetyp_ohne_rb_vom_gleichen_modell(self):
-        """Gerät ohne rb (offline, alter Agent) bekommt den Typ eines Geräts gleichen Modells mit rb"""
+        """A device without rb (offline, old agent) gets the type of a device of the same model with rb"""
         self.ist["rtr1"]["status"].update({"model": "hAP ax²"})
         self.ist["rtr1"]["status"].pop("rb", None)
         self.ist["sw1"]["status"].update({"model": "hAP ax²", "rb": "C52iG-5HaxD2HaxD"})
@@ -491,7 +491,7 @@ class ImportTest(unittest.TestCase):
         self.assertNotIn("+ Gerätetyp", out)
 
     def test_geraetetyp_hap_ax2_nicht_ax3(self):
-        """Pilot-Standort 2026-11-25: board-name "hAP ax^2", in NetBox gibt es "hAP ax³" (anderer Standort) und den Library-Typ"""
+        """Pilot site 2026-11-25: board-name "hAP ax^2", NetBox has "hAP ax³" (another site) and the library type"""
         self.ist["rtr1"]["status"].update({"model": "hAP ax^2", "rb": "C52iG-5HaxD2HaxD"})
         self.ist["sw1"]["status"].update({"model": "hAP ax^2"})
         self.ist["sw1"]["status"].pop("rb", None)
@@ -515,7 +515,7 @@ class ImportTest(unittest.TestCase):
         self.importiere(nb)
         t = [x for x in nb._all("dcim/device-types").values() if x["model"] == "hAP ax²"][0]
         self.assertEqual(t["part_number"], "C52iG-5HaxD2HaxD")
-        # Interface-Vorlagen aus den physischen Ports von rtr1 (ohne VLAN/WireGuard/Bridge)
+        # Interface templates from the physical ports of rtr1 (without VLAN/WireGuard/bridge)
         vl = [x for x in nb._all("dcim/interface-templates").values() if x["device_type"] == t["id"]]
         phys = [p for p, e in self.plan["interfaces"]["rtr1"].items() if e["type"] not in ("lag", "bridge", "virtual")]
         self.assertEqual(sorted(x["name"] for x in vl), sorted(phys))
@@ -548,14 +548,14 @@ class ImportTest(unittest.TestCase):
         self.assertEqual(t["encapsulation"], "ip-ip")
 
     def _fremde_site(self, nb, net="192.168.250.0/24", host="192.168.250.1/24"):
-        """anderer Standort mit demselben Netz (Pilot 2026-11-28: Onboarding und WireGuard-Admin an beiden gleich)"""
+        """another site with the same network (pilot 2026-11-28: onboarding and WireGuard admin the same at both)"""
         s2 = nb.post("dcim/sites", {"name": "s2", "slug": "s2", "status": "active"})
         p = nb.post("ipam/prefixes", {"prefix": net, "status": "active", "scope_type": "dcim.site", "scope_id": s2["id"]})
         ip = nb.post("ipam/ip-addresses", {"address": host, "status": "active"})
         return s2, p, ip
 
     def test_fremder_prefix_wird_uebersprungen(self):
-        """DT2.6: ohne --vrf-net bleibt das Netz eines anderen Standorts unberührt (vorher: Rolle an dessen Adresse)"""
+        """DT2.6: without --vrf-net the network of another site stays untouched (before: role on its address)"""
         nb = MemNB()
         _, p, ip = self._fremde_site(nb)
         i, out = self.importiere(nb)
@@ -568,8 +568,8 @@ class ImportTest(unittest.TestCase):
         self.assertNotIn("~ Prefix 192.168.250.0/24", out)
 
     def test_vrf_netz(self):
-        """DT2.6: das gemeinsame Netz und seine Adressen landen in der VRF, der andere Standort bleibt, Rundlauf ohne
-        Abweichung, und der Plan des anderen Standorts sieht die Adressen der VRF nicht"""
+        """DT2.6: the shared network and its addresses end up in the VRF, the other site stays, round trip without a
+        deviation, and the plan of the other site does not see the addresses of the VRF"""
         nb = MemNB("4.2.0")
         _, p, ip = self._fremde_site(nb)
         i, out = self.importiere(nb, vrf="s1", vrf_netze=["192.168.250.0/24"])

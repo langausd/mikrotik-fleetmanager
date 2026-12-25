@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""RouterOS-Pakete vor dem Hochladen prüfen (TODO 37, DV1.4.1).
+"""Check RouterOS packages before the upload (TODO 37, DV1.4.1).
 
-Ohne Internet am Manager kommen Pakete von Hand nach cfm/pkg/<ver>/ (DV1.4) oder in den Zwischenspeicher von
-upgrade-mirror.py. Der Manager prüft dort nur die NPK-Kennung (RouterOS kann per Skript keine SHA-256 über eine
-Datei rechnen). Dieses Werkzeug prüft vorher auf dem Admin-Rechner:
+Without internet on the manager, packages are put by hand into cfm/pkg/<ver>/ (DV1.4) or into the cache of
+upgrade-mirror.py. There the manager only checks the NPK signature bytes (RouterOS cannot compute a SHA-256 of a
+file in a script). This tool checks beforehand on the admin computer:
 
-  * NPK-Kennung (1e f1 d0 ba) bei .npk, Zip-Kopf bei all_packages-*.zip
-  * SHA-256 gegen die Prüfsumme, die MikroTik neben jedes Paket legt (<datei>.sha256): zuerst die Datei daneben,
-    sonst von https://download.mikrotik.com/routeros/<ver>/<datei>.sha256 (nicht mit --offline)
+  * NPK signature bytes (1e f1 d0 ba) for .npk, zip header for all_packages-*.zip
+  * SHA-256 against the checksum that MikroTik puts next to every package (<file>.sha256): first the file next to it,
+    otherwise from https://download.mikrotik.com/routeros/<ver>/<file>.sha256 (not with --offline)
 
   tools/npk-verify.py ~/Downloads/routeros-7.25.2-arm64.npk ~/Downloads/wifi-qcom-7.25.2-arm64.npk
-  tools/npk-verify.py --save pkg/7.25.2/          # Verzeichnis; legt geholte Prüfsummen als .sha256 daneben
-  tools/npk-verify.py --offline --strict pkg/     # nur Prüfsummen daneben; ohne Prüfsumme = Fehler
+  tools/npk-verify.py --save pkg/7.25.2/          # directory; stores fetched checksums next to it as .sha256
+  tools/npk-verify.py --offline --strict pkg/     # only checksums next to the files; without a checksum = error
 
-Ergebnis je Datei: ok, FALSCH (Prüfsumme weicht ab), keine NPK-Kennung, ungeprüft (keine Prüfsumme). Exit-Code 1 bei
-FALSCH oder fehlender Kennung, mit --strict auch bei ungeprüft.
+Result per file: ok, WRONG (checksum differs), no NPK signature bytes, unchecked (no checksum). Exit code 1 with
+WRONG or missing signature bytes, with --strict also with unchecked.
 """
 import argparse
 import hashlib
@@ -60,16 +60,16 @@ def parse_sha(text):
 
 
 def fetch_sha(ver, fn, timeout=30):
-    """Prüfsumme von MikroTik; None, wenn es keine gibt oder der Abruf scheitert."""
+    """Checksum from MikroTik; None if there is none or the fetch fails."""
     try:
         with urllib.request.urlopen(f"{DOWNLOAD}{ver}/{fn}.sha256", timeout=timeout) as r:
             return parse_sha(r.read(512).decode("ascii", "replace"))
-    except Exception:                                       # noqa: BLE001 - jede Störung = keine Prüfsumme
+    except Exception:                                       # noqa: BLE001 - any failure = no checksum
         return None
 
 
 def check(path, offline=False, save=False, fetch=fetch_sha):
-    """-> (Ergebnis, Text); Ergebnis: ok | bad | magic | unchecked."""
+    """-> (result, text); result: ok | bad | magic | unchecked."""
     fn = os.path.basename(path)
     with open(path, "rb") as f:
         head = f.read(4)

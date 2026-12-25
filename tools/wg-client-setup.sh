@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# wg-client-setup.sh – WireGuard-Verbindung fürs cfm-Admin-Netz per NetworkManager anlegen
-# (nmcli statt GNOME-Panel). Zwei Schritte, weil Client- und Server-Schlüssel sich gegenseitig
-# brauchen:
+# wg-client-setup.sh – create the WireGuard connection for the cfm admin network with NetworkManager
+# (nmcli instead of the GNOME panel). Two steps, because client and server key need each
+# other:
 #
-#   1) Einmalig ein Schlüsselpaar erzeugen und den Public Key ausgeben – der kommt in
-#      site/wireguard.rsc unter peers.<name>.pubkey (danach $cfmRelease + $cfmPromote):
+#   1) Once: create a key pair and print the public key – it goes into
+#      site/wireguard.rsc at peers.<name>.pubkey (then $cfmRelease + $cfmPromote):
 #        tools/wg-client-setup.sh genkey [--keyfile ~/.config/wireguard/cfm-mgmt.key]
 #
-#   2) Sobald der Router (cm1) die Rolle angewendet hat, dessen Public Key holen
-#      (auf cm1: /interface/wireguard/print) und die NetworkManager-Verbindung anlegen:
+#   2) As soon as the router (cm1) has applied the role, get its public key
+#      (on cm1: /interface/wireguard/print) and create the NetworkManager connection:
 #        tools/wg-client-setup.sh connect --name cfm-mgmt \
 #          --endpoint 203.0.113.10:13231 --server-pubkey <PUBKEY-CM1> \
 #          --address 192.168.250.2/32 --allowed-ips 192.168.250.0/24,192.168.10.0/24 \
 #          [--keyfile ~/.config/wireguard/cfm-mgmt.key] [--keepalive 25]
 #
-# Adresse passend zu peers.<name>.addr in wireguard.rsc wählen (Host-Anteil im eigenen
-# WireGuard-Subnetz "net", z.B. addr=2 -> 192.168.250.2/32); allowed-ips = dieses Subnetz plus die
-# Netze, die über den Router erreichbar sein sollen (z.B. das MGMT-VLAN). Die Verbindung wird per
-# `nmcli connection import type wireguard file ...` angelegt (Standard-wg-quick-Format), nicht
-# aktiv geschaltet (autoconnect no) – aktivieren mit `nmcli connection up <name>`.
+# Choose the address to match peers.<name>.addr in wireguard.rsc (host part in the WireGuard
+# subnet "net", e.g. addr=2 -> 192.168.250.2/32); allowed-ips = this subnet plus the networks
+# that should be reachable through the router (e.g. the management VLAN). The connection is created
+# with `nmcli connection import type wireguard file ...` (standard wg-quick format) and not
+# activated (autoconnect no) – activate it with `nmcli connection up <name>`.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd); . "$root/tools/i18n.sh"
 
@@ -34,10 +34,9 @@ case $cmd in
       --keyfile) keyfile=$2; shift 2;;
       *) t TOL002 a="$1"; exit 1;; esac; done
     [ -n "$keyfile" ] || keyfile=$(default_keyfile cfm-mgmt)
-    # Schlüssel mit wg aus wireguard-tools, sonst mit OpenSSL (TODO 57: ohne root lässt sich das Paket
-    # oft nicht nachinstallieren). Beides ist X25519: privat = die letzten 32 Byte des PKCS#8-DER von
-    # OpenSSL; öffentlich = privaten Schlüssel mit festem PKCS#8-Kopf einlesen, die letzten 32 Byte des
-    # öffentlichen Teils. connect braucht nur nmcli.
+    # Keys with wg from wireguard-tools, otherwise with OpenSSL (TODO 57: without root the package often cannot be
+    # installed). Both are X25519: private = the last 32 bytes of the PKCS#8 DER from OpenSSL; public = read the private
+    # key with a fixed PKCS#8 header, the last 32 bytes of the public part. connect only needs nmcli.
     if command -v wg >/dev/null; then
       gen() { wg genkey; }
       pub() { wg pubkey; }

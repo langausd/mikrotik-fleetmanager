@@ -1,21 +1,21 @@
 #!/usr/bin/env python3
-"""feature-module – welche Feature-Module (lib/<Rolle>.<Feature>.rsc, DG4.6) braucht eine Site?
+"""feature-module – which feature modules (lib/<role>.<feature>.rsc, DG4.6) does a site need?
 
-tools/upload-seed.sh lädt nur die Module hoch, deren Feature die Site-Daten nutzen, und entfernt die übrigen
-auf dem Manager. Dieses Skript liest dazu die Site-Daten (global.rsc, vlans.rsc, wifi.rsc, wireguard.rsc, dns.rsc,
-mlag.rsc, hosts/*.rsc, authorized_keys.<user>) und nennt die Module, die die Site nicht braucht (auch router.site und
-router.ddns aus wireguard.rsc sites bzw. self.ddns, DR4.3/DR4.4). Dazu zählen
-auch die Skript-Rümpfe (lib/<Rolle>.<Name>.rsc, $cfmBody), z.B. der Schalt-Skripte schaltbarer SSIDs.
+tools/upload-seed.sh only uploads the modules whose feature the site data use and removes the others
+from the manager. For that this script reads the site data (global.rsc, vlans.rsc, wifi.rsc, wireguard.rsc, dns.rsc,
+mlag.rsc, hosts/*.rsc, authorized_keys.<user>) and names the modules the site does not need (router.site and
+router.ddns too, from wireguard.rsc sites and self.ddns, DR4.3/DR4.4). The script bodies
+(lib/<role>.<name>.rsc, $cfmBody) count as well, e.g. those of the switching scripts of switchable SSIDs.
 
-Aufruf:
-  tools/feature-module.py <site-verzeichnis> <lib-verzeichnis>         nicht gebrauchte Module, eins je Zeile
-  tools/feature-module.py <site-verzeichnis> <lib-verzeichnis> --all   alle Module mit Bedarf und Grund
+Usage:
+  tools/feature-module.py <site directory> <lib directory>         unused modules, one per line
+  tools/feature-module.py <site directory> <lib directory> --all   all modules with need and reason
 
-Im Zweifel gilt ein Modul als gebraucht: Die Daten sind RouterOS-Skripte (Schleifen, :set), sie werden
-nicht ausgeführt, sondern nur nach den Schlüsseln durchsucht. Ein Feature gilt nur dann als ungenutzt, wenn
-jede Nennung seines Schlüssels eindeutig leer bzw. aus ist. Module ohne Regel hier gelten immer als
-gebraucht. Gegenstück auf dem Manager: $cfmCheck lehnt ein Release ab, wenn ein genutztes Feature sein
-Modul nicht hat (cfm/work/lib/mgr-check.rsc), die Rollen laden es per $cfmFeat (Bedingungen dort).
+In case of doubt a module counts as needed: the data are RouterOS scripts (loops, :set), they are
+not executed but only searched for the keys. A feature only counts as unused if
+every mention of its key is clearly empty or off. Modules without a rule here always count as
+needed. Counterpart on the manager: $cfmCheck refuses a release if a feature in use does not have its
+module (cfm/work/lib/mgr-check.rsc), the roles load it with $cfmFeat (conditions there).
 """
 import os
 import re
@@ -29,8 +29,8 @@ MODUL = re.compile(r"^([a-z-]+)\.([a-z0-9-]+)\.rsc$")
 
 
 def tokens(text):
-    """Zerlegt RouterOS-Skript in Token (Kommentare entfernt): ("s", Text) für Strings, sonst ("p", Zeichen)
-    bzw. ("w", Wort)."""
+    """Splits a RouterOS script into tokens (comments removed): ("s", text) for strings, otherwise ("p", character)
+    or ("w", word)."""
     out = []
     i, n = 0, len(text)
     zeilenanfang = True
@@ -73,13 +73,13 @@ def tokens(text):
 
 
 def leer(toks, i):
-    """Steht ab toks[i] ein leeres Array ({} bzw. ({}))?"""
+    """Is there an empty array ({} or ({})) from toks[i] on?"""
     t = [x for x in toks[i:i + 4]]
     return t[:2] == [("p", "{"), ("p", "}")] or t[:4] == [("p", "("), ("p", "{"), ("p", "}"), ("p", ")")]
 
 
 def wert(toks, i):
-    """Einfacher Wert ab toks[i] (String oder Wort, auch in runden Klammern) oder None"""
+    """Simple value from toks[i] on (string or word, also in round brackets) or None"""
     if i < len(toks) and toks[i][0] in "sw":
         return toks[i][1]
     if i + 2 < len(toks) and toks[i] == ("p", "(") and toks[i + 1][0] in "sw" and toks[i + 2] == ("p", ")"):
@@ -88,8 +88,8 @@ def wert(toks, i):
 
 
 def nennungen(toks, schluessel):
-    """Positionen hinter jeder Nennung von "schluessel": hinter '=' (Array-Literal) oder None, wenn er
-    anders vorkommt (z.B. :set ($cfmG->"snmp") …) - dann ist der Wert nicht ohne Ausführen bekannt."""
+    """Positions behind every mention of "key": behind '=' (array literal) or None if it
+    occurs differently (e.g. :set ($cfmG->"snmp") …) - then the value is not known without executing."""
     r = []
     for i, t in enumerate(toks):
         if t == ("s", schluessel):
@@ -98,12 +98,12 @@ def nennungen(toks, schluessel):
 
 
 def genutzt_wenn_nicht_leer(toks, schluessel):
-    """Feature genutzt, sobald eine Nennung kein leeres Array ist (Arrays wie snmp, peers, self)"""
+    """Feature in use as soon as one mention is not an empty array (arrays like snmp, peers, self)"""
     return any(p is None or not leer(toks, p) for p in nennungen(toks, schluessel))
 
 
 def nur_leer(toks, name):
-    """Datei leer oder nur ":global <name> ({})" bzw. "{}" (wie dns.rsc, mlag.rsc in der Vorlage)"""
+    """File empty or only ":global <name> ({})" or "{}" (like dns.rsc, mlag.rsc in the template)"""
     return toks in ([], [("w", ":global"), ("w", name), ("p", "("), ("p", "{"), ("p", "}"), ("p", ")")],
                     [("w", ":global"), ("w", name), ("p", "{"), ("p", "}")])
 
@@ -117,7 +117,7 @@ def lesen(site, name):
 
 
 def bedarf(site):
-    """{Modul: (gebraucht, Grund)} für die Module mit Regel"""
+    """{module: (needed, reason)} for the modules with a rule"""
     r = {}
     g = tokens(lesen(site, "global.rsc") or "")
     snmp = genutzt_wenn_nicht_leer(g, "snmp")
@@ -139,7 +139,7 @@ def bedarf(site):
     w = tokens(lesen(site, "wireguard.rsc") or "")
     wg = genutzt_wenn_nicht_leer(w, "peers")
     r["router.wg"] = (wg, "wireguard.rsc peers" + ("" if wg else " " + T("TFM001")))
-    # Standortkopplung (DR4.3) und DynDNS (DR4.4): sites bzw. self.ddns.type in wireguard.rsc
+    # Site coupling (DR4.3) and DynDNS (DR4.4): sites or self.ddns.type in wireguard.rsc
     st = genutzt_wenn_nicht_leer(w, "sites")
     r["router.site"] = (st, "wireguard.rsc sites" + ("" if st else " " + T("TFM001")))
     dd = any(p is None or wert(w, p) != "" for p in nennungen(w, "type"))
@@ -152,22 +152,22 @@ def bedarf(site):
                 lim = True
     r["router.limit"] = (lim, "vlans.rsc limit/limitClient" + ("" if lim else " " + T("TFM004")))
 
-    # IPv6 (DR5.1): ein VLAN mit ipv6 (nicht "no")
+    # IPv6 (DR5.1): a VLAN with ipv6 (not "no")
     v6 = any(p is None or wert(v, p) not in ("no", "") for p in nennungen(v, "ipv6"))
     r["router.ipv6"] = (v6, "vlans.rsc ipv6" + ("" if v6 else " " + T("TFM004")))
 
-    # dns.rsc: ungenutzt nur als ":global cfmDns ({})" (bzw. leer oder fehlt); die Rolle lädt das Modul
-    # bei jedem nicht leeren cfmDns
+    # dns.rsc: unused only as ":global cfmDns ({})" (or empty or missing); the role loads the module for every cfmDns
+    # that is not empty
     d = tokens(lesen(site, "dns.rsc") or "")
     dleer = nur_leer(d, "cfmDns")
     r["router.dns"] = (not dleer, "dns.rsc" + (" " + T("TFM001") if dleer else ""))
     selbst = not dleer and genutzt_wenn_nicht_leer(d, "self")
     r["router.dnsreq"] = (selbst, "dns.rsc self" + ("" if selbst else " " + T("TFM002")))
-    # eigene DNS-Einträge (DN3.3): records in dns.rsc, Modul der Rolle base (Router und Geräte mit DNS-Server)
+    # own DNS entries (DN3.3): records in dns.rsc, module of the role base (routers and devices with a DNS server)
     rec = not dleer and genutzt_wenn_nicht_leer(d, "records")
     r["base.dnsrec"] = (rec, "dns.rsc records" + ("" if rec else " " + T("TFM002")))
 
-    # Bonds: mlag.rsc mit einem Paar oder bonds in einem Hostfile
+    # Bonds: mlag.rsc with a pair or bonds in a host file
     grund = []
     if not nur_leer(tokens(lesen(site, "mlag.rsc") or ""), "cfmMlag"):
         grund.append("mlag.rsc")
@@ -177,19 +177,19 @@ def bedarf(site):
             grund.append("hosts/" + f + " bonds")
     r["base.bond"] = (bool(grund), ", ".join(grund) if grund else T("TFM008"))
 
-    # umschaltbare Ports (DP1.4): Rumpf der Skripte cfm-port-<name>-* auf dem Gerät mit portSwitch
+    # switchable ports (DP1.4): body of the scripts cfm-port-<name>-* on the device with portSwitch
     ps = [f for f in (sorted(os.listdir(hd)) if os.path.isdir(hd) else [])
           if f.endswith(".rsc") and genutzt_wenn_nicht_leer(tokens(lesen(hd, f) or ""), "portSwitch")]
     r["base.portsw"] = (bool(ps), ", ".join("hosts/" + f + " portSwitch" for f in ps) if ps else T("TFM009"))
 
-    # schaltbare SSIDs (DW4.1): Rümpfe von cfm-ssid-<key>-on/-off und cfm-ssid-check; cfm-reprov immer (CAPsMAN)
+    # switchable SSIDs (DW4.1): bodies of cfm-ssid-<key>-on/-off and cfm-ssid-check; cfm-reprov always (CAPsMAN)
     wi = tokens(lesen(site, "wifi.rsc") or "")
     sw = any(p is None or wert(wi, p) != "" for p in nennungen(wi, "switch"))
     for m in ("capsman.ssid", "capsman.ssidcheck"):
         r[m] = (sw, "wifi.rsc switch" + ("" if sw else " " + T("TFM005")))
     r["capsman.reprov"] = (True, T("TFM010"))
 
-    # lokaler Fallback weiterer SSIDs und cfm-iso nach dem Verbinden (DW1.12): Rumpf von cfm-fallback auf den APs
+    # local fallback of further SSIDs and cfm-iso after connecting (DW1.12): body of cfm-fallback on the APs
     fbk = any(p is None or wert(wi, p) not in ("no", "") for p in nennungen(wi, "fallback"))
     grund = [x for x, ja in (("wifi.rsc fallback", fbk), ("vlans.rsc isolate", iso)) if ja]
     r["ap.fbwatch"] = (bool(grund), ", ".join(grund) if grund else T("TFM011"))

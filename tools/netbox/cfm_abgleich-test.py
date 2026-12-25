@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tests für tools/netbox/cfm_abgleich.py (Custom Script): Die Abbildung der NetBox-Objekte (ORM) ergibt denselben Plan
-wie der REST-Weg von netbox-compare.py. Dafür wird eine NetBox im Speicher (aus netbox-import-test.py) per Start-Import
-gefüllt und einmal über REST, einmal als Objekte mit den ORM-Attributen gelesen."""
+"""Tests for tools/netbox/cfm_abgleich.py (custom script): mapping the NetBox objects (ORM) gives the same plan
+as the REST way of netbox-compare.py. For that a NetBox in memory (from netbox-import-test.py) is filled by an initial
+import and read once through REST, once as objects with the ORM attributes."""
 import importlib.util
 import ipaddress
 import os
@@ -10,7 +10,7 @@ import unittest
 from types import SimpleNamespace as NS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.environ["CFM_LANG"] = "de"  # die Tests prüfen die deutschen Texte (englisch: eigener Test)
+os.environ["CFM_LANG"] = "de"  # the tests check the German texts (English: own test)
 TOOLS = os.path.dirname(HERE)
 
 
@@ -33,7 +33,7 @@ class Menge(list):
 
 
 def objekte(nb, rk="role"):
-    """MemNB-Inhalt -> Objekte mit den Attributen der NetBox-Modelle"""
+    """Content of MemNB -> objects with the attributes of the NetBox models"""
     vl = {i: NS(vid=o["vid"], name=o["name"]) for i, o in nb._all("ipam/vlans").items()}
     types = {i: NS(model=o["model"], part_number=o.get("part_number", "")) for i, o in nb._all("dcim/device-types").items()}
     roles = {i: NS(name=o["name"]) for i, o in nb._all("dcim/device-roles").items()}
@@ -65,7 +65,7 @@ def objekte(nb, rk="role"):
         if o.get("primary_ip4"):
             devs[i].primary_ip4 = ips[o["primary_ip4"]]
     prefixes = [NS(prefix=o["prefix"], vlan=vl.get(o.get("vlan"))) for o in nb._all("ipam/prefixes").values()]
-    # wie plan_from_orm: Adressen in den Prefixen der Site plus die an Interfaces
+    # like plan_from_orm: addresses in the prefixes of the site plus those on interfaces
     sel = []
     for p in prefixes:
         net = ipaddress.ip_network(p.prefix)
@@ -84,7 +84,8 @@ class OrmTest(unittest.TestCase):
         self.t = t
 
     def test_kabel_an_patchfeld(self):
-        # TODO 112: Front-/Rear-Port als Kabelende wie im REST-Weg ("frontport Patch:1"), kein Kabel zum Interface
+        # TODO 112: front/rear port as the end of a cable as in the REST way ("frontport Patch:1"), no cable to the
+        # interface
         nb = it.MemNB()
         self.t.importiere(nb)
         devs, ifs, *rest = objekte(nb)
@@ -98,7 +99,7 @@ class OrmTest(unittest.TestCase):
         nb = it.MemNB()
         self.t.importiere(nb)
         i1 = next(iter(nb._all("dcim/interfaces")))
-        nb.patch("dcim/interfaces", i1, {"mac_address": "02:00:00:00:00:4a"})   # TODO 112: MAC im Plan, beide Wege
+        nb.patch("dcim/interfaces", i1, {"mac_address": "02:00:00:00:00:4a"})   # TODO 112: MAC in the plan, both ways
         rest = ab.plan_from_netbox(nb, "s1")
         orm = cs.plan_aus_objekten("s1", *objekte(nb))
         for k in ("devices", "interfaces", "vlans", "prefixes", "tunnels"):
@@ -109,7 +110,7 @@ class OrmTest(unittest.TestCase):
         self.assertEqual([x for x in ab.abgleich(orm, self.soll, self.ist) if x["kind"] == "deviation"], [])
 
     def test_ist_job_wie_rest(self):
-        """cfm-Ist (DT2.8): dieselben Änderungen wie netbox-import.py --live über REST, danach nichts mehr"""
+        """cfm-Ist (DT2.8): the same changes as netbox-import.py --live through REST, afterwards nothing more"""
         nb = it.MemNB()
         self.t.importiere(nb)
         self.ist["sw1"]["status"].update({"ros": "7.25.2", "seen": 1795000000})
@@ -127,9 +128,9 @@ class OrmTest(unittest.TestCase):
         self.assertIn("Gerät sw1: Seriennummer in NetBox HANDPLAN, am Gerät BBB222 (Plan bleibt)", hin)
         dev = {c[1]: c for c in ch if c[0] == "dev"}
         self.assertEqual(dev["sw1"][2], {"cfm_live_ros": "7.25.2", "cfm_live_seen": "2026-11-18 11:06 UTC"})
-        self.assertIsNone(dev["sw1"][3])  # abweichende Seriennummer nur gemeldet
+        self.assertIsNone(dev["sw1"][3])  # deviating serial number only reported
         self.assertIn(("if", "sw1", "uplink", "rtr1:ether1"), ch)
-        # REST-Weg schreibt dasselbe -> danach meldet auch der Job nichts mehr
+        # the REST way writes the same -> afterwards the job reports nothing more either
         out = it.io.StringIO()
         it.imp.ist_update(it.imp.Importer(nb, "s1", True, out=out), self.ist)
         self.assertEqual(cs.ist_aenderungen(devs(), it.imp.ist_soll(self.ist))[0], [])

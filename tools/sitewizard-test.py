@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/sitewizard.py und tools/new-site.py --from (TODO 113, DT2.10, DO2.3).
+"""Tests for tools/sitewizard.py and tools/new-site.py --from (TODO 113, DT2.10, DO2.3).
 
   tools/sitewizard-test.py
 """
@@ -107,7 +107,7 @@ class Validate(unittest.TestCase):
         self.assertIn("WIZ043", ids(w))
 
     def test_others(self):
-        # andere Funknetze (TODO 51): Schlüssel, Typ, Kanal, Energie, neben AP
+        # other radio networks (TODO 51): key, type, channel, energy, next to an AP
         w = w_()
         w["wifi"]["others"] = [{"key": "z2m", "type": "zigbee", "ch": 15, "near": "ap1", "energy": "11=-82 26:-90"},
                                {"key": "ot", "type": "thread", "ch": "auto"}, {"key": "bt", "type": "bt"}]
@@ -139,7 +139,7 @@ class Generate(unittest.TestCase):
 
     def test_order(self):
         w = w_()
-        # rtr1 hängt an sw1: sw1 zuerst (Weg zum Router), dann rtr1, dann ap1
+        # rtr1 is connected to sw1: sw1 first (path to the router), then rtr1, then ap1
         self.assertEqual([d["name"] for d in sw.plan_order(w)], ["sw1", "rtr1", "ap1"])
 
     def test_vrrp(self):
@@ -172,7 +172,7 @@ class Generate(unittest.TestCase):
 
     def test_zones(self):
         f = sw.generate(w_(), self.tpl)
-        # keine IoT-VLANs: policy und trunk-ap ohne iot (sonst CHK071/CHK130/CHK132 am Manager)
+        # no IoT VLANs: policy and trunk-ap without iot (otherwise CHK071/CHK130/CHK132 on the manager)
         self.assertIn('"lan"="guest,*wan";', f["global.rsc"])
         self.assertNotIn('"iot"=', f["global.rsc"].split('"allow"')[0].split('"policy"')[1])
         self.assertIn('"trunk-ap"={"tag"="mgmt,lan,guest"}', f["profiles.rsc"])
@@ -200,9 +200,9 @@ class Generate(unittest.TestCase):
         self.assertIn("$cfmOnboard sw=sw1 port=sfp1 name=rtr1", plan)
 
     def test_onboard_queue(self):
-        # TODO 114: Warteschlange nur für neue Geräte, deren Gegenstelle vorher aufgenommen ist, ab zwei Geräten
+        # TODO 114: queue only for new devices whose other side is adopted before, from two devices on
         w = w_()
-        w["devices"][1]["state"] = "new"       # sw1 hängt an isp-gw (außerhalb von cfm): von Hand
+        w["devices"][1]["state"] = "new"       # sw1 is connected to isp-gw (outside cfm): by hand
         plan = sw.generate(w, self.tpl)["ONBOARDING.md"]
         q = [x for x in plan.splitlines() if x.startswith("$cfmOnboardQueue")]
         self.assertEqual(q, ["$cfmOnboardQueue add name=rtr1 sw=sw1 port=sfp1",
@@ -213,7 +213,7 @@ class Generate(unittest.TestCase):
         self.assertEqual([x.split(";")[:3] for x in csv[1:]], [["rtr1", "sw1", "sfp1"], ["ap1", "cm1", "ether2"]])
         for d in w["devices"]:
             if d["name"] == "ap1":
-                d["state"] = "keep"           # nur noch rtr1: ein Gerät braucht keine Warteschlange
+                d["state"] = "keep"           # only rtr1 left: one device needs no queue
         f = sw.generate(w, self.tpl)
         self.assertNotIn("$cfmOnboardQueue", f["ONBOARDING.md"])
         self.assertNotIn("onboarding-queue.csv", f)

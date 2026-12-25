@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Tests des Konfigurations-Wizards (TODO 113, DT2.10, DT2.11, DO2.3).
+"""Tests of the configuration wizard (TODO 113, DT2.10, DT2.11, DO2.3).
 
-* Parität: wizard-core.js (in node, sonst in Firefox headless) erzeugt aus denselben wizard.json-Fällen byteweise
-  dieselben Dateien wie tools/sitewizard.py (Python, new-site.py --from) – auch das ZIP der Seite enthält genau diese.
-* Browser (Firefox headless, sonst Chrome/Chromium headless, ohne beide übersprungen): Bedienung der gebauten Seite
-  site-wizard.html von Start bis Download (alle Optionen), Schnellstart im Modus „Einfach“, Sprachwechsel,
-  /export terse (terse und klassisch) und NetBox-Export bzw. Sitzung einlesen.
-* Schnellstart (Einsteigerpfad): jede Antwortkombination ergibt eine Site ohne Fehler, auch für sitewizard.py.
-* Die gebaute Seite passt zur Quelle (build.py --check).
+* Parity: wizard-core.js (in node, otherwise in Firefox headless) creates byte-identical files from the same wizard.json
+  cases as tools/sitewizard.py (Python, new-site.py --from) – the ZIP of the page contains exactly these too.
+* Browser (Firefox headless, otherwise Chrome/Chromium headless, skipped without both): using the built page
+  site-wizard.html from the start to the download (all options), quick start in the "simple" mode, change of language,
+  reading /export terse (terse and classic) and a NetBox export or session.
+* Quick start (path for beginners): every combination of answers gives a site without errors, for sitewizard.py too.
+* The built page matches the source (build.py --check).
 
   tools/wizard/wizard-test.py
 """
@@ -69,12 +69,12 @@ BASE = {
 
 
 def cases():
-    """Fälle für die Parität: Grundfall, englisch, VRRP mit Static-WAN, anderes Netz ohne Router, Gegenstelle neu."""
+    """Cases for the parity: basic case, English, VRRP with a static WAN, another network without a router, new other side."""
     out = [copy.deepcopy(BASE)]
     w = copy.deepcopy(BASE)
     w["lang"] = "en"
     w["extras"] = {}
-    # andere Funknetze (TODO 51): fester Kanal mit Energie (dBm, Komma, Doppelpunkt, gerundet), auto, ohne Kanal
+    # other radio networks (TODO 51): fixed channel with energy (dBm, comma, colon, rounded), auto, without a channel
     w["wifi"]["others"] = [{"key": "z2m", "type": "zigbee", "ch": 15, "near": "AP1, cm1",
                             "energy": "11=-82, 12=-75.5 13:-60.4;26=-90"},
                            {"key": "otbr", "type": "thread", "ch": "auto", "energy": "15=4.5 20=70"},
@@ -173,7 +173,7 @@ class ParityNode(unittest.TestCase, ParityMixin):
             self.assertEqual(r.returncode, 0, r.stderr)
             res = json.loads(r.stdout)
             self.check_parity(res["parity"])
-            # Schnellstart: keine Fehler, Python prüft und erzeugt dasselbe
+            # Quick start: no errors, Python checks and creates the same
             self.assertEqual(len(res["qs"]), 24)
             for q in res["qs"]:
                 w = q["norm"]
@@ -186,7 +186,7 @@ class ParityNode(unittest.TestCase, ParityMixin):
                     self.assertEqual("ort `ether3` –" in plan, any(p["profile"] == "access:10" for d in w["devices"]
                                                                   for p in d["ports"]))
                     self.assertEqual("wg-client-setup.sh genkey" in plan, w["admin"]["wg"])
-            # ohne Antworten: die zwei Pflichtfragen, sonst nichts
+            # without answers: the two mandatory questions, nothing else
             self.assertEqual(res["emptyErrors"], ["WIZ016", "WIZ017"])
 
 
@@ -429,7 +429,7 @@ class Browser(unittest.TestCase, ParityMixin):
         self.assertEqual(z, {"site-qs/" + k: v for k, v in py_files(w).items()})
         self.assertIn("user", r["qs_bad"])
         self.assertIn("Admin-Benutzer fehlt", r["qs_steperrs"])
-        # Rolle ohne Router: Gateway-Adresse wird frei, das Gerät bekommt eine Manager-Adresse
+        # Role without a router: the gateway address becomes free, the device gets a manager address
         self.assertEqual(r["qs_roles"][0], ["rtr1", "switch,manager", "192.168.10.2"])
 
     def test_export(self):

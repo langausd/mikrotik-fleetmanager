@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/footprint.py: Dateien je Gerät wie $cfmMfWant (mgr-mf.rsc) und Prüfung der Größen."""
+"""Tests for tools/footprint.py: files per device like $cfmMfWant (mgr-mf.rsc) and check of the sizes."""
 import contextlib
 import importlib.util
 import io
@@ -26,7 +26,7 @@ class Regeln(unittest.TestCase):
         self.fx = fp.index(None)
 
     def test_datenliste_wie_manager(self):
-        # die feste Liste in $cfmMfWant plus die optionalen Dateien
+        # the fixed list in $cfmMfWant plus the optional files
         fest = re.search(r':foreach f in=\{([^}]*)\} do=\{ :set \(\$want', MF).group(1)
         opt = re.findall(r'\(\{"([a-z]+\.rsc)";1;0\}\)', MF)
         self.assertEqual(fp.DATEN, re.findall(r'"([^"]+)"', fest) + opt)
@@ -84,7 +84,7 @@ class Pruefung(unittest.TestCase):
         self.assertIn("lib/agent.rsc", out)
 
     def test_grenze_nach_texten(self):
-        # Marker werden vor dem Messen ersetzt: die Größe weicht von der Quelle ab
+        # Markers are replaced before measuring: the size differs from the source
         src = (ROOT / "cfm/work/lib/agent.rsc").stat().st_size
         self.assertNotEqual(fp.groesse(str(ROOT / "cfm/work/lib/agent.rsc"), "lib/agent.rsc",
                                        fp.i18n.load_table("de"), {}), src)
@@ -97,7 +97,7 @@ class Pruefung(unittest.TestCase):
 
 class Kommentare(unittest.TestCase):
     def test_summe_wie_hochgeladen(self):
-        # DG1.9: upload-seed.sh entfernt die Kommentare in lib/ und roles/; die Grenze gilt mit Kommentaren
+        # DG1.9: upload-seed.sh removes the comments in lib/ and roles/; the limit applies with comments
         _rc, ohne = laufen()
         _rc, mit = laufen("--keep-comments")
 

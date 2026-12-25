@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""wlan-btm.py – Wechselvorschläge (802.11v BSS Transition) und Client-Fähigkeiten aus einem WLAN-Mitschnitt.
+"""wlan-btm.py – transition proposals (802.11v BSS Transition) and client capabilities from a Wi-Fi capture.
 
-Zu TODO 62/97: Bekommt ein Client Wechselvorschläge, und kann er sie überhaupt? Liest einen Mitschnitt von
-/interface/wifi/sniffer (pcap-file=…, oder als TZSP-Strom mit tcpdump aufgenommen) und zeigt je Client:
+For TODO 62/97: does a client get transition proposals, and is it able to handle them at all? Reads a capture of
+/interface/wifi/sniffer (pcap-file=…, or recorded as a TZSP stream with tcpdump) and shows per client:
 
-  * Fähigkeiten aus Association/Reassociation Request und Probe Request: BSS Transition (802.11v, Bit 19 der
-    Extended Capabilities), 802.11k (RM Enabled Capabilities), FT (Mobility Domain), AKMs aus RSN.
-    Fehlt das BTM-Bit, schickt der AP keine Vorschläge – dann wirkt nur die Trennschwelle (drop/join/hold, DW2.5).
-    Jede Fassung getrennt: je Quelle (Association Request, gezielter Probe Request, Wildcard-Probe) und SSID –
-    Handys schicken je nach Probe verschiedene Extended Capabilities. Maßgeblich ist der (Re)Association Request;
-    FT und AKM stehen erst dort (Probe Requests tragen keine Mobility Domain, meist kein RSN).
-  * Ablauf: Authentication (Open/FT/SAE), (Re)Association mit Status, Deauth/Disassoc mit Grund, Action-Frames.
-    Ohne PMF sind WNM-Frames lesbar (BTM-Request mit Disassociation Imminent/Kandidaten, BTM-Response mit Status);
-    mit PMF (WPA3) sind sie verschlüsselt – dann nur Richtung, Zeit und Länge („geschützt“).
+  * capabilities from Association/Reassociation Request and Probe Request: BSS Transition (802.11v, bit 19 of the
+    Extended Capabilities), 802.11k (RM Enabled Capabilities), FT (Mobility Domain), AKMs from RSN.
+    If the BTM bit is missing, the AP sends no proposals – then only the disconnect threshold works (drop/join/hold,
+    DW2.5). Every version separately: per source (Association Request, directed Probe Request, wildcard probe) and SSID –
+    phones send different Extended Capabilities depending on the probe. What counts is the (Re)Association Request;
+    FT and AKM are only there (Probe Requests carry no Mobility Domain, mostly no RSN).
+  * course: Authentication (Open/FT/SAE), (Re)Association with status, Deauth/Disassoc with reason, action frames.
+    Without PMF, WNM frames are readable (BTM Request with Disassociation Imminent/candidates, BTM Response with status);
+    with PMF (WPA3) they are encrypted – then only direction, time and length ("protected").
 
-  tools/wlan-btm.py mitschnitt.pcap --mac 02:00:00:00:00:AA [--mac …] [--all] [--probe]
+  tools/wlan-btm.py capture.pcap --mac 02:00:00:00:00:AA [--mac …] [--all] [--probe]
 
---mac   Client(s), mehrfach; ohne: alle Clients, die einen (Re)Association Request schicken
---all   jeden Management-Frame der Clients zeigen (sonst Probe Requests nur zusammengefasst)
---probe Fähigkeiten auch aus Probe Requests ohne --mac (zufällige MACs der Handys erscheinen dann einzeln)
+--mac   client(s), several times; without: all clients that send a (Re)Association Request
+--all   show every management frame of the clients (otherwise Probe Requests only summarized)
+--probe capabilities from Probe Requests without --mac too (random MACs of the phones then show up individually)
 
-Linktypen: 105 (802.11), 127 (Radiotap, mit Signal), 1 (Ethernet mit TZSP, UDP 37008). Nur Standardbibliothek.
+Link types: 105 (802.11), 127 (Radiotap, with signal), 1 (Ethernet with TZSP, UDP 37008). Only the standard library.
 """
 import argparse
 import importlib.util
@@ -53,12 +53,12 @@ def norm_mac(s):
 
 # ---------- Kapselung ----------
 
-# Radiotap: Felder in Bit-Reihenfolge (Ausrichtung, Größe) bis dBm Antenna Signal (Bit 5)
+# Radiotap: fields in the order of the bits (alignment, size) up to dBm Antenna Signal (bit 5)
 RT_FIELDS = [(8, 8), (1, 1), (1, 1), (2, 4), (2, 2), (1, 1)]
 
 
 def radiotap(b):
-    """(802.11-Frame, Signal oder None)"""
+    """(802.11 frame, signal or None)"""
     if len(b) < 8:
         return None, None
     ln = struct.unpack("<H", b[2:4])[0]
@@ -87,7 +87,7 @@ def radiotap(b):
 
 
 def tzsp(b):
-    """Ethernet/IPv4/UDP 37008/TZSP -> 802.11-Frame (Kapselung 18) oder None"""
+    """Ethernet/IPv4/UDP 37008/TZSP -> 802.11 frame (encapsulation 18) or None"""
     if len(b) < 14:
         return None
     et, p = struct.unpack(">H", b[12:14])[0], 14
@@ -159,7 +159,7 @@ def ies(b):
 
 
 def caps(el):
-    """Fähigkeiten aus den IEs: dict mit btm (True/False/None), rrm, ft, akm"""
+    """Capabilities from the IEs: dict with btm (True/False/None), rrm, ft, akm"""
     c = {}
     ext = el.get(127)
     c["btm"] = None if ext is None else (len(ext) >= 3 and bool(ext[2] & 0x08))
@@ -186,7 +186,7 @@ def caps(el):
 
 
 def caps_str(c, probe=False):
-    """Fähigkeiten als Text; probe=True: FT/AKM nicht ableiten (stehen erst im Association Request)"""
+    """Capabilities as text; probe=True: do not derive FT/AKM (only in the Association Request)"""
     b = {True: T("TWB002"), False: T("TWB003"), None: T("TWB005")}[c["btm"]]
     if c["btm"] is False and c.get("extlen") is not None and c["extlen"] < 3:
         b += T("TWB006", n=c["extlen"])
@@ -199,7 +199,7 @@ def caps_str(c, probe=False):
 
 
 def art(r):
-    """Quelle einer Fassung: Association Request (auch Re-), gezielter Probe Request oder Wildcard-Probe"""
+    """Source of a version: Association Request (also Re-), directed Probe Request or wildcard probe"""
     if r["sub"] in (0, 2):
         return "Association Request"
     return "Probe Request gezielt" if r["caps"]["ssid"] else "Probe Request Wildcard"
@@ -213,11 +213,11 @@ def fassung_key(r):
 
 
 ART_ORDER = {"Association Request": 0, "Probe Request gezielt": 1, "Probe Request Wildcard": 2}
-ART_TXT = dict(zip(ART_ORDER, ['TWB034', 'TWB035', 'TWB036']))  # Anzeige je Sprache
+ART_TXT = dict(zip(ART_ORDER, ['TWB034', 'TWB035', 'TWB036']))  # display per language
 
 
 def parse(f):
-    """802.11-Management-Frame -> dict oder None"""
+    """802.11 management frame -> dict or None"""
     if len(f) < 24:
         return None
     fc = struct.unpack("<H", f[:2])[0]
@@ -351,7 +351,7 @@ def hm(ts):
 
 
 def summary(c):
-    """Zeilen der Zusammenfassung eines Clients: jede Fassung getrennt, dann das Urteil"""
+    """Lines of the summary of a client: every version separately, then the verdict"""
     fs = sorted(c["fassungen"].values(), key=lambda f: (ART_ORDER[f["art"]], f["caps"]["ssid"], f["von"]))
     if not fs:
         return [T("TWB025")]

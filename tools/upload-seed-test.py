@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Tests für tools/upload-seed.sh gegen einen nachgebauten SFTP-Server (ein lokales Verzeichnis als Manager):
-Feature-Module (DG4.6) nur hochladen, wenn die Site-Daten sie nutzen, nicht gebrauchte auf dem Manager entfernen;
-rsc-check vor dem Upload."""
+"""Tests for tools/upload-seed.sh against a replica of an SFTP server (a local directory as the manager):
+only upload feature modules (DG4.6) if the site data use them, remove unused ones from the manager;
+rsc-check before the upload."""
 import os
 import pathlib
 import shutil
@@ -15,8 +15,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODULE = sorted(f for f in os.listdir(ROOT / "cfm/work/lib") if f.count(".") == 2 and f.endswith(".rsc"))
 
-# Nachbau von sftp: Befehle aus -b <datei>, -b - oder stdin; Pfade relativ zu FAKE_SFTP_ROOT. Im Batch bricht
-# ein Fehler ab (außer mit "-" davor), "ls -1 <dir>" nennt den Pfad samt Verzeichnis wie RouterOS.
+# Replica of sftp: commands from -b <file>, -b - or stdin; paths relative to FAKE_SFTP_ROOT. In a batch an error aborts
+# (except with "-" in front), "ls -1 <dir>" lists the path including the directory like RouterOS.
 FAKE_SFTP = textwrap.dedent('''\
     #!/usr/bin/env python3
     import os, shutil, sys
@@ -107,7 +107,7 @@ class UploadSeed(unittest.TestCase):
             fh.write(text)
 
     def test_erstes_aufsetzen_ohne_site_daten_alle(self):
-        # ohne Site-Daten auf dem Manager und ohne --site: im Zweifel alle Module
+        # without site data on the manager and without --site: all modules in case of doubt
         out = self.upload()
         self.assertIn("keine Site-Daten auf dem Manager", out)
         self.assertEqual(self.lib(), MODULE)
@@ -125,7 +125,7 @@ class UploadSeed(unittest.TestCase):
             return fh.read()
 
     def test_ohne_kommentare(self):
-        # DG1.9: Framework-Code ohne Kommentare und Einrückung, Zeilen wie in der Quelle; Site-Daten unverändert
+        # DG1.9: framework code without comments and indentation, lines as in the source; site data unchanged
         out = self.upload("--site")
         self.assertIn("Kommentare entfernt:", out)
         quelle = (ROOT / "cfm/work/lib/agent.rsc").read_text(encoding="utf-8")
@@ -141,14 +141,14 @@ class UploadSeed(unittest.TestCase):
         self.assertIn("\n# ", self.read("lib/agent.rsc"))
 
     def test_version_mit_git_stand(self):
-        # TODO 106: $cfmVersion bekommt den Git-Stand, die Datei im Repo bleibt unverändert
+        # TODO 106: $cfmVersion gets the Git state, the file in the repo stays unchanged
         out = self.upload("--site")
         kurz = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--short", "HEAD"], capture_output=True,
                               text=True).stdout.strip()
         with open(os.path.join(self.mgr, "cfm/work/lib/mgr-version.rsc"), encoding="utf-8") as fh:
             zeile = [z for z in fh.read().splitlines() if z.startswith(":global cfmVersion")]
         self.assertEqual(len(zeile), 1)
-        self.assertRegex(zeile[0], r'^:global cfmVersion "\d+\.\d+\.\d+(-[0-9A-Za-z.]+)? \((v[^,)]*|' + kurz + r')(, geändert)?\)"$')
+        self.assertRegex(zeile[0], r'^:global cfmVersion "\d+\.\d+\.\d+(-[0-9A-Za-z.]+)? \((v[^,)]*|' + kurz + r')(, modified)?\)"$')
         self.assertIn("Framework ", out)
         with open(ROOT / "cfm/work/lib/mgr-version.rsc", encoding="utf-8") as fh:
             self.assertNotIn("(", [z for z in fh.read().splitlines() if z.startswith(":global")][0])
@@ -156,14 +156,14 @@ class UploadSeed(unittest.TestCase):
     def test_site_daten_des_managers_entscheiden(self):
         self.upload("--all-features", "--site")
         self.assertEqual(self.lib(), MODULE)
-        # auf dem Manager (z.B. im cfm-Editor) eingeschaltet: SNMP und DNS mit Selbstbedienung
+        # switched on on the manager (e.g. in the cfm editor): SNMP and DNS with self-service
         self.site("global.rsc", ':global cfmG {"users"={"netadmin"="full"};"snmp"={"from"={"192.168.10.5"}}}\n')
         self.site("dns.rsc", ':global cfmDns {"self"={"zones"={"lan"}}}\n')
         out = self.upload()
         self.assertEqual(self.lib(), ["base.snmp.rsc", "capsman.reprov.rsc", "router.dns.rsc", "router.dnsreq.rsc"])
         self.assertIn("Feature-Module auf dem Manager entfernt:", out)
         self.assertIn(" base.bond", out)
-        # die Site-Daten selbst bleiben ohne --site unangetastet
+        # the site data themselves stay untouched without --site
         with open(os.path.join(self.mgr, "cfm/work/dns.rsc"), encoding="utf-8") as fh:
             self.assertIn('"self"', fh.read())
 
@@ -177,12 +177,12 @@ class UploadSeed(unittest.TestCase):
             fh.write("ssh-ed25519 AAAA x\n")
         self.upload("--overlay", ov, "--site")
         self.assertEqual(self.lib(), ["ap.fbwatch.rsc", "base.iso.rsc", "base.sshkeys.rsc", "capsman.reprov.rsc"])
-        # später ohne --site: zählen die Daten des Managers (dort liegen sie jetzt)
+        # later without --site: the data of the manager count (that is where they are now)
         self.upload("--overlay", ov)
         self.assertEqual(self.lib(), ["ap.fbwatch.rsc", "base.iso.rsc", "base.sshkeys.rsc", "capsman.reprov.rsc"])
 
     def _markers(self):
-        """Dateien auf dem Manager, die noch Text-Marker {% %} enthalten (DG1.7.2: Generator Pflicht)."""
+        """Files on the manager that still contain text markers {% %} (DG1.7.2: generator mandatory)."""
         rest = []
         for base, _, files in os.walk(os.path.join(self.mgr, "cfm")):
             for f in files:
@@ -205,7 +205,7 @@ class UploadSeed(unittest.TestCase):
         self.assertEqual(self._markers(), [])
         with open(os.path.join(self.mgr, "cfm/work/lib/mgr-check.rsc"), encoding="utf-8") as fh:
             self.assertIn("cfm-CHK128 global.rsc: services names unknown service", fh.read())
-        # Tabellen der Feature-Module (lib/<rolle>.<feature>.<sprache>.tsv) gehen nicht aufs Gerät
+        # Tables of the feature modules (lib/<role>.<feature>.<language>.tsv) do not go to the device
         self.assertEqual([f for f in os.listdir(os.path.join(self.mgr, "cfm/work/lib")) if f.endswith(".tsv")], [])
         with open(os.path.join(self.mgr, "cfm/work/lib/ap.fbwatch.rsc"), encoding="utf-8") as fh:
             self.assertIn("cfm-XFB001 CAPsMAN", fh.read())
@@ -226,8 +226,8 @@ class UploadSeed(unittest.TestCase):
             self.assertIn("adopted: ", fh.read())
 
     def test_release_archiv_sprache_fest(self):
-        # Release-Archiv (tools/release-build.py): Texte schon eingesetzt, release-lang ist Vorgabe, andere
-        # Sprache wird abgelehnt
+        # Release archive (tools/release-build.py): texts already inserted, release-lang is the default, another
+        # language is refused
         out = os.path.join(self.tmp, "dist")
         r = subprocess.run([sys.executable, str(ROOT / "tools/release-build.py"), "--worktree", "--lang", "en",
                             "--version", "0.0.1-test", "--out", out], capture_output=True, text=True)
@@ -247,7 +247,7 @@ class UploadSeed(unittest.TestCase):
             self.assertIn(':global cfmVersion "0.0.1-test"', fh.read())
 
     def test_bootstrap_gebaut_nur_im_wurzelverzeichnis(self):
-        # --bootstrap mit der Vorlage (Marker): Texte eingesetzt, Datei nur im Wurzelverzeichnis, nicht unter cfm/
+        # --bootstrap with the template (markers): texts inserted, file only in the root directory, not below cfm/
         out = self.upload("--bootstrap", str(ROOT / "bootstrap/bootstrap-manager.rsc"))
         self.assertIn("bootstrap-manager.rsc", out)
         with open(os.path.join(self.mgr, "bootstrap-manager.rsc"), encoding="utf-8") as fh:
@@ -255,8 +255,8 @@ class UploadSeed(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.mgr, "cfm/bootstrap")))
 
     def test_site_ohne_hostfiles_der_vorlage(self):
-        # mit --site und Overlay: Hostfiles nur aus dem Overlay, nie die der Vorlage (Labor: ap1, cm1 …);
-        # fehlende Dateien direkt in work/ ergänzt die Vorlage weiter und nennt sie
+        # with --site and an overlay: host files only from the overlay, never those of the template (lab: ap1, cm1 …);
+        # missing files directly in work/ are still added from the template and listed
         ov = os.path.join(self.tmp, "site")
         os.makedirs(os.path.join(ov, "hosts"))
         for f in ("global.rsc", "vlans.rsc"):
@@ -270,7 +270,7 @@ class UploadSeed(unittest.TestCase):
         self.assertNotIn("vlans.rsc", out.split("aus der Vorlage ergänzt")[1].splitlines()[0])
 
     def test_profile_der_vorlage_fehlen(self):
-        # TODO 100: profiles.rsc des Overlays ersetzt die der Vorlage; fehlende Profile nur als Hinweis
+        # TODO 100: profiles.rsc of the overlay replaces that of the template; missing profiles only as a note
         ov = os.path.join(self.tmp, "site")
         os.makedirs(os.path.join(ov, "hosts"))
         with open(ROOT / "cfm/work/profiles.rsc", encoding="utf-8") as fh:
@@ -281,7 +281,7 @@ class UploadSeed(unittest.TestCase):
         zeile = [z for z in out.splitlines() if "Profile der Vorlage fehlen" in z]
         self.assertEqual(len(zeile), 1, out)
         self.assertIn(": vport (", zeile[0])
-        # vollständig: keine Zeile
+        # complete: no line
         shutil.copy(ROOT / "cfm/work/profiles.rsc", ov)
         self.assertNotIn("Profile der Vorlage fehlen", self.upload("--overlay", ov, "--site"))
 
@@ -292,7 +292,7 @@ class UploadSeed(unittest.TestCase):
         self.assertEqual(self.lib(), MODULE)
 
     def stand(self, r0, r2, **versionen):
-        """Manager mit Ringen und Versionsdateien im Archiv, z.B. v7="0.9.2 (abc)"; None = ohne mgr-version.rsc"""
+        """Manager with rings and version files in the archive, e.g. v7="0.9.2 (abc)"; None = without mgr-version.rsc"""
         m = os.path.join(self.mgr, "cfm")
         os.makedirs(os.path.join(m, "meta"), exist_ok=True)
         with open(os.path.join(m, "meta/rings.dat"), "w") as fh:
@@ -305,13 +305,13 @@ class UploadSeed(unittest.TestCase):
                     fh.write('# Kopf\n:global cfmVersion "%s"\n' % text)
 
     def test_update_nur_ab_0_9_2(self):
-        # neuer Manager (ohne rings.dat) und alles ab 0.9.2 (auch -dev, -rc) geht
+        # new manager (without rings.dat) and everything from 0.9.2 on (also -dev, -rc) works
         self.assertIn("Nächster Schritt am Manager: /system script run cfm-mgr", self.upload())
         self.stand(8, 7, v7="0.9.2-dev (57acfae)", v8="0.9.2")
         self.upload()
         self.stand(9, 9, v9="1.0.0")
         self.upload()
-        # ein Ring steht noch auf 0.9.1, 0.9.10 ist neuer als 0.9.2, ohne Versionsdatei gilt als zu alt
+        # one ring is still at 0.9.1, 0.9.10 is newer than 0.9.2, without a version file it counts as too old
         for r0, r2, vs, geht in ((8, 6, {"v6": "0.9.1", "v8": "0.9.2"}, False), (5, 5, {"v5": "0.9.10"}, True), (4, 4, {"v4": None}, False)):
             self.stand(r0, r2, **vs)
             open(self.log, "w").close()
@@ -324,7 +324,7 @@ class UploadSeed(unittest.TestCase):
                 self.assertIn("v%d (cfm " % min(r0, r2), r.stderr)
 
     def test_rsc_check_bricht_ab(self):
-        # Kommentar in einem Array-Literal (Hostfile, 2026-11-06): Abbruch vor dem ersten put, --no-check lädt
+        # Comment in an array literal (host file, 2026-11-06): stop before the first put, --no-check uploads
         ov = os.path.join(self.tmp, "site")
         os.makedirs(os.path.join(ov, "hosts"))
         with open(os.path.join(ov, "hosts", "ap9.rsc"), "w", encoding="utf-8") as fh:

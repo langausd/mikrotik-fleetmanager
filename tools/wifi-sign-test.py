@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/wifi-sign.py: wifi.rsc lesen, QR-Inhalt (Typ, Maskierung), PDF (nur mit segno und pycairo)."""
+"""Tests for tools/wifi-sign.py: read wifi.rsc, QR content (type, escaping), PDF (only with segno and pycairo)."""
 import importlib.util
 import os
 import subprocess
@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-os.environ["CFM_LANG"] = "de"  # Meldungen der Tests deutsch (DG1.7.2)
+os.environ["CFM_LANG"] = "de"  # messages of the tests in German (DG1.7.2)
 spec = importlib.util.spec_from_file_location("wifisign", os.path.join(HERE, "wifi-sign.py"))
 ws = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ws)
@@ -41,7 +41,7 @@ class Parse(unittest.TestCase):
     def test_ssids_und_defaults(self):
         defaults, ssids = ws.parse_wifi(os.path.join(self.d, "wifi.rsc"))
         self.assertEqual(defaults["sec"], "wpa2-psk,wpa3-psk")
-        self.assertEqual(ssids["guest"]["ssid"], "Haus-Gast")  # nicht die auskommentierte Zeile
+        self.assertEqual(ssids["guest"]["ssid"], "Haus-Gast")  # not the commented-out line
         self.assertEqual(ssids["main"]["sec"], "wpa3-psk")
         self.assertEqual(sorted(ssids), ["guest", "main", "offen"])
 
@@ -67,8 +67,8 @@ class Payload(unittest.TestCase):
 
 
 def pdf_text(data):
-    """PDF-Klartext plus entpackte Streams: neuere cairo-Versionen (ab Ubuntu 26) legen die Objekte, auch die
-    MediaBox, als PDF 1.7 in komprimierte Objekt-Streams (/ObjStm)."""
+    """Plain text of the PDF plus unpacked streams: newer cairo versions (from Ubuntu 26 on) put the objects, including
+    the MediaBox, into compressed object streams (/ObjStm) as PDF 1.7."""
     import re
     import zlib
     parts = [data]

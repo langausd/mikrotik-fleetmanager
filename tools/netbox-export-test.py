@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests für tools/netbox-export.py und das Custom Script cfm-Export (TODO 113, DT2.11).
+"""Tests for tools/netbox-export.py and the custom script cfm-Export (TODO 113, DT2.11).
 
   tools/netbox-export-test.py
 """

@@ -845,6 +845,8 @@ MGR064	-	newest
 MGR065	-	Push -> {name} ERROR {o}
 MGR066	-	{job} already running
 MGR067	-	 (texts not inserted: file from the source tree instead of tools/upload-seed.sh or the release archive)
+MGR069	L	{f} exists but cannot be read - stopped, otherwise version numbers would restart at 1 (copy: backup manager, archive/v*)
+MGR070	L	inventory.rsc could not be read - change refused, otherwise all other devices would be missing
 MON000	-	Web UI monitor
 MON001	-	Login expired - please log in again.
 MON002	-	Error: {err}
@@ -1130,6 +1132,9 @@ ONB133	-	onboarding key: ssh-exec as cfm-onb to {me} failed: {e}
 ONB134	L	onboarding without the onboarding key (sticker password only): {e}
 ONB136	L	onboarding: device {name} reached at {a} with the onboarding key (no password)
 ONB135	-	probe sent to {a} (onboarding key)
+ONB137	L	Serial number contains characters that are not allowed: {s}
+ONB138	L	The device reports serial number {s}, expected {x} - not enrolled
+ONB139	L	archive/v{v}: no hash for lib/agent.rsc - a new release is needed
 ROS000	-	RouterOS updates
 ROS001	-	no NPK signature
 ROS002	L	Download {fn} attempt {n} failed ({fe}) - next attempt in {w} s

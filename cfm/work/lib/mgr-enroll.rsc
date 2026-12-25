@@ -221,6 +221,11 @@
   :if (($r->"exit-code") != 0) do={ :error ({%ONB024 output=($r->"output")%}) }
   :local serial [:pick ($r->"output") 0 [:find ($r->"output") "\r"]]
   :if ([:typeof [:find ($r->"output") "\r"]] = "nil") do={ :set serial [:pick ($r->"output") 0 [:find (($r->"output") . "\n") "\n"]] }
+  # Das Gerät ist hier noch nicht geprüft: nur Zeichen echter Seriennummern und System-IDs, mit serial= (Onboarding)
+  # genau die erwartete
+  :if (!($serial ~ "^[A-Za-z0-9+/=_-]+\$") or [:len $serial] > 64) do={ :error ({%ONB137 s=[:pick $serial 0 40]%}) }
+  :local xs [:tostr $expect]
+  :if ([:len $xs] > 0 and $xs != $serial) do={ :error ({%ONB138 s=$serial x=$xs%}) }
   # 2) Geräteschlüssel (asymmetrisch): Host-Key ed25519 erzeugen/exportieren, Private-Key für User cfm
   :local rk "no"; :if ($rekey = "yes") do={ :set rk "yes" }
   # Manager: privaten Host-Key für den Vault mitgeben (DS1.5.1, $cfmHostKeyRestore); der Import für cfm verbraucht die
@@ -270,10 +275,15 @@
   :local conf (":global cfmConf {\\\"mgrs\\\"={" . [:pick $ms 1 [:len $ms]] . "};\\\"path\\\"=\\\"" . ($cfmG->"mgrPath") . "\\\";\\\"user\\\"=\\\"" . $du . "\\\"}")
   :local v ([$cfmRings]->("r" . ($d->"ring")))
   :local p0 [:pick ($cfmG->"managers") 0]
+  # Hash des Agents mitgeben: Das Gerät lädt ihn per SFTP und kennt den Manager noch nicht - ohne Prüfung installierte
+  # es, was ihm eine fremde Gegenstelle liefert
+  :global cfmJson
+  :local ah [:tostr ([$cfmJson ($b . "/archive/v" . $v . "/index.dat")]->"files"->"lib/agent.rsc")]
+  :if ([:len $ah] = 0) do={ :error ({%ONB139 v=$v%}) }
   :local c ("/ppp/secret/remove [find where name=\"cfm:key\"]; /ppp/secret/add name=\"cfm:key\" password=\"" . $k . "\" disabled=yes service=any comment=\"cfm-sys:key sv=0\";")
   :set c ($c . "/system/script/remove [find where name=\"cfm-conf\"]; /system/script/add name=cfm-conf policy=read comment=\"cfm-sys:conf\" source=\"" . $conf . "\";")
-  :set c ($c . "/tool/fetch url=\"sftp://" . $p0 . "/" . ($cfmG->"mgrPath") . "/archive/v" . $v . "/lib/agent.rsc\" user=" . $du . " dst-path=cfm/agent-init.rsc as-value; :delay 1s;")
-  :set c ($c . "/system/script/remove [find where name=\"cfm-agent\"]; /system/script/add name=cfm-agent comment=\"cfm-sys:agent\" policy=ftp,reboot,read,write,policy,test,password,sensitive source=[/file/get cfm/agent-init.rsc contents];")
+  :set c ($c . "/tool/fetch url=\"sftp://" . $p0 . "/" . ($cfmG->"mgrPath") . "/archive/v" . $v . "/lib/agent.rsc\" user=" . $du . " dst-path=cfm/agent-init.rsc as-value; :delay 1s; :local ax [/file/get cfm/agent-init.rsc contents]; /file/remove cfm/agent-init.rsc; :if ([:convert \$ax transform=sha512 to=hex] != \"" . $ah . "\") do={ :error \"agent.rsc: hash\" };")
+  :set c ($c . "/system/script/remove [find where name=\"cfm-agent\"]; /system/script/add name=cfm-agent comment=\"cfm-sys:agent\" policy=ftp,reboot,read,write,policy,test,password,sensitive source=\$ax;")
   # noapply=yes: Bestandsgerät erst prüfen - Scheduler aus, kein erster Lauf. Danach $cfmPlan host=<n>,
   # anwenden mit $cfmExec ip=<ip> cmd="/system/scheduler/enable [find name=cfm-agent]" + $cfmPush host=<n>
   :local sdis "no"; :if ($noapply = "yes") do={ :set sdis "yes" }

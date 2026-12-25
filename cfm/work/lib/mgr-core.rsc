@@ -90,6 +90,7 @@
 :global cfmEsc do={
   :local s [:tostr $1]
   :local o ""
+  :if ([:len $s] = 0) do={ :return "" }
   :for i from=0 to=([:len $s] - 1) do={
     :local ch [:pick $s $i]
     :if ($ch = "\"" or $ch = "\\" or $ch = "\$") do={ :set o ($o . "\\" . $ch) } else={ :set o ($o . $ch) }
@@ -141,14 +142,39 @@
 # ---------- Daten laden (vom Manager selbst geschrieben -> vertrauenswürdig) ----------
 :global cfmRings do={
   :global cfmJson; :global cfmMB
-  :local r [$cfmJson ([$cfmMB] . "/meta/rings.dat")]
-  :if ([:typeof ($r->"latest")] = "nothing") do={ :set ($r->"latest") 0 }
+  :local f ([$cfmMB] . "/meta/rings.dat")
+  :local r [$cfmJson $f]
+  :if ([:typeof ($r->"latest")] = "nothing") do={
+    # Datei da, aber nicht lesbar (DG4.4.1) oder beschädigt: nach drei Versuchen Fehler. Mit latest 0 begänne das
+    # nächste Release wieder bei v1
+    :local n 0
+    :while ([:typeof ($r->"latest")] = "nothing" and [:len [/file/find where name=$f]] > 0) do={
+      :if ($n >= 3) do={ :error ({%MGR069 f=$f%}) }
+      :set n ($n + 1)
+      :delay 500ms
+      :set r [$cfmJson $f]
+    }
+    :if ([:typeof ($r->"latest")] = "nothing") do={ :set ($r->"latest") 0 }
+  }
   :return $r
 }
+# cfmInvBad = true: Datei vorhanden, aber nicht lesbar oder fehlerhaft - $cfmInvSave schriebe dann ein Inventar, in dem
+# alle übrigen Geräte fehlen, und lehnt ab
 :global cfmInvLoad do={
-  :global cfmMB; :global cfmInv
-  :set cfmInv ({})
-  :onerror e in={ [[:parse [/file/get ([$cfmMB] . "/meta/inventory.rsc") contents]]] } do={ :log warning ({%MGR001 e=$e%}) }
+  :global cfmMB; :global cfmInv; :global cfmInvBad
+  :local f ([$cfmMB] . "/meta/inventory.rsc")
+  :local ok false
+  :local n 0
+  :local le ""
+  :while (!$ok and $n < 3) do={
+    :if ($n > 0) do={ :delay 500ms }
+    :set n ($n + 1)
+    :set cfmInv ({})
+    :onerror e in={ [[:parse [/file/get $f contents]]]; :set ok true } do={ :set le $e }
+    :if (!$ok and [:len [/file/find where name=$f]] = 0) do={ :set n 9 }
+  }
+  :set cfmInvBad (!$ok and $n < 9)
+  :if (!$ok) do={ :set cfmInv ({}); :log warning ({%MGR001 e=$le%}) }
   :return $cfmInv
 }
 # Kleinschreibung (nur A-Z; RouterOS kennt kein tolower). Leer bleibt leer - ":for … to=-1" liefe rückwärts.
@@ -179,12 +205,16 @@
   :foreach n,d in=$inv do={ :if ([$cfmLower $n] = $l) do={ :return $n } }
   :return $h
 }
+# Der Manager führt inventory.rsc aus (:parse): Werte maskieren, die Seriennummer meldet das Gerät selbst
 :global cfmInvSave do={
-  :global cfmWrite; :global cfmMB
+  :global cfmWrite; :global cfmMB; :global cfmEsc; :global cfmInvBad
+  :if ($cfmInvBad = true) do={ :error {%MGR070%} }
   :local s ({%MGR046%} . ":global cfmInv {\n")
   :local sep ""
   :foreach n,d in=$1 do={
-    :set s ($s . $sep . "  \"" . $n . "\"={\"serial\"=\"" . ($d->"serial") . "\";\"role\"=\"" . ($d->"role") . "\";\"ring\"=" . ($d->"ring") . ";\"ip\"=\"" . ($d->"ip") . "\"}")
+    :local rg [:tonum ($d->"ring")]
+    :if ([:typeof $rg] != "num") do={ :set rg 2 }
+    :set s ($s . $sep . "  \"" . [$cfmEsc $n] . "\"={\"serial\"=\"" . [$cfmEsc ($d->"serial")] . "\";\"role\"=\"" . [$cfmEsc ($d->"role")] . "\";\"ring\"=" . $rg . ";\"ip\"=\"" . [$cfmEsc ($d->"ip")] . "\"}")
     :set sep ";\n"
   }
   $cfmWrite ([$cfmMB] . "/meta/inventory.rsc") ($s . "\n}\n")
@@ -643,7 +673,7 @@
   :global cfmMB; :global cfmRelease; :global cfmWrite; :global cfmHook; :global cfmFileEx; :global cfmLower
   :local b [$cfmMB]
   :if (![$cfmFileEx ($b . "/archive/v" . $ver . "/index.dat")]) do={ :error ({%MGR024 ver=$ver%}) }
-  # work/ sichern und durch den alten Stand ersetzen, dann normal releasen
+  # work/ durch den alten Stand ersetzen (nicht gesichert, Admin-Guide 9), dann normal releasen
   :foreach f in=[/file/find where name~("^" . $b . "/work/") and type!="directory"] do={ /file/remove $f }
   :foreach f in=[/file/find where name~("^" . $b . "/archive/v" . $ver . "/") and type!="directory"] do={
     :local n [/file/get $f name]

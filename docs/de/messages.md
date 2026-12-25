@@ -506,6 +506,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-MGR060` | `mgr-tick läuft trotz Onboarding-Tick (60 s gewartet)` |
 | `cfm-MGR061` | `mgr-tick übersprungen (Vorlauf hängt)` |
 | `cfm-MGR062` | `mgr-onb-tick übersprungen (Vorlauf hängt)` |
+| `cfm-MGR069` | `{f} ist da, aber nicht lesbar - Abbruch, sonst begänne die Zählung der Versionen bei 1 (Sicherung: Backup-Manager, archive/v*)` |
+| `cfm-MGR070` | `inventory.rsc war nicht lesbar - Änderung abgelehnt, sonst fehlten alle übrigen Geräte` |
 
 <a id="nbx"></a>
 ## NBX – NetBox
@@ -601,6 +603,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-ONB126` | `CSV-Kopfzeile braucht die Spalten name sowie sw und port (oder manual); dazu optional serial, ip, role, ring, pw` |
 | `cfm-ONB134` | `Onboarding ohne Onboarding-Schluessel (nur Aufkleber-Passwort): {e}` |
 | `cfm-ONB136` | `Onboarding: Geraet {name} unter {a} mit dem Onboarding-Schluessel erreicht (ohne Passwort)` |
+| `cfm-ONB137` | `Seriennummer mit unzulässigen Zeichen: {s}` |
+| `cfm-ONB138` | `Am Gerät steht Seriennummer {s}, erwartet {x} - nicht aufgenommen` |
+| `cfm-ONB139` | `archive/v{v}: kein Hash für lib/agent.rsc - neues Release nötig` |
 
 <a id="ros"></a>
 ## ROS – RouterOS-Updates

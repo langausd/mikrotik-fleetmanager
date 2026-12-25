@@ -845,6 +845,8 @@ MGR064	-	neueste
 MGR065	-	Push -> {name} FEHLER {o}
 MGR066	-	{job} läuft bereits
 MGR067	-	 (Texte nicht eingesetzt: Datei aus dem Quellbaum statt aus tools/upload-seed.sh bzw. dem Release-Archiv)
+MGR069	L	{f} ist da, aber nicht lesbar - Abbruch, sonst begänne die Zählung der Versionen bei 1 (Sicherung: Backup-Manager, archive/v*)
+MGR070	L	inventory.rsc war nicht lesbar - Änderung abgelehnt, sonst fehlten alle übrigen Geräte
 MON000	-	Web-Oberfläche Monitor
 MON001	-	Anmeldung abgelaufen - bitte neu anmelden.
 MON002	-	Fehler: {err}
@@ -1130,6 +1132,9 @@ ONB133	-	Onboarding-Schlüssel: ssh-exec als cfm-onb an {me} gescheitert: {e}
 ONB134	L	Onboarding ohne Onboarding-Schluessel (nur Aufkleber-Passwort): {e}
 ONB136	L	Onboarding: Geraet {name} unter {a} mit dem Onboarding-Schluessel erreicht (ohne Passwort)
 ONB135	-	Probe an {a} übertragen (Onboarding-Schlüssel)
+ONB137	L	Seriennummer mit unzulässigen Zeichen: {s}
+ONB138	L	Am Gerät steht Seriennummer {s}, erwartet {x} - nicht aufgenommen
+ONB139	L	archive/v{v}: kein Hash für lib/agent.rsc - neues Release nötig
 ROS000	-	RouterOS-Updates
 ROS001	-	keine NPK-Kennung
 ROS002	L	Download {fn} Versuch {n} fehlgeschlagen ({fe}) - neuer Versuch in {w} s

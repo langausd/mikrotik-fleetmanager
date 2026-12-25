@@ -915,6 +915,24 @@ Jedes Gerät bekommt ein eigenes Manifest `live/m/<serial>.mf` mit Version, Roll
 
 Status als JSON (`:deserialize`), Audit als Text. Der Manager führt nie etwas aus, das von einem Gerät stammt.
 
+#### <a id="ds1.3.1"></a>DS1.3.1 · Aufnahme: Seriennummer geprüft, Agent mit Hash
+
+*2026-12-25 · Review für 1.0, betrifft auch 0.9.x*
+
+**Befund:** `$cfmEnroll` übernahm die Seriennummer ungeprüft aus der SSH-Antwort des noch unbekannten Geräts nach
+`meta/inventory.rsc`. Diese Datei führt der Manager per `:parse` aus. Eine falsche Gegenstelle unter der angegebenen
+Adresse hätte dort RouterOS-Code unterbringen können, entgegen DS1.3. Umgekehrt installierte das Gerät `agent.rsc` aus
+dem ersten SFTP-Abruf ohne Prüfung.
+
+**Entscheidung:** `$cfmEnroll` und `$cfmRegister` nehmen nur Zeichen echter Seriennummern und System-IDs an
+(`cfm-ONB137`), das Onboarding übergibt die Nummer aus der Probe und bricht bei einer anderen ab (`cfm-ONB138`).
+`$cfmInvSave` maskiert alle Werte. Der Manager gibt dem Gerät den SHA-512 von `agent.rsc` aus dem Release mit; stimmt er
+nicht, installiert es nichts.
+
+**Dazu:** Ist `inventory.rsc` oder `rings.dat` vorhanden, aber nicht lesbar (sporadisch auf `flash/`, DG4.4.1), wird
+dreimal gelesen und dann abgebrochen (`cfm-MGR069`, `cfm-MGR070`). Vorher hätte die nächste Aufnahme ein Inventar mit nur
+einem Gerät geschrieben und das nächste Release wieder bei v1 begonnen.
+
 #### <a id="ds1.4"></a>DS1.4 · Identitätsprüfung und Geräteschlüssel
 
 *2026-09-13 · alt D28*

@@ -69,6 +69,7 @@
   :if ([:len $nn] > 0 and $nn != $name) do={ :put ({%ONB042 name=$name nn=$nn%}) }
   :local name $nn
   :if ([:len $name] = 0 or [:len $serial] = 0 or [:len $ip] = 0) do={ :error {%ONB043%} }
+  :if (!($serial ~ "^[A-Za-z0-9+/=_-]+\$") or [:len $serial] > 64) do={ :error ({%ONB137 s=[:pick $serial 0 40]%}) }
   :local inv [$cfmInvLoad]
   :local d ($inv->$name)
   :if ([:typeof $d] != "array") do={ :set d ({"role"="switch";"ring"=2}) }
@@ -516,7 +517,7 @@
       :if (($r->"output") ~ "ok") do={
         :onerror e in={ /file/remove [find where name=($b . "/state/" . [$cfmLower $nm] . "/status.dat")] } do={}
         :local ee ""
-        :onerror e in={ $cfmEnroll name=$nm ip=$fip } do={ :set ee $e }
+        :onerror e in={ $cfmEnroll name=$nm ip=$fip expect=[:tostr ($s->"p-serial")] } do={ :set ee $e }
         :if ([:len $ee] > 0) do={ :set fail ({%ONB087 ee=$ee%}) } else={
           :set st "enroll"
           :set ($s->"te") $now

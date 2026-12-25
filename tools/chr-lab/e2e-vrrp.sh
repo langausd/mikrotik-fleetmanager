@@ -431,6 +431,17 @@ for i in 2 3 1; do expect $i '[:len [/ip/dhcp-server/lease/find where comment="c
 r 2 ':put [:len [/log/find where message~"^cfm-RTR006 "]]' | tail -1 | grep -qE "^[1-9]" && ok "r1: log names the removed lease (RTR006)" || bad "r1: no log line RTR006"
 kill $dpid 2>/dev/null
 
+step "13b. Two static leases swap their addresses, there and back (second site 2026-12-25)"
+# The role reads the leases once (DG4.8): the first one moves, the second one must not remove it because of the old state
+swap() { # swap <ip labpc2> <ip labpc3>: release with both leases, check on all routers
+  mgr ':local f [/file/find name="cfm/work/leases.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmLeases->\"20\") {\"labpc2\"={\"mac\"=\"02:00:00:00:20:43\";\"ip\"='"$1"'};\"labpc3\"={\"mac\"=\"02:00:00:00:20:44\";\"ip\"='"$2"'}}\n")' >/dev/null
+  local v n vm; v=$(mgr '$cfmRelease all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+  for n in r1 r2 cm1; do case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; esac
+    agentwait $vm "$v" $n && [ "$(stat $n res)" = ok ] || bad "$n: v$v not applied ($(stat $n res))"
+    expect $vm '[:len [/ip/dhcp-server/lease/find where comment="cfm:lease:20:labpc2" and mac-address="02:00:00:00:20:43" and address="192.168.20.'"$1"'"]] = 1 and [:len [/ip/dhcp-server/lease/find where comment="cfm:lease:20:labpc3" and mac-address="02:00:00:00:20:44" and address="192.168.20.'"$2"'"]] = 1' "$n: labpc2 on .$1, labpc3 on .$2"
+  done; }
+swap 42 44; swap 44 42; swap 42 44
+
 step "14. Own DNS records (dns.rsc records, DN3.3): A, AAAA, CNAME, name with subdomains, move from post.rsc"
 dom=$(r 2 ':put [/ip/dns/static/get [find comment="labpc2#cfm:dns:labpc2"] name]' | tail -1 | sed 's/^labpc2\.//')
 [ -n "$dom" ] && ok "domain of the lab: $dom" || bad "domain not readable (entry dns:labpc2 missing)"

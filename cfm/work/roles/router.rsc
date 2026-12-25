@@ -62,7 +62,12 @@ $cfmEnsure m="/interface/list" k="il:WAN" n=({"name"="WAN"}) p=({"name"="WAN"})
 # existing cfm leases by "<server>|<address>" -> {ID;MAC;comment}, read once: with about 100 leases a find per lease
 # cost half of the role (DG4.8)
 :local leA ({})
-:foreach o in=[/ip/dhcp-server/lease/print as-value where comment~"^cfm:lease:"] do={ :set ($leA->([:tostr ($o->"server")] . "|" . [:tostr ($o->"address")])) ({($o->".id");[:tostr ($o->"mac-address")];[:tostr ($o->"comment")]}) }
+:local leK ({})
+:foreach o in=[/ip/dhcp-server/lease/print as-value where comment~"^cfm:lease:"] do={
+  :local sa ([:tostr ($o->"server")] . "|" . [:tostr ($o->"address")])
+  :set ($leA->$sa) ({($o->".id");[:tostr ($o->"mac-address")];[:tostr ($o->"comment")]})
+  :set ($leK->[:tostr ($o->"comment")]) $sa
+}
 :global cfmIdx
 :foreach vid,v in=$cfmVlans do={
   :if ([:tostr ($v->"l3")] != "no") do={
@@ -168,6 +173,10 @@ $cfmEnsure m="/interface/list" k="il:WAN" n=({"name"="WAN"}) p=({"name"="WAN"})
               }
             }
             $cfmEnsure m="/ip/dhcp-server/lease" k=("lease:" . $vid . ":" . $ln) n=({"mac-address"=$lm;"server"=("dhcp" . $vid)}) p=({"address"=$la;"mac-address"=$lm;"server"=("dhcp" . $vid)})
+            # moved: its old address is free now. Otherwise the next entry with that address would remove this lease
+            # (two leases swap addresses, second site 2026-12-25)
+            :local sa ($leK->$lt)
+            :if ([:typeof $sa] = "str" and $sa != ("dhcp" . $vid . "|" . $la)) do={ :set ($leA->$sa) }
             :set ($dnsN->$ln) $la
           }
         }

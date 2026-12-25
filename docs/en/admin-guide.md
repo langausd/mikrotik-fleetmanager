@@ -638,8 +638,8 @@ management VLAN. On some devices the button is unreliable, whereas Home Assistan
 | `switch` | IGMP snooping and DHCP snooping. `base` handles the ports |
 | `router` | addresses in all VLANs, redundant with VRRP if wanted · firewall by policy, NAT, allow lists · DHCP with static leases · DNS including blocklists and self-service · time server · bandwidth limits · WireGuard, dynamic DNS, IPv6. It switches off routing in the switch chip, which would bypass the firewall |
 | `ap` | connects the AP to the CAPsMAN and sets up the copy of the most important SSID in case it fails |
-| `capsman` | the whole Wi-Fi configuration from `wifi.rsc` for all APs. Exactly one device |
-| `manager` | the commands of this guide, distribution, onboarding, notifications. Without a device with the role `capsman` it also controls the Wi-Fi |
+| `capsman` | the whole Wi-Fi configuration from `wifi.rsc` for all APs. Exactly one device as soon as there are APs, the manager if you like |
+| `manager` | the commands of this guide, distribution, onboarding, notifications. To let it control the Wi-Fi as well, give it the role `capsman` too |
 | `manager-backup` | mirrors the primary, does not release anything itself. After a promotion it takes over (chapter 12) |
 
 **Your own firewall rules** belong in the chain `local-input` on all devices, on routers also in `local-forward`, best
@@ -749,7 +749,8 @@ there.
 1. **Router**, because it provides gateway, DNS, time and internet access for updates during adoption.
 2. **Switches** on the way outwards, so that the management and onboarding VLANs arrive everywhere.
 3. **Backup manager**, e.g. with the roles `switch,manager-backup`.
-4. **CAPsMAN**, ideally a device that does not run as a VM. Without a device of its own, the primary manager does it.
+4. **CAPsMAN**, ideally a device that does not run as a VM. Without a device of its own, give the role to the primary
+   manager as well, e.g. `switch,capsman,manager`.
 5. **APs.**
 
 A device never comes before the device it is connected to. The wizard's plan takes care of that.
@@ -1469,8 +1470,9 @@ An SSID that is rarely needed costs airtime on every channel, even if nobody use
 Control of the Wi-Fi can move to any device the managers can reach. The APs learn the new place from their manifest and
 bridge the change with their local `master` SSID:
 
-1. Assign the role: `$cfmEnroll name=<device> ip=<ip> role=<current-roles>,capsman`. Only one device may have the role.
-   If one already has it, remove it from that one in the inventory first.
+1. Move the role: `/file/edit cfm/meta/inventory.rsc contents`. Give the role `capsman` to the new device and take it from
+   the old one, both in one step, then run `$cfmManifests`. Exactly one device may have it, otherwise `$cfmCheck` refuses.
+   If none has it, all devices keep their current manifest (`cfm-MGR073`).
 2. Let the new CAPsMAN apply and give it the passphrases: `$cfmPush host=<device>`, `$cfmSecretPush host=<device>`.
 3. Trigger the APs and the old device: `$cfmPush ring=<n>`.
 4. Check: `$cfmChannels`, and on the AP `/interface/wifi/cap/print` shows the new name under

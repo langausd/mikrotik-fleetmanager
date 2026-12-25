@@ -634,7 +634,7 @@ Im Labor gefunden und behoben (2026-10-04): Eine gelöschte Datei liefert `/file
 
 *2026-10-11 · alt D68*
 
-**Entscheidung:** WLAN-Teil (`$cfmSsidState`, `$cfmWifiRender`, `$cfmPskMissing`, `$cfmCapsmanOn`) in `lib/lib-wifi.rsc`, nur im Manifest der Rollen `ap`, `capsman`, `manager`; dazu kleine Bereinigung im Agent
+**Entscheidung:** WLAN-Teil (`$cfmSsidState`, `$cfmWifiRender`, `$cfmPskMissing`, `$cfmCapsmanOn`) in `lib/lib-wifi.rsc`, nur im Manifest der Rollen `ap`, `capsman`, `manager` (*`manager` seit 1.0 nicht mehr, DW1.5.1*); dazu kleine Bereinigung im Agent
 
 **Verworfen:** nur WLAN auslagern · nur als TODO festhalten. Nicht gewählt: RouterOS-Auftrag und Firmware aus dem Agent auslagern (heikelster Pfad, Gewinn nur Parse-Zeit); Kommentare beim Release entfernen (die Grenze gilt schon für die Quelle auf dem Manager, Zeilennummern in Fehlermeldungen passten nicht mehr)
 
@@ -2717,11 +2717,36 @@ Ein Gerät, das seinen DNS-Server erst in der `post.rsc` einschaltet, bekommt di
 
 **Frage:** Wo läuft der CAPsMAN?
 
-**Entscheidung:** Eigene Rolle `capsman` auf genau einem Gerät (kein Standby); die APs erfahren Name und MGMT-IP über das Manifest-Feld `cm`; ohne Gerät mit dieser Rolle bleibt übergangsweise der Primary-Manager CAPsMAN
+**Entscheidung:** Eigene Rolle `capsman` auf genau einem Gerät (kein Standby); die APs erfahren Name und MGMT-IP über das Manifest-Feld `cm`; ohne Gerät mit dieser Rolle bleibt übergangsweise der Primary-Manager CAPsMAN (*seit 1.0 nicht mehr: DW1.5.1*)
 
 **Verworfen:** Rolle `manager` rendert weiter, Ort per Schalter in `wifi.rsc` · passiver Standby auf dem Backup-Manager mit Netwatch-Übernahme (bisher)
 
 **Begründung:** Hardware-Befund: Der Manager lief als VM. Ein Link-Abriss der Netzwerkkarte des Hosts (14 s, Realtek mit `r8169`) trennte alle CAPs rund 2 min vom CAPsMAN; ohne CAPsMAN schalten CAPs ihre Radios ab, die SSID war komplett weg. Der CAPsMAN gehört deshalb auf ein Gerät ohne VM- und Host-Abhängigkeit, der Config-Manager darf in der VM bleiben. Der passive Standby hätte erst nach ~3 min übernommen und eine zweite CA ins Netz gebracht (ein CAP vertraut nur der CA, bei der er sein Zertifikat angefordert hat, TODO 26) – er entfällt zugunsten des lokalen Fallbacks (DW1.6); bei einem längeren Ausfall wird die Rolle verschoben (`$cfmEnroll … role=` bzw. Inventar). Folgen: Die Rolle `ap` setzt `caps-man-addresses`/`-names` aus `cm` und erneuert die CAPsMAN-Zertifikate, wenn sich `cm` seit dem letzten Apply geändert hat (gemerkt im Kommentar des Datapaths `cfm-cap`) oder der CAP an einem CAPsMAN außerhalb von `cm` hängt; `base` schaltet auf allen anderen Geräten den CAPsMAN-Dienst ab. Ein neuer CAPsMAN bleibt aus, bis der Secret-Push die PSK der `master`-SSID gesetzt hat (sonst verteilte er SSIDs, an denen sich niemand anmelden kann); der Push schaltet ihn danach ein, bis dahin senden die APs im Fallback. Die CAPsMAN-Logik steckt in der Gerätebibliothek (`$cfmCapsmanOn`, seit DG4.3 in `lib/lib-wifi.rsc`), weil ein Manager mit älterem Stand noch Manifeste ohne `cm` baut: Ein Gerät entscheidet selbst (`$cfmIsCapsman`), fehlt `cm`, gilt die alte Regel „Rolle `manager` = CAPsMAN“. `$cfmCheck` warnt ohne Rolle `capsman` und lehnt sie mehrfach ab.
+
+##### <a id="dw1.5.1"></a>DW1.5.1 · Kein CAPsMAN ohne die Rolle `capsman`
+
+*2026-12-25 · Nutzer (TODO 73, vor 1.0)*
+
+**Löst ab:** den Übergang aus DW1.5 („ohne Gerät mit dieser Rolle bleibt übergangsweise der Primary-Manager CAPsMAN“).
+
+**Frage:** Der Übergang bestand seit September, mit Warnung `cfm-CHK191`. Vor 1.0 entfernen oder stehen lassen? Nach
+1.0.0 dürfte er erst mit 2.0 weg (DG1.6).
+
+**Entscheidung:** Jetzt entfernen. CAPsMAN ist nur noch, wer die Rolle `capsman` hat. Der Manager kann sie zusätzlich haben
+(`switch,capsman,manager`).
+* `$cfmCheck` lehnt APs oder eigene Radios (`capsmanRadios`) ohne ein Gerät mit der Rolle ab (`cfm-CHK191`, bisher Warnung).
+  Ohne beides ist es kein Fehler: Eine Site ohne WLAN braucht die Rolle nicht.
+* `$cfmManifests` baut in diesem Zustand keine Manifeste (`cfm-MGR073`), die Geräte behalten ihre bisherigen. Grund: Der
+  Manager arbeitet nach dem Hochladen sofort mit dem neuen Code (DM1.4). Das nächste Manifest hätte ein leeres `cm`, der
+  Primary schaltete seinen CAPsMAN ab, und das WLAN fiele in den lokalen Betrieb, noch vor dem ersten Release.
+* `lib/lib-wifi.rsc` und die Module `capsman.*` gehen nur noch an Geräte mit WLAN-Rolle. Ein Manager ohne sie spart rund
+  30 KB.
+* Vorlage, `new-site.py` und Wizard geben die Rolle bei APs dem Manager, wenn kein anderes Gerät sie hat. `wizard.json`
+  behält die Planung, wie sie eingegeben wurde.
+
+**Verworfen:** stehen lassen bis 2.0 (Empfehlung von Claude, weil das Labor keine Radios hat; der Nutzer will 1.0 ohne
+Altlasten, und die Vorlage baute noch darauf auf) · `upload-seed.sh` bricht vorher ab (die Sperre in `$cfmManifests` deckt auch
+ein später geändertes Inventar ab).
 
 #### <a id="dw1.6"></a>DW1.6 · Lokaler Fallback der APs
 
@@ -4951,3 +4976,10 @@ vom 21./22.12. auf den Geräten nur die DNS-Selbstbedienung, und die ist dort ge
 Werte sind optional). Merge in `main`: `main` und `v0.9.2-dev` hatten `cfm-CHK235`–`237` verschieden vergeben. Weil 0.9.2
 veröffentlicht ist, behält es seine IDs, die Prüfungen von `capsmanApi` in 1.0 heißen `cfm-CHK245`–`247`. Künftig neue
 IDs vor dem Vergeben in allen offenen Branches prüfen.
+
+### Release 1.0 vorbereiten (2026-12-25)
+
+Nutzer abends: Der Übergang „CAPsMAN auf dem Primary-Manager“ (TODO 73) kommt noch vor 1.0 heraus (DW1.5.1), damit läuft das
+Labor neu. Ist es grün, geht 1.0.0-rc1 noch am selben Abend ringweise an den zweiten Standort. Getaggt wird nach ungefähr
+einem Tag ohne Befund (DT1.3). In dieser Zeit werden dort auch `sshHostKeys` `pin`, Home Assistant über api-ssl und RouterOS
+7.25.3 geprüft, der Tag wartet aber nicht darauf. Der erste Standort bekommt am 28.12. gleich 1.0 statt 0.9.2.

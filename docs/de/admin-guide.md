@@ -642,8 +642,8 @@ mehr. Der Taster ist an manchen Geräten unzuverlässig, Home Assistant zeigt de
 | `switch` | IGMP-Snooping und DHCP-Snooping. Die Ports erledigt `base` |
 | `router` | Adressen in allen VLANs, auf Wunsch doppelt ausgelegt per VRRP · Firewall nach der Policy, NAT, Freigabelisten · DHCP mit festen Leases · DNS samt Sperrlisten und Selbstbedienung · Zeitserver · Bandbreitenlimits · WireGuard, DynDNS, IPv6. Routing im Switch-Chip schaltet sie ab, es ginge an der Firewall vorbei |
 | `ap` | verbindet den AP mit dem CAPsMAN und legt die Kopie der wichtigsten SSID für dessen Ausfall an |
-| `capsman` | die ganze WLAN-Konfiguration aus `wifi.rsc` für alle APs. Genau ein Gerät |
-| `manager` | die Befehle dieses Guides, Verteilung, Onboarding, Meldungen. Ohne ein Gerät mit Rolle `capsman` steuert er auch das WLAN |
+| `capsman` | die ganze WLAN-Konfiguration aus `wifi.rsc` für alle APs. Genau ein Gerät, sobald es APs gibt, auf Wunsch der Manager |
+| `manager` | die Befehle dieses Guides, Verteilung, Onboarding, Meldungen. Soll er auch das WLAN steuern, bekommt er dazu die Rolle `capsman` |
 | `manager-backup` | spiegelt den Primary, gibt selbst nichts frei. Nach einer Beförderung übernimmt er (Kapitel 12) |
 
 **Eigene Firewall-Regeln** gehören auf allen Geräten in die Chain `local-input`, auf Routern dazu in `local-forward`, am
@@ -756,7 +756,8 @@ Passphrase der `master`-SSID da ist.
 1. **Router**, denn er stellt Gateway, DNS, Zeit und den Internetzugang für Updates beim Aufnehmen.
 2. **Switches** auf dem Weg nach außen, damit Management- und Onboarding-VLAN überall ankommen.
 3. **Backup-Manager**, z.B. mit den Rollen `switch,manager-backup`.
-4. **CAPsMAN**, am besten ein Gerät, das nicht als VM läuft. Ohne eigenes Gerät übernimmt der Primary-Manager.
+4. **CAPsMAN**, am besten ein Gerät, das nicht als VM läuft. Ohne eigenes Gerät bekommt der Primary-Manager die Rolle
+   dazu, z.B. `switch,capsman,manager`.
 5. **APs.**
 
 Ein Gerät kommt nie vor dem Gerät, an dem es hängt. Der Plan des Wizards berücksichtigt das.
@@ -1477,8 +1478,9 @@ sie schaltbar:
 Die Steuerung des WLANs kann auf jedes Gerät wandern, das die Manager erreichen. Die APs erfahren den neuen Ort über ihr
 Manifest und überbrücken den Wechsel mit ihrer lokalen `master`-SSID:
 
-1. Rolle vergeben: `$cfmEnroll name=<gerät> ip=<ip> role=<bisherige-rollen>,capsman`. Nur ein Gerät darf die Rolle
-   haben. Hat sie schon eines, nimm sie ihm vorher im Inventar weg.
+1. Rolle umtragen: `/file/edit cfm/meta/inventory.rsc contents`. Gib dem neuen Gerät die Rolle `capsman` und nimm sie dem
+   alten, beides in einem Schritt, danach `$cfmManifests`. Genau ein Gerät darf sie haben, sonst lehnt `$cfmCheck` ab. Hat
+   sie keines, behalten alle Geräte ihr bisheriges Manifest (`cfm-MGR073`).
 2. Den neuen CAPsMAN anwenden lassen und ihm die Passphrasen geben: `$cfmPush host=<gerät>`, `$cfmSecretPush
    host=<gerät>`.
 3. Die APs und das alte Gerät anstoßen: `$cfmPush ring=<n>`.

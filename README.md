@@ -30,7 +30,7 @@ containers, no external dependency.
   onboardings, ports blocked by BPDU guard, CHR license, TLS certificates about to expire) go by HTTP POST to a
   webhook, e.g. of Home Assistant (`notify` in `global.rsc`, DU4.1); Home Assistant also reads the state of all
   devices over the API (DU4.5).
-* **Wi-Fi:** a device with the role `capsman` (without it, the primary manager) is the wifi CAPsMAN for all SSIDs
+* **Wi-Fi:** a device with the role `capsman`, the manager if you like, is the wifi CAPsMAN for all SSIDs
   (local forwarding with VLAN, WPA2/WPA3, 802.11r/k/v, 6 GHz, Wi-Fi 7 per AP and band, MLO per SSID). If it fails,
   the APs keep sending with a local copy of the main SSID, other SSIDs too if wanted.
 * **Operation:** `$cfmFind` finds a device live by MAC, IP, name, port, AP, SSID or signal (DU1.4). In the browser a
@@ -131,10 +131,10 @@ On the manager (`cfm/` or `flash/cfm/`): `work/`, `meta/`, `archive/v<N>/`, `liv
 | `ap` | CAP of the wifi CAPsMAN (name and address from the manifest), local fallback of the main SSID per radio (`capsman-or-local`), other SSIDs with `fallback="yes"` |
 | `capsman` | wifi CAPsMAN from `wifi.rsc` (security, datapath, steering per band, minimum signal, disconnect threshold per band, channels, provisioning, PPSK, Wi-Fi 7 per AP and band, MLO per SSID); exactly one device, own radios optional (`capsmanRadios`); switchable SSIDs (`switch`, scripts e.g. for Home Assistant, auto-off; fixed interfaces, the other SSIDs keep sending while switching); scripts `cfm-reprov`/`cfm-reprov-all` for reprovisioning |
 | `router` | VLAN interfaces, addresses (VRRP optional: `.250+routerId`, VIP `.gw`), IPv6 per VLAN (fixed prefix or by DHCPv6-PD, ULA, SLAAC, firewall by zones, DR5.1), DHCP (with VRRP only on the master) with fixed leases from `leases.rsc`, zone lists, firewall block with hook chains `local-input`/`local-forward`, NAT per policy target, allow lists, DNS with names `<name>.<domain>` for leases and all adopted devices, optionally upstream/adlists/exceptions/forwarding/query log from `dns.rsc` (DN3.1) and DNS self-service for clients (DN3.2), NTP server, WireGuard remote access (optional) |
-| `manager` | manager functions, SFTP group, DHCP in the onboarding VLAN, with `tls` the user `cfm-cert` for the certificate signer (read-only), with `netbox` the user `cfm-netbox`, with `lease` the user `cfm-lease`; fleet state for Home Assistant (`cfm-fleet`); CAPsMAN only as long as no device has the role `capsman`; manager tick every `mgrTick`, onboarding every minute |
+| `manager` | manager functions, SFTP group, DHCP in the onboarding VLAN, with `tls` the user `cfm-cert` for the certificate signer (read-only), with `netbox` the user `cfm-netbox`, with `lease` the user `cfm-lease`; fleet state for Home Assistant (`cfm-fleet`); manager tick every `mgrTick`, onboarding every minute |
 | `manager-backup` | like `manager`, without CAPsMAN, mirrors the primary, read-only; devices pull from here only after `$cfmPromoteManager` (SFTP users locked until then) |
 
-Roles can be combined (`"switch,manager"`, `"router,manager"`, `"switch,capsman"`).
+Roles can be combined (`"switch,capsman,manager"`, `"router,manager"`, `"switch,capsman"`).
 
 ## Quick start
 

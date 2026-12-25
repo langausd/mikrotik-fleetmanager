@@ -33,7 +33,7 @@ lokale Ausnahmen bleiben möglich. Kein Ansible, kein Container, keine externe A
   gescheiterte Updates und Onboardings, von BPDU-Guard gesperrte Ports, CHR-Lizenz, TLS-Zertifikate kurz vor dem
   Ablauf) gehen per HTTP-POST an einen Webhook, z.B. von Home Assistant (`notify` in `global.rsc`, DU4.1); den Zustand aller Geräte liest Home Assistant
   zusätzlich per API (DU4.5).
-* **WLAN:** Ein Gerät mit der Rolle `capsman` (ohne sie der Primary-Manager) ist wifi-CAPsMAN für
+* **WLAN:** Ein Gerät mit der Rolle `capsman`, auf Wunsch der Manager, ist wifi-CAPsMAN für
   alle SSIDs (lokales Forwarding mit VLAN, WPA2/WPA3, 802.11r/k/v, 6 GHz, Wi-Fi 7 je AP und Band, MLO je SSID). Fällt
   er aus, senden die APs mit einer lokalen Kopie der Haupt-SSID weiter, weitere SSIDs auf Wunsch ebenso.
 * **Betrieb:** `$cfmFind` findet ein Gerät live nach MAC, IP, Name, Port, AP, SSID oder Signal (DU1.4).
@@ -134,10 +134,10 @@ Auf dem Manager (`cfm/` bzw. `flash/cfm/`): `work/`, `meta/`, `archive/v<N>/`, `
 | `ap` | CAP des wifi-CAPsMAN (Name und Adresse aus dem Manifest), lokaler Fallback der Haupt-SSID je Radio (`capsman-or-local`), weitere SSIDs mit `fallback="yes"` |
 | `capsman` | wifi-CAPsMAN aus `wifi.rsc` (Security, Datapath, Steering je Band, Mindestsignal, Trennschwelle je Band, Kanäle, Provisioning, PPSK, Wi-Fi 7 je AP und Band, MLO je SSID); genau ein Gerät, eigene Radios optional (`capsmanRadios`); schaltbare SSIDs (`switch`, Skripte z.B. für Home Assistant, Auto-Aus; feste Interfaces, die übrigen SSIDs senden beim Schalten weiter); Skripte `cfm-reprov`/`cfm-reprov-all` zum Neuprovisionieren |
 | `router` | VLAN-Interfaces, Adressen (VRRP optional: `.250+routerId`, VIP `.gw`), IPv6 je VLAN (Präfix fest oder per DHCPv6-PD, ULA, SLAAC, Firewall nach Zonen, DR5.1), DHCP (bei VRRP nur Master) mit festen Leases aus `leases.rsc`, Zonen-Listen, Firewall-Block mit Hook-Chains `local-input`/`local-forward`, NAT je Policy-Ziel, Freigabelisten, DNS mit Namen `<name>.<domain>` für Leases und alle aufgenommenen Geräte, optional Upstream/Adlisten/Ausnahmen/Weiterleitungen/Abfrage-Log aus `dns.rsc` (DN3.1) und DNS-Selbstbedienung für Clients (DN3.2), NTP-Server, WireGuard-Fernzugang (optional) |
-| `manager` | Manager-Funktionen, SFTP-Gruppe, DHCP im Onboarding-VLAN, mit `tls` der User `cfm-cert` für den Zertifikat-Signer (nur lesend), mit `netbox` der User `cfm-netbox`, mit `lease` der User `cfm-lease`; Flottenzustand für Home Assistant (`cfm-fleet`); CAPsMAN nur, solange kein Gerät die Rolle `capsman` hat; Manager-Tick alle `mgrTick`, Onboarding jede Minute |
+| `manager` | Manager-Funktionen, SFTP-Gruppe, DHCP im Onboarding-VLAN, mit `tls` der User `cfm-cert` für den Zertifikat-Signer (nur lesend), mit `netbox` der User `cfm-netbox`, mit `lease` der User `cfm-lease`; Flottenzustand für Home Assistant (`cfm-fleet`); Manager-Tick alle `mgrTick`, Onboarding jede Minute |
 | `manager-backup` | wie `manager`, ohne CAPsMAN, spiegelt den Primary, read-only; Geräte ziehen erst nach `$cfmPromoteManager` von hier (SFTP-User bis dahin gesperrt) |
 
-Rollen sind kombinierbar (`"switch,manager"`, `"router,manager"`, `"switch,capsman"`).
+Rollen sind kombinierbar (`"switch,capsman,manager"`, `"router,manager"`, `"switch,capsman"`).
 
 ## Schnellstart
 

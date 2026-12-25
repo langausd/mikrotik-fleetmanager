@@ -11,14 +11,15 @@ Nummer (zuletzt vergeben: 134).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 123 | Kompaktheit auf hEX und CRS328 | mit 1.0 messen (`$cfmPerf`): Import halb so lang (DG4.8), weniger Flash (DG4.7.1) |
-| 25 | WebFig nur per HTTPS | `www` im Management abschalten, Home Assistant auf `api-ssl` |
-| 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken, Labor grün: an beiden Standorten ringweise einspielen |
+| 130 | Host-Keys prüfen | `sshHostKeys` `pin` am zweiten Standort, während rc1 dort läuft |
+| 25 | WebFig nur per HTTPS | Home Assistant auf `api-ssl`; `www` im Management abschalten hält 1.0 nicht auf |
+| 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken, Labor grün: ringweise einspielen |
 
 **Sicherheit**
 
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
-| 130 | Host-Keys prüfen als Standard | `sshHostKeys` `pin` mit 1.0 zuerst am zweiten Standort, dann am ersten; danach zum Standard machen |
+| 130 | Host-Keys prüfen als Standard | nach dem zweiten Standort (oben) am ersten einschalten, danach zum Standard machen |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |
 
 **WLAN**
@@ -50,7 +51,6 @@ Nummer (zuletzt vergeben: 134).
 | 102 | Leases aus Proxmox | Hardware; CNAME beim DNS-Anbieter automatisch anlegen |
 | 54 | LibreNMS | Geräte per API anlegen |
 | 75, 21 | Kleinere Prüfungen auf Hardware | `$cfmSniff mirror=`, USB-Stick und Dateiliste |
-| 73 | Übergang „CAPsMAN auf dem Primary-Manager“ entfernen | sobald alle Standorte die Rolle `capsman` vergeben haben |
 | 18 | Git als Arbeitsort mit Review | nur bei mehreren Admins |
 | 22 | Log auf Disk | zurückgestellt, der Syslog-Server deckt das ab |
 
@@ -257,9 +257,6 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     Parallelbetrieb abbauen; Namensschema der Standorte für `forward` (später, mit einem Standort-VPN der
     Router); DoH als Option. Selbstbedienung: 69.
 <!-- -->
-73. **Feature-Module – Rest** (umgesetzt: DG4.6; auf Hardware bestanden): die Warnung `cfm-CHK191` samt Übergang „CAPsMAN auf dem
-    Primary-Manager“ (DW1.5) entfernen, sobald alle Standorte ein Gerät mit der Rolle `capsman` haben. `mgr-check.rsc`
-    weiter aufteilen, wenn es wieder eng wird; RouterOS-Update und Firmware bleiben im Agent (DG4.3, heikelster Pfad).
 75. **`$cfmSniff` bei gebrücktem Verkehr – Rest** (umgesetzt 2026-11-05: `mirror=<Port>`, DU2.3.1): auf Hardware
     prüfen – Eigenschaftsnamen je Switch-Chip (CRS3xx/5xx je Port, ältere Chips am Switch), geht die CPU als Ziel,
     CPU-Last, sieht der Sniffer die gespiegelten Frames. Erster Test: CRS418 an dem Standort, der nur brückt.

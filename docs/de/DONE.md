@@ -10,6 +10,9 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-25 (Release 1.0 vorbereiten):** 73 abgeschlossen. Ohne ein Gerät mit der Rolle `capsman` ist niemand mehr CAPsMAN
+  (DW1.5.1), `$cfmCheck` und `$cfmManifests` fangen das ab, Vorlage und Wizard geben die Rolle dem Manager. Aus dem Rest von
+  73 bleibt nichts offen: Wird `mgr-check.rsc` wieder zu groß, warnt `rsc-check.py`.
 * **Am 2026-12-25 (Aufräumen):** TODO.md gegen TEST-STATUS und die Logbücher der Standorte geprüft. Erledigt: HTTPS am zweiten
   Standort (25), DNS-Freischaltung und Module aus `work/` auf Hardware (73), Umschalten am Taster und aus Home Assistant
   (65), Aufräumen abgebauter APs (58), Downgrade-Sperre von RouterOS (49, DV1.7), Pilotbetrieb (0), Labor-Wackler cm2. Die

@@ -15,7 +15,7 @@ under "Bestanden", what is still missing under "Offen auf Hardware" – and the 
 ## Overview
 
 * **Lab:** all tests run without errors with RouterOS 7.25.2 and 7.25.3, in German and English, most recently on 2026-12-25
-  for 1.0 (full test 714 and 715 checks, 731 with the last security fixes, VRRP 246, MLAG 78, adoption 31 to 46 per variant, wizard 24). Radio parts cannot be tested on CHR. All earlier runs, also with 7.24.x and 7.26beta1, are listed in
+  for 1.0 (full test 730 and 731 checks, VRRP 246, MLAG 78, adoption 31 to 46 per variant, wizard 24). Radio parts cannot be tested on CHR. All earlier runs, also with 7.24.x and 7.26beta1, are listed in
   the German version.
 * **Hardware:** cfm runs at two sites with 14 devices, all with RouterOS 7.25.2 (second site since 2026-11-28, first
   since 2026-12-01); at the second site four devices have been routing all VLANs via VRRP behind a Fritz!Box since

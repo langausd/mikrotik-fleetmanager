@@ -14,7 +14,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ## Überblick
 
 * **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-25 für
-  1.0 (Gesamttest 714 und 715 Prüfungen, VRRP 246, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
+  1.0 (Gesamttest 730 und 731 Prüfungen, VRRP 246, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
   unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
 * **Hardware:** cfm läuft an zwei Standorten mit 14 Geräten, alle mit RouterOS 7.25.2 (zweiter Standort seit
   2026-11-28, erster seit 2026-12-01); am zweiten routen seit dem
@@ -327,7 +327,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   * **Nach dem Aufteilen von `mgr-core`** (`mgr-state`) noch einmal: Gesamttest mit 7.25.2 **714/714**, mit 7.25.3 VRRP
     **246/246**, MLAG **78/78**, Wizard **24/24**, Aufnahme `key pin` **43/43** und `dhcp queue` **46/46**.
   * **Mit den letzten Sicherheitsfixes** (Geräte-User DS2.5.2, Schlüssel-Sperre DS2.6), 7.25.3 deutsch: Gesamttest
-    **731/731**, Aufnahme `key pin` **44/44**. VRRP, MLAG, Wizard und 7.25.2 damit nicht wiederholt.
+    **731/731**, Aufnahme `key pin` **44/44**.
+  * **Mit englischen Kommentaren und zweisprachigen Vorlagen** (`f1a3551`, DG1.7.4; enthält die Sicherheitsfixes), 7.25.2:
+    Gesamttest englisch **730/730**, `e2e-wizard.sh fresh` deutsch **24/24**, `e2e-vrrp.sh` deutsch **246/246**, `e2e-mlag.sh`
+    englisch **78/78**. Die Aufnahme (`e2e-onboard.sh`) damit nicht wiederholt.
   * **Update 0.9.2 → 1.0** an drei Geräten (Manager, Router, Backup-Manager, 7.25.2) nach Anleitung: Hochladen ohne `--site`,
     Release, beide Ringe. Kurzlebiges zieht auf die RAM-Disk um (`cfm-APL077`), der Spiegel holt danach nur Geändertes.
     Zurück mit `$cfmRollback` auf die Version mit 0.9.2 und noch einmal auf 1.0, ohne Fehler.

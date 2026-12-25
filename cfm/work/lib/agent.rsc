@@ -390,6 +390,11 @@
 # RouterOS meldet flash/ als "directory" oder "disk" (hEX 7.25.2); per Name statt /file/find (DG4.1)
 :onerror e in={ :if ([$cfmFGet "flash" p="type"] ~ "^(directory|disk)\$") do={ :set dir "flash/cfm" } } do={}
 :set cfmDir $dir
+# /system/backup/save und /export legen kein Verzeichnis an ("invalid file name", 7.25.3) - ein frisch aufgenommenes Gerät mit
+# flash/ hat flash/cfm noch nicht
+:local dex false
+:onerror e in={ :set dex ([:len [/file/get $dir name]] > 0) } do={}
+:if (!$dex) do={ :onerror e in={ /file/add type=directory name=$dir } do={} }
 # Kurzlebiges (Manifeste, Downloads dl/, Probelauf pl/, Ausgaben out/) jeder Lauf neu: auf Geräten mit flash/ in der
 # Wurzel = RAM, sonst nutzte es den Flash ab und füllte 16 MB (TODO 129). Auf flash/cfm bleibt nur, was einen Neustart
 # überstehen muss: state.json, post.json, Schalterstände, TLS-Schlüssel, pre.backup

@@ -263,7 +263,7 @@ Zwei Regeln für alle Dateien:
 |---|---|---|
 | `mgmtVlan` | Management-VLAN | `10` |
 | `managers` | Adressen der Manager, Primary zuerst. In dieser Reihenfolge fragen die Geräte | |
-| `mgmtAccess`, `mgmtExtra` | Zonen und einzelne Netze, aus denen SSH und Winbox gehen | `mgmt` / `{}` |
+| `mgmtAccess`, `mgmtExtra` | Zonen und einzelne Adressen oder Netze, aus denen SSH und Winbox gehen. Trag in `mgmtExtra` lieber einzelne Rechner ein als ganze Netze (Kapitel 13) | `mgmt` / `{}` |
 | `users` | Admin-Benutzer → Gruppe. Passwörter: `$cfmSecret key=user.<name>` | |
 | `adminUser` | `disable`: Werks-User `admin` abschalten, sobald ein eigener Benutzer aktiv ist. `keep`: nicht anfassen | `disable` |
 | `services` | eingeschaltete IP-Dienste mit Port, alle anderen schaltet cfm ab. Namen wie in RouterOS: `ssh`, `winbox`, `www` (nicht `http`), `www-ssl`, `api`, `api-ssl`, `telnet`, `ftp`, `reverse-proxy` | `ssh`, `winbox` |
@@ -1995,6 +1995,8 @@ von selbst neu. Bricht der Vorgang ab, sind sie nach 2 Minuten wieder frei.
 
 * Switches, APs und Manager nehmen nur Verbindungen aus dem Management an, dazu ICMP. Router haben ihre Zonen-Firewall.
   Alles andere wird verworfen und in Maßen protokolliert (`cfm-drop`).
+* `mgmtExtra` prüft nur die Absenderadresse. Trag deshalb einzelne Rechner ein statt ganzer Netze. Am sichersten steht dein
+  Admin-PC im Management-VLAN: In einem VLAN mit fremden Geräten könnte eines seine Adresse übernehmen.
 * Der Werks-User `admin` hat an älteren Modellen nach einem Reset kein Passwort. cfm schaltet ihn ab, sobald ein eigener
   Benutzer aktiv ist, nie vorher.
 * Das Onboarding-VLAN liegt nur während einer Aufnahme an einem Port und kommt nur zu den Update-Servern von MikroTik.

@@ -19,7 +19,6 @@ Nummer (zuletzt vergeben: 134).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 130 | Host-Keys prüfen als Standard | `sshHostKeys` `pin` mit 1.0 zuerst am zweiten Standort, dann am ersten; danach zum Standard machen |
-| 132 | Gefälschte Absender aus dem Management-Netz | auf Routern Pakete mit Management-Absender an anderen Interfaces verwerfen |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |
 
 **WLAN**
@@ -470,10 +469,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     jemand ein altes Manifest noch einmal ausliefert. Nach dem Update auf 1.0 zuerst am zweiten Standort einschalten,
     Ablauf in [TEST-STATUS.md](TEST-STATUS.md), dann am ersten. Läuft es dort, in einem späteren Release Standard, ein
     Release vorher mit Warnung (DG1.6).
-132. **Gefälschte Absender aus dem Management-Netz** (Review 2026-12-25): Die Adressliste `cfm-mgmt` lässt Pakete nach
-    Absenderadresse zu. Ein Gerät in einem anderen VLAN kann eine solche Adresse eintragen. Eine TCP-Verbindung kommt so
-    nicht zustande, einzelne UDP-Pakete (SNMP) kämen durch. Abhilfe auf Routern: `rp-filter=loose` bzw. eine Regel, die
-    Management-Absender nur am Management-Interface und an `mgmtExtra` annimmt.
 133. **Code-Kommentare englisch** (Rest von 108): Doku, Meldungen und Werkzeuge gibt es in beiden Sprachen, die Kommentare im
     Code sind überwiegend deutsch. Das betrifft nur Leute, die mitentwickeln. Entscheiden, ob und wann.
 134. **RouterOS 7.25.3** (erschienen 2026-12-07, gefunden 2026-12-25): enthält „improve security measures“ mit drei CVEs,

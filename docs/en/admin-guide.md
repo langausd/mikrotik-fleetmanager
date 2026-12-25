@@ -263,7 +263,7 @@ Two rules for all files:
 |---|---|---|
 | `mgmtVlan` | management VLAN | `10` |
 | `managers` | addresses of the managers, primary first. The devices ask them in this order | |
-| `mgmtAccess`, `mgmtExtra` | zones and individual networks from which SSH and Winbox work | `mgmt` / `{}` |
+| `mgmtAccess`, `mgmtExtra` | zones and individual addresses or networks from which SSH and Winbox work. In `mgmtExtra`, prefer single computers to whole networks (chapter 13) | `mgmt` / `{}` |
 | `users` | admin users → group. Passwords: `$cfmSecret key=user.<name>` | |
 | `adminUser` | `disable`: switch off the factory user `admin` as soon as a user of your own is active. `keep`: leave it alone | `disable` |
 | `services` | enabled IP services with port, cfm switches off all others. Names as in RouterOS: `ssh`, `winbox`, `www` (not `http`), `www-ssl`, `api`, `api-ssl`, `telnet`, `ftp`, `reverse-proxy` | `ssh`, `winbox` |
@@ -1987,6 +1987,8 @@ the process is aborted, they are free again after 2 minutes.
 
 * Switches, APs and managers only accept connections from management, plus ICMP. Routers have their zone firewall.
   Everything else is dropped and logged in moderation (`cfm-drop`).
+* `mgmtExtra` only checks the sender address. So enter single computers instead of whole networks. Your admin PC is safest in
+  the management VLAN: in a VLAN with other people's devices, one of them could take over its address.
 * On older models the factory user `admin` has no password after a reset. cfm switches it off as soon as a user of your
   own is active, never before.
 * The onboarding VLAN is only on a port during an adoption and only reaches MikroTik's update servers. Do not connect

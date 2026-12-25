@@ -2081,6 +2081,21 @@ Labor: `e2e.sh` Schritt 2 (Regel vorhanden).
 
 **Begründung:** `mgmtExtra` heißt damit auf Routern wie auf allen Geräten „Management-Zugriff“: Dienste (input) und geroutet bis ins MGMT-VLAN. Andere Zonen bleiben außen vor. Vor `drop invalid`, weil Geräte mit eigener Adresse im Netz des Admin-PCs (Backup-Router, ein noch selbst routender Core, ein AP mit Käfig-Adresse) direkt antworten: Der Master sieht nur eine Richtung und hielte die Folgepakete für invalid – Ping ging, ssh hing im Banner (erste Fassung hinter `drop invalid`, am Standort aufgefallen). Labor: `e2e-vrrp.sh` Schritt 5 (Admin-PC .20.10 in `mgmtExtra` erreicht r2 im MGMT-VLAN über den Master; TCP zu r2, der über seine LAN-Adresse antwortet, ohne invalid-Drop beim Master; LAN .20.1 nicht)
 
+##### <a id="dr2.6.1"></a>DR2.6.1 · Gefälschte Absender aus `mgmtExtra`: so lassen
+
+*2026-12-25 · Nutzer (TODO 132, Review für 1.0)*
+
+**Frage:** Router lassen Pakete mit einer Absenderadresse aus `mgmtExtra` zu sich und ins MGMT-VLAN durch, egal aus welchem
+VLAN sie kommen. Ein Gerät in einer anderen Zone kann die Adresse eintragen.
+
+**Optionen (gewählt fett):** **so lassen, im Guide einzelne Adressen statt Netze empfehlen** · je Adresse in einem eigenen
+VLAN nur aus dessen Zone annehmen · `rp-filter=loose` (hilft nicht: Eine Route zum Absender gibt es ja)
+
+**Begründung:** Eine TCP-Verbindung kommt nicht zustande, die Antwort geht an den echten Rechner. Es bleiben einzelne
+UDP-Pakete: SNMP verlangt ein Passwort, im Syslog könnten falsche Zeilen landen. Dagegen steht das Risiko, sich
+auszusperren. Ein Gerät im selben VLAN wie der Admin-PC könnte dessen Adresse ganz übernehmen, davor schützt keine der
+Regeln, nur Passwort oder SSH-Key.
+
 #### <a id="dr2.7"></a>DR2.7 · Bandbreitenlimit je VLAN
 
 *2026-10-28 · alt D97*

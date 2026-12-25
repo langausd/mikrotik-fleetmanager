@@ -348,7 +348,7 @@ Der Schlüssel ist die VLAN-ID als Text: `"30"={"name"="IoT";"zone"="iot";"dhcp"
 | `dhcp`, `lease`, `dns` | DHCP-Bereich als Host-Anteile (`"100-200"`), Lease-Zeit, DNS-Server für die Clients |
 | `dhcpGw` | anderes Gateway für die DHCP-Clients, z.B. der Internet-Router im selben Netz (`"dhcpGw"=1`, 10.3) |
 | `ntp` | `"redirect"`: Zeitabfragen aus dem VLAN beantwortet immer der Router. Für Geräte mit fest eingebautem Zeitserver |
-| `limit`, `limitClient` | Bandbreite `"Download/Upload"` für das ganze Netz bzw. je Client, z.B. `"50M/10M"`. Einheiten `k`, `M`, `G`, ohne Komma |
+| `limit`, `limitClient` | Bandbreite `"Download/Upload"` für das ganze Netz bzw. je Client, z.B. `"50M/10M"`. Einheiten `k`, `M`, `G`, ohne Komma. Gilt für allen gerouteten Verkehr des Netzes, auch in andere Zonen. Unter `limit` teilen sich die Clients die Bandbreite gleichmäßig |
 | `l3` | `"no"`: der Router hat in diesem VLAN keine Adresse |
 | `isolate`, `isolateAllow` | Clients trennen, mit Ausnahmen, siehe unten |
 | `ipv6` | `"yes"` oder eigene Subnetz-ID (10.6) |
@@ -364,6 +364,9 @@ regelt weiter die Policy.
   erreichen alle anderen und umgekehrt.
 * **Grenzen:** Nur Ports mit reinem Access-Profil für das VLAN und seine SSIDs werden getrennt. Bei einem Hybrid-Port
   warnt `$cfmCheck`. IPv6 geht dort nicht.
+* **Auch Multicast geht nicht durch.** Geräte, die sich gegenseitig suchen (Streaming, Drucker), finden sich dort nicht.
+* **PPSK:** Eine Passphrase, die in ein getrenntes VLAN führt, braucht eine SSID, deren VLAN ebenso getrennt ist.
+  `$cfmCheck` warnt sonst.
 * **Kosten:** Der Verkehr dieser Ports läuft durch die CPU statt durch den Switch-Chip.
 * **Nach dem Tausch eines Routers** ein Release machen, damit seine neue MAC-Adresse bei den Geräten ankommt.
 
@@ -450,7 +453,7 @@ diesem Band: `"6"={"band"="6ghz-ax";"sec"="wpa3-psk";"pmf"="required";…}`.
 Die Passphrase kommt in den Vault: `$cfmSecret key=ppsk.iot.kameras value=…`. Die normale Passphrase der SSID gilt
 weiter und führt ins VLAN der SSID. Mit `"ppskOnly"="yes"` an der SSID gelten nur noch die PPSK-Passphrasen (nicht an
 der `master`-SSID). Das geht nur mit `sec="wpa2-psk"` und mit APs, die `wifi-qcom` nutzen. Änderst oder entfernst du
-eine Passphrase, trennt das die Geräte, die sie verwenden.
+eine Passphrase, trennt das die Geräte, die sie verwenden. Mit `"expires"` läuft eine Passphrase ab, z.B. für Gäste.
 
 **Wi-Fi 7 (MLO)** ist standardmäßig aus. RouterOS kann je AP nur ein VLAN über mehrere Bänder zugleich führen, das der
 `master`-SSID, und bis 7.24 kein schnelles Roaming dabei. Zum Ausprobieren: `"mlo"="enabled"` an der `master`-SSID, `be`
@@ -587,7 +590,7 @@ selbst ein, du kannst die Datei aber auch bearbeiten. Änderungen wirken sofort.
 |---|---|
 | `ports` | Port → Profil (4.3) |
 | `portDefault` | Profil für alle nicht genannten Ethernet-Ports |
-| `bonds` | Kabel bündeln: `{"bond1"={"slaves"="sfp-sfpplus1,sfp-sfpplus2"}}`, Standard LACP. Mit `"mode"="active-backup"` und `"primary"` läuft immer nur ein Kabel. Das Profil steht unter `ports` beim Bond |
+| `bonds` | Kabel bündeln: `{"bond1"={"slaves"="sfp-sfpplus1,sfp-sfpplus2"}}`, Standard LACP. Mit `"mode"="active-backup"` und `"primary"` läuft immer nur ein Kabel. `"hash"` bestimmt, wie sich der Verkehr verteilt (Standard `layer-2-and-3`). Das Profil steht unter `ports` beim Bond |
 | `stpPrio` | Priorität im Spanning Tree, z.B. `"0x4000"` für den zentralen Switch |
 | `stp` | `"none"` schaltet Spanning Tree ab, für einen Manager in einer VM mit einer Karte je VLAN |
 | `links` | erwartete Verkabelung für `$cfmLinks`: `{"ether1"="rtr1:ether2";"ether8"="-"}`, `-` = hier darf nichts hängen |
@@ -620,8 +623,9 @@ private, mal der Firmen-Laptop hängt:
 
 Normal gilt das Profil aus `ports`. Umgeschaltet wird mit dem Skript `cfm-port-dock-toggle` (oder `-alt`, `-normal`),
 aus Home Assistant (11.3) oder mit dem Mode- bzw. Reset-Taster des Geräts. Danach ist der Port kurz weg, damit sich der
-Laptop eine neue Adresse holt. Läuft gerade ein Apply, wartet das Umschalten bis zu seinem Ende. Ein Release ändert den Schaltzustand nicht. Der Taster ist an manchen Geräten
-unzuverlässig, Home Assistant zeigt den Zustand dagegen an.
+Laptop eine neue Adresse holt. Läuft gerade ein Apply, wartet das Umschalten bis zu seinem Ende. Ein Release ändert den Schaltzustand nicht.
+Umgeschaltet führt der Port nur noch das andere Profil: Ein Admin-Laptop dort erreicht das Management-VLAN dann nicht
+mehr. Der Taster ist an manchen Geräten unzuverlässig, Home Assistant zeigt den Zustand dagegen an.
 
 **Zentrale Werte für ein Gerät ändern** geht direkt im Hostfile, z.B. `:global cfmVlans; :set ($cfmVlans->"119"->"l3")
 "no"`.
@@ -816,6 +820,8 @@ Weg dorthin gehören schon zu cfm.
 * **Der Zielport braucht ein Trunk-Profil** (`trunk`, `trunk-ap`). Danach spricht das Gerät im getaggten
   Management-VLAN, an einem Access-Port wäre es weg. `$cfmOnboard` prüft das vorher.
 * **Router über einen LAN-Port anschließen.** `ether1` ist im Werkszustand der Internetanschluss mit Firewall.
+  Soll der Router später an `ether1` hängen (z.B. wegen PoE), trag im Hostfile vorübergehend den LAN-Port als `trunk`
+  ein. Nach der Aufnahme steckst du um und nimmst den Eintrag wieder heraus.
 * **Geräte mit Strom nur über ether1** (z.B. hAP) im **CAPs-Modus** starten: Reset-Taster halten, Kabel einstecken, erst
   loslassen, wenn die LED nach etwa 10 Sekunden dauerhaft leuchtet. Bei 5 Sekunden blinkt sie, das wäre der normale
   Reset. An einem laufenden Gerät geht das mit `/system reset-configuration caps-mode=yes`.
@@ -834,7 +840,7 @@ du den Port selbst:
 $cfmOnboard manual=yes name=ap3 sw=core port=ether7
 ```
 
-Stell den Port vorher von Hand ins Onboarding-VLAN (ungetaggt, PVID = Onboarding-VLAN) und nach dem Ende auf das
+Stell den Port vorher von Hand ins Onboarding-VLAN (ungetaggt, PVID = Onboarding-VLAN, `frame-types=admit-all`) und nach dem Ende auf das
 richtige Profil. Der Manager erinnert dich im Log daran. `sw` und `port` sind hier nur Notizen.
 
 ### 7.2 Manuell mit einer Bootstrap-Datei
@@ -864,11 +870,13 @@ Eigene Funktionen, die bleiben sollen, gehören vorher in `hosts/<gerät>.post.r
 
 **Ohne Zurücksetzen,** wenn Skripte oder Dienste bleiben sollen. cfm lässt alles stehen, was nicht von ihm stammt:
 
-1. Leg von Hand an, was sonst der Bootstrap macht: den User `cfm` (Gruppe `full`) mit dem Schlüssel des Managers, das
-   Interface `vlan<MGMT-VID>` auf der Bridge und die Management-Adresse. Die Bridge muss `bridge` heißen.
-   VLAN-Interfaces mit anderen Namen übernimmt cfm und benennt sie um.
+1. Leg von Hand an, was sonst der Bootstrap macht: den User `cfm` (Gruppe `full`) mit dem Schlüssel des Managers (er
+   steht unter `keys` in der Datei aus `$cfmBootstrap`), das Interface `vlan<MGMT-VID>` auf der Bridge und die
+   Management-Adresse. Die Bridge muss `bridge` heißen. VLAN-Interfaces mit anderen Namen übernimmt cfm und benennt sie
+   um. Hat das Management-Interface mehrere Adressen, gib der richtigen vorher den Kommentar `cfm:ip:mgmt`, sonst nimmt
+   cfm die erste.
 2. Aufnehmen, ohne gleich anzuwenden: `$cfmEnroll name=<gerät> ip=<ip> role=<rolle> ring=<0-2> noapply=yes`
-3. Ansehen, was sich ändern würde: `$cfmPlan host=<gerät>`
+3. Ansehen, was sich ändern würde: `$cfmPlan host=<gerät>`. Objekte aus der `post.rsc` fehlen darin.
 4. Anwenden: `$cfmPush host=<gerät> force=yes`
 5. Aufräumen: `$cfmAudit host=<gerät>` zeigt, was cfm nicht kennt. Überflüssiges entfernst du mit `op=purge`, was
    bleiben soll, markierst du mit `op=mark`. Sieh dir vor allem Bridge-VLAN-Einträge mit mehreren VLAN-IDs an, sie
@@ -884,9 +892,10 @@ Chain `local-input` frei, sonst sperrt sie die Firewall von cfm.
 * **Ersatzgerät:** unter demselben Namen mit der neuen Seriennummer registrieren und wie in 7.1 aufnehmen. Die alte
   Seriennummer und ihr Schlüssel werden ersetzt. Ein getauschter AP bekommt am CAPsMAN dieselben Interfaces.
 * **Gerät zurückgesetzt:** noch einmal `$cfmOnboard … name=<name>`. Das Aufkleber-Passwort hat der Manager gespeichert.
-* **AP abgebaut:** Zeile aus `meta/inventory.rsc` und Hostfile löschen, dann releasen. Der CAPsMAN entfernt daraufhin
-  seine Interfaces. Ein AP, der nur ausgeschaltet ist, behält sie. Kommt er zurück, trägst du beides wieder ein und
-  releast.
+* **Gerät abgebaut:** Zeile aus `meta/inventory.rsc` und Hostfile löschen, dann releasen. Der Manager löscht nach zwei
+  Läufen seiner Automatik (`mgrTick`) auch den Lesezugang `cfmd-<name>`. Die Schlüssel behält er: Kommt das Gerät
+  zurück, trägst du beides wieder ein und releast. Es läuft dann ohne neue Aufnahme weiter.
+* **AP abgebaut:** Dabei entfernt der CAPsMAN auch die Interfaces des APs. Ein AP, der nur ausgeschaltet ist, behält sie.
 
 ### 7.5 Mehrere Geräte: die Warteschlange
 
@@ -989,6 +998,14 @@ die Ringe von selbst auf (2.5).
 Zwei Releases zugleich gibt es nicht. Läuft schon eines, etwa von einer Automatik, wartet das zweite bis zu 2 Minuten.
 Auch andere Befehle warten, solange der Manager gerade prüft. Hast du einen Befehl mit Strg-C abgebrochen, braucht der
 nächste deshalb bis zu 30 Sekunden länger.
+
+Hast du `$cfmRelease`, `$cfmPromote` oder `$cfmRollback` selbst abgebrochen, hält der Manager den Vorgang noch bis zu
+10 Minuten für laufend, denn ein großes Release darf so lange dauern. Der nächste bricht so lange mit `cfm-MGR072` ab.
+Läuft sicher keiner mehr, gibst du die Sperre sofort frei:
+
+```
+:global cfmRelBusy; :set cfmRelBusy
+```
 
 > Schreib die Notiz ohne Umlaute, wenn du den Befehl als Argument von `ssh` mitgibst. RouterOS verliert sie sonst.
 
@@ -1137,6 +1154,7 @@ $cfmFind 192.168.30.5           # Teil einer IP
 $cfmFind host=sw1 port=ether7   # was hängt an diesem Port?
 $cfmFind ap=ap2 ssid=gast       # Clients eines APs
 $cfmFind signal=-75             # WLAN-Clients mit schwachem Signal
+$cfmFind vlan=40                # alles in einem VLAN
 ```
 
 ```text
@@ -1183,6 +1201,8 @@ Der Inhalt ist JSON:
 zu schließen.
 
 * `stale` muss länger sein als `interval`, sonst gelten Geräte zwischen zwei Läufen als stumm.
+* Die Werte in `ev` ändern sich nie. `dnsreq` bringt zusätzlich `domain`, `client`, `result` (`allowed`, `extended`,
+  `denied`) und `until` (Ende als Unixzeit) mit, `ros` die Version in `ver`.
 * Der Manager muss die Adresse erreichen. Für `ros` braucht er außerdem Zugang zu `upgrade.mikrotik.com`.
 * Einrichtung in Home Assistant: [home-assistant.md](home-assistant.md#7-benachrichtigungen-von-cfm). Zum Ausprobieren
   schreibt `tools/chr-lab/notify-sink.py <port> <datei> --bind 0.0.0.0` alles mit.
@@ -1256,6 +1276,7 @@ MHz die sichere Wahl.
 4. **Übernehmen.** Im cfm-Editor per Knopf: Er ändert nur das gemessene Band und lässt den alten Eintrag als Kommentar
    stehen. Sonst kopierst du die Zeile `"radios"=…` von Hand nach `wifi.rsc`. Dann Release, Ringe durchlaufen lassen, am
    CAPsMAN `cfm-reprov`.
+   Nennt der Vorschlag einen Kanal, der nicht in `channels` steht (mit `all=yes`), ergänze ihn dort unter `freq`.
 5. **Prüfen.** `$cfmChannels` soll alle APs auf dem neuen Plan zeigen und nicht vor gleichen Kanälen warnen. DFS-Kanäle
    senden erst nach der Wartezeit. Geh danach einmal mit dem Handy durch die Randbereiche.
 6. **Beobachten.** Springt ein AP in den nächsten Tagen von seinem Kanal, hat er Radar erkannt. Passiert das öfter, gib
@@ -1344,6 +1365,7 @@ ein, dann rechnet der Vorschlag sie mit. Ein Release brauchst du dafür nicht:
   einzelnen Lampen und Sensoren.
 * **`energy`** (optional): vom Koordinator gemessene Belegung je Kanal, `"energy"={"11"=-82;"12"=-75}` in dBm oder
   Prozent.
+* **`w`** (optional): eigenes Gewicht von 1 bis 200 statt des Standards aus 9.10, wenn ein Netz mehr oder weniger stört.
 
 `$cfmCheck` warnt, wenn ein fester WLAN-Kanal einen festen Zigbee-Kanal überdeckt.
 
@@ -1586,6 +1608,10 @@ erreichen diese Clients weiter die internen Netze.
 * **Netze hinter dem Internet-Router,** z.B. sein VPN zu einem anderen Standort, nimmst du mit in die Liste:
   `"asymRouting"={"internet";"192.168.99.0/24"}`.
 * **Kein NAT** für diese Zone ins Internet, das geht hier nicht zusammen. `$cfmCheck` warnt.
+* **Welche Clients das nutzen,** entscheidet ihr Gateway. Lass `dhcpGw` weg, dann bekommen alle DHCP-Clients den
+  cfm-Router. Oder lass es stehen und stell einzelne Geräte von Hand um.
+* **Für diesen Verkehr prüft der Router nichts:** Die Umleitung der Zeitabfragen (`ntp`) greift ins Internet nicht, und
+  `limit` bremst nur den Upload.
 * Portfreigaben und Kindersicherung am Internet-Router funktionieren weiter, er sieht die echten Adressen.
 * **Sauberer** ist auf Dauer ein eigenes kleines VLAN nur für den Internet-Router. Dann ist der cfm-Router für alle das
   Gateway, und dieser Schalter entfällt.
@@ -1652,8 +1678,9 @@ Standorts lösen die Router über den Tunnel auf. Seine Verwaltung (Management-V
 
 cfm gibt ausgewählten VLANs IPv6 und schützt sie nach derselben Policy wie IPv4.
 
-1. **Präfix.** Hast du ein festes, trag es in `global.rsc` ein: `"ipv6"={"prefix"="2001:db8:5::/48"}`. Bekommst du es
-   vom Provider, bleibt `prefix` leer, und das Hostfile des Routers bekommt `"wan"={…;"dhcp6"="yes"}`. Der
+1. **Präfix.** Hast du ein festes, trag es in `global.rsc` ein: `"ipv6"={"prefix"="2001:db8:5::/48"}`. Der
+   Internet-Router braucht dann eine Route für dieses Präfix zum cfm-Router, der cfm-Router im Hostfile `gw6` für die
+   Gegenrichtung. Bekommst du es vom Provider, bleibt `prefix` leer, und das Hostfile des Routers bekommt `"wan"={…;"dhcp6"="yes"}`. Der
    Internet-Router muss dann Präfixe an andere Router weitergeben (Fritz!Box: IPv6-Einstellungen im Heimnetz,
    DHCPv6-Server, „IA_PD“).
 2. **Interne Adressen** (empfohlen): ein zufälliges /48 unter `"ula"`:
@@ -1693,7 +1720,8 @@ HA alle WLAN-Clients aller APs, und die Schalter aus 11.2 bis 11.4 nutzen densel
 Prüfung ein. Sonst legt jedes Gerät ein eigenes Zertifikat an, dann muss die Prüfung aus bleiben.
 
 * Ohne `"ssl"="yes"` ginge das Passwort im Klartext durchs Netz. Für den Umstieg hält `"plain"="yes"` beide Wege offen.
-* Steht HA nicht im Management-VLAN, geben cfm-Router den Weg dorthin selbst frei.
+* Steht HA nicht im Management-VLAN, geben cfm-Router den Weg dorthin selbst frei. Routet noch ein
+  Gerät außerhalb von cfm, erlaube dort TCP 8729 von HA ins Management-VLAN.
 * Zieht der CAPsMAN um, ändere in HA die Adresse.
 
 Die ausführliche Anleitung für alle vier Anbindungen: [home-assistant.md](home-assistant.md).
@@ -1760,6 +1788,7 @@ beim jeweiligen Gerät. Auch dieser Server bekommt eine Schnittstelle im Managem
    Gib sie dem Benutzer und teile den „Default Stream“ mit ihm.
 3. **DNS-Log getrennt aufheben (optional):** ein eigenes „Index Set“ mit 7 Tagen und ein Stream mit der Regel `message`
    passt auf `^\S+ (query from |done query: |local query: |\[adlist\])`, „Remove matches from Default Stream“ an.
+   Teile diesen Stream nicht mit `librenms`, sonst füllt er dort die Log-Seiten der Router.
 
 **In LibreNMS** (auf dem Server, als Benutzer `librenms`), das Passwort danach in der Oberfläche unter Global Settings →
 External → Graylog:
@@ -1854,6 +1883,9 @@ gibt es auch.
 **Proxmox:** Das Werkzeug unter `tools/pve/` läuft als Timer auf dem Host und trägt jeden Gast mit dem Tag `cfm` ein.
 Gibt es den Gast nicht mehr, entfernt es die Lease. Anleitung: [tools/pve/README_de.md](../../tools/pve/README_de.md).
 
+**Zertifikat für den Gast:** Mit `"acme"="<acme-dns-subdomain>"` unter `lease` und `acme=yes` am Aufruf nennt cfm den
+CNAME, den du beim DNS-Anbieter für `_acme-challenge.<name>.<domain>` anlegst.
+
 **Aus Home Assistant oder anderen Programmen** geht es auch per https: `"rest"="yes"`, Passwort mit `$cfmSecret
 key=user.cfm-lease`, Aufruf mit `cfm-lease.sh -r`.
 
@@ -1867,7 +1899,8 @@ Assistant vertrauen ihm dann ohne Warnung, solange du den Namen benutzt und nich
 
 **So läuft es:** Das Gerät erzeugt seinen Schlüssel selbst und gibt ihn nie heraus. Es legt nur eine Anfrage bereit. Ein
 kleiner Linux-Dienst, der **Signer**, holt sie beim Manager ab, lässt sie von der CA bestätigen und stellt das
-Zertifikat bereit. Der Manager verteilt es. Rechtzeitig vor dem Ablauf beginnt das von vorn, ganz ohne dich.
+Zertifikat bereit. Der Manager verteilt es. 30 Tage vor dem Ablauf
+(`renew` in `tls`) beginnt das von vorn, ganz ohne dich.
 
 **Einrichten**
 
@@ -1911,6 +1944,7 @@ der nur dieses Skript starten darf, ein Lese-Benutzer `cfm-git` auf dem Manager,
 | **Ein Switch eines MLAG-Paars fällt aus** | doppelt angeschlossene Geräte laufen über den anderen weiter | Gerät tauschen (7.4) |
 | **Eine Aufnahme hängt** | sie endet nach 60 Minuten, der Port fällt zurück | `$cfmOnboardStatus` und Log lesen, `$cfmOnboardAbort` |
 | **Ein RouterOS-Update schlägt fehl** | das Gerät bleibt auf der alten Version | Log am Gerät lesen, neuen Auftrag erteilen |
+| **Das Inventar ist weg oder überschrieben** | die Geräte laufen mit ihrem Stand weiter | aus dem Overlay oder Git zurückholen. Sonst je Gerät `$cfmEnroll name=<n> ip=<ip> role=<rolle> ring=<r>`, das liest die Seriennummer neu |
 
 **Der Primary-Manager fällt aus.** Alle Geräte laufen mit ihrem Stand weiter, nur Änderungen gehen nicht. Der
 Backup-Manager meldet den Ausfall. Dauert es länger, übernimmt er:
@@ -1921,8 +1955,8 @@ Backup-Manager meldet den Ausfall. Dauert es länger, übernimmt er:
 
 **Beide Manager sind verloren.** Alles Nötige liegt im Git-Repo (11.10), sofern du es eingerichtet hast: `work/`,
 `meta/`, `archive/` und das Backup des Vaults unter `vault/`. Setz einen neuen Manager auf und spiel es zurück. Das
-Backup des Vaults öffnest du mit `vaultpw`, am sichersten auf einem Gerät desselben Modells. Fehlen dir die Schlüssel,
-nimmst du die Geräte neu auf (Kapitel 7), ihre Konfiguration kommt wieder aus dem Archiv.
+Backup des Vaults öffnest du mit `vaultpw`, am sichersten auf einem Gerät desselben Modells. Ob dabei alle Schlüssel
+zurückkommen, ist nicht getestet. Fehlen sie, nimmst du die Geräte neu auf (Kapitel 7), ihre Konfiguration kommt wieder aus dem Archiv.
 
 **Der Manager wurde ersetzt, und die Geräte lehnen ihn ab** („host key not trusted“). Das passiert nur mit
 `"sshHostKeys"="pin"`. `$cfmHostKeyRestore name=<alter-name>` spielt den alten Schlüssel aus dem Vault ein.
@@ -1943,14 +1977,19 @@ nicht für jeden zugänglich aufgestellt.
 * Verdächtig? `$cfmRekey host=<gerät>` gibt ihm einen neuen Schlüssel.
 
 **SSH-Host-Keys prüfen** (`"sshHostKeys"="pin"`, ab RouterOS 7.25). Ohne diese Einstellung könnte sich im
-Management-VLAN jemand als Manager oder als Gerät ausgeben. Manifeste sind trotzdem geschützt. Secrets sind es auch,
-außer jemand sitzt genau zwischen beiden und verändert den Verkehr, davor schützt nur `pin`. Wir empfehlen die
-Einstellung, haben sie aber noch nicht auf Hardware erprobt. Einschalten: Wert setzen, `$cfmCheck`, releasen. Zurück:
-Wert löschen, releasen. Der Vault hebt die Schlüssel der Manager für den Fall eines Austauschs auf.
+Management-VLAN jemand als Manager oder als Gerät ausgeben. Manifeste kann er trotzdem nicht fälschen, höchstens ein
+altes noch einmal ausliefern. Auch Secrets sind geschützt, außer jemand sitzt genau zwischen beiden und verändert den
+Verkehr, davor schützt nur `pin`. Wir empfehlen die Einstellung, haben sie aber noch nicht auf Hardware erprobt.
+Einschalten: Wert setzen, `$cfmCheck`, releasen. Zurück: Wert löschen, releasen. Der Vault hebt die Schlüssel der Manager für den Fall eines Austauschs auf.
 
 **SSH-Schlüssel erneuern** mit `$cfmRekey host=<gerät> sftp=yes`, die Manager zuletzt. Dein eigenes SSH meldet danach
 einmal einen geänderten Schlüssel (`ssh-keygen -R <adresse>`). Mit Git-Sicherung braucht auch der Git-Host den neuen
 Schlüssel des Managers (`meta/hostkeys/<manager>.pub`).
+
+**Kurz ausgesperrt:** RouterOS gibt private Schlüssel nur als Datei her. Muss cfm einen anfassen (Schlüssel erneuern,
+sichern oder für einen neuen Admin hinterlegen, Aufnahme mit Onboarding-Schlüssel), sperrt und trennt es solange alle
+Benutzer ohne volle Rechte auf diesem Gerät. Das dauert wenige Sekunden. Geräte und Home Assistant verbinden sich danach
+von selbst neu. Bricht der Vorgang ab, sind sie nach 2 Minuten wieder frei.
 
 **Firewall**
 
@@ -2190,6 +2229,7 @@ Du erkennst sie am Namen `cfm-…` oder am Kommentar `cfm:…` bzw. `cfm-sys:…
 | `cfm:fwb`, `cfm:fw6` in der Firewall | überall | kleine Firewall für IPv4 und IPv6 |
 | Skripte `cfm-mgr`, `cfm-mgr-…`, Scheduler `cfm-mgr-tick`, `cfm-mgr-onb-tick`, `cfm-mgr-boot` | Manager | Befehle, Takt, Onboarding |
 | Benutzer `cfmd-<gerät>` | Manager | Lesezugang jedes Geräts, auf dem Backup-Manager gesperrt |
+| Scheduler `cfm-keyguard` | Geräte, meist Manager, vorübergehend | gibt Benutzer wieder frei, die während eines Schlüssel-Exports gesperrt sind (Kapitel 13) |
 | Benutzer `cfm-cert`, `cfm-netbox`, `cfm-lease`, `cfm-git` | Primary, je nach Einstellung | Anbindungen (Kapitel 11) |
 | Skript `cfm-fleet` | Primary | Zustand aller Geräte für Home Assistant, wird nie ausgeführt |
 | Skripte `cfm-reprov`, `cfm-reprov-all`, `cfm-ssid-…` | CAPsMAN | Radios neu einrichten, SSIDs schalten (Kapitel 9) |
@@ -2211,15 +2251,17 @@ eine ID, [messages.md](messages.md) erklärt sie alle.
 | Symptom | Ursache | Abhilfe |
 |---|---|---|
 | Release bricht mit „Prüfung“ ab | Fehler in den Daten | Meldung lesen, beheben. Bewusst trotzdem: `force=yes` |
-| „Ein anderes Release … läuft noch“ (`cfm-MGR072`) | eine Automatik oder ein zweiter Admin gibt gerade frei | gleich noch einmal |
+| „Ein anderes Release … läuft noch“ (`cfm-MGR072`) | eine Automatik oder ein zweiter Admin gibt gerade frei, oder du hast ein Release mit Strg-C abgebrochen | gleich noch einmal, nach Strg-C siehe 8.2 |
 | Gerät meldet `failed <datei>: …` und `bad` | Fehler in Daten oder Template, das Gerät ist zurückgerollt | beheben, neu releasen |
 | `failed … entry already exists` | dasselbe Objekt gibt es schon von Hand | von Hand Angelegtes löschen, `$cfmPush host=<n> force=yes` |
 | `rollback-watchdog` | nach dem Apply war der Manager nicht mehr erreichbar | Ports und VLANs im Hostfile prüfen |
+| `cfm-SYS019`: Port nicht neu gestartet | der Port führt zum Manager, cfm schaltet ihn nicht selbst aus und ein | kommt getaggter Verkehr nicht an, den Port von Hand aus- und einschalten |
 | „kein Manager erreichbar“ | Verbindung, Route oder Firewall zum Manager | Ping vom Gerät, `managers` prüfen. Kurze Aussetzer fängt der Agent selbst ab |
 | … aber nur nach einem Start von Hand | `cfm-agent` aus einer Admin-Sitzung hat nicht den richtigen Schlüssel | `$cfmPush host=<n>` am Manager |
 | „Manifest-MAC ungültig“ | der Geräteschlüssel passt nicht, z.B. nach einem Reset | `$cfmEnroll name=<n> ip=<ip> rekey=yes` |
 | „host key not trusted“ | mit `sshHostKeys` `pin`: der Manager hat einen neuen Schlüssel | `$cfmHostKeyRestore` (Kapitel 12) |
 | Secrets-Stand bleibt alt | Gerät nicht per SSH erreichbar | `$cfmSecretPush host=<n>` und Ausgabe lesen |
+| „Schlüssel nicht exportiert“ (`cfm-SEC035`, `cfm-SEC036`) | ein zweiter Export lief, oder eine Sitzung mit Leserecht ließ sich nicht trennen | nach 2 Minuten noch einmal. Bleibt es dabei, `/user/active/print` ansehen und die Sitzung beenden |
 | „Identitätsprüfung fehlgeschlagen“ | falscher Geräteschlüssel, oder ein anderes Gerät antwortet unter der Adresse | Gerät prüfen, nach einem Reset `$cfmEnroll … rekey=yes` |
 | `cfm-APL078`, kein Apply | zu wenig freier Speicher für die Sicherung | unter Files aufräumen |
 | `cfm-mgr` meldet „aus work/lib/ …“ | normal nach dem Hochladen einer neuen cfm-Version | erledigt sich mit dem Release |
@@ -2274,6 +2316,7 @@ eine ID, [messages.md](messages.md) erklärt sie alle.
 | „RouterOS … älter als …“ | kein Internet im Onboarding-VLAN | Router und Policy prüfen, sonst von Hand aktualisieren |
 | Gerät `nicht aufgenommen` | nur vorgemerkt | aufnehmen oder aus dem Inventar löschen |
 | „zu wenig Platz“ beim Update | Gerät mit kleinem Speicher | eingebautes Update nutzen (8.6) |
+| `cfm-ONB100`: Update-Prüfung gescheitert | kein Internet oder DNS im Onboarding-VLAN | die Aufnahme geht mit der vorhandenen Version weiter, danach `$cfmUpgrade` |
 | `Fenster verpasst` | Pakete kamen zu spät | neuen Auftrag erteilen |
 | `fw X!` im Status | RouterBOARD-Firmware nicht aktualisiert | am Gerät `/system/routerboard/upgrade`, dann neu starten |
 | Log `cfm-APL044 … Neustart zum Aktivieren` | gewollt, neue Firmware braucht einen Neustart | nichts |
@@ -2286,7 +2329,7 @@ eine ID, [messages.md](messages.md) erklärt sie alle.
 | LibreNMS: „403“ bei Graylog | Rolle `Reader` darf nicht suchen | eigene Rolle anlegen (11.6) |
 | cfm-Editor: „Anmeldung abgelaufen“ | Passwort geändert oder anderswo vertippt | neu anmelden, ungespeicherte Änderungen bleiben |
 | cfm-Editor: WLAN-Schild gesperrt | Passphrase nicht im Vault | `$cfmSecret key=psk.<ssid> value=…` |
-| `cfm-lease`: „nur für …“ (`cfm-MGR071`) | mit einem anderen Benutzer aufgerufen | als `cfm-lease` anmelden |
+| `cfm-lease` abgelehnt: „User … ist nicht angemeldet“ (`cfm-MGR071`) | mit einem anderen Benutzer aufgerufen | als `cfm-lease` anmelden |
 
 ---
 

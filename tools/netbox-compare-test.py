@@ -367,7 +367,7 @@ class AbgleichTest(unittest.TestCase):
         self.assertTrue(finde(items, "Geräte", "sw1", "abweichung", "Rolle"))
         self.assertTrue(finde(items, "Geräte", "rtr1", "hinweis", "Modell NetBox hAP ax3"))
         self.assertTrue(finde(items, "Geräte", "rtr1", "abweichung", "MGMT-IP NetBox 192.168.10.250"))
-        # Modell CRS326-24G-2S+RM passt zu board-name CRS326-24G-2S+
+        # model CRS326-24G-2S+RM matches board-name CRS326-24G-2S+
         self.assertFalse(finde(items, "Geräte", "sw1", text="Modell"))
 
     def test_fremdgeraet_ohne_cfm_role(self):
@@ -408,7 +408,7 @@ class AbgleichTest(unittest.TestCase):
         p = plan_basis()
         ifs = p["interfaces"]["sw1"]
         ifs["ether3"]["spec"] = "access:30"           # profile differs
-        ifs["ether2"]["untag"] = 30                    # erbt access:20, 802.1Q sagt 30
+        ifs["ether2"]["untag"] = 30                    # inherits access:20, 802.1Q says 30
         ifs["ether9"] = iface()                        # does not exist on the device
         ifs["ether6"]["lag"] = None                    # slave not in the LAG
         del ifs["ether7"]                              # on the device, missing in NetBox

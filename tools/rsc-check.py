@@ -37,7 +37,7 @@ REGELN = {'klammer-anfang': T('TRC001'), 'escape-argument': T('TRC002'), 'return
 GERAETEMENUES = re.compile(r"^/(system/routerboard|system/gps|interface/ethernet/switch|"
                            r"interface/ethernet/poe|interface/wireless|interface/lte|interface/w60g|"
                            r"ip/ssh/known-hosts)(/|$)")
-# Quellen, deren Text :deserialize umdeutet (Version -> IP, Datum/Uhrzeit -> Zeitwert)
+# Sources whose text :deserialize reinterprets (version -> IP, date/time -> time value)
 JSON_QUELLE = (r"\[\s*/system[/ ](?:resource[/ ]get\s+version|routerboard[/ ]get\s+[\w-]*firmware"
                r"|clock[/ ]get\s+(?:date|time)|package[/ ](?:update[/ ])?get\s+[\w-]*version)\s*\]")
 JSON_VAR = re.compile(r":(?:local|set)\s+(\w+)\s+" + JSON_QUELLE)
@@ -71,7 +71,7 @@ def tokenize(text):
     stmt_pos = True                          # a comment may start here
     while i < n:
         c = text[i]
-        if c == "\\" and text.startswith("\n", i + 1):      # Zeilenfortsetzung
+        if c == "\\" and text.startswith("\n", i + 1):      # line continuation
             i, line = i + 2, line + 1
             continue
         if c == "\\" and text.startswith("\r\n", i + 1):
@@ -149,7 +149,7 @@ def check_rsc(path, text):
     for line in unclosed:
         add(line, "syntax")
     stack = [Frame("block", 1, False)]
-    daten = []                 # Zeilenbereiche offener Array-Literale
+    daten = []                 # line ranges of open array literals
     line_start = True
     for kind, val, line, esc in toks:
         fr = stack[-1]
@@ -195,7 +195,7 @@ def check_rsc(path, text):
                 if pw == "in=" and fr.words[:1] == [":onerror"]:
                     onerr = True
                 elif pw == "do=" and fr.words[:1] in ([":global"], [":local"]):
-                    onerr = False                   # Funktionsrumpf
+                    onerr = False                   # function body
                 # Statements are in do={…}, else={…}, :onerror … in={…} and in a block at the start of a statement;
                 # everything else is an array literal, and RouterOS does not tolerate comment lines in there.
                 stmt = pw in ("do=", "else=") or (pw == "in=" and fr.words[:1] == [":onerror"])

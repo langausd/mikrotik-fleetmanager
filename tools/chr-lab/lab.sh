@@ -32,10 +32,10 @@ gfwd() { command -v nc >/dev/null && echo ",guestfwd=tcp:10.0.2.100:80-cmd:nc 12
 # LABLINKS="1-2 2-3 2-3 2-4 3-4" sets the links freely (per link a pair of VM numbers, smaller one first; twice = two
 # cables); per VM the ports count from ether2 on in the order of the list. Not a multicast hub: that mirrors every VM
 # its own frames back, RSTP then sees a loop and blocks the port.
-links() { # links <anzahl>
+links() { # links <number>
   if [ -n "${LABLINKS:-}" ]; then echo "$LABLINKS"; else local j; for j in $(seq 2 "$1"); do printf '1-%s ' "$j"; done; fi
 }
-topo() { # topo <vm> <anzahl>
+topo() { # topo <vm> <number>
   local i=$1 n=$2 l a b k=0 e=1 m args=""
   for l in $(links "$n"); do
     k=$((k + 1)); a=${l%-*}; b=${l#*-}
@@ -47,7 +47,7 @@ topo() { # topo <vm> <anzahl>
   echo "$args"
 }
 
-askpass() { # leeres Passwort fuer frische CHRs
+askpass() { # empty password for fresh CHRs
   printf '#!/bin/sh\necho "%s"\n' "${LAB_PASS:-}" > "$LAB/askpass"; chmod +x "$LAB/askpass"
 }
 
@@ -60,7 +60,7 @@ start)
   n=${2:-3}
   [ -f "$CHR_IMG" ] || { echo "CHR image missing (CHR_IMG=$CHR_IMG)"; exit 1; }
   [ -f "$KEY" ] || ssh-keygen -q -t ed25519 -N "" -f "$KEY"
-  cd "$LAB"   # relative Socket-Pfade (Unix-Sockets max. 108 Zeichen)
+  cd "$LAB"   # relative socket paths (Unix sockets at most 108 characters)
   # if the memory is not enough, the kernel ends VMs without a word - in the test it then says "not reachable"
   free=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo 2>/dev/null || echo 0)
   [ "$free" = 0 ] || [ "$free" -gt $((n * (MEM + 60))) ] || echo "warning: only $free MB of memory free for $n VMs" >&2

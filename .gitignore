@@ -1,9 +1,9 @@
-# Private Standortdaten (Overlay für tools/upload-seed.sh --overlay site, angelegt mit
-# tools/new-site.py) – nie ins Repo
+# Private site data (overlay for tools/upload-seed.sh --overlay site, created with
+# tools/new-site.py) – never into the repo
 site/
 site-*/
 
-# Testlabor-Artefakte (VM-Disks und CHR-Images gehören nicht ins Repo)
+# Test lab artifacts (VM disks and CHR images do not belong into the repo)
 .lab/
 *.qcow2
 *.img
@@ -11,16 +11,16 @@ site-*/
 *.serial
 *.pid
 
-# Editor-Dateien (Emacs: Sicherungskopien, Auto-Save, Sperrdateien)
+# Editor files (Emacs: backup copies, auto-save, lock files)
 *~
 \#*#
 .#*
 
-# Python (Tests von tools/rsc-check.py)
+# Python (tests of tools/rsc-check.py)
 __pycache__/
 
-# Release-Archive (tools/release-build.py)
+# Release archives (tools/release-build.py)
 dist/
 
-# Claude Code: lokale Einstellungen und Laufzeitdateien je Rechner (enthalten Standortdaten) – nie ins Repo
+# Claude Code: local settings and run-time files per computer (contain site data) – never into the repo
 .claude/

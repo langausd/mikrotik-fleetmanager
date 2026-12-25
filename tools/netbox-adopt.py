@@ -201,7 +201,7 @@ def natkey(s):
     return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", s)]
 
 
-# ---------------------------------------------------------------- Hostfile
+# ---------------------------------------------------------------- Host file
 
 def _host_block(lines):
     """Line range from ':global cfmHost {' to the closing '}' -> (start, end) or None"""
@@ -235,7 +235,7 @@ def set_map(text, key, want, hinweise, wer):
     m = kre.match(lines[bi])
     rest = m.group(2)
     if rest.strip():
-        # einzeilig: "ports"={"a"="b";"c"="d"};
+        # one line: "ports"={"a"="b";"c"="d"};
         mm = re.match(r'^(.*?)\}(;?)\s*$', rest)
         if not mm:
             hinweise.append(T("TNA002", w=wer, k=key))
@@ -246,7 +246,7 @@ def set_map(text, key, want, hinweise, wer):
         cur.update(want)
         lines[bi] = '%s"%s"={%s}%s' % (m.group(1), key, ";".join('"%s"="%s"' % (k, cur[k]) for k in order), mm.group(2))
         return "\n".join(lines)
-    # mehrzeilig
+    # several lines
     ei = next((i for i in range(bi + 1, en + 1) if re.match(r"^\s*\}(;?)\s*$", lines[i])), None)
     if ei is None:
         hinweise.append(T("TNA003", w=wer, k=key))
@@ -301,7 +301,7 @@ def host_scalar(text, key):
     return m.group(1) if m else None
 
 
-# ---------------------------------------------------------------- RouterOS-Arrays lesen (mlag.rsc, wireguard.rsc, bonds)
+# ---------------------------------------------------------------- Read RouterOS arrays (mlag.rsc, wireguard.rsc, bonds)
 
 _TOK = re.compile(r'\s+|#[^\n]*|"(?:\\.|[^"\\])*"|->|[{}();=]|\$?-?[A-Za-z0-9_.:/+]+')
 

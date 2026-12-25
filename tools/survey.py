@@ -61,8 +61,8 @@ class Auswertung:
     def __init__(self):
         self.boegen = {lg: bogen(lg) for lg in ("de", "en")}
         self.n = 0
-        self.zahl = {}          # (Nr, Optionsindex) -> Stimmen
-        self.frei = {}          # Nr -> [Text]
+        self.zahl = {}          # (no, index of the option) -> votes
+        self.frei = {}          # no -> [text]
         self.quellen = []
 
     def option(self, nr, text):
@@ -90,7 +90,7 @@ class Auswertung:
             if frei and frei.strip() not in LEER:
                 self.frei.setdefault(nr, []).append(frei.strip())
 
-    # ------------------------------------------------------------ Quellen
+    # ------------------------------------------------------------ Sources
     def issue(self, body, quelle):
         """Text of an issue from the form: sections '### <no>. <question>'"""
         felder = {}
@@ -154,7 +154,7 @@ class Auswertung:
         fertig()
         self.antwort(felder, quelle)
 
-    # ------------------------------------------------------------ Bericht
+    # ------------------------------------------------------------ Report
     def bericht(self, lang, T, kontakte=False):
         b = self.boegen[lang]
         z = ["# " + T("TSU001"), "", T("TSU002", n=self.n), ""]

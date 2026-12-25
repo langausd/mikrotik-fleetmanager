@@ -1,14 +1,14 @@
-// cfm-qr.js – QR-Code-Encoder für das WLAN-Schild im cfm-Editor (DT3.4.1). build.py setzt die Datei an der
-// Marke im Editor ein; eigene Datei, damit tools/editor/cfm-qr-test.py sie allein prüfen kann (gjs + zbar).
-// Kein CDN: Der Editor lädt seinen Code vom Gerät. Byte-Modus (UTF-8), Fehlerkorrektur M wie tools/wifi-sign.py,
-// Version 1–40 nach Bedarf, Maske nach den Strafpunkten der Norm (ISO/IEC 18004).
+// cfm-qr.js – QR code encoder for the Wi-Fi sign in the cfm editor (DT3.4.1). build.py inserts the file at the mark in
+// the editor; a file of its own, so that tools/editor/cfm-qr-test.py can check it alone (gjs + zbar). No CDN: the
+// editor loads its code from the device. Byte mode (UTF-8), error correction M like tools/wifi-sign.py, version 1–40 as
+// needed, mask by the penalty points of the standard (ISO/IEC 18004).
 const cfmQr = (() => {
-  // Je Version (Index 1–40) bei Stufe M: Fehlerkorrektur-Bytes je Block und Zahl der Blöcke
+  // Per version (index 1–40) at level M: error correction bytes per block and number of blocks
   const ECC = [0, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28,
     28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
   const BLK = [0, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29,
     31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
-  // Galois-Feld GF(256), Polynom 0x11D
+  // Galois field GF(256), polynomial 0x11D
   const mul = (x, y) => {
     let z = 0;
     for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11d); z ^= ((y >>> i) & 1) * x; }
@@ -54,7 +54,7 @@ const cfmQr = (() => {
     (x, y) => ((x * y) % 2 + (x * y) % 3) % 2 === 0, (x, y) => ((x + y) % 2 + (x * y) % 3) % 2 === 0,
   ];
 
-  // Strafpunkte der Norm: Läufe ab 5 gleichen Modulen, 2x2-Blöcke, Finder-ähnliche Muster, Hell/Dunkel-Verhältnis
+  // Penalty points of the standard: runs of 5 or more equal modules, 2x2 blocks, finder-like patterns, light/dark ratio
   function penalty(m) {
     const n = m.length;
     let p = 0;
@@ -88,13 +88,13 @@ const cfmQr = (() => {
     return p;
   }
 
-  // text -> {size, mod}: mod[y][x] true = dunkel, ohne Ruhezone
+  // text -> {size, mod}: mod[y][x] true = dark, without the quiet zone
   function encode(text) {
     const bytes = Array.from(new TextEncoder().encode(text));
     let v = 1;
     while (v <= 40 && 4 + (v < 10 ? 8 : 16) + bytes.length * 8 > dataCodewords(v) * 8) v++;
     if (v > 40) throw new Error({%EDT500%});
-    // Bitstrom: Modus 0100, Länge, Daten, Ende, auffüllen
+    // Bit stream: mode 0100, length, data, end, padding
     const bits = [];
     const put = (val, len) => { for (let i = len - 1; i >= 0; i--) bits.push((val >>> i) & 1); };
     put(4, 4);
@@ -106,7 +106,7 @@ const cfmQr = (() => {
     for (let pad = 0xec; bits.length < cap; pad ^= 0xec ^ 0x11) put(pad, 8);
     const data = [];
     for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(''), 2));
-    // Blöcke mit Reed-Solomon, verschränkt
+    // Blocks with Reed-Solomon, interleaved
     const nb = BLK[v];
     const el = ECC[v];
     const raw = Math.floor(rawModules(v) / 8);
@@ -126,7 +126,7 @@ const cfmQr = (() => {
     for (let i = 0; i < blocks[0].length; i++) {
       blocks.forEach((b, j) => { if (i !== shortLen - el || j >= nShort) cw.push(b[i]); });
     }
-    // Matrix mit Funktionsmustern
+    // Matrix with function patterns
     const size = v * 4 + 17;
     const mod = Array.from({ length: size }, () => new Array(size).fill(false));
     const fn = Array.from({ length: size }, () => new Array(size).fill(false));
@@ -149,7 +149,7 @@ const cfmQr = (() => {
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(ax + dx, ay + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
     }));
     const format = (mask) => {
-      const d = (0 << 3) | mask;           // Stufe M = 00
+      const d = (0 << 3) | mask;           // level M = 00
       let r = d;
       for (let i = 0; i < 10; i++) r = (r << 1) ^ ((r >>> 9) * 0x537);
       const b = ((d << 10) | r) ^ 0x5412;
@@ -161,7 +161,7 @@ const cfmQr = (() => {
       for (let i = 8; i < 15; i++) set(8, size - 15 + i, bit(i));
       set(8, size - 8, true);
     };
-    format(0);                              // reserviert die Felder vor dem Einsetzen der Daten
+    format(0);                              // reserves the fields before the data are inserted
     if (v >= 7) {
       let r = v;
       for (let i = 0; i < 12; i++) r = (r << 1) ^ ((r >>> 11) * 0x1f25);
@@ -173,7 +173,7 @@ const cfmQr = (() => {
         set(a, c, d); set(c, a, d);
       }
     }
-    // Daten im Zickzack von unten rechts
+    // Data in a zigzag from the bottom right
     let bi = 0;
     for (let right = size - 1; right >= 1; right -= 2) {
       if (right === 6) right = 5;
@@ -200,7 +200,7 @@ const cfmQr = (() => {
     return { size, mod, version: v, mask: best };
   }
 
-  // SVG mit Ruhezone von 4 Modulen, ein Pfad aus Rechtecken je Zeilenlauf
+  // SVG with a quiet zone of 4 modules, one path of rectangles per run in a line
   function svg(text) {
     const q = encode(text);
     const n = q.size + 8;
@@ -218,7 +218,7 @@ const cfmQr = (() => {
       '<rect width="' + n + '" height="' + n + '" fill="#fff"/><path fill="#000" d="' + d + '"/></svg>';
   }
 
-  // WLAN-Zugang wie tools/wifi-sign.py: WPA für WPA2 (auch gemischt), SAE nur bei reinem WPA3, nopass ohne Schlüssel
+  // Wi-Fi credentials like tools/wifi-sign.py: WPA for WPA2 (also mixed), SAE only for pure WPA3, nopass without a key
   const authType = (sec) => {
     const s = String(sec || '').toLowerCase();
     if (!s || s === 'none') return 'nopass';

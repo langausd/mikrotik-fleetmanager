@@ -1,11 +1,11 @@
-// cfm-DNS (DN3.2): Lesezeichen für WebFig eines Routers (Rolle router mit dns.rsc self). Zeigt die DNS-Abfragen
-// aus dem RAM-Puffer cfmdns (DN3.1): gesperrte Namen der letzten Minuten, Top-Domains, Freischaltungen. Ein User
-// der Gruppe cfm-dns (self.user, nur Lesen) sieht nur die Abfragen der eigenen IP, ein User mit Schreibrecht
-// alle. „Freischalten anfragen“ schreibt per /execute einen Log-Eintrag und startet das Skript cfm-dnsreq: es
-// schaltet die Domain für self.hours frei (außer self.deny) und meldet sie an notify.url. Admins machen eine
-// befristete Freischaltung dauerhaft (dnsui:perm) oder entfernen sie. Liest per REST derselben Adresse (kein
-// CORS), das Log immer ganz (RouterOS filtert REST-Abfragen des Logs nicht nach Zeit oder .id).
-// Bauen: tools/editor/build.py -> install.html
+// cfm-DNS (DN3.2): bookmark for WebFig of a router (role router with dns.rsc self). Shows the DNS requests from the RAM
+// buffer cfmdns (DN3.1): blocked names of the last minutes, top domains, permissions. A user of the group cfm-dns
+// (self.user, only reading) only sees the requests of the own IP, a user with write permission all of them. "Request
+// permission" writes a log entry with /execute and starts the script cfm-dnsreq: it allows the domain for self.hours
+// (except self.deny) and reports it to notify.url. Admins make a temporary permission permanent (dnsui:perm) or remove
+// it. Reads through REST of the same address (no CORS), always the whole log (RouterOS does not filter REST queries of
+// the log by time or .id).
+// Build: tools/editor/build.py -> install.html
 (() => {
   const STAND = '@@STAND@@';
   const alt = window.__cfmDns;
@@ -55,7 +55,7 @@
   document.body.append(root);
   const $ = (sel) => root.querySelector(sel);
 
-  // ---------- REST (wie cfm-Monitor: no-store, Anmeldung per XHR) ----------
+  // ---------- REST (like cfm-Monitor: no-store, login by XHR) ----------
   async function rest(method, path, body) {
     const r = await fetch('/rest' + path, {
       method, cache: 'no-store', headers: { 'Content-Type': 'application/json' },
@@ -64,8 +64,8 @@
     const t = await r.text();
     let j = null;
     try { j = t ? JSON.parse(t) : null; } catch (e) { j = t; }
-    // Anmeldung abgelaufen (TODO 116, wie cfm-Monitor): RouterOS antwortet 401 ohne WWW-Authenticate, der Browser
-    // fragt nicht selbst - zurück zur Anmeldung mit Hinweis statt "401" bei jeder Abfrage
+    // Login expired (TODO 116, like cfm-Monitor): RouterOS answers 401 without WWW-Authenticate, the browser does not
+    // ask itself - back to the login with a notice instead of "401" with every request
     if (r.status === 401 && $('header')) { stop(); sess('cfmRestOk', ''); loginView({%DNU110%}); }
     if (!r.ok) throw new Error(r.status + ' ' + ((j && (j.detail || j.message)) || t));
     return j;
@@ -83,10 +83,10 @@
     } catch (e) { return ''; }
   };
 
-  // ---------- Wer bin ich? ----------
-  // Rechte: Schreibrecht in der Gruppe = Admin (sieht alle Clients, macht dauerhaft). Eigene IP: /user/active zeigt
-  // jede REST-Anfrage mit Adresse - dieselbe Abfrage zweimal, gemeinsame Adressen bleiben (ein zweites Gerät mit
-  // demselben User fällt so meist heraus, sonst Auswahl)
+  // ---------- Who am I? ----------
+  // Rights: write permission in the group = admin (sees all clients, makes permanent). Own IP: /user/active shows every
+  // REST request with its address - the same query twice, common addresses stay (a second device with the same user
+  // mostly drops out this way, otherwise a choice)
   async function whoami() {
     const u = (await rest('GET', '/user?name=' + encodeURIComponent(S.user)))[0];
     if (!u) throw new Error({%DNU001 user=S.user%});
@@ -102,7 +102,7 @@
     if (!S.sel) S.sel = S.admin ? '' : S.ip;
   }
 
-  // Einstellungen der Selbstbedienung aus dem Skript cfm-dnsreq (vom Apply geschrieben): Dauer und deny
+  // Settings of the self-service from the script cfm-dnsreq (written by the apply): duration and deny
   async function loadSelf() {
     const s = (await rest('GET', '/system/script?name=cfm-dnsreq'))[0];
     S.self = !!s;
@@ -120,7 +120,7 @@
         const nm = l.comment || l['host-name'];
         if (l.address && nm) n[l.address] = nm;
       }
-    } catch (e) { /* ohne Namen weiter */ }
+    } catch (e) { /* go on without names */ }
     S.names = n;
   }
   async function loadStatic() {
@@ -128,10 +128,10 @@
       .filter((x) => /^(dnsui:|cfm:dnsallow:)/.test(String(x.comment || '')));
   }
 
-  // ---------- Log lesen ----------
-  // "query from <IP>: #n <Name>. <Typ>", "done query: #n <Name> <Antwort>"; NXDOMAIN/NODATA als eigener Text. Nur
-  // ein Wort nach #n: bei A/AAAA mit dem gefragten Namen = gesperrt (Adliste, Hardware 7.25), sonst die Antwort
-  // selbst (PTR: der Hostname, NS: der Name). Zeit "YYYY-MM-DD hh:mm:ss" oder nur "hh:mm:ss"
+  // ---------- Read the log ----------
+  // "query from <IP>: #n <name>. <type>", "done query: #n <name> <answer>"; NXDOMAIN/NODATA as a text of its own. Only
+  // one word after #n: for A/AAAA with the requested name = blocked (ad list, hardware 7.25), otherwise the answer
+  // itself (PTR: the host name, NS: the name). Time "YYYY-MM-DD hh:mm:ss" or only "hh:mm:ss"
   function ltime(s) {
     s = String(s || '');
     let m = s.match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)$/);
@@ -175,7 +175,7 @@
   function stop() { if (S.timer) clearInterval(S.timer); S.timer = null; }
   function start() { stop(); S.timer = setInterval(poll, S.every * 1000); poll(); }
 
-  // ---------- Freischalten ----------
+  // ---------- Permissions ----------
   const valid = (d) => d.length <= 253 && /^[a-z0-9_]([a-z0-9_-]*[a-z0-9])?(\.[a-z0-9_]([a-z0-9_-]*[a-z0-9])?)+$/.test(d);
   const denied = (d) => S.deny.find((x) => d === x || d.endsWith('.' + x));
   async function request(name) {
@@ -188,9 +188,9 @@
     note('', {%DNU005 d=d%});
     try {
       await rest('POST', '/execute', { script: ':log info "cfm-dnsreq: ' + d + ' ' + (S.ip || '') + '"; /system/script/run cfm-dnsreq', 'as-string': 'yes' });
-      // Ergebnis aus der Log-Zeile des Skripts (Puffer memory, wenige hundert Zeilen)
+      // Result from the log line of the script (buffer memory, a few hundred lines)
       const l = await rest('GET', '/log?buffer=memory&.proplist=message');
-      // cfm-DNS010:<Ergebnis>:<Domain>:<Anfrage> <Text> (DG1.7.2: Maschinenwerte an der ID)
+      // cfm-DNS010:<result>:<domain>:<request> <text> (DG1.7.2: machine values at the ID)
       const z = l.map((e) => String(e.message)).filter((m) => m.startsWith('cfm-DNS010:') && m.split(' ')[0].split(':')[2] === d).pop();
       await loadStatic();
       if (!z) note('hinweis', {%DNU006%});
@@ -208,7 +208,7 @@
   let msgBox = null;
   function note(cls, txt) { msgBox = txt ? { cls, txt } : null; render(); }
 
-  // ---------- Darstellung ----------
+  // ---------- Rendering ----------
   const who = (ip) => S.names[ip] ? S.names[ip] + ' (' + ip + ')' : ip;
   function rows() {
     const von = S.win ? Date.now() - S.win * 60e3 : 0;

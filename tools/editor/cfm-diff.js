@@ -1,7 +1,7 @@
-  // Zeilen-Diff (TODO 102, DT3.1.3): zwei Fassungen einer Datei als Text im Stil von diff -u mit k Zeilen Kontext,
-  // "" bei gleichem Inhalt. Gleicher Anfang und gleiches Ende werden vorab abgeschnitten, der Rest per längster
-  // gemeinsamer Teilfolge verglichen; über 4 Mio. Zellen (sehr große, ganz verschiedene Dateien) als ein Block.
-  // Knapp geschrieben: jedes Leerzeichen kostet im Lesezeichen drei Zeichen (build.py, Grenze 60 000).
+  // Line diff (TODO 102, DT3.1.3): two versions of a file as text in the style of diff -u with k lines of context, ""
+  // with the same content. The same start and the same end are cut off beforehand, the rest is compared by the longest
+  // common subsequence; above 4 million cells (very big, completely different files) as one block. Written tersely:
+  // every space costs three characters in the bookmark (build.py, limit 60 000).
   const lineDiff=(a,b,k=2)=>{
     const sp=(t)=>String(t).replace(/\r/g,'').split('\n'),A=sp(a),B=sp(b);
     let p=0,q=0;

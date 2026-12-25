@@ -146,7 +146,7 @@ class MemNB:
                 return self.obj("dcim/interfaces", o["termination_id"])["device"] in vs
         if k == "group_id":
             return o.get("group") in vs
-        if k == "vrf_id":   # "null" = globale Tabelle (REST)
+        if k == "vrf_id":   # "null" = global table (REST)
             return o.get("vrf") is None if vs == ["null"] else o.get("vrf") in vs
         if k == "tunnel_id":
             return o.get("tunnel") in vs
@@ -395,7 +395,7 @@ class ImportTest(unittest.TestCase):
         i, out = self.importiere(nb)
         o = nb.obj("dcim/devices", d["id"])
         self.assertEqual(o["serial"], "BBB222")                       # empty -> filled
-        self.assertEqual(o["custom_fields"]["cfm_role"], "switch,manager")  # vorhanden -> bleibt
+        self.assertEqual(o["custom_fields"]["cfm_role"], "switch,manager")  # exists -> stays
         self.assertEqual(o["custom_fields"]["cfm_port_default"], "access:20")
         self.assertEqual(o["role"], ro["id"])
         self.assertEqual(nb.obj("dcim/interfaces", e2["id"])["custom_fields"]["cfm_port"], "access:30")
@@ -433,7 +433,7 @@ class ImportTest(unittest.TestCase):
         self.assertIn("≠ Interface sw1 ether3: 802.1Q tagged, keine VLANs -> ", out)
         self.assertEqual(nb.obj("dcim/devices", d["id"])["custom_fields"]["cfm_role"], "switch,manager")
         self.assertEqual(len(nb.posts), n)
-        i, out = self.importiere(nb, ueber=True)                        # schreibt
+        i, out = self.importiere(nb, ueber=True)                        # writes
         self.assertGreaterEqual(i.ueberschrieben, 3)
         self.assertEqual(nb.obj("dcim/devices", d["id"])["custom_fields"]["cfm_role"], want_role)
         self.assertEqual(nb.obj("dcim/interfaces", e2["id"])["custom_fields"]["cfm_port"], want_spec)

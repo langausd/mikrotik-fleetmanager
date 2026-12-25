@@ -32,7 +32,7 @@ TYPES = ["zigbee", "thread", "milight-rgbw", "milight-cct", "milight-rgbcct", "b
 KEY_RE = re.compile(r"^[a-z][a-z0-9]*$")
 
 
-# ---------------------------------------------------------------- Quellen
+# ---------------------------------------------------------------- Sources
 
 def _round(v):
     return math.floor(float(v) + 0.5)
@@ -112,7 +112,7 @@ def from_ot(text):
     return out
 
 
-# ---------------------------------------------------------------- Ausgabe
+# ---------------------------------------------------------------- Output
 
 def check(e):
     """Errors of an entry as a list of texts (like $cfmCheck and the wizard)."""
@@ -161,7 +161,7 @@ def overlay_aps(site):
     return aps
 
 
-# ---------------------------------------------------------------- interaktiv
+# ---------------------------------------------------------------- Interactive
 
 def ask(prompt, default="", choices=None, inp=input):
     while True:

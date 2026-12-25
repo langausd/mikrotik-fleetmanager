@@ -280,7 +280,7 @@ def _ethernet_typ(t):
     return bool(re.search(r"base-|sfp|xfp|cfp|osfp|gbase|ethernet", str(t or "")))
 
 
-# ---------------------------------------------------------------- Ist: Export (terse)
+# ---------------------------------------------------------------- Actual state: export (terse)
 
 def _tokens(line):
     """Splits an export line into words; "…" with escapes, [ … ] as one word."""
@@ -360,7 +360,7 @@ def _vids(s):
 
 def parse_export(text):
     """-> {"ren": {default-name: name}, "eth_set": [...], "bports": {if: {...}}, "bvlans": [...],
-    "ips": [(adresse, interface)], "bonds": {name: [slaves]}, "vlans": {name: vid}, "wg": [namen]}"""
+    "ips": [(address, interface)], "bonds": {name: [slaves]}, "vlans": {name: vid}, "wg": [names]}"""
     r = {"ren": {}, "eth_set": [], "eth_off": set(), "bports": {}, "bvlans": [], "ips": [], "bonds": {},
          "vlans": {}, "wg": []}
     for line in _lines(text):
@@ -728,7 +728,7 @@ def plan_from_netbox(nb, site, vlan_group=None):
     return plan
 
 
-# ---------------------------------------------------------------- Abgleich
+# ---------------------------------------------------------------- Comparison
 
 # Area (heading in the report, order) -> code in --json; kind -> code
 AREA = {"Geräte": "devices", "Ports": "ports", "Kabel": "cables", "VLANs": "vlans", "Prefixe": "prefixes",
@@ -959,7 +959,7 @@ def abgleich(plan, soll, ist, alle=False):
         if nomode:
             B.hinweis("Ports", n, T("TNC044", p=", ".join(nomode)))
 
-    # --- Kabel ---
+    # --- Cables ---
     peer_plan = {}
     for a, ai, b, bi in plan.get("cables") or []:
         peer_plan[(a, ai)] = (b, bi)
@@ -1023,7 +1023,7 @@ def abgleich(plan, soll, ist, alle=False):
         elif _norm(pv[vid]) != _norm(sv[vid]):
             B.hinweis("VLANs", vid, T("TNC055", nb=pv[vid], c=sv[vid]))
 
-    # --- Prefixe ---
+    # --- Prefixes ---
     snets = {}
     for vid, v in (soll.get("vlans") or {}).items():
         if v.get("net"):
@@ -1047,7 +1047,7 @@ def abgleich(plan, soll, ist, alle=False):
         elif snets[net] and pp_[net] != snets[net]:
             B.abw("Prefixe", net, T("TNC057", nb=pp_[net] or T("TNC098"), c=snets[net]))
 
-    # --- IP-Adressen ---
+    # --- IP addresses ---
     pips = {}
     for a in plan.get("ips") or []:
         pips.setdefault(_host(a["addr"]), []).append(a)
@@ -1108,7 +1108,7 @@ def abgleich(plan, soll, ist, alle=False):
         if len(il) > 1 and len(devs_ist) > 1 and not any(pa["role"] in ("vip", "vrrp", "anycast") for pa in pl):
             B.hinweis("IP-Adressen", ip, T("TNC069", d=", ".join(sorted(devs_ist))))
 
-    # --- Tunnel (Standortkopplung) ---
+    # --- Tunnels (site coupling) ---
     sites = (wg.get("sites") or {})
     tun = plan.get("tunnels")
     if tun is None:
@@ -1129,7 +1129,7 @@ def abgleich(plan, soll, ist, alle=False):
     return B.items
 
 
-# ---------------------------------------------------------------- Ausgabe
+# ---------------------------------------------------------------- Output
 
 ART = {"deviation": "✘", "note": "!", "info": "·"}
 

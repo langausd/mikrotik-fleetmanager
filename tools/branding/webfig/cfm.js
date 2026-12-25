@@ -1,10 +1,10 @@
-// cfm auf der WebFig-Login-Seite (DT3.3): wird vom Branding-Paket als weitere Datei der Login-Seite
-// ausgeliefert (gleicher Pfad wie index2.html) und von index2.html eingebunden (siehe index2.fragment.html).
-// Knopf „cfm“ neben dem Login: nimmt Benutzer/Passwort aus dem Login-Formular (#name, #password), meldet sich per XHR an
-// der REST-API derselben Adresse an (wie das Lade-Lesezeichen, DT3.1.1/DT3.2), lädt web/cfm-editor.js, cfm-monitor.js
-// oder cfm-dns.js vom Gerät (cfm/dl/web/ vor cfm/work/web/) und startet sie in dieser Seite. Lädt nichts aus dem Netz.
-// Unterschied zu tools/editor/cfm-loader.js: kein eigenes Formular (das der Login-Seite wird genutzt), Fehler im
-// #error-Feld der Seite, Menü in einem eigenen Kasten unter dem Formular.
+// cfm on the WebFig login page (DT3.3): delivered by the branding package as a further file of the login page
+// (same path as index2.html) and included by index2.html (see index2.fragment.html).
+// Button "cfm" next to the login: takes user/password from the login form (#name, #password), logs in by XHR to
+// the REST API of the same address (like the loader bookmark, DT3.1.1/DT3.2), loads web/cfm-editor.js, cfm-monitor.js
+// or cfm-dns.js from the device (cfm/dl/web/ before cfm/work/web/) and starts them in this page. Loads nothing from
+// the internet. Difference to tools/editor/cfm-loader.js: no form of its own (that of the login page is used), errors in
+// the #error field of the page, menu in a box of its own below the form.
 (() => {
   const APPS = [
     { file: 'cfm-editor.js', title: 'cfm-Editor', note: {%LDR001%}, where: {%LDR002%} },
@@ -54,7 +54,7 @@
   async function start(f) {
     const src = (await rest('POST', '/file/get', { '.id': f['.id'], 'value-name': 'contents' })).ret || '';
     if (src.length < 100) throw new Error({%LDR014 name=f.name%});
-    // Die Login-Seite bleibt das Dokument; die Werkzeuge bauen ihre Oberfläche selbst (position:fixed)
+    // The login page stays the document; the tools build their interface themselves (position:fixed)
     new Function(src)();
   }
   async function menu() {
@@ -79,14 +79,14 @@
       const st = await xhrLogin(u, p);
       if (st !== 200) { err({%BRD004 x=(st || {%LDR100%})%}); return; }
       restOk(true);
-      try { sessionStorage.setItem('cfmRestUser', u); } catch (e) { /* ohne Merker fragt cfm-DNS selbst */ }
+      try { sessionStorage.setItem('cfmRestUser', u); } catch (e) { /* without the marker cfm-DNS asks itself */ }
     }
     menu().catch((e) => err({%BRD002 message=e.message%}));
   }
   function init() {
     const form = $('login');
     if (!form || $('cfmbtn')) return;
-    // Knopf hinter den Login-Knopf der Seite; type=button, damit er das Formular nicht abschickt
+    // Button behind the login button of the page; type=button, so that it does not submit the form
     form.append(el('button', { id: 'cfmbtn', type: 'button', class: 'cfm', onclick: go, title: {%BRD005%} }, 'cfm'));
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();

@@ -1,13 +1,13 @@
-// cfm-Monitor (DU2.2, DU1.4; bis 2026-10-16 „cfm-WLAN“): Lesezeichen für WebFig, zwei Reiter.
-// WLAN: die WLAN-Clients aller APs live (eine Kachel je AP) und als Zeitleiste je Client, damit sich Roaming
-// nachvollziehen lässt; nur in WebFig des CAPsMAN. Liest per REST derselben Adresse (kein CORS):
-// Registrierungstabelle, WLAN-Interfaces (Feld cap = AP), CAPs, DHCP-Leases (Namen) und das Log
-// (WLAN-Ereignisse von vor dem Öffnen). Ändert nichts am Gerät; der Verlauf bleibt im Browser (localStorage, 24 h).
-// Suche: startet $cfmFind per :execute auf dem Manager (nur in dessen WebFig, User der Gruppe full) und zeigt
-// die Treffer als Tabelle. Bauen: tools/editor/build.py -> install.html
+// cfm-Monitor (DU2.2, DU1.4; until 2026-10-16 "cfm-WLAN"): bookmark for WebFig, two tabs.
+// Wi-Fi: the Wi-Fi clients of all APs live (one tile per AP) and as a timeline per client, so that roaming can be
+// followed; only in WebFig of the CAPsMAN. Reads through REST of the same address (no CORS): registration table, Wi-Fi
+// interfaces (field cap = AP), CAPs, DHCP leases (names) and the log (Wi-Fi events from before opening). Changes
+// nothing on the device; the history stays in the browser (localStorage, 24 h).
+// Search: starts $cfmFind with :execute on the manager (only in its WebFig, user of the group full) and shows the
+// matches as a table. Build: tools/editor/build.py -> install.html
 (() => {
-  // Steckt schon eine Fassung in der Seite: dieselbe nur einblenden, eine andere ersetzen (WebFig lädt
-  // die Seite nicht neu, ein ersetztes Lesezeichen wirkte sonst erst nach F5). STAND setzt build.py ein.
+  // If a version is already in the page: only show the same one again, replace another one (WebFig does not reload the
+  // page, a replaced bookmark would otherwise only take effect after F5). build.py inserts STAND.
   const STAND = '@@STAND@@';
   const alt = window.__cfmWl;
   if (alt && alt.stand === STAND) { alt.show(); return; }
@@ -34,7 +34,7 @@
   const tip = (t) => sv('title', {}, t);
   const hm = (t) => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   const hms = (t) => new Date(t).toLocaleTimeString('de-DE');
-  // RouterOS-Dauer: "1w2d03:04:05", "3h4m5s", "250ms"
+  // RouterOS duration: "1w2d03:04:05", "3h4m5s", "250ms"
   function dur(s) {
     s = String(s || '');
     let t = 0;
@@ -109,8 +109,8 @@
 
   // ---------- REST ----------
   async function rest(method, path, body) {
-    // cache: RouterOS schickt zu REST-Antworten Cache-Control max-age=31536000 (7.24.5) - ohne no-store
-    // lieferte der Browser alte Registrierungstabellen und eine alte Uhrzeit. Zugangsdaten: siehe loginView
+    // cache: RouterOS sends Cache-Control max-age=31536000 with REST answers (7.24.5) - without no-store the browser
+    // delivered old registration tables and an old time. Credentials: see loginView
     const r = await fetch('/rest' + path, {
       method, cache: 'no-store', headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -122,8 +122,8 @@
     return j;
   }
 
-  // ---------- Daten vom Gerät ----------
-  // WLAN-Interfaces: dynamische Interfaces eines CAP tragen cap="<Identity>@<MAC>%…", eigene Radios nicht
+  // ---------- Data from the device ----------
+  // Wi-Fi interfaces: dynamic interfaces of a CAP carry cap="<identity>@<MAC>%…", own radios do not
   async function loadIfs() {
     const ifs = {};
     for (const i of await rest('GET', '/interface/wifi')) {
@@ -144,7 +144,7 @@
     for (const x of await rest('GET', '/interface/wifi/capsman/remote-cap').catch(() => [])) c[x.identity] = String(x.state || '');
     S.caps = c;
   }
-  // Namen aus den Leases dieses Geräts (cfm-Lease: Name aus leases.rsc, sonst host-name)
+  // Names from the leases of this device (cfm lease: name from leases.rsc, otherwise host-name)
   async function loadNames() {
     const n = {};
     for (const x of await rest('GET', '/ip/dhcp-server/lease').catch(() => [])) {
@@ -155,7 +155,7 @@
     }
     S.names = n;
   }
-  // Uhr des Geräts: Log-Zeiten sind Gerätezeit, die Proben Browserzeit
+  // Clock of the device: log times are device time, the samples browser time
   async function loadClock() {
     const c = await rest('GET', '/system/clock');
     const t = devTime(c.date + ' ' + c.time, true);
@@ -173,10 +173,10 @@
     if (!d || isNaN(d)) return 0;
     return raw ? d.getTime() : d.getTime() + S.off;
   }
-  // WLAN-Ereignisse aus dem Log (CAPsMAN 7.24, Interface mit SSID in Klammern), z.B.
+  // Wi-Fi events from the log (CAPsMAN 7.24, interface with the SSID in brackets), e.g.
   // "AA:BB:CC:DD:EE:FF@ap1-5g(Demo) connected, signal strength -61"
   // "AA:BB:CC:DD:EE:FF@ap1-5g(Demo) roamed to AA:BB:CC:DD:EE:FF@ap2-6g(Demo), signal strength -77"
-  // Bei roamed ist iface das neue Interface, prev das alte.
+  // With roamed, iface is the new interface, prev the old one.
   async function loadLog() {
     let l;
     try { l = await rest('POST', '/log/print', { '.proplist': ['.id', 'time', 'topics', 'message'] }); } catch (e) { l = await rest('GET', '/log'); }
@@ -198,7 +198,7 @@
     S.logEv = S.logEv.filter((e) => e.t > Date.now() - KEEP).sort((a, b) => a.t - b.t);
   }
 
-  // ---------- Abfrage ----------
+  // ---------- Polling ----------
   async function poll() {
     if (S.busy) return;
     S.busy = true;
@@ -236,7 +236,7 @@
         if (s && !s.to) s.to = s.last;
         delete S.cur[mac];
       }
-      if (neuIf) S.tick = 0;            // unbekanntes Interface: beim nächsten Lauf neu einlesen
+      if (neuIf) S.tick = 0;            // unknown interface: read again with the next run
       S.first = false;
       S.err = '';
       S.last = now;
@@ -252,7 +252,7 @@
     S.ev.push({ t, mac, kind, from: o ? { ap: o.ap, band: o.band, sig: o.sig } : null, to: c ? { ap: c.ap, band: c.band, sig: c.sig } : null });
     if (S.ev.length > 1000) S.ev.splice(0, S.ev.length - 1000);
   }
-  // Abschnitt je Verbindung: AP, Band, Zeitraum, Signalproben (nur bei Änderung >= 2 dB oder je Minute)
+  // Section per connection: AP, band, period, signal samples (only on a change >= 2 dB or once a minute)
   function track(now, c, o) {
     const h = S.hist[c.mac] || (S.hist[c.mac] = []);
     let s = h[h.length - 1];
@@ -268,7 +268,7 @@
     if (c.sig !== null && (!p || Math.abs(p[1] - c.sig) >= 2 || now - p[0] >= 60e3)) s.sig.push([now, c.sig]);
   }
 
-  // ---------- Verlauf im Browser ----------
+  // ---------- History in the browser ----------
   function save() {
     const lim = Date.now() - KEEP;
     for (const mac in S.hist) {
@@ -278,19 +278,19 @@
     }
     S.ev = S.ev.filter((e) => e.t > lim);
     S.saved = Date.now();
-    try { localStorage.setItem(KEY, JSON.stringify({ hist: S.hist, ev: S.ev, alias: S.alias })); } catch (e) { /* Speicher voll oder gesperrt */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ hist: S.hist, ev: S.ev, alias: S.alias })); } catch (e) { /* storage full or blocked */ }
   }
   function restore() {
     try {
       const d = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (!d) return;
       S.hist = d.hist || {}; S.ev = d.ev || []; S.alias = d.alias || {};
-      // offene Abschnitte aus einer früheren Sitzung enden bei ihrer letzten Probe
+      // open sections from an earlier session end at their last sample
       for (const mac in S.hist) S.hist[mac].forEach((s) => { if (!s.to) s.to = s.last; });
-    } catch (e) { /* ohne Verlauf weiter */ }
+    } catch (e) { /* go on without the history */ }
   }
 
-  // ---------- Darstellung ----------
+  // ---------- Rendering ----------
   function apList() {
     const a = {};
     for (const n in S.ifs) if (!S.ifs[n].off && !S.ifs[n].master) a[S.ifs[n].ap] = 1;
@@ -303,7 +303,7 @@
     if (!m) return;
     const st = $('.st');
     st.textContent = {%MON100 x=((S.err ? {%MON002 err=S.err%} : S.last ? {%MON003 x=hms(S.last)%} : {%MON004%})) x2=Object.keys(S.cur).length%};
-    if (S.tab !== 'wlan') return;          // die Suche baut ihre Ansicht selbst (Eingaben behalten den Fokus)
+    if (S.tab !== 'wlan') return;          // the search builds its view itself (inputs keep the focus)
     const top = m.scrollTop;
     m.replaceChildren(...(S.isCm ? [] : [cmHint()]), el('h3', {}, {%MON005%}), tiles(), el('h3', {}, {%MON103%}), timeline(), el('h3', {}, {%MON104%}), events());
     m.scrollTop = top;
@@ -336,7 +336,7 @@
     if (!aps.length) box.append(el('div', { class: 'leer' }, {%MON012%}));
     return box;
   }
-  // Abschnitte aus dem Log (vor dem Öffnen der Seite): connected bis disconnected bzw. bis zur nächsten Verbindung
+  // Sections from the log (before the page was opened): connected to disconnected or to the next connection
   function logSegs(mac) {
     const out = [];
     let o = null;
@@ -394,7 +394,7 @@
       };
       const live = S.ev.filter((e) => e.mac === mac && e.t >= t0 && (e.kind === 'roam' || e.kind === 'reconnect'));
       live.forEach((e) => mark(e.t, evTxt(e)));
-      // Wechsel aus dem Log, sofern nicht schon live erkannt (Abfrageabstand + Spielraum)
+      // Changes from the log unless already recognized live (polling interval + margin)
       for (const e of S.logEv) {
         if (e.mac !== mac || e.t < t0 || e.kind !== 'roamed') continue;
         if (live.some((v) => Math.abs(v.t - e.t) <= (S.every + 10) * 1000)) continue;
@@ -411,7 +411,7 @@
     const d = (p) => p ? p.ap + ' ' + bandTxt(p.band) + (p.sig !== null && p.sig !== undefined ? ' (' + p.sig + ' dBm)' : '') : '';
     return { roam: {%MON105 a=d(e.from) b=d(e.to)%}, reconnect: {%MON018 x=d(e.to)%}, connect: {%MON019 x=d(e.to)%}, disconnect: {%MON020 x=d(e.from)%} }[e.kind] || e.kind;
   }
-  // Log-Ereignis wie die übrigen: AP und Band statt Interface, Grund ohne Signalangabe
+  // Log event like the others: AP and band instead of the interface, reason without the signal
   function logTxt(e) {
     const ifTxt = (n) => { const f = S.ifs[n]; return f ? f.ap + ' ' + bandTxt(f.band) : n; };
     const w = (e.prev ? ifTxt(e.prev) + ' → ' : '') + ifTxt(e.iface);
@@ -433,9 +433,9 @@
     save(); render();
   }
 
-  // ---------- Suche ($cfmFind auf dem Manager, DU1.4) ----------
+  // ---------- Search ($cfmFind on the manager, DU1.4) ----------
   const ENDE = '@@cfm-ende@@', JS = '@@cfm-json@@';
-  // RouterOS-String: \ " $ maskieren, Zeilenumbruch als \n
+  // RouterOS string: escape \ " $, line break as \n
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/\r/g, '').replace(/\n/g, '\\n');
   const FK = ['host', 'port', 'ap', 'ssid', 'vlan', 'signal'];
   const F = { q: '', host: '', port: '', ap: '', ssid: '', vlan: '', signal: '', hits: null, note: '', busy: false, sort: 'ort', dir: 1 };
@@ -443,8 +443,8 @@
     const f = ((await rest('GET', '/file?name=' + encodeURIComponent(n))) || [])[0];
     return f ? String((await rest('POST', '/file/get', { '.id': f['.id'], 'value-name': 'contents' })).ret || '') : null;
   }
-  // CAPsMAN laut Manifest des Agents (Feld cm, DW1.5: Name und Adresse); ohne Manifest: läuft hier der Dienst?
-  // Manager? Sonst die Adresse, von der dieses Gerät zuletzt gezogen hat (state.json des Agents)
+  // CAPsMAN according to the manifest of the agent (field cm, DW1.5: name and address); without a manifest: is the
+  // service running here? Manager? Otherwise the address from which this device pulled last (state.json of the agent)
   async function detect() {
     for (const n of ['cfm-ram/mf.mf', 'cfm/mf.mf']) {
       try {
@@ -457,7 +457,7 @@
           S.isCm = S.cms.some((c) => c.n === S.ident);
         } else S.isCm = /(^|,)manager(,|$)/.test(String(j.role || ''));
         break;
-      } catch (e) { /* nächster Pfad */ }
+      } catch (e) { /* next path */ }
     }
     if (!S.cms.length && S.isCm) {
       const c = await rest('GET', '/interface/wifi/capsman').catch(() => null);
@@ -473,10 +473,10 @@
         if (t === null) continue;
         const j = JSON.parse(t || '{}');
         if (j.mgr) { S.mgrAddr = String(j.mgr); return; }
-      } catch (e) { /* nächster Pfad */ }
+      } catch (e) { /* next path */ }
     }
   }
-  // Link zu WebFig eines anderen Geräts (gleiches Protokoll wie diese Seite)
+  // Link to WebFig of another device (same protocol as this page)
   const wf = (ip, txt) => el('a', { href: location.protocol + '//' + ip + '/webfig/', target: '_blank' }, txt);
   function cmHint() {
     const b = el('div', { class: 'hinweis' }, {%MON025%});
@@ -498,7 +498,7 @@
       let fertig = false;
       while (!fertig && Date.now() - t0 < 5 * 60e3) {
         await new Promise((r) => setTimeout(r, 1000));
-        // einzelne Fehlversuche (Verbindung) überstehen, erst die Frist bricht ab
+        // survive single failed attempts (connection), only the deadline aborts
         try {
           const f = ((await rest('GET', '/file?name=' + encodeURIComponent(fn))) || [])[0];
           if (f) txt = String((await rest('POST', '/file/get', { '.id': f['.id'], 'value-name': 'contents' })).ret || '').replace(/\r/g, '');
@@ -524,7 +524,7 @@
     F.busy = false;
     findView();
   }
-  // Treffer in Zeilen für die Tabelle; Name: eigener Name aus der WLAN-Ansicht, sonst aus cfm/DHCP
+  // Matches in lines for the table; name: own name from the Wi-Fi view, otherwise from cfm/DHCP
   function rows() {
     const arr = (v) => Array.isArray(v) ? v.map(String) : v === undefined || v === null || v === '' ? [] : [String(v)];
     return (F.hits || []).map((h) => {
@@ -580,7 +580,7 @@
       const key = { name: (r) => r.nm.toLowerCase() || '~', mac: (r) => r.mac, ip: (r) => r.ips[0] || '~', ort: (r) => r.ort.toLowerCase() || '~',
         vlan: (r) => +r.vlan || 0, ssid: (r) => r.ssid.toLowerCase() || '~', sig: (r) => r.sig === null ? 999 : r.sig }[F.sort];
       rs.sort((a, b) => { const x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * F.dir; });
-      // Klick sucht danach: alle anderen Angaben leeren
+      // A click searches for it: empty all other fields
       const go = (set) => {
         ['q', ...FK].forEach((k) => { F[k] = ''; }); Object.assign(F, set);
         form.querySelectorAll('input').forEach((i) => { i.value = F[i.dataset.k]; });
@@ -614,19 +614,18 @@
     if (t === 'wlan') render(); else findView();
   }
 
-  // ---------- Rahmen ----------
+  // ---------- Frame ----------
   function stop() { clearInterval(S.timer); S.timer = null; }
   function start() { stop(); S.timer = setInterval(poll, S.every * 1000); poll(); }
   function hide() { stop(); save(); root.style.display = 'none'; }
   function show() { root.style.display = 'flex'; if (S.ident && root.querySelector('header')) start(); }
   window.__cfmWl = { stand: STAND, show, drop: () => { stop(); save(); root.remove(); return true; } };
 
-  // Anmeldung: eigenes Formular (der Passwort-Manager füllt es wie die WebFig-Anmeldung derselben
-  // Adresse), geprüft per XHR mit User/Passwort. Der Browser merkt sich die Daten dann für alle weiteren
-  // REST-Aufrufe ohne Authorization-Kopf bis zum Schließen, auch für das andere Lesezeichen. Ohne
-  // gemerkte Daten öffnete ein fetch ohne Kopf das Anmeldefenster des Browsers, in dem man sich nach
-  // einem Tippfehler nicht mehr korrigieren kann - darum nur nach einer Anmeldung in diesem Tab
-  // (sessionStorage cfmRestOk, ohne Passwort). XHR mit Daten öffnet das Fenster nie.
+  // Login: a form of its own (the password manager fills it like the WebFig login of the same address), checked by XHR
+  // with user/password. The browser then remembers the credentials for all further REST calls without an Authorization
+  // header until it is closed, for the other bookmark too. Without remembered credentials a fetch without the header
+  // would open the login window of the browser, in which a typo can no longer be corrected - so only after a login in
+  // this tab (sessionStorage cfmRestOk, without the password). XHR with credentials never opens the window.
   const xhrLogin = (u, p) => new Promise((res) => {
     const x = new XMLHttpRequest();
     x.open('GET', '/rest/system/identity', true, u, p);
@@ -682,7 +681,7 @@
       el('button', { onclick: hide }, {%MON057%})), el('main', {}));
     S.first = true; S.cur = {}; S.tick = 0;
     start();
-    // Start im Reiter Suche, wenn dies der Manager, aber nicht der CAPsMAN ist bzw. kein WLAN hat
+    // Start in the tab Search if this is the manager but not the CAPsMAN or has no Wi-Fi
     if (S.mgr && !S.isCm) S.tab = 'find';
     tab(S.tab);
     setTimeout(() => { if (S.mgr && !Object.keys(apList()).length && S.tab === 'wlan') tab('find'); }, 3000);

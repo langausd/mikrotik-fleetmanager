@@ -1,12 +1,12 @@
-<!-- cfm auf der WebFig-Login-Seite (DT3.3, Prototyp): Ausschnitt für MikroTiks index2.html aus dem Branding Maker.
-     Die Pflichtelemente der Seite bleiben unverändert: <form id="login">, <input id="name" data-defaultuser="admin">,
-     <input id="password">, <div id="error"> und assets/script.js (MikroTiks Login). Nur ergänzen: -->
+<!-- cfm on the WebFig login page (DT3.3, prototype): snippet for MikroTik's index2.html from the branding maker.
+     The mandatory elements of the page stay unchanged: <form id="login">, <input id="name" data-defaultuser="admin">,
+     <input id="password">, <div id="error"> and assets/script.js (MikroTik's login). Only add: -->
 
-<!-- 1. im <head>, nach dem Stylesheet der Seite: -->
+<!-- 1. in the <head>, after the stylesheet of the page: -->
 <link rel="stylesheet" href="cfm.css">
 
-<!-- 2. am Ende des <body>, nach assets/script.js: cfm.js hängt den Knopf „cfm“ selbst an das Formular (#login) -->
+<!-- 2. at the end of the <body>, after assets/script.js: cfm.js attaches the button "cfm" to the form (#login) itself -->
 <script src="cfm.js"></script>
 
-<!-- Hinweis: Die hochgeladenen Dateien müssen im selben Pfad wie index2.html liegen (keine eigenen Ordner, MikroTik-Doku);
-     deshalb cfm.js und cfm.css ohne Verzeichnis referenzieren. -->
+<!-- Note: the uploaded files have to be in the same path as index2.html (no folders of their own, MikroTik docs);
+     therefore reference cfm.js and cfm.css without a directory. -->

@@ -1,8 +1,7 @@
-// cfm (TODO 52, DT3.2): Lade-Lesezeichen für WebFig, einmal anlegen. Meldet an der REST-API derselben Adresse an
-// (wie cfm-Editor/cfm-Monitor) und startet deren aktuelle Fassung vom Gerät: web/cfm-editor.js,
-// web/cfm-monitor.js und web/cfm-dns.js kommen mit tools/upload-seed.sh auf den Manager und mit dem Release zu
-// den Rollen manager, capsman und router (cfm/dl/web/). Lädt nichts aus dem Netz. Bauen: tools/editor/build.py
-// -> install.html
+// cfm (TODO 52, DT3.2): loader bookmark for WebFig, create it once. Logs in to the REST API of the same address (like
+// cfm-Editor/cfm-Monitor) and starts their current version from the device: web/cfm-editor.js, web/cfm-monitor.js and
+// web/cfm-dns.js get to the manager with tools/upload-seed.sh and with the release to the roles manager, capsman and
+// router (cfm/dl/web/). Loads nothing from the internet. Build: tools/editor/build.py -> install.html
 (() => {
   document.getElementById('cfmld')?.remove();
   const APPS = [
@@ -10,7 +9,7 @@
     { file: 'cfm-monitor.js', title: 'cfm-Monitor', note: {%LDR003%}, where: {%LDR004%} },
     { file: 'cfm-dns.js', title: 'cfm-DNS', note: {%LDR005%}, where: {%LDR006%} },
   ];
-  // freigegebener Stand (Agent, cfm/dl) vor dem hochgeladenen (Manager, work/ - erst nach dem Release verteilt)
+  // released state (agent, cfm/dl) before the uploaded one (manager, work/ - only distributed after the release)
   const DIRS = ['cfm/dl/web/', 'cfm/work/web/', 'flash/cfm/work/web/'];
   const el = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
@@ -31,7 +30,7 @@
   const close = () => root.remove();
   const box = (...kids) => { root.querySelectorAll('form,div.k').forEach((n) => n.remove()); root.append(...kids); };
 
-  // cache: no-store wie in den Lesezeichen (RouterOS schickt max-age=31536000)
+  // cache: no-store as in the bookmarks (RouterOS sends max-age=31536000)
   async function rest(method, path, body) {
     const r = await fetch('/rest' + path, {
       method, cache: 'no-store', headers: { 'Content-Type': 'application/json' },
@@ -43,8 +42,8 @@
     if (!r.ok) throw new Error((j && (j.detail || j.message)) || (r.status + ' ' + t));
     return j;
   }
-  // Anmeldung wie in cfm-editor.js: XHR mit User/Passwort, danach schickt der Browser die Daten bei jedem
-  // REST-Aufruf mit (bis zum Schließen, auch für Editor und Monitor); Merker cfmRestOk ohne Passwort
+  // Login as in cfm-editor.js: XHR with user/password, afterwards the browser sends the credentials with every REST
+  // call (until it is closed, for editor and monitor too); marker cfmRestOk without the password
   const xhrLogin = (u, p) => new Promise((res) => {
     const x = new XMLHttpRequest();
     x.open('GET', '/rest/system/identity', true, u, p);
@@ -68,7 +67,7 @@
       const st = await xhrLogin(u.value, p.value);
       if (st !== 200) { msg.textContent = {%LDR009 x=(st || {%LDR100%})%}; p.select(); return; }
       restOk(true);
-      try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* ohne Merker fragt cfm-DNS selbst */ }
+      try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* without the marker cfm-DNS asks itself */ }
       menu().catch((e2) => { msg.textContent = {%LDR010 message=e2.message%}; });
     };
     box(el('form', { onsubmit: go, style: 'display:grid;gap:8px' }, el('b', {}, 'cfm'),
@@ -78,7 +77,7 @@
     u.focus();
   }
 
-  // erste Fundstelle je Datei; ein Gerät ohne Rolle manager/capsman hat keine
+  // first place per file; a device without role manager/capsman has none
   async function find(file) {
     for (const d of DIRS) {
       const l = await rest('GET', '/file?.proplist=.id,name,size&name=' + encodeURIComponent(d + file));
@@ -108,7 +107,7 @@
     box(el('div', { class: 'k', style: 'display:grid;gap:8px' }, el('b', {}, {%LDR017 ident=ident%}), ...knoepfe,
       found.some(Boolean) ? '' : el('small', {}, {%LDR018%}),
       msg, el('button', { type: 'button', onclick: close }, {%LDR013%})));
-    // nur eine Fundstelle: gleich starten
+    // only one place: start at once
     const n = found.filter(Boolean);
     if (n.length === 1) start(n[0], msg);
   }

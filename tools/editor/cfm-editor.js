@@ -1,17 +1,17 @@
-// cfm-Editor (DT3.1): Lesezeichen für WebFig des Managers. Läuft in der WebFig-Seite und spricht die
-// REST-API derselben Adresse an (kein CORS, nichts auf dem Manager installiert). Bearbeitet die
-// Site-Daten in <mgrPath>/work/ (der Manager führt sie, DT2.2); lib/, roles/ und web/ (DT3.2) nur lesen, die kommen
-// per tools/upload-seed.sh. Befehle laufen per :execute im Hintergrund, die Ausgabe kommt aus einer
-// Datei (REST bricht lange Aufrufe sonst ab). Bauen: tools/editor/build.py -> install.html
+// cfm-Editor (DT3.1): bookmark for WebFig of the manager. Runs in the WebFig page and speaks the REST API of the same
+// address (no CORS, nothing installed on the manager). Edits the site data in <mgrPath>/work/ (the manager maintains
+// them, DT2.2); lib/, roles/ and web/ (DT3.2) read-only, they come with tools/upload-seed.sh. Commands run with
+// :execute in the background, the output comes from a file (otherwise REST aborts long calls). Build:
+// tools/editor/build.py -> install.html
 (() => {
-  // Steckt schon eine Fassung in der Seite: dieselbe nur einblenden, eine andere ersetzen (WebFig lädt
-  // die Seite nicht neu, ein ersetztes Lesezeichen wirkte sonst erst nach F5). STAND setzt build.py ein.
+  // If a version is already in the page: only show the same one again, replace another one (WebFig does not reload the
+  // page, a replaced bookmark would otherwise only take effect after F5). build.py inserts STAND.
   const STAND = '@@STAND@@';
   const alt = window.__cfmEd;
   if (alt && alt.stand === STAND) { alt.show(); return; }
   if (alt && alt.drop && !alt.drop()) { alt.show(); return; }
   document.getElementById('cfmed')?.remove();
-  const MAX = 60000;                       // wie $cfmParseWork: /file get liest nur ~60 KB
+  const MAX = 60000;                       // like $cfmParseWork: /file get only reads ~60 KB
   const ENDE = '@@cfm-ende@@';
   const S = { base: '', files: [], cur: null, text: '', busy: false, ign: '', timer: 0, aus: false };
   const $ = (sel) => root.querySelector(sel);
@@ -21,14 +21,14 @@
     kids.forEach((k) => e.append(k));
     return e;
   };
-  // RouterOS-String: \ " $ maskieren, Zeilenumbruch als \n
+  // RouterOS string: escape \ " $, line break as \n
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$').replace(/\r/g, '').replace(/\n/g, '\\n');
   const bytes = (s) => new TextEncoder().encode(s).length;
-  // Meldungen der Imports beim Laden der Manager-Funktionen gehören nicht zur Ausgabe
+  // Messages of the imports when loading the manager functions do not belong to the output
   const clean = (t) => t.replace(/\r/g, '').split('\n').filter((l) => !/^Script file loaded and executed successfully$/.test(l.trim())).join('\n');
-  // Zeilen-Diff für den Hinweis „auf dem Manager geändert“ (cfm-diff.js, setzt build.py hier ein)
+  // Line diff for the notice "changed on the manager" (cfm-diff.js, build.py inserts it here)
   /*@@cfm-diff.js@@*/
-  // QR-Encoder fürs WLAN-Schild (cfm-qr.js, setzt build.py hier ein)
+  // QR encoder for the Wi-Fi sign (cfm-qr.js, build.py inserts it here)
   /*@@cfm-qr.js@@*/
   /*@@cfm-radios.js@@*/
 
@@ -98,8 +98,8 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
 
   // ---------- REST ----------
   async function rest(method, path, body, nochmal) {
-    // cache: RouterOS schickt zu REST-Antworten Cache-Control max-age=31536000 (7.24.5) - ohne no-store
-    // lieferte der Browser z.B. eine alte Dateiliste oder Job-Liste. Zugangsdaten: siehe loginView
+    // cache: RouterOS sends Cache-Control max-age=31536000 with REST answers (7.24.5) - without no-store the browser
+    // delivered e.g. an old list of files or jobs. Credentials: see loginView
     const r = await fetch('/rest' + path, {
       method, cache: 'no-store', headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -107,21 +107,21 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     const t = await r.text();
     let j = null;
     try { j = t ? JSON.parse(t) : null; } catch (e) { j = t; }
-    // Anmeldung abgelaufen (TODO 116): Mit nicht mehr gültigen Zugangsdaten antwortet RouterOS 401 ohne
-    // WWW-Authenticate (Labor 7.25.2), der Browser fragt dann nicht selbst. Neu anmelden über der Ansicht und den
-    // Aufruf wiederholen - der Inhalt des Editors bleibt dabei stehen
+    // Login expired (TODO 116): with credentials that are no longer valid RouterOS answers 401 without WWW-Authenticate
+    // (lab 7.25.2), the browser then does not ask itself. Log in again above the view and repeat the call - the content
+    // of the editor stays meanwhile
     if (r.status === 401) {
       restOk(false);
       if (!nochmal && await relogin()) return rest(method, path, body, true);
       throw new Error({%EDT811%});
     }
     if (!r.ok) throw new Error((j && (j.detail || j.message)) || (r.status + ' ' + t));
-    // REST antwortet immer mit JSON: anderes (etwa eine HTML-Seite) nie als Inhalt nehmen
+    // REST always answers with JSON: never take anything else (e.g. an HTML page) as content
     if (typeof j === 'string') throw new Error({%EDT812 x=(r.status + ' ' + t.slice(0, 80))%});
     return j;
   }
   const exec = async (script) => (await rest('POST', '/execute', { script, 'as-string': true })).ret || '';
-  // /file/get liefert für eine leere Datei [] (Labor 7.25.2), sonst {ret: Inhalt}; alles andere ist kein Inhalt
+  // For an empty file /file/get returns [] (lab 7.25.2), otherwise {ret: content}; everything else is not content
   const read = async (id) => {
     const j = await rest('POST', '/file/get', { '.id': id, 'value-name': 'contents' });
     if (Array.isArray(j) && !j.length) return '';
@@ -130,7 +130,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
   };
   const fileByName = async (name) => (await rest('GET', '/file?name=' + encodeURIComponent(name)))[0];
 
-  // Manager-Befehl im Hintergrund, Ausgabe laufend in die Ausgabe-Ansicht
+  // Manager command in the background, output continuously into the output view
   async function run(title, cmd, globals) {
     if (S.busy) return;
     busy(true);
@@ -150,7 +150,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
         fertig = txt.includes(ENDE);
         if (!fertig && job) {
           const jobs = await rest('GET', '/system/script/job').catch(() => []);
-          if (!jobs.some((j) => j['.id'] === job)) fertig = true;   // Job weg, Ausgabe ist vollständig
+          if (!jobs.some((j) => j['.id'] === job)) fertig = true;   // job gone, output is complete
         }
         out.textContent = '> ' + title + '\n' + clean(txt).replace(ENDE + '\n', '').replace(ENDE, '');
         out.scrollTop = out.scrollHeight;
@@ -159,7 +159,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       const f = await fileByName(fn).catch(() => null);
       if (f) await rest('DELETE', '/file/' + f['.id']).catch(() => {});
       busy(false);
-      // Ausgabe für Folgeschritte (WLAN-Scan: Vorschlag übernehmen)
+      // Output for follow-up steps (Wi-Fi scan: take over a proposal)
       return clean(txt).replace(ENDE, '');
     } catch (e) {
       out.textContent += '\nFEHLER: ' + e.message;
@@ -168,13 +168,12 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     return '';
   }
 
-  // ---------- Anmeldung ----------
-  // Anmeldung: eigenes Formular (der Passwort-Manager füllt es wie die WebFig-Anmeldung derselben
-  // Adresse), geprüft per XHR mit User/Passwort. Der Browser merkt sich die Daten dann für alle weiteren
-  // REST-Aufrufe ohne Authorization-Kopf bis zum Schließen, auch für das andere Lesezeichen. Ohne
-  // gemerkte Daten öffnete ein fetch ohne Kopf das Anmeldefenster des Browsers, in dem man sich nach
-  // einem Tippfehler nicht mehr korrigieren kann - darum nur nach einer Anmeldung in diesem Tab
-  // (sessionStorage cfmRestOk, ohne Passwort). XHR mit Daten öffnet das Fenster nie.
+  // ---------- Login ----------
+  // Login: a form of its own (the password manager fills it like the WebFig login of the same address), checked by XHR
+  // with user/password. The browser then remembers the credentials for all further REST calls without an Authorization
+  // header until it is closed, for the other bookmark too. Without remembered credentials a fetch without the header
+  // would open the login window of the browser, in which a typo can no longer be corrected - so only after a login in
+  // this tab (sessionStorage cfmRestOk, without the password). XHR with credentials never opens the window.
   const xhrLogin = (u, p) => new Promise((res) => {
     const x = new XMLHttpRequest();
     x.open('GET', '/rest/system/identity', true, u, p);
@@ -187,15 +186,15 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       if (v) sessionStorage.setItem('cfmRestOk', '1'); else sessionStorage.removeItem('cfmRestOk');
     } catch (e) { return false; }
   };
-  // Neu anmelden, ohne die Hauptansicht zu verlassen (TODO 116); eine Anmeldung für alle gleichzeitigen Aufrufe
-  // (Prüfung alle 15 s, Klick). Abbrechen: Hinweis oben, die Prüfung ruht bis zur nächsten Aktion
+  // Log in again without leaving the main view (TODO 116); one login for all simultaneous calls (check every 15 s,
+  // click). Cancel: notice at the top, the check rests until the next action
   let reP = null;
   function relogin() {
-    if (!$('main')) return Promise.resolve(false);   // vor der Hauptansicht meldet loginView selbst
+    if (!$('main')) return Promise.resolve(false);   // before the main view loginView reports itself
     if (reP) return reP;
     reP = new Promise((res) => {
       let user = '';
-      try { user = sessionStorage.getItem('cfmRestUser') || ''; } catch (e) { /* ohne Vorschlag */ }
+      try { user = sessionStorage.getItem('cfmRestUser') || ''; } catch (e) { /* without a proposal */ }
       const u = el('input', { name: 'username', placeholder: {%EDT002%}, autocomplete: 'username' });
       u.value = user;
       const p = el('input', { name: 'password', type: 'password', placeholder: {%EDT003%}, autocomplete: 'current-password' });
@@ -210,7 +209,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
         const st = await xhrLogin(u.value, p.value);
         if (st !== 200) { msg.textContent = {%EDT004 x=(st || {%EDT200%})%}; p.select(); return; }
         restOk(true);
-        try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* ohne Vorschlag */ }
+        try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* without a proposal */ }
         fertig(true);
       };
       const box = el('div', { class: 'relogin' }, el('form', { class: 'login', onsubmit: go }, el('b', {}, 'cfm-Editor'),
@@ -237,7 +236,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       const st = await xhrLogin(u.value, p.value);
       if (st !== 200) { msg.textContent = {%EDT004 x=(st || {%EDT200%})%}; p.select(); return; }
       restOk(true);
-      try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* ohne Vorschlag */ }
+      try { sessionStorage.setItem('cfmRestUser', u.value); } catch (e2) { /* without a proposal */ }
       try { const id = await rest('GET', '/system/identity'); S.ident = id.name; } catch (e2) { msg.textContent = {%EDT005 message=e2.message%}; return; }
       await mainView(S.ident).catch((e3) => { $('pre').textContent = 'FEHLER: ' + e3.message; });
     };
@@ -248,12 +247,12 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     u.focus();
   }
 
-  // ---------- Hauptansicht ----------
+  // ---------- Main view ----------
   async function mainView(identity) {
     root.querySelectorAll('header,main,.login').forEach((n) => n.remove());
     const hosts = el('select', { title: {%EDT009%} });
     const msg = el('input', { placeholder: {%EDT010%}, size: 28 });
-    // $cfmPromote ohne ring= nimmt Ring 1, ist der schon auf dem Stand von Ring 0, Ring 2
+    // $cfmPromote without ring= takes ring 1, if that one is already at the state of ring 0, ring 2
     const ring = el('select', { title: {%EDT011%} },
       el('option', { value: '' }, {%EDT012%}), el('option', { value: '1' }, {%EDT013%}), el('option', { value: '2' }, {%EDT014%}));
     root.append(el('header', {},
@@ -337,7 +336,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     if (dirty() && !confirm({%EDT041 rel=S.cur.rel%})) return;
     try {
       const txt = await read(f['.id']);
-      // leer gelesen, die Datei hat aber Inhalt: nicht anzeigen (sonst überschriebe Speichern sie, TODO 116)
+      // read as empty, but the file has content: do not show it (otherwise saving would overwrite it, TODO 116)
       if (!txt) { const n = await fileByName(f.name); if (n && +n.size > 0) throw new Error({%EDT815 x=(n.size)%}); }
       S.cur = f; S.text = txt;
       const ta = $('textarea');
@@ -347,11 +346,11 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       lines(); status(); warnOff();
     } catch (e) { fehler({%EDT800 message=e.message%}); }
   }
-  // Datei auf dem Manager geändert, während sie hier offen ist (TODO 102, DT3.1.3) - z.B. trägt cfm-lease (DN1.3) eine
-  // Lease von außen in leases.rsc ein. Alle 15 s nachsehen; Hinweis mit Unterschieden und Neu laden. Speichern fragt
-  // in dem Fall ohnehin nach (save).
+  // File changed on the manager while it is open here (TODO 102, DT3.1.3) - e.g. cfm-lease (DN1.3) enters a lease from
+  // outside into leases.rsc. Look every 15 s; notice with differences and reload. Saving asks in that case anyway
+  // (save).
   const warnOff=()=>{const w=$('#cfmed-warn');if(w){w.style.display='';w.textContent='';w.classList.remove('rot');}};
-  // Fehler sichtbar über dem Editor, nicht nur in der Ausgabe unten (TODO 116)
+  // Errors visible above the editor, not only in the output below (TODO 116)
   function fehler(t, ...kids) {
     $('pre').textContent = t;
     const w = $('#cfmed-warn');
@@ -381,7 +380,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
   }
   async function reload() {
     if (dirty() && !confirm({%EDT047 rel=S.cur.rel%})) return;
-    if (S.cur) S.text = $('textarea').value;   // die Rückfrage in open() ist damit beantwortet
+    if (S.cur) S.text = $('textarea').value;   // the question in open() is answered with that
     await loadList();
     if (S.cur) { const f = S.files.find((x) => x.name === S.cur.name); if (f) await open(f); }
   }
@@ -394,7 +393,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     try {
       const now = await fileByName(S.cur.name);
       if (!now) throw new Error({%EDT049%});
-      // leeren Inhalt über eine Datei mit Inhalt nur nach Rückfrage (TODO 116)
+      // empty content over a file with content only after asking (TODO 116)
       if (!txt.trim() && +now.size > 0 && !confirm({%EDT816 rel=S.cur.rel x=(now.size)%})) return;
       if (now['last-modified'] !== S.cur['last-modified'] &&
         !confirm({%EDT050 rel=S.cur.rel x=(now['last-modified'])%})) return;
@@ -416,7 +415,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
   async function newFile() {
     let rel = prompt({%EDT054 base=S.base%});
     if (!rel) return;
-    // Hostfiles klein (TODO 103): der Manager sucht hosts/<name>.rsc in Kleinschreibung
+    // Host files in lower case (TODO 103): the manager looks for hosts/<name>.rsc in lower case
     if (/^hosts\//.test(rel)) rel = rel.toLowerCase();
     if (!/^(hosts\/)?[A-Za-z0-9][A-Za-z0-9._-]*$/.test(rel) || /^(lib|roles|web)\//.test(rel)) { alert({%EDT055%}); return; }
     try {
@@ -434,10 +433,10 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
   }
   const unsaved = () => dirty() && !confirm({%EDT056 rel=S.cur.rel%});
 
-  // ---------- Befehle des Managers ----------
+  // ---------- Commands of the manager ----------
   function check() {
     if (unsaved()) return;
-    // Prüfer aus work/ wie $cfmRelease (DG4.1)
+    // Checker from work/ like $cfmRelease (DG4.1)
     run({%EDT057%},
       ':onerror x in={ /import file-name=([$cfmMB] . "/work/lib/mgr-check.rsc") verbose=no } do={}; :global cfmCheck; ' +
       ':local p [$cfmParseWork]; :if ([:len $p] > 0) do={ :put ("' + {%EDT806%} + '" . $p) } else={ :put "' + {%EDT807%} + '" }; ' +
@@ -455,7 +454,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
   function release(m) {
     if (unsaved()) return;
     m = (m || '').trim();
-    // ohne Notiz erst nach eigener Rückfrage (Archiv, Hook und Log zeigen sonst nur die Nummer)
+    // without a note only after a question of its own (archive, hook and log otherwise only show the number)
     if (!m && !confirm({%EDT061%})) return;
     if (!confirm({%EDT062 x=((m ? '\nNotiz: ' + m : {%EDT203%}))%})) return;
     run({%EDT063%}, '$cfmRelease msg="' + esc(m ? ' ' + m : '') + '"', ['cfmRelease']);
@@ -467,9 +466,9 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
   }
   function fleetStatus() { run({%EDT022%}, '$cfmStatus color=no', ['cfmStatus']); }
 
-  // ---------- Kanalplanung (DT3.5, TODO 96) ----------
+  // ---------- Channel planning (DT3.5, TODO 96) ----------
   function channels() { run({%EDT067%}, '$cfmChannels color=no', ['cfmChannels']); }
-  // Leiste über der Ausgabe: Band, alle EU-Kanäle, letzte Messung, ein AP; nach dem Lauf je Vorschlag ein Knopf
+  // Bar above the output: band, all EU channels, last measurement, one AP; after the run a button per proposal
   function scanBar(hosts) {
     const alt = $('.scanbar');
     if (alt) { alt.remove(); return; }
@@ -499,7 +498,7 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       el('button', { onclick: () => bar.remove() }, {%EDT008%}));
     $('pre').before(bar);
   }
-  // Vorschlag in wifi.rsc im Editor eintragen (nur das gescannte Band je AP), Rückweg als Kommentar; nicht speichern
+  // Enter the proposal in wifi.rsc in the editor (only the scanned band per AP), way back as a comment; do not save
   async function takeOver(p, band) {
     const f = S.files.find((x) => x.rel === 'wifi.rsc');
     if (!f) { $('pre').textContent += {%EDT081%}; return; }
@@ -516,10 +515,10 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
     $('pre').scrollTop = $('pre').scrollHeight;
   }
 
-  // ---------- WLAN-Schild (DT3.4.1) ----------
-  // SSIDs aus der neuesten Version (das, was die Geräte ausstrahlen), Passphrase aus dem Vault per REST
-  // (/ppp/secret cfm:psk.<key> bzw. cfm:ppsk.<key>.<name>, braucht die Gruppe full wie der Editor). Druck über den
-  // Druckdialog des Browsers („Als PDF speichern“); die Passphrase bleibt nur in dieser Seite.
+  // ---------- Wi-Fi sign (DT3.4.1) ----------
+  // SSIDs from the latest version (what the devices broadcast), passphrase from the vault through REST (/ppp/secret
+  // cfm:psk.<key> or cfm:ppsk.<key>.<name>, needs the group full like the editor). Printing with the print dialog of
+  // the browser ("Save as PDF"); the passphrase only stays in this page.
   async function sign() {
     if (S.busy || $('.sign')) return;
     busy(true);
@@ -577,12 +576,12 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
       const key = selP.value;
       info.textContent = '';
       if (!key && cfmQr.authType(x.sec) !== 'nopass') { info.textContent = {%EDT097%}; druck.disabled = true; return; }
-      // PPSK gibt es nur mit WPA2-PSK
+      // PPSK only exists with WPA2-PSK
       const typ = !key ? 'nopass' : (key.startsWith('ppsk.') ? 'WPA' : cfmQr.authType(x.sec));
       let pw = '';
       if (typ !== 'nopass') {
         if (pass[key] === undefined) {
-          // per Skript wie tools/wifi-sign.py: /ppp/secret/get liefert das Passwort, eine REST-Liste blendet es u.U. aus
+          // by script like tools/wifi-sign.py: /ppp/secret/get returns the password, a REST list may hide it
           try {
             const r = await exec(':local i [/ppp/secret/find where name="' + esc('cfm:' + key) + '"]; :if ([:len $i] = 0) do={ :put "P-" } else={ :put ("P=" . [/ppp/secret/get $i password]) }');
             const l = r.replace(/\r/g, '').split('\n').find((z) => z.startsWith('P=') || z.startsWith('P-')) || '';
@@ -605,13 +604,13 @@ font-family:"DejaVu Sans",Arial,sans-serif;text-align:center;overflow:hidden}
         el('div', { class: 't1' }, de), el('div', { class: 't2' }, en && en !== de ? en : ''), qr,
         el('div', { class: 'scan' }, {%EDT102%}), unten,
         el('div', { class: 'hint' }, hint.value));
-      // Vorschau auf die Breite bzw. Höhe der Fläche verkleinern (Druck: 100 %)
+      // Shrink the preview to the width or height of the area (print: 100 %)
       const mm = 96 / 25.4;
       const sc = Math.min(1, (vor.clientWidth - 32) / (210 * mm), (vor.clientHeight - 32) / (297 * mm));
       blatt.style.transform = 'scale(' + sc + ')';
       vor.textContent = '';
       vor.append(el('div', { style: 'width:' + (210 * mm * sc) + 'px;height:' + (297 * mm * sc) + 'px' }, blatt));
-      // ohne Passphrase kein Schild, das niemanden ins Netz lässt
+      // without a passphrase no sign that lets nobody into the network
       druck.disabled = !!info.textContent;
     };
     selS.addEventListener('change', () => { fillP(); draw(); });

@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Baut aus cfm-editor.js, cfm-monitor.js und cfm-dns.js die Fassungen für die Geräte und die Seite install.html.
+"""Builds the versions for the devices and the page install.html from cfm-editor.js, cfm-monitor.js and cfm-dns.js.
 
-Aufruf: tools/editor/build.py   -> cfm/work/web/*.js (mit Text-Markern, DG1.7.2) und tools/editor/install.html (deutsch)
-        tools/editor/build.py --lang en --html <datei>   install.html in einer anderen Sprache (Release-Skript)
-        tools/editor/build.py --check   nichts schreiben, Exit-Code 1, wenn eine gebaute Datei nicht zur Quelle passt
-        (von Hand geänderte cfm/work/web/*.js; auch im Pre-Commit-Hook)
-Das Lade-Lesezeichen „cfm“ (cfm-loader.js, DT3.2) wird einmal in die Lesezeichen-Leiste gezogen und startet
-die Fassung vom Gerät (cfm/work/web/, kommt mit tools/upload-seed.sh und dem Release). Nach einer Änderung
-an einer .js-Datei neu bauen, hochladen und releasen - am Lesezeichen ändert sich nichts. Die vollständigen
-Lesezeichen „cfm-Monitor“ (DU2.2, DU1.4) und „cfm-DNS“ (DN3.2) bleiben als Rückfall (Gerät ohne web/). Der
-cfm-Editor hat seit TODO 107 kein vollständiges Lesezeichen mehr: Er lag an der Grenze von 60 000 Zeichen, und alle
-Manager haben web/ seit DT3.2. Für ihn gilt nur noch die Grenze der Fassung fürs Gerät.
+Usage:  tools/editor/build.py   -> cfm/work/web/*.js (with text markers, DG1.7.2) and tools/editor/install.html (German)
+        tools/editor/build.py --lang en --html <file>   install.html in another language (release script)
+        tools/editor/build.py --check   write nothing, exit code 1 if a built file does not match the source
+        (cfm/work/web/*.js changed by hand; also in the pre-commit hook)
+The loader bookmark "cfm" (cfm-loader.js, DT3.2) is dragged into the bookmarks bar once and starts the
+version from the device (cfm/work/web/, comes with tools/upload-seed.sh and the release). After a change
+to a .js file build again, upload and release - nothing changes at the bookmark. The complete
+bookmarks "cfm-Monitor" (DU2.2, DU1.4) and "cfm-DNS" (DN3.2) stay as a fallback (device without web/). The
+cfm editor no longer has a complete bookmark since TODO 107: it was at the limit of 60 000 characters, and all
+managers have had web/ since DT3.2. Only the limit of the version for the device applies to it.
 """
 import hashlib
 import html
@@ -25,7 +25,7 @@ import i18n  # noqa: E402
 HIER = pathlib.Path(__file__).resolve().parent
 WEB = HIER.parent.parent / "cfm" / "work" / "web"
 
-# (Datei, Titel, Anleitung als ID in cfm/i18n/<lang>.tsv, vollständiges Lesezeichen als Rückfall)
+# (file, title, instructions as an ID in cfm/i18n/<lang>.tsv, complete bookmark as a fallback)
 TEILE = [
     ("cfm-editor.js", "cfm-Editor", "INS001", False),
     ("cfm-monitor.js", "cfm-Monitor", "INS002", True),
@@ -33,17 +33,16 @@ TEILE = [
 ]
 
 
-# Firefox nimmt Lesezeichen bis 65 536 Zeichen an (cfm-Monitor hatte 2026-10-16 so 73 700 und ließ sich
-# nicht installieren). Deshalb: Kommentarzeilen, Einrückung und Leerzeilen fallen weg (die .js-Dateien haben
-# keine mehrzeiligen Strings, in denen das zählt - CSS-Zeilen beginnen nie mit //), und Zeichen, die in
-# einer URL erlaubt sind, bleiben unkodiert. Zeilenumbrüche bleiben (als %0A), damit //-Kommentare am
-# Zeilenende enden.
+# Firefox accepts bookmarks up to 65 536 characters (cfm-Monitor had 73 700 on 2026-10-16 and could not be installed).
+# Therefore: comment lines, indentation and empty lines are dropped (the .js files have no multi-line strings in which
+# that matters - CSS lines never start with //), and characters that are allowed in a URL stay unencoded. Line breaks
+# stay (as %0A), so that // comments at the end of a line end.
 GRENZE = 60000
 SICHER = "!$&'()*+,;=:@/?~-._"
 
 
-# Kommentar am Zeilenende: nur nach mindestens zwei Leerzeichen und wenn davor alle Anführungszeichen geschlossen sind
-# (so bleiben "http://…" und // in Zeichenketten unberührt)
+# Comment at the end of a line: only after at least two spaces and if all quotation marks before it are closed (this way
+# "http://…" and // in strings stay untouched)
 ENDKOMMENTAR = re.compile(r"\s{2,}//\s.*$")
 
 
@@ -75,15 +74,15 @@ def schreiben(pfad, inhalt, pruefen, abw):
 def main():
     args = sys.argv[1:]
     pruefen = "--check" in args
-    # Sprache der Seite install.html und der Lesezeichen darin (DG1.7.2); die Fassung fürs Gerät
-    # (cfm/work/web/) behält die Marker, upload-seed.sh und das Release-Skript setzen die Texte ein
+    # Language of the page install.html and the bookmarks in it (DG1.7.2); the version for the device (cfm/work/web/)
+    # keeps the markers, upload-seed.sh and the release script insert the texts
     lang = args[args.index("--lang") + 1] if "--lang" in args else "de"
     seite_pfad = pathlib.Path(args[args.index("--html") + 1]) if "--html" in args else HIER / "install.html"
 
     def T(mid, **kw):
         return i18n.text(mid, lang, **kw)
 
-    # Ausgaben des Skripts: Sprache des Aufrufers (CFM_LANG, Locale) - --lang ist die Sprache der Seite
+    # Outputs of the script: language of the caller (CFM_LANG, locale) - --lang is the language of the page
     TT = i18n.translator(i18n.tool_lang())
 
     abw = []
@@ -92,23 +91,23 @@ def main():
     for datei, titel, tid, voll in TEILE:
         text = T(tid)
         src = (HIER / datei).read_text(encoding="utf-8")
-        # QR-Encoder fürs WLAN-Schild (DT3.4.1): eigene Datei, damit cfm-qr-test.py sie allein prüfen kann
+        # QR encoder for the Wi-Fi sign (DT3.4.1): a file of its own, so that cfm-qr-test.py can check it alone
         src = src.replace("/*@@cfm-qr.js@@*/", (HIER / "cfm-qr.js").read_text(encoding="utf-8"))
-        # Kanalvorschlag übernehmen (DT3.5): eigene Datei, damit cfm-radios-test.py sie allein prüfen kann
+        # Take over a channel proposal (DT3.5): a file of its own, so that cfm-radios-test.py can check it alone
         src = src.replace("/*@@cfm-radios.js@@*/", (HIER / "cfm-radios.js").read_text(encoding="utf-8"))
-        # Zeilen-Diff für Änderungen auf dem Manager (TODO 102): eigene Datei, Test cfm-diff-test.py
+        # Line diff for changes on the manager (TODO 102): a file of its own, test cfm-diff-test.py
         src = src.replace("/*@@cfm-diff.js@@*/", (HIER / "cfm-diff.js").read_text(encoding="utf-8"))
         stand = hashlib.sha256(src.encode()).hexdigest()[:12]
-        # Stand ins Lesezeichen: eine neue Fassung ersetzt die alte in der WebFig-Seite
+        # State into the bookmark: a new version replaces the old one in the WebFig page
         src = src.replace("'@@STAND@@'", "'" + stand + "'")
-        # Grenzen in jeder Sprache prüfen (übersetzte Texte sind verschieden lang)
+        # Check the limits in every language (translated texts differ in length)
         for lg in i18n.langs():
             n = len(bookmarklet(i18n.expand_lang(src, lg, "js")))
             if voll and n > GRENZE:
                 raise SystemExit(TT("TEB001", t=titel, l=lg, n=n, g=GRENZE))
         url = bookmarklet(i18n.expand_lang(src, lang, "js"))
-        # Fassung fürs Gerät (DT3.2): RouterOS liest per /file get nur ca. 60 KB ($cfmParseWork)
-        geraet = f"// {datei} {stand} - erzeugt von tools/editor/build.py, nicht von Hand ändern\n" + schrumpfen(src) + "\n"
+        # Version for the device (DT3.2): with /file get RouterOS only reads about 60 KB ($cfmParseWork)
+        geraet = f"// {datei} {stand} - generated by tools/editor/build.py, do not edit by hand\n" + schrumpfen(src) + "\n"
         for lg in i18n.langs():
             n = len(i18n.expand_lang(geraet, lg, "js").encode())
             if n > GRENZE:

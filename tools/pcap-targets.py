@@ -41,7 +41,7 @@ def mac_str(b):
     return ":".join("%02X" % x for x in b)
 
 
-# ---------- Dateiformate ----------
+# ---------- File formats ----------
 
 # "Modified" pcap (magic a1b2cd34, e.g. Fritz!Box capture.html): 8 more bytes in the header per packet (interface index,
 # protocol, packet type, padding byte)
@@ -111,7 +111,7 @@ def frames(path):
     sys.exit(T("TPZ006", p=path))
 
 
-# ---------- Schichten ----------
+# ---------- Layers ----------
 
 def l2(link, b):
     """-> (src_mac, dst_mac, ethertype, payload) or None"""
@@ -127,7 +127,7 @@ def l2(link, b):
         return mac_str(b[6:12]), "", struct.unpack(">H", b[14:16])[0], b[16:]
     if link == 276:  # Linux cooked v2
         return mac_str(b[12:18]), "", struct.unpack(">H", b[0:2])[0], b[20:]
-    if link in (101, 228, 229, 12):  # rohes IP
+    if link in (101, 228, 229, 12):  # raw IP
         v = b[0] >> 4 if b else 0
         return "", "", 0x0800 if v == 4 else 0x86DD, b
     if link in (105, 127):  # 802.11 (with Radiotap)
@@ -155,7 +155,7 @@ def l3(et, p):
     if et == 0x0800 and len(p) >= 20:
         ihl = (p[0] & 15) * 4
         if (struct.unpack(">H", p[6:8])[0] & 0x1FFF) != 0:
-            return None  # Folgefragment
+            return None  # following fragment
         return (str(ipaddress.IPv4Address(p[12:16])), str(ipaddress.IPv4Address(p[16:20])), p[9],
                 p[ihl:struct.unpack(">H", p[2:4])[0]] if struct.unpack(">H", p[2:4])[0] else p[ihl:])
     if et == 0x86DD and len(p) >= 40:
@@ -242,7 +242,7 @@ def http_host(p):
     return m.group(1).decode("ascii", "replace").lower() if m else None
 
 
-# ---------- Auswertung ----------
+# ---------- Evaluation ----------
 
 class Dev:
     def __init__(self):

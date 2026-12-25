@@ -149,7 +149,7 @@ sleep 5
 [ "$(pings 1 '192.168.10.23')" -ge 4 ] && ok "cm1 reaches srv1 after the rollback" || bad "cm1 -> srv1 after rollback"
 
 step "9. cm1 becomes router (gateway .1), still without isolation: clients reach each other"
-cping() { r 5 ":put [/ping $2 vrf=$1 count=4 interval=200ms]" | tail -1 | tr -dc 0-9; }  # cping <vrf> <ziel>
+cping() { r 5 ":put [/ping $2 vrf=$1 count=4 interval=200ms]" | tail -1 | tr -dc 0-9; }  # cping <vrf> <target>
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"cm1"->"role") "switch,router,manager"; $cfmInvSave $i' >/dev/null
 echo "put $PWD/seed-mlag-iso/leases.rsc cfm/work/leases.rsc" | put 1
 rv=$(mgr '$cfmRelease msg=" Router" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)

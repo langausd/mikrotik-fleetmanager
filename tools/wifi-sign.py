@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import i18n  # noqa: E402
 t = i18n.translator(i18n.tool_lang(site=i18n.argv_opt("--overlay")))
 
-A4 = (595.276, 841.89)  # Punkte (1/72 Zoll)
+A4 = (595.276, 841.89)  # points (1/72 inch)
 MM = 72 / 25.4
 
 TEXT = {

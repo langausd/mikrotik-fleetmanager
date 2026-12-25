@@ -443,7 +443,7 @@ def plan_from_cfm(soll, ist, site):
             elif seen:
                 plan["ext"].append([n, p, seen[0][0], seen[0][1], seen[0][2], "LLDP"])
 
-    # --- IP-Adressen ---
+    # --- IP addresses ---
     on_dev = {}
     for n in sorted(inv):
         for addr, ifn in ((ist.get(n) or {}).get("export") or {}).get("ips") or []:
@@ -493,7 +493,7 @@ def plan_from_cfm(soll, ist, site):
             ip(a, dns=pn, desc="WireGuard Peer %s" % pn)
     plan["ips"] = [ips[h] for h in sorted(ips, key=lambda x: tuple(int(o) for o in x.split(".")) if re.match(r"^[\d.]+$", x) else (999,))]
 
-    # --- Tunnel: Standortkopplung ---
+    # --- Tunnels: site coupling ---
     sites = wg.get("sites") or {}
     if isinstance(sites, list):
         sites = {}
@@ -505,7 +505,7 @@ def plan_from_cfm(soll, ist, site):
     return plan
 
 
-# ---------------------------------------------------------------- Schreiben
+# ---------------------------------------------------------------- Writing
 
 def _natkey(s):
     """ether2 before ether10"""
@@ -702,7 +702,7 @@ class Importer:
 
     def run(self, plan):
         v4 = self.ver >= (4, 0)
-        # Custom Fields
+        # Custom fields
         for name, label, ot in CF:
             self.get_or_create("extras/custom-fields", {"name": name},
                                {"name": name, "label": label, "type": "text",
@@ -834,7 +834,7 @@ class Importer:
                     o = self.fill("dcim/interfaces", o, ch, "Interface %s %s" % (n, name))
                 ifid[(n, name)] = o["id"]
                 ifid[(n, name, "cable")] = o.get("cable")
-        # Kabel
+        # Cables
         for a, ai, b, bi in plan["cables"]:
             ia, ib = ifid.get((a, ai)), ifid.get((b, bi))
             if ia is None or ib is None:
@@ -846,7 +846,7 @@ class Importer:
                                         "b_terminations": [{"object_type": "dcim.interface", "object_id": ib}],
                                         "status": "connected"}, T("TNI020", a=a, ai=ai, b=b, bi=bi))
         self.fremdkabel(plan, ifid, sid)
-        # IP-Adressen
+        # IP addresses
         ipid = {}
         for e in plan["ips"]:
             h = ab._host(e["addr"])

@@ -1,4 +1,4 @@
-/* cfm auf der WebFig-Login-Seite (DT3.3, Prototyp): Knopf im Login-Formular und der Kasten mit den Werkzeugen */
+/* cfm on the WebFig login page (DT3.3, prototype): button in the login form and the box with the tools */
 button.cfm { font: inherit; padding: 4px 10px; border: 1px solid #9aa; border-radius: 4px; background: #fff; color: #1d2321; cursor: pointer; text-align: left; margin-top: 6px; }
 button.cfm:disabled { opacity: .5; cursor: default; }
 button.cfm.prim { background: #13534b; color: #fff; border-color: #13534b; }

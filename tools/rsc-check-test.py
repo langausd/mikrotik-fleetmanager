@@ -42,8 +42,8 @@ class LeeresArray(unittest.TestCase):
     def test_kein_fund(self):
         self.assertEqual(rules(':global a ({})\n'), [])
         self.assertEqual(rules(':global a {\n  "x"=1\n}\n'), [])
-        self.assertEqual(rules(':global p {\n  "peers"={\n  }\n}\n'), [])   # verschachtelt erlaubt
-        self.assertEqual(rules(':global f do={}\n'), [])                     # leere Funktion
+        self.assertEqual(rules(':global p {\n  "peers"={\n  }\n}\n'), [])   # nested allowed
+        self.assertEqual(rules(':global f do={}\n'), [])                     # empty function
         self.assertEqual(rules('$f p=({})\n'), [])
 
 
@@ -128,8 +128,8 @@ class Syntax(unittest.TestCase):
 
     def test_kein_fund(self):
         self.assertEqual(rules(':put "a { [ ( # b"\n'), [])
-        self.assertEqual(rules(':local x 1 ;# Kommentar mit { und "\n'), [])
-        self.assertEqual(rules(':put ("a" . \\\n  "b")\n'), [])                # Zeilenfortsetzung
+        self.assertEqual(rules(':local x 1 ;# comment with { and "\n'), [])
+        self.assertEqual(rules(':put ("a" . \\\n  "b")\n'), [])                # line continuation
 
 
 class Ausnahme(unittest.TestCase):
@@ -212,7 +212,7 @@ class LogAscii(unittest.TestCase):
         p = "cfm/work/lib/a.rsc"
         self.assertEqual(rules(':log info "cfm: laeuft"\n', p), [])
         self.assertEqual(rules(':put "läuft"\n', p), [])                 # terminal, not log
-        self.assertEqual(rules('# :log info "läuft"\n', p), [])          # Kommentar
+        self.assertEqual(rules('# :log info "läuft"\n', p), [])          # comment
         self.assertEqual(rules(':log info "x"; # läuft\n', p), [])       # umlaut only in the comment
         self.assertEqual(rules('# rsc-check: erlaubt log-ascii\n:log info "ä"\n', p), [])
 
@@ -222,7 +222,7 @@ class FeatureModul(unittest.TestCase):
         self.assertEqual(rules('$cfmFeat "Base.SNMP"\n'), ["feature-modul"])                  # Name
         self.assertEqual(rules('$cfmFeat "snmp"\n'), ["feature-modul"])                       # without the role
         self.assertEqual(rules('$cfmFeat "router.dns"\n', "site/roles/base.rsc"), ["feature-modul"])  # foreign role
-        self.assertEqual(rules(':local b [$cfmBody "Router.DnsReq"]\n'), ["feature-modul"])             # Skript-Rumpf
+        self.assertEqual(rules(':local b [$cfmBody "Router.DnsReq"]\n'), ["feature-modul"])             # script body
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "cfm/work/lib"))
             self.assertEqual(rules('$cfmFeat "base.fehlt"\n', os.path.join(d, "cfm/work/roles/base.rsc")),
@@ -232,9 +232,9 @@ class FeatureModul(unittest.TestCase):
         self.assertEqual(rules('$cfmFeat "base.snmp"\n', "site/roles/router.rsc"), [])
         self.assertEqual(rules('$cfmFeat "router.dns"\n', "site/roles/router.rsc"), [])
         self.assertEqual(rules('$cfmFeat "router.dns-self"\n', "site/lib/router.dns.rsc"), [])
-        self.assertEqual(rules('$cfmFeat $n\n'), [])                                           # Variable
+        self.assertEqual(rules('$cfmFeat $n\n'), [])                                           # variable
         self.assertEqual(rules(':local b [$cfmBody "capsman.ssid"]\n', "site/lib/lib-wifi.rsc"), [])
-        self.assertEqual(rules('# $cfmFeat "x"\n'), [])                                        # Kommentar
+        self.assertEqual(rules('# $cfmFeat "x"\n'), [])                                        # comment
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "cfm/work/lib"))
             open(os.path.join(d, "cfm/work/lib/base.snmp.rsc"), "w").close()

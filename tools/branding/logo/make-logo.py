@@ -34,9 +34,9 @@ def logo():
     # Lettering "cfm" (x-height 22, baseline 46)
     g, xh = 46 * S, 22 * S
     x0 = 66 * S
-    # c: offener Kreisbogen
+    # c: open arc
     d.arc([x0, g - xh, x0 + xh, g], start=40, end=320, fill=GRUEN, width=w)
-    # f: Stamm, Bogen oben, Querstrich
+    # f: stem, arc at the top, crossbar
     fx = x0 + xh + 12 * S
     d.line([(fx, g), (fx, g - 30 * S)], fill=GRUEN, width=w)
     d.arc([fx, g - 40 * S, fx + 20 * S, g - 20 * S], start=180, end=300, fill=GRUEN, width=w)

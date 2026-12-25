@@ -41,7 +41,7 @@ INVNAME = re.compile(r'^\s*"([A-Za-z][A-Za-z0-9_-]{3,})"=\{"serial"', re.M)
 WEBHOOK = re.compile(r"webhook/([A-Za-z0-9_-]{10,})")
 PUBKEY = re.compile(r'"(?:pubkey|psk|key)"="([A-Za-z0-9+/]{40,}=?)"')
 
-# allgemeine Werte (Beispiele, Hersteller, Dienste, Werks-Netze) - nie Standortdaten
+# general values (examples, vendors, services, factory networks) - never site data
 ALLGEMEIN = {
     "example.com", "example.org", "example.net", "beispiel.de", "mikrotik.com", "mynetname.net", "ntp.org",
     "pool.ntp.org", "debian.org", "github.com", "githubusercontent.com", "ipify.org", "dedyn.io", "desec.io",

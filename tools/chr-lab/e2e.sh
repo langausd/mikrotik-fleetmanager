@@ -52,7 +52,7 @@ put()  { printf '#!/bin/sh\necho ""\n' > "$LAB/askpass"
 get()  { echo "get $2 $3" | put "$1"; }
 mgr()  { r 1 "/system script run cfm-mgr; $1"; }      # manager function on cm1
 waitssh() { for _ in $(seq 1 60); do r "$1" ':put up' | grep -q up && return 0; sleep 2; done; return 1; }
-expect() { # expect <vm> '<ros-ausdruck, der true liefert>' <beschreibung>
+expect() { # expect <vm> '<ros expression that returns true>' <description>
   if r "$1" ":put ($2)" | grep -q true; then ok "$3"; else bad "$3"; fi; }
 stat() { mgr ':global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
 # like stat but fetches the status itself first (for waiting: the tick of the manager would only come after up to a
@@ -69,7 +69,7 @@ invdel() { mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; 
 mirror() { local f="e2e-mir-$RANDOM.txt"
   mgr ':global cfmExec; $cfmExec ip=192.168.10.3 cmd=(":execute script=\"/system script run cfm-mgr; :global cfmMirT; :set cfmMirT 0; :global cfmMirror; /file/add name='"$f"' contents=(\\\"MIR=\\\" . [\\\$cfmMirror wait=yes])\"")' >/dev/null
   for _ in $(seq 1 "${1:-120}"); do o=$(r 3 ':onerror e in={ :put ("F=" . [/file/get '"$f"' contents]) } do={ :put none }' | tail -1); [ "${o#F=}" != "$o" ] && { echo "${o#F=}"; r 3 "/file/remove $f" >/dev/null; return; }; sleep 4; done; echo MIR=timeout; }
-diag() { # diag <name>: Zustand von cm1 und sw1 nach $LAB/diag-<name>.txt (über ether1, unabhängig vom MGMT-Netz)
+diag() { # diag <name>: state of cm1 and sw1 to $LAB/diag-<name>.txt (through ether1, independent of the management network)
   { echo "### cm1 -> sw1"; r 1 ':put ("ping: " . [/ping 192.168.10.21 count=3]); /ip/arp/print where address~"192.168.10."; /interface/bridge/port/print; /interface/bridge/host/print where vid=10; /log/print where !(topics~"debug")'
     echo; echo "### sw1"; r 2 ':put ("ping: " . [/ping 192.168.10.2 count=3]); /ip/address/print; /interface/bridge/print; /interface/bridge/port/print; /interface/bridge/vlan/print; /ip/service/print; /system/script/job/print; /system/scheduler/print; /user/print; /log/print'
   } > "$LAB/diag-$1.txt" 2>&1; echo "    (diagnosis: $LAB/diag-$1.txt)"; }
@@ -83,7 +83,7 @@ cm2diag() { # cm2diag <name>: flaky backup manager (TODO, known issues): log and
     echo; echo "### cm1: status of cm2 and rings"; mgr ':global cfmRead; :put [$cfmRead "cfm-ram/state/cm2/status.dat"]; :put [$cfmRead "cfm/meta/rings.dat"]'
     echo; echo "### cm1 Log"; r 1 '/log/print where message~"cm2|Spiegel|mirror|Release"'
   } > "$f" 2>&1; echo "    (Diagnose cm2: $f)"; }
-agentwait() { # warten bis Agent auf vm $1 v$2 gemeldet hat ($3 = Name); $4 = Sekunden (Standard 180)
+agentwait() { # wait until the agent on vm $1 has reported v$2 ($3 = name); $4 = seconds (default 180)
   local e=$((SECONDS + ${4:-180}))
   while [ $SECONDS -lt $e ]; do [ "$(statw "$3" v)" = "$2" ] && return 0; sleep 1; done; return 1; }
 applied() { # applied <name> [role]: force a run and wait for it, true with res=ok. Before that wait until no
@@ -1059,7 +1059,7 @@ sleep 72
 mgr '$cfmSniffTick' >/dev/null
 expect 1 '![/tool/sniffer/get running] and [:len [/file/find where name~"^cfm/sniff/cm1-.*\\.pcap\$"]] = 1 and [:len [/file/find where name="cfm/meta/sniff.dat"]] = 0 and [:len [/system/scheduler/find where name="cfm-sniff-stop"]] = 0' "cm1: capture on the manager itself finished, file in cfm/sniff/, job done"
 r 1 '/file/remove [find where name~"^cfm/sniff/"]' >/dev/null
-# mirror= (TODO 75): CHR hat keinen Switch-Chip - beide Varianten scheitern, nichts startet
+# mirror= (TODO 75): a CHR has no switch chip - both variants fail, nothing starts
 out=$(mgr ':onerror e in={ $cfmSniff host=sw1 mac='"$smac"' duration=15s max=1 mirror=ether2 } do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "cfm-SNF021.*ether2.*sw1" && ok "\$cfmSniff mirror=: clear message without switch chip" || { bad "\$cfmSniff mirror without switch chip"; echo "$out" | tail -3; }
 expect 2 '![/tool/sniffer/get running] and [:len [/system/scheduler/find where name="cfm-sniff-stop"]] = 0' "sw1: no capture started without mirror"
@@ -1211,7 +1211,7 @@ for _ in $(seq 1 30); do r 3 ':put [:len [/system/script/job/find where script="
 r 3 '/system/scheduler/disable [find name="cfm-fallback"]; /interface/bridge/add name=isotmp; /interface/list/member/add list=cfm-iso interface=isotmp comment="cfm:ilm:ISO:isotmp"; /interface/bridge/remove [find name=isotmp]; /system/script/run cfm-fallback' >/dev/null
 expect 3 '[:len [/interface/list/member/find where comment="cfm:ilm:ISO:isotmp"]] = 0 and [:len [/log/find where message~"^cfm-APL046 .*isotmp "]] >= 1' "cm2: cfm-fallback cleans up cfm-iso already in the first tick (DW1.12.2)"
 r 3 '/system/scheduler/enable [find name="cfm-fallback"]' >/dev/null
-# Agent-Abgleich (DP3.1.1) bleibt
+# agent reconciliation (DP3.1.1) stays
 for _ in $(seq 1 60); do r 3 ':put [:len [/system/script/job/find where script="cfm-agent"]]' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 3 '/system/scheduler/disable [find name="cfm-fallback"]; /interface/bridge/add name=isotmp2; /interface/list/member/add list=cfm-iso interface=isotmp2 comment="cfm:ilm:ISO:isotmp2"; /interface/bridge/remove [find name=isotmp2]' >/dev/null
 # Agent run by $cfmPush: as admin (SSH) it gets no manifest and stops before the reconciliation (lab 2026-11-05)
@@ -1829,7 +1829,7 @@ expect 2 '[/ip/service/get [find name="www-ssl" and !dynamic] disabled] = false 
 expect 1 '[:len [/user/find where name="cfm-cert" and group="cfm-cert" and !disabled]] = 1 and [/user/group/get [find name="cfm-cert"] policy] ~ "ssh" and !([/user/group/get [find name="cfm-cert"] policy] ~ "(^|,)(write|ftp)") and [:len [/user/ssh-keys/find where user="cfm-cert"]] = 1 and [:len [/system/script/find where name="cfm-cert-pull" and dont-require-permissions]] = 1' "cm1: User cfm-cert (ssh,read, Key), Skript cfm-cert-pull"
 mgr ':global cfmCollect; $cfmCollect' >/dev/null
 expect 1 '[:len [/file/find where name="cfm/state/sw1/tls.csr"]] = 1' "cm1: CSR von sw1 abgeholt (state/sw1/tls.csr)"
-# Der Signer-User darf nichts schreiben
+# The signer user must not write anything
 SK=(ssh -p $((LABPORT + 10)) "${O[@]}" -o BatchMode=yes -i "$T/signer_key" cfm-cert@127.0.0.1)
 o=$("${SK[@]}" '/file/add name=e2e-cert.txt contents=x; /system/identity/set name=boese; :put ende' 2>&1 | tr -d '\r')
 expect 1 '[:len [/file/find where name="e2e-cert.txt"]] = 0 and [/system/identity/get name] != "boese"' "cfm-cert: no write access (file, identity)"
@@ -2229,7 +2229,7 @@ done
 # Clear the lock of a release aborted with Ctrl-C by hand (admin guide 8.2)
 out=$(mgr ':global cfmRelBusy; :global cfmRelLock; :set cfmRelBusy [:tonsec [:timestamp]]; :set cfmRelBusy; :local l [$cfmRelLock]; :put ("L=" . ($l > 0)); $cfmRelLock free=$l' | tail -1)
 [ "$out" = "L=true" ] && ok "cm1: release lock cleared by hand" || bad "release lock by hand: $out"
-# zwei Releases zugleich: nacheinander, jede Version einmal
+# two releases at once: one after the other, every version once
 v0=$(mgr ':global cfmRings; :put ([$cfmRings]->"latest")' | tail -1)
 mgr ':execute script="/system script run cfm-mgr; :global cfmRelease; \$cfmRelease msg=\" e2e-A\""; :delay 300ms; :global cfmRelease; $cfmRelease msg=" e2e-B"' >/dev/null
 for _ in $(seq 1 60); do [ "$(mgr ':global cfmRings; :put ([$cfmRings]->"latest")' | tail -1)" = $((v0 + 2)) ] && break; sleep 2; done

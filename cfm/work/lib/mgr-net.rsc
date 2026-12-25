@@ -1,21 +1,21 @@
 # ============================================================
-# cfm lib/mgr-net.rsc – Manager-Funktionen: Verkabelung (LLDP), WLAN-Kanäle, Gerätesuche (DW2.2, DU1.1, DU1.4)
+# cfm lib/mgr-net.rsc – manager functions: cabling (LLDP), Wi-Fi channels, device search (DW2.2, DU1.1, DU1.4)
 #   $cfmLinks [accept=yes] [export=yes]
-#       Links aus den Nachbartabellen der Geräte (Status-Feld nb), Abgleich mit der Baseline
-#       (meta/links.dat; accept=yes friert den aktuellen Stand ein) und mit den Angaben "links"
-#       in work/hosts/<name>.rsc. Schreibt state/topology.md (Mermaid + Tabelle), mit
-#       export=yes zusätzlich state/topology.dot (Graphviz) und state/topology.csv.
-#   $cfmChannels   Kanäle der APs (Status-Feld radios); Warnung, wenn zwei APs am selben Switch
-#                  denselben Kanal nutzen (Näherung für "benachbart")
-#   (Kanal-Scan der APs mit Pin-Vorschlag, $cfmWifiScan: lib/mgr-scan.rsc)
-#   $cfmNetTick    (aus $cfmTick, höchstens alle 15 min) meldet neue oder behobene Abweichungen im Log; rechnet nur bei
-#                  geänderten Nachbarn oder Hostfiles neu, die Kanäle einmal je Stunde
-#   $cfmFind [text] [host=] [port=] [ap=] [ssid=] [vlan=] [signal=]   wo hängt ein Gerät? (DU1.4)
-#   (Übersicht aller Befehle: lib/mgr-core.rsc)
+#       links from the neighbor tables of the devices (status field nb), compared with the baseline
+#       (meta/links.dat; accept=yes freezes the current state) and with the entries "links"
+#       in work/hosts/<name>.rsc. Writes state/topology.md (Mermaid + table), with
+#       export=yes also state/topology.dot (Graphviz) and state/topology.csv.
+#   $cfmChannels   channels of the APs (status field radios); warning if two APs on the same switch
+#                  use the same channel (approximation for "neighbors")
+#   (channel scan of the APs with a pin proposal, $cfmWifiScan: lib/mgr-scan.rsc)
+#   $cfmNetTick    (from $cfmTick, every 15 min at most) logs new or fixed deviations; only computes again if
+#                  neighbors or host files have changed, the channels once an hour
+#   $cfmFind [text] [host=] [port=] [ap=] [ssid=] [vlan=] [signal=]   where is a device connected? (DU1.4)
+#   (overview of all commands: lib/mgr-core.rsc)
 # ============================================================
 
-# Links aus den gemeldeten Nachbarn. Schlüssel "a:pa|b:pb" (verwaltete Geräte, jede Richtung nur
-# einmal) bzw. "a:pa|~name" (fremde Geräte) -> {"a";"pa";"b";"pb";"ext";"beide"}
+# Links from the reported neighbors. Key "a:pa|b:pb" (managed devices, every direction only once) or "a:pa|~name"
+# (foreign devices) -> {"a";"pa";"b";"pb";"ext";"beide"}
 :global cfmLinkScan do={
   :global cfmSt
   :global cfmInvLoad; :global cfmJson; :global cfmMB
@@ -44,15 +44,15 @@
   :return $lk
 }
 
-# Angaben "links" aus work/hosts/<name>.rsc gegen die gemeldeten Nachbarn -> Liste von Meldungen.
-# Wert "gerät:port", "gerät" (beliebiger Port) oder "-" (dort darf nichts hängen)
+# Entries "links" from work/hosts/<name>.rsc against the reported neighbors -> list of messages. Value "device:port",
+# "device" (any port) or "-" (nothing may be connected there)
 :global cfmLinkExpect do={
   :global cfmLower; :global cfmSt
   :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmHost; :global cfmLoadData; :global cfmFileEx
   :global cfmDataLock; :global cfmMgrData
   :local b [$cfmMB]
   :local out ({})
-  # läuft im Tick: weder einem Apply hier noch einer Release-Prüfung cfmHost und cfmG wegnehmen (DM2.4)
+  # runs in the tick: do not take cfmHost and cfmG away from an apply here or from a release check (DM2.4)
   $cfmDataLock
   :foreach name,d in=[$cfmInvLoad] do={
     :local hf ($b . "/work/hosts/" . [$cfmLower $name] . ".rsc")
@@ -82,7 +82,7 @@
       }
     }
   }
-  # Hostfiles setzen u.U. Overrides in cfmG -> Daten neu laden
+  # Host files may set overrides in cfmG -> load the data again
   :onerror e in={ $cfmLoadData own="yes" } do={ :set cfmMgrData 0 }
   :return $out
 }
@@ -93,7 +93,7 @@
   :local b [$cfmMB]
   :local lk [$cfmLinkScan]
   :local bf ($b . "/meta/links.dat")
-  # Baseline einfrieren (Datum mit Präfix: :deserialize machte daraus sonst einen Zeitwert)
+  # Freeze the baseline (date with a prefix: :deserialize would turn it into a time value otherwise)
   :if ($accept = "yes") do={
     :local ks ({})
     :foreach k,l in=$lk do={ :set ($ks->[:len $ks]) $k }
@@ -138,7 +138,7 @@
     }
   }
 
-  # Abweichungen: Baseline (neu/fehlt) und Hostfile-Angaben
+  # Deviations: baseline (new/missing) and entries of the host files
   :local dev ({})
   :foreach k,l in=$lk do={
     :if (($l->"st") = "new" or ($l->"st") = "missing") do={
@@ -149,7 +149,7 @@
   }
   :foreach m in=[$cfmLinkExpect] do={ :set ($dev->[:len $dev]) $m }
 
-  # Netzplan: Knoten = alle Geräte des Inventars + fremde Nachbarn
+  # Network map: nodes = all devices of the inventory + foreign neighbors
   :local ids ({})
   :local nodes ""
   :local i 0
@@ -192,7 +192,7 @@
     :set body ($body . {%NET034%})
     :foreach x in=$dev do={ :set body ($body . "- " . $x . "\n") }
   }
-  # nur schreiben, wenn sich der Inhalt geändert hat (die Git-Sicherung reagiert auf Änderungen)
+  # only write if the content has changed (the Git backup reacts to changes)
   :local sig [:convert $body transform=md5 to=hex]
   :local mf ($b . "/state/topology.md")
   :if ($quiet != "yes" or !([$cfmRead $mf] ~ $sig)) do={
@@ -215,13 +215,14 @@
   :return $dev
 }
 
-# ---------- WLAN-Kanäle ----------
-# Kanäle jetzt, vom CAPsMAN (TODO 91): {"<Gerät>-<Band>g"="5500/ax/Ceee/D"} für Radios, die der CAPsMAN (oder er selbst
-# mit capsmanRadios) betreibt; virtuelle APs (Name mit Nummer am Ende) nicht. Leer, wenn kein CAPsMAN antwortet.
-# Dazu je Radio (TODO 96): "|tx" Sendeleistung am Anschluss (monitor tx-power), "|g" Antennengewinn (antenna-gain der
-# Konfiguration, sonst min-antenna-gain des Radios - damit rechnet RouterOS die EIRP-Grenze: tx + g = Grenze).
-# Hardware 2026-11-19: hAP ax³ 8+6=14 auf 5745, 24+6=30 auf 5500; hAP be³ 15+8=23 auf 5180; 6-GHz-Radios ohne
-# min-antenna-gain. current-max-reg-power taugt nicht (30 auch auf 5180: höchste Grenze des Bands im Land)
+# ---------- Wi-Fi channels ----------
+# Channels right now, from the CAPsMAN (TODO 91): {"<device>-<band>g"="5500/ax/Ceee/D"} for radios that the CAPsMAN
+# operates (or its own with capsmanRadios); not virtual APs (name with a number at the end). Empty if no CAPsMAN
+# answers. Plus per radio (TODO 96): "|tx" transmit power at the connector (monitor tx-power), "|g" antenna gain
+# (antenna-gain of the configuration, otherwise min-antenna-gain of the radio - RouterOS computes the EIRP limit with
+# it: tx + g = limit). Hardware 2026-11-19: hAP ax³ 8+6=14 on 5745, 24+6=30 on 5500; hAP be³ 15+8=23 on 5180; 6 GHz
+# radios without min-antenna-gain. current-max-reg-power is no use (30 on 5180 as well: highest limit of the band in the
+# country)
 :global cfmChLive do={
   :global cfmCapsmen; :global cfmExec
   :local r ({})
@@ -244,18 +245,19 @@
   :local rows ""
   :local n 0
   :local by ({})
-  # APs und der CAPsMAN, sofern er eigene Radios meldet (capsmanRadios, TODO 46)
+  # APs and the CAPsMAN if it reports radios of its own (capsmanRadios, TODO 46)
   :global cfmCapsmen
   :local cmSet ({})
   :foreach c in=[$cfmCapsmen $inv] do={ :set ($cmSet->[:tostr ($c->"n")]) 1 }
-  # Live vom CAPsMAN (TODO 91): Interfaces <Gerät>-<Band>g mit monitor -> Kanal jetzt; der Status der APs ist bis zu
-  # einem Agent-Lauf alt, und der CAPsMAN wählte an einem Standort mehrfach am Abend neu (2026-11-17)
+  # Live from the CAPsMAN (TODO 91): interfaces <device>-<band>g with monitor -> channel right now; the status of the
+  # APs is up to one agent run old, and at one site the CAPsMAN chose anew several times in an evening (2026-11-17)
   :global cfmChLive
   :local live [$cfmChLive inv=$inv]
   :foreach name,d in=$inv do={
     :if ((("," . ($d->"role") . ",") ~ ",ap,") or [:typeof ($cmSet->$name)] != "nothing") do={
       :local s [$cfmSt $name]
-      # Switch am Uplink = verwalteter Nachbar des APs, kein anderer AP; der CAPsMAN mit eigenen Radios hängt an sich selbst
+      # Switch at the uplink = managed neighbor of the AP, not another AP; the CAPsMAN with its own radios is connected
+      # to itself
       :local sw ""
       :foreach e in=($s->"nb") do={
         :local nn [:tostr ($e->1)]
@@ -264,16 +266,17 @@
       :if ([:typeof ($cmSet->$name)] != "nothing") do={ :set sw $name }
       :foreach r in=($s->"radios") do={
         :local ch [:pick [:tostr ($r->1)] 1 99]
-        # ohne Kanal (Radio abgeschaltet, Rest eines MLO-Tests wie mld1): "aus" statt einer leeren Zeile (TODO 111)
+        # without a channel (radio switched off, leftover of an MLO test like mld1): "off" instead of an empty line
+        # (TODO 111)
         :if ([:len $ch] = 0) do={ :set n ($n + 1); :set rows ($rows . [$cfmPad $name 10] . [$cfmPad [:tostr ($r->0)] 10] . [$cfmPad {%NET041%} 22] . [$cfmPad "" 10] . $sw . "\n") } else={
-        # Name am CAPsMAN: <Gerät>-<Band>g (Band aus dem Status-Kanal: 2xxx/5xxx/6xxx)
+        # Name on the CAPsMAN: <device>-<band>g (band from the status channel: 2xxx/5xxx/6xxx)
         :local bd [:pick $ch 0 1]
         :if ($bd = "5" and [:tonum [:pick $ch 0 4]] >= 5925) do={ :set bd "6" }
         :local lk ($name . "-" . $bd . "g")
         :local pw ""
         :if ([:len [:tostr ($live->$lk)]] > 0) do={
           :set ch ([:tostr ($live->$lk)] . " *")
-          # Leistung (TODO 96): am Anschluss + Antennengewinn = EIRP
+          # Power (TODO 96): at the connector + antenna gain = EIRP
           :local tx [:tostr ($live->($lk . "|tx"))]
           :local ag [:tostr ($live->($lk . "|g"))]
           :if ([:len $tx] > 0) do={ :set tx [:pick $tx 0 [:find ($tx . ".") "."]] }
@@ -315,7 +318,7 @@
   :return $warn
 }
 
-# ---------- Automatische Prüfung (aus $cfmTick) ----------
+# ---------- Automatic check (from $cfmTick) ----------
 :global cfmNetT
 :global cfmNetTick do={
   :global cfmNetT; :global cfmNow; :global cfmLinks; :global cfmChannels; :global cfmMB
@@ -324,15 +327,15 @@
   :local now [$cfmNow]
   :if (($now - [:tonum $cfmNetT]) < 900) do={ :return false }
   :set cfmNetT $now
-  # Der Netzplan liest alle Hostfiles und lädt danach die Daten neu (mehrere Sekunden): nur, wenn sich Nachbarn,
-  # Hostfiles oder die Baseline geändert haben. Stand im RAM, nach einem Neustart einmal
+  # The network map reads all host files and then loads the data again (several seconds): only if neighbors, host files
+  # or the baseline have changed. State in RAM, once after a reboot
   :local b [$cfmMB]
   :local sg ""
   :foreach n,d in=[$cfmInvLoad] do={ :set sg ($sg . $n . "=" . [:tostr ([$cfmSt $n]->"nb")] . "|") }
   :foreach f in=[/file/print as-value proplist=name,last-modified where name~("^" . $b . "/(work/hosts/|meta/links\\.dat)")] do={ :set sg ($sg . ($f->"name") . "@" . [:tostr ($f->"last-modified")] . "|") }
   :set sg [:convert $sg transform=md5 to=hex]
   :if ($sg != [:tostr $cfmNetSg]) do={ :set cfmNetDev [$cfmLinks quiet=yes]; :set cfmNetSg $sg }
-  # Kanäle fragt $cfmChannels live am CAPsMAN ab
+  # $cfmChannels asks the CAPsMAN for the channels live
   :if (($now - [:tonum $cfmNetChT]) >= 3600) do={ :set cfmNetCh [$cfmChannels quiet=yes]; :set cfmNetChT $now }
   :local dev ({})
   :foreach x in=$cfmNetDev do={ :set ($dev->[:len $dev]) $x }
@@ -349,9 +352,9 @@
   :return true
 }
 
-# ---------- Gerätesuche (TODO 53) ----------
-# Teiltext als Regex ohne Rücksicht auf Groß-/Kleinschreibung (die RouterOS-Regex kennt kein (?i)),
-# Sonderzeichen maskiert. Eine MAC darf auch als aabbccddeeff oder aa-bb-cc-… kommen.
+# ---------- Device search (TODO 53) ----------
+# Part of a text as a regex regardless of the case (the RouterOS regex does not know (?i)), special characters escaped.
+# A MAC may also come as aabbccddeeff or aa-bb-cc-….
 :global cfmCiRe do={
   :local lo "abcdefghijklmnopqrstuvwxyz"; :local up "ABCDEFGHIJKLMNOPQRSTUVWXYZ"; :local sp ".^\$*+?()[]{}|\\"
   :local s [:tostr $1]
@@ -379,16 +382,15 @@
   }
   :return $r
 }
-# Wo hängt ein Gerät? Fragt alle aufgenommenen Geräte live per SSH ab (Bridge-Hosts, ARP, DHCP-Leases,
-# auf CAPsMAN und APs die WLAN-Registrierung) und verknüpft alles über die MAC. Endpunkt ist ein Port
-# ohne verwalteten Nachbarn (LLDP/MNDP; ein Bond über seine Ports). Unter mehreren solchen Ports gilt
-# der mit den wenigsten MACs: Ein Port zu einem fremden Switch oder Hypervisor sieht viele (an einem Standort die
-# VLAN-Karte des CHR hinter der PVE-Bridge alle 50 im VLAN), der Port des Geräts wenige. Wer nur an
-# Uplinks auftaucht, steht mit "über Uplink" da (z.B. hinter einem Port mit verwaltetem Nachbarn).
-# data=<datei>: statt der Geräte gespeicherte Antworten {"<gerät>"=<Antwort>} auswerten (Labor: das CHR
-# hat keine Clients und kein WLAN). quiet=yes: keine Tabelle (Meldungen zu stummen Geräten bleiben).
-# Rückgabe (cfm-Monitor): Liste {"mac";"ip"=(..);"name"=(..);"best"={Gerät;Port;VLAN;Nachbar;MACs};
-# "uplink"=true|false;"links"=Links per LLDP (eigenes Gerät);"w"={"ap";"band";"ssid";"sig";"up";"vid";"rate"};"src"=Gerät mit ARP/Lease}
+# Where is a device connected? Asks all adopted devices live over SSH (bridge hosts, ARP, DHCP leases, on CAPsMAN and
+# APs the Wi-Fi registration) and links everything by MAC. The end point is a port without a managed neighbor
+# (LLDP/MNDP; a bond by its ports). Among several such ports the one with the fewest MACs counts: a port to a foreign
+# switch or hypervisor sees many (at one site the VLAN card of the CHR behind the PVE bridge all 50 in the VLAN), the
+# port of the device few. Whoever only shows up at uplinks is listed with "via uplink" (e.g. behind a port with a
+# managed neighbor). data=<file>: evaluate saved answers {"<device>"=<answer>} instead of the devices (lab: the CHR has
+# no clients and no Wi-Fi). quiet=yes: no table (messages about silent devices stay). Returns (cfm-Monitor): list
+# {"mac";"ip"=(..);"name"=(..);"best"={device;port;VLAN;neighbor;MACs}; "uplink"=true|false;"links"=links by LLDP (own
+# device);"w"={"ap";"band";"ssid";"sig";"up";"vid";"rate"};"src"=device with ARP/lease}
 :global cfmFind do={
   :global cfmSt
   :global cfmInvLoad; :global cfmEnrolled; :global cfmExec; :global cfmCapsmen; :global cfmPad
@@ -404,7 +406,7 @@
   }
   :local re [$cfmCiRe $q]
   :local t0 [:timestamp]
-  # Namen aus work/leases.rsc, ohne cfmLeases anzufassen (der Agent des Managers nutzt sie beim Apply)
+  # Names from work/leases.rsc without touching cfmLeases (the agent of the manager uses them during the apply)
   :global cfmParseVar
   :local lz ({})
   :onerror e in={ :set lz [$cfmParseVar [/file/get ([$cfmMB] . "/work/leases.rsc") contents] "cfmLeases"] } do={}
@@ -431,10 +433,10 @@
       } else={ :put ({%NET020 name=$name%}) }
     }
   }
-  # Verknüpfen: "m<MAC>" -> Eintrag
+  # Linking: "m<MAC>" -> entry
   :local rec ({})
   :local nr ({"mac"="";"ip"=({});"name"=({});"loc"=({});"up"=({});"lldp"=({});"w"=({});"src"=""})
-  # eigene Geräte: Bridge-MAC aus dem Status (inm: Name -> Schlüssel, für den Ort per LLDP)
+  # own devices: bridge MAC from the status (inm: name -> key, for the location by LLDP)
   :local inm ({})
   :foreach name,d in=$inv do={
     :local m [:tostr ([$cfmSt $name]->"mac")]
@@ -458,7 +460,7 @@
       :local k ("m" . $m)
       :if ([:typeof ($rec->$k)] = "nothing") do={ :set ($rec->$k) $nr; :set ($rec->$k->"mac") $m }
       :set ($rec->$k->"name"->[:len ($rec->$k->"name")]) $nm
-      # feste Adresse aus dem Host-Anteil (Netz des VLANs per $cfmNet aus der Gerätebibliothek)
+      # fixed address from the host part (network of the VLAN with $cfmNet from the device library)
       :local nn ({})
       :onerror e in={ :set nn [$cfmNet $vid] } do={}
       :if ([:len [:tostr ($nn->"net")]] > 0 and [:typeof [:tonum ($o->"ip")]] = "num") do={
@@ -468,7 +470,7 @@
     }
   }
   :foreach dv,j in=$dat do={
-    # Uplinks: Ports mit einem verwalteten, erreichbaren Nachbarn
+    # Uplinks: ports with a managed neighbor that can be reached
     :local nb ($j->"n"); :local upl ({})
     :foreach p,ids in=$nb do={
       :foreach x in=[:toarray [:tostr $ids]] do={ :if ([:typeof ($ok->[:tostr $x])] != "nothing") do={ :set ($upl->$p) [:tostr $x] } }
@@ -476,7 +478,7 @@
     :foreach bn,sl in=($j->"b") do={
       :foreach s in=$sl do={ :if ([:typeof ($upl->[:tostr $s])] != "nothing") do={ :set ($upl->$bn) ($upl->[:tostr $s]) } }
     }
-    # MACs je Port (Rangfolge mehrerer Endpunkte)
+    # MACs per port (ranking of several end points)
     :local cn ({})
     :foreach e in=($j->"f") do={ :local p [:tostr ($e->1)]; :if ([:typeof ($cn->$p)] = "nothing") do={ :set ($cn->$p) 1 } else={ :set ($cn->$p) (($cn->$p) + 1) } }
     :foreach e in=($j->"f") do={
@@ -486,14 +488,14 @@
       :if ([:len $u] > 0) do={
         :set ($rec->$k->"up"->[:len ($rec->$k->"up")]) ({$dv;$p;[:tostr ($e->2)];$u;($cn->$p)})
       } else={
-        # fremder Nachbar am Port (z.B. ein Server mit LLDP): erster Name
+        # foreign neighbor at the port (e.g. a server with LLDP): first name
         :local fn ""
         :foreach x in=[:toarray [:tostr ($nb->$p)]] do={ :if ([:len $fn] = 0) do={ :set fn [:tostr $x] } }
         :set ($rec->$k->"loc"->[:len ($rec->$k->"loc")]) ({$dv;$p;[:tostr ($e->2)];$fn;($cn->$p)})
       }
     }
-    # eigene Geräte stehen dort, wo ein anderes sie per LLDP/MNDP an einem Bridge-Port sieht (ihre MAC lernt
-    # sonst jeder Port, der MGMT-Verkehr sieht, z.B. die MGMT-Karte eines CHR hinter der PVE-Bridge)
+    # own devices are where another one sees them by LLDP/MNDP at a bridge port (otherwise every port that sees
+    # management traffic learns their MAC, e.g. the management card of a CHR behind the PVE bridge)
     :foreach p,ids in=$nb do={
       :if ([:typeof ($cn->$p)] != "nothing") do={
         :foreach x in=[:toarray [:tostr $ids]] do={
@@ -502,7 +504,7 @@
         }
       }
     }
-    # ARP und Leases: IP, Name
+    # ARP and leases: IP, name
     :foreach e in=(($j->"a"), ($j->"l")) do={
       :local m [:tostr ($e->1)]; :local k ("m" . $m)
       :if ([:len $m] > 0) do={
@@ -517,7 +519,7 @@
         }
       }
     }
-    # WLAN: AP und Band aus dem Interface-Namen <AP>-<Band>g (CAPsMAN), sonst das Gerät selbst
+    # Wi-Fi: AP and band from the interface name <AP>-<band>g (CAPsMAN), otherwise the device itself
     :foreach e in=($j->"w") do={
       :local m [:tostr ($e->0)]; :local k ("m" . $m)
       :if ([:typeof ($rec->$k)] = "nothing") do={ :set ($rec->$k) $nr; :set ($rec->$k->"mac") $m }
@@ -528,18 +530,18 @@
       :set ($rec->$k->"w") ({"ap"=$an;"band"=$bs;"ssid"=[:tostr ($e->2)];"sig"=[:tostr ($e->3)];"up"=[:tostr ($e->5)];"vid"=[:tostr ($e->6)];"rate"=[:tostr ($e->7)]})
     }
   }
-  # Filtern und ausgeben
+  # Filter and print
   :local res ({})
   :if ($say) do={ :global cfmHead; :put [$cfmHead ({({"MAC";18});({"IP";16});({"Name";21});({{%NET036%};27});({"VLAN";5});({"Info";0})}) color=$color] }
   :foreach k,r in=$rec do={
     :local w ($r->"w"); :local hw ([:len $w] > 0)
-    # bester Ort: Port mit den wenigsten MACs, sonst der Uplink mit den wenigsten
+    # best location: port with the fewest MACs, otherwise the uplink with the fewest
     :local dl ($r->"lldp"); :if ([:len $dl] = 0) do={ :set dl ($r->"loc") }; :if ([:len $dl] = 0) do={ :set dl ($r->"up") }
     :local upl ([:len ($r->"lldp")] = 0 and [:len ($r->"loc")] = 0)
     :local bl ({})
     :foreach x in=$dl do={ :if ([:len $bl] = 0 or [:tonum ($x->4)] < [:tonum ($bl->4)]) do={ :set bl $x } }
-    # Ort per LLDP hat kein VLAN: das MGMT-VLAN (die Bridge-MAC eines Geräts steht in allen seinen VLANs),
-    # sonst aus den Bridge-Einträgen derselben MAC (am selben Port, sonst irgendeinem)
+    # A location by LLDP has no VLAN: the management VLAN (the bridge MAC of a device is in all its VLANs), otherwise
+    # from the bridge entries of the same MAC (at the same port, otherwise any)
     :if ([:len $bl] > 0 and [:len [:tostr ($bl->2)]] = 0) do={ :set ($bl->2) [:tostr ($cfmG->"mgmtVlan")] }
     :if ([:len $bl] > 0 and [:len [:tostr ($bl->2)]] = 0) do={
       :foreach y in=(($r->"up"), ($r->"loc")) do={

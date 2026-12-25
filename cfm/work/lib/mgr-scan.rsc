@@ -1,44 +1,43 @@
 # ============================================================
-# cfm lib/mgr-scan.rsc – Manager-Funktionen: Kanal-Scan der APs und Pin-Vorschlag (DW3.2, DW3.3, DW3.5)
+# cfm lib/mgr-scan.rsc – manager functions: channel scan of the APs and pin proposal (DW3.2, DW3.3, DW3.5)
 #   $cfmWifiScan [host=<ap>] [band=2|5|6] [duration=10s] [data=yes] [all=yes]
-#   (Übersicht aller Befehle: lib/mgr-core.rsc; Kanäle der APs: $cfmChannels in lib/mgr-net.rsc;
-#   Vorschlag 5/6 GHz und DFS-Helfer: lib/mgr-scan5.rsc)
+#   (overview of all commands: lib/mgr-core.rsc; channels of the APs: $cfmChannels in lib/mgr-net.rsc;
+#   proposal 5/6 GHz and DFS helpers: lib/mgr-scan5.rsc)
 # ============================================================
 
-# ---------- Kanalplan per Scan (TODO 41, DW3.2) ----------
+# ---------- Channel plan by scan (TODO 41, DW3.2) ----------
 # $cfmWifiScan [host=<AP>] [band=2|5|6] [duration=10s] [data=yes] [all=yes]
-# Jeder AP (Rolle ap, aufgenommen) scannt nacheinander auf seinen Radios des Bands (Standard 2,4 GHz),
-# ebenso der CAPsMAN, wenn er mitfunkt (capsmanRadios, TODO 46)
-# (/interface/wifi/scan … as-value). Ein Radio unter CAPsMAN-Kontrolle lehnt den Scan am CAP ab
-# ("not allowed") - gescannt wird deshalb auf dem CAPsMAN am Interface <AP>-<Band>g (DU2.1, DW3.3), erst
-# ab ~10 s Dauer kommen dort Ergebnisse (5 s lieferten keine, Hardware 2026-10-03). Radios ohne
-# CAPsMAN scannen direkt am AP. Das Radio verlässt dafür den Kanal, verbundene Clients wechseln kurz
-# zum Nachbarn. Die BSSIDs der eigenen APs kennt der CAPsMAN (Interface-Namen <AP>-<Band>g).
-# Ergebnis in state/wifiscan.json (eine Messung ganz ohne Netze überschreibt sie nicht); data=yes
-# rechnet nur mit der letzten Messung, host= ersetzt in ihr nur diesen AP (gleiches Band).
-# Vorschlag (nur 2,4 GHz): Kanalsätze 1/6/11, 1/5/9/13 und 1/5/9 durchprobieren, Kosten je AP = Summe
-# über gehörte Netze: Gewicht (Signal + 95 dB) mal Überlappung der Kanäle (gleich 4/4, 1 Kanal daneben
-# 3/4 … ab 4 Kanälen Abstand 0); eigene APs, die sich hören, zählen doppelt. Dazu die anderen
-# Funknetze aus wifi.rsc "others" (TODO 51, $cfmOthCost; Arbeitsstand work/), für Zigbee/Thread mit
-# Kanal "auto" ein Kanalvorschlag je Satz. Bis 6 APs alle Kombinationen, darüber schrittweise.
-# wifi.rsc bleibt unverändert - die Zeile "radios" zum Übernehmen steht in der Ausgabe.
-# Band 5/6 (TODO 93, DW3.9): Kanal und Breite je AP über $cfmScanPlan (oben), Netze mit ihrem Block (Index 4/5),
-# Kanal und Sendeleistung je AP aus monitor unter "pw" in der Messung; all=yes: alle EU-Kanäle statt des Pools.
+# Every AP (role ap, adopted) scans on its radios of the band one after the other (default 2.4 GHz), and so does the
+# CAPsMAN if it transmits as well (capsmanRadios, TODO 46) (/interface/wifi/scan … as-value). A radio controlled by a
+# CAPsMAN rejects the scan on the CAP ("not allowed") - so the scan runs on the CAPsMAN on the interface <AP>-<band>g
+# (DU2.1, DW3.3), where results only arrive from a duration of ~10 s on (5 s returned none, hardware 2026-10-03). Radios
+# without a CAPsMAN scan directly on the AP. The radio leaves its channel for that, connected clients briefly switch to
+# a neighbor. The CAPsMAN knows the BSSIDs of its own APs (interface names <AP>-<band>g). Result in state/wifiscan.json
+# (a measurement without any networks does not overwrite it); data=yes only computes with the last measurement, host=
+# only replaces this AP in it (same band).
+# Proposal (only 2.4 GHz): try the channel sets 1/6/11, 1/5/9/13 and 1/5/9, cost per AP = sum over the networks heard:
+# weight (signal + 95 dB) times overlap of the channels (same 4/4, one channel off 3/4 … 0 from a distance of 4 channels
+# on); own APs that hear each other count twice. Plus the other radio networks from wifi.rsc "others" (TODO 51,
+# $cfmOthCost; working state work/), for Zigbee/Thread with channel "auto" a channel proposal per set. Up to 6 APs all
+# combinations, above that step by step. wifi.rsc stays unchanged - the line "radios" to take over is in the output.
+# Band 5/6 (TODO 93, DW3.9): channel and width per AP with $cfmScanPlan (above), networks with their block (index 4/5),
+# channel and transmit power per AP from monitor under "pw" in the measurement; all=yes: all EU channels instead of the
+# pool.
 :global cfmScanW do={ :local w ([:tonum $1] + 95); :if ($w < 0) do={ :set w 0 }; :return $w }
 :global cfmScanOv do={
-  # Überlappung zweier 2,4-GHz-Frequenzen in Vierteln (20 MHz breit, 5 MHz Raster)
+  # Overlap of two 2.4 GHz frequencies in quarters (20 MHz wide, 5 MHz grid)
   :local d (([:tonum $1] - [:tonum $2]) / 5)
   :if ($d < 0) do={ :set d (0 - $d) }
   :if ($d >= 4) do={ :return 0 }
   :return (4 - $d)
 }
-# Andere Funknetze im 2,4-GHz-Band (TODO 51): wifi.rsc "others", je Eintrag "type" (zigbee, thread,
-# milight-rgbw, milight-cct, milight-rgbcct, ble, bt), bei Zigbee/Thread "ch" (11-26 oder "auto"),
-# optional "near" (APs neben dem Sender, z.B. "ap1,ap2") und "w" (Gewicht dort, Standard je Typ).
-# $cfmOthSig <Eintrag> -> {{Frequenz;Gewicht an near-APs;Gewicht sonst};...}, leer bei Kanal auto.
-# Gewichte wie ein fremdes WLAN mit Signal + 95 dB: Zigbee/Thread 60 (also wie -35 dBm), Milight und
-# BLE je Frequenz 30 bzw. 20 (Befehle und Advertising laufen auf allen drei), Bluetooth classic 2 je
-# 1-MHz-Kanal (springt über alle 79 - fast gleiche Kosten auf jedem WLAN-Kanal); sonst ein Drittel.
+# Other radio networks in the 2.4 GHz band (TODO 51): wifi.rsc "others", per entry "type" (zigbee, thread, milight-rgbw,
+# milight-cct, milight-rgbcct, ble, bt), for Zigbee/Thread "ch" (11-26 or "auto"), optionally "near" (APs next to the
+# transmitter, e.g. "ap1,ap2") and "w" (weight there, default per type).
+# $cfmOthSig <entry> -> {{frequency;weight on near APs;weight otherwise};...}, empty with channel auto.
+# Weights like a foreign Wi-Fi with signal + 95 dB: Zigbee/Thread 60 (i.e. like -35 dBm), Milight and BLE 30 and 20 per
+# frequency (commands and advertising run on all three), Bluetooth classic 2 per 1 MHz channel (hops over all 79 -
+# almost the same cost on every Wi-Fi channel); otherwise a third.
 :global cfmOthSig do={
   :local e $1
   :local t [:tostr ($e->"type")]
@@ -61,8 +60,8 @@
   :foreach f in=$fl do={ :set ($r->[:len $r]) ({$f;$wn;$wf}) }
   :return $r
 }
-# Überlappung eines schmalen Senders (Frequenz $2) mit einem 20-MHz-WLAN-Kanal (Mitte $1) in Vierteln:
-# im Kanal (bis 9 MHz neben der Mitte) 4, knapp daneben (bis 13 MHz, Seitenband) 1, sonst 0
+# Overlap of a narrow transmitter (frequency $2) with a 20 MHz Wi-Fi channel (center $1) in quarters: in the channel (up
+# to 9 MHz off the center) 4, just beside it (up to 13 MHz, sideband) 1, otherwise 0
 :global cfmOthOv do={
   :local d ([:tonum $1] - [:tonum $2])
   :if ($d < 0) do={ :set d (0 - $d) }
@@ -70,9 +69,9 @@
   :if ($d <= 13) do={ :return 1 }
   :return 0
 }
-# steht AP $2 in near des Eintrags $1?
+# is AP $2 in near of the entry $1?
 :global cfmOthNear do={ :return ([:typeof [:find ("," . [:tostr ($1->"near")] . ",") ("," . $2 . ",")]] != "nil") }
-# Kosten der anderen Netze $oth für AP $ap auf der WLAN-Frequenz $f
+# Cost of the other networks $oth for AP $ap on the Wi-Fi frequency $f
 :global cfmOthCost do={
   :global cfmOthSig; :global cfmOthOv; :global cfmOthNear
   :local c 0
@@ -97,13 +96,13 @@
   :local f ($b . "/state/wifiscan.json")
   :local inv [$cfmInvLoad]
   :local bd [:tostr $band]
-  # ohne band=: 2,4 GHz, mit Hinweis (TODO 120: ein Tippfehler wie and=5 startete still einen 2,4-GHz-Scan)
+  # without band=: 2.4 GHz, with a note (TODO 120: a typo like and=5 silently started a 2.4 GHz scan)
   :if ([:len $bd] = 0) do={ :set bd "2"; :if ($data != "yes") do={ :put {%SCN053%} } }
   :local dur [:tostr $duration]
   :if ([:len $dur] = 0) do={ :set dur "10s" }
   :local sc ({})
-  # Kanal und Sendeleistung vor dem Scan (TODO 95): während und kurz nach dem Scan meldet monitor die Scan-Kanäle
-  # oder nichts
+  # Channel and transmit power before the scan (TODO 95): during and shortly after the scan monitor reports the scan
+  # channels or nothing
   :local lv0 ({})
   :if ($data = "yes") do={
     :set sc [$cfmJson $f]
@@ -112,9 +111,9 @@
     :set bd [:tostr ($sc->"band")]
     :if ($tn = 0 and ($bd = "2" or [:len ($sc->"aps")] = 0)) do={ :put {%SCN023%}; :return false }
   } else={
-    # rsc-check: erlaubt json-typ (t nur für Menschen, cfm liest es nicht zurück)
+    # rsc-check: allow json-typ (t only for humans, cfm does not read it back)
     :set sc ({"band"=$bd;"t"=([/system/clock/get date] . " " . [/system/clock/get time]);"own"=({});"aps"=({});"pw"=({})})
-    # host=: in die letzte Messung desselben Bands einfügen (die übrigen APs müssen nicht neu scannen)
+    # host=: insert into the last measurement of the same band (the other APs do not have to scan again)
     :if ([:len $host] > 0) do={
       :local old [$cfmJson $f]
       :if ([:tostr ($old->"band")] = $bd and [:typeof ($old->"aps")] = "array") do={
@@ -124,15 +123,14 @@
         :put {%SCN024%}
       }
     }
-    # eigene BSSIDs vom CAPsMAN: Interface-Name <AP>-<Band>g[n], MAC = BSSID
+    # own BSSIDs from the CAPsMAN: interface name <AP>-<band>g[n], MAC = BSSID
     :local oc ":local o ({}); :foreach i in=[/interface/wifi/find] do={ :set (\$o->(\"m\" . [:tostr [/interface/wifi/get \$i mac-address]])) [/interface/wifi/get \$i name] }; :put [:serialize to=json \$o]"
     :foreach c in=[$cfmCapsmen $inv] do={
       :local r [$cfmExec ip=($c->"ip") cmd=$oc]
       :local oj ({})
       :onerror e in={ :set oj [:deserialize from=json ($r->"output")] } do={}
       :foreach m,nm in=$oj do={
-        # letztes "-<Band>g" im Namen (Identities dürfen selbst "-" enthalten, virtuelle APs hängen
-        # eine Nummer an)
+        # last "-<band>g" in the name (identities may contain "-" themselves, virtual APs append a number)
         :local p -1
         :for i from=0 to=([:len $nm] - 3) do={ :if ([:pick $nm $i ($i + 3)] ~ "^-[256]g\$") do={ :set p $i } }
         :if ($p > 0) do={ :set ($sc->"own"->$m) [:pick $nm 0 $p] }
@@ -142,13 +140,13 @@
     :if ([:totime $dur] < 10s) do={ :put ({%SCN025 dur=$dur%}); :set dur "10s" }
     :local cml [$cfmCapsmen $inv]
     :if ($bd != "2") do={ :global cfmChLive; :set lv0 [$cfmChLive inv=$inv] }
-    # der CAPsMAN selbst, wenn er mitfunkt (capsmanRadios, TODO 46): seine Radios heißen wie die der
-    # CAPs <Name>-<Band>g und lassen sich dort scannen; ohne dieses Interface sendet er nicht
+    # the CAPsMAN itself if it transmits as well (capsmanRadios, TODO 46): its radios are called <name>-<band>g like
+    # those of the CAPs and can be scanned there; without this interface it does not transmit
     :local cmSet ({})
     :foreach c in=$cml do={ :set ($cmSet->[:tostr ($c->"n")]) 1 }
-    # Reihenfolge (TODO 104): ein Radio auf DFS startet nach seinem Scan neu und schweigt während der CAC (60 s,
-    # Wetterradar 10 min) - die danach scannenden APs hörten es nicht. Daher erst die Radios ohne DFS, dann DFS,
-    # zuletzt Wetterradar; Kanal vor dem Scan vom CAPsMAN (lv0), sonst per monitor am AP.
+    # Order (TODO 104): a radio on DFS restarts after its scan and is silent during the CAC (60 s, weather radar 10 min)
+    # - the APs scanning after it would not hear it. So first the radios without DFS, then DFS, weather radar last;
+    # channel before the scan from the CAPsMAN (lv0), otherwise with monitor on the AP.
     :local ord ({})
     :local dfsOf ({})
     :foreach name,d in=$inv do={
@@ -181,15 +179,15 @@
       :foreach c in=$cml do={ :set ($ips->[:len $ips]) ($c->"ip") }
       :local wn ($name . "-5g")
       :if ([:len [:tostr ($lv0->$wn)]] = 0) do={ :set ips ({($d->"ip")}); :set wn "" }
-      # noch in der CAC (z.B. nach dem Scan eines anderen AP oder einem Neuprovisionieren): erst abwarten - ein Radio
-      # in der CAC lieferte am 2026-12-01 beim Scan 0 Netze
+      # still in the CAC (e.g. after the scan of another AP or after provisioning again): wait for it first - on
+      # 2026-12-01 a radio in the CAC returned 0 networks in the scan
       :if ($dk > 0) do={
         :local w0 [$cfmScanWait ips=$ips n=$wn bd=$bd max=$mx first=0 ap=$name]
         :if ($w0 > 0) do={ :put ({%SCN026 name=$name w0=$w0%}) }
       }
       :if (true) do={
         :put ({%SCN027 name=$name bd=$bd dur=$dur%})
-        # zuerst auf dem CAPsMAN am Interface <AP>-<Band>g; nur die vier gebrauchten Felder zurück
+        # first on the CAPsMAN on the interface <AP>-<band>g; only return the four fields needed
         :local lst ({})
         :local via ""
         :local sel (":foreach x in=[/interface/wifi/scan \$i duration=" . $dur . " as-value] do={ :set (\$r->[:len \$r]) ({\"address\"=(\$x->\"address\");\"channel\"=(\$x->\"channel\");\"signal\"=(\$x->\"signal\");\"ssid\"=(\$x->\"ssid\")}) }")
@@ -203,11 +201,12 @@
             }
           }
         }
-        # Radios ohne CAPsMAN: direkt am AP (nicht am CAPsMAN: ohne eigenes Interface sendet er nicht)
+        # Radios without a CAPsMAN: directly on the AP (not on the CAPsMAN: without an interface of its own it does not
+        # transmit)
         :if ($via = "" and $isAp) do={
           :local cmd (":local r ({}); :local hit 0; :foreach i in=[/interface/wifi/find where default-name~\"^wifi\"] do={ :local n [/interface/wifi/get \$i name]; :local bs \"\"; :onerror e in={ :set bs [:tostr [/interface/wifi/radio/get [find where interface=\$n] bands]] } do={}; :if (\$bs ~ \"" . $bre . "\") do={ :set hit 1; :onerror e in={ " . $sel . " } do={ :set (\$r->[:len \$r]) ({\"err\"=\$e}) } } }; :if (\$hit = 0) do={ :put \"none\" } else={ :put [:serialize to=json \$r] }")
           :local r [$cfmExec ip=($d->"ip") cmd=$cmd]
-          # kein Radio im Band (z.B. 6 GHz an einem ax-AP): nicht in die Messung, sonst bekäme er einen Vorschlag
+          # no radio in the band (e.g. 6 GHz on an ax AP): not into the measurement, otherwise it would get a proposal
           :if ([:pick [:tostr ($r->"output")] 0 4] = "none") do={ :set via "-" } else={
             :onerror e in={ :set lst [:deserialize from=json ($r->"output")]; :set via "AP" } do={ :put ({%NET019 name=$name output=[:pick ($r->"output") 0 120]%}) }
           }
@@ -215,13 +214,13 @@
         :local nets ({})
         :foreach x in=$lst do={
           :if ([:len [:tostr ($x->"err")]] > 0) do={ :put ({%SCN048 name=$name e=($x->"err")%}) } else={
-            # Feldnamen auf Hardware (hAP ax³, 7.24.4): address, channel ("2437/ax"), signal, ssid,
-            # security, active - die Alternativen bleiben für andere Versionen
+            # Field names on hardware (hAP ax³, 7.24.4): address, channel ("2437/ax"), signal, ssid, security, active -
+            # the alternatives stay for other versions
             :local bss [:tostr ($x->"address")]; :if ([:len $bss] = 0) do={ :set bss [:tostr ($x->"bssid")] }
             :local ch [:tostr ($x->"channel")]; :if ([:len $ch] = 0) do={ :set ch [:tostr ($x->"frequency")] }
             :local sg [:tostr ($x->"sig")]; :if ([:len $sg] = 0) do={ :set sg [:tostr ($x->"signal")] }
             :local fq [:tonum [:pick $ch 0 [:find ($ch . "/") "/"]]]
-            # belegter Block (TODO 93) aus den Buchstaben hinter der Frequenz ("5700/ax/eeCe" -> 5650-5730)
+            # occupied block (TODO 93) from the letters behind the frequency ("5700/ax/eeCe" -> 5650-5730)
             :local bl [$cfmScanBlk $ch]
             :if ([:typeof $fq] = "num" and [:len $sg] > 0) do={ :set ($nets->[:len $nets]) ({("m" . $bss);[:tostr ($x->"ssid")];$fq;[:tonum $sg];($bl->0);($bl->1)}) }
           }
@@ -230,11 +229,11 @@
         :if ($via = "" and !$isAp) do={
           :put ({%SCN031 name=$name%})
         }
-        # ohne Daten (Scan-Fehler) nicht in die Messung: ein leerer Eintrag hieße "freies Spektrum"
+        # without data (scan error) not into the measurement: an empty entry would mean "free spectrum"
         :if ($via != "-" and $via != "") do={
           :set ($sc->"aps"->$name) $nets
           :put ({%SCN032 nets=[:len $nets] via=$via%})
-          # nach dem Scan auf DFS: warten, bis das Radio wieder sendet, bevor der nächste AP scannt (TODO 104)
+          # after a scan on DFS: wait until the radio transmits again before the next AP scans (TODO 104)
           :if ($dk > 0 and $iOrd < $nOrd) do={
             :put ({%SCN033 name=$name mx=$mx%})
             :local w1 [$cfmScanWait ips=$ips n=$wn bd=$bd max=$mx first=5 ap=$name]
@@ -245,19 +244,19 @@
     }
     :local tn 0
     :foreach ap,nets in=($sc->"aps") do={ :set tn ($tn + [:len $nets]) }
-    # 5/6 GHz (TODO 96): gemessen, aber nichts gehört = freies Spektrum - der Vorschlag gilt trotzdem (volle Breite);
-    # 2,4 GHz und ganz ohne Messung wie bisher kein Vorschlag
+    # 5/6 GHz (TODO 96): measured but nothing heard = free spectrum - the proposal is valid nevertheless (full width);
+    # 2.4 GHz and without any measurement no proposal, as before
     :if ($tn = 0 and ($bd = "2" or [:len ($sc->"aps")] = 0)) do={ :put {%SCN036%}; :return false }
     :if ($tn = 0) do={ :put {%SCN037%} }
-    # Kanal und Sendeleistung (monitor am CAPsMAN, vor dem Scan gelesen) für Band 5/6: aktueller Stand und
-    # Leistungsgrenze (TODO 93, 95); APs aus einer älteren Messung (host=) behalten ihre Werte
+    # Channel and transmit power (monitor on the CAPsMAN, read before the scan) for band 5/6: current state and power
+    # limit (TODO 93, 95); APs from an older measurement (host=) keep their values
     :if ($bd != "2") do={
       :local lv $lv0
       :foreach ap,x in=($sc->"aps") do={
         :local c [:tostr ($lv->($ap . "-" . $bd . "g"))]
         :if ([:len $c] > 0) do={
           :local e ({"ch"=$c;"f"=[:tonum [:pick $c 0 [:find ($c . "/") "/"]]]})
-          # Zahlen kommen aus JSON u.U. als "24.000000" - nur den ganzzahligen Teil
+          # Numbers may come from JSON as "24.000000" - only the integer part
           :foreach fk,lk in={"tx"="|tx";"g"="|g"} do={
             :local v [:tostr ($lv->($ap . "-" . $bd . "g" . $lk))]
             :local n [:tonum [:pick $v 0 [:find ($v . ".") "."]]]
@@ -269,8 +268,8 @@
     }
     $cfmWrite $f [:serialize to=json $sc]
   }
-  # --- Auswertung: je AP fremde Netze nach Kanal, eigene Nachbarn ---
-  # Messpunkte ohne Netze mit den Netzen der Nachbarn (TODO 104)
+  # --- Evaluation: per AP foreign networks by channel, own neighbors ---
+  # Measuring points without networks get the networks of the neighbors (TODO 104)
   :set sc [$cfmScanZero $sc]
   :local own ($sc->"own")
   :local aps ({})
@@ -297,11 +296,11 @@
     :put ({%SCN038 ap=[$cfmPad $ap 12] row=$row%})
   }
   :foreach k,sg in=$nb do={ :put ({%SCN039 k=$k sg=$sg%}) }
-  # 5 und 6 GHz: Kanal und Breite je AP (TODO 93, DW3.9)
+  # 5 and 6 GHz: channel and width per AP (TODO 93, DW3.9)
   :if ($bd != "2") do={ :global cfmScanPlan; :return [$cfmScanPlan sc=$sc nb=$nb aps=$aps bd=$bd inv=$inv all=$all pre=$lv0] }
   :local na [:len $aps]
   :if ($na = 0) do={ :put {%SCN040%}; :return false }
-  # andere Funknetze (TODO 51) aus dem Arbeitsstand
+  # other radio networks (TODO 51) from the working state
   :onerror e in={ $cfmLoadData ver=0 } do={ :global cfmMgrData; :set cfmMgrData 0; :put ({%SCN041 e=$e%}) }
   :local oth ($cfmWifi->"others")
   :if ([:typeof $oth] != "array") do={ :set oth ({}) }
@@ -319,10 +318,10 @@
     :if ([:typeof ($e->"energy")] = "array") do={ :set d ($d . {%SCN054 n=[:len ($e->"energy")]%}) }
     :put ({%SCN043 k=$k d=$d%})
   }
-  # aktueller Stand (Status-Feld radios: "c2412/ax/…")
+  # current state (status field radios: "c2412/ax/…")
   :local cur ({})
   :local curOk true
-  # Aktuell: live vom CAPsMAN (TODO 91), sonst aus dem Status des letzten Agent-Laufs
+  # Current: live from the CAPsMAN (TODO 91), otherwise from the status of the last agent run
   :global cfmChLive
   :local live [$cfmChLive inv=$inv]
   :for i from=0 to=($na - 1) do={
@@ -340,7 +339,7 @@
     }
     :if ([:len [:tostr $cq]] = 0) do={ :set curOk false } else={ :set ($cur->$i) $cq }
   }
-  # Kosten je AP und Frequenz (fremde und andere Netze) vorab, für das Raster und den aktuellen Stand
+  # Cost per AP and frequency (foreign and other networks) in advance, for the grid and the current state
   :local fc ({})
   :local fl {2412;2432;2437;2452;2462;2472}
   :foreach i,cq in=$cur do={ :if ([:typeof [:find $fl $cq]] = "nil") do={ :set ($fl->[:len $fl]) $cq } }
@@ -369,10 +368,9 @@
     }
     :return $t
   }
-  # Kanal für Zigbee/Thread mit "auto" zu einem Plan: am wenigsten von dessen WLAN-Kanälen überdeckt
-  # (APs aus near dreifach), nicht auf oder neben einem anderen 802.15.4-Netz, 26 nur nachrangig
-  # (manche Geräte können ihn nicht oder nur mit weniger Leistung); bei Gleichstand der Kanal mit dem
-  # größten Abstand zum nächsten WLAN-Kanal, dann der niedrigste
+  # Channel for Zigbee/Thread with "auto" for a plan: covered least by its Wi-Fi channels (APs from near three times),
+  # not on or next to another 802.15.4 network, 26 only as a last choice (some devices cannot use it or only with less
+  # power); if equal, the channel with the greatest distance to the next Wi-Fi channel, then the lowest one
   :local auto do={
     :global cfmOthOv; :global cfmOthNear
     :local out ""
@@ -405,19 +403,19 @@
             :if ($d = 0) do={ :set sc ($sc + 100) }
             :if ($d = 1) do={ :set sc ($sc + 2) }
           }
-          # am Koordinator gemessene Energie (TODO 51, wifi.rsc energy): dBm wie ein WLAN mit diesem Signal
-          # ((dBm + 95) / 5, -60 = 7 = fast zwei voll überlappende APs), Prozent (ZHA) * 0,12 (100 % = 12)
+          # energy measured at the coordinator (TODO 51, wifi.rsc energy): dBm like a Wi-Fi with this signal ((dBm + 95)
+          # / 5, -60 = 7 = almost two fully overlapping APs), percent (ZHA) * 0.12 (100 % = 12)
           :local ev [:tonum ($e->"energy"->[:tostr $z])]
           :if ([:typeof $ev] = "num") do={
             :local ew (($ev * 12) / 100)
             :if ($ev < 0) do={ :set ew (($ev + 95) / 5) }
             :if ($ew > 0) do={ :set sc ($sc + $ew) }
           }
-          # 26 verliert nur gleiche Kosten (halber Punkt), der Abstand entscheidet erst danach
+          # 26 only loses if the cost is equal (half a point), the distance only decides after that
           :set sc ($sc * 2)
           :if ($z = 26) do={ :set sc ($sc + 1) }
           :local v (($sc * 100) - $md)
-          # v wird negativ (Abstand abgezogen) - erster Kanal über bk = 0, nicht über bs < 0
+          # v becomes negative (distance subtracted) - first channel through bk = 0, not through bs < 0
           :if ($bk = 0 or $v < $bs) do={ :set bs $v; :set bk $z }
         }
         :set ($used->[:len $used]) $bk
@@ -447,7 +445,7 @@
         :if ($bc < 0 or $c < $bc) do={ :set bc $c; :set best $pl }
       }
     } else={
-      # schrittweise: je AP den besten Kanal bei festen übrigen, drei Runden
+      # step by step: the best channel per AP with the others fixed, three rounds
       :for i from=0 to=($na - 1) do={ :set ($best->$i) ($fr->0) }
       :for rd from=1 to=3 do={
         :for i from=0 to=($na - 1) do={

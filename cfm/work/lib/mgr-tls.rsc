@@ -1,15 +1,15 @@
 # ============================================================
-# cfm lib/mgr-tls.rsc – Zertifikate einer öffentlichen CA für die Geräte (DS3.6, TODO 25)
-# Ablauf (global.rsc tls): Jedes Gerät erzeugt Schlüssel und CSR selbst (lib/base.tls.rsc); $cfmCollect holt den
-# CSR nach state/<name>/tls.csr. Ein Signer (tools/cert-signer/) liest die CSRs per SSH als User cfm-cert (nur
-# ssh,read), lässt sie signieren und startet das Skript cfm-cert-pull. Das ruft $cfmTlsPull: Zertifikate von
-# <tls.signer>/<name>.<domain>.pem holen, unter live/c/<serial>.pem ablegen, Manifeste neu schreiben (Feld "tls"
-# mit dem Hash), betroffene Geräte anstoßen. Das Gerät nimmt ein Zertifikat nur, wenn es zu seinem Schlüssel passt.
-#   $cfmTlsPull [host=<Gerät>] [all=yes]   holen (ohne all nur für Geräte mit offenem CSR)
-#   $cfmTlsStatus                           Zustand je Gerät (Name, Resttage, offener CSR, Fehler)
+# cfm lib/mgr-tls.rsc – certificates of a public CA for the devices (DS3.6, TODO 25)
+# Procedure (global.rsc tls): every device creates key and CSR itself (lib/base.tls.rsc); $cfmCollect fetches the CSR to
+# state/<name>/tls.csr. A signer (tools/cert-signer/) reads the CSRs over SSH as user cfm-cert (only ssh,read), has them
+# signed and starts the script cfm-cert-pull. That calls $cfmTlsPull: fetch certificates from
+# <tls.signer>/<name>.<domain>.pem, store them below live/c/<serial>.pem, write the manifests anew (field "tls" with the
+# hash), push the devices concerned. The device only accepts a certificate if it matches its key.
+#   $cfmTlsPull [host=<device>] [all=yes]   fetch (without all only for devices with an open CSR)
+#   $cfmTlsStatus                           state per device (name, days left, open CSR, error)
 # ============================================================
 
-# Name im Zertifikat: <name klein>.<domain>
+# Name in the certificate: <name in lower case>.<domain>
 :global cfmTlsCn do={
   :global cfmLower; :global cfmG
   :return ([$cfmLower $1] . "." . [:tostr ($cfmG->"domain")])
@@ -87,7 +87,7 @@
   }
 }
 
-# Prüfung für $cfmCheck (w=<work-Verzeichnis>) -> {"err"=…;"warn"=…}
+# Check for $cfmCheck (w=<work directory>) -> {"err"=…;"warn"=…}
 :global cfmCheckTls do={
   :global cfmG
   :local err ({}); :local warn ({})

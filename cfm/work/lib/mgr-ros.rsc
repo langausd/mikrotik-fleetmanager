@@ -1,31 +1,30 @@
 # ============================================================
-# cfm lib/mgr-ros.rsc – Manager-Funktionen: RouterOS-Pakete und -Updates (DV1.2)
+# cfm lib/mgr-ros.rsc – manager functions: RouterOS packages and updates (DV1.2)
 #   $cfmUpgrade ver=<x.y.z> host=<n>|ring=<r>|all=yes [at="YYYY-MM-DD HH:MM"]
-#   $cfmUpgrade ver=<x.y.z> host=..|ring=..|all=yes check=yes   Probe ohne Auftrag und ohne Download:
-#                     Pakete, fehlende Dateien, Bedarf und freier Platz je Gerät
-#   $cfmUpgrade cancel=yes host=..|ring=..|all=yes        $cfmUpgrade   (offene Aufträge)
-#   $cfmPkgPrune      nicht mehr genutzte Paketversionen löschen (läuft automatisch)
-#   (Übersicht aller Befehle: lib/mgr-core.rsc)
+#   $cfmUpgrade ver=<x.y.z> host=..|ring=..|all=yes check=yes   test without an order and without a download:
+#                     packages, missing files, space needed and free per device
+#   $cfmUpgrade cancel=yes host=..|ring=..|all=yes        $cfmUpgrade   (open orders)
+#   $cfmPkgPrune      delete package versions no longer used (runs automatically)
+#   (overview of all commands: lib/mgr-core.rsc)
 #
-# Ablauf: Vor dem Rollout lädt der Manager alle Pakete (routeros + Zusatzpakete) für alle
-# betroffenen Architekturen von download.mikrotik.com nach <pkgPath>/<ver>/ (ohne Internet: von Hand
-# ablegen, $cfmUpgrade nennt alle fehlenden) und prüft die NPK-Kennung. Geräte, deren gemeldeter
-# freier Platz nicht reicht, bekommen keinen Auftrag (TODO 38). Erst wenn alle Pakete da
-# sind, landet der Auftrag im signierten Manifest der Geräte (Feld "ros"). Der Agent prüft den Platz
-# erneut, holt die Pakete per SFTP vom Manager, prüft die Größe und startet sofort oder zum Zeitpunkt at neu
-# (bei älterer Zielversion per /system/package/downgrade). Die Echtheit der Pakete prüft
-# RouterOS beim Installieren selbst (signierte npk). Erledigte Aufträge trägt $cfmUpgTick aus.
-# Auftragswerte tragen ein Präfix ("rv"="v7.25", "at"="@2026-10-01 02:00", "id"="i…"), weil
-# :deserialize Strings wie "7.25.1" in IP-Adressen und Datumsangaben in Zeitwerte umwandelt.
+# Procedure: before the rollout the manager loads all packages (routeros + additional packages) for all architectures
+# concerned from download.mikrotik.com to <pkgPath>/<ver>/ (without internet: put them there by hand, $cfmUpgrade names
+# all missing ones) and checks the NPK signature bytes. Devices whose reported free space is not enough get no order
+# (TODO 38). Only when all packages are there does the order go into the signed manifest of the devices (field "ros").
+# The agent checks the space again, fetches the packages from the manager over SFTP, checks the size and reboots at once
+# or at the time in at (with an older target version through /system/package/downgrade). RouterOS itself verifies that
+# the packages are genuine when installing them (signed npk). $cfmUpgTick removes finished orders. Values of an order
+# carry a prefix ("rv"="v7.25", "at"="@2026-10-01 02:00", "id"="i…") because :deserialize turns strings like "7.25.1"
+# into IP addresses and dates into time values.
 # ============================================================
 
-# "YYYY-MM-DD HH:MM" -> Zahl JJJJMMTTHHMM (Strings lassen sich nicht mit < / > vergleichen)
+# "YYYY-MM-DD HH:MM" -> number YYYYMMDDHHMM (strings cannot be compared with < / >)
 :global cfmDtNum do={
   :local s [:tostr $1]
   :return [:tonum ([:pick $s 0 4] . [:pick $s 5 7] . [:pick $s 8 10] . [:pick $s 11 13] . [:pick $s 14 16])]
 }
 
-# Paketablage: pkgPath aus global.rsc (z.B. USB/NVMe bei kleinem Flash), sonst <cfm>/pkg
+# Package storage: pkgPath from global.rsc (e.g. USB/NVMe with a small flash), otherwise <cfm>/pkg
 :global cfmPkgDir do={
   :global cfmG; :global cfmMB
   :local p [:tostr ($cfmG->"pkgPath")]
@@ -33,9 +32,9 @@
   :return $p
 }
 
-# Echtes RouterOS-Paket? NPK-Kennung in den ersten vier Bytes (1e f1 d0 ba) statt einer Mindestgröße
-# (TODO 37: ups-<ver>-arm.npk hat nur ~45 KB, eine Fehlerseite kann größer sein). Ohne /file/read
-# (ältere RouterOS-Versionen) bleibt die Größe als grobe Prüfung.
+# A real RouterOS package? NPK signature in the first four bytes (1e f1 d0 ba) instead of a minimum size (TODO 37:
+# ups-<ver>-arm.npk only has ~45 KB, an error page can be larger). Without /file/read (older RouterOS versions) the size
+# remains as a rough check.
 :global cfmPkgOk do={
   :local ok false
   :local rd false
@@ -48,9 +47,9 @@
   :return $ok
 }
 
-# Paket <pkg>-<ver>[-<arch>].npk bereitstellen (laden, falls es fehlt; dl=no: nur nachsehen)
-# -> {"fn"=Dateiname;"sz"=Größe;"err"=""|Grund}. Kein :error, damit $cfmUpgrade alle fehlenden
-# Pakete auf einmal nennen kann (Manager ohne Internet: Dateien von Hand ablegen, TODO 37)
+# Provide package <pkg>-<ver>[-<arch>].npk (load it if missing; dl=no: only look) -> {"fn"=file
+# name;"sz"=size;"err"=""|reason}. No :error, so that $cfmUpgrade can name all missing packages at once (manager without
+# internet: put the files there by hand, TODO 37)
 :global cfmPkgFetch do={
   :global cfmPkgDir; :global cfmPkgOk
   :local sfx ("-" . $arch)
@@ -62,8 +61,8 @@
   :if (![$cfmFileEx $lp]) do={
     :if ($dl = "no") do={ :set ($r->"err") {%ROS036%}; :return $r }
     :local url ("https://download.mikrotik.com/routeros/" . $ver . "/" . $fn)
-    # Bis zu drei Versuche (5 s, 20 s Pause): Einzelne Abbrüche ("Bad message") kamen im Labor wiederholt vor,
-    # der nächste Versuch gelang jeweils. Auch eine Datei ohne NPK-Kennung (abgeschnitten) lädt neu.
+    # Up to three attempts (pause of 5 s, 20 s): single aborts ("Bad message") occurred repeatedly in the lab, the next
+    # attempt succeeded each time. A file without the NPK signature (cut off) is loaded again as well.
     :local fe ""
     :local n 0
     :local done false
@@ -92,7 +91,7 @@
     }
   }
   :if (![$cfmPkgOk $lp]) do={
-    # Probe (dl=no) ändert nichts; sonst weg damit, der nächste Auftrag lädt neu
+    # A test (dl=no) changes nothing; otherwise away with it, the next order loads it again
     :if ($dl = "no") do={ :set ($r->"err") {%ROS004%}; :return $r }
     /file/remove [find where name=$lp]
     :set ($r->"err") {%ROS005%}
@@ -108,7 +107,7 @@
   :return (($b / 1048576) . "," . (($b % 1048576) * 10 / 1048576) . " MB")
 }
 
-# Paketversionen löschen, die kein Gerät installiert hat und kein offener Auftrag nennt
+# Delete package versions that no device has installed and no open order names
 :global cfmPkgPrune do={
   :global cfmSt
   :global cfmPkgDir; :global cfmInvLoad; :global cfmJson; :global cfmMB
@@ -134,9 +133,9 @@
   :return $n
 }
 
-# Liegt Version $1 in einem der Bereiche $2 (device-mode allowed-versions, "7.24.4..7.*,7.23.7..7.23.*")? "*" steht für
-# jede Fortsetzung, ein Eintrag ohne ".." für genau diese Version. Eine Angabe in anderer Form hält nichts auf (7.25.2
-# nennt "7186604..7ffffff,7.23.7+,6.49.22+" und installierte 7.24.1 trotzdem, Labor 2026-12-25)
+# Is version $1 in one of the ranges $2 (device-mode allowed-versions, "7.24.4..7.*,7.23.7..7.23.*")? "*" stands for any
+# continuation, an entry without ".." for exactly this version. A value in another form holds nothing up (7.25.2 names
+# "7186604..7ffffff,7.23.7+,6.49.22+" and installed 7.24.1 nevertheless, lab 2026-12-25)
 :global cfmVerIn do={
   :global cfmVerGe
   :local v [:tostr $1]
@@ -168,7 +167,7 @@
   :local of ($b . "/meta/upgrade.dat")
   :local ord [$cfmJson $of]
   :local inv [$cfmInvLoad]
-  # ohne ver/cancel: offene Aufträge anzeigen
+  # without ver/cancel: show open orders
   :if ([:len $ver] = 0 and $cancel != "yes") do={
     :if ([:len $ord] = 0) do={ :put {%ROS007%} }
     :foreach name,o in=$ord do={
@@ -182,12 +181,12 @@
   :local chk ($check = "yes")
   :if (!$chk and ![$cfmIsPrimary]) do={ :error {%MGR014%} }
   :if ([:len $host] = 0 and [:len [:tostr $ring]] = 0 and $all != "yes") do={ :error {%ROS008%} }
-  # eingebautes Update (TODO 38, DV1.5): das Gerät lädt selbst - aus dem Internet oder von einem Spiegel
+  # built-in update (TODO 38, DV1.5): the device downloads by itself - from the internet or from a mirror
   :local vi [:tostr $via]
   :local mip [:tostr $mirror]
   :if ([:len $vi] > 0 and $vi != "internet" and $vi != "mirror") do={ :error ({%ROS035%}) }
   :if ($vi = "mirror" and !($mip ~ "^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+\$")) do={ :error {%ROS040%} }
-  # nur aufgenommene Geräte (TODO 28): Platzhalter melden nie Architektur/Pakete und hielten den Auftrag auf
+  # only adopted devices (TODO 28): placeholders never report architecture/packages and would hold up the order
   :local tg ({})
   :foreach name,d in=$inv do={
     :if ($all = "yes" or $host = $name or ([:len [:tostr $ring]] > 0 and [:tostr $ring] = [:tostr ($d->"ring")])) do={
@@ -199,7 +198,7 @@
   }
   :if ([:len $tg] = 0) do={ :error {%ROS011%} }
 
-  # --- Auftrag zurückziehen ---
+  # --- Cancel an order ---
   :if ($cancel = "yes") do={
     :local no ({})
     :foreach name,o in=$ord do={
@@ -212,7 +211,7 @@
     :return ""
   }
 
-  # --- Zeitpunkt prüfen ---
+  # --- Check the time ---
   :local when [:tostr $at]
   :if ([:len $when] > 0) do={
     :if ([:len $when] != 16 or [:pick $when 4 5] != "-" or [:pick $when 10 11] != " " or [:pick $when 13 14] != ":") do={ :error {%ROS041%} }
@@ -220,7 +219,7 @@
     :if ([$cfmDtNum $when] <= [$cfmDtNum $now]) do={ :error ({%ROS013 now=$now%}) }
   }
 
-  # --- je Gerät: Architektur + Pakete aus dem Status, Upgrade oder Downgrade ---
+  # --- per device: architecture + packages from the status, upgrade or downgrade ---
   $cfmLoadData
   :local need ({})
   :local plan ({})
@@ -235,7 +234,7 @@
       :if ($cur = $ver) do={ :put ({%ROS015 name=$name ver=$ver%}) } else={
         :local how "upgrade"
         :if (![$cfmVerGe $ver $cur]) do={ :set how "downgrade" }
-        # ab 7.25.3 installiert RouterOS nur Versionen aus allowed-versions (device-mode), sonst startet es nur neu
+        # from 7.25.3 on RouterOS only installs versions from allowed-versions (device-mode), otherwise it just reboots
         :local av [:tostr ($s->"av")]
         :if ([:len $av] > 1 and ![$cfmVerIn $ver [:pick $av 1 [:len $av]]]) do={
           :put ({%ROS046 name=$name ver=$ver av=[:pick $av 1 [:len $av]]%})
@@ -249,8 +248,8 @@
   :if ([:len $err] > 0) do={ :global cfmAsc; :error ({%ROS016 err=[$cfmAsc $err]%}) }
   :if ([:len $plan] = 0) do={ :put {%ROS017%}; :return "" }
 
-  # --- via=internet|mirror: keine Pakete auf dem Manager, kein Platzbedarf im Flash (das eingebaute
-  #     Update lädt bei wenig Flash in den RAM); es kann nur auf die angebotene Version aktualisieren ---
+  # --- via=internet|mirror: no packages on the manager, no space needed in the flash (with little flash the built-in
+  # update loads into RAM); it can only update to the version on offer ---
   :if ([:len $vi] > 0) do={
     :local vt $vi
     :if ($vi = "mirror") do={ :set vt ({%ROS018 mip=$mip%}) }
@@ -265,8 +264,8 @@
     :local id ("i" . [$cfmNow])
     :local wat ""
     :if ([:len $when] > 0) do={ :set wat ("@" . $when) }
-    # Präfixe wie bei rv: :deserialize machte aus der Adresse sonst einen IP-Wert
-    # noch einmal lesen: Der Tick kann seit dem Anfang Aufträge ausgetragen haben
+    # Prefixes as for rv: :deserialize would otherwise turn the address into an IP value
+    # read again: the tick may have removed orders since the start
     :set ord [$cfmJson $of]
     :foreach name,pl in=$ok do={ :set ($ord->$name) ({"rv"=("v" . $ver);"at"=$wat;"id"=$id;"how"="upgrade";"via"=$vi;"mirror"=("m" . $mip);"files"=({})}) }
     $cfmWrite $of [:serialize to=json $ord]
@@ -281,7 +280,7 @@
     :return ""
   }
 
-  # --- alle Pakete vor dem Rollout bereitstellen; check=yes lädt nichts, sieht nur nach ---
+  # --- provide all packages before the rollout; check=yes loads nothing, only looks ---
   :local dl "yes"; :if ($chk) do={ :set dl "no" }
   :local got ({})
   :local miss ""
@@ -294,8 +293,8 @@
   :local mhint ""
   :if ([:len $miss] > 0) do={ :set mhint ({%ROS042 ver=$ver pdir=$pdir miss=$miss%}) }
 
-  # --- freier Platz je Gerät (TODO 38): Die Pakete landen im Flash; 1 MB Reserve für Config, Log und
-  #     die Sicherung des Agents. Geräte ohne Angabe (flash/-Verzeichnis, älterer Agent) prüft der Agent ---
+  # --- free space per device (TODO 38): the packages go to the flash; 1 MB reserve for config, log and the backup of
+  # the agent. The agent checks devices without a value (flash/ directory, older agent) ---
   :local nospace ({})
   :foreach name,pl in=$plan do={
     :local sum 0
@@ -328,12 +327,12 @@
   }
   :if ([:len $plan] = 0) do={ :put {%ROS031%}; :return "" }
 
-  # --- Aufträge schreiben, Manifeste neu signieren, Geräte anstoßen ---
+  # --- Write the orders, sign the manifests again, push the devices ---
   :local id ("i" . [$cfmNow])
   :local wat ""
   :if ([:len $when] > 0) do={ :set wat ("@" . $when) }
   :local path ([$cfmPkgDir] . "/" . $ver)
-  # noch einmal lesen: Das Laden der Pakete dauert, der Tick kann inzwischen Aufträge ausgetragen haben
+  # read again: loading the packages takes time, the tick may have removed orders meanwhile
   :set ord [$cfmJson $of]
   :foreach name,pl in=$plan do={
     :local fl ({})
@@ -352,7 +351,7 @@
   :return ""
 }
 
-# Erledigte Aufträge (Gerät meldet die Zielversion) austragen, danach Pakete aufräumen
+# Remove finished orders (device reports the target version), then clean up packages
 :global cfmUpgTick do={
   :global cfmSt
   :global cfmMB; :global cfmJson; :global cfmWrite; :global cfmManifests; :global cfmPkgPrune

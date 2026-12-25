@@ -1,17 +1,18 @@
 # ============================================================
-# cfm lib/mgr-scan5.rsc – Manager-Funktionen: Kanalvorschlag für 5 und 6 GHz (DW3.9) und DFS beim Scan (DW3.9.3)
-#   $cfmScanPlan … (aufgerufen von $cfmWifiScan in lib/mgr-scan.rsc), Helfer $cfmScanBlk, $cfmScanGrid, $cfmScanOv5,
+# cfm lib/mgr-scan5.rsc – manager functions: channel proposal for 5 and 6 GHz (DW3.9) and DFS during the scan (DW3.9.3)
+#   $cfmScanPlan … (called by $cfmWifiScan in lib/mgr-scan.rsc), helpers $cfmScanBlk, $cfmScanGrid, $cfmScanOv5,
 #   $cfmScanDfs, $cfmScanMon, $cfmScanWait, $cfmScanZero
-#   Aus mgr-scan.rsc ausgelagert (2026-12-01, TODO 104): /file get liest nur ca. 60 KB (DM1.1).
-#   (Übersicht aller Befehle: lib/mgr-core.rsc)
+#   Moved out of mgr-scan.rsc (2026-12-01, TODO 104): /file get only reads ~60 KB (DM1.1).
+#   (overview of all commands: lib/mgr-core.rsc)
 # ============================================================
 
-# ---------- Vorschlag 5/6 GHz (TODO 93, DW3.9) ----------
-# Block eines Kanals aus Scan oder monitor ("5700/ax/eeCe": je 20 MHz ein Buchstabe, C = Primärkanal) -> {unten;oben}
-# in MHz; maßgeblich ist das Segment nur aus C/e - Zusätze wie "/D" (DFS) oder "/I" dahinter zählen nicht (TODO 95);
-# ohne solches Segment 20 MHz um die Frequenz
+# ---------- Proposal 5/6 GHz (TODO 93, DW3.9) ----------
+# Block of a channel from scan or monitor ("5700/ax/eeCe": one letter per 20 MHz, C = primary channel) -> {lower;upper}
+# in MHz; what counts is the segment made of C/e only - additions like "/D" (DFS) or "/I" behind it do not count (TODO
+# 95); without such a segment 20 MHz around the frequency
 :global cfmScanBlk do={
-  # Zeichenweise statt :find mit Startposition (leere Segmente wie in "2412/ax/" liefen sonst endlos, Labor 19.11.)
+  # Character by character instead of :find with a start position (empty segments as in "2412/ax/" would otherwise loop
+  # forever)
   :local ch [:tostr $1]
   :local n [:len $ch]
   :local fq [:tonum [:pick $ch 0 [:find ($ch . "/") "/"]]]
@@ -32,8 +33,8 @@
   :local lo ($fq - 10 - (20 * $ci))
   :return ({$lo;($lo + (20 * [:len $s]))})
 }
-# Block zu Primärfrequenz $1 und Breite $2 (MHz) im Raster des Bands: 5 GHz ab Kanal 36 bzw. 149 (wie $cfmCheck),
-# 6 GHz ab Kanal 1 (80 MHz: 1-13, 17-29 …; 160 MHz: 1-29, 33-61, 65-93)
+# Block for primary frequency $1 and width $2 (MHz) in the grid of the band: 5 GHz from channel 36 or 149 on (as in
+# $cfmCheck), 6 GHz from channel 1 on (80 MHz: 1-13, 17-29 …; 160 MHz: 1-29, 33-61, 65-93)
 :global cfmScanGrid do={
   :local f [:tonum $1]; :local w [:tonum $2]
   :if ($w <= 20) do={ :return ({($f - 10);($f + 10)}) }
@@ -51,8 +52,8 @@
   :local lo (5000 + (5 * $st) - 10)
   :return ({$lo;($lo + $w)})
 }
-# Störanteil in Hundertsteln (Entscheidung A, 2026-11-17): ein Block nlo-nhi, der unseren Primärkanal (f ± 10 MHz)
-# überdeckt, zählt voll (100), sonst die Hälfte des Anteils der überlappten MHz an unserem Block lo-hi
+# Share of interference in hundredths: a block nlo-nhi that covers our primary channel (f ± 10 MHz) counts in full
+# (100), otherwise half of the share of the overlapped MHz in our block lo-hi
 :global cfmScanOv5 do={
   :local pf [:tonum $f]; :local l1 [:tonum $lo]; :local h1 [:tonum $hi]; :local l2 [:tonum $nlo]; :local h2 [:tonum $nhi]
   :if ($l2 < ($pf + 10) and $h2 > ($pf - 10)) do={ :return 100 }
@@ -63,23 +64,23 @@
   :if ($z <= $a) do={ :return 0 }
   :return ((50 * ($z - $a)) / ($h1 - $l1))
 }
-# $cfmScanPlan sc= nb= aps= bd= inv= [all=yes] [pre=<cfmChLive vor dem Scan>] - aufgerufen von $cfmWifiScan für Band 5 und 6.
-# Kandidaten je AP: (Primärfrequenz, Breite) - Primärfrequenzen aus dem Pool (channels), eine Liste in radios ersetzt
-# ihn für diesen AP (ihr "/<Breite>" begrenzt die Breite), ein einzelner Pin kommt dazu; all=yes nimmt alle
-# EU-Kanäle (5 GHz 36-64 und 100-140, 6 GHz die PSC-Kanäle) dazu. Breiten bis zur höchsten aus width. Zulässig nur
-# ganze Blöcke in 5150-5350, 5470-5725 (EU, DW3.8) oder 5725-5850 (nur Pool-Kanäle), 6 GHz 5945-6425; dfs (DW3.10,
-# je AP oder unter channels) 1min-cac lässt das Wetterradar (5600-5650) aus, no-cac alle DFS-Kanäle.
-# Kosten in Hundertsteln eines fremden Netzes mit Gewicht 1 (Signal + 95 dB, wie bei 2,4 GHz):
-#   fremde Netze  Gewicht x Störanteil ($cfmScanOv5) mit ihrem Block aus dem Scan
-#   eigene APs    doppeltes Gewicht, die sich hören (in beiden Richtungen gezählt)
-#   DFS           nur an APs mit lokalem Fallback (Rolle ap; der CAPsMAN funkt ohne Fallback): 20, Wetterradar 60
-#   Leistung      3 je dB unter der besten Möglichkeit des AP; EU-Grenze je Teilband (23/30/14 dBm, 6 GHz 23),
-#                 begrenzt durch txPower oder die gemessene Leistung, wenn sie unter der Grenze ihres Teilbands lag
-#                 (dann ist das die Grenze des Radios)
-#   Breite        Plan "wide": 20 je fehlender Verdopplung bis zur höchsten Breite (≈ ein fremdes Netz mit -75 dBm
-#                 voll überlappend); Plan "robust": keine eigenen APs überlappend, Breite nur bei Gleichstand
-# Suche (TODO 96): Start beim laufenden Plan, dann alle Kombinationen der je AP besten K Kandidaten aus verschiedenen
-# Blöcken (höchstens ~2000 Pläne), dann Runden je AP über alle Kandidaten und je zwei APs über ihre 6 besten Blöcke.
+# $cfmScanPlan sc= nb= aps= bd= inv= [all=yes] [pre=<cfmChLive before the scan>] - called by $cfmWifiScan for bands 5 and 6.
+# Candidates per AP: (primary frequency, width) - primary frequencies from the pool (channels), a list in radios
+# replaces it for this AP (its "/<width>" limits the width), a single pin is added; all=yes adds all EU channels (5 GHz
+# 36-64 and 100-140, 6 GHz the PSC channels). Widths up to the largest one from width. Only whole blocks in 5150-5350,
+# 5470-5725 (EU, DW3.8) or 5725-5850 (only pool channels) are allowed, 6 GHz 5945-6425; dfs (DW3.10, per AP or under
+# channels) 1min-cac leaves out the weather radar (5600-5650), no-cac all DFS channels.
+# Cost in hundredths of a foreign network with weight 1 (signal + 95 dB, as with 2.4 GHz):
+#   foreign networks  weight x share of interference ($cfmScanOv5) with their block from the scan
+#   own APs           double weight if they hear each other (counted in both directions)
+#   DFS               only on APs with local fallback (role ap; the CAPsMAN transmits without a fallback): 20, weather radar 60
+#   power             3 per dB below the best the AP can do; EU limit per sub-band (23/30/14 dBm, 6 GHz 23),
+#                     limited by txPower or by the measured power if that was below the limit of its sub-band
+#                     (then it is the limit of the radio)
+#   width             plan "wide": 20 per missing doubling up to the largest width (≈ a foreign network with -75 dBm
+#                     fully overlapping); plan "robust": no own APs overlapping, width only if otherwise equal
+# Search (TODO 96): start with the running plan, then all combinations of the K best candidates per AP from different
+# blocks (~2000 plans at most), then rounds per AP over all candidates and for two APs each over their 6 best blocks.
 :global cfmScanPlan do={
   :global cfmLoadData; :global cfmWifi; :global cfmScanW; :global cfmScanBlk; :global cfmScanGrid; :global cfmScanOv5
   :global cfmPad; :global cfmChLive
@@ -107,7 +108,7 @@
     }
     :foreach x in=$eu do={ :if (!([$has $x $base])) do={ :set ($base->[:len $base]) $x } }
   }
-  # Kandidaten je AP: {f;w;unten;oben;fremd;dBm;dfs(0/1/2);DFS-Malus;Leistungs-Malus;Kosten wide;Kosten robust}
+  # Candidates per AP: {f;w;lower;upper;foreign;dBm;dfs(0/1/2);DFS penalty;power penalty;cost wide;cost robust}
   :local apl ({})
   :local pwl ""
   :local cand ({})
@@ -116,7 +117,7 @@
     :if ($rv = "off") do={ :put ({%SCN003 ap=$ap bd=$bd%}) } else={
       :local rf $rv
       :local amw $mw
-      # höchste erlaubte CAC (DW3.10): je AP, sonst unter channels
+      # highest CAC allowed (DW3.10): per AP, otherwise under channels
       :local ask [:tostr ($cfmWifi->"dfs"->$ap)]
       :if ([:len $ask] = 0) do={ :set ask $sk }
       :local sl [:find $rv "/"]
@@ -133,14 +134,14 @@
         :local n [:tonum $rf]
         :if ([:typeof $n] = "num") do={ :if (!([$has $n $pr])) do={ :set ($pr->[:len $pr]) $n } }
       }
-      # Fallback: Rolle ap; ein AP, den das Inventar nicht kennt, zählt als AP
+      # Fallback: role ap; an AP that the inventory does not know counts as an AP
       :local isFb true
       :local d ($inv->$ap)
       :if ([:typeof $d] = "array") do={ :set isFb (("," . [:tostr ($d->"role")] . ",") ~ ",ap,") }
-      # Leistungsgrenze des Radios als EIRP (TODO 96): monitor meldet tx-power am Anschluss, RouterOS hält
-      # tx + Antennengewinn (g) unter der Grenze des Teilbands - auf 5745 z.B. 8 + 6 = 14. Grenze des Radios ist
-      # tx + g nur, wenn das unter der EU-Grenze seines Teilbands lag; txPower (am Anschluss) + g begrenzt immer.
-      # Ohne g (ältere Messung, 6 GHz) wie bisher tx allein - das unterschätzt Radios mit Antennengewinn
+      # Power limit of the radio as EIRP (TODO 96): monitor reports tx-power at the connector, RouterOS keeps tx +
+      # antenna gain (g) below the limit of the sub-band - on 5745 e.g. 8 + 6 = 14. tx + g is the limit of the radio
+      # only if it was below the EU limit of its sub-band; txPower (at the connector) + g always limits. Without g
+      # (older measurement, 6 GHz) tx alone as before - this underestimates radios with antenna gain
       :local cap 999
       :local mg [:tonum ($sc->"pw"->$ap->"g")]
       :if ([:typeof $mg] != "num") do={ :set mg 0 }
@@ -158,20 +159,20 @@
       }
       :if ([:len $tp] > 0) do={ :set pl0 ($pl0 . ", txPower " . $tp) }
       :if ($cap < 999) do={ :set pl0 ({%SCN005 pl0=$pl0 cap=$cap%}) }
-      # an der Grenze gemessen: ob das Radio auf 5470-5725 (30 dBm) mehr kann, verrät RouterOS nicht (keine
-      # Höchstleistung des Geräts) - angenommen ja; ein schwächeres Radio (hAP ax²: 18 dBm überall) per txPower begrenzen
-      # Unter einer Grenze von 23 gemessen (SRD 5725-5850: 14 EIRP) zählt der Abstand bis 23 wie gemessen: 23 dBm EIRP
-      # schafft jedes 5-GHz-Radio (schwächere per txPower), ungewiss ist nur der Teil darüber (TODO 124, Hardware
-      # 2026-12-13: sonst schlägt 5745 mit 14 dBm einen DFS-Kanal mit 23)
+      # measured at the limit: RouterOS does not tell whether the radio can do more on 5470-5725 (30 dBm) (no maximum
+      # power of the device) - assumed yes; limit a weaker radio (hAP ax²: 18 dBm everywhere) with txPower.
+      # Measured below a limit of 23 (SRD 5725-5850: 14 EIRP), the distance up to 23 counts as measured: every 5 GHz
+      # radio can do 23 dBm EIRP (weaker ones by txPower), only the part above is uncertain (TODO 124, hardware
+      # 2026-12-13: otherwise 5745 with 14 dBm beats a DFS channel with 23)
       :local p23 false
       :if ($cap = 999 and $bd = "5" and [:typeof $mf] = "num") do={
         :if ([$tab $mf] < 23) do={ :set p23 true; :set pl0 ({%SCN052 pl0=$pl0%}) } else={
           :if ([$tab $mf] < 30) do={ :set pl0 ({%SCN006 pl0=$pl0%}) }
         }
       }
-      # gemessene (bewiesene) Leistung: Verlust darunter 3 je dB, nur angenommene Reserve darüber 1 je dB - sonst
-      # schöbe jede Messung an der 23-dBm-Grenze alle APs auf DFS (7 dB x 3 = 21 > DFS 20, Labor 2026-11-20).
-      # Ohne Messung zählt alles voll (wie bisher)
+      # measured (proven) power: loss below it 3 per dB, only assumed reserve above it 1 per dB - otherwise every
+      # measurement at the 23 dBm limit would push all APs to DFS (7 dB x 3 = 21 > DFS 20, lab 2026-11-20). Without a
+      # measurement everything counts in full (as before)
       :local pv 999
       :if ([:typeof $mt] = "num" and [:typeof $mf] = "num") do={ :set pv ($mt + $mg) }
       :if ($cap < 999) do={ :set pv $cap }
@@ -239,7 +240,7 @@
   }
   :local na [:len $apl]
   :if ($na = 0) do={ :put {%SCN008%}; :return true }
-  # eigene APs, die sich hören: {i;j;doppeltes Gewicht}
+  # own APs that hear each other: {i;j;double weight}
   :local prs ({})
   :for i from=0 to=($na - 1) do={
     :for j from=0 to=($na - 1) do={
@@ -249,10 +250,10 @@
       }
     }
   }
-  # Kosten eines Plans {AP-Index -> Kandidaten-Index} mit Spalte mi (9 wide, 10 robust) -> {Kosten;eigene überlappen}
+  # Cost of a plan {AP index -> candidate index} with column mi (9 wide, 10 robust) -> {cost;own ones overlap}
   :local pcost do={
     :global cfmScanOv5
-    # benannte Argumente kommen als Text an ("mi=9"), Listenindex braucht eine Zahl
+    # named arguments arrive as text ("mi=9"), a list index needs a number
     :local m [:tonum $mi]
     :local t 0
     :local ov false
@@ -277,8 +278,8 @@
     :local na [:len $cand]
     :local m [:tonum $mi]
     :local rbb ([:tostr $rb] = "true")
-    # je AP die k besten Kandidaten aus verschiedenen Blöcken (TODO 96: die besten waren oft derselbe Block mit
-    # anderem Primärkanal - die Kombinationen sahen dann je AP nur einen Block und blieben im lokalen Minimum)
+    # per AP the k best candidates from different blocks (TODO 96: the best ones were often the same block with a
+    # different primary channel - the combinations then only saw one block per AP and stayed in a local minimum)
     :local topk do={
       :local m [:tonum $mi]
       :local us ({})
@@ -316,8 +317,8 @@
     :local bt 0
     :local bo true
     :local have false
-    # Startpunkt: der laufende Plan (st, Kandidaten-Index je AP) - der Vorschlag ist nie schlechter als er
-    # (nur vollständig: ein AP ohne Kandidat fiele sonst als Lücke mit "nothing" hinein, Labor 2026-11-20)
+    # Starting point: the running plan (st, candidate index per AP) - the proposal is never worse than it (only if
+    # complete: an AP without a candidate would otherwise fall in as a gap with "nothing", lab 2026-11-20)
     :if ([:typeof $st] = "array" and [:len $st] = $na) do={
       :local pl ({})
       :local ok true
@@ -347,8 +348,8 @@
       }
       :if ($bet) do={ :set have true; :set best $pl; :set bt ($r->0); :set bo ($r->1) }
     }
-    # dann je AP alle Kandidaten bei festen übrigen (d), dazwischen je zwei APs zugleich ihre 6 besten Blöcke (p) -
-    # ein Paar, das nur gemeinsam den Block tauscht, findet die Runde je AP nicht
+    # then per AP all candidates with the others fixed (d), in between for two APs at once their 6 best blocks (p) - the
+    # round per AP does not find a pair that only improves by swapping blocks together
     :local tp2 ({})
     :for i from=0 to=($na - 1) do={ :set ($tp2->$i) [$topk cl=($cand->$i) mi=$mi k=6] }
     :foreach ph in={"d";"d";"p";"d"} do={
@@ -396,9 +397,10 @@
     :set dfo (", dfs " . $dfo)
   }
   :put ({%SCN010 ns=$ns mw=$mw freq=[:tostr ($chs->"freq")] dfo=$dfo%})
-  # mehrzeilig: $cfmPutLines, sonst stehen die Zeilen im SSH-Terminal treppenförmig versetzt
+  # several lines: $cfmPutLines, otherwise the lines are shifted like stairs in the SSH terminal
   :if ([:len $pwl] > 0) do={ :global cfmPutLines; $cfmPutLines ({%SCN011 pwl=$pwl%}) }
-  # aktueller Stand: vom CAPsMAN vor dem Scan (pre=, TODO 95) bzw. live (data=yes), sonst monitor-Werte der Messung
+  # current state: from the CAPsMAN before the scan (pre=, TODO 95) or live (data=yes), otherwise monitor values of the
+  # measurement
   :local live $pre
   :if ([:typeof $live] != "array" or [:len $live] = 0) do={ :set live [$cfmChLive inv=$inv] }
   :local cur ({})
@@ -464,9 +466,9 @@
   :put {%SCN018%}
   :return true
 }
-# ---------- DFS beim Scan (TODO 104, DW3.9.3) ----------
-# DFS-Klasse eines Kanals ("5500/ax/Ceee/D" aus monitor oder Scan): 0 ohne DFS (auch 2,4/6 GHz), 1 DFS (5250-5725),
-# 2 Wetterradar (Block berührt 5600-5650, CAC 10 min)
+# ---------- DFS during the scan (TODO 104, DW3.9.3) ----------
+# DFS class of a channel ("5500/ax/Ceee/D" from monitor or scan): 0 without DFS (also 2.4/6 GHz), 1 DFS (5250-5725), 2
+# weather radar (block touches 5600-5650, CAC 10 min)
 :global cfmScanDfs do={
   :global cfmScanBlk
   :local ch [:tostr $1]
@@ -478,9 +480,9 @@
   :if (($bl->0) < 5650 and ($bl->1) > 5600) do={ :return 2 }
   :return 1
 }
-# Kanal und Sendeleistung eines Radios jetzt (monitor): $cfmScanMon ip=<Gerät> n=<Interface> | bd=<Band>
-# -> {"ch"=…;"tx"=…} (leer, wenn das Interface fehlt oder nicht antwortet). Ohne n das erste lokale Radio im Band.
-# tx-power fehlt, solange das Radio nicht sendet (CAC, Scan).
+# Channel and transmit power of a radio right now (monitor): $cfmScanMon ip=<device> n=<interface> | bd=<band> ->
+# {"ch"=…;"tx"=…} (empty if the interface is missing or does not answer). Without n the first local radio in the band.
+# tx-power is missing while the radio does not transmit (CAC, scan).
 :global cfmScanMon do={
   :global cfmExec
   :local mon ":local m ({}); :onerror e in={ :set m [/interface/wifi/monitor \$i once as-value] } do={}; :put (\"MON \" . [:serialize to=json {\"ch\"=[:tostr (\$m->\"channel\")];\"tx\"=[:tostr (\$m->\"tx-power\")]}])"
@@ -498,10 +500,10 @@
   } do={}
   :return $r
 }
-# Warten, bis ein Radio wieder sendet (tx-power in monitor): $cfmScanWait ips={…} n=<Interface>|"" bd= max=<s>
-# first=<s> ap=<Name für die Ausgabe> -> Sekunden bis dahin, 0 = sofort, -1 = nach max noch stumm. ips: die
-# CAPsMAN (n = <AP>-<Band>g) bzw. der AP selbst (n leer). first: Wartezeit vor der ersten Abfrage - direkt nach dem
-# Scan meldet monitor u.U. noch den alten Stand. Alle 60 s eine Zeile Fortschritt.
+# Wait until a radio transmits again (tx-power in monitor): $cfmScanWait ips={…} n=<interface>|"" bd= max=<s> first=<s>
+# ap=<name for the output> -> seconds until then, 0 = at once, -1 = still silent after max. ips: the CAPsMAN (n =
+# <AP>-<band>g) or the AP itself (n empty). first: waiting time before the first query - right after the scan monitor
+# may still report the old state. A line of progress every 60 s.
 :global cfmScanWait do={
   :global cfmScanMon
   :local mx [:tonum $max]
@@ -520,7 +522,7 @@
         }
       }
     }
-    # Interface nicht gefunden (kein Radio, anderer CAPsMAN): nicht warten
+    # Interface not found (no radio, another CAPsMAN): do not wait
     :if (!$any and $t = [:tonum $first]) do={ :return 0 }
     :delay 5s
     :set t ($t + 5)
@@ -528,11 +530,12 @@
   }
   :return -1
 }
-# Messpunkt ohne Netze (TODO 104): Ein Radio in der CAC (oder ein eigenes Radio des CAPsMAN auf DFS, 2026-12-01)
-# meldet 0 Netze, auch keine fremden - im Vorschlag sähe der Platz frei aus. Hören andere APs fremde Netze, rechnet
-# der AP mit denen seiner eigenen Nachbarn (APs, die ihn hören oder die er hört), ohne solche mit denen aller
-# übrigen APs, je BSSID das stärkste Signal. Nur für die Auswertung, die Messdatei bleibt wie gemessen.
-# $cfmScanZero <sc> -> sc (aps ersetzt), Hinweise per :put
+# Measuring point without networks (TODO 104): a radio in the CAC (or an own radio of the CAPsMAN on DFS, 2026-12-01)
+# reports 0 networks, not even foreign ones - in the proposal the place would look free. If other APs hear foreign
+# networks, the AP is computed with those of its own neighbors (APs that hear it or that it hears), without any with
+# those of all other APs, the strongest signal per BSSID. Only for the evaluation, the measurement file stays as
+# measured.
+# $cfmScanZero <sc> -> sc (aps replaced), notes with :put
 :global cfmScanZero do={
   :local sc $1
   :local own ($sc->"own")

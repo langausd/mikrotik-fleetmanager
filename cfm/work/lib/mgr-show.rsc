@@ -1,16 +1,16 @@
 # ============================================================
-# cfm lib/mgr-show.rsc – Manager: effektive Konfiguration, Probelauf und Unterschiede (TODO 12, DU1.2)
+# cfm lib/mgr-show.rsc – manager: effective configuration, dry run and differences (TODO 12, DU1.2)
 #   $cfmShow host=<n> [ver=<N>] [objects=yes]
-#     ohne objects: zusammengeführte Daten des Geräts aus work/ (ver=N: aus Release N) - Inventar,
-#     Rollen, Hostfile, Ports mit aufgelösten Profilen, VLANs auf dem Gerät, WLAN-Anteil, Leases
-#     objects=yes: Soll-Objekte per Probelauf auf dem Gerät (wie $cfmPlan: Stand work/, ohne post.rsc)
-#   $cfmPlan host=<n> [from=<verz>] [role=<rollen>]
-#     Probelauf: das Gerät zeigt, was ein Release von work/ ändern würde (DG3.4; aus mgr-check.rsc, 2026-11-30)
+#     without objects: merged data of the device from work/ (ver=N: from release N) - inventory,
+#     roles, host file, ports with resolved profiles, VLANs on the device, Wi-Fi part, leases
+#     objects=yes: target objects by a dry run on the device (like $cfmPlan: state work/, without post.rsc)
+#   $cfmPlan host=<n> [from=<dir>] [role=<roles>]
+#     dry run: the device shows what a release of work/ would change (DG3.4)
 #   $cfmDiff [ver=<A>] [to=<B>|work]
-#     Dateien, die sich zwischen zwei Ständen unterscheiden (Standard: letztes Release -> work/, also
-#     "was ändert das nächste Release"), betroffene Geräte, für Datendateien die geänderten Zeilen
+#     files that differ between two states (default: last release -> work/, i.e.
+#     "what does the next release change"), devices concerned, for data files the changed lines
 #   $cfmPerf [color=no]
-#     je Gerät Messwerte des letzten Applys (Agent, Plan 1.0): Download+Sicherung, Import, freier RAM, cfm-Dateien
+#     per device measurements of the last apply (agent, plan for 1.0): download+backup, import, free RAM, cfm files
 # ============================================================
 
 :global cfmShow do={
@@ -29,7 +29,7 @@
   :local dir ($b . "/work")
   :if ($v > 0) do={ :set dir ($b . "/archive/v" . $v) }
   :if (![$cfmFileEx ($dir . "/global.rsc")]) do={ :error ({%NBX001 dir=$dir%}) }
-  # hold=yes: Ein Apply auf diesem Gerät wartet, bis das Hostfile gelesen ist (cfmMgrData, $cfmLoadData)
+  # hold=yes: an apply on this device waits until the host file has been read (cfmMgrData, $cfmLoadData)
   $cfmLoadData ver=$v hold="yes"
   :set cfmHost ({})
   :local hasHf [$cfmFileEx ($dir . "/hosts/" . [$cfmLower $host] . ".rsc")]
@@ -44,13 +44,13 @@
   :put ({%SHW002 host=$host src=$src role=[:tostr ($d->"role")] ring=$ring ring2=([$cfmRings]->("r" . $ring)) ip=[:tostr ($d->"ip")] serial=[:tostr ($d->"serial")] en=$en%})
   :if (!$hasHf) do={ :put {%SHW003%} }
   :foreach k,x in=$cfmHost do={ :if ($k != "ports" and $k != "portDefault") do={ :put ("  " . [$cfmPad $k 14] . [:tostr $x]) } }
-  # --- Ports mit aufgelösten Profilen; VLANs sammeln ---
+  # --- Ports with resolved profiles; collect VLANs ---
   :local vl ({})
   :local pl ({})
   :local def [:tostr ($cfmHost->"portDefault")]
   :if ([:len $def] > 0) do={ :set ($pl->{%SHW053%}) $def }
   :foreach p,spec in=($cfmHost->"ports") do={ :set ($pl->$p) $spec }
-  # Bonds (DP2.1) und MLAG (DP2.2)
+  # Bonds (DP2.1) and MLAG (DP2.2)
   :local hm [$cfmMlagOf $host]
   :if ([:len ($cfmHost->"bonds")] > 0 or [:len $hm] > 0) do={
     :put {%SHW004%}
@@ -88,7 +88,7 @@
     } do={ :set t ({%SHW060 e=$e%}) }
     :put ("  " . [$cfmPad $p 12] . [$cfmPad $spec 14] . $t)
   }
-  # --- VLANs auf dem Gerät (wie die Rolle base die Bridge-VLAN-Tabelle bildet) ---
+  # --- VLANs on the device (the way the role base builds the bridge VLAN table) ---
   :local mv [:tostr ($cfmG->"mgmtVlan")]
   :set ($vl->$mv) "MGMT"
   :foreach x in=($cfmHost->"cpuVlans") do={ :set ($vl->[:tostr $x]) "cpuVlans" }
@@ -148,7 +148,7 @@
       }
     }
   }
-  # --- Standortkopplung (DR4.3) und DynDNS (DR4.4), nur Router ---
+  # --- Site coupling (DR4.3) and DynDNS (DR4.4), only routers ---
   :global cfmWg; :global cfmJson
   :if ($rl ~ ",router," and [:typeof $cfmWg] = "array") do={
     :local sf ($cfmWg->"self")
@@ -177,8 +177,8 @@
         :local viaWan ([:len [:tostr ($sd->"pubkey")]] = 0 and [:tostr ($sd->"via")] = "wan")
         :if ([:len [:tostr ($sd->"pubkey")]] = 0) do={ :if ($viaWan) do={ :set t ({%SHW071 t=$t%}) } else={ :set t ({%SHW027 t=$t%}) } }
         :put $t
-        # Clients, deren Gateway der Internet-Router ist, brauchen dort Routen zu den Netzen des Standorts (Vorschlag);
-        # nicht bei via=wan (DR4.3.2): Dort führt der Internet-Router die Netze noch selbst
+        # Clients whose gateway is the internet router need routes to the networks of the site there (proposal); not
+        # with via=wan (DR4.3.2): there the internet router still carries the networks itself
         :if (!$viaWan) do={ :put ({%SHW028 nets=[:tostr ($sd->"nets")] me=$me sp2=$sp2 me2=$me%}) }
       }
     }
@@ -201,7 +201,7 @@
   :return ""
 }
 
-# Text -> Liste der Zeilen (ohne \r)
+# Text -> list of lines (without \r)
 :global cfmDiffLines do={
   :local r ({})
   :local t [:tostr $1]
@@ -215,16 +215,16 @@
   :return $r
 }
 
-# Einen Abschnitt des Zeilenunterschieds ausgeben: $1 = Liste ({"-";Zeile}) / ({"+";Zeile}), a/b = erste Zeile alt/neu.
-# Lange Zeilen zeigen 150 Zeichen; die k-te entfernte und die k-te neue Zeile beginnen gemeinsam ~30 Zeichen vor
-# ihrer ersten Abweichung (sonst wäre eine Änderung hinten in der Zeile unsichtbar), "…" markiert Gekürztes
+# Print a section of the line difference: $1 = list ({"-";line}) / ({"+";line}), a/b = first line old/new. Long lines
+# show 150 characters; the k-th removed and the k-th new line start together ~30 characters before their first
+# difference (otherwise a change at the end of the line would be invisible), "…" marks what is cut
 :global cfmDiffHunk do={
   :put ({%SHW054 a=$a b=$b%})
   :local h $1
   :local dl ({})
   :local al ({})
   :foreach x in=$h do={ :if (($x->0) = "-") do={ :set ($dl->[:len $dl]) ($x->1) } else={ :set ($al->[:len $al]) ($x->1) } }
-  # Anfang je Paar: längster gemeinsamer Anfang per Halbierung
+  # Start per pair: longest common beginning by bisection
   :local off ({})
   :local np [:len $dl]
   :if ([:len $al] < $np) do={ :set np [:len $al] }
@@ -257,9 +257,9 @@
   }
 }
 
-# Zeilenunterschied zweier Texte ($1 alt, $2 neu) mit :put. Gemeinsamer Anfang und gemeinsames Ende
-# fallen weg, dazwischen kürzeste Änderungsfolge per LCS (bis 40 000 Zellen), sonst ein Block alt/neu.
-# "@@ Zeile A / B" = erste betroffene Zeile im alten / neuen Stand.
+# Line difference of two texts ($1 old, $2 new) with :put. Common beginning and common end are dropped, in between the
+# shortest sequence of changes by LCS (up to 40,000 cells), otherwise one block old/new. "@@ line A / B" = first line
+# concerned in the old / new state.
 :global cfmDiffText do={
   :global cfmDiffLines; :global cfmDiffHunk
   :local a [$cfmDiffLines $1]
@@ -276,13 +276,13 @@
   :if ($ma = 0 and $mb = 0) do={ :return false }
   :if ($ma = 0 or $mb = 0 or ($ma * $mb) > 40000) do={
     :local h ({})
-    # :for mit from > to zählte rückwärts - nur laufen lassen, wenn es Zeilen gibt
+    # :for with from > to would count backwards - only run it if there are lines
     :if ($ea > $s) do={ :for i from=$s to=($ea - 1) do={ :set ($h->[:len $h]) ({"-";($a->$i)}) } }
     :if ($eb > $s) do={ :for j from=$s to=($eb - 1) do={ :set ($h->[:len $h]) ({"+";($b->$j)}) } }
     $cfmDiffHunk $h a=($s + 1) b=($s + 1)
     :return true
   }
-  # L(i,j) = Länge der längsten gemeinsamen Folge von a[s+i..ea) und b[s+j..eb)
+  # L(i,j) = length of the longest common subsequence of a[s+i..ea) and b[s+j..eb)
   :local L ({})
   :local zero ({})
   :for j from=0 to=$mb do={ :set ($zero->$j) 0 }
@@ -339,7 +339,7 @@
   :if ([:len $va] = 0) do={ :set va [:tostr ([$cfmRings]->"latest")] }
   :local vb [:tostr $to]
   :if ([:len $vb] = 0) do={ :set vb "work" }
-  # Dateien eines Stands {Pfad=SHA-512}: Release aus index.dat, work/ frisch berechnet
+  # Files of a state {path=SHA-512}: release from index.dat, work/ computed anew
   :local idx do={
     :global cfmJson
     :if ($v = "work") do={
@@ -372,10 +372,10 @@
   :foreach rel,h in=$fa do={ :if ([:typeof ($fb->$rel)] = "nothing") do={ :set ($ch->$rel) {%SHW056%} } }
   :if ([:len $ch] = 0) do={ :put {%SHW037%}; :return false }
   :foreach rel,t in=$ch do={ :put ("  " . $t . ": " . $rel) }
-  # betroffene Geräte - wie die Manifeste die Dateien zuordnen
+  # devices concerned - the way the manifests assign the files
   :local common {"global.rsc"=1;"vlans.rsc"=1;"profiles.rsc"=1;"wifi.rsc"=1;"wireguard.rsc"=1;"leases.rsc"=1;"mlag.rsc"=1;"dns.rsc"=1;"lib/lib.rsc"=1;"lib/agent.rsc"=1;"roles/base.rsc"=1}
   :local all false
-  # authorized_keys.<user> (DS3.3): jedes Gerät mit diesem User; Feature-Module von base (DG4.6) alle
+  # authorized_keys.<user> (DS3.3): every device with this user; feature modules of base (DG4.6) all
   :foreach rel,t in=$ch do={ :if ([:typeof ($common->$rel)] != "nothing" or $rel ~ "^authorized_keys\\." or $rel ~ "^lib/base\\.") do={ :set all true } }
   :if ($all) do={ :put {%SHW038%} } else={
     :local aff ""
@@ -390,7 +390,7 @@
         }
         :if ($rel ~ "^lib/mgr-" and $rl ~ ",manager") do={ :set hit true }
         :if ($rel = "lib/lib-wifi.rsc" and $rl ~ ",(ap|capsman|manager),") do={ :set hit true }
-        # Feature-Module einer Rolle (DG4.6): lib/<Rolle>.<Feature>.rsc
+        # Feature modules of a role (DG4.6): lib/<role>.<feature>.rsc
         :if ($rel ~ "^lib/[a-z-]+\\.[a-z0-9-]+\\.rsc\$") do={
           :local fr [:pick $rel 4 [:find $rel "." 4]]
           :if ($rl ~ ("," . $fr . ",") or ($fr = "capsman" and $rl ~ ",manager,")) do={ :set hit true }
@@ -402,7 +402,7 @@
     :if ([:len $aff] = 0) do={ :set aff {%SHW055%} }
     :put ({%SHW064 aff=$aff%})
   }
-  # geänderte Zeilen der Datendateien (lib/ und roles/ nur als Datei)
+  # changed lines of the data files (lib/ and roles/ only as files)
   :foreach rel,t in=$ch do={
     :if ($rel ~ "^(global|vlans|profiles|wifi|wireguard|leases|mlag|dns)\\.rsc\$" or $rel ~ "^hosts/" or $rel ~ "^authorized_keys\\.") do={
       :put ""
@@ -417,14 +417,12 @@
   :return true
 }
 
-# ---------- Probelauf (DG3.4) ----------
-# Schnappschuss von work/ nach plan/, signiertes Plan-Manifest für den Host; das Gerät führt
-# die Rollen im Trockenlauf aus (cfmDry, *.post.rsc übersprungen) und schreibt die Änderungen
-# nach cfm/out/plan.txt. Gestartet per :execute (ssh-exec bricht lange Befehle ab), das
-# Ergebnis holt der Manager per SFTP ab und erkennt es an einer Kennung (id).
-# from=<verzeichnis>: Schnappschuss aus <mgrPath>/<verzeichnis>/ statt work/ (ein vollständiger
-# Stand wie work/, z.B. das Zielbild eines Umbaus), role=<rollen>: statt der Rollen aus dem Inventar.
-# Beides wirkt nur auf diesen Probelauf; work/ und das Inventar bleiben unberührt.
+# ---------- Dry run (DG3.4) ----------
+# Snapshot of work/ to plan/, signed plan manifest for the host; the device runs the roles in the dry run (cfmDry,
+# *.post.rsc skipped) and writes the changes to cfm/out/plan.txt. Started with :execute (ssh-exec aborts long commands),
+# the manager fetches the result over SFTP and recognizes it by an ID (id). from=<directory>: snapshot from
+# <mgrPath>/<directory>/ instead of work/ (a complete state like work/, e.g. the target of a rebuild), role=<roles>:
+# instead of the roles from the inventory. Both only affect this dry run; work/ and the inventory stay untouched.
 :global cfmPlan do={
   :global cfmLower
   :global cfmMB; :global cfmInvLoad; :global cfmWrite; :global cfmExec; :global cfmManifests
@@ -451,8 +449,8 @@
   :local ck [$cfmCheck dir=$src quiet=yes]
   :foreach e in=($ck->"err") do={ :put ({%SHW045 e=$e%}) }
   :foreach w in=($ck->"warn") do={ :put ({%CHK062 w=$w%}) }
-  # Schnappschuss work/ (bzw. from=) -> plan/: nur Geändertes schreiben (Flash), per /file/copy - das protokolliert im
-  # Gegensatz zu /file/add den Inhalt nicht (TODO 71). Was es in der Quelle nicht mehr gibt, kommt weg
+  # Snapshot work/ (or from=) -> plan/: only write what has changed (flash), with /file/copy - unlike /file/add it does
+  # not log the content (TODO 71). What no longer exists in the source goes away
   :local have ({})
   :foreach f in=[/file/find where name~("^" . $b . "/plan/") and type!="directory"] do={ :set ($have->[/file/get $f name]) $f }
   :local idx ({})
@@ -474,10 +472,10 @@
   $cfmWrite ($b . "/plan/index.dat") [:serialize to=json ({"v"=0;"msg"="plan";"files"=$idx})]
   :if ([$cfmManifests plan=$host role=$role] = 0) do={ :error ({%SHW046 host=$host%}) }
   :local id [:rndstr length=12 from="0123456789abcdef"]
-  # show=yes: alle Soll-Objekte statt der Änderungen ($cfmShow objects=yes, DU1.2)
+  # show=yes: all target objects instead of the changes ($cfmShow objects=yes, DU1.2)
   :local sh ""
   :if ($show = "yes") do={ :set sh ";\\\"show\\\"=\\\"yes\\\"" }
-  # Läuft der Agent dort gerade (Takt, Apply), erst sein Ende abwarten: Ein zweiter Start bliebe ohne Ergebnis
+  # If the agent is running there right now (cycle, apply), wait for its end first: a second start would have no result
   :local c (":execute \":local w 0; :while ([:len [/system/script/job/find where script=\\\"cfm-agent\\\"]] > 0 and \\\$w < 60) do={ :delay 1s; :set w (\\\$w + 1) }; :global cfmArg {\\\"mode\\\"=\\\"plan\\\";\\\"id\\\"=\\\"" . $id . "\\\"" . $sh . "}; /system script run cfm-agent\"")
   :local r [$cfmExec ip=($d->"ip") cmd=$c]
   :if (($r->"exit-code") != 0) do={ :error ({%SHW047 output=($r->"output")%}) }
@@ -485,7 +483,7 @@
   :local lf ($b . "/state/" . [$cfmLower $host] . "/plan.txt")
   :local got false
   :local i 0
-  # zuerst dort, wo zuletzt der Status lag ($cfmCollect)
+  # first where the status was last ($cfmCollect)
   :global cfmOutP
   :local ps ({"cfm-ram/out";"cfm/out"})
   :if ([:tostr ($cfmOutP->$host)] = "cfm/out") do={ :set ps ({"cfm/out";"cfm-ram/out"}) }
@@ -502,7 +500,7 @@
     }
   }
   :if (!$got) do={
-    # Grund aus dem Log des Geräts
+    # Reason from the log of the device
     :local le ""
     :onerror e in={
       :local r2 [$cfmExec ip=($d->"ip") cmd=(":local l [/log/find where topics~\"error\" and message~\"^cfm-\"]; :if ([:len \$l] > 0) do={ :put [/log/get [:pick \$l ([:len \$l] - 1)] message] }")]
@@ -513,7 +511,7 @@
     :error {%SHW051%}
   }
   :local pc [/file/get [find where name=$lf] contents]
-  # Warnungen des Routers, die $cfmCheck oben schon gemeldet hat, nicht noch einmal (TODO 111): Router-ID = Prüf-ID
+  # Warnings of the router that $cfmCheck has already reported above, not once more (TODO 111): router ID = check ID
   :local dup {"XST003"="CHK010";"RTR003"="CHK034";"RTR004"="CHK044";"RTR005"="CHK040";"WIF034"="CHK154"}
   :local seen ({})
   :foreach w in=($ck->"warn") do={ :if ([:tostr $w] ~ "^cfm-CHK[0-9][0-9][0-9]") do={ :set ($seen->[:pick $w 4 10]) true } }
@@ -538,7 +536,7 @@
   :return ""
 }
 
-# ---------- Messwerte des letzten Applys je Gerät (Kompaktheit auf kleinen Geräten, Plan 1.0) ----------
+# ---------- Measurements of the last apply per device (compactness on small devices, plan for 1.0) ----------
 :global cfmPerf do={
   :global cfmSt; :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmPad; :global cfmHead; :global cfmEnrolled
   :local b [$cfmMB]

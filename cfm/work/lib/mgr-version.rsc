@@ -1,8 +1,8 @@
 # ============================================================
-# cfm lib/mgr-version.rsc – Version des Frameworks (TODO 106, DG1.5)
-# Im Repo steht hier die Version des nächsten Releases mit "-dev" (SemVer MAJOR.MINOR.PATCH, DG1.6, docs/de/RELEASE.md).
-# tools/upload-seed.sh hängt beim Hochladen den Git-Stand an, z.B. "0.9.0-dev (a1b2c3d)", "(a1b2c3d, geändert)"
-# bei nicht committeten Änderungen, nach einem Tag "v0.9.0" bzw. "(v0.9.0-3-ga1b2c3d)". $cfmStatus zeigt
-# den Wert in der ersten Zeile. Nicht von Hand auf dem Manager ändern.
+# cfm lib/mgr-version.rsc – version of the framework (TODO 106, DG1.5)
+# In the repo this is the version of the next release with "-dev" (SemVer MAJOR.MINOR.PATCH, DG1.6, docs/de/RELEASE.md).
+# tools/upload-seed.sh appends the Git state when uploading, e.g. "0.9.0-dev (a1b2c3d)", with a note if there are
+# uncommitted changes, after a tag "v0.9.0" or "(v0.9.0-3-ga1b2c3d)". $cfmStatus shows the value in its first line. Do
+# not change it by hand on the manager.
 # ============================================================
 :global cfmVersion "1.0.0-dev"

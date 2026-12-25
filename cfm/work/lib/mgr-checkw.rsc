@@ -1,21 +1,21 @@
 # ============================================================
-# cfm lib/mgr-checkw.rsc – Manager-Funktionen: WLAN-Teil der inhaltlichen Prüfung
-#   $cfmCheckWifi inv=<inventar>   prüft wifi.rsc (SSIDs, 6 GHz, PPSK, Pinning/Pools/txPower, andere Funknetze,
-#                                  Steering, Fallback, DFS) -> {"err"={..};"warn"={..};"note"={..}}
-#   Aufruf nur aus $cfmCheck (lib/mgr-check.rsc), nachdem der die Daten geladen hat. Eigene Datei,
-#   weil /file get nur ca. 60 KB liest (TODO 73, DM1.1); $cfmCheck lädt sie aus demselben Stand nach.
+# cfm lib/mgr-checkw.rsc – manager functions: Wi-Fi part of the check of the contents
+#   $cfmCheckWifi inv=<inventory>   checks wifi.rsc (SSIDs, 6 GHz, PPSK, pinning/pools/txPower, other radio networks,
+#                                   steering, fallback, DFS) -> {"err"={..};"warn"={..};"note"={..}}
+#   Only called from $cfmCheck (lib/mgr-check.rsc) after it has loaded the data. A file of its own because /file get
+#   only reads ~60 KB (TODO 73, DM1.1); $cfmCheck loads it from the same state.
 # ============================================================
 
 :global cfmCheckWifi do={
   :global cfmWifi; :global cfmVlans; :global cfmProfiles; :global cfmVaultGet
   :local err ({}); :local warn ({}); :local note ({})
-  # Geräte mit Radios im WLAN: Rolle ap oder capsman, dazu die CAPsMAN-Geräte nach $cfmCapsmen (ohne Gerät mit
-  # Rolle capsman der Manager, der mit capsmanRadios mitfunkt; TODO 95)
+  # Devices with radios in the Wi-Fi: role ap or capsman, plus the CAPsMAN devices according to $cfmCapsmen (without a
+  # device with role capsman the manager that transmits as well with capsmanRadios; TODO 95)
   :global cfmCapsmen
   :local radio ({})
   :foreach n,d in=$inv do={ :if (("," . [:tostr ($d->"role")] . ",") ~ ",(ap|capsman),") do={ :set ($radio->$n) 1 } }
   :foreach c in=[$cfmCapsmen $inv] do={ :set ($radio->[:tostr ($c->"n")]) 1 }
-  # Liegt VLAN v in der Spezifikation ("*", Zonen, VIDs, "!x")? (wie in $cfmCheck)
+  # Is VLAN v in the specification ("*", zones, VIDs, "!x")? (as in $cfmCheck)
   :local inSpec do={
     :global cfmVlans
     :local z [:tostr ($cfmVlans->$v->"zone")]
@@ -28,14 +28,14 @@
     :return $r
   }
 
-  # Kanalangabe je AP (DW3.8): "5500", "5180,5200" oder mit Breite "5500/80" -> Frequenzen ohne Breite
+  # Channel per AP (DW3.8): "5500", "5180,5200" or with a width "5500/80" -> frequencies without the width
   :local pinF do={
     :local v [:tostr $1]
     :local sl [:find $v "/"]
     :if ([:typeof $sl] = "num") do={ :return [:pick $v 0 $sl] }
     :return $v
   }
-  # Breite in MHz: aus "/<Breite>", sonst die größte aus width in channels ("20/40/80mhz" -> 80)
+  # Width in MHz: from "/<width>", otherwise the largest one from width in channels ("20/40/80mhz" -> 80)
   :local pinW do={
     :local v [:tostr $1]
     :local sl [:find $v "/"]
@@ -50,8 +50,9 @@
     :if ([:typeof $n] = "num") do={ :set r $n }
     :return $r
   }
-  # belegter Block eines 5-GHz-Kanals (Primärfrequenz $1, Breite $2 in MHz) -> {unten;oben} in MHz; Raster der Blöcke
-  # ab Kanal 36 bzw. 149 (40 MHz: 36+40, 44+48 …; 80 MHz: 36-48, 52-64, 100-112, 116-128, 132-144, 149-161)
+  # occupied block of a 5 GHz channel (primary frequency $1, width $2 in MHz) -> {lower;upper} in MHz; grid of the
+  # blocks starting at channel 36 or 149 (40 MHz: 36+40, 44+48 …; 80 MHz: 36-48, 52-64, 100-112, 116-128, 132-144,
+  # 149-161)
   :local block5 do={
     :local f [:tonum $1]; :local w [:tonum $2]
     :if ($w <= 20) do={ :return ({($f - 10);($f + 10)}) }
@@ -69,7 +70,7 @@
     :local vv [:tostr ($s->"vlan")]
     :if ([:len $vv] > 0 and [:typeof ($cfmVlans->$vv)] != "array") do={ :set ($err->[:len $err]) ({%CHW001 k=$k vv=$vv%}) }
     :if ($k = "cap") do={ :set ($err->[:len $err]) {%CHW002%} }
-    # schaltbare SSID (DW4.1): nicht die Master-SSID, Schlüssel wird Teil eines Variablennamens
+    # switchable SSID (DW4.1): not the master SSID, the key becomes part of a variable name
     :local sw [:tostr ($s->"switch")]
     :if ([:len $sw] > 0) do={
       :if ($sw != "on" and $sw != "off") do={ :set ($err->[:len $err]) ({%CHW003 k=$k%}) }
@@ -84,7 +85,7 @@
       :if (!$ok) do={ :set ($err->[:len $err]) ({%CHW007 k=$k ao=$ao%}) }
       :if ([:len $sw] = 0) do={ :set ($warn->[:len $warn]) ({%CHW008 k=$k%}) }
     }
-    # nur PPSK-Passphrasen (DW2.2): keine gemeinsame Passphrase, also auch kein psk.<SSID>
+    # only PPSK passphrases (DW2.2): no shared passphrase, so no psk.<SSID> either
     :local po [:tostr ($s->"ppskOnly")]
     :if ([:len $po] > 0 and $po != "yes" and $po != "no") do={ :set ($err->[:len $err]) ({%CHW009 k=$k%}) }
     :if ($po = "yes") do={
@@ -94,7 +95,7 @@
       :if ([:len [$cfmVaultGet ("psk." . $k)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHW012 k=$k%}) }
     }
   }
-  # 6 GHz verlangt WPA3 mit PMF (kein WPA2-Übergang): Security je Band im Kanal-Eintrag (sec/pmf)
+  # 6 GHz requires WPA3 with PMF (no WPA2 transition): security per band in the channel entry (sec/pmf)
   :foreach b,c in=($cfmWifi->"channels") do={
     :if ([:tostr ($c->"band")] ~ "^6ghz") do={
       :local sec [:tostr ($c->"sec")]
@@ -106,9 +107,9 @@
   }
   :local mlo [:tostr ($cfmWifi->"mlo")]
   :if ([:len $mlo] > 0 and $mlo != "disabled" and $mlo != "auto" and $mlo != "all" and $mlo != "master") do={ :set ($err->[:len $err]) ({%CHW014 mlo=$mlo%}) }
-  # MLO je SSID (DW2.3.1): wie $cfmMloOf in lib/lib-wifi.rsc, hier selbst gerechnet (der Prüfer läuft auch vor dem
-  # ersten Apply einer neuen lib-wifi). RouterOS nimmt je Provisioning-Regel nur die Master-SSID oder alle SSIDs ins
-  # MLD, und es gibt nur ein mld-datapath je CAP (VLAN der Master-SSID)
+  # MLO per SSID (DW2.3.1): like $cfmMloOf in lib/lib-wifi.rsc, computed here (the checker also runs before the first
+  # apply of a new lib-wifi). Per provisioning rule RouterOS only takes the master SSID or all SSIDs into the MLD, and
+  # there is only one mld-datapath per CAP (VLAN of the master SSID)
   :local mmk [:tostr ($cfmWifi->"master")]
   :local mlx ({})
   :foreach k,s in=($cfmWifi->"ssids") do={
@@ -138,7 +139,7 @@
     }
     :set ($note->[:len $note]) ({%CHW019 mmk=$mmk%})
   }
-  # PPSK (Multi-Passphrase, DW2.2): nur WPA2-PSK, VLAN vorhanden und auf den AP-Uplinks (trunk-ap)
+  # PPSK (multi-passphrase, DW2.2): only WPA2-PSK, VLAN exists and is on the AP uplinks (trunk-ap)
   :local apTag [:tostr ($cfmProfiles->"trunk-ap"->"tag")]
   :foreach k,ents in=($cfmWifi->"ppsk") do={
     :local s ($cfmWifi->"ssids"->$k)
@@ -155,7 +156,7 @@
       :if ([:len [$cfmVaultGet ("ppsk." . $k . "." . $e)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHW024 k=$k e=$e%}) }
     }
   }
-  # PPSK: Das WLAN-Interface filtert alle Clients einer SSID gleich - Gruppen anders isoliert als die SSID
+  # PPSK: the Wi-Fi interface filters all clients of an SSID the same way - groups isolated differently than the SSID
   :foreach k,ents in=($cfmWifi->"ppsk") do={
     :local sv [:tostr ($cfmWifi->"ssids"->$k->"vlan")]
     :local si ([:tostr ($cfmVlans->$sv->"isolate")] = "yes")
@@ -164,12 +165,12 @@
       :if (([:tostr ($cfmVlans->$gv->"isolate")] = "yes") != $si) do={ :set ($warn->[:len $warn]) ({%CHW025 k=$k e=$e gv=$gv sv=$sv%}) }
     }
   }
-  # Kanal-Pinning (radios): bekannte APs, bekannte Bänder
+  # Channel pinning (radios): known APs, known bands
   :foreach apn,pins in=($cfmWifi->"radios") do={
     :if ([:typeof ($inv->$apn)] != "array") do={ :set ($warn->[:len $warn]) ({%CHW026 apn=$apn%}) } else={
       :if ([:typeof ($radio->$apn)] = "nothing") do={ :set ($warn->[:len $warn]) ({%CHW027 apn=$apn%}) }
     }
-    # Wert je Band (DW3.7): Frequenz, Liste (Pool dieses AP) oder "off"; Frequenzen im Bereich des Bands
+    # Value per band (DW3.7): frequency, list (pool of this AP) or "off"; frequencies within the range of the band
     :local noff 0
     :foreach bb,ff in=$pins do={
       :local fv [:tostr $ff]
@@ -185,14 +186,14 @@
             :foreach f in=[:toarray $fl] do={
               :local n [:tonum $f]
               :if ($n < $lo or $n > $hi) do={ :set ($err->[:len $err]) ({%CHW031 apn=$apn bb=$bb n=$n lo=$lo hi=$hi%}) } else={
-                # EU (DW3.8): 5470-5725 MHz - ein Block darf nicht über 5725 reichen (80 MHz auf 132-144 = 5650-5730)
+                # EU (DW3.8): 5470-5725 MHz - a block must not reach beyond 5725 (80 MHz on 132-144 = 5650-5730)
                 :if ($bb = "5") do={
                   :local bl [$block5 $n $wn]
                   :if (($bl->0) < 5725 and ($bl->1) > 5725) do={
                     :local t ({%CHW032 apn=$apn fv=$fv n=$n wn=$wn bl=($bl->0) bl2=($bl->1)%})
                     :if ([:typeof [:find $fl ","]] = "num") do={ :set ($warn->[:len $warn]) ({%CHW033 t=$t%}) } else={ :set ($err->[:len $err]) ({%CHW034 t=$t%}) }
                   }
-                  # DFS (DW3.10): Block mit mehr CAC als dfs erlaubt - RouterOS meidet ihn (skip-dfs-channels)
+                  # DFS (DW3.10): block with more CAC than dfs allows - RouterOS avoids it (skip-dfs-channels)
                   :local ev [:tostr ($cfmWifi->"dfs"->$apn)]
                   :if ([:len $ev] = 0) do={ :set ev [:tostr ($cfmWifi->"channels"->"5"->"dfs")] }
                   :local cls 0
@@ -213,8 +214,8 @@
     }
     :if ($noff > 0 and $noff >= [:len ($cfmWifi->"channels")]) do={ :set ($warn->[:len $warn]) ({%CHW040 apn=$apn%}) }
   }
-  # DFS (DW3.10): dfs = höchste erlaubte CAC (no-cac | 1min-cac | 10min-cac), unter channels nur bei 5 GHz, je AP als
-  # eigene Map ohne Band
+  # DFS (DW3.10): dfs = highest CAC allowed (no-cac | 1min-cac | 10min-cac), under channels only for 5 GHz, per AP as a
+  # map of its own without a band
   :local dfsV ({"no-cac"=1;"1min-cac"=1;"10min-cac"=1})
   :foreach bb,c in=($cfmWifi->"channels") do={
     :local dv [:tostr ($c->"dfs")]
@@ -234,8 +235,8 @@
     }
     :if (!$has5) do={ :set ($warn->[:len $warn]) ({%CHW047 apn=$apn%}) }
   }
-  # Wetterradar an APs mit lokalem Fallback (Rolle ap): 10 min CAC bei jedem Neuprovisionieren und im Fallback.
-  # Nur bei ausdrücklichem Wert (je AP oder unter channels), nicht beim RouterOS-Standard ohne Angabe
+  # Weather radar on APs with local fallback (role ap): 10 min CAC every time they are provisioned again and in the
+  # fallback. Only with an explicit value (per AP or under channels), not with the RouterOS default without a value
   :if ($has5) do={
     :local wl ""
     :foreach n,d in=$inv do={
@@ -247,7 +248,7 @@
     }
     :if ([:len $wl] > 0) do={ :set ($warn->[:len $warn]) ({%CHW048 wl=$wl%}) }
   }
-  # Wi-Fi 7 je AP (DW3.11): "be"={"<AP>"="5,6"} - bekannte APs, Bänder aus channels und nicht off
+  # Wi-Fi 7 per AP (DW3.11): "be"={"<AP>"="5,6"} - known APs, bands from channels and not off
   :foreach apn,bl in=($cfmWifi->"be") do={
     :if ([:typeof ($inv->$apn)] != "array") do={ :set ($warn->[:len $warn]) ({%CHW049 apn=$apn%}) } else={
       :if ([:typeof ($radio->$apn)] = "nothing") do={ :set ($warn->[:len $warn]) ({%CHW050 apn=$apn%}) }
@@ -260,7 +261,7 @@
       }
     }
   }
-  # Sendeleistung je AP und Band (TODO 72, DW3.7): bekannte APs, Bänder aus channels, ganze dBm 1-30
+  # Transmit power per AP and band (TODO 72, DW3.7): known APs, bands from channels, whole dBm 1-30
   :foreach apn,tp in=($cfmWifi->"txPower") do={
     :if ([:typeof ($inv->$apn)] != "array") do={ :set ($warn->[:len $warn]) ({%CHW054 apn=$apn%}) } else={
       :if ([:typeof ($radio->$apn)] = "nothing") do={ :set ($warn->[:len $warn]) ({%CHW055 apn=$apn%}) }
@@ -274,10 +275,9 @@
       }
     }
   }
-  # Andere Funknetze im 2,4-GHz-Band (TODO 51): Typ, Kanal, near, Gewicht; ein Pin auf 2,4 GHz, der
-  # ein Zigbee-/Thread-Netz mit festem Kanal überdeckt (bis 9 MHz neben der Mitte), an einem AP aus
-  # near (ohne near an jedem AP) -> Warnung. Ohne die Helfer aus mgr-scan ($cfmRelease prüft mit den
-  # alten Manager-Modulen)
+  # Other radio networks in the 2.4 GHz band (TODO 51): type, channel, near, weight; a pin on 2.4 GHz that covers a
+  # Zigbee/Thread network with a fixed channel (up to 9 MHz off the center) on an AP from near (without near on every
+  # AP) -> warning. Without the helpers from mgr-scan ($cfmRelease checks with the old manager modules)
   :local o154 ({})
   :foreach k,e in=($cfmWifi->"others") do={
     :local t [:tostr ($e->"type")]
@@ -298,7 +298,8 @@
       } else={
         :if ([:len $ch] > 0) do={ :set ($warn->[:len $warn]) ({%CHW064 k=$k t=$t%}) }
       }
-      # Energie je Kanal am Koordinator (TODO 51): {"11"=-82;...}, Kanal 11-26, ganze Zahl -100..100 (dBm oder Prozent)
+      # Energy per channel at the coordinator (TODO 51): {"11"=-82;...}, channel 11-26, integer -100..100 (dBm or
+      # percent)
       :local en ($e->"energy")
       :if ([:typeof $en] != "nothing") do={
         :if ($t != "zigbee" and $t != "thread") do={ :set ($warn->[:len $warn]) ({%CHW088 k=$k t=$t%}) } else={
@@ -331,7 +332,7 @@
     :local fz (2405 + (5 * ($c - 11)))
     :local nr [:tostr ($cfmWifi->"others"->$k->"near")]
     :foreach apn,pins in=($cfmWifi->"radios") do={
-      # Pin oder Pool dieses AP (DW3.7): jede Frequenz der Liste
+      # Pin or pool of this AP (DW3.7): every frequency of the list
       :if ([:len $nr] = 0 or [:typeof [:find ("," . $nr . ",") ("," . $apn . ",")]] != "nil") do={
         :foreach f in=[:toarray [$pinF ($pins->"2")]] do={
           :local pf [:tonum $f]
@@ -344,11 +345,11 @@
       }
     }
   }
-  # Steering je Band und Mindestsignal (TODO 39): Schwellen in dBm, Band muss es geben
+  # Steering per band and minimum signal (TODO 39): thresholds in dBm, the band has to exist
   :foreach bb,st in=($cfmWifi->"steer") do={
     :if ([:typeof ($cfmWifi->"channels"->$bb)] != "array") do={ :set ($err->[:len $err]) ({%CHW069 bb=$bb%}) }
     :local hasDr ([:len [:tostr ($st->"drop")]] > 0)
-    # threshold (Steering) oder drop (Trennschwelle, TODO 61, DW2.5) - eines von beiden
+    # threshold (steering) or drop (disconnect threshold, TODO 61, DW2.5) - one of the two
     :if ([:len [:tostr ($st->"threshold")]] > 0 or !$hasDr) do={
       :local th [:tonum ($st->"threshold")]
       :if ([:typeof $th] != "num" or $th > -40 or $th < -100) do={ :set ($err->[:len $err]) ({%CHW070 bb=$bb threshold=[:tostr ($st->"threshold")]%}) }
@@ -369,7 +370,7 @@
         :if ($jn < $dr) do={ :set ($err->[:len $err]) ({%CHW074 bb=$bb jn=$jn dr=$dr%}) }
         :if ($jn = $dr) do={ :set ($warn->[:len $warn]) ({%CHW075 bb=$bb%}) }
       }
-      # isolierte VLANs (DP3.1) bleiben ausgenommen: ihr datapath trägt schon in cfm-iso ein
+      # isolated VLANs (DP3.1) stay excluded: their datapath already adds to cfm-iso
       :foreach k,s in=($cfmWifi->"ssids") do={
         :if ([:tostr ($cfmVlans->[:tostr ($s->"vlan")]->"isolate")] = "yes" and ($k = [:tostr ($cfmWifi->"master")] or (("," . ($s->"bands") . ",") ~ ("," . $bb . ",")))) do={
           :set ($warn->[:len $warn]) ({%CHW076 bb=$bb k=$k vlan=[:tostr ($s->"vlan")]%})
@@ -380,8 +381,8 @@
   :if ([:len [:tostr ($cfmWifi->"minSignal")]] > 0) do={
     :local ms [:tonum ($cfmWifi->"minSignal")]
     :if ([:typeof $ms] != "num" or $ms > -40 or $ms < -100) do={ :set ($err->[:len $err]) ({%CHW077 minSignal=[:tostr ($cfmWifi->"minSignal")]%}) }
-    # Die Regeln der Trennschwelle (wcut) stehen vor wacl:min und decken jedes Signal ab: Auf Bändern mit drop gilt
-    # bei der Anmeldung join, minSignal erreicht dort nur isolierte SSIDs (DP3.1) - Hardware 2026-11-19 (TODO 96)
+    # The rules of the disconnect threshold (wcut) come before wacl:min and cover every signal: on bands with drop, join
+    # applies at login, minSignal only reaches isolated SSIDs there (DP3.1) - hardware 2026-11-19 (TODO 96)
     :local jl ""
     :local fb ""
     :foreach bb,c in=($cfmWifi->"channels") do={
@@ -398,15 +399,15 @@
       :set ($note->[:len $note]) ({%CHW080 ms=$ms wo=$wo jl=[:pick $jl 2 [:len $jl]]%})
     }
   }
-  # Fallback weiterer SSIDs (TODO 40a): die Master-SSID hat ihn immer
+  # Fallback of further SSIDs (TODO 40a): the master SSID always has it
   :foreach k,s in=($cfmWifi->"ssids") do={
     :if ([:tostr ($s->"fallback")] = "yes" and $k = [:tostr ($cfmWifi->"master")]) do={ :set ($warn->[:len $warn]) ({%CHW081 k=$k%}) }
     :if ([:len [:tostr ($s->"fallback")]] > 0 and !([:tostr ($s->"fallback")] ~ "^(yes|no)\$")) do={ :set ($err->[:len $err]) ({%CHW082 k=$k%}) }
-    # Der Schalter (DW4.1) lebt auf dem CAPsMAN - im Fallback weiß der AP nichts davon (DW1.12)
+    # The switch (DW4.1) lives on the CAPsMAN - in the fallback the AP knows nothing about it (DW1.12)
     :if ([:tostr ($s->"fallback")] = "yes" and [:len [:tostr ($s->"switch")]] > 0) do={ :set ($warn->[:len $warn]) ({%CHW083 k=$k%}) }
   }
-  # Pool 5 GHz (DW3.8, TODO 90): RouterOS wählt die Breite bis zum Höchstwert aus width - ein Block über 5725 MHz
-  # (Ende des Bands 5470-5725, EU) ist dann möglich und wurde gewählt (80 MHz auf 132-144, Hardware 2026-11-17)
+  # Pool 5 GHz (DW3.8, TODO 90): RouterOS chooses the width up to the maximum from width - a block beyond 5725 MHz (end
+  # of the band 5470-5725, EU) is then possible and was chosen (80 MHz on 132-144, hardware 2026-11-17)
   :local c5 ($cfmWifi->"channels"->"5")
   :if ([:typeof $c5] = "array") do={
     :local w5 [$pinW "" ($c5->"width")]
@@ -420,7 +421,7 @@
     }
     :if ([:len $over] > 0) do={ :set ($warn->[:len $warn]) ({%CHW084 over=[:pick $over 1 [:len $over]] w5=$w5%}) }
   }
-  # DFS (TODO 87): Kanäle 5260-5720 MHz im Pool oder in radios - gewollt, aber mit Nebenwirkung -> Hinweis
+  # DFS (TODO 87): channels 5260-5720 MHz in the pool or in radios - intended but with a side effect -> note
   :local dfs do={
     :local r ""
     :foreach f in=[:toarray [:tostr $1]] do={
@@ -430,7 +431,7 @@
     :if ([:len $r] > 0) do={ :set r [:pick $r 1 [:len $r]] }
     :return $r
   }
-  # dfs=no-cac (DW3.10): RouterOS meidet die DFS-Kanäle, kein Hinweis (Pins dagegen meldet die Prüfung oben)
+  # dfs=no-cac (DW3.10): RouterOS avoids the DFS channels, no note (pins, however, are reported by the check above)
   :local dc ""
   :if ($gdfs != "no-cac") do={ :set dc [$dfs ($cfmWifi->"channels"->"5"->"freq")] }
   :local da ""

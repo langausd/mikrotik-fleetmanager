@@ -1,22 +1,22 @@
 # ============================================================
-# cfm lib/mgr-onboard.rsc – Manager-Funktionen: Onboarding per Push in die Werks-Config
+# cfm lib/mgr-onboard.rsc – manager functions: onboarding by push into the factory config
 #   $cfmRegister, $cfmOnboard, $cfmOnboardStatus, $cfmOnboardAbort, $cfmPending, $cfmApprove,
-#   $cfmOnboardQueue (Warteschlange, TODO 114, DO2.4)
-#   Ablauf je Minute: $cfmOnbTick (aus $cfmOnbTickRun, Scheduler cfm-mgr-onb-tick, DM2.2)
-#   (Übersicht aller Befehle: lib/mgr-core.rsc)
+#   $cfmOnboardQueue (queue, TODO 114, DO2.4)
+#   Steps every minute: $cfmOnbTick (from $cfmOnbTickRun, scheduler cfm-mgr-onb-tick, DM2.2)
+#   (overview of all commands: lib/mgr-core.rsc)
 # ============================================================
-# ---------- Onboarding: Push in die Werks-Config ----------
-# $cfmRegister -> $cfmOnboard sw=.. port=.. -> Gerät einstecken -> $cfmOnbTick (im Tick)
-# Switch nicht verwaltet: $cfmOnboard manual=yes, der Admin schaltet den Port selbst (TODO 31)
+# ---------- Onboarding: push into the factory config ----------
+# $cfmRegister -> $cfmOnboard sw=.. port=.. -> plug in the device -> $cfmOnbTick (in the tick)
+# Switch not managed: $cfmOnboard manual=yes, the admin switches the port (TODO 31)
 
-# Versionsvergleich: $1 >= $2  (z.B. "7.24.2 (stable)" gegen "7.20", "7.25beta5" gegen "7.24.4").
-# Vorabversionen liegen vor der fertigen Version: 7.25beta5 < 7.25rc1 < 7.25 < 7.25.1
+# Compare versions: $1 >= $2  (e.g. "7.24.2 (stable)" with "7.20", "7.25beta5" with "7.24.4"). Pre-releases come before
+# the final version: 7.25beta5 < 7.25rc1 < 7.25 < 7.25.1
 :global cfmVerGe do={
-  # "7.25beta5" -> {7;25;0;1;5}: drei Zahlen, Stufe (alpha 0, beta 1, rc 2, fertig 3), Vorabnummer
+  # "7.25beta5" -> {7;25;0;1;5}: three numbers, stage (alpha 0, beta 1, rc 2, final 3), pre-release number
   :local sp do={
     :local s [:tostr $1]
     :set s [:pick $s 0 [:find ($s . " ") " "]]
-    # Vorabkennung beginnt beim ersten Zeichen, das weder Ziffer noch Punkt ist
+    # the pre-release tag starts at the first character that is neither a digit nor a dot
     :local p -1
     :for i from=0 to=([:len $s] - 1) do={ :if ($p < 0 and !([:pick $s $i] ~ "[0-9.]")) do={ :set p $i } }
     :local pre ""
@@ -55,7 +55,7 @@
   :return true
 }
 
-# VID des Onboarding-VLANs (vlans.rsc: onboard="yes"), "" wenn keins; cfmVlans muss geladen sein
+# VID of the onboarding VLAN (vlans.rsc: onboard="yes"), "" if there is none; cfmVlans has to be loaded
 :global cfmOnbVid do={
   :global cfmVlans
   :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"onboard")] = "yes") do={ :return $vid } }
@@ -107,9 +107,9 @@
   :put {%ONB048%}
 }
 
-# Port auf dem Switch in den Onboarding-Modus schalten (on=yes: PVID = Onboarding-VLAN,
-# untagged; die tagged VLANs des Profils bleiben) inkl. Fail-safe-Timer; on=no: Timer weg.
-# Zurück aufs Profil setzt anschließend ein erzwungener Apply des Switches ($cfmOnboardEnd).
+# Switch the port on the switch to onboarding mode (on=yes: PVID = onboarding VLAN, untagged; the tagged VLANs of the
+# profile stay) including a fail-safe timer; on=no: timer gone. A forced apply of the switch then sets the profile again
+# ($cfmOnboardEnd).
 :global cfmOnbPort do={
   :global cfmInvLoad; :global cfmExec; :global cfmG; :global cfmLoadData; :global cfmOnbVid
   $cfmLoadData
@@ -120,8 +120,8 @@
     :local ov [$cfmOnbVid]
     :if ([:len $ov] = 0) do={ :error {%ONB050%} }
     :local fs ([:totime ($cfmG->"onboard"->"timeout")] + 10m)
-    # Reihenfolge: erst Bridge-VLAN-Tabelle (Port aus "tagged" nehmen und in einem Schritt nach
-    # "untagged" – ein Trunk ist dort bereits tagged), erst dann die PVID
+    # Order: first the bridge VLAN table (take the port out of "tagged" and in one step into "untagged" – a trunk is
+    # already tagged there), only then the PVID
     :set c (":local p [/interface/bridge/port/find where interface=\"" . $port . "\"]; :if ([:len \$p] = 0) do={ :error \"" . {%ONB093 port=$port%} . "\" }; :local v [/interface/bridge/vlan/find where bridge=bridge and vlan-ids=" . $ov . "]; :if ([:len \$v] = 0) do={ /interface/bridge/vlan/add bridge=bridge vlan-ids=" . $ov . " untagged=" . $port . " comment=\"cfm-sys:onboard\" } else={ :local nt ({}); :foreach x in=[/interface/bridge/vlan/get \$v tagged] do={ :if ([:len \$x] > 0 and \$x != \"" . $port . "\") do={ :set (\$nt->[:len \$nt]) \$x } }; :local nu ({}); :foreach x in=[/interface/bridge/vlan/get \$v untagged] do={ :if ([:len \$x] > 0 and \$x != \"" . $port . "\") do={ :set (\$nu->[:len \$nu]) \$x } }; :set (\$nu->[:len \$nu]) \"" . $port . "\"; /interface/bridge/vlan/set \$v tagged=\$nt untagged=\$nu }; /interface/bridge/port/set \$p pvid=" . $ov . " frame-types=admit-all; /system/scheduler/remove [find where name=\"cfm-onboard-revert\"]; /system/scheduler/add name=cfm-onboard-revert interval=" . $fs . " comment=\"cfm-sys:onboard\" on-event=\":global cfmArg \\\"force\\\"; /system/scheduler/remove [find where name=cfm-onboard-revert]; /system script run cfm-agent\"; :put ok")
   }
   :local r [$cfmExec ip=($d->"ip") cmd=$c]
@@ -131,12 +131,11 @@
 :global cfmOnboard do={
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmOnbPort; :global cfmNow; :global cfmInvLoad
   :global cfmLoadData; :global cfmOnbVid; :global cfmOnbWhere; :global cfmHostName
-  # sw=/name= in beliebiger Schreibweise (TODO 77); ein nicht verwalteter Switch (manual=yes) bleibt, wie er ist
+  # sw=/name= in any case (TODO 77); a switch that is not managed (manual=yes) stays as it is
   :local sn [$cfmHostName $sw]; :local sw $sn
   :local nn [$cfmHostName $name]; :local name $nn
-  # manual=yes (TODO 31): Der Port hängt an einem Switch, den cfm nicht verwaltet. Der Admin schaltet
-  # ihn selbst ins Onboarding-VLAN und zurück; kein Fail-safe, kein Push an den Switch. sw/port sind
-  # dann nur eine Notiz für Status und Log.
+  # manual=yes (TODO 31): the port is on a switch that cfm does not manage. The admin switches it to the onboarding VLAN
+  # and back; no fail-safe, no push to the switch. sw/port are then only a note for status and log.
   :local man ($manual = "yes")
   :if (!$man and ([:len $sw] = 0 or [:len $port] = 0)) do={ :error {%ONB053%} }
   :local f ([$cfmMB] . "/meta/onboard.dat")
@@ -155,9 +154,9 @@
     :put ({%ONB060 wo=$wo ov=$ov ov2=$ov%})
     :return ""
   }
-  # Zielport prüfen (Hardware 2026-12-06): Das Gerät spricht nach dem Bootstrap MGMT getaggt. Ein Port, der das
-  # MGMT-VLAN des Switches nicht getaggt führt (Access-Profil), lässt es unerreichbar - und dessen BPDU-Guard sperrt
-  # schon die Werks-Bridge (RSTP). Unklarer Stand (kein Ergebnis) hält nicht auf.
+  # Check the target port (hardware 2026-12-06): after the bootstrap the device uses the management VLAN tagged. A port
+  # that does not carry the management VLAN of the switch tagged (access profile) leaves it unreachable - and its BPDU
+  # guard already blocks the factory bridge (RSTP). An unclear state (no result) does not hold anything up.
   :global cfmExec
   :local ck (":local r \"\"; :onerror e in={ :local mi [/ip/address/get [find where comment~\"^cfm:ip:mgmt\"] interface]; :local vid [/interface/vlan/get [find where name=\$mi] vlan-id]; :local t \"no\"; :foreach v in=[/interface/bridge/vlan/find where vlan-ids=\$vid] do={ :foreach x in=[/interface/bridge/vlan/get \$v tagged] do={ :if (\$x = \"" . $port . "\") do={ :set t \"yes\" } } }; :set r (\"mgmt=\" . \$vid . \" tagged=\" . \$t) } do={}; :put \$r")
   :local cr [:tostr ([$cfmExec ip=([$cfmInvLoad]->$sw->"ip") cmd=$ck]->"output")]
@@ -167,7 +166,7 @@
   }
   :local r [$cfmOnbPort sw=$sw port=$port on="yes"]
   :if (!($r ~ "(^|\n)ok")) do={
-    # nichts halb umgeschaltet zurücklassen: Switch per erzwungenem Apply auf sein Profil
+    # leave nothing half switched: switch back to its profile with a forced apply
     :global cfmPush
     $cfmPush host=$sw force="yes"
     :error ({%ONB061 r=$r%})
@@ -178,7 +177,7 @@
   :put ("Onboarding-Port " . $sw . "/" . $port . {%ONB063%})
 }
 
-# Ort der Sitzung für Status und Log: "sw/port", bei manual=yes "manuell" bzw. "manuell sw/port"
+# Location of the session for status and log: "sw/port", with manual=yes "manual" or "manual sw/port"
 :global cfmOnbWhere do={
   :local w ""
   :if ([:len [:tostr ($1->"sw")]] > 0 or [:len [:tostr ($1->"port")]] > 0) do={ :set w ([:tostr ($1->"sw")] . "/" . [:tostr ($1->"port")]) }
@@ -196,13 +195,13 @@
   :if ([:len [:tostr ($s->"state")]] = 0) do={ :put {%ONB064%} } else={
     :put ({%ONB065 s=[$cfmOnbWhere $s] state=($s->"state") name=[:tostr ($s->"name")] msg=[:tostr ($s->"msg")]%})
   }
-  # Warteschlange (TODO 114): nur ein Hinweis, die Liste zeigt $cfmOnboardQueue
+  # Queue (TODO 114): only a hint, $cfmOnboardQueue shows the list
   :if ([:len ($q->"q")] > 0) do={ :put ({%ONB122 n=[:len ($q->"q")]%}) }
   :return [:tostr ($s->"state")]
 }
 
-# Sitzung beenden: Fail-safe weg, Port per erzwungenem Apply zurück auf sein Profil.
-# manual=yes: nichts am Switch, nur die Erinnerung ins Log, den Port von Hand zurückzustellen.
+# End the session: fail-safe gone, port back to its profile with a forced apply. manual=yes: nothing on the switch, only
+# the reminder in the log to set the port back by hand.
 :global cfmOnboardEnd do={
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmOnbPort; :global cfmPush; :global cfmOnbWhere
   :local f ([$cfmMB] . "/meta/onboard.dat")
@@ -243,15 +242,14 @@
   :return ($o . $t)
 }
 
-# Onboarding-Schlüssel (O3 Variante A2, DO1.8.1): Der Stub im Branding-Paket lässt admin mit dem öffentlichen
-# Onboarding-Schlüssel herein. Den privaten Teil (Vault onboard.key) hat nur der lokale User cfm-onb des Managers
-# (Rolle manager); die Schlüssel von cfm und den Admin-Usern bleiben je Manager eigen. ssh-exec und /tool/fetch nehmen
-# den privaten Schlüssel des ausführenden Users - Stufe 1 und 2 laufen deshalb per ssh-exec als cfm-onb an die eigene
-# MGMT-IP (dort ist der Host-Schlüssel des Managers hinterlegt, den cfm und die Admin-User als privaten Schlüssel
-# haben), und cfm-onb holt bzw. schickt die Dateien per SFTP als admin ohne Passwort.
-# Richtet die Schlüssel von cfm-onb ein (je Sitzung neu: Rekey des Managers, neuer Onboarding-Schlüssel) und prüft den
-# Weg. Liefert die eigene MGMT-IP, "" ohne Onboarding-Schlüssel im Vault oder "err: <Text>".
-# onboard.key: PEM (PKCS#8, openssl genpkey -algorithm ed25519) oder nur dessen Base64-Zeile
+# Onboarding key (O3 variant A2, DO1.8.1): the stub in the branding package lets admin in with the public onboarding
+# key. Only the local user cfm-onb of the manager (role manager) has the private part (vault onboard.key); the keys of
+# cfm and the admin users stay separate per manager. ssh-exec and /tool/fetch use the private key of the user running
+# them - so stages 1 and 2 run with ssh-exec as cfm-onb to its own management IP (the host key of the manager is stored
+# there, which cfm and the admin users have as their private key), and cfm-onb fetches or sends the files over SFTP as
+# admin without a password. Sets up the keys of cfm-onb (anew per session: rekey of the manager, new onboarding key) and
+# tests the way. Returns its own management IP, "" without an onboarding key in the vault or "err: <text>". onboard.key:
+# PEM (PKCS#8, openssl genpkey -algorithm ed25519) or only its Base64 line
 :global cfmOnbKey do={
   :global cfmVaultGet; :global cfmG; :global cfmLoadData; :global cfmKeyGuard; :global cfmKeyFile; :global cfmInvLoad; :global cfmRead; :global cfmLower; :global cfmMB
   :local pk [$cfmVaultGet "onboard.key"]
@@ -264,12 +262,12 @@
   }
   :if ([:len $me] = 0) do={ :return ("err: " . {%ONB131%}) }
   :if ([:typeof [:find $pk "BEGIN"]] = "nil") do={ :set pk ("-----BEGIN PRIVATE KEY-----\n" . $pk . "\n-----END PRIVATE KEY-----\n") }
-  # öffentlicher Schlüssel dieses Managers (cfm und die Admin-User haben den privaten Teil): steht seit seiner Aufnahme in
-  # meta/keys, ein Export ist nicht nötig
+  # public key of this manager (cfm and the admin users have the private part): it is in meta/keys since its adoption,
+  # no export needed
   :local hp ""
   :foreach n,d in=[$cfmInvLoad] do={ :if ([:tostr ($d->"ip")] = $me) do={ :set hp [$cfmRead ([$cfmMB] . "/meta/keys/" . [$cfmLower $n] . ".pem")] } }
   :if (!($hp ~ "BEGIN PUBLIC KEY")) do={ :return ("err: " . {%ONB132 e="meta/keys"%}) }
-  # der Onboarding-Schlüssel liegt kurz als Datei: solange niemand sonst lesen lassen (DS2.6)
+  # the onboarding key is a file for a moment: let nobody else read meanwhile (DS2.6)
   :local kg [$cfmKeyGuard]
   :local ee ""
   :local x
@@ -293,8 +291,8 @@
   :return $me
 }
 
-# SFTP als admin zum Werksgerät: mit Passwort p, oder k=<eigene MGMT-IP> mit dem Onboarding-Schlüssel (über cfm-onb,
-# siehe $cfmOnbKey). up=yes: Upload l -> r, sonst Download r -> l
+# SFTP as admin to the factory device: with password p, or k=<own management IP> with the onboarding key (through
+# cfm-onb, see $cfmOnbKey). up=yes: upload l -> r, otherwise download r -> l
 :global cfmOnbSftp do={
   :local ok false
   :if ([:len [:tostr $k]] > 0) do={
@@ -317,9 +315,9 @@
   :return $ok
 }
 
-# Zustandsmaschine der Onboarding-Sitzung (Tick, jede Minute):
-#   update -> wait -> probe -> eval -> (update | pending | devmode | push) -> enroll -> Ende
-#   devmode -> wait (erneute Probe, bis device-mode fetch und scheduler erlaubt, TODO 101)
+# State machine of the onboarding session (tick, every minute):
+#   update -> wait -> probe -> eval -> (update | pending | devmode | push) -> enroll -> end
+#   devmode -> wait (probe again until device-mode allows fetch and scheduler, TODO 101)
 :global cfmOnbTick do={
   :global cfmLower; :global cfmSt
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmNow; :global cfmG; :global cfmLoadData
@@ -343,8 +341,8 @@
     :global cfmOnbQDone; $cfmOnbQDone nm=[:tostr ($s->"name")] msg=({%ONB070 st=$st%})
     :return "timeout"
   }
-  # Port neu umschalten, solange das Werksgerät im Onboarding-VLAN erreichbar sein muss: Ein Apply des Switches (z.B.
-  # nach einem Release) setzt ihn auf sein Profil zurück (Nutzer 2026-12-09, DO2.4). wait schaltet selbst.
+  # Switch the port again while the factory device has to be reachable in the onboarding VLAN: an apply of the switch
+  # (e.g. after a release) sets it back to its profile (DO2.4). wait switches it itself.
   :if ([:tostr ($s->"man")] != "1" and ($st ~ "^(probe|eval|pending|devmode)\$" or ($st = "push" and [:len [:tostr ($s->"tp")]] = 0))) do={
     $cfmOnbPort sw=($s->"sw") port=($s->"port") on="yes"
   }
@@ -356,21 +354,21 @@
   :local fail ""
   :local pw ""
   :if ([:len [:tostr ($s->"pwk")]] > 0 and ($s->"pwk") != "-" and ($s->"pwk") != "key") do={ :set pw [$cfmVaultGet ($s->"pwk")] }
-  # Onboarding-Schlüssel (O3): eigene MGMT-IP für $cfmOnbSftp k=, sobald die Probe mit dem Schlüssel durchkam
+  # Onboarding key (O3): own management IP for $cfmOnbSftp k= as soon as the probe got through with the key
   :local kk ""
   :if ([:tostr ($s->"pwk")] = "key") do={ :set kk [:tostr ($s->"kip")] }
 
-  # update: nach dem Update-Neustart erneut prüfen
+  # update: check again after the reboot for the update
   :if ($st = "update") do={
     :if (($now - [:tonum ($s->"tu")]) > 150) do={ :set st "wait"; :set ($s->"msg") {%ONB072%} }
   }
 
-  # devmode: nach 2 min erneut proben (TODO 101); über wait, das auch den Fail-safe des Ports erneuert
+  # devmode: probe again after 2 min (TODO 101); through wait, which also renews the fail-safe of the port
   :if ($st = "devmode") do={
     :if (($now - [:tonum ($s->"tdm")]) > 110) do={ :set st "wait" }
   }
 
-  # wait: Gerät suchen (Werks-IP .1 oder DHCP-Lease) und Probe hochladen
+  # wait: look for the device (factory IP .1 or DHCP lease) and upload the probe
   :if ($st = "wait") do={
     :if ([:tostr ($s->"man")] != "1") do={ $cfmOnbPort sw=($s->"sw") port=($s->"port") on="yes" }
     :local probe [$cfmRead ($b . "/archive/v" . $rv . "/lib/onboard-probe.rsc")]
@@ -385,7 +383,7 @@
         :set ($cands->[:len $cands]) [:tostr [/ip/dhcp-server/lease/get $l address]]
       }
       :local pks ({})
-      # zuerst der Onboarding-Schlüssel (Geräte mit dem Stub aus dem Branding-Paket), einmal je Sitzung eingerichtet
+      # first the onboarding key (devices with the stub from the branding package), set up once per session
       :if ([:typeof ($s->"kip")] = "nothing") do={
         :global cfmOnbKey
         :local ki [$cfmOnbKey]
@@ -431,7 +429,7 @@
     }
   }
 
-  # probe: Ergebnis (cfm-probe.txt) holen und zerlegen
+  # probe: fetch the result (cfm-probe.txt) and split it
   :if ($st = "probe") do={
     :if ([$cfmOnbSftp a=($s->"addr") p=$pw k=$kk r="cfm-probe.txt" l=($b . "/onb/probe.txt")]) do={
       :local t ([$cfmRead ($b . "/onb/probe.txt")] . "\n")
@@ -446,7 +444,7 @@
     } else={ :set ($s->"msg") {%ONB075%} }
   }
 
-  # eval: Seriennummer gegen die Registrierung, Update-Entscheidung
+  # eval: serial number against the registration, decide about an update
   :if ($st = "eval") do={
     :local ser [:tostr ($s->"p-serial")]
     :local nm ""
@@ -463,8 +461,8 @@
         :set st "pending"
       } else={
         :set ($s->"dev") $nm
-        # device-mode (TODO 101): sperrt der Modus fetch/scheduler, scheiterte erst der Enroll. Warten, bis der Admin am
-        # Gerät freigibt (Taster oder Strom aus), alle 2 min erneut proben; Meldung und neues Zeitfenster einmal
+        # device-mode (TODO 101): if the mode blocks fetch/scheduler, only the enroll would fail. Wait until the admin
+        # releases it at the device (button or power off), probe again every 2 min; message and new time window once
         :local dmx [:tostr ($s->"p-devmiss")]
         :if ([:len $dmx] > 0) do={
           :set st "devmode"
@@ -487,8 +485,8 @@
               :set ($s->"msg") ({%ONB083 up=$up%})
             }
           } else={
-            # Update-Prüfung gescheitert (kein Internet, Zertifikat, DNS): weiter mit der installierten Version, aber sichtbar
-            # (Hardware 2026-12-07: bisher still - der hEX blieb auf 7.23.1 und scheiterte erst im Apply)
+            # Update check failed (no internet, certificate, DNS): go on with the installed version, but visibly
+            # (hardware 2026-12-07: silent before - the hEX stayed at 7.23.1 and only failed during the apply)
             :if ($up ~ "^error") do={ :log warning ({%ONB100 nm=$nm ver=($s->"p-ver") up=[:pick $up 6 [:len $up]]%}) }
             :if (![$cfmVerGe ($s->"p-ver") ($cfmG->"rosMin")]) do={
               :set fail ({%ONB084 ver=($s->"p-ver") rosMin=($cfmG->"rosMin") up=$up%})
@@ -499,12 +497,12 @@
     }
   }
 
-  # pending: weiter, sobald die Seriennummer registriert ist
+  # pending: go on as soon as the serial number is registered
   :if ($st = "pending") do={
     :foreach n,d in=$inv do={ :if ([:tostr ($d->"serial")] = [:tostr ($s->"p-serial")]) do={ :set st "eval" } }
   }
 
-  # push: gerätespezifischen Bootstrap + Reset hochladen, dann auf die MGMT-IP warten und enrollen
+  # push: upload the bootstrap for the device + reset, then wait for the management IP and enroll
   :if ($st = "push") do={
     :local nm ($s->"dev")
     :local fip [:tostr ($inv->$nm->"ip")]
@@ -521,11 +519,11 @@
         :set ($s->"msg") ({%ONB085 nm=$nm%})
       } else={ :set fail {%ONB086%} }
     } else={
-      # sshHostKeys=pin (DS1.5.1): das Gerät meldet sich mit seinem Werks-Host-Key unter der MGMT-Adresse
+      # sshHostKeys=pin (DS1.5.1): the device answers with its factory host key at the management address
       :global cfmKhTrust; $cfmKhTrust ip=$fip on=yes
       :local r [$cfmExec ip=$fip cmd=":put ok"]
       :if (($r->"output") ~ "ok") do={
-        # Status eines früheren Geräts gleichen Namens in RAM und Ablage vergessen
+        # Forget the status of an earlier device of the same name in RAM and storage
         :global cfmRamB
         :foreach x in={[$cfmRamB];$b} do={ :onerror e in={ /file/remove [find where name=($x . "/state/" . [$cfmLower $nm] . "/status.dat")] } do={} }
         :local ee ""
@@ -541,10 +539,10 @@
     }
   }
 
-  # enroll: erster Apply bestätigt -> Port zurück aufs Profil, fertig
+  # enroll: first apply confirmed -> port back to its profile, done
   :if ($st = "enroll") do={
     :local nm ($s->"dev")
-    # selbst abholen: Der allgemeine Tick käme erst nach bis zu mgrTick (Standard 10 min)
+    # fetch it here: the general tick would only come after up to mgrTick (default 10 min)
     :global cfmCollect; $cfmCollect host=$nm
     :local sd [$cfmSt $nm]
     :local want ([$cfmRings]->("r" . [:tostr ($inv->$nm->"ring")]))
@@ -567,20 +565,20 @@
     :global cfmOnbQDone; $cfmOnbQDone nm=[:tostr ($s->"name")] msg=$fail
     :return "fail"
   }
-  # Inzwischen von Hand beendet ($cfmOnboardAbort) oder neu gestartet: nicht wiederbeleben
+  # Ended by hand ($cfmOnboardAbort) or restarted in the meantime: do not revive it
   :if ([:tostr ([$cfmJson $f]->"t0")] != $t00) do={ :return "" }
   :set ($s->"state") $st
   $cfmWrite $f [:serialize to=json $s]
   :return $st
 }
 
-# ---------- Onboarding-Warteschlange (TODO 114, DO2.4) ----------
-# Der Manager nimmt registrierte Geräte nacheinander auf: Er startet die nächste Sitzung ($cfmOnboard) erst, wenn die
-# vorige mit dem ersten Apply „ok“ gemeldet hat (Ende im Tick, $cfmOnbQDone). Scheitert ein Gerät (Fehler, Timeout,
-# $cfmOnboardAbort), hält die Warteschlange an: Folgegeräte hängen oft an ihm. start versucht es erneut, skip lässt
-# das Gerät aus. Reihenfolge und Ports kommen aus dem Onboarding-Plan des Wizards (ONBOARDING.md, DO2.3).
-# meta/onbqueue.dat: {"st"="run"|"stop"|"halt";"err"=<Text>;"q"={"<name> <sw|-> <port|-> <0|1>";…}}
-# Einträge als Text mit Leerzeichen: :deserialize deutet ihn nicht um (ROUTEROS-QUIRKS).
+# ---------- Onboarding queue (TODO 114, DO2.4) ----------
+# The manager adopts registered devices one after the other: it only starts the next session ($cfmOnboard) when the
+# previous one has reported "ok" with its first apply (end in the tick, $cfmOnbQDone). If a device fails (error,
+# timeout, $cfmOnboardAbort), the queue stops: the following devices are often connected to it. start tries again, skip
+# leaves the device out. Order and ports come from the onboarding plan of the wizard (ONBOARDING.md, DO2.3).
+# meta/onbqueue.dat: {"st"="run"|"stop"|"halt";"err"=<text>;"q"={"<name> <sw|-> <port|-> <0|1>";…}}
+# Entries as text with spaces: :deserialize does not reinterpret that (ROUTEROS-QUIRKS).
 
 # Eintrag zerlegen: $1 -> {"name";"sw";"port";"man"} (passt zu $cfmOnbWhere)
 :global cfmOnbQSplit do={
@@ -596,7 +594,7 @@
   :return ({"name"=[:tostr ($r->0)];"sw"=[:tostr ($r->1)];"port"=[:tostr ($r->2)];"man"=[:tostr ($r->3)]})
 }
 
-# Warteschlange anhalten: Grund ins Log und an notify
+# Stop the queue: reason to the log and to notify
 :global cfmOnbQHalt do={
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmAsc; :global cfmNotify
   :local f ([$cfmMB] . "/meta/onbqueue.dat")
@@ -608,7 +606,7 @@
   $cfmNotify ev="onboard" host=$nm st="once" msg=({%ONB118 name=$nm err=$msg%})
 }
 
-# Nächstes Gerät starten (Kopf der Liste), nur wenn die Warteschlange läuft und keine Sitzung aktiv ist
+# Start the next device (head of the list), only if the queue is running and no session is active
 :global cfmOnbQNext do={
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmOnboard; :global cfmOnbQSplit; :global cfmOnbQHalt
   :global cfmOnbWhere
@@ -635,9 +633,9 @@
   :return ($e->"name")
 }
 
-# Ende einer Sitzung (aus dem Tick bzw. $cfmOnboardAbort): nm = Gerät der Sitzung, res="ok" bei Erfolg, sonst msg.
-# War es der Kopf der Liste: bei Erfolg raus und weiter, sonst anhalten. Eine fremde Sitzung (von Hand gestartet)
-# hält nichts an, danach geht es mit dem Kopf weiter.
+# End of a session (from the tick or $cfmOnboardAbort): nm = device of the session, res="ok" on success, otherwise msg.
+# If it was the head of the list: on success remove it and go on, otherwise stop. A foreign session (started by hand)
+# stops nothing, afterwards it goes on with the head.
 :global cfmOnbQDone do={
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmOnbQNext; :global cfmOnbQSplit; :global cfmOnbQHalt
   :local f ([$cfmMB] . "/meta/onbqueue.dat")
@@ -653,17 +651,17 @@
   $cfmOnbQNext
 }
 
-# CSV als Quelle (Nutzer 2026-12-09): $cfmOnboardQueue add file=<datei>. Kopfzeile mit Spaltennamen (name, sw, port,
-# manual, serial, ip, role, ring, pw; Reihenfolge frei), Trenner ; oder ,; Zeilen mit # bleiben aus. Erst alle Zeilen
-# prüfen, dann registrieren (mit serial) und eintragen - bei einem Fehler bleibt alles, wie es war. Mit Passwörtern
-# wird die Datei danach gelöscht. $1 Dateiname (wie in /file oder unter der Manager-Ablage)
+# CSV as the source: $cfmOnboardQueue add file=<file>. Header with column names (name, sw, port, manual, serial, ip,
+# role, ring, pw; any order), separator ; or ,; lines with # are left out. First check all lines, then register (with
+# serial) and enter them - on an error everything stays as it was. With passwords the file is deleted afterwards. $1
+# file name (as in /file or below the storage of the manager)
 :global cfmOnbQCsv do={
   :global cfmRead; :global cfmFileEx; :global cfmMB; :global cfmOnboardQueue; :global cfmRegister; :global cfmInvLoad
   :global cfmHostName; :global cfmVaultGet; :global cfmJson; :global cfmOnbQSplit; :global cfmLower
   :local fn [:tostr $1]
   :if (![$cfmFileEx $fn]) do={ :set fn ([$cfmMB] . "/" . $fn) }
   :if (![$cfmFileEx $fn]) do={ :error ({%ONB123 f=$1%}) }
-  # Feld ohne Leerzeichen und Anführungszeichen am Rand
+  # Field without spaces and quotation marks at the edges
   :local trim do={
     :local x [:tostr $1]
     :while ([:len $x] > 0 and ([:pick $x 0] = " " or [:pick $x 0] = "\"")) do={ :set x [:pick $x 1 [:len $x]] }
@@ -682,7 +680,7 @@
   :if ([:len $rows] < 2) do={ :error ({%ONB124 f=$fn%}) }
   :local sep ","
   :if ([:typeof [:find ($rows->0) ";"]] = "num") do={ :set sep ";" }
-  # Zeilen in Felder, Spalten über die Kopfzeile
+  # Lines into fields, columns by the header
   :local tab ({})
   :foreach r in=$rows do={
     :local f ({})
@@ -703,7 +701,7 @@
   :foreach x in=($q->"q") do={ :set ($seen->([$cfmOnbQSplit $x]->"name")) 1 }
   :local dv ({})
   :local haspw false
-  # 1. prüfen
+  # 1. check
   :foreach i,f in=$tab do={
     :if ($i > 0) do={
       :local d ({})
@@ -731,7 +729,7 @@
       :set ($dv->[:len $dv]) $d
     }
   }
-  # 2. registrieren (wo eine Seriennummer steht) und eintragen
+  # 2. register (where there is a serial number) and enter
   :foreach d in=$dv do={
     :if ([:len ($d->"serial")] > 0) do={
       $cfmRegister name=($d->"name") serial=($d->"serial") ip=($d->"ip") role=($d->"role") ring=($d->"ring") pw=($d->"pw")
@@ -743,7 +741,7 @@
 }
 
 # $cfmOnboardQueue [add name= sw= port= | add name= manual=yes [sw= port=] | add file=<csv> | start | stop | skip | clear]
-# ohne Argument: Liste und Zustand
+# without an argument: list and state
 :global cfmOnboardQueue do={
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmOnbQNext; :global cfmOnbQSplit; :global cfmOnbWhere
   :global cfmHostName; :global cfmInvLoad; :global cfmVaultGet

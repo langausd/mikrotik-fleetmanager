@@ -1,26 +1,25 @@
 # ============================================================
-# cfm lib/mgr-lease.rsc – Manager: feste Leases von außen eintragen (TODO 102, DN1.3)
-#   $cfmLease add name=<n> vlan=<vid> [mac=<MAC>] [ip=<Host-Teil>] [wifi=yes] [allow=<liste>,..] [acme=yes] [release=no]
-#     trägt die Lease in work/leases.rsc ein, prüft ($cfmCheck) und gibt ein Release heraus (nur wenn work/ sonst dem
-#     letzten Release entspricht). Ohne mac: zufällige lokal verwaltete MAC (02:…); ohne ip: erste freie Adresse über
-#     dem DHCP-Pool, sonst darunter (ohne Gateway, dhcpGw, .251-.254 und vergebene Leases). Name, MAC oder IP schon
-#     vergeben -> Abbruch; dieselbe Lease (Name, VLAN und MAC gleich) noch einmal -> "vorhanden", nichts geändert.
-#     acme=yes: gibt den CNAME für acme-dns aus (Ziel aus global.rsc lease.acme), ändert dort nichts.
-#   $cfmLease del name=<n> [mac=<MAC>] [release=no]  Lease entfernen (gleiche Regeln für das Release); mit mac nur,
-#                                           wenn die Lease diese MAC hat (Sweep gelöschter Gäste, TODO 102)
-#   $cfmLease list [vlan=<vid>]             Leases aus work/leases.rsc
-#   $cfmLeaseRun "<befehl> k=v …"           für das Skript cfm-lease (global.rsc lease): Argumente als Text aus
-#                                           $cfmLeaseArg (SSH oder REST /execute), nichts davon wird ausgeführt
-#   $cfmCheckLease                          Prüfung von global.rsc lease (aus $cfmCheck)
-# Ausgabe für Werkzeuge: je eine Zeile "LEASE <ok|exists|removed> vlan=… name=… mac=… ip=…",
-# "RELEASE v<N>" bzw. "RELEASE no (<Grund>)", "CNAME …" und am Ende "RESULT ok" oder "RESULT error: …".
-# Schlüsselwörter fest englisch, Gründe in der Sprache des Builds.
-# leases.rsc wird als Text bearbeitet (Kommentare und Reihenfolge bleiben): Eintrag im Block des VLANs als neue
-# letzte Zeile, ohne passenden Block als Zeile ":set ($cfmLeases->…)" am Ende. Das Ergebnis wird vor dem Schreiben
-# geladen und geprüft.
+# cfm lib/mgr-lease.rsc – manager: enter static leases from outside (TODO 102, DN1.3)
+#   $cfmLease add name=<n> vlan=<vid> [mac=<MAC>] [ip=<host part>] [wifi=yes] [allow=<list>,..] [acme=yes] [release=no]
+#     enters the lease in work/leases.rsc, checks ($cfmCheck) and makes a release (only if work/ otherwise matches the
+#     last release). Without mac: random locally administered MAC (02:…); without ip: first free address above the
+#     DHCP pool, otherwise below it (without gateway, dhcpGw, .251-.254 and existing leases). Name, MAC or IP already
+#     taken -> abort; the same lease (name, VLAN and MAC equal) once more -> "exists", nothing changed.
+#     acme=yes: prints the CNAME for acme-dns (target from global.rsc lease.acme), changes nothing there.
+#   $cfmLease del name=<n> [mac=<MAC>] [release=no]  remove a lease (same rules for the release); with mac only
+#                                           if the lease has this MAC (sweep of deleted guests, TODO 102)
+#   $cfmLease list [vlan=<vid>]             leases from work/leases.rsc
+#   $cfmLeaseRun "<command> k=v …"          for the script cfm-lease (global.rsc lease): arguments as text from
+#                                           $cfmLeaseArg (SSH or REST /execute), none of it is executed
+#   $cfmCheckLease                          check of global.rsc lease (from $cfmCheck)
+# Output for tools: one line each "LEASE <ok|exists|removed> vlan=… name=… mac=… ip=…", "RELEASE v<N>" or "RELEASE no
+# (<reason>)", "CNAME …" and at the end "RESULT ok" or "RESULT error: …". Keywords always English, reasons in the
+# language of the build.
+# leases.rsc is edited as text (comments and order stay): entry in the block of the VLAN as a new last line, without a
+# matching block as a line ":set ($cfmLeases->…)" at the end. The result is loaded and checked before it is written.
 # ============================================================
 
-# Text der Lease ohne Namen: {"mac"=…;"ip"=…[;"wifi"="yes"][;"allow"={…}]}
+# Text of the lease without the name: {"mac"=…;"ip"=…[;"wifi"="yes"][;"allow"={…}]}
 :global cfmLeaseTxt do={
   :local t ("{\"mac\"=\"" . $mac . "\";\"ip\"=" . $ip)
   :if ($wifi = "yes") do={ :set t ($t . ";\"wifi\"=\"yes\"") }
@@ -32,7 +31,8 @@
   :return ($t . "}")
 }
 
-# leases.rsc auswerten, ohne cfmLeases anzufassen (ein Apply auf dem Manager liest es gerade) -> Array der Leases oder Fehlertext (str)
+# evaluate leases.rsc without touching cfmLeases (an apply on the manager may be reading it) -> array of the leases or
+# an error text (str)
 :global cfmLeaseEval do={
   :global cfmParseVar
   :local r ""
@@ -40,15 +40,15 @@
   :return $r
 }
 
-# Eintrag in den Text einfügen: $1 Text, vid, name, lt (Lease-Text) -> neuer Text
+# Insert an entry into the text: $1 text, vid, name, lt (lease text) -> new text
 :global cfmLeaseIns do={
   :local c [:tostr $1]
   :local ent ("\"" . $name . "\"=" . $lt)
-  # am Zeilenanfang: der Kopfkommentar zeigt dieselbe Zeile als Beispiel
-  # ("\n" . Text): Fundstelle = Index der Zeile im Text, auch ganz am Anfang
+  # at the start of a line: the header comment shows the same line as an example. ("\n" . text): position found = index
+  # of the line in the text, even at the very beginning
   :local g [:find ("\n" . $c) "\n:global cfmLeases" -1]
   :if ([:typeof $g] != "num") do={ :return ($c . "\n:global cfmLeases ({})\n:set (\$cfmLeases->\"" . $vid . "\") {" . $ent . "}\n") }
-  # leere Form: zum Block machen
+  # empty form: turn it into a block
   :local em ":global cfmLeases ({})"
   :if ([:pick $c $g ($g + [:len $em])] = $em) do={
     :local rest [:pick $c ($g + [:len $em]) [:len $c]]
@@ -56,7 +56,7 @@
       :return ([:pick $c 0 $g] . ":global cfmLeases {\n  \"" . $vid . "\"={\n    " . $ent . "\n  }\n}" . $rest)
     }
   }
-  # Block des VLANs ("\n  \"<vid>\"={\n" … "\n  }")
+  # Block of the VLAN ("\n  \"<vid>\"={\n" … "\n  }")
   :local hd ("\n  \"" . $vid . "\"={\n")
   :local s [:find $c $hd ($g - 1)]
   :if ([:typeof $s] = "num") do={
@@ -65,31 +65,31 @@
       :local seg [:pick $c ($s + [:len $hd]) $e]
       :local sep ""
       :if ([:len $seg] > 0 and [:typeof [:find $seg "="]] = "num") do={ :set sep ";" }
-      # vor "\n  }" einfügen; die bisher letzte Zeile bekommt das Semikolon
+      # insert before "\n  }"; the line that was last so far gets the semicolon
       :if ([:len $seg] = 0) do={ :return ([:pick $c 0 ($s + [:len $hd])] . "    " . $ent . [:pick $c $e [:len $c]]) }
       :return ([:pick $c 0 $e] . $sep . "\n    " . $ent . [:pick $c $e [:len $c]])
     }
   }
-  # kein passender Block: Zeile anhängen (wie bisher von Hand oder im Labor)
+  # no matching block: append a line (as before by hand or in the lab)
   :local nl ""
   :if ([:pick $c ([:len $c] - 1) [:len $c]] != "\n") do={ :set nl "\n" }
   :return ($c . $nl . ":if ([:typeof (\$cfmLeases->\"" . $vid . "\")] != \"array\") do={ :set (\$cfmLeases->\"" . $vid . "\") ({}) }\n:set (\$cfmLeases->\"" . $vid . "\"->\"" . $name . "\") " . $lt . "\n")
 }
 
-# Eintrag entfernen: $1 Text, vid, name -> neuer Text oder "" (nicht zeilenweise gefunden)
+# Remove an entry: $1 text, vid, name -> new text or "" (not found line by line)
 :global cfmLeaseCut do={
   :local c [:tostr $1]
   :local k ("\"" . $name . "\"={\"")
-  # erst nach der Zeile :global cfmLeases suchen (der Kopfkommentar enthält ein Beispiel)
+  # only search after the line :global cfmLeases (the header comment contains an example)
   :local g [:find ("\n" . $c) "\n:global cfmLeases" -1]
   :if ([:typeof $g] != "num") do={ :return "" }
-  # Zeilenform von $cfmLeaseIns (ohne Block des VLANs): :set ($cfmLeases->"<vid>"->"<name>") {...}
+  # Line form of $cfmLeaseIns (without a block of the VLAN): :set ($cfmLeases->"<vid>"->"<name>") {...}
   :local sl (":set (\$cfmLeases->\"" . $vid . "\"->\"" . $name . "\") ")
   :local q [:find ("\n" . $c) ("\n" . $sl) ($g - 1)]
   :if ([:typeof $q] = "num") do={
     :local qe [:find $c "\n" $q]
     :if ([:typeof $qe] != "num") do={ :set qe ([:len $c] - 1) }
-    # die :if-Zeile davor gehört dazu, wenn sie genau so von $cfmLeaseIns stammt
+    # the :if line before it belongs to it if it comes from $cfmLeaseIns exactly like this
     :local il (":if ([:typeof (\$cfmLeases->\"" . $vid . "\")] != \"array\") do={ :set (\$cfmLeases->\"" . $vid . "\") ({}) }\n")
     :local qs $q
     :if ($q >= [:len $il] and [:pick $c ($q - [:len $il]) $q] = $il) do={ :set qs ($q - [:len $il]) }
@@ -97,7 +97,7 @@
   }
   :local p [:find $c $k $g]
   :if ([:typeof $p] != "num") do={ :return "" }
-  # nur eine Zeile im Block: davor nur Leerzeichen bis zum Zeilenanfang
+  # only one line in the block: only spaces before it up to the start of the line
   :local ls $p
   :while ($ls > 0 and [:pick $c ($ls - 1) $ls] = " ") do={ :set ls ($ls - 1) }
   :if ($ls = 0 or [:pick $c ($ls - 1) $ls] != "\n") do={ :return "" }
@@ -107,13 +107,13 @@
   :if ([:pick $line ([:len $line] - 1) [:len $line]] = ";") do={
     :return ([:pick $c 0 ($ls - 1)] . [:pick $c $le [:len $c]])
   }
-  # letzte Zeile im Block: das Semikolon der Zeile davor entfällt
+  # last line in the block: the semicolon of the line before it goes away
   :local a [:pick $c 0 ($ls - 1)]
   :if ([:pick $a ([:len $a] - 1) [:len $a]] = ";") do={ :set a [:pick $a 0 ([:len $a] - 1)] }
   :return ($a . [:pick $c $le [:len $c]])
 }
 
-# Unterscheidet sich work/ (außer leases.rsc) vom letzten Release? -> "" oder Liste der Dateien
+# Does work/ (except leases.rsc) differ from the last release? -> "" or a list of the files
 :global cfmLeaseWorkDiff do={
   :global cfmMB; :global cfmRings; :global cfmJson
   :local b [$cfmMB]
@@ -136,13 +136,13 @@
   :return $d
 }
 
-# Release nach einer Änderung an leases.rsc; Rückgabe "v<N>" oder "no (<Grund>)"
+# Release after a change to leases.rsc; returns "v<N>" or "no (<reason>)"
 :global cfmLeaseRelease do={
   :global cfmLeaseWorkDiff; :global cfmRelease; :global cfmRings
   :if ($1 = "no") do={ :return ("no (" . {%LEA003%} . ")") }
   :local d [$cfmLeaseWorkDiff]
   :if ([:len $d] > 0) do={ :return ("no (" . {%LEA004 d=$d%} . ")") }
-  # Ringe auf demselben Stand: an alle (die Lease ist die einzige Änderung), sonst nur Ring 0
+  # Rings at the same state: to all (the lease is the only change), otherwise only ring 0
   :local rg [$cfmRings]
   :local all "no"
   :if ([:tostr ($rg->"r0")] = [:tostr ($rg->"latest")] and [:tostr ($rg->"r1")] = [:tostr ($rg->"latest")] and [:tostr ($rg->"r2")] = [:tostr ($rg->"latest")]) do={ :set all "yes" }
@@ -181,14 +181,14 @@
   }
 
   :if (!($nm ~ "^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?\$") or [:len $nm] > 63) do={ :return [$fail ({%LEA023%})] }
-  # wo steht der Name schon?
+  # where does the name exist already?
   :local hasV ""
   :foreach vid,ls in=$cur do={ :if ([:typeof ($ls->$nm)] = "array") do={ :set hasV $vid } }
 
   :if ($cmd = "del") do={
     :if ([:len $hasV] = 0) do={ :return [$fail ({%LEA024 n=$nm%})] }
     :if ([:len [:tostr $mac]] > 0) do={
-      # $cfmMacUp mit leerem Text liefe rückwärts (:for … to=-1)
+      # $cfmMacUp with an empty text would run backwards (:for … to=-1)
       :local lm [:tostr ($cur->$hasV->$nm->"mac")]
       :if ([:len $lm] = 0 or [$cfmMacUp $lm] != [$cfmMacUp [:tostr $mac]]) do={ :return [$fail ({%LEA025 n=$nm%})] }
     }
@@ -210,12 +210,12 @@
   :if ([:typeof $v] != "array") do={ :return [$fail ({%LEA029 v=$vid%})] }
   :local dh [:tostr ($v->"dhcp")]
   :if ([:len $dh] = 0 or $dh = "no" or [:tostr ($v->"onboard")] = "yes") do={ :return [$fail ({%LEA030 v=$vid%})] }
-  # $cfmMacUp mit leerem Text liefe rückwärts (:for … to=-1)
+  # $cfmMacUp with an empty text would run backwards (:for … to=-1)
   :local mc ""
   :if ([:len [:tostr $mac]] > 0) do={ :set mc [$cfmMacUp [:tostr $mac]] }
   :if ([:len $mc] > 0 and !($mc ~ "^([0-9A-F][0-9A-F]:){5}[0-9A-F][0-9A-F]\$")) do={ :return [$fail ({%LEA031%})] }
   :local nn [$cfmNet $vid]
-  # schon da?
+  # already there?
   :if ([:len $hasV] > 0) do={
     :local o ($cur->$hasV->$nm)
     :if ($hasV = $vid and ([:len $mc] = 0 or [$cfmMacUp ($o->"mac")] = $mc) and ([:len [:tostr $ip]] = 0 or [:tonum $ip] = [:tonum ($o->"ip")])) do={
@@ -227,7 +227,7 @@
     :return [$fail ({%LEA033 n=$nm v=$hasV m=($o->"mac")%})]
   }
   :foreach hn,hd in=[$cfmInvLoad] do={ :if ([$cfmLower $hn] = [$cfmLower $nm]) do={ :return [$fail ({%LEA034 n=$nm%})] } }
-  # MAC und Adressen der Leases
+  # MACs and addresses of the leases
   :local usedM ({}); :local usedIp ({})
   :foreach lv,ls in=$cur do={
     :foreach n,d in=$ls do={
@@ -245,7 +245,7 @@
       :set tries ($tries + 1)
     }
   }
-  # Netzgröße, Gateway, Pool
+  # Network size, gateway, pool
   :local hmax 254
   :if ([:len [:tostr ($nn->"pfx")]] > 0) do={
     :set hmax 1
@@ -288,7 +288,7 @@
     }
     :if ($h = 0) do={ :return [$fail ({%LEA039 v=$vid%})] }
   }
-  # Freigaben (Listen aus global.rsc allow, Prüfung macht $cfmCheck)
+  # Permissions (lists from global.rsc allow, checked by $cfmCheck)
   :local al ({})
   :foreach a in=[:toarray [:tostr $allow]] do={
     :if (!([:tostr $a] ~ "^[*A-Za-z0-9._@-]+\$")) do={ :return [$fail ({%LEA040 a=$a%})] }
@@ -301,10 +301,10 @@
   :local chk [$cfmLeaseEval $nc]
   :if ([:typeof $chk] != "array") do={ :return [$fail ({%LEA041 c=$chk%})] }
   :if ([$cfmMacUp ($chk->$vid->$nm->"mac")] != $mc or [:tonum ($chk->$vid->$nm->"ip")] != $h) do={ :return [$fail ({%LEA042%})] }
-  # inzwischen im Editor oder von einem zweiten Aufruf geändert: nichts überschreiben
+  # changed in the editor or by a second call in the meantime: overwrite nothing
   :if ([$cfmRead $fn] != $c) do={ :return [$fail ({%LEA047%})] }
   $cfmWrite $fn $nc
-  # inhaltliche Prüfung: Fehler zur neuen Lease -> zurück; andere Fehler -> Lease bleibt, kein Release
+  # check of the contents: errors about the new lease -> undo; other errors -> the lease stays, no release
   :local ck [$cfmCheck quiet=yes]
   :local mine ""; :local other 0
   :foreach x in=($ck->"err") do={
@@ -338,8 +338,8 @@
   :return true
 }
 
-# Argumente als Text ("add name=x vlan=177 …") -> $cfmLease. Nur bekannte Schlüssel, Werte ohne Leerzeichen;
-# nichts davon wird geparst oder ausgeführt
+# Arguments as text ("add name=x vlan=177 …") -> $cfmLease. Only known keys, values without spaces; none of it is parsed
+# or executed
 :global cfmLeaseRun do={
   :global cfmLease
   :local s [:tostr $1]
@@ -364,7 +364,7 @@
   :return [$cfmLease ($w->0) name=($a->"name") vlan=($a->"vlan") mac=($a->"mac") ip=($a->"ip") wifi=($a->"wifi") allow=($a->"allow") acme=($a->"acme") release=($a->"release")]
 }
 
-# Prüfung von global.rsc lease (aus $cfmCheck) -> {"err"=…;"warn"=…}
+# Check of global.rsc lease (from $cfmCheck) -> {"err"=…;"warn"=…}
 :global cfmCheckLease do={
   :global cfmG
   :local err ({}); :local warn ({})

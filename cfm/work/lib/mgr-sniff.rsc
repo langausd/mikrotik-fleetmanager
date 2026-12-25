@@ -1,17 +1,17 @@
 # ============================================================
-# cfm lib/mgr-sniff.rsc – Manager-Funktionen: Mitschnitt einzelner Geräte (MACs) auf einem Router
-#   $cfmSniff host=<n> mac=<MAC[,MAC…]>|lease=<Name[,Name…]> [duration=2h] [max=20] [iface=<Interface>] [mirror=<Port>]
-#                                   startet /tool/sniffer auf <n> (Rolle router oder manager: dort läuft der
-#                                   Verkehr der Clients ins Internet durch), nur Pakete dieser MACs, in eine Datei
-#                                   auf dem Gerät (max MB); nach duration stoppt das Gerät selbst
-#                                   mirror=<Port>: Verkehr dieses Ports zusätzlich per Switch-Chip zur CPU spiegeln
-#                                   (TODO 75) - sonst fehlt, was der Chip am Router vorbei vermittelt (Gerät brückt
-#                                   nur, Router ist z.B. die Fritz!Box); am Ende zurückgebaut
-#   $cfmSniff host=<n> stop=yes     vorzeitig beenden
-#   $cfmSniff                       laufende und abgeholte Mitschnitte
-#   $cfmSniffTick                   (Manager-Tick) holt beendete Mitschnitte nach cfm/sniff/<n>-<Zeit>.pcap
-#   Auswerten am Rechner: tools/pcap-targets.py (Internet-Ziele je Gerät, Vorschlag für allow).
-#   (Übersicht aller Befehle: lib/mgr-core.rsc)
+# cfm lib/mgr-sniff.rsc – manager functions: capture of single devices (MACs) on a router
+#   $cfmSniff host=<n> mac=<MAC[,MAC…]>|lease=<name[,name…]> [duration=2h] [max=20] [iface=<interface>] [mirror=<port>]
+#                                   starts /tool/sniffer on <n> (role router or manager: the traffic of the
+#                                   clients to the internet passes there), only packets of these MACs, into a file
+#                                   on the device (max MB); after duration the device stops by itself
+#                                   mirror=<port>: additionally mirror the traffic of this port to the CPU with the
+#                                   switch chip (TODO 75) - otherwise whatever the chip forwards past the router is
+#                                   missing (device only bridges, router is e.g. the Fritz!Box); undone at the end
+#   $cfmSniff host=<n> stop=yes     end early
+#   $cfmSniff                       running and collected captures
+#   $cfmSniffTick                   (manager tick) collects finished captures to cfm/sniff/<n>-<time>.pcap
+#   Evaluate on the computer: tools/pcap-targets.py (internet targets per device, proposal for allow).
+#   (overview of all commands: lib/mgr-core.rsc)
 # ============================================================
 
 :global cfmSniff do={
@@ -41,7 +41,7 @@
     :put ({%SNF006 host=$host%})
     :return ""
   }
-  # MACs direkt oder über die Namen in leases.rsc (alle VLANs)
+  # MACs directly or through the names in leases.rsc (all VLANs)
   :local macs ({})
   :foreach m in=[:toarray $mac] do={ :if ([:len [:tostr $m]] > 0) do={ :set ($macs->[:len $macs]) [:tostr $m] } }
   :if ([:len $lease] > 0) do={
@@ -62,9 +62,9 @@
   :local mx 20
   :if ([:len $max] > 0) do={ :set mx [:tonum $max] }
   :if ([:typeof $mx] != "num" or $mx < 1) do={ :error {%SNF012%} }
-  # Platz: auf dem Gerät für die Datei, auf dem Manager für die Abholung (je mit 5 MB Rest)
-  # Läuft der Mitschnitt auf dem Manager selbst (Router und Manager in einem, z.B. CRS), schreibt er gleich nach
-  # sniff/ - Abholen hieße die Datei auf demselben Speicher verdoppeln
+  # Space: on the device for the file, on the manager for collecting it (5 MB left each). If the capture runs on the
+  # manager itself (router and manager in one, e.g. CRS), it writes directly to sniff/ - collecting it would mean
+  # doubling the file on the same storage
   :local self ([:len [/ip/address/find where address~("^" . $ip . "/")]] > 0)
   :if (!$self and ([/system/resource/get free-hdd-space] / 1048576) < ($mx + 5)) do={ :error ({%SNF013 mx=($mx + 5)%}) }
   :local fn "sniff.pcap"
@@ -79,8 +79,8 @@
   :set ml [:pick $ml 1 [:len $ml]]
   :local fi "all"
   :if ([:len $iface] > 0) do={ :set fi $iface }
-  # Datei unter cfm/ auf dem Gerät: von dort holt der Manager sie per SFTP. Auf Geräten mit flash/ ist das der RAM (auf 16 MB
-  # Flash passte kein Mitschnitt), dann zählt der freie Arbeitsspeicher, mit 64 MB Reserve
+  # File below cfm/ on the device: the manager fetches it from there over SFTP. On devices with flash/ that is RAM (no
+  # capture would fit on 16 MB of flash), then the free memory counts, with 64 MB in reserve
   :local c (":local o \"cfm\"; :local fr (([/system/resource/get free-hdd-space] / 1048576) - 5); :onerror e in={ :if ([/file/get flash type] ~ \"^(directory|disk)\\\$\") do={ :set fr (([/system/resource/get free-memory] / 1048576) - 64) } } do={}; ")
   :if ($self) do={ :set c (":local o \"" . $b . "/sniff\"; :local fr (([/system/resource/get free-hdd-space] / 1048576) - 5); ") }
   :set c ($c . ":if (\$fr < " . $mx . ") do={ :put \"ERR kein Platz\" } else={ ")
@@ -89,10 +89,10 @@
   :set c ($c . "/system/scheduler/remove [find where name=\"cfm-sniff-stop\"]; ")
   :set c ($c . "/system/scheduler/add name=\"cfm-sniff-stop\" interval=" . $du . "s comment=\"cfm-sys:sniff\" on-event=\"/tool/sniffer/stop; /system/scheduler/remove [find where name=\\\"cfm-sniff-stop\\\"]\"; ")
   :set c ($c . "/tool/sniffer/start; :put (\"OK \" . \$o) }")
-  # Spiegeln zur CPU (TODO 75, auf Hardware ungetestet): zwei Varianten je nach Switch-Chip - CRS3xx/5xx ab 7.15
-  # je Port (mirror-ingress/-egress, Ziel switch1-cpu mit mirror-target), ältere Chips (QCA/Atheros, MT7621) am
-  # Switch (mirror-source, mirror-target=cpu). Fehlt das Menü oder die Eigenschaft, scheitert der Befehl schon beim
-  # Einlesen - deshalb nacheinander probieren. Vorher belegte Spiegel nicht anfassen (Handeinstellung)
+  # Mirroring to the CPU (TODO 75, not tested on hardware): two variants depending on the switch chip - CRS3xx/5xx from
+  # 7.15 on per port (mirror-ingress/-egress, target switch1-cpu with mirror-target), older chips (QCA/Atheros, MT7621)
+  # on the switch (mirror-source, mirror-target=cpu). If the menu or the property is missing, the command already fails
+  # when it is read in - so try them one after the other. Do not touch mirrors already in use (manual setting)
   :local um ""
   :if ([:len $mirror] > 0) do={
     :local mp [:tostr $mirror]
@@ -133,8 +133,8 @@
   :return ""
 }
 
-# Manager-Tick: beendete Mitschnitte abholen (eine Minute Nachlauf, damit der Sniffer die Datei geschrieben hat),
-# auf dem Gerät löschen. Nicht erreichbar: beim nächsten Tick wieder, nach einem Tag aufgeben.
+# Manager tick: collect finished captures (one minute later, so that the sniffer has written the file), delete them on
+# the device. Not reachable: again with the next tick, give up after a day.
 :global cfmSniffTick do={
   :global cfmInvLoad; :global cfmExec; :global cfmMB; :global cfmJson; :global cfmWrite; :global cfmNow
   :local b [$cfmMB]
@@ -156,7 +156,7 @@
       :local dst ($b . "/sniff/" . $h . "-" . $ts . "-" . [:pick $tm 0 2] . [:pick $tm 3 5] . ".pcap")
       :local ok false
       :if (($j->"self") = true) do={
-        # auf dem Manager selbst: Datei liegt schon unter sniff/, nur stoppen (und den Spiegel zurückbauen)
+        # on the manager itself: the file is already below sniff/, only stop (and undo the mirror)
         /tool/sniffer/stop
         /system/scheduler/remove [find where name="cfm-sniff-stop"]
         :if ([:len [:tostr ($j->"um")]] > 0) do={ $cfmExec ip=$ip cmd=[:tostr ($j->"um")] }
@@ -165,7 +165,7 @@
         :set ($fertig->[:len $fertig]) $h
       } else={
       :if ([:len $ip] > 0) do={
-        # Sniffer sicher stoppen (er schreibt die Datei dabei zu Ende), dann abholen und dort löschen
+        # Stop the sniffer safely (it finishes writing the file then), then collect it and delete it there
         $cfmExec ip=$ip cmd=("/tool/sniffer/stop; /system/scheduler/remove [find where name=\"cfm-sniff-stop\"]; " . [:tostr ($j->"um")])
         :onerror e in={ /tool/fetch url=("sftp://" . $ip . "/" . $od . "/sniff.pcap") user="cfm" dst-path=$dst as-value; :set ok true } do={ :log warning ({%SNF030 h=$h e=$e%}) }
       }

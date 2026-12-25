@@ -1,23 +1,23 @@
 # ============================================================
-# cfm lib/mgr-checkn.rsc – Manager-Funktionen: Netz-Teil der inhaltlichen Prüfung (WireGuard, VLANs)
-#   $cfmCheckNet z=<Zonen>   prüft wireguard.rsc (Admin-Peers DR4.1/DR4.2, Standortkopplung DR4.3, DynDNS DR4.4)
-#                            und asymRouting in vlans.rsc (DR3.2, DR3.2.1 - Netze im Vergleich mit den Standorten)
-#              [vrr=<router>]  VRRP-IDs der VLANs (DR1.6), vrr = ein Router mit routerId (leer: ohne VRRP);
-#                            capsmanApi (DU2.1, api-ssl DU2.1.1): Adressen, User, Passwort im Vault, ssl/plain/sslPort;
-#                            IPv6 (DR5.1): global.rsc ipv6, vlans.rsc ipv6 (Subnetz-IDs, isolate, VRRP)
+# cfm lib/mgr-checkn.rsc – manager functions: network part of the check of the contents (WireGuard, VLANs)
+#   $cfmCheckNet z=<zones>   checks wireguard.rsc (admin peers DR4.1/DR4.2, site coupling DR4.3, DynDNS DR4.4)
+#                            and asymRouting in vlans.rsc (DR3.2, DR3.2.1 - networks compared with the sites)
+#              [vrr=<router>]  VRRP IDs of the VLANs (DR1.6), vrr = a router with routerId (empty: without VRRP);
+#                            capsmanApi (DU2.1, api-ssl DU2.1.1): addresses, user, password in the vault, ssl/plain/sslPort;
+#                            IPv6 (DR5.1): global.rsc ipv6, vlans.rsc ipv6 (subnet IDs, isolate, VRRP)
 #                            -> {"err"={..};"warn"={..}}
-#   $cfmCheckDnsRec w=<work>  prüft dns.rsc records (DN3.3): Werte (IPv4/IPv6/Name), lange Form, Namen, die schon
-#                            leases.rsc, ein Gerät oder eine post.rsc liefert (RouterOS: "entry already exists")
+#   $cfmCheckDnsRec w=<work>  checks dns.rsc records (DN3.3): values (IPv4/IPv6/name), long form, names that
+#                            leases.rsc, a device or a post.rsc already provides (RouterOS: "entry already exists")
 #                            -> {"err"={..};"warn"={..}}
-#   Aufruf nur aus $cfmCheck (lib/mgr-check.rsc), nachdem der die Daten geladen hat. Eigene Datei,
-#   weil /file get nur ca. 60 KB liest (wie lib/mgr-checkw.rsc, DM1.1); $cfmCheck lädt sie aus demselben Stand nach.
+#   Only called from $cfmCheck (lib/mgr-check.rsc) after it has loaded the data. A file of its own because /file get
+#   only reads ~60 KB (like lib/mgr-checkw.rsc, DM1.1); $cfmCheck loads it from the same state.
 # ============================================================
 
 :global cfmCheckNet do={
   :global cfmWg; :global cfmVlans; :global cfmG; :global cfmNet; :global cfmVaultGet; :global cfmTarget
   :local err ({}); :local warn ({})
-  # WireGuard (Peers zählen als Zone mgmt): Pubkey Pflicht, Tunnel-Adressen eindeutig, eigenes
-  # Subnetz darf nicht mit einem VLAN aus vlans.rsc überlappen (sonst wieder Proxy-ARP-Ärger)
+  # WireGuard (peers count as zone mgmt): public key required, tunnel addresses unique, the own subnet must not overlap
+  # with a VLAN from vlans.rsc (otherwise trouble with proxy ARP again)
   :local wgAddrs ({})
   :if ([:len ($cfmWg->"peers")] > 0 and [:len [:tostr ($cfmWg->"net")]] = 0) do={
     :set ($err->[:len $err]) ({%CHK001%})
@@ -34,10 +34,10 @@
       :set ($wgAddrs->$ad) $k
     }
   }
-  # Standortkopplung (DR4.3): Name = Zonenname (klein, keine vorhandene Zone), Netze gültig und fremd, Port je
-  # Standort eindeutig (auch gegen listenPort), Endpoint als Name:Port oder IP:Port, domain nur mit dns in den Netzen;
-  # ohne pubkey nur eine Warnung (Gegenstelle noch nicht eingerichtet), mit via=wan keine (DR4.3.2: über den
-  # Internet-Router); via nur "wan", mit pubkey ohne Wirkung (Hinweis: Eintrag aufräumen)
+  # Site coupling (DR4.3): name = zone name (lower case, not an existing zone), networks valid and foreign, port unique
+  # per site (against listenPort as well), endpoint as name:port or IP:port, domain only with dns within the networks;
+  # without pubkey only a warning (other side not set up yet), with via=wan none (DR4.3.2: through the internet router);
+  # via only "wan", without effect once there is a pubkey (note: clean up the entry)
   :local sPorts ({})
   :local lp [:tostr ($cfmWg->"listenPort")]
   :if ([:len ($cfmWg->"peers")] > 0 and [:len $lp] > 0) do={ :set ($sPorts->$lp) "listenPort" }
@@ -85,7 +85,7 @@
     }
     :if ([:len $sdns] > 0 and [:typeof [:toip $sdns]] != "ip") do={ :set ($err->[:len $err]) ({%CHK024 sw=$sw sdns=$sdns%}) }
   }
-  # DynDNS (DR4.4): self.ddns type dyndns2 (url, name), cloud oder api (vorgemerkt)
+  # DynDNS (DR4.4): self.ddns type dyndns2 (url, name), cloud or api (reserved)
   :local sf ($cfmWg->"self")
   :if ([:typeof $sf] = "array") do={
     :foreach k,v in=$sf do={ :if (!($k ~ "^(name|ddns)\$")) do={ :set ($warn->[:len $warn]) ({%CHK025 k=$k%}) } }
@@ -108,10 +108,10 @@
       :if ($dt = "cloud" and [:len ($cfmWg->"sites")] > 0 and [:len [:tostr $vrr]] > 0) do={ :set ($warn->[:len $warn]) ({%CHK035 dw=$dw%}) }
     }
   }
-  # Asymmetrisches Routing (DR3.2, DR3.2.1): "internet" und/oder Netze hinter dem Internet-Router, als Wert oder Liste.
-  # "internet" läuft ohne conntrack - mit NAT der Zone setzen die Router kein notrack (Warnung, Hostfiles können die
-  # policy überschreiben), NTP-Umleitung und Limit greifen dafür nicht bzw. nur im Upload. Ein Netz, das ein
-  # Standort-Tunnel mit pubkey führt, lassen die Router aus (Warnung: Eintrag aufräumen)
+  # Asymmetric routing (DR3.2, DR3.2.1): "internet" and/or networks behind the internet router, as a value or a list.
+  # "internet" runs without conntrack - with NAT for the zone the routers do not set notrack (warning, host files may
+  # override the policy), NTP redirect and limit have no effect on it or only on the upload. The routers leave out a
+  # network that a site tunnel with a pubkey carries (warning: clean up the entry)
   :foreach vid,v in=$cfmVlans do={
     :local ar ($v->"asymRouting")
     :if ([:typeof $ar] != "array") do={ :local a1 [:tostr $ar]; :set ar ({}); :if ([:len $a1] > 0) do={ :set ($ar->0) $a1 } }
@@ -144,9 +144,9 @@
       }
     }
   }
-  # VRRP-IDs (TODO 98): Mit routerId nimmt die Rolle router die VID als VRRP-ID, über 255 den Schlüssel vrid -
-  # fehlt er, scheitert der Apply (Rollback). Eindeutig, damit die virtuelle MAC (00:00:5E:00:01:<vrid>) an der
-  # gemeinsamen Bridge je VLAN verschieden bleibt. Über 255 gibt es kein Default-Netz: ohne net weder Adresse noch VRRP
+  # VRRP IDs (TODO 98): with routerId the role router takes the VID as VRRP ID, above 255 the key vrid - if it is
+  # missing, the apply fails (rollback). Unique so that the virtual MAC (00:00:5E:00:01:<vrid>) stays different per VLAN
+  # on the shared bridge. Above 255 there is no default network: without net neither address nor VRRP
   :local vids ({})
   :local vrN [:tostr $vrr]
   :foreach vid,v in=$cfmVlans do={
@@ -170,7 +170,7 @@
       }
     }
   }
-  # IPv6 (TODO 13, DR5.1): global.rsc ipv6.prefix/ula, vlans.rsc ipv6 = "yes" (Subnetz-ID = VID) oder 1-4 Hex-Ziffern
+  # IPv6 (TODO 13, DR5.1): global.rsc ipv6.prefix/ula, vlans.rsc ipv6 = "yes" (subnet ID = VID) or 1-4 hex digits
   :local p6 [:tostr ($cfmG->"ipv6"->"prefix")]
   :local u6 [:tostr ($cfmG->"ipv6"->"ula")]
   :local pl 64
@@ -211,8 +211,8 @@
   }
   :if ($v6 and [:len $p6] = 0 and [:len $u6] = 0) do={ :set ($warn->[:len $warn]) {%CHK059%} }
   :if ($v6 and [:len $vrN] > 0) do={ :set ($warn->[:len $warn]) ({%CHK060 vrN=$vrN%}) }
-  # Host-Keys (DS1.5.1): "sshHostKeys"="pin" braucht für jede Adresse in managers einen Manager mit Host-Key -
-  # sonst schnitte das Release die Geräte vom Manager ab
+  # Host keys (DS1.5.1): "sshHostKeys"="pin" needs a manager with a host key for every address in managers - otherwise
+  # the release would cut the devices off from the manager
   :local shk [:tostr ($cfmG->"sshHostKeys")]
   :if ([:len $shk] > 0 and $shk != "pin" and $shk != "off") do={ :set ($err->[:len $err]) ({%CHK239 shk=$shk%}) }
   :local hhk [:tostr ($cfmG->"hook"->"hostKey")]
@@ -220,8 +220,8 @@
   :if ($shk = "pin") do={
     :global cfmInvLoad; :global cfmHostKey
     :local inv [$cfmInvLoad]
-    # ohne Schlüssel ist nur diese Adresse unbrauchbar (z.B. Backup-Manager noch nicht aufgenommen); abgeschnitten
-    # wären die Geräte erst ohne jede
+    # without a key only this address is unusable (e.g. backup manager not adopted yet); the devices would only be cut
+    # off without any
     :local kn 0
     :foreach ip in=($cfmG->"managers") do={
       :local k ""
@@ -232,7 +232,7 @@
     :foreach n,d in=$inv do={ :if (("," . [:tostr ($d->"role")] . ",") ~ ",manager" and [:len [$cfmVaultGet ("hostkey." . $n)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK242 n=$n%}) } }
     :if ([:len [:tostr ($cfmG->"hook"->"host")]] > 0 and [:len $hhk] = 0) do={ :set ($warn->[:len $warn]) {%CHK243%} }
   }
-  # API-Zugang auf dem CAPsMAN (DU2.1): Adressen gültig, Passwort im Vault
+  # API access on the CAPsMAN (DU2.1): addresses valid, password in the vault
   :local capi ($cfmG->"capsmanApi")
   :if ([:typeof $capi] = "array") do={
     :if ([:len ($capi->"from")] > 0) do={
@@ -245,7 +245,7 @@
       :if ([:len $au] = 0) do={ :set au "homeassistant" }
       :if ([:typeof ($cfmG->"users"->$au)] != "nothing") do={ :set ($err->[:len $err]) ({%CHK197 au=$au%}) }
       :if ([:len [$cfmVaultGet ("user." . $au)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHK198 au=$au%}) }
-      # api-ssl (DU2.1.1): ohne ssl geht das Passwort beim Login unverschlüsselt durchs Netz
+      # api-ssl (DU2.1.1): without ssl the password goes over the network unencrypted at login
       :local cs [:tostr ($capi->"ssl")]
       :if ([:len $cs] > 0 and !($cs ~ "^(yes|no)\$")) do={ :set ($err->[:len $err]) ({%CHK245 cs=$cs%}) }
       :if ($cs != "yes") do={
@@ -259,8 +259,8 @@
   :return ({"err"=$err;"warn"=$warn})
 }
 
-# Eigene DNS-Einträge (DN3.3): dieselbe Auslegung wie lib/base.dnsrec.rsc. Ein Name, den schon die Router-Rolle
-# (Lease, Gerät) oder eine post.rsc anlegt, ließe den Apply mit "entry already exists" scheitern -> Fehler.
+# Own DNS entries (DN3.3): interpreted the same way as in lib/base.dnsrec.rsc. A name that the router role (lease,
+# device) or a post.rsc already creates would make the apply fail with "entry already exists" -> error.
 :global cfmCheckDnsRec do={
   :global cfmDns; :global cfmG; :global cfmLeases; :global cfmInvLoad; :global cfmLower
   :local err ({}); :local warn ({})
@@ -272,7 +272,7 @@
     :if ([:typeof $recs] != "nothing") do={ :set ($err->[:len $err]) ({%CHK221 dn=$dn%}) }
     :return ({"err"=$err;"warn"=$warn})
   }
-  # Namen, die die Router-Rolle schon anlegt (leases.rsc, Geräte) - klein, mit Domain
+  # Names that the router role already creates (leases.rsc, devices) - lower case, with domain
   :local taken ({})
   :foreach vid,lv in=$cfmLeases do={ :foreach ln,ld in=$lv do={ :set ($taken->[$cfmLower ($ln . "." . $dom)]) ({%CHK224 ln=$ln%}) } }
   :foreach hn,hd in=[$cfmInvLoad] do={ :set ($taken->[$cfmLower ($hn . "." . $dom)]) ({%CHK225 hn=$hn%}) }
@@ -304,13 +304,13 @@
       :local t "CNAME"
       :if ([:typeof [:toip $v]] = "ip") do={ :set t "A" } else={ :if ([:typeof [:toip6 $v]] = "ip6") do={ :set t "AAAA" } }
       :if ($t = "CNAME") do={ :set hasC true; :if (![$hOk $v] or [:typeof [:find $v "*"]] != "nil") do={ :set ($err->[:len $err]) ({%CHK222 dn=$dn v=$v%}) } } else={ :set hasA true }
-      # RouterOS nimmt 0.0.0.0 und :: nicht an ("bad A data", Labor 7.24.5/7.25.2): der Apply scheiterte
+      # RouterOS does not accept 0.0.0.0 and :: ("bad A data", lab 7.24.5/7.25.2): the apply would fail
       :if ([:tostr [:toip $v]] = "0.0.0.0" or [:tostr [:toip6 $v]] = "::") do={ :set ($err->[:len $err]) ({%CHK232 dn=$dn name=$name v=$v%}) }
       :if ([:len $f] > 0 and $f != [$cfmLower $t]) do={ :set ($err->[:len $err]) ({%CHK228 dn=$dn name=$name f=$f v=$v%}) }
     }
-    # CNAME schließt andere Einträge desselben Namens aus (RFC 1034)
+    # a CNAME excludes other entries of the same name (RFC 1034)
     :if ($hasC and ($hasA or [:len $vals] > 1)) do={ :set ($err->[:len $err]) ({%CHK229 dn=$dn name=$name%}) }
-    # post.rsc mit einem eigenen Eintrag dieses Namens
+    # post.rsc with an entry of its own for this name
     :foreach f in=[/file/find where name~("^" . $w . "/hosts/[^/]+\\.post\\.rsc\$")] do={
       :local c [/file/get $f contents]
       :if ([:typeof [:find $c "/ip/dns/static"]] != "nil" and [:typeof [:find $c ("\"name\"=\"" . $name . "\"")]] != "nil") do={

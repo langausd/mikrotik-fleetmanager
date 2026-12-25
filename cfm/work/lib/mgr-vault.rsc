@@ -1,9 +1,9 @@
 # ============================================================
-# cfm lib/mgr-vault.rsc – Manager-Funktionen: Vault, Secrets, Identitätsprüfung, Geräteschlüssel
+# cfm lib/mgr-vault.rsc – manager functions: vault, secrets, identity check, device keys
 #   $cfmSecret key=<k> value=<v>, $cfmSecretPush [host=<n>], $cfmVaultBackup,
-#   $cfmRekey host=<n>|all=yes [sftp=yes]; intern $cfmVaultGet/$cfmVaultSet, $cfmChallenge (DS1.4),
-#   $cfmWgKeyPair/$cfmWgKey [k=site] (gemeinsamer WireGuard-Schlüssel der Router, DR4.2; Standortkopplung DR4.3)
-#   (Übersicht aller Befehle: lib/mgr-core.rsc)
+#   $cfmRekey host=<n>|all=yes [sftp=yes]; internal $cfmVaultGet/$cfmVaultSet, $cfmChallenge (DS1.4),
+#   $cfmWgKeyPair/$cfmWgKey [k=site] (shared WireGuard key of the routers, DR4.2; site coupling DR4.3)
+#   (overview of all commands: lib/mgr-core.rsc)
 # ============================================================
 
 # ---------- Vault (deaktivierte /ppp secret "cfm:<key>", Passwort = Secret) ----------
@@ -25,7 +25,7 @@
   :local f ([$cfmMB] . "/meta/vault.dat")
   :local vj [$cfmJson $f]
   :set ($vj->"ver") ([:tonum ($vj->"ver")] + 1)
-  # WireGuard-Schlüssel der Router (DR4.2 wg.admin, DR4.3 wg.site): öffentlichen Schlüssel für die Manifeste mitführen
+  # WireGuard keys of the routers (DR4.2 wg.admin, DR4.3 wg.site): carry along the public key for the manifests
   :if ($key = "wg.admin") do={ :global cfmWgKeyPair; :set ($vj->"wgpub") ([$cfmWgKeyPair $value]->"pub") }
   :if ($key = "wg.site") do={ :global cfmWgKeyPair; :set ($vj->"wgsitepub") ([$cfmWgKeyPair $value]->"pub") }
   $cfmWrite $f [:serialize to=json $vj]
@@ -33,8 +33,8 @@
   :if ($key = "vaultpw" and [:len $value] < 16) do={ :put {%SEC034%} }
 }
 
-# WireGuard-Schlüsselpaar über ein abgeschaltetes Hilfs-Interface: $1 = privater Schlüssel (leer = neu
-# erzeugen) -> {"priv"=…;"pub"=…}
+# WireGuard key pair through a disabled helper interface: $1 = private key (empty = create a new one) ->
+# {"priv"=…;"pub"=…}
 :global cfmWgKeyPair do={
   :onerror e in={ /interface/wireguard/remove [find where name="cfm-wgtmp"] } do={}
   :local lp [:rndnum from=40000 to=60000]
@@ -46,12 +46,11 @@
   :return $r
 }
 
-# Gemeinsamer WireGuard-Schlüssel der Router (DR4.2): Vault "wg.admin", öffentlicher Schlüssel in
-# meta/vault.dat ("wgpub"). Fehlt er, übernimmt der Manager den eines Routers, der wg-admin schon hat
-# (bestehende Installation: die Clients behalten den Server-Schlüssel), sonst erzeugt er einen neuen.
-# k=site (DR4.3): Schlüssel der Standortkopplung, Vault "wg.site", öffentlich "wgsitepub" - immer neu erzeugt
-# (die Gegenstelle bekommt den öffentlichen Schlüssel aus $cfmShow bzw. meta/vault.dat).
-# Liefert den öffentlichen Schlüssel.
+# Shared WireGuard key of the routers (DR4.2): vault "wg.admin", public key in meta/vault.dat ("wgpub"). If it is
+# missing, the manager takes over that of a router that already has wg-admin (existing installation: the clients keep
+# the server key), otherwise it creates a new one. k=site (DR4.3): key of the site coupling, vault "wg.site", public
+# "wgsitepub" - always created anew (the other side gets the public key from $cfmShow or meta/vault.dat). Returns the
+# public key.
 :global cfmWgKey do={
   :global cfmVaultGet; :global cfmVaultSet; :global cfmJson; :global cfmWrite; :global cfmMB
   :global cfmWgKeyPair; :global cfmInvLoad; :global cfmEnrolled; :global cfmExec
@@ -101,9 +100,9 @@
   :local inv [$cfmInvLoad]
   :local cms [$cfmCapsmen $inv]
   :foreach name,d in=$inv do={
-   # nicht aufgenommene Geräte gar nicht erst prüfen (sonst eine Warnung je Release, TODO 28)
+   # do not even check devices that are not adopted (otherwise a warning per release, TODO 28)
    :if (([:len $host] = 0 or $host = $name) and [$cfmEnrolled $d]) do={
-    # Identitätsprüfung: Secrets nur an ein Gerät, das seinen Geräteschlüssel kennt
+    # Identity check: secrets only to a device that knows its device key
     :if (![$cfmChallenge ip=($d->"ip") serial=($d->"serial")]) do={
       :log warning ({%SEC005 name=$name%})
     } else={
@@ -116,22 +115,22 @@
           :set c ($c . ":if ([:len [/user/find where name=\"" . $u . "\"]] > 0) do={ /user/set [find where name=\"" . $u . "\"] password=\"" . [$cfmEsc $pw] . "\" disabled=no } else={ :set ok false };")
         }
       }
-      # Werks-User admin gleich mit abschalten, wenn das Gerät den effektiven Wert
-      # adminUser=disable meldet (inkl. Hostfile-Ausnahme) und die eigenen User gesetzt sind.
-      # Die Rolle base setzt das bei jedem Apply ohnehin durch.
+      # Switch off the factory user admin along with it if the device reports the effective value adminUser=disable
+      # (including the exception in the host file) and its own users are set. The role base enforces this with every
+      # apply anyway.
       :if ([:tostr ([$cfmSt $name]->"au")] = "disable" and $upw) do={
         :set c ($c . ":if (\$ok) do={ /user/set [find where name=\"admin\"] disabled=yes };")
       }
       :local rl ("," . ($d->"role") . ",")
-      # Gemeinsamer WireGuard-Schlüssel der Router (DR4.2); fehlt wg-admin noch, beim nächsten Mal
+      # Shared WireGuard key of the routers (DR4.2); if wg-admin is still missing, next time
       :if ($rl ~ ",router," and [:typeof $cfmWg] = "array" and [:len ($cfmWg->"peers")] > 0) do={
         :local wk [$cfmVaultGet "wg.admin"]
         :if ([:len $wk] > 0) do={
           :set c ($c . "{ :local i [/interface/wireguard/find where name=\"wg-admin\"]; :if ([:len \$i] > 0) do={ :if ([/interface/wireguard/get \$i private-key] != \"" . [$cfmEsc $wk] . "\") do={ /interface/wireguard/set \$i private-key=\"" . [$cfmEsc $wk] . "\" } } else={ :set ok false } };")
         }
       }
-      # Standortkopplung (DR4.3): ein Schlüssel wg.site für alle wg-site-<Standort>; fehlen sie noch, beim nächsten Mal.
-      # DynDNS-Zugang (DR4.4): "user:passwort" als abgeschaltetes /ppp/secret cfm:ddns (wie der Vault selbst)
+      # Site coupling (DR4.3): one key wg.site for all wg-site-<site>; if they are still missing, next time. DynDNS
+      # access (DR4.4): "user:password" as a disabled /ppp/secret cfm:ddns (like the vault itself)
       :if ($rl ~ ",router," and [:typeof $cfmWg] = "array" and [:len ($cfmWg->"sites")] > 0) do={
         :local sk [$cfmVaultGet "wg.site"]
         :if ([:len $sk] > 0) do={
@@ -144,7 +143,7 @@
           :set c ($c . "{ :local i [/ppp/secret/find where name=\"cfm:ddns\"]; :if ([:len \$i] = 0) do={ /ppp/secret/add name=\"cfm:ddns\" password=\"" . [$cfmEsc $da] . "\" disabled=yes service=any comment=\"cfm-sys:ddns\" } else={ :if ([/ppp/secret/get \$i password] != \"" . [$cfmEsc $da] . "\") do={ /ppp/secret/set \$i password=\"" . [$cfmEsc $da] . "\" } } };")
         }
       }
-      # SNMPv3 (TODO 54): ein Satz für alle Geräte; fehlt die Community noch (Apply steht aus), beim nächsten Mal
+      # SNMPv3 (TODO 54): one set for all devices; if the community is still missing (apply pending), next time
       :local snmp ($cfmG->"snmp")
       :if ([:typeof $snmp] = "array") do={
         :if ([:len ($snmp->"from")] > 0) do={
@@ -157,7 +156,7 @@
           }
         }
       }
-      # WLAN-Passphrasen: an den CAPsMAN (DW1.5) und an die APs für ihren lokalen Fallback (DW1.6)
+      # Wi-Fi passphrases: to the CAPsMAN (DW1.5) and to the APs for their local fallback (DW1.6)
       :local iscm false
       :foreach cm in=$cms do={ :if ([:tostr ($cm->"n")] = $name) do={ :set iscm true } }
       :if ($iscm or $rl ~ ",ap,") do={
@@ -166,22 +165,22 @@
           :if ([:len $psk] > 0) do={
             :local ep [$cfmEsc $psk]
             :set c ($c . "{ :local i [/interface/wifi/security/find where name=\"cfm-" . $k . "\"]; :if ([:len \$i] > 0) do={ :if ([/interface/wifi/security/get \$i passphrase] != \"" . $ep . "\") do={ /interface/wifi/security/set \$i passphrase=\"" . $ep . "\" } } else={ :set ok false } };")
-            # Profile je Band (z.B. 6 GHz nur WPA3: cfm-<SSID>-6g) mit derselben Passphrase
+            # Profiles per band (e.g. 6 GHz only WPA3: cfm-<SSID>-6g) with the same passphrase
             :set c ($c . ":foreach i in=[/interface/wifi/security/find where name~\"^cfm-" . $k . "-[0-9]+g\\\$\"] do={ :if ([/interface/wifi/security/get \$i passphrase] != \"" . $ep . "\") do={ /interface/wifi/security/set \$i passphrase=\"" . $ep . "\" } };")
-            # PPSK an der SSID (DW2.2): die normale Passphrase steht zusätzlich als Gruppeneintrag cfm:mpp:<SSID>
-            # (ohne ihn gilt sie nicht); fehlt er, legt ihn der nächste Apply mit dem Wert des Profils an
+            # PPSK on the SSID (DW2.2): the normal passphrase is additionally stored as group entry cfm:mpp:<SSID> (it
+            # is not valid without it); if it is missing, the next apply creates it with the value of the profile
             :if ([:typeof ($cfmWifi->"ppsk"->$k)] = "array" and [:tostr ($s->"ppskOnly")] != "yes") do={
               :set c ($c . ":foreach i in=[/interface/wifi/security/multi-passphrase/find where comment=\"cfm:mpp:" . $k . "\"] do={ :if ([/interface/wifi/security/multi-passphrase/get \$i passphrase] != \"" . $ep . "\") do={ /interface/wifi/security/multi-passphrase/set \$i passphrase=\"" . $ep . "\" } };")
             }
           }
         }
-        # PPSK-Passphrasen (CAPsMAN bzw. Fallback legen die Multi-Passphrase-Einträge mit Zufallswert an)
+        # PPSK passphrases (CAPsMAN or fallback create the multi-passphrase entries with a random value)
         :foreach k,ents in=($cfmWifi->"ppsk") do={
           :foreach e,o in=$ents do={
             :local pp [$cfmVaultGet ("ppsk." . $k . "." . $e)]
             :if ([:len $pp] > 0) do={
               :local tg ("cfm:mpp:" . $k . "." . $e)
-              # nur bei Abweichung setzen: jede Änderung eines Eintrags trennt dessen Clients (Hardware 7.25)
+              # only set it if it differs: every change to an entry disconnects its clients (hardware 7.25)
               :set c ($c . "{ :local i [/interface/wifi/security/multi-passphrase/find where comment=\"" . $tg . "\"]; :if ([:len \$i] > 0) do={ :foreach j in=\$i do={ :if ([/interface/wifi/security/multi-passphrase/get \$j passphrase] != \"" . [$cfmEsc $pp] . "\") do={ /interface/wifi/security/multi-passphrase/set \$j passphrase=\"" . [$cfmEsc $pp] . "\" } } } else={ :set ok false } };")
             }
           }
@@ -193,10 +192,10 @@
           :set c ($c . "/ppp/secret/remove [find where name=\"" . $n . "\"]; /ppp/secret/add name=\"" . $n . "\" password=\"" . [$cfmEsc [/ppp/secret/get $i password]] . "\" disabled=yes service=any comment=\"cfm-sys:vault\";")
         }
       }
-      # Lese-User der API (DU2.1) auf dem CAPsMAN und auf Geräten mit umschaltbarem Port (DP1.4.1). Am CAPsMAN muss
-      # es ihn geben (sonst beim nächsten Push); ob ein anderes Gerät einen portSwitch hat, weiß nur das Gerät -
-      # dort nur setzen, wenn es den User gibt (legt die Rolle base an und fordert dabei den Push an). Kein Hostfile
-      # hier laden: Das setzte cfmHost auf dem Manager, mitten in einen Apply hinein (Labor 2026-11-06)
+      # Read users of the API (DU2.1) on the CAPsMAN and on devices with a switchable port (DP1.4.1). It has to exist on
+      # the CAPsMAN (otherwise with the next push); only the device knows whether another device has a portSwitch -
+      # there only set it if the user exists (the role base creates it and requests the push). Do not load a host file
+      # here: that would set cfmHost on the manager, in the middle of an apply (lab 2026-11-06)
       :local capi ($cfmG->"capsmanApi")
       :if ([:typeof $capi] = "array") do={
         :if ([:len ($capi->"from")] > 0) do={
@@ -213,14 +212,15 @@
           }
         }
       }
-      # REST-Passwort des Lease-Users am Primary (DN1.3, TODO 102: user.cfm-lease); fehlt er noch, beim nächsten Mal
+      # REST password of the lease user on the primary (DN1.3, TODO 102: user.cfm-lease); if it is still missing, next
+      # time
       :if ($rl ~ ",manager," and [:tostr ($cfmG->"lease"->"rest")] = "yes") do={
         :local lpw [$cfmVaultGet "user.cfm-lease"]
         :if ([:len $lpw] > 0) do={
           :set c ($c . ":if ([:len [/user/find where name=\"cfm-lease\"]] > 0) do={ /user/set [find where name=\"cfm-lease\"] password=\"" . [$cfmEsc $lpw] . "\" } else={ :set ok false };")
         }
       }
-      # User der DNS-Selbstbedienung auf den Routern (DN3.2); fehlt er noch (Apply steht aus), beim nächsten Mal
+      # User of the DNS self-service on the routers (DN3.2); if it is still missing (apply pending), next time
       :global cfmDns
       :if ($rl ~ ",router," and [:len ($cfmDns->"self"->"zones")] > 0) do={
         :local su [:tostr ($cfmDns->"self"->"user")]
@@ -228,17 +228,17 @@
         :local spw [$cfmVaultGet ("user." . $su)]
         :if ([:len $spw] > 0) do={
           :set c ($c . ":if ([:len [/user/find where name=\"" . $su . "\"]] > 0) do={ /user/set [find where name=\"" . $su . "\"] password=\"" . [$cfmEsc $spw] . "\" disabled=no } else={ :set ok false };")
-          # dasselbe Passwort für die Weitergabe an die anderen Router (TODO 69, DN3.2.1): cfm-dnsreq liest es aus
-          # /ppp/secret (nur mit sensitive), nicht aus einer Datei
+          # the same password for passing it on to the other routers (TODO 69, DN3.2.1): cfm-dnsreq reads it from
+          # /ppp/secret (only with sensitive), not from a file
           :set c ($c . ":if ([:len [/ppp/secret/find where name=\"cfm:dnsui\"]] = 0) do={ /ppp/secret/add name=\"cfm:dnsui\" password=\"" . [$cfmEsc $spw] . "\" disabled=yes comment=\"cfm-sys:dnsui\" } else={ /ppp/secret/set [find where name=\"cfm:dnsui\"] password=\"" . [$cfmEsc $spw] . "\" };")
         }
       }
-      # Ein neuer CAPsMAN wartet mit dem Einschalten auf die Passphrasen (cfmCapsmanOn)
-      # Nur mit der Passphrase der Master-SSID im Vault – sonst schaltet die Rolle ihn beim nächsten Apply
-      # wieder aus ($cfmPskMissing), und jeder Secret-Push schaltete hin und her
-      # Schaltet der Push ihn ein, fehlen den eigenen Radios die übrigen SSIDs: Die Rolle hat sie bei
-      # ausgeschaltetem CAPsMAN nicht provisioniert (capsmanRadios). Dann einen erzwungenen Apply anstoßen -
-      # erst nach dem neuen SV, sonst meldete er noch den alten (Befund 2026-10-28)
+      # A new CAPsMAN waits for the passphrases before it switches on (cfmCapsmanOn).
+      # Only with the passphrase of the master SSID in the vault – otherwise the role switches it off again with the
+      # next apply ($cfmPskMissing), and every secret push would toggle it.
+      # If the push switches it on, its own radios lack the other SSIDs: the role did not provision them while the
+      # CAPsMAN was off (capsmanRadios). Then trigger a forced apply - only after the new SV, otherwise it would still
+      # report the old one (found 2026-10-28)
       :set c ($c . ":local ra false;")
       :if ($iscm and [:len [$cfmVaultGet ("psk." . [:tostr ($cfmWifi->"master")])]] > 0) do={ :set c ($c . ":if (\$ok) do={ :onerror e in={ :if (![/interface/wifi/capsman/get enabled] and [:len [/interface/wifi/radio/find where local]] > 0) do={ :set ra true }; /interface/wifi/capsman/set enabled=yes } do={} };") }
       :set c ($c . ":if (\$ok) do={ /ppp/secret/set [find where name=\"cfm:key\"] comment=\"cfm-sys:key sv=" . $vv . "\" };")
@@ -260,7 +260,7 @@
   :local vn ($b . "/vault/" . [/system/identity/get name] . "-vault")
   /system/backup/save name=$vn password=$pw encryption=aes-sha256
   :delay 2s
-  # .backup ist für lesende SFTP-Nutzer (Git-Host) gesperrt -> als .bak ablegen
+  # .backup is blocked for SFTP users with read access (Git host) -> store it as .bak
   :onerror e in={ /file/remove [find where name=($vn . ".bak")] } do={}
   /file/set [find where name=($vn . ".backup")] name=($vn . ".bak")
   :local f ($b . "/meta/vault.dat")
@@ -271,9 +271,9 @@
   $cfmHook ev="vault"
 }
 
-# ---------- Identitätsprüfung (DS1.4, vor jedem Secret-Push) ----------
-# ssh-exec prüft keine Host-Schlüssel. Deshalb beweist das Gerät, dass es seinen
-# Geräteschlüssel kennt: sha512(Schlüssel . Zufallswert). ip= serial= -> true/false
+# ---------- Identity check (DS1.4, before every secret push) ----------
+# ssh-exec does not check host keys. So the device proves that it knows its device key: sha512(key . random value). ip=
+# serial= -> true/false
 :global cfmChallenge do={
   :global cfmVaultGet; :global cfmExec
   :local key [$cfmVaultGet ("mac." . $serial)]
@@ -284,8 +284,8 @@
   :return (($r->"output") ~ [:convert ($key . $n) transform=sha512 to=hex])
 }
 
-# ---------- Geräteschlüssel erneuern (DS1.4, nur per Befehl) ----------
-# Nicht während eines Applys: dessen Rollback-Sicherung ist mit dem alten Schlüssel verschlüsselt.
+# ---------- Renew device keys (DS1.4, only by command) ----------
+# Not during an apply: its rollback backup is encrypted with the old key.
 :global cfmRekey do={
   :global cfmInvLoad; :global cfmChallenge; :global cfmExec; :global cfmVaultSet; :global cfmManifests
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmIsPrimary; :global cfmEnrolled; :global cfmHostName
@@ -293,7 +293,7 @@
   :if (![$cfmIsPrimary]) do={ :error {%MGR014%} }
   :if ([:len $host] = 0 and $all != "yes") do={ :error {%SEC019%} }
   :local n 0
-  # sftp=yes: SFTP-/Host-Schlüssel statt Geräteschlüssel (DS2.5, lib/mgr-enroll.rsc); Manager zuletzt
+  # sftp=yes: SFTP/host key instead of the device key (DS2.5, lib/mgr-enroll.rsc); managers last
   :if ($sftp = "yes") do={
     :global cfmRekeySsh
     :foreach pass in={false;true} do={
@@ -320,7 +320,7 @@
     }
   }
   :if ($n > 0) do={
-    # Manifeste neu signieren; Vault-Version erhöhen, damit Backup-Manager und Vault-Backup nachziehen
+    # Sign the manifests again; increase the vault version so that backup manager and vault backup follow
     $cfmManifests
     :local f ([$cfmMB] . "/meta/vault.dat")
     :local vj [$cfmJson $f]

@@ -1,19 +1,19 @@
 # ============================================================
-# cfm lib/mgr-netbox.rsc – Manager: Soll-Daten für den NetBox-Abgleich (TODO 55)
+# cfm lib/mgr-netbox.rsc – manager: target data for the NetBox comparison (TODO 55)
 #   $cfmNetbox [ver=<N>]
-#     wertet die Site-Daten aus (Standard: letztes Release, ver=0: work/) und schreibt sie als JSON:
-#     state/netbox.json         Stand, global (domain, mgmtVlan), VLANs mit Netz und Gateway, feste Leases mit
-#                               Adresse, WireGuard (Netz, Router, Peers, Standorte), Inventar
-#     state/<name>/netbox.json  je Gerät das Hostfile (ohne ports), die Ports mit aufgelöstem Profil
-#                               (untagged, tagged, bridge, disabled; "*" = portDefault), Bond-Slaves, MLAG
-#     Rückgabe: Anzahl Geräte. tools/netbox-compare.py liest diese Dateien zusammen mit state/<name>/status.dat
-#     und state/<name>/export.rsc (Ist) und vergleicht sie mit NetBox. Die Site-Daten selbst ändert nichts.
-#     Die Daten werden je Gerät neu geladen: Ein Hostfile darf zentrale Daten überschreiben (Admin-Guide 4).
-#   $cfmNetboxOut   für das Skript cfm-netbox-run (global.rsc netbox): $cfmNetbox, dann "CFMNB=<n>" und die Dateien
-#                   für den Abgleich als Text (state/netbox.json, je Gerät netbox.json, status.dat, export.rsc; je Datei
-#                   "##CFMF <pfad>" oder "##CFMF <pfad> NONE", je Stück "##CFMC <offset>" und die Daten). Der User
-#                   cfm-netbox (ssh,read) darf /file/read nicht selbst, das Skript läuft mit den Rechten des Eigentümers
-#   $cfmCheckNetbox w=<work>   Prüfung von global.rsc netbox (aus $cfmCheck): from, authorized_keys.cfm-netbox
+#     evaluates the site data (default: last release, ver=0: work/) and writes them as JSON:
+#     state/netbox.json         state, global (domain, mgmtVlan), VLANs with network and gateway, static leases with
+#                               address, WireGuard (network, routers, peers, sites), inventory
+#     state/<name>/netbox.json  per device the host file (without ports), the ports with the resolved profile
+#                               (untagged, tagged, bridge, disabled; "*" = portDefault), bond slaves, MLAG
+#     Returns: number of devices. tools/netbox-compare.py reads these files together with state/<name>/status.dat
+#     and state/<name>/export.rsc (actual) and compares them with NetBox. Nothing changes the site data themselves.
+#     The data are loaded anew per device: a host file may override central data (admin guide 4).
+#   $cfmNetboxOut   for the script cfm-netbox-run (global.rsc netbox): $cfmNetbox, then "CFMNB=<n>" and the files
+#                   for the comparison as text (state/netbox.json, per device netbox.json, status.dat, export.rsc; per file
+#                   "##CFMF <path>" or "##CFMF <path> NONE", per piece "##CFMC <offset>" and the data). The user
+#                   cfm-netbox (ssh,read) may not run /file/read itself, the script runs with the rights of its owner
+#   $cfmCheckNetbox w=<work>   check of global.rsc netbox (from $cfmCheck): from, authorized_keys.cfm-netbox
 # ============================================================
 
 :global cfmNetbox do={
@@ -22,7 +22,7 @@
   :global cfmVlans; :global cfmHost; :global cfmProfile; :global cfmLeases; :global cfmNet; :global cfmMlagOf
   :global cfmVids; :global cfmWg; :global cfmWrite; :global cfmEnrolled; :global cfmNow; :global cfmStFlush
   :local b [$cfmMB]
-  # Die Werkzeuge lesen state/<name>/status.dat neben den Dateien von hier: aktuellen Stand ablegen
+  # The tools read state/<name>/status.dat next to the files from here: store the current state
   $cfmStFlush
   :local v [:tonum ([$cfmRings]->"latest")]
   :if ([:len [:tostr $ver]] > 0) do={ :set v [:tonum $ver] }
@@ -30,9 +30,9 @@
   :if ($v > 0) do={ :set dir ($b . "/archive/v" . $v) }
   :if (![$cfmFileEx ($dir . "/global.rsc")]) do={ :error ({%NBX001 dir=$dir%}) }
   :local inv [$cfmInvLoad]
-  # hold=yes: Ein Apply auf diesem Gerät wartet, bis alle Hostfiles gelesen sind (cfmMgrData, $cfmLoadData)
+  # hold=yes: an apply on this device waits until all host files have been read (cfmMgrData, $cfmLoadData)
   $cfmLoadData ver=$v hold="yes"
-  # --- VLANs mit Netz und Gateway (bei VRRP die VIP) ---
+  # --- VLANs with network and gateway (with VRRP the VIP) ---
   :local vl ({})
   :foreach vid,vv in=$cfmVlans do={
     :local e ({"name"=[:tostr ($vv->"name")];"zone"=[:tostr ($vv->"zone")];"l3"=([:tostr ($vv->"l3")] != "no");"dhcp"=[:tostr ($vv->"dhcp")];"isolate"=([:tostr ($vv->"isolate")] = "yes")})
@@ -40,7 +40,7 @@
     :if ([:len ($nn->"net")] > 0) do={ :set ($e->"net") ($nn->"net"); :set ($e->"gw") [:tostr ($nn->"gw")] }
     :set ($vl->$vid) $e
   }
-  # --- feste Leases (DN1.1) mit voller Adresse ---
+  # --- static leases (DN1.1) with the full address ---
   :local ls ({})
   :foreach vid,l in=$cfmLeases do={
     :local nn [$cfmNet $vid]
@@ -50,7 +50,7 @@
       :set ($ls->[:len $ls]) ({"vlan"=$vid;"name"=$ln;"mac"=[:tostr ($ld->"mac")];"ip"=$a})
     }
   }
-  # --- WireGuard (DR4.1-DR4.3): Router .1 im Netz, Peers, Standorte; Schlüssel nicht ---
+  # --- WireGuard (DR4.1-DR4.3): router .1 in the network, peers, sites; not the keys ---
   :local wg ({})
   :if ([:typeof $cfmWg] = "array") do={
     :local wn [:tostr ($cfmWg->"net")]
@@ -76,7 +76,7 @@
   }
   :local g ({"domain"=[:tostr ($cfmG->"domain")];"mgmtVlan"=[:tostr ($cfmG->"mgmtVlan")]})
   $cfmWrite ($b . "/state/netbox.json") [:serialize to=json ({"v"=$v;"t"=[$cfmNow];"g"=$g;"vlans"=$vl;"leases"=$ls;"wg"=$wg;"inv"=$hl})]
-  # --- je Gerät: Hostfile und Ports mit aufgelöstem Profil ---
+  # --- per device: host file and ports with the resolved profile ---
   :local n 0
   :foreach hn,hd in=$inv do={
     :if ($n > 0) do={ $cfmLoadData ver=$v hold="yes" own="yes" }
@@ -90,7 +90,8 @@
     :foreach p,spec in=($cfmHost->"ports") do={ :set ($pl->$p) [:tostr $spec] }
     :local def [:tostr ($cfmHost->"portDefault")]
     :if ([:len $def] > 0) do={ :set ($pl->"*") $def }
-    # Slaves eines Bonds (DP2.1) bzw. MLAG-Bonds/-Peers (DP2.2) -> Name des Bonds; ports/portDefault gelten für sie nicht
+    # Slaves of a bond (DP2.1) or of MLAG bonds/peers (DP2.2) -> name of the bond; ports/portDefault do not apply to
+    # them
     :local slv ({})
     :foreach bn,bd in=($cfmHost->"bonds") do={ :foreach s in=[:toarray ($bd->"slaves")] do={ :set ($slv->[:tostr $s]) $bn } }
     :local hm [$cfmMlagOf $hn]
@@ -120,8 +121,8 @@
       :set ($po->$p) $e
     }
     :set ($h->"ports") $po
-    # umschaltbare Ports (DP1.4, TODO 112): das alt-Profil aufgelöst, damit der Abgleich einen umgeschalteten Port
-    # erkennt statt "Release noch nicht angewendet?" zu melden
+    # switchable ports (DP1.4, TODO 112): the alt profile resolved, so that the comparison recognizes a switched port
+    # instead of reporting "release not applied yet?"
     :local pa ({})
     :if ([:typeof ($cfmHost->"portSwitch")] = "array") do={
       :foreach nm,x in=($cfmHost->"portSwitch") do={

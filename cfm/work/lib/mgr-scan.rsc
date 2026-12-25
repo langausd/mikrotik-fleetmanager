@@ -111,7 +111,7 @@
     :set bd [:tostr ($sc->"band")]
     :if ($tn = 0 and ($bd = "2" or [:len ($sc->"aps")] = 0)) do={ :put {%SCN023%}; :return false }
   } else={
-    # rsc-check: allow json-typ (t only for humans, cfm does not read it back)
+    # rsc-check: allow json-type (t only for humans, cfm does not read it back)
     :set sc ({"band"=$bd;"t"=([/system/clock/get date] . " " . [/system/clock/get time]);"own"=({});"aps"=({});"pw"=({})})
     # host=: insert into the last measurement of the same band (the other APs do not have to scan again)
     :if ([:len $host] > 0) do={

@@ -30,7 +30,7 @@ import i18n  # noqa: E402
 T = i18n.translator(i18n.tool_lang(i18n.argv_opt("--lang")))
 LEVEL = {FEHLER: "TRC015", HINWEIS: "TRC016"}  # level in the output (language), FEHLER/HINWEIS stay the codes
 
-REGELN = {'klammer-anfang': T('TRC001'), 'escape-argument': T('TRC002'), 'return-onerror': T('TRC003'), 'geraetemenue': T('TRC004'), 'array-klammern': T('TRC005'), 'leeres-array': T('TRC006'), 'kommentar-im-array': T('TRC007'), 'import-verbose': T('TRC008'), 'syntax': T('TRC009'), 'dateigroesse': T('TRC010'), 'dotfile': T('TRC011'), 'json-typ': T('TRC012'), 'log-ascii': T('TRC013'), 'feature-modul': T('TRC014'), 'global-fehlt': T('TRC026'), 'funktion-fehlt': T('TRC027')}
+REGELN = {'bracket-start': T('TRC001'), 'escape-argument': T('TRC002'), 'return-onerror': T('TRC003'), 'device-menu': T('TRC004'), 'array-parentheses': T('TRC005'), 'empty-array': T('TRC006'), 'comment-in-array': T('TRC007'), 'import-verbose': T('TRC008'), 'syntax': T('TRC009'), 'file-size': T('TRC010'), 'dotfile': T('TRC011'), 'json-type': T('TRC012'), 'log-ascii': T('TRC013'), 'feature-module': T('TRC014'), 'missing-global': T('TRC026'), 'missing-function': T('TRC027')}
 
 # Menus that only exist on certain devices, with additional packages or from a certain RouterOS version on
 # (ip/ssh/known-hosts: from 7.25 on, on 7.24.5 a syntax error when parsing lib.rsc, DS1.5.1)
@@ -56,6 +56,11 @@ FEATNAME = re.compile(r"[a-z-]+\.[a-z0-9-]+")
 GROESSE_MAX = 60000        # like cfmParseWork in cfm/work/lib/mgr-core.rsc
 GROESSE_HINWEIS = 50000
 ALLOW = re.compile(r"rsc-check:\s*(?:allow|erlaubt)\s+([\w,-]+)")  # erlaubt: name until 0.9.2
+# Rule names until 0.9.2: still valid in exceptions (site data keep their comments)
+OLD_NAMES = {"klammer-anfang": "bracket-start", "geraetemenue": "device-menu", "array-klammern": "array-parentheses",
+             "leeres-array": "empty-array", "kommentar-im-array": "comment-in-array", "dateigroesse": "file-size",
+             "json-typ": "json-type", "feature-modul": "feature-module", "global-fehlt": "missing-global",
+             "funktion-fehlt": "missing-function"}
 IMPORT = ("/import", ":import", "import")
 # Subdirectories of an overlay that tools/upload-seed.sh uploads (plus files at the top level)
 UPLOAD_DIRS = ("hosts", "roles", "lib", "meta")
@@ -180,18 +185,18 @@ def check_rsc(path, text):
             if fr.kind == "block":
                 fr.words.append(val)
             if GERAETEMENUES.match(val):
-                add(line, "geraetemenue")
+                add(line, "device-menu")
             if val.lower() == "verbose=yes" and any(w in IMPORT for w in fr.words):
                 add(line, "import-verbose")
         elif kind in "([{":
             if kind == "[" and fr.kind == "block" and fr.first and at_line_start:
-                add(line, "klammer-anfang")
+                add(line, "bracket-start")
             onerr = fr.onerr
             data = False
             if kind == "{":
                 pw = fr.prev[1] if fr.prev and fr.prev[0] == "W" else ""
                 if direct and pw.endswith("="):
-                    add(line, "array-klammern")
+                    add(line, "array-parentheses")
                 if pw == "in=" and fr.words[:1] == [":onerror"]:
                     onerr = True
                 elif pw == "do=" and fr.words[:1] in ([":global"], [":local"]):
@@ -217,7 +222,7 @@ def check_rsc(path, text):
             if stack[-1].data:
                 daten.append((stack[-1].line, line))
             if stack[-1].assign and stack[-1].ntok == 0:
-                add(stack[-1].line, "leeres-array")
+                add(stack[-1].line, "empty-array")
             stack.pop()
             fr = stack[-1]
         fr.first, fr.prev = False, (kind, val)
@@ -228,9 +233,9 @@ def check_rsc(path, text):
             daten.append((fr.line, letzte))
     for line, _txt in comments:
         if any(a <= line < e for a, e in daten):
-            add(line, "kommentar-im-array")
+            add(line, "comment-in-array")
 
-    # json-typ: only in files that write JSON; variables per section (function :global … do={ up to the "}" at the start
+    # json-type: only in files that write JSON; variables per section (function :global … do={ up to the "}" at the start
     # of a line), so that locals of the same name elsewhere do not count
     if ":serialize" in text:
         quelle = re.compile(JSON_QUELLE)
@@ -251,7 +256,7 @@ def check_rsc(path, text):
                     wert = zeile[m.end():].lstrip()
                     wert = wert[1:].lstrip() if wert.startswith("(") else wert
                     if quelle.match(wert) or (var and var.match(wert)):
-                        add(no + 1, "json-typ")
+                        add(no + 1, "json-type")
 
     stufe = FEHLER if "/cfm/work/" in "/" + path.replace(os.sep, "/") else HINWEIS
     for no, zeile in enumerate(text.split("\n"), 1):
@@ -278,17 +283,17 @@ def check_rsc(path, text):
             if ok and work is not None and os.path.isdir(os.path.join(work, "lib")):
                 ok = os.path.isfile(os.path.join(work, "lib", name + ".rsc"))
             if not ok:
-                add(no, "feature-modul")
+                add(no, "feature-module")
 
     if FRAMEWORK.search(q):
         for name, no in ohne_deklaration(toks):
-            out.append(Finding(path, no, FEHLER, "global-fehlt", REGELN["global-fehlt"] + " (" + name + ")"))
+            out.append(Finding(path, no, FEHLER, "missing-global", REGELN["missing-global"] + " (" + name + ")"))
 
     erlaubt = {}
     for line, txt in comments:
         m = ALLOW.search(txt)
         if m:
-            erlaubt.setdefault(line, set()).update(m.group(1).split(","))
+            erlaubt.setdefault(line, set()).update(OLD_NAMES.get(x, x) for x in m.group(1).split(","))
     out = [f for f in out if f.rule not in erlaubt.get(f.line, set()) | erlaubt.get(f.line - 1, set())]
     return sorted(set(out), key=lambda f: (f.line, f.rule))
 
@@ -342,7 +347,7 @@ def check_calls(files, root):
         for k, (art, wert, zeile, _) in enumerate(toks):
             m = re.fullmatch(r"\$(cfm\w+)", wert) if art == "W" else None
             if m and m.group(1) not in da and (k == 0 or toks[k - 1][0] in ("[", "NL", ";", "{")):
-                rufe.append(Finding(path, zeile, FEHLER, "funktion-fehlt", REGELN["funktion-fehlt"] + " (" + m.group(1) + ")"))
+                rufe.append(Finding(path, zeile, FEHLER, "missing-function", REGELN["missing-function"] + " (" + m.group(1) + ")"))
     return rufe
 
 
@@ -373,9 +378,9 @@ def check_file(path, data, upload=True):
         out.append(Finding(path, 1, FEHLER, "dotfile", REGELN["dotfile"]))
     if work or (p.endswith(".rsc") and upload):
         if len(data) > GROESSE_MAX:
-            out.append(Finding(path, 1, FEHLER, "dateigroesse", REGELN["dateigroesse"]))
+            out.append(Finding(path, 1, FEHLER, "file-size", REGELN["file-size"]))
         elif len(data) > GROESSE_HINWEIS:
-            out.append(Finding(path, 1, HINWEIS, "dateigroesse", REGELN["dateigroesse"]))
+            out.append(Finding(path, 1, HINWEIS, "file-size", REGELN["file-size"]))
     if p.endswith(".rsc"):
         out += check_rsc(path, data.decode("utf-8", "replace"))
     return out
@@ -441,7 +446,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.regeln:
         for rule, text in REGELN.items():
-            print(f"{rule:16} {text}")
+            print(f"{rule:17} {text}")
         return 0
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     if a.pfade:

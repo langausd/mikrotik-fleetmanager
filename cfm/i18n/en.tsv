@@ -1941,13 +1941,13 @@ TRC014	-	$cfmFeat/$cfmBody "<role>.<feature>" (DG4.6): the name does not match l
 TRC015	-	ERROR
 TRC016	-	NOTE
 TRC017	-	check RouterOS scripts (.rsc) statically for known pitfalls.
-TRC018	-	exception: # rsc-check: erlaubt <rule> in the line above.
+TRC018	-	exception: # rsc-check: allow <rule> in the line above.
 TRC019	-	files or directories (default: all Git files)
 TRC020	-	check staged files (pre-commit hook)
 TRC021	-	list the rules
 TRC022	-	rsc-check: git not usable ({e}); give paths
 TRC023	-	rsc-check: {n} files checked, {f} errors, {h} notes
-TRC024	-	rsc-check: commit aborted (exception: # rsc-check: erlaubt <rule>; skip: git commit --no-verify)
+TRC024	-	rsc-check: commit aborted (exception: # rsc-check: allow <rule>; skip: git commit --no-verify)
 TRC025	-	output language (de, en; otherwise CFM_LANG or locale)
 TRC026	-	global not declared with :global in this function: it is empty there, without an error
 TRC027	-	cfm function does not exist anywhere: the call runs without an error and returns nothing

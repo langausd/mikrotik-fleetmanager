@@ -166,7 +166,7 @@
     :onerror e in={ :set ch [/system/package/update/get channel] } do={}
     :set ros ($ros . " (" . $ch . ")")
   }
-  # rsc-check: allow json-typ (channel behind it, see above)
+  # rsc-check: allow json-type (channel behind it, see above)
   :set ($s->"ros") $ros
   :set ($s->"model") [/system/resource/get board-name]
   # RouterBOARD model (e.g. C52iG-5HaxD2HaxD instead of "hAP ax²"): with it the NetBox import finds the device type in

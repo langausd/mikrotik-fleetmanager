@@ -12,8 +12,8 @@ rc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rc)
 
 
-def rules(text, path="x.rsc", ohne=("global-fehlt",)):
-    """Rules with a finding; global-fehlt only on request (the snippets here do not declare their globals)"""
+def rules(text, path="x.rsc", ohne=("missing-global",)):
+    """Rules with a finding; missing-global only on request (the snippets here do not declare their globals)"""
     return sorted({f.rule for f in rc.check_file(path, text.encode())} - set(ohne))
 
 
@@ -23,8 +23,8 @@ def lines(text, path="x.rsc"):
 
 class KlammerAnfang(unittest.TestCase):
     def test_fund(self):
-        self.assertEqual(lines(':global f\n[$f x=1]\n'), [(2, "klammer-anfang")])
-        self.assertEqual(rules('  [/system/identity/get name]\n'), ["klammer-anfang"])
+        self.assertEqual(lines(':global f\n[$f x=1]\n'), [(2, "bracket-start")])
+        self.assertEqual(rules('  [/system/identity/get name]\n'), ["bracket-start"])
 
     def test_kein_fund(self):
         self.assertEqual(rules(':local a [$f x=1]\n$f x=1\n'), [])
@@ -35,9 +35,9 @@ class KlammerAnfang(unittest.TestCase):
 
 class LeeresArray(unittest.TestCase):
     def test_fund(self):
-        self.assertEqual(lines(':global a {}\n'), [(1, "leeres-array")])
-        self.assertEqual(lines('# x\n:global a {\n}\n'), [(2, "leeres-array")])
-        self.assertEqual(rules(':local a {}\n'), ["leeres-array"])
+        self.assertEqual(lines(':global a {}\n'), [(1, "empty-array")])
+        self.assertEqual(lines('# x\n:global a {\n}\n'), [(2, "empty-array")])
+        self.assertEqual(rules(':local a {}\n'), ["empty-array"])
 
     def test_kein_fund(self):
         self.assertEqual(rules(':global a ({})\n'), [])
@@ -50,8 +50,8 @@ class LeeresArray(unittest.TestCase):
 class KommentarImArray(unittest.TestCase):
     def test_fund(self):
         self.assertEqual(lines(':global p {\n  "a"={"x"=1};\n  # Kommentar\n  "b"={"x"=2}\n}\n'),
-                         [(3, "kommentar-im-array")])
-        self.assertEqual(rules(':local v {\n  "a"=1;\n  # dazu\n  "b"=2\n}\n'), ["kommentar-im-array"])
+                         [(3, "comment-in-array")])
+        self.assertEqual(rules(':local v {\n  "a"=1;\n  # dazu\n  "b"=2\n}\n'), ["comment-in-array"])
 
     def test_kein_fund(self):
         self.assertEqual(rules('# davor\n:global p {\n  "a"=1\n}\n# danach\n'), [])
@@ -89,9 +89,9 @@ class ReturnOnerror(unittest.TestCase):
 
 class Geraetemenue(unittest.TestCase):
     def test_fund(self):
-        self.assertEqual(rules('/system/routerboard/settings/set auto-upgrade=yes\n'), ["geraetemenue"])
-        self.assertEqual(rules(':local s [/interface/ethernet/switch/find]\n'), ["geraetemenue"])
-        self.assertEqual(rules(':local k [/ip/ssh/known-hosts/find]\n'), ["geraetemenue"])
+        self.assertEqual(rules('/system/routerboard/settings/set auto-upgrade=yes\n'), ["device-menu"])
+        self.assertEqual(rules(':local s [/interface/ethernet/switch/find]\n'), ["device-menu"])
+        self.assertEqual(rules(':local k [/ip/ssh/known-hosts/find]\n'), ["device-menu"])
         self.assertEqual(rules(':local f [:parse "/ip/ssh/known-hosts/remove \\$1"]\n'), [])
 
     def test_kein_fund(self):
@@ -102,7 +102,7 @@ class Geraetemenue(unittest.TestCase):
 
 class ArrayKlammern(unittest.TestCase):
     def test_fund(self):
-        self.assertEqual(rules('$cfmEnsure m="/x" k="y" p={"a"=1}\n'), ["array-klammern"])
+        self.assertEqual(rules('$cfmEnsure m="/x" k="y" p={"a"=1}\n'), ["array-parentheses"])
 
     def test_kein_fund(self):
         self.assertEqual(rules('$cfmEnsure m="/x" k="y" p=({"a"=1})\n'), [])
@@ -134,27 +134,30 @@ class Syntax(unittest.TestCase):
 
 class Ausnahme(unittest.TestCase):
     def test_zeile_darueber(self):
-        self.assertEqual(rules('# rsc-check: allow klammer-anfang\n[$f]\n'), [])
+        self.assertEqual(rules('# rsc-check: allow bracket-start\n[$f]\n'), [])
 
     def test_zeilenende(self):
         self.assertEqual(rules('/import x.rsc verbose=yes ;# rsc-check: erlaubt import-verbose\n'), [])
 
     def test_andere_regel_bleibt(self):
-        self.assertEqual(rules('# rsc-check: erlaubt syntax\n[$f]\n'), ["klammer-anfang"])
+        # names until 0.9.2, in site data
+        self.assertEqual(rules('# rsc-check: erlaubt klammer-anfang\n[$f]\n'), [])
+        self.assertEqual(set(rc.OLD_NAMES.values()) - set(rc.REGELN), set())
+        self.assertEqual(rules('# rsc-check: erlaubt syntax\n[$f]\n'), ["bracket-start"])
 
 
 class JsonTyp(unittest.TestCase):
     def test_fund(self):
         self.assertEqual(lines(':local s ({})\n:set ($s->"ros") [/system/resource/get version]\n:put [:serialize to=json $s]\n'),
-                         [(2, "json-typ")])
+                         [(2, "json-type")])
         self.assertEqual(lines(':local v [/system routerboard get upgrade-firmware]\n:set ($st->"fw") $v\n'
-                               ':put [:serialize to=json $st]\n'), [(2, "json-typ")])
+                               ':put [:serialize to=json $st]\n'), [(2, "json-type")])
         # through a :parse function (menu missing on a CHR) as with the error of the firmware lock
         self.assertEqual(lines(':local fu [:parse ":return [/system/routerboard/get upgrade-firmware]"]\n'
                                ':set u [$fu]\n:set ($st->"fw") $u\n:put [:serialize to=json $st]\n'),
-                         [(3, "json-typ")])
+                         [(3, "json-type")])
         self.assertEqual(rules(':local ix ({"d"=([/system/clock/get date] . " x")})\n:put [:serialize to=json $ix]\n'),
-                         ["json-typ"])
+                         ["json-type"])
 
     def test_kein_fund(self):
         # Prefix in front, no JSON in the file, local of the same name in another function
@@ -162,22 +165,22 @@ class JsonTyp(unittest.TestCase):
         self.assertEqual(rules(':set ($s->"ros") [/system/resource/get version]\n'), [])
         self.assertEqual(rules(':global a do={\n  :local cur [/system/resource/get version]\n}\n'
                                ':global b do={\n  :set ($s->"f") $cur\n  :put [:serialize to=json $s]\n}\n'), [])
-        self.assertEqual(rules('# rsc-check: allow json-typ\n:set ($s->"ros") [/system/resource/get version]\n'
+        self.assertEqual(rules('# rsc-check: allow json-type\n:set ($s->"ros") [/system/resource/get version]\n'
                                ':put [:serialize to=json $s]\n'), [])
 
 class Dateien(unittest.TestCase):
     def test_groesse(self):
         big = "# " + "x" * (rc.GROESSE_MAX + 10) + "\n"
-        self.assertEqual(rc.check_file("cfm/work/lib/a.rsc", big.encode())[0][2:4], (rc.FEHLER, "dateigroesse"))
+        self.assertEqual(rc.check_file("cfm/work/lib/a.rsc", big.encode())[0][2:4], (rc.FEHLER, "file-size"))
         mid = "# " + "x" * (rc.GROESSE_HINWEIS + 10) + "\n"
-        self.assertEqual(rc.check_file("cfm/work/lib/a.rsc", mid.encode())[0][2:4], (rc.HINWEIS, "dateigroesse"))
-        self.assertEqual(rc.check_file("cfm/work/meta/x.dat", big.encode())[0][2:4], (rc.FEHLER, "dateigroesse"))
+        self.assertEqual(rc.check_file("cfm/work/lib/a.rsc", mid.encode())[0][2:4], (rc.HINWEIS, "file-size"))
+        self.assertEqual(rc.check_file("cfm/work/meta/x.dat", big.encode())[0][2:4], (rc.FEHLER, "file-size"))
 
     def test_groesse_overlay(self):
         # TODO 60: in an overlay the size only counts for files that upload-seed.sh uploads
         big = "# " + "x" * (rc.GROESSE_MAX + 10) + "\n"
         self.assertEqual(rc.check_file("site/ist/export.rsc", big.encode(), upload=False), [])
-        self.assertEqual(rc.check_file("site/hosts/sw1.rsc", big.encode())[0][2:4], (rc.FEHLER, "dateigroesse"))
+        self.assertEqual(rc.check_file("site/hosts/sw1.rsc", big.encode())[0][2:4], (rc.FEHLER, "file-size"))
         self.assertEqual([rc.hochgeladen(x) for x in ("vlans.rsc", "hosts/sw1.rsc", "meta/inventory.rsc",
                                                        "ist/export.rsc", "umzug/2026/leases-A.rsc")],
                          [True, True, True, False, False])
@@ -219,14 +222,14 @@ class LogAscii(unittest.TestCase):
 
 class FeatureModul(unittest.TestCase):
     def test_fund(self):
-        self.assertEqual(rules('$cfmFeat "Base.SNMP"\n'), ["feature-modul"])                  # Name
-        self.assertEqual(rules('$cfmFeat "snmp"\n'), ["feature-modul"])                       # without the role
-        self.assertEqual(rules('$cfmFeat "router.dns"\n', "site/roles/base.rsc"), ["feature-modul"])  # foreign role
-        self.assertEqual(rules(':local b [$cfmBody "Router.DnsReq"]\n'), ["feature-modul"])             # script body
+        self.assertEqual(rules('$cfmFeat "Base.SNMP"\n'), ["feature-module"])                  # Name
+        self.assertEqual(rules('$cfmFeat "snmp"\n'), ["feature-module"])                       # without the role
+        self.assertEqual(rules('$cfmFeat "router.dns"\n', "site/roles/base.rsc"), ["feature-module"])  # foreign role
+        self.assertEqual(rules(':local b [$cfmBody "Router.DnsReq"]\n'), ["feature-module"])             # script body
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "cfm/work/lib"))
             self.assertEqual(rules('$cfmFeat "base.fehlt"\n', os.path.join(d, "cfm/work/roles/base.rsc")),
-                             ["feature-modul"])
+                             ["feature-module"])
 
     def test_kein_fund(self):
         self.assertEqual(rules('$cfmFeat "base.snmp"\n', "site/roles/router.rsc"), [])
@@ -244,8 +247,8 @@ class FeatureModul(unittest.TestCase):
 class Framework(unittest.TestCase):
     def test_global_fehlt(self):
         fund = ':global cfmF do={\n  :global cfmMB\n  :local g do={ :put $cfmMB }\n  :return ([$cfmMB] . $cfmG)\n}\n'
-        self.assertEqual(lines(fund, "x/lib/mgr-x.rsc"), [(3, "global-fehlt"), (4, "global-fehlt")])   # each body on its own
-        self.assertEqual(lines(':global cfmF do={\n  :put "a $cfmX"\n}\n', "x/roles/a.rsc"), [(2, "global-fehlt")])
+        self.assertEqual(lines(fund, "x/lib/mgr-x.rsc"), [(3, "missing-global"), (4, "missing-global")])   # each body on its own
+        self.assertEqual(lines(':global cfmF do={\n  :put "a $cfmX"\n}\n', "x/roles/a.rsc"), [(2, "missing-global")])
         self.assertEqual(lines(fund, "x/hosts/sw1.rsc"), [])                                    # only lib/ and roles/
         self.assertEqual(lines(':global cfmF do={\n  :global cfmG; :set cfmG 1; :put "\\$cfmX"\n}\n', "x/lib/a.rsc"), [])
 
@@ -255,7 +258,7 @@ class Framework(unittest.TestCase):
             with open(os.path.join(d, "cfm/work/lib/a.rsc"), "w") as fh:
                 fh.write(":global cfmDa do={ :return 1 }\n")
             f = rc.check_calls([("work/lib/b.rsc", b":put [$cfmDa]\n:put [$cfmWeg 1]\n$cfmWeg\n:put $cfmWert\n")], d)
-        self.assertEqual([(x.line, x.rule) for x in f], [(2, "funktion-fehlt"), (3, "funktion-fehlt")])
+        self.assertEqual([(x.line, x.rule) for x in f], [(2, "missing-function"), (3, "missing-function")])
 
 
 if __name__ == "__main__":

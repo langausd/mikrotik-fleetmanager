@@ -21,7 +21,7 @@
 #      $cfmEnsure m="/interface/bridge" k="br" p=({"name"="bridge"})
 #  * Put array literals in calls into parentheses: p=({...})
 #  * RouterOS reads an empty array directly after :global/:local ({} or {\n}) as a code block - syntax error with
-#    /import. Write ({}) (tools/rsc-check.py: leeres-array).
+#    /import. Write ({}) (tools/rsc-check.py: empty-array).
 #  * A string literal with an escape (\n, \", \$) directly as an argument of your own function is a syntax error
 #    (positional and k="…", console as well as /import, 7.24.5; built-in commands such as :pick are not affected). Put
 #    it into parentheses or into a local first:

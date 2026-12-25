@@ -773,7 +773,7 @@
     :onerror e in={ /file/copy $f name=$t } do={ $cfmWrite $t $c }
     :set ($idx->$rel) [:convert $c transform=sha512 to=hex]
   }
-  # rsc-check: allow json-typ (date only for humans, cfm does not read it back)
+  # rsc-check: allow json-type (date only for humans, cfm does not read it back)
   :local ix ({"v"=$v;"msg"=[:tostr $msg];"date"=([/system/clock/get date] . " " . [/system/clock/get time]);"files"=$idx})
   $cfmWrite ($b . "/archive/v" . $v . "/index.dat") [:serialize to=json $ix]
   :local now [$cfmNow]

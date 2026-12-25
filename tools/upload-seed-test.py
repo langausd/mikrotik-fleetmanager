@@ -334,7 +334,7 @@ class UploadSeed(unittest.TestCase):
         r = subprocess.run([str(ROOT / "tools/upload-seed.sh"), "admin@manager", "--overlay", ov, "--site"],
                            env=self.env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
-        self.assertIn("kommentar-im-array", r.stderr)
+        self.assertIn("comment-in-array", r.stderr)
         self.assertIn("nichts hochgeladen", r.stderr)
         with open(self.log) as fh:
             self.assertNotIn("put ", fh.read())

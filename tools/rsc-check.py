@@ -16,6 +16,7 @@ Ausnahme für eine Zeile: Kommentar in der Zeile darüber oder am Zeilenende (;#
 Exit-Code 1 bei Fehlern; Hinweise ändern ihn nicht.
 """
 import argparse
+import glob
 import os
 import re
 import subprocess
@@ -29,7 +30,7 @@ import i18n  # noqa: E402
 T = i18n.translator(i18n.tool_lang(i18n.argv_opt("--lang")))
 LEVEL = {FEHLER: "TRC015", HINWEIS: "TRC016"}  # Stufe in der Ausgabe (Sprache), FEHLER/HINWEIS bleiben die Codes
 
-REGELN = {'klammer-anfang': T('TRC001'), 'escape-argument': T('TRC002'), 'return-onerror': T('TRC003'), 'geraetemenue': T('TRC004'), 'array-klammern': T('TRC005'), 'leeres-array': T('TRC006'), 'kommentar-im-array': T('TRC007'), 'import-verbose': T('TRC008'), 'syntax': T('TRC009'), 'dateigroesse': T('TRC010'), 'dotfile': T('TRC011'), 'json-typ': T('TRC012'), 'log-ascii': T('TRC013'), 'feature-modul': T('TRC014')}
+REGELN = {'klammer-anfang': T('TRC001'), 'escape-argument': T('TRC002'), 'return-onerror': T('TRC003'), 'geraetemenue': T('TRC004'), 'array-klammern': T('TRC005'), 'leeres-array': T('TRC006'), 'kommentar-im-array': T('TRC007'), 'import-verbose': T('TRC008'), 'syntax': T('TRC009'), 'dateigroesse': T('TRC010'), 'dotfile': T('TRC011'), 'json-typ': T('TRC012'), 'log-ascii': T('TRC013'), 'feature-modul': T('TRC014'), 'global-fehlt': T('TRC026'), 'funktion-fehlt': T('TRC027')}
 
 # Menüs, die es nur auf bestimmten Geräten, mit Zusatzpaketen oder erst ab einer RouterOS-Version gibt
 # (ip/ssh/known-hosts: ab 7.25, auf 7.24.5 ein Syntaxfehler beim Parsen von lib.rsc, DS1.5.1)
@@ -280,6 +281,10 @@ def check_rsc(path, text):
             if not ok:
                 add(no, "feature-modul")
 
+    if FRAMEWORK.search(q):
+        for name, no in ohne_deklaration(toks):
+            out.append(Finding(path, no, FEHLER, "global-fehlt", REGELN["global-fehlt"] + " (" + name + ")"))
+
     erlaubt = {}
     for line, txt in comments:
         m = ERLAUBT.search(txt)
@@ -287,6 +292,59 @@ def check_rsc(path, text):
             erlaubt.setdefault(line, set()).update(m.group(1).split(","))
     out = [f for f in out if f.rule not in erlaubt.get(f.line, set()) | erlaubt.get(f.line - 1, set())]
     return sorted(set(out), key=lambda f: (f.line, f.rule))
+
+
+FRAMEWORK = re.compile(r"(^|/)(lib|roles)/[^/]+\.rsc$")
+DEFINIERT = re.compile(r":(?:global|set|local)\s+(cfm\w+)\s+(?:do=|\[|\$|\()")
+
+
+def ohne_deklaration(toks):
+    """Globals, die ein Funktionsrumpf nutzt, ohne sie dort per :global anzumelden -> [(Name, Zeile)]. RouterOS sieht sie
+    dann als leer, ohne Fehler. Jeder Rumpf (do={…} nach :global/:local/:set <name>) zählt für sich."""
+    rumpf = [(set(), [])]
+    alle, klammern, prev = [rumpf[0]], [], []
+    for art, wert, zeile, _ in toks:
+        if art == "W":
+            decl, use = rumpf[-1]
+            vor = prev[-1][1] if prev and prev[-1][0] == "W" else ""
+            m = re.match(r"\$(cfm\w+)", wert)
+            if m:
+                use.append((m.group(1), zeile))
+            if vor == ":set" and wert.startswith("cfm"):
+                use.append((wert, zeile))
+            if vor in (":global", ":local", ":for", ":foreach"):
+                decl.update(wert.split(","))
+        elif art == "STR":                    # "… $cfmX …" setzt den Wert ein, "\\$cfmX" gehört zu einem fremden Skript
+            rumpf[-1][1].extend((n, zeile) for n in re.findall(r"(?<!\\)\$(cfm\w+)", wert))
+        elif art == "{":
+            fn = len(prev) >= 3 and prev[-1][1] == "do=" and prev[-3][1] in (":global", ":local", ":set")
+            klammern.append(fn)
+            if fn:
+                rumpf.append((set(), []))
+                alle.append(rumpf[-1])
+        elif art == "}" and klammern and klammern.pop():
+            rumpf.pop()
+        prev = (prev + [(art, wert)])[-3:]
+    return [(n, z) for decl, use in alle for n, z in use if n not in decl]
+
+
+def check_calls(files, root):
+    """Aufrufe von cfm-Funktionen in lib/ und roles/, die es nirgends gibt (z.B. beim Umbau mit entfernt). RouterOS führt
+    einen solchen Aufruf ohne Fehler aus und liefert nichts. files: [(Pfad, Bytes, …)]; dazu der Baum unter root."""
+    da, rufe = set(), []
+    baum = [(p, open(p, "rb").read()) for d in ("lib", "roles") for p in glob.glob(os.path.join(root, "cfm/work", d, "*.rsc"))]
+    for path, data in [(f[0], f[1]) for f in files] + baum:
+        if FRAMEWORK.search(path.replace(os.sep, "/")):
+            da.update(DEFINIERT.findall(data.decode("utf-8", "replace")))
+    for path, data in [(f[0], f[1]) for f in files]:
+        if not FRAMEWORK.search(path.replace(os.sep, "/")):
+            continue
+        toks = tokenize(data.decode("utf-8", "replace"))[0]
+        for k, (art, wert, zeile, _) in enumerate(toks):
+            m = re.fullmatch(r"\$(cfm\w+)", wert) if art == "W" else None
+            if m and m.group(1) not in da and (k == 0 or toks[k - 1][0] in ("[", "NL", ";", "{")):
+                rufe.append(Finding(path, zeile, FEHLER, "funktion-fehlt", REGELN["funktion-fehlt"] + " (" + m.group(1) + ")"))
+    return rufe
 
 
 def check_file(path, data, upload=True):
@@ -395,7 +453,7 @@ def main(argv=None):
         except (OSError, subprocess.CalledProcessError) as e:
             print(T("TRC022", e=e), file=sys.stderr)
             return 2
-    findings = [f for p, data, up in files for f in check_file(p, data, up)]
+    findings = [f for p, data, up in files for f in check_file(p, data, up)] + check_calls(files, root)
     for f in sorted(findings, key=lambda f: (f.path, f.line, f.rule)):
         print(f"{f.path}:{f.line}: {T(LEVEL[f.level])} [{f.rule}] {f.text}")
     nf = sum(f.level == FEHLER for f in findings)

@@ -6,8 +6,8 @@
 :global cfmG; :global cfmVlans; :global cfmHost; :global cfmMf; :global cfmDl; :global cfmWg
 :global cfmEnsure; :global cfmSet; :global cfmProfile; :global cfmNet; :global cfmKeys
 :global cfmHas; :global cfmLog; :global cfmBlock; :global cfmDry
-:global cfmIds; :global cfmRun; :global cfmIndex; :global cfmIdx; :global cfmVids; :global cfmMlagOf
-:global cfmLeases; :global cfmMacUp; :global cfmVlanKey; :global cfmFeat; :global cfmCtx; :global cfmBkSsh
+:global cfmRun; :global cfmIndex; :global cfmIdx; :global cfmVids; :global cfmMlagOf
+:global cfmVlanKey; :global cfmFeat; :global cfmCtx; :global cfmBkSsh
 
 :local br "bridge"
 :local mv [:tostr ($cfmG->"mgmtVlan")]

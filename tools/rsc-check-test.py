@@ -12,8 +12,9 @@ rc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(rc)
 
 
-def rules(text, path="x.rsc"):
-    return sorted({f.rule for f in rc.check_file(path, text.encode())})
+def rules(text, path="x.rsc", ohne=("global-fehlt",)):
+    """Regeln mit Fund; global-fehlt nur auf Wunsch (die Schnipsel hier melden ihre Globals nicht an)"""
+    return sorted({f.rule for f in rc.check_file(path, text.encode())} - set(ohne))
 
 
 def lines(text, path="x.rsc"):
@@ -238,6 +239,23 @@ class FeatureModul(unittest.TestCase):
             os.makedirs(os.path.join(d, "cfm/work/lib"))
             open(os.path.join(d, "cfm/work/lib/base.snmp.rsc"), "w").close()
             self.assertEqual(rules('$cfmFeat "base.snmp"\n', os.path.join(d, "cfm/work/roles/base.rsc")), [])
+
+
+class Framework(unittest.TestCase):
+    def test_global_fehlt(self):
+        fund = ':global cfmF do={\n  :global cfmMB\n  :local g do={ :put $cfmMB }\n  :return ([$cfmMB] . $cfmG)\n}\n'
+        self.assertEqual(lines(fund, "x/lib/mgr-x.rsc"), [(3, "global-fehlt"), (4, "global-fehlt")])   # je Rumpf eigen
+        self.assertEqual(lines(':global cfmF do={\n  :put "a $cfmX"\n}\n', "x/roles/a.rsc"), [(2, "global-fehlt")])
+        self.assertEqual(lines(fund, "x/hosts/sw1.rsc"), [])                                    # nur lib/ und roles/
+        self.assertEqual(lines(':global cfmF do={\n  :global cfmG; :set cfmG 1; :put "\\$cfmX"\n}\n', "x/lib/a.rsc"), [])
+
+    def test_funktion_fehlt(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "cfm/work/lib"))
+            with open(os.path.join(d, "cfm/work/lib/a.rsc"), "w") as fh:
+                fh.write(":global cfmDa do={ :return 1 }\n")
+            f = rc.check_calls([("work/lib/b.rsc", b":put [$cfmDa]\n:put [$cfmWeg 1]\n$cfmWeg\n:put $cfmWert\n")], d)
+        self.assertEqual([(x.line, x.rule) for x in f], [(2, "funktion-fehlt"), (3, "funktion-fehlt")])
 
 
 if __name__ == "__main__":

@@ -1955,6 +1955,8 @@ TRC022	-	rsc-check: git not usable ({e}); give paths
 TRC023	-	rsc-check: {n} files checked, {f} errors, {h} notes
 TRC024	-	rsc-check: commit aborted (exception: # rsc-check: erlaubt <rule>; skip: git commit --no-verify)
 TRC025	-	output language (de, en; otherwise CFM_LANG or locale)
+TRC026	-	global not declared with :global in this function: it is empty there, without an error
+TRC027	-	cfm function does not exist anywhere: the call runs without an error and returns nothing
 TRF000	-	tool rf-others.py
 TRF001	-	put together other radio networks in the 2.4 GHz band for wifi.rsc others (TODO 51, DW3.5.1); details in the head of tools/rf-others.py and in the admin guide 8.7 (other radio networks).
 TRF002	-	Zigbee2MQTT: configuration.yaml or bridge/info as JSON (channel)

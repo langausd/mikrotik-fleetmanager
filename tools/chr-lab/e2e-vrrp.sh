@@ -218,6 +218,9 @@ wgleak() { r 4 ':put ("P=" . [/ip/firewall/filter/get [find comment=wgleak] pack
 # manager tick may already have overtaken the status)
 wglog() { r 3 ':put ("L=" . [:len [/log/find where message~"^cfm-XWG001 "]])' | grep -o 'L=[0-9]*' | tr -dc 0-9; }
 xk=$(r 4 ':local i [/interface/wireguard/add name=wgx listen-port=51821]; :put ("K=" . [/interface/wireguard/get $i private-key]); /interface/wireguard/remove $i' | grep -o 'K=.*' | cut -d= -f2-)
+# without the tick: its secret push can repair the key just before the forced run (lab 2026-12-25, twice)
+r 1 '/system/scheduler/disable [find name="cfm-mgr-tick"]' >/dev/null
+for _ in $(seq 1 40); do r 1 ':put [:len [/system/script/job/find where script="cfm-mgr-tick"]]' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 3 "/interface/wireguard/set [find name=wg-admin] private-key=\"$xk\"" >/dev/null
 for _ in $(seq 1 40); do r 3 ':put [:len [/system/script/job/find where script="cfm-agent"]]' | tail -1 | grep -qx 0 && break; sleep 3; done
 l0=$(wglog); t0=$(stat r2 t); mgr '$cfmPush host=r2 force=yes' >/dev/null
@@ -225,6 +228,7 @@ for _ in $(seq 1 60); do [ "$(statw r2 t)" != "$t0" ] && break; sleep 4; done
 [ "$(wglog)" -gt "${l0:-0}" ] && ok "r2 with a foreign key: apply requests the secret push" || bad "r2: no request in the log ($l0 -> $(wglog))"
 mgr '$cfmSecretPush host=r2' >/dev/null; sleep 2
 [ "$(wgpub 3)" = "$k0" ] && ok "r2 has the shared key again after the secret push" || bad "r2 key $(wgpub 3)"
+r 1 '/system/scheduler/enable [find name="cfm-mgr-tick"]' >/dev/null
 
 step "5c. Asymmetric routing into the internet (DR3.2)"
 # Starting point without the switch: the way there through the VIP, the answer directly from the internet router -> r1

@@ -783,6 +783,11 @@ einem Zug. `$cfmEnsure` vergleicht zuerst damit: Sind alle Soll-Eigenschaften vo
 
 **Ergebnis:** unveränderter Apply auf dem CHR 500 → 235 ms. Hardware offen (`$cfmPerf`).
 
+*Nachtrag 2026-12-25 (Probelauf von rc1 am zweiten Standort):* Die einmal gelesene Liste veraltet im selben Apply. Tauschten zwei
+Leases ihre Adressen, löschte die zweite die gerade umgezogene erste. Die Rolle nimmt die alte Adresse einer umgezogenen
+Lease jetzt aus der Liste. Wer Objekte vorab liest, muss die Liste nach jeder eigenen Änderung nachführen, so wie es
+`$cfmEnsure` mit `cfmObj` schon tut.
+
 #### <a id="dg4.9"></a>DG4.9 · Der Primary holt seine eigenen Dateien ohne SSH
 
 *2026-12-25 · Review für 1.0*

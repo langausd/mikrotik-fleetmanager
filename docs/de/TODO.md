@@ -52,7 +52,6 @@ Nummer (zuletzt vergeben: 134).
 | 73, 75, 21 | Kleinere Prüfungen auf Hardware | siehe unten |
 | 18 | Git als Arbeitsort mit Review | nur bei mehreren Admins |
 | 22 | Log auf Disk | zurückgestellt, der Syslog-Server deckt das ab |
-| 133 | Code-Kommentare englisch | entscheiden, ob vor 1.x |
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
 
@@ -469,8 +468,6 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     jemand ein altes Manifest noch einmal ausliefert. Nach dem Update auf 1.0 zuerst am zweiten Standort einschalten,
     Ablauf in [TEST-STATUS.md](TEST-STATUS.md), dann am ersten. Läuft es dort, in einem späteren Release Standard, ein
     Release vorher mit Warnung (DG1.6).
-133. **Code-Kommentare englisch** (Rest von 108): Doku, Meldungen und Werkzeuge gibt es in beiden Sprachen, die Kommentare im
-    Code sind überwiegend deutsch. Das betrifft nur Leute, die mitentwickeln. Entscheiden, ob und wann.
 134. **RouterOS 7.25.3** (erschienen 2026-12-07, gefunden 2026-12-25): enthält „improve security measures“ mit drei CVEs,
     dazu Fixe für SSH, Port-Zustände im Switch-Chip nach einem Neustart und die Verzögerung nach falschen Anmeldungen. Labor mit
     7.25.3 grün ([TEST-STATUS.md](TEST-STATUS.md)). Offen: ringweise einspielen. Danach gehen Downgrades nur noch bis

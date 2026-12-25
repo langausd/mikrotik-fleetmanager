@@ -125,6 +125,44 @@ class Tabellen(unittest.TestCase):
                 self.assertEqual(fh.read(), ':log info ("cfm-XYY001 module " . $n)\n')
 
 
+
+class Languages(unittest.TestCase):
+    """Bilingual comments in the templates (DG1.7.4)"""
+
+    SRC = ('# ====\n#de Kopf\n#de  zwei\n#en Head\n# ====\n:local a "x"   ;#de Name ;#en name\n'
+           '               ;#de nur "a" ;#en only "a"\n  #de innen\n  #en inside\n:put "#de bleibt"; # neutral\n#define x\n')
+
+    def test_lines(self):
+        self.assertEqual(i18n.lang_lines(self.SRC, "de"),
+                         '# ====\n# Kopf\n#  zwei\n# ====\n:local a "x"   ;# Name\n               ;# nur "a"\n'
+                         '  # innen\n:put "#de bleibt"; # neutral\n#define x\n')
+        en = i18n.lang_lines(self.SRC, "en")
+        self.assertIn('# Head\n# ====\n:local a "x"   ;# name\n               ;# only "a"\n  # inside\n', en)
+        self.assertEqual(i18n.lang_lines(en, "de"), en)
+
+    def test_gaps(self):
+        self.assertEqual(i18n.lang_gaps(self.SRC), [])
+        self.assertEqual(i18n.lang_gaps("#de a\n\n#en b\n#de c\n:put 1 ;#de d\n"), [1, 5])
+
+    def test_templates(self):
+        """every template: the English version has no umlauts in comments, both have the same code"""
+        files = i18n.template_files()
+        self.assertGreater(len(files), 14)
+        for p in files:
+            with open(p, encoding="utf-8") as fh:
+                src = fh.read()
+            code = {}
+            for lg in ("de", "en"):
+                out = i18n.lang_lines(src, lg)
+                self.assertNotRegex(out, r"#(de|en) ", p)
+                code[lg] = [re.sub(r"\s*;#.*$", "", x) for x in out.split("\n") if not x.lstrip().startswith("#")]
+                for x in out.split("\n"):
+                    c = re.search(r"(?:^\s*|;)#.*$", x)
+                    if lg == "en" and c:
+                        self.assertNotRegex(c.group(0), "[äöüßÄÖÜ]", p)
+            self.assertEqual(code["de"], code["en"], p)
+
+
 class Einbetten(unittest.TestCase):
     """embed (0.9.1): tools as a single file carry their texts in a generated block"""
 

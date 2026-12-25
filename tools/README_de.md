@@ -265,6 +265,9 @@ python3 tools/i18n-test.py                 # Tests des Generators (auch in der G
   `# --- cfm-i18n:` und `# --- cfm-i18n end ---` einen erzeugten Block mit den Texten ihrer IDs in allen Sprachen
   und `T(ID, name=wert)` (Shell: `$(T ID name=wert)`). Nach einer Änderung an den Tabellen oder neuen IDs
   `tools/i18n.py embed` aufrufen; `check` meldet einen veralteten Block.
+* Kommentare im Code sind englisch. In den Vorlagen (`cfm/work/*.rsc`, `hosts/`, `cfm/meta/`, Kopf des Bootstraps) stehen sie
+  in beiden Sprachen: ganze Zeilen `#de …` und `#en …`, hinter Code `;#de … ;#en …`. Der Generator behält nur die Sprache des
+  Standorts, `check` meldet fehlende (DG1.7.4).
 
 ## `release-build.py`
 

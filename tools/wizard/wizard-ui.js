@@ -1,5 +1,5 @@
-// cfm-Wizard – Oberfläche (TODO 113, DT2.10, DT2.11). Daten: window.CFM_WIZ_DATA (build.py), Kern: wizard-core.js.
-// Der Bearbeitungsstand ist eine wizard.json im Rohzustand; Prüfung und Erzeugen arbeiten auf normalize(st).
+// cfm wizard – interface (TODO 113, DT2.10, DT2.11). Data: window.CFM_WIZ_DATA (build.py), core: wizard-core.js. The
+// editing state is a wizard.json in raw form; check and generation work on normalize(st).
 (function () {
   "use strict";
   const C = window.cfmWizardCore, D = window.CFM_WIZ_DATA;
@@ -8,10 +8,10 @@
   const STEP_T = { start: "WIZ201", net: "WIZ202", dev: "WIZ203", wifi: "WIZ204", extra: "WIZ205", check: "WIZ206" };
   const STATE_T = { new: "WIZ240", reset: "WIZ241", keep: "WIZ242", foreign: "WIZ243" };
   const ZONE_T = { lan: "WIZ225", iot: "WIZ226", guest: "WIZ227", mgmt: "WIZ228" };
-  // Einsteigerpfad: Rollen als Auswahl statt sechs Kästchen (andere Kombinationen nur unter „Alle Optionen“)
+  // Path for beginners: roles as a choice instead of six boxes (other combinations only under "All options")
   const ROLE_PRESETS = [["router", "WIZ341"], ["switch", "WIZ342"], ["ap", "WIZ343"], ["router,switch,manager", "WIZ344"],
     ["switch,manager", "WIZ345"], ["manager", "WIZ346"]];
-  // Fehler-ID -> Feld (data-k), damit das Feld rot umrandet wird
+  // Error ID -> field (data-k), so that the field gets a red border
   const FIELD = { WIZ001: "site", WIZ003: "mgmtVlan", WIZ004: "prefix", WIZ005: "prefix", WIZ007: "user", WIZ016: "user",
     WIZ008: "mgmtExtra", WIZ018: "wg", WIZ040: "country", WIZ046: "syslog", WIZ047: "notify", WIZ048: "snmpfrom" };
   const DEVF = { WIZ020: "dname", WIZ023: "dring", WIZ024: "dip", WIZ025: "dip", WIZ026: "dip", WIZ027: "duplink",
@@ -23,7 +23,7 @@
   const MODEKEY = "cfm-wizard-mode";
   const store = {
     get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
-    set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* ohne Speicher weiter */ } },
+    set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* go on without storage */ } },
     del(k) { try { window.localStorage.removeItem(k); } catch (e) { /* egal */ } },
   };
   let ui = store.get(UIKEY) || ((navigator.language || "").toLowerCase().startsWith("de") ? "de" : "en");
@@ -32,14 +32,14 @@
     const t = (D.texts[ui] || {})[id] || D.texts.de[id];
     return t === undefined ? id : C.fmt(t, kw || {});
   };
-  // einfach (Einsteiger) oder alle Optionen; wer schon einen Stand im Browser hat, behält die volle Ansicht
+  // simple (beginners) or all options; whoever already has a state in the browser keeps the full view
   let mode = store.get(MODEKEY) || (store.get(KEY) ? "expert" : "simple");
   const simple = () => mode === "simple";
   let step = STEPS.includes((window.location.hash || "").slice(1)) ? window.location.hash.slice(1) : "start";
-  let notes = [];      // Meldungen der letzten Einlese-Aktion
+  let notes = [];      // messages of the last reading action
   let preview = "ONBOARDING.md";
-  // Antworten des Schnellstarts (nur in dieser Sitzung)
-  // access: wie der Einsteiger verwaltet – bewusst ohne Vorgabe, er wählt selbst (Nutzer 2026-12-10)
+  // Answers of the quick start (only in this session). access: how the beginner manages – deliberately without a
+  // default, they choose themselves
   const qs = { layout: "switch", aps: 2, user: "", ssid: "", guest: true, iot: false, access: "", pcIp: "", wg: false };
   let qsNote = "";
   const ACCESS_T = { port: ["WIZ360", "WIZ364"], lanpc: ["WIZ361", "WIZ365"], lan: ["WIZ362", "WIZ366"],
@@ -68,7 +68,7 @@
   try { st = JSON.parse(store.get(KEY) || "null"); } catch (e) { st = null; }
   st = st ? C.normalize(st) : fresh();
 
-  // ------------------------------------------------------------ DOM-Hilfen
+  // ------------------------------------------------------------ DOM helpers
   function h(tag, attrs) {
     const e = document.createElement(tag);
     for (const k in attrs || {}) {
@@ -97,7 +97,7 @@
     save();
     if (full) render(); else status();
   }
-  // Textfeld an obj[key]; num = als Zahl speichern, wenn es eine ist; full = danach neu zeichnen (beim Verlassen)
+  // Text field at obj[key]; num = store as a number if it is one; full = redraw afterwards (when leaving it)
   function inp(obj, key, o) {
     o = o || {};
     return h("input", {
@@ -120,7 +120,7 @@
     hint ? h("div", { class: "hint" }, hint) : null);
   const btn = (label, fn, cls, id) => h("button", { type: "button", class: cls || "", onclick: fn, "data-k": id }, label);
 
-  // ------------------------------------------------------------ Prüfen
+  // ------------------------------------------------------------ Check
   const norm = () => { const w = C.normalize(st); w.date = today(); return w; };
   const errors = () => C.validate(norm(), D.langs);
 
@@ -178,7 +178,7 @@
       r.readAsText(f);
     });
   }
-  // wizard.json oder NetBox-Export (gleiches Format): vorhandene Teile ersetzen
+  // wizard.json or NetBox export (same format): replace the parts available
   function loadJson(name, text) {
     let j;
     try { j = JSON.parse(text); } catch (e) { notes = [T("WIZ270", { f: name, e: e.message })]; render(); return; }
@@ -190,21 +190,21 @@
     notes = [T(j.source === "netbox" ? "WIZ271" : "WIZ272", { f: name, n: st.devices.length, v: st.vlans.length })];
     changed(true);
   }
-  // Laufender Gerätepark (TODO 121): was die Exporte zeigen und die Site nicht speichert – Portnamen und Nachbarn je
-  // Gerät, die gefundenen VLANs (zum Zuordnen). Bleibt im Browser, bis eine neue Datei es überschreibt.
+  // Running fleet (TODO 121): what the exports show and the site does not store – port names and neighbors per device,
+  // the VLANs found (for mapping). Stays in the browser until a new file overwrites it.
   const FKEY = "cfm-wizard-found";
   let found;
   try { found = JSON.parse(store.get(FKEY) || "null"); } catch (e) { found = null; }
   found = Object.assign({ ports: {}, nb: {}, vlans: [], done: [] }, found || {});
-  const fmap = {};     // Auswahl im Kasten „Gefundene VLANs zuordnen“
-  // /export terse oder Sammeldatei: Geräte anlegen oder ergänzen (Zustand Bestand), fehlende VLANs dazu
+  const fmap = {};     // choice in the box "Map found VLANs"
+  // /export terse or collection file: create or complete devices (state existing), add missing VLANs
   function loadExport(name, text) {
     const parts = C.splitBundle(text);
     if (parts.length > 1) notes.push(T("WIZ186", { f: name, n: parts.length }));
     for (const p of parts) importOne(parts.length > 1 ? name + " " + p.label : name, p.label, p.text);
     changed(true);
   }
-  // Uplinks aus den Nachbarn (auch später, sobald Router oder Manager feststehen), dann Kabel-Ports (121.3, 121.5)
+  // Uplinks from the neighbors (also later, as soon as router or manager are set), then cable ports (121.3, 121.5)
   function neighbors() {
     const n = found.done.length, set = C.applyNeighbors(st, found.nb, found.done);
     if (set.length) notes.push(T("WIZ185", { list: set.join(", ") }));
@@ -214,7 +214,7 @@
   function importOne(name, label, text) {
     let n = C.normalize(st).net;
     const r = C.parseExport(text, n.mgmtVlan, n.prefix);
-    // MGMT am Namen erkannt und das eingestellte MGMT-VLAN gibt es hier nicht: das gefundene übernehmen (121.2)
+    // Management recognized by name and the management VLAN set does not exist here: take over the found one (121.2)
     if (r.mgmt && r.mgmt.vid !== n.mgmtVlan && !r.vlans.some((v) => v.vid === n.mgmtVlan)) {
       C.mapVlans(st, [[r.mgmt, "mgmt"]]);
       notes.push(T("WIZ183", { f: name, v: r.mgmt.vid, n: r.mgmt.name, p: r.mgmt.net ? " (" + r.mgmt.net + ")" : "" }));
@@ -230,8 +230,8 @@
     if (r.model) d.model = r.model;
     if (r.serial) d.serial = r.serial;
     if (r.ip) d.ip = r.ip;
-    // Kabel-Ports behalten ihr Profil (absorbLinks macht daraus das Uplink-Profil, 121.3); die übrigen ggf. über
-    // portDefault (121.4)
+    // Cable ports keep their profile (absorbLinks turns it into the uplink profile, 121.3); the others with portDefault
+    // if possible (121.4)
     const link = new Set([d.uplink].concat(st.devices.filter((c) => c.peer === d.name).map((c) => c.peerPort)));
     const rest = r.ports.filter((p) => !link.has(p.port));
     const sug = !d.portDefault && C.suggestPortDefault(rest, r.bare);
@@ -257,7 +257,7 @@
     notes.push(T("WIZ273", { f: name, n: d.name, p: r.ports.length, v: nv, i: r.ip || "-" }));
   }
 
-  // Gefundene VLANs einem VLAN der Vorlage oder MGMT zuordnen (TODO 121.2); Vorschlag am Namen
+  // Map found VLANs to a VLAN of the template or management (TODO 121.2); proposal by name
   function foundBox() {
     const w = C.normalize(st), fv = new Set(found.vlans);
     const mine = w.vlans.filter((v) => fv.has(v.vid)), tpl = w.vlans.filter((v) => !fv.has(v.vid));
@@ -297,7 +297,7 @@
       }, "primary", "fmapgo"));
   }
 
-  // bekannte Portnamen als Auswahl an Uplink und Port dort (TODO 121.4)
+  // known port names to choose from for uplink and port there (TODO 121.4)
   function portLists() {
     st.devices.forEach((d, i) => {
       for (const [k, dev] of [["duplink" + i, d.name], ["dpeerport" + i, d.peer]]) {
@@ -312,7 +312,7 @@
     });
   }
 
-  // ------------------------------------------------------------ Vorschläge
+  // ------------------------------------------------------------ Proposals
   function suggestIp(d) {
     const w = C.normalize(st), dn = w.devices.find((x) => x.name === d.name) || C.normalize({ devices: [d] }).devices[0];
     const hint = C.ipHint(w, dn);
@@ -328,8 +328,8 @@
     return "";
   }
 
-  // Router brauchen eine feste Adresse (Gateway bzw. .250 + routerId, WIZ026): nach jeder Änderung an Rollen,
-  // Reihenfolge oder Geräten nachziehen. Ein Gerät, das kein Router mehr ist, gibt die Router-Adresse ab.
+  // Routers need a fixed address (gateway or .250 + routerId, WIZ026): update it after every change of roles, order or
+  // devices. A device that is no longer a router gives up the router address.
   function fixIps(changedDev) {
     const w = C.normalize(st);
     st.devices.forEach((d, i) => { const hint = C.ipHint(w, w.devices[i]); if (hint) d.ip = hint; });
@@ -339,7 +339,7 @@
     const taken = st.devices.some((x) => x !== d && x.ip === d.ip);
     if (!d.ip || host === w.net.gw || host > 250 || taken) d.ip = suggestIp(d);
   }
-  // erster freier Port an der Gegenstelle (ether2 …), damit Einsteiger nicht zählen müssen
+  // first free port on the other side (ether2 …), so that beginners do not have to count
   function freePort(peerName, self) {
     const w = C.normalize(st), p = w.devices.find((x) => x.name === peerName);
     if (!p) return "";
@@ -367,7 +367,7 @@
     d.ip = suggestIp(d);
     changed(true);
   }
-  // Schnellstart (Einsteigerpfad): aus wenigen Antworten eine vollständige Site
+  // Quick start (path for beginners): a complete site from a few answers
   function quickstart() {
     const same = (x) => { const n = C.normalize(x); n.site = ""; n.lang = ""; return C.dumps(n); };
     const pc = String(qs.pcIp).trim();
@@ -432,7 +432,7 @@
     const exIn = h("input", { type: "text", value: ex.v, "data-k": "mgmtExtra", placeholder: "192.168.20.50/32",
       oninput: (ev) => { st.admin.mgmtExtra = ev.target.value.split(/[\s,;]+/).filter((x) => x); changed(false); } });
     const zones = C.ZONES.map((z) => [z, T(ZONE_T[z])]);
-    const sv = simple() && st.vlans.every((v) => !v.net);   // Einsteiger: DHCP und Trennen nach Vorgabe
+    const sv = simple() && st.vlans.every((v) => !v.net);   // beginners: DHCP and isolation by default
     const rows = st.vlans.map((v, i) => h("tr", null,
       h("td", null, inp(v, "vid", { num: true, size: 5, id: "vid" + i })),
       h("td", null, inp(v, "name", { size: 10, id: "vname" + i })),
@@ -441,7 +441,8 @@
       sv ? null : h("td", { class: "c" }, h("input", { type: "checkbox", checked: v.isolate, onchange: (ev) => { v.isolate = ev.target.checked; changed(false); } })),
       sv ? null : h("td", null, inp(v, "net", { size: 15, ph: T("WIZ236"), id: "vnet" + i })),
       h("td", null, btn("✕", () => { st.vlans.splice(i, 1); changed(true); }, "subtle", "vdel" + i))));
-    // Admin-PC im LAN: Netz mit einem Klick in mgmtExtra (sonst sperrt sich aus, wer nicht im MGMT-VLAN hängt)
+    // Admin PC in the LAN: network into mgmtExtra with one click (otherwise whoever is not in the management VLAN locks
+    // themselves out)
     const w = C.normalize(st);
     const lanBoxes = w.vlans.filter((v) => v.zone === "lan" && v.vid <= 255).map((v) => {
       const net = v.net || "192.168." + v.vid + ".0/24";
@@ -453,7 +454,7 @@
           changed(true);
         } }), " ", T("WIZ338", { n: v.name, v: v.vid, net: net }));
     });
-    // Management-Port am Primary-Manager (access:<MGMT-VLAN>) für einen PC ohne VLAN-Tagging
+    // Management port on the primary manager (access:<management VLAN>) for a PC without VLAN tagging
     const mgr = C.primary(w), mprof = "access:" + w.net.mgmtVlan;
     const mp = C.mgmtPorts(w)[0];
     const mgrRaw = mgr ? st.devices[w.devices.indexOf(mgr)] : null;
@@ -538,14 +539,14 @@
     const upIn = h("input", { type: "text", value: d.uplink, "data-k": "duplink" + i, size: 10, placeholder: "ether1",
       oninput: (ev) => { d.uplink = ev.target.value; changed(false); },
       onchange: () => {
-        // Port aus einem Export, der jetzt Uplink ist: sein Profil als Uplink-Profil übernehmen (7.3)
+        // Port from an export that is the uplink now: take over its profile as the uplink profile (7.3)
         const k = d.ports.findIndex((p) => p.port === d.uplink.trim());
         if (k >= 0) { if (!d.uplinkProfile && d.ports[k].profile !== auto) d.uplinkProfile = d.ports[k].profile; d.ports.splice(k, 1); }
         changed(true);
       } });
     const peerSel = h("select", { "data-k": "dpeer" + i, onchange: (ev) => {
       d.peer = ev.target.value;
-      // Port dort vorschlagen, wenn leer oder an der neuen Gegenstelle schon belegt
+      // Propose the port there if it is empty or already taken on the new other side
       const w = C.normalize(st), p = w.devices.find((x) => x.name === d.peer);
       const busy = p && w.devices.some((c) => c.name !== d.name && c.peer === p.name && c.peerPort === d.peerPort);
       if (p && (!d.peerPort || busy)) d.peerPort = freePort(d.peer, d.name);
@@ -615,7 +616,7 @@
 
   function stepWifi() {
     const vl = [[+st.net.mgmtVlan, st.net.mgmtVlan + " MGMT"]].concat(st.vlans.map((v) => [+v.vid, v.vid + " " + v.name]));
-    const sw = simple();   // Einsteiger: Schlüssel, Trennen und alte Geräte nach Vorgabe
+    const sw = simple();   // beginners: keys, isolation and old devices by default
     const rows = st.wifi.ssids.map((x, i) => h("tr", null,
       h("td", null, inp(x, "key", { size: 8, id: "skey" + i, ph: T("WIZ336").toLowerCase() })),
       h("td", null, inp(x, "ssid", { size: 16, id: "sname" + i })),
@@ -631,7 +632,7 @@
         h("tr", null, (sw ? [T("WIZ295"), T("WIZ296"), "VLAN", T("WIZ297"), ""] :
           [T("WIZ295"), T("WIZ296"), "VLAN", T("WIZ297"), T("WIZ298"), T("WIZ299"), ""]).map((x) => h("th", null, x))),
         rows),
-      // Schlüssel abfragen statt ssid3/ssid4 vorzubelegen (TODO 121.7): er steht später in $cfmSecret key=psk.<schlüssel>
+      // Ask for the key instead of prefilling ssid3/ssid4 (TODO 121.7): it is later used in $cfmSecret key=psk.<key>
       btn(T("WIZ300"), () => {
         st.wifi.ssids.push({ key: "", ssid: "", vlan: 20, bands: "2,5", isolation: false, legacy: false });
         changed(true);
@@ -641,8 +642,8 @@
     ].concat(sw ? [] : others());
   }
 
-  // Andere Funknetze im 2,4-GHz-Band (wifi.rsc others, TODO 51): nur unter „Alle Optionen“; wo die Werte herkommen,
-  // steht im Admin-Guide (9.5), tools/rf-others.py liest sie aus Zigbee2MQTT, ZHA und OpenThread
+  // Other radio networks (wifi.rsc others, TODO 51): only under "All options"; where the values come from is in the
+  // admin guide (9.5), tools/rf-others.py reads them from Zigbee2MQTT, ZHA and OpenThread
   function others() {
     if (!Array.isArray(st.wifi.others)) st.wifi.others = [];
     const ol = st.wifi.others;
@@ -715,7 +716,7 @@
     return out;
   }
 
-  // Was entsteht, in Worten (Einsteiger lesen das statt der Dateien)
+  // What is created, in words (beginners read this instead of the files)
   function summary(w) {
     const li = C.cfmDevices(w).map((d) => h("li", null, T("WIZ350", { name: d.name, roles: roleText(d.role), ip: d.ip }) +
       (d.peer ? T("WIZ351", { peer: d.peer, port: d.peerPort, up: d.uplink }) : "")));
@@ -739,7 +740,7 @@
 
   // ------------------------------------------------------------ Rahmen
   function render() {
-    try { if (window.location.hash.slice(1) !== step) window.history.replaceState(null, "", "#" + step); } catch (e) { /* file:// ohne History */ }
+    try { if (window.location.hash.slice(1) !== step) window.history.replaceState(null, "", "#" + step); } catch (e) { /* file:// without history */ }
     document.documentElement.lang = ui;
     document.title = T("WIZ200");
     const app = $("#app");

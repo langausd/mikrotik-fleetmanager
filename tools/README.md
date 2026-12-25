@@ -258,6 +258,9 @@ python3 tools/i18n-test.py                 # tests of the generator (also in the
   `cfm-lease.sh`) do not find the tables there. Between `# --- cfm-i18n:` and `# --- cfm-i18n end ---` they carry a
   generated block with the texts of their IDs in all languages and `T(ID, name=value)` (shell: `$(T ID name=value)`).
   After a change to the tables or new IDs call `tools/i18n.py embed`; `check` reports an outdated block.
+* Comments in the code are English. In the templates (`cfm/work/*.rsc`, `hosts/`, `cfm/meta/`, head of the bootstrap) they are
+  in both languages: whole lines `#de …` and `#en …`, behind code `;#de … ;#en …`. The generator only keeps the language of
+  the site, `check` reports missing ones (DG1.7.4).
 
 ## `release-build.py`
 

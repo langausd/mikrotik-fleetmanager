@@ -116,7 +116,7 @@ class UploadSeed(unittest.TestCase):
         out = self.upload("--site")
         self.assertIn("Feature-Module nicht hochgeladen", out)
         self.assertEqual(self.lib(), ["capsman.reprov.rsc"])
-        # Framework-Code kommt trotzdem
+        # the framework code comes nevertheless
         self.assertTrue(os.path.isfile(os.path.join(self.mgr, "cfm/work/lib/lib.rsc")))
         self.assertTrue(os.path.isfile(os.path.join(self.mgr, "cfm/work/roles/router.rsc")))
 
@@ -133,7 +133,9 @@ class UploadSeed(unittest.TestCase):
         self.assertEqual(agent.count("\n"), quelle.count("\n"))
         self.assertFalse([z for z in agent.splitlines() if z.startswith(("#", " "))])
         self.assertTrue(self.read("roles/base.rsc").startswith("\n"))
-        self.assertEqual(self.read("global.rsc"), (ROOT / "cfm/work/global.rsc").read_text(encoding="utf-8"))
+        vorlage = (ROOT / "cfm/work/global.rsc").read_text(encoding="utf-8")
+        self.assertEqual(self.read("global.rsc"), "".join(z.replace("#de ", "# ", 1) for z in vorlage.splitlines(True)
+                                                         if not z.startswith("#en ")))  # comments in one language (DG1.7.4)
 
     def test_keep_comments(self):
         out = self.upload("--site", "--keep-comments")

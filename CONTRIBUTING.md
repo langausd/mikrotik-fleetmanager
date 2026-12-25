@@ -21,6 +21,7 @@ require it. Every site running cfm benefits.
 * **Changes:** open a pull request against `main`. What it needs is described in the admin guide (chapters on custom
   templates and feature modules): `tools/rsc-check.py` without errors, tests in the CHR lab (`tools/chr-lab/`), and an
   entry in `docs/de/DECISIONS.md` if behavior changes. Breaking changes follow the rules in DG1.6.
-* **Language:** Until 1.0 most documentation and code comments are German; by 1.0 documentation and framework will be
-  bilingual (English/German, DG1.7). New documents start in English with a German `_de` variant. Issues and pull
+* **Language:** Documentation and messages exist in English and German (DG1.7), code comments are English, commit messages,
+  `DECISIONS.md` and `TODO.md` German. In the templates (`cfm/work/*.rsc`, `hosts/`, `cfm/meta/`) every comment is in both
+  languages, as `#de …` and `#en …` (DG1.7.4). New documents start in English with a German `_de` variant. Issues and pull
   requests are welcome in English or German.

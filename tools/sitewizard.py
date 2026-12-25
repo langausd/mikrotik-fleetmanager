@@ -43,7 +43,7 @@ SSID_BAD = re.compile(r'["\\$]')
 OTH_TYPES = ["zigbee", "thread", "milight-rgbw", "milight-cct", "milight-rgbcct", "ble", "bt"]
 
 
-# ---------------------------------------------------------------- Normalform
+# ---------------------------------------------------------------- Canonical form
 
 def _s(v):
     return "" if v is None else str(v).strip()
@@ -156,7 +156,7 @@ def dumps(w):
     return json.dumps(w, indent=2, ensure_ascii=False) + "\n"
 
 
-# ---------------------------------------------------------------- Hilfen
+# ---------------------------------------------------------------- Helpers
 
 def roles(d):
     return [r for r in d["role"].split(",") if r]
@@ -449,7 +449,7 @@ def warnings(w):
     return out
 
 
-# ---------------------------------------------------------------- Vorlagen
+# ---------------------------------------------------------------- Templates
 
 def templates(root):
     """Templates from the repo, as tools/wizard/build.py embeds them into the HTML page."""
@@ -458,12 +458,13 @@ def templates(root):
     def rd(*p):
         with open(os.path.join(*p), encoding="utf-8") as fh:
             return fh.read()
-    tpl = {"work": {}, "stand": {}, "bootstrap": {}, "bst025": {}, "texts": {}}
-    for f in ["global.rsc", "vlans.rsc", "wifi.rsc", "profiles.rsc"] + COPY:
-        tpl["work"][f] = rd(work, f)
-    tpl["inventory"] = rd(root, "cfm", "meta", "inventory.rsc")
+    tpl = {"work": {}, "stand": {}, "bootstrap": {}, "bst025": {}, "texts": {}, "inventory": {}}
+    data = {f: rd(work, f) for f in ["global.rsc", "vlans.rsc", "wifi.rsc", "profiles.rsc"] + COPY}
+    inv = rd(root, "cfm", "meta", "inventory.rsc")
     src = rd(root, "bootstrap", "bootstrap-manager.rsc")
     for lg in i18n.langs():
+        tpl["work"][lg] = {f: i18n.lang_lines(v, lg) for f, v in data.items()}
+        tpl["inventory"][lg] = i18n.lang_lines(inv, lg)
         tpl["stand"][lg] = rd(root, "tools", "templates", f"STAND.{lg}.md")
         tpl["bootstrap"][lg] = i18n.expand_lang(src, lg, "rsc")
         tpl["bst025"][lg] = i18n.text("BST025", lg)
@@ -486,12 +487,12 @@ def pyformat(s, kw):
                   lambda m: "{" if m.group(0) == "{{" else "}" if m.group(0) == "}}" else str(kw[m.group(1)]), s)
 
 
-# ---------------------------------------------------------------- Erzeugen
+# ---------------------------------------------------------------- Create
 
 def _sub1(s, pattern, repl):
     s2, k = re.subn(pattern, lambda m: repl(m) if callable(repl) else repl, s, count=1, flags=re.M)
     if k != 1:
-        raise ValueError("Vorlage: " + pattern)
+        raise ValueError("template: " + pattern)
     return s2
 
 
@@ -774,7 +775,7 @@ def gen_plan(w, tpl):
     L = [T("WIZ100", site=w["site"]), "", T("WIZ101", date=w["date"]), ""]
     sec = 0
 
-    # 1. Vorbereitung
+    # 1. Preparation
     sec += 1
     L += [T("WIZ102", n=sec), ""]
     L.append(T("WIZ103", site=w["site"]))
@@ -896,7 +897,7 @@ def gen_plan(w, tpl):
         L.append("")
         placed.add(d["name"])
 
-    # 5. Danach
+    # 5. Afterwards
     sec += 1
     L += [T("WIZ150", n=sec), "", T("WIZ151")]
     if w["admin"]["wg"]:
@@ -911,7 +912,7 @@ def gen_plan(w, tpl):
 
 def generate(w, tpl):
     """All files of the site as {path relative to the site directory: content}, fixed order."""
-    work = tpl["work"]
+    work = tpl["work"][w["lang"]]
     f = {}
     f["global.rsc"] = gen_global(w, work["global.rsc"])
     f["vlans.rsc"] = gen_vlans(w, work["vlans.rsc"])
@@ -919,7 +920,7 @@ def generate(w, tpl):
     f["profiles.rsc"] = gen_profiles(w, work["profiles.rsc"])
     for c in COPY:
         f[c] = work[c]
-    f["meta/inventory.rsc"] = gen_inventory(w, tpl["inventory"])
+    f["meta/inventory.rsc"] = gen_inventory(w, tpl["inventory"][w["lang"]])
     for d in cfm_devices(w):
         f["hosts/" + d["name"].lower() + ".rsc"] = gen_host(w, d)
     f["lang"] = w["lang"] + "\n"

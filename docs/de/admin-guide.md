@@ -2079,7 +2079,7 @@ tools/rsc-check.py --rules                  # alle Regeln
 git config core.hooksPath tools/git-hooks   # vor jedem Commit
 ```
 
-Ist ein Fund gewollt, schreib `# rsc-check: erlaubt <regel>` in die Zeile darüber.
+Ist ein Fund gewollt, schreib `# rsc-check: allow <regel>` in die Zeile darüber.
 
 ---
 

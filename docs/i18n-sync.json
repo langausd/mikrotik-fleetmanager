@@ -88,7 +88,7 @@
     "11.9": {"de": "7893a944eb912d63", "en": "fd5e2b58d3fee403"},
     "11.10": {"de": "032ed02ee4cd47df", "en": "5533ee345e7c70ef"},
     "14.1": {"de": "d10d0c85f798edd5", "en": "ad35d905c301e43b"},
-    "14.2": {"de": "9dab1e2f4a459113", "en": "a68b3aa45eedc813"},
+    "14.2": {"de": "b9c4c132abbcaff7", "en": "40dbe8ed867a1582"},
     "16": {"de": "77027cc3375c29c9", "en": "ad8beff99ba54313"},
     "17": {"de": "fd5669d46dbb7ad3", "en": "e4c66cc53c359b94"},
     "17/1": {"de": "5602aea125844e83", "en": "294e453a32ca9c92"},
@@ -114,7 +114,7 @@
   "contributing": {
    "files": {"en": "CONTRIBUTING.md", "de": "CONTRIBUTING_de.md"},
    "sections": {
-    "/1": {"en": "45237deff2206726", "de": "3d56a33ceda08e03"}
+    "/1": {"en": "ad109b63e1cad841", "de": "6ff12ff12884d3a6"}
    }
   },
   "readme": {
@@ -241,7 +241,7 @@
     "/1/6": {"en": "295460b3958cc18a", "de": "f49f4ae34e70df70"},
     "/1/7": {"en": "23cbd0d43c20b42c", "de": "65d87663eb08da99"},
     "/1/8": {"en": "45bbd874b59175a0", "de": "3a915e663abf5e2c"},
-    "/1/9": {"en": "1d7348620d51cc6d", "de": "3e216d64cd20f2c1"},
+    "/1/9": {"en": "75fbeddff62918e9", "de": "430900f7f661a4ca"},
     "/1/10": {"en": "3d2217fdf8a648a4", "de": "96f6330cb9a58ece"},
     "/1/11": {"en": "5038271f15a0a75e", "de": "daf6557bcc990609"},
     "/1/12": {"en": "c32d609ef812d846", "de": "b66beb48d3317bbf"},

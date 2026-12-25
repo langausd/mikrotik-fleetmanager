@@ -1,8 +1,12 @@
 # ============================================================
-# cfm – globale Parameter (alle Geräte); auf dem Manager in cfm/work/ bearbeiten, wirksam nach $cfmRelease
-# Alle Schlüssel: Admin-Guide 4.1
-# Doku: docs/{de,en}/admin-guide.md im Release-Archiv, github.com/langausd/mikrotik-fleetmanager
-# Passwörter nie hier, nur im Vault ($cfmSecret, Admin-Guide 6.3). Kommentare nur außerhalb des Arrays.
+#de cfm – globale Parameter (alle Geräte); auf dem Manager in cfm/work/ bearbeiten, wirksam nach $cfmRelease
+#de Alle Schlüssel: Admin-Guide 4.1
+#de Doku: docs/de/admin-guide.md im Release-Archiv, github.com/langausd/mikrotik-fleetmanager
+#de Passwörter nie hier, nur im Vault ($cfmSecret, Admin-Guide 6.3). Kommentare nur außerhalb des Arrays.
+#en cfm – global parameters (all devices); edit on the manager in cfm/work/, takes effect after $cfmRelease
+#en All keys: admin guide 4.1
+#en Docs: docs/en/admin-guide.md in the release archive, github.com/langausd/mikrotik-fleetmanager
+#en Never put passwords here, only in the vault ($cfmSecret, admin guide 6.3). Comments only outside the array.
 # ============================================================
 :global cfmG {
   "mgmtVlan"=10;

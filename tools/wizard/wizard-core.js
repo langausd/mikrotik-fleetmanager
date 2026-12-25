@@ -1,7 +1,7 @@
-// cfm-Wizard – Kern ohne DOM (TODO 113, DT2.10, DT2.11, DO2.3): Normalform, Prüfung, Generator, Onboarding-Plan,
-// ZIP, Leser für /export terse. Gegenstück in Python: tools/sitewizard.py – beide erzeugen aus derselben wizard.json
-// byteweise dieselben Dateien (tools/wizard/wizard-parity-test.py). Wer hier etwas ändert, ändert sitewizard.py
-// genauso. Läuft im Browser (tools/wizard/site-wizard.html, gebaut von build.py) und in node (Paritätstest).
+// cfm wizard – core without DOM (TODO 113, DT2.10, DT2.11, DO2.3): canonical form, check, generator, onboarding plan,
+// ZIP, reader for /export terse. Counterpart in Python: tools/sitewizard.py – both create byte-identical files from the
+// same wizard.json (tools/wizard/wizard-parity-test.py). Whoever changes something here changes sitewizard.py in the
+// same way. Runs in the browser (tools/wizard/site-wizard.html, built by build.py) and in node (parity test).
 (function (root) {
   "use strict";
   const FORMAT = 1;
@@ -22,10 +22,10 @@
   const PREFIX_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
   const PROFILE_RE = /^(trunk|trunk-ap|wan|off|(access|vport|hybrid):(\d+))$/;
   const SSID_BAD = /["\\$]/;
-  // andere Funknetze im 2,4-GHz-Band (wifi.rsc others, DW3.5, TODO 51)
+  // other radio networks in the 2.4 GHz band (wifi.rsc others, DW3.5, TODO 51)
   const OTH_TYPES = ["zigbee", "thread", "milight-rgbw", "milight-cct", "milight-rgbcct", "ble", "bt"];
 
-  // ------------------------------------------------------------ Normalform (wie sitewizard.normalize)
+  // ------------------------------------------------------------ Canonical form (like sitewizard.normalize)
   const s_ = (v) => (v === undefined || v === null ? "" : String(v).trim());
   const i_ = (v, d) => {
     const t = s_(v);
@@ -99,7 +99,7 @@
 
   const dumps = (w) => JSON.stringify(w, null, 2) + "\n";
 
-  // ------------------------------------------------------------ Hilfen
+  // ------------------------------------------------------------ Helpers
   const roles = (d) => d.role.split(",").filter((r) => r);
   const has = (d, r) => roles(d).includes(r);
   const cfmDevices = (w) => w.devices.filter((d) => d.state !== "foreign");
@@ -149,7 +149,7 @@
     return out;
   }
 
-  // ------------------------------------------------------------ Prüfung (wie sitewizard.validate)
+  // ------------------------------------------------------------ Check (like sitewizard.validate)
   function rangeOk(r) {
     const m = /^(\d+)-(\d+)$/.exec(r);
     return !!m && 1 <= +m[1] && +m[1] < +m[2] && +m[2] <= 254;
@@ -160,8 +160,8 @@
   }
   const utf8len = (s) => new TextEncoder().encode(s).length;
 
-  // Energie je 802.15.4-Kanal (TODO 51): "11=-82 12=-75" (dBm) oder Prozent (ZHA) -> [[Kanal, gerundet], ...];
-  // null, wenn etwas anderes darin steht (wie sitewizard.energy_of)
+  // Energy per 802.15.4 channel (TODO 51): "11=-82 12=-75" (dBm) or percent (ZHA) -> [[channel, rounded], ...]; null if
+  // there is something else in it (like sitewizard.energy_of)
   function energyOf(t) {
     const r = [];
     const rest = t.replace(/(\d+)\s*[=:]\s*(-?\d+(?:\.\d+)?)/g, (m, c, v) => { r.push([parseInt(c, 10), Math.floor(parseFloat(v) + 0.5)]); return ""; });
@@ -282,8 +282,8 @@
     return out;
   }
 
-  // ------------------------------------------------------------ Texte
-  // wie i18n.parse_text: {{ und }} = Klammer, {name} = Platzhalter, \n \t \\ im Literal
+  // ------------------------------------------------------------ Texts
+  // like i18n.parse_text: {{ and }} = brace, {name} = placeholder, \n \t \\ in the literal
   function unescape(t) {
     return t.replace(/\\(.)/g, (m, c) => (c === "n" ? "\n" : c === "t" ? "\t" : c === "\\" ? "\\" : m));
   }
@@ -308,7 +308,7 @@
     return s.replace(/\{\{|\}\}|\{([a-z_0-9]+)\}/g, (m, k) => (m === "{{" ? "{" : m === "}}" ? "}" : String(kw[k])));
   }
 
-  // ------------------------------------------------------------ Erzeugen (wie sitewizard.generate)
+  // ------------------------------------------------------------ Create (like sitewizard.generate)
   function sub1(s, pattern, repl) {
     const re = new RegExp(pattern, "m");
     if (!re.test(s)) throw new Error("Vorlage: " + pattern);
@@ -317,7 +317,7 @@
   const q = (s) => '"' + s + '"';
   const list = (xs) => "{" + xs.map(q).join(";") + "}";
 
-  // Zonen der Site: mgmt und onboard immer, dazu die der VLANs (wie sitewizard.zones)
+  // Zones of the site: always mgmt and onboard, plus those of the VLANs (like sitewizard.zones)
   const zones = (w) => ["mgmt", "onboard"].concat(ZONES.filter((z) => z !== "mgmt" && w.vlans.some((v) => v.zone === z)));
   function zoneItemOk(it, zs) {
     const b = it.replace(/^\*+/, "");
@@ -423,7 +423,7 @@
   function hostPorts(w, d) {
     const ports = [[d.uplink, linkProfile(d)]], links = [];
     const p = byName(w)[d.peer];
-    // links nur zwischen cfm-Geräten: $cfmCheck erwartet die Gegenstelle im Inventar (CHK180)
+    // links only between cfm devices: $cfmCheck expects the other side in the inventory (CHK180)
     if (p && p.state !== "foreign") links.push([d.uplink, d.peer + (d.peerPort ? ":" + d.peerPort : "")]);
     for (const c of children(w, d)) {
       ports.push([c.peerPort, linkProfile(c)]);
@@ -461,7 +461,7 @@
       ["mv", String(w.net.mgmtVlan)], ["gw", q(gwIp(w))], ["role", q(mgr.role)]]) {
       b = sub1(b, "^(:local " + key + ' )(?:"[^"]*"|\\d+)', (m, g1) => g1 + val);
     }
-    // laufender Manager (Bestand): ohne Reset und ohne ersten Apply übernehmen (TODO 121.1)
+    // running manager (existing device): take it over without a reset and without a first apply (TODO 121.1)
     if (mgr.state === "keep") for (const key of ["clean", "apply"]) b = sub1(b, "^(:local " + key + ' )"[^"]*"', (m, g1) => g1 + '"no"');
     return fmt(t["WIZ050"], { s: w.site, d: w.date }) + "\n" + b;
   }
@@ -500,7 +500,7 @@
 
   const code = (lines, ind) => [(ind || "") + "```"].concat(lines.map((x) => (ind || "") + x), [(ind || "") + "```"]);
 
-  // Warteschlange am Manager (TODO 114, DO2.4): neue Geräte, deren Gegenstelle cfm vorher im Plan aufnimmt
+  // Queue on the manager (TODO 114, DO2.4): new devices whose other side cfm adopts earlier in the plan
   function queueDevs(w) {
     const placed = new Set([primary(w).name]), q = [];
     for (const d of planOrder(w)) {
@@ -510,14 +510,15 @@
     return q;
   }
 
-  // onboarding-queue.csv für $cfmOnboardQueue add file= (Seriennummern und Passwörter ergänzt der Admin)
+  // onboarding-queue.csv for $cfmOnboardQueue add file= (the admin adds serial numbers and passwords)
   function genQueueCsv(w) {
     const L = ["name;sw;port;serial;ip;role;ring;pw"];
     for (const d of queueDevs(w)) L.push([d.name, d.peer, d.peerPort, d.serial, d.ip, d.role, String(d.ring), ""].join(";"));
     return L.join("\n") + "\n";
   }
 
-  // Management-Ports ohne VLAN-Tagging (Profil access:<MGMT-VLAN>) als [Gerät, Port] (wie sitewizard.mgmt_ports)
+  // Management ports without VLAN tagging (profile access:<management VLAN>) as [device, port] (like
+  // sitewizard.mgmt_ports)
   function mgmtPorts(w) {
     const prof = "access:" + w.net.mgmtVlan, out = [];
     for (const d of cfmDevices(w)) for (const p of d.ports) if (p.profile === prof) out.push([d, p.port]);
@@ -543,7 +544,8 @@
     const fr = w.devices.filter((d) => d.state === "foreign").map((d) => d.name);
     if (fr.length) L.push(T("WIZ145", { list: fr.join(", ") }));
     for (const [mid, kw] of warnings(w)) L.push(T(mid, kw));
-    // Manager ist selbst Router (TODO 121.1): MGMT kommt nicht getaggt an, er stellt es samt Gateway selbst
+    // The manager is a router itself (TODO 121.1): management does not arrive tagged, it provides it including the
+    // gateway itself
     if (has(mgr, "router")) {
       L[L.indexOf(T("WIZ104", { mv: mv, uplink: mgr.uplink, path: path }))] = T("WIZ180", { mv: mv, gw: gwIp(w), uplink: mgr.uplink });
       L.splice(L.indexOf(T("WIZ105", { gw: gwIp(w) })), 1);
@@ -643,13 +645,13 @@
   }
 
   function generate(w, tpl) {
-    const work = tpl.work, f = {};
+    const work = tpl.work[w.lang], f = {};
     f["global.rsc"] = genGlobal(w, work["global.rsc"]);
     f["vlans.rsc"] = genVlans(w, work["vlans.rsc"]);
     f["wifi.rsc"] = genWifi(w, work["wifi.rsc"]);
     f["profiles.rsc"] = genProfiles(w, work["profiles.rsc"]);
     for (const c of COPY) f[c] = work[c];
-    f["meta/inventory.rsc"] = genInventory(w, tpl.inventory);
+    f["meta/inventory.rsc"] = genInventory(w, tpl.inventory[w.lang]);
     for (const d of cfmDevices(w)) f["hosts/" + d.name.toLowerCase() + ".rsc"] = genHost(w, d);
     f["lang"] = w.lang + "\n";
     f["bootstrap-manager.rsc"] = genBootstrap(w, tpl);
@@ -660,7 +662,7 @@
     return f;
   }
 
-  // ------------------------------------------------------------ ZIP (unkomprimiert, ohne Bibliothek)
+  // ------------------------------------------------------------ ZIP (uncompressed, without a library)
   let CRC = null;
   function crc32(b) {
     if (!CRC) {
@@ -675,7 +677,7 @@
     for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 0xff] ^ (c >>> 8);
     return (c ^ 0xffffffff) >>> 0;
   }
-  // files: [[Name, Text]] -> Uint8Array; date "YYYY-MM-DD" (12:00 Uhr) für die Zeitstempel
+  // files: [[name, text]] -> Uint8Array; date "YYYY-MM-DD" (12:00) for the timestamps
   function zip(files, date) {
     const enc = new TextEncoder(), parts = [], central = [];
     const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || "") || [0, 2026, 1, 1];
@@ -705,11 +707,11 @@
     return out;
   }
 
-  // ------------------------------------------------------------ Laufender Gerätepark (TODO 121, nur Oberfläche)
-  // Diese Hilfen arbeiten auf dem Bearbeitungsstand der Oberfläche (wizard.json roh) und haben kein Gegenstück in
-  // sitewizard.py: Sammeldatei teilen, Nachbarn lesen, VLANs zuordnen, erkannte Port-Profile an Kabeln behalten.
+  // ------------------------------------------------------------ Running fleet (TODO 121, only the interface)
+  // These helpers work on the editing state of the interface (raw wizard.json) and have no counterpart in
+  // sitewizard.py: split the collection file, read neighbors, map VLANs, keep recognized port profiles on cables.
 
-  // Sammeldatei (Admin-Guide 6.5): Abschnitte "### cfm-device <ip>", sonst je Kopfzeile "# … by RouterOS …"
+  // Collection file (admin guide 6.5): sections "### cfm-device <ip>", otherwise per header line "# … by RouterOS …"
   function splitBundle(text) {
     const t = String(text).replace(/\r/g, "");
     let re = /^### cfm-device[ \t]*(.*)$/gm;
@@ -722,21 +724,21 @@
     let m;
     while ((m = re.exec(t))) heads.push([m.index, re.source.startsWith("^###") ? m[1].trim() : "", m[0].length]);
     heads.forEach(([i, label, n], k) => {
-      const keep = label || re.source.startsWith("^###") ? n : 0;   // Kopfzeile von /export bleibt im Text
+      const keep = label || re.source.startsWith("^###") ? n : 0;   // header line of /export stays in the text
       const body = t.slice(i + keep, k + 1 < heads.length ? heads[k + 1][0] : t.length);
       if (body.trim()) out.push({ label: label, text: body });
     });
     return out.length ? out : [{ label: "", text: t }];
   }
 
-  // /ip/neighbor/print terse (oder detail): [{port, identity, rport, address}]; port = eigener Port, rport = Port dort
+  // /ip/neighbor/print terse (or detail): [{port, identity, rport, address}]; port = own port, rport = port there
   function parseNeighbors(text) {
     const recs = [];
     for (const l of String(text).replace(/\r/g, "").split("\n")) {
       const m = /^\s*\d+\s+(?:[A-Z]+\s+)?([a-z][a-z0-9-]*=.*)$/.exec(l);
       if (m) recs.push(m[1]);
       else if (recs.length && /^\s+[a-z][a-z0-9-]*=/.test(l)) recs[recs.length - 1] += " " + l.trim();
-      else if (/^\S/.test(l)) recs.push(null);   // Export-Zeile o.ä. beendet einen Datensatz
+      else if (/^\S/.test(l)) recs.push(null);   // an export line or the like ends a record
     }
     const out = [];
     for (const r of recs) {
@@ -752,11 +754,11 @@
     return out;
   }
 
-  // Uplink und Gegenstelle aus den Nachbarn vorbelegen (TODO 121.5). nb: {Gerätename: [Nachbarn]}. Wurzel ist der
-  // erste cfm-Router, sonst der Manager; von dort aus bekommt jedes Gerät ohne Gegenstelle die nächste. Ports, die VLAN-
-  // oder Bridge-Interfaces sind (MNDP meldet Nachbarn auch dort), zählen nicht. done: Namen der schon einmal erreichten
-  // Geräte (wird ergänzt) – die belegt der nächste Lauf nicht wieder, eine Änderung von Hand bleibt also.
-  // -> Namen der vorbelegten Geräte
+  // Prefill uplink and other side from the neighbors (TODO 121.5). nb: {device name: [neighbors]}. The root is the
+  // first cfm router, otherwise the manager; from there every device without an other side gets the next one. Ports
+  // that are VLAN or bridge interfaces (MNDP reports neighbors there too) do not count. done: names of the devices
+  // already reached once (is extended) – the next run does not fill them again, so a change by hand stays.
+  // -> names of the prefilled devices
   function applyNeighbors(st, nb, done) {
     done = done || [];
     const devs = st.devices, lc = (x) => String(x || "").toLowerCase();
@@ -811,9 +813,9 @@
     return set;
   }
 
-  // Erkannte Profile an Kabel-Ports nicht überschreiben (TODO 121.3): Steht der Uplink eines Geräts oder der Port, an
-  // dem ein Gerät hängt, unter "Weitere Ports", wird sein Profil zum Uplink-Profil des Kabels (gilt für beide Enden),
-  // sofern es vom automatischen abweicht und noch keines gesetzt ist. Gleiches Profil: Eintrag entfällt.
+  // Do not overwrite recognized profiles on cable ports (TODO 121.3): if the uplink of a device or the port to which a
+  // device is connected is under "Further ports", its profile becomes the uplink profile of the cable (valid for both
+  // ends) if it differs from the automatic one and none has been set yet. Same profile: the entry is dropped.
   function absorbLinks(st) {
     const auto = (d) => linkProfile(Object.assign({}, normalize({ devices: [d] }).devices[0], { uplinkProfile: "" }));
     const take = (owner, port, child) => {
@@ -821,7 +823,7 @@
       if (k < 0 || !String(port).trim()) return;
       const prof = String(owner.ports[k].profile).trim(), cur = String(child.uplinkProfile || "").trim();
       if (!cur && prof !== auto(child)) child.uplinkProfile = prof;
-      else if (cur && cur !== prof) return;   // widerspricht: stehen lassen, die Prüfung meldet den Port (WIZ034)
+      else if (cur && cur !== prof) return;   // contradicts: leave it, the check reports the port (WIZ034)
       owner.ports.splice(k, 1);
     };
     for (const d of st.devices) {
@@ -831,8 +833,8 @@
     }
   }
 
-  // portDefault-Vorschlag (TODO 121.4): das häufigste Profil, wenn es mindestens zwei Ports hat und kein Bridge-Port
-  // ohne Profil übrig ist (den änderte portDefault sonst). -> {def, n} oder null
+  // Proposal for portDefault (TODO 121.4): the most frequent profile if it has at least two ports and no bridge port
+  // without a profile is left (portDefault would change that one otherwise). -> {def, n} or null
   function suggestPortDefault(ports, bare) {
     if ((bare || []).length) return null;
     const cnt = {};
@@ -842,7 +844,7 @@
     return best && cnt[best] >= 2 ? { def: best, n: cnt[best] } : null;
   }
 
-  // VLAN-Profile, SSIDs und WAN von VLAN a auf b umhängen
+  // Move VLAN profiles, SSIDs and WAN from VLAN a to b
   function moveVid(st, a, b) {
     const re = new RegExp("^(access|vport|hybrid):" + a + "$");
     const fix = (p) => String(p || "").replace(re, "$1:" + b);
@@ -854,9 +856,9 @@
       if (d.wan && d.wan.if === "vlan" + a) d.wan.if = "vlan" + b;
     }
   }
-  // Gefundene VLANs der Vorlage zuordnen (TODO 121.2). maps: [[gefundenes VLAN {vid,name,net,gw}, "mgmt" | vid der
-  // Vorlage]]. Das gefundene behält VLAN-ID und Namen, die Vorlage gibt Zone, DHCP und Isolation; alles, was auf das
-  // Vorlagen-VLAN zeigte, zeigt danach auf das gefundene.
+  // Map found VLANs to the template (TODO 121.2). maps: [[found VLAN {vid,name,net,gw}, "mgmt" | vid of the template]].
+  // The found one keeps VLAN ID and name, the template gives zone, DHCP and isolation; everything that pointed to the
+  // VLAN of the template then points to the found one.
   function mapVlans(st, maps) {
     for (const [f, to] of maps) {
       st.vlans = st.vlans.filter((v) => +v.vid !== +f.vid);
@@ -878,9 +880,9 @@
     }
   }
 
-  // ------------------------------------------------------------ /export terse lesen (DT2.11)
+  // ------------------------------------------------------------ Read /export terse (DT2.11)
   function exportLines(text) {
-    // Fortsetzungszeilen (\ am Zeilenende) zusammenfügen; ohne terse gilt der Pfad aus einer eigenen Zeile
+    // Join continuation lines (\ at the end of the line); without terse the path from a line of its own applies
     const raw = text.replace(/\r/g, "").replace(/\\\n\s*/g, "").split("\n");
     const out = [];
     let path = "";
@@ -919,7 +921,7 @@
     }
     return out;
   }
-  // Netz und Gateway-Offset einer Adresse a.b.c.d/len (für vlans[].net/gw), "" bei /32 oder Unsinn
+  // Network and gateway offset of an address a.b.c.d/len (for vlans[].net/gw), "" for /32 or nonsense
   function addrNet(a) {
     const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)\/(\d+)$/.exec(a || "");
     if (!m || +m[5] < 8 || +m[5] > 30) return null;
@@ -929,7 +931,7 @@
   }
   const MGMT_NAME = /(^|[^a-z])(mgmt|management)([^a-z]|$)/i;
   // -> {name, model, serial, ip, role, ports:[{port,profile}], vlans:[{vid,name,net,gw}], wifi, mgmt:{vid,name,net,gw}|null,
-  //     bare:[Bridge-Ports ohne Profil], ifaces:[bekannte Portnamen], vifs:[VLAN-Interfaces]}
+  //     bare:[bridge ports without a profile], ifaces:[known port names], vifs:[VLAN interfaces]}
   function parseExport(text, mgmtVlan, prefix) {
     const r = { name: "", model: "", serial: "", ip: "", role: "switch", ports: [], vlans: [], wifi: false, mgmt: null,
       bare: [], ifaces: [], vifs: [] };
@@ -951,17 +953,17 @@
     }
     for (const bp of bports) if (!r.ifaces.includes(bp.interface)) r.ifaces.push(bp.interface);
     r.vifs = Object.keys(vifs);
-    // MGMT am Namen (mgmt/management, TODO 121.2), wenn das eingestellte MGMT-VLAN hier keine Adresse hat
+    // Management by name (mgmt/management, TODO 121.2) if the management VLAN set has no address here
     const named = Object.keys(vifs).find((n) => MGMT_NAME.test(n));
     if (r.wifi) r.role = "ap";
-    // MGMT-Adresse: im MGMT-VLAN, sonst im MGMT-Netz, sonst die erste
+    // Management address: in the management VLAN, otherwise in the management network, otherwise the first one
     const ip = (a) => a.address.split("/")[0];
     let ad = addrs.find((a) => vifs[a.interface] && vifs[a.interface].vid === mgmtVlan) ||
       (named && addrs.find((a) => a.interface === named)) ||
       addrs.find((a) => prefix && ip(a).startsWith(prefix + ".")) || addrs[0];
     if (ad) r.ip = ip(ad);
-    // Netze der VLANs aus den Adressen; Gateway: die Default-Route, wenn sie im Netz liegt, sonst das Gerät selbst,
-    // wenn es in mehreren VLANs eine Adresse hat (routet), sonst .1
+    // Networks of the VLANs from the addresses; gateway: the default route if it is in the network, otherwise the
+    // device itself if it has an address in several VLANs (routes), otherwise .1
     const vnet = {}, va = addrs.filter((a) => vifs[a.interface]);
     for (const a of va) {
       const x = addrNet(a.address), vid = vifs[a.interface].vid;
@@ -998,20 +1000,22 @@
     for (const n in vifs) if (!/^vlan\d+$/i.test(n)) vname[vifs[n].vid] = n.replace(/[^A-Za-z0-9_-]/g, "");
     r.vlans = [...vids].filter((v) => v > 1 && v <= 4094).sort((a, b) => a - b)
       .map((v) => {
-        // Netz nur, wenn es vom Standard 192.168.<vid>.0/24 abweicht (sonst bleibt das Feld leer wie in der Vorlage)
+        // Network only if it differs from the default 192.168.<vid>.0/24 (otherwise the field stays empty as in the
+        // template)
         const x = vnet[v], std = v <= 255 && x && x.net === "192.168." + v + ".0/24";
         return { vid: v, name: vname[v] || "VLAN" + v, net: x && !std ? x.net : "", gw: x ? x.gw : 1 };
       });
     return r;
   }
 
-  // ------------------------------------------------------------ Schnellstart (nur Oberfläche, kein Gegenstück in sitewizard.py)
-  // Einsteigerpfad: aus wenigen Antworten eine vollständige wizard.json mit den Vorgaben des Wizards.
-  // o.layout: "router" = ein Router ist auch Manager, APs direkt daran; "switch" = Switch als Manager, Router und APs
-  // daran (wie tools/chr-lab/wizard-lab.json). o.aps: Anzahl APs; o.guest, o.iot: Netze dazu; o.ssid, o.guestSsid,
-  // o.iotSsid: Namen der WLANs; o.user, o.site, o.lang. Verwalten (o.access): "port" = Management-Port ether3 am
-  // Manager (access:<MGMT-VLAN>, PC ohne VLAN-Tagging), "lanpc" = nur der PC o.pcIp im LAN, "lan" = ganzes LAN,
-  // "mgmt" = nur aus dem MGMT-VLAN (PC kann Tagging); o.wg = zusätzlich WireGuard-Fernzugang.
+  // ------------------------------------------------------------ Quick start (only the interface, no counterpart in sitewizard.py)
+  // Path for beginners: a complete wizard.json with the defaults of the wizard from a few answers.
+  // o.layout: "router" = one router is also the manager, APs directly on it; "switch" = switch as the manager, router and
+  // APs on it (like tools/chr-lab/wizard-lab.json). o.aps: number of APs; o.guest, o.iot: networks for them; o.ssid,
+  // o.guestSsid, o.iotSsid: names of the Wi-Fi networks; o.user, o.site, o.lang. Managing (o.access): "port" = management
+  // port ether3 on the manager (access:<management VLAN>, PC without VLAN tagging), "lanpc" = only the PC o.pcIp in the
+  // LAN, "lan" = the whole LAN, "mgmt" = only from the management VLAN (the PC can tag); o.wg = additionally WireGuard
+  // remote access.
   const QS_LAYOUTS = ["router", "switch"];
   const QS_ACCESS = ["port", "lanpc", "lan", "mgmt"];
   function quickstart(o) {

@@ -12,7 +12,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 * **Am 2026-12-25 (Nachtschicht, Review für 1.0):** Sicherheit: Seriennummer beim Aufnehmen geprüft, Agent mit Prüfsumme
   (DS1.3.1), Signer nur für den eigenen Gerätenamen (DS3.6.2), IPv6-Ziel `wan` ohne private Netze (DR5.3), `cfm-lease` und
-  `cfm-netbox-run` nur für ihren User (DS3.7), User entfernter Geräte gelöscht (DS2.5.2), gefälschte Absender aus `mgmtExtra` bewusst so gelassen (132, DR2.6.1), private Schlüssel beim Export nicht mehr mitlesbar (131, DS2.6). Kein 0.9.3:
+  `cfm-netbox-run` nur für ihren User (DS3.7), User entfernter Geräte gelöscht (DS2.5.2), gefälschte Absender aus `mgmtExtra` bewusst so gelassen (132, DR2.6.1), private Schlüssel beim Export nicht mehr mitlesbar (131, DS2.6). Code-Kommentare englisch, Vorlagen
+  zweisprachig (133, DG1.7.4). Kein 0.9.3:
   Die Fixe kommen mit 1.0 (Entscheidung des Nutzers). Nebenläufigkeit: Sperre um Release und Aufstieg (DM2.5), Anfragen der
   DNS-Selbstbedienung nacheinander (DN3.2.2). Laufzeit und Flash: Import halbiert (DG4.8), RAM-Disk (DG4.7.1), Reapply im
   Trockenlauf (DG2.3.2), Spiegel nach Verzeichnis (DM3.4), örtliche Abrufe (DG4.9). Übergänge vor 0.9.2 entfernt, das
@@ -1685,6 +1686,9 @@ Die frühere Übersicht der offenen Punkte, hierher verschoben, als TODO.md auf 
     Kurzlebiges auf `flash/cfm`, `state.json` ohne Apply unverändert, nach Neustart APL079. **Offen:** APL078 im CHR
     nicht prüfbar (`free-hdd-space` zählt dort die Wurzel). Geräte ohne `flash/` (Wurzel = Flash, z.B. hAP) schreiben
     weiter alles nach `cfm/` – dafür bräuchte es eine tmpfs-Disk (nicht Teil von 129).
+133. ~~**Code-Kommentare englisch**~~ – *erledigt 2026-12-25 (DG1.7.4, Nutzer)* (Rest von 108): Doku, Meldungen und Werkzeuge
+    gab es in beiden Sprachen, die Kommentare im Code waren überwiegend deutsch. Jetzt sind sie überall englisch, die Vorlagen
+    tragen beide Sprachen (`#de …`/`#en …`), der Generator behält die des Standorts. Code vorher und nachher verglichen.
 
 ## Frühere Fassungen
 

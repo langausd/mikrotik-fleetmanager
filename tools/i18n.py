@@ -18,8 +18,9 @@ Feature modules (lib/<role>.<feature>.rsc, DG4.6) bring their texts next to the 
 lib/<role>.<feature>.<language>.tsv, IDs starting with X (e.g. XFB001 for ap.fbwatch). The generator reads them
 in addition to the main table and removes them while building (build), only the generated texts go to the device.
 
-In templates that users edit (comments in both languages, DG1.7.4), a comment line starting with "#de " or "#en "
-belongs to that language only: the generator keeps the lines of the target language as "# …" and drops the others.
+Comments in the templates that users edit (cfm/work/*.rsc, hosts/, meta/, head of the bootstrap) are bilingual (DG1.7.4):
+lines "#de …" and "#en …", at the end of a code line ";#de … ;#en …". The generator keeps those of the target language
+as normal comments and drops the others.
 
 Usage:
     i18n.py build --lang en DIR      replace markers in all .rsc/.js/.html below DIR (in place, e.g. staging)
@@ -57,7 +58,7 @@ class I18nError(Exception):
     pass
 
 
-# ---------------------------------------------------------------- Tabellen
+# ---------------------------------------------------------------- Tables
 def load_table(lang, table_dir=TABLE_DIR, lib_dir=LIB_DIR):
     """Main table of the language plus the tables of the feature modules in lib_dir (None: without)."""
     tab = load_table_file(os.path.join(table_dir, lang + ".tsv"))
@@ -161,7 +162,7 @@ def machine_prefix(text):
     return text.split(" ", 1)[0]
 
 
-# ---------------------------------------------------------------- Marker
+# ---------------------------------------------------------------- Markers
 def _scan_expr(s, i):
     """Expression from s[i] to the next space or end of the marker at bracket level 0."""
     depth, j, q = 0, i, None
@@ -188,7 +189,7 @@ def _scan_expr(s, i):
 
 
 def find_markers(src):
-    """Liefert (start, end, id, [(name, expr)])."""
+    """Returns (start, end, id, [(name, expr)])."""
     res, i = [], 0
     while True:
         a = src.find(MARK_START, i)
@@ -303,6 +304,59 @@ def expand(src, tab, kind, ascii_out=False):
     return "".join(out)
 
 
+# Comments of the templates that users edit are bilingual (DG1.7.4): "#de …"/"#en …" as a line of its own, ";#de … ;#en …"
+# at the end of a code line. Everywhere else comments are English only.
+LANG_MARK = "(?:^|(?<=;))#(%s)(?= |$)"
+
+
+def lang_lines(src, lang, have=None):
+    """Comments in several languages -> only those of lang, as normal comments; everything else unchanged."""
+    have = have or langs()
+    mark = re.compile(LANG_MARK % "|".join(have))
+    if not re.search(r"(?m)^[ \t;]*#(?:%s)(?: |$)|;#(?:%s) " % ("|".join(have), "|".join(have)), src):
+        return src
+    out = []
+    for line in src.split("\n"):
+        body = line.lstrip()
+        m = mark.match(body)
+        if m:
+            if m.group(1) == lang:
+                out.append(line[:len(line) - len(body)] + "#" + body[m.end():])
+            continue
+        parts = re.split(r";#(%s) " % "|".join(have), line)
+        if len(parts) > 1:
+            texts = dict(zip(parts[1::2], (x.strip() for x in parts[2::2])))
+            if lang in texts:
+                line = parts[0] + ";# " + texts[lang]
+            elif not parts[0].strip():
+                continue
+            else:
+                line = parts[0].rstrip()
+        out.append(line)
+    return "\n".join(out)
+
+
+def lang_gaps(src, have=None):
+    """Line numbers of comments in one language without the other ones: every block of #de/#en lines and every line with
+    ;#de/;#en has to name all languages."""
+    have = have or langs()
+    mark = re.compile(LANG_MARK % "|".join(have))
+    gaps, block, start = [], set(), 0
+    for i, line in enumerate(src.split("\n") + [""], 1):
+        m = mark.match(line.lstrip())
+        if m:
+            start = start if block else i
+            block.add(m.group(1))
+            continue
+        if block and block != set(have):
+            gaps.append(start)
+        block = set()
+        tail = set(re.findall(r";#(%s) " % "|".join(have), line))
+        if tail and tail != set(have):
+            gaps.append(i)
+    return gaps
+
+
 _CACHE = {}
 
 
@@ -314,7 +368,9 @@ def table(lang, table_dir=TABLE_DIR):
 
 
 def expand_lang(src, lang, kind="js", table_dir=TABLE_DIR):
-    """Source with markers for one language (tests, build.py)."""
+    """Source with markers and bilingual comments for one language (new-site.py, sitewizard.py, build.py, tests)."""
+    if kind == "rsc":
+        src = lang_lines(src, lang, langs(table_dir))
     return expand(src, table(lang, table_dir), kind)
 
 
@@ -440,12 +496,14 @@ def build_dir(d, lang, table_dir=TABLE_DIR):
             p = os.path.join(base, f)
             with open(p, encoding="utf-8") as fh:
                 src = fh.read()
-            if MARK_START not in src:
-                continue
             try:
-                new = expand(src, tab, kind_of(p))
+                new = lang_lines(src, lang, langs(table_dir)) if f.endswith(".rsc") else src
+                if MARK_START in new:
+                    new = expand(new, tab, kind_of(p))
             except I18nError as ex:
                 raise I18nError(f"{p}: {ex}")
+            if new == src:
+                continue
             with open(p, "w", encoding="utf-8") as fh:
                 fh.write(new)
             n += 1
@@ -454,7 +512,7 @@ def build_dir(d, lang, table_dir=TABLE_DIR):
     return n
 
 
-# ---------------------------------------------------------------- Katalog
+# ---------------------------------------------------------------- Catalog
 CATALOG = {
     "de": ("Meldungen von cfm", "Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der "
            "Feature-Module (`cfm/work/lib/*.de.tsv`), nicht von Hand ändern. Jede Meldung beginnt mit ihrer ID "
@@ -662,6 +720,16 @@ def iter_sources(root=ROOT):
                     yield os.path.join(base, f)
 
 
+def template_files(root=ROOT):
+    """Files that users edit or fill in, with comments in all languages (DG1.7.4)."""
+    out = []
+    for d in ("cfm/work", "cfm/work/hosts", "cfm/meta", "bootstrap"):
+        d = os.path.join(root, *d.split("/"))
+        if os.path.isdir(d):
+            out += [os.path.join(d, f) for f in sorted(os.listdir(d)) if f.endswith(".rsc")]
+    return out
+
+
 def check(root=ROOT, table_dir=TABLE_DIR):
     errs, warns = [], []
     tabs = {}
@@ -707,6 +775,10 @@ def check(root=ROOT, table_dir=TABLE_DIR):
                 errs.append(_t("TIN023", m=mod))
             for lg in set(tabs) - have:
                 errs.append(_t("TIN024", m=mod, l=lg))
+    for p in template_files(root):
+        with open(p, encoding="utf-8") as fh:
+            for line in lang_gaps(fh.read(), sorted(tabs)):
+                errs.append(_t("TIN042", w=f"{os.path.relpath(p, root)}:{line}", l="/".join("#" + x for x in sorted(tabs))))
     used = {}
     for p in iter_sources(root):
         with open(p, encoding="utf-8") as fh:
@@ -797,7 +869,10 @@ def main(argv):
                 if os.path.abspath(d) != os.path.abspath(LIB_DIR):
                     merge_modules(tab, module_tables(d, lang))
                 with open(path, encoding="utf-8") as fh:
-                    sys.stdout.write(expand(fh.read(), tab, kind_of(path)))
+                    src = fh.read()
+                if path.endswith(".rsc"):
+                    src = lang_lines(src, lang)
+                sys.stdout.write(expand(src, tab, kind_of(path)))
             return 0
         if cmd == "text":
             # i18n.py text --lang <sprache> [--re|--ere] <ID> [name=wert ...]  Klartext bzw. grep-Muster (Tests)

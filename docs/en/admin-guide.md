@@ -2071,7 +2071,7 @@ tools/rsc-check.py --rules                  # all rules
 git config core.hooksPath tools/git-hooks   # before every commit
 ```
 
-If a finding is intended, write `# rsc-check: erlaubt <rule>` in the line above.
+If a finding is intended, write `# rsc-check: allow <rule>` in the line above.
 
 ---
 

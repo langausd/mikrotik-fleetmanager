@@ -257,7 +257,7 @@ Commit blockiert (stört beim schrittweisen Übersetzen) · Admin-Guide in Kapit
   GLOSSARY.md entfällt, der Guide zitiert Meldungen mit ID.
 * **Deutsche Texte** beim Umstellen: Offensichtliches gleich glätten, schwierigere Fälle als Liste zur Entscheidung.
   Englisch nach GLOSSARY und MikroTik-Begriffen, Zweifelsfälle als Liste. Code-Kommentare: neue und geänderte
-  englisch, der Rest später (TODO).
+  englisch, der Rest später (TODO; *erledigt 2026-12-25, [DG1.7.4](#dg1.7.4)*).
 * **Deutsche Befehls- und Parameternamen:** alle auflisten; was nur der Nutzer direkt aufruft (nicht der übrige
   Code), gleich englisch, der Rest nach Entscheidung.
 
@@ -346,6 +346,37 @@ Bleiben, weil sie alte Daten lesen statt alte Aufrufe anzunehmen: `cfm_fleet.py`
 das alte Protokoll, der Manager räumt `netzplan.*` weg, der erste `--live`-Lauf benennt `cfm_ist_*` um.
 *Nachtrag 2026-12-15 (Nutzer, Review für 1.0):* Auch diese entfallen, 1.0 setzt 0.9.1 voraus (Chronik „Review für
 1.0“, Release-Notes 1.0 „Umstellung nötig“).
+
+##### <a id="dg1.7.4"></a>DG1.7.4 · Code-Kommentare englisch, Vorlagen zweisprachig
+
+*2026-12-25 · Nutzer, TODO 133*
+
+**Frage:** Die Kommentare im Code sind überwiegend deutsch, neue sollten schon englisch sein (DG1.7.2). Bleibt es bei
+der Mischung? Und in welcher Sprache stehen die Kommentare der Dateien, die der Admin selbst bearbeitet?
+
+**Optionen (gewählt fett):** so lassen, nur neue englisch · alles auf einmal englisch · **alles auf einmal englisch, dazu
+die Vorlagen in der Sprache des Standorts**.
+
+**Entscheidung:**
+* **Kommentare und Docstrings im Code sind englisch**, überall außerhalb von `docs/` und der Site-Daten: `lib/`, `roles/`,
+  Bootstrap, Werkzeuge samt Tests, Editor, Wizard, Labor, CI. DECISIONS und TODO bleiben deutsch.
+* **Vorlagen** (`cfm/work/*.rsc`, `cfm/work/hosts/`, `cfm/meta/inventory.rsc`, Kopf von
+  `bootstrap/bootstrap-manager.rsc`) tragen ihre Kommentare in beiden Sprachen: ganze Zeilen als `#de …` und `#en …`, am
+  Ende einer Code-Zeile `;#de … ;#en …`. Auf den Manager, in eine neue Site und ins Release-Archiv kommt nur die Sprache
+  des Standorts, als normaler Kommentar.
+
+**Umsetzung:** `tools/i18n.py` (`lang_lines`) löst die Sprachzeilen auf, wo auch die Meldungen eingesetzt werden:
+`build`, `expand`, `new-site.py`, Wizard (`tools/sitewizard.py`, Vorlagen je Sprache eingebettet). `i18n.py check` meldet
+einen Kommentar, dem eine Sprache fehlt. Übersetzt wurde dateiweise; der Code ohne Kommentare ist vorher und nachher
+verglichen. `# rsc-check: allow <regel>` ersetzt `erlaubt`, die alte Schreibweise gilt weiter (Site-Daten).
+`upload-seed.sh` hängt bei nicht committetem Framework-Code `modified` statt `geändert` an die Version.
+
+**Begründung:** Seit 0.9.0 gibt es Doku und Meldungen in beiden Sprachen; wer mitentwickelt oder einen Fehler sucht, traf
+aber weiter auf deutsche Erklärungen. Kommentare in zwei Sprachen im Code selbst liefen auseinander; bei den kurzen Köpfen
+der Vorlagen ist das überschaubar, und nur sie liest auch, wer nicht entwickelt.
+
+**Verworfen:** Vorlagen je Sprache als eigene Datei (die Daten stünden doppelt) · Kommentare der Vorlagen als IDs in den
+Tabellen (im Git-Baum nicht mehr lesbar).
 
 #### <a id="dg1.8"></a>DG1.8 · Gepflegt für Dritte; Name `cfm` im Code, `mikrotik-fleetmanager` als Repo
 
@@ -3786,7 +3817,7 @@ Neuschreiben ohne Änderung), `cfm_fleet-test.py`.
 
 **Optionen (gewählt fett):** Sprache: **Python 3** · Bash/awk; CI: Lint + `:parse`, e2e manuell · Lint + `:parse` + e2e bei Push · **nur Lint** · keine; Hook: **Fehler blockieren** · nur warnen
 
-**Umsetzung:** `tools/rsc-check.py` zerlegt Skripte mit einem kleinen Tokenizer (Strings, Kommentare, Zeilenfortsetzung, Klammerebenen) und prüft die statisch erkennbaren [Eigenheiten](ROUTEROS-QUIRKS.md): `[` am Zeilenanfang, `\"` in direkten Funktionsargumenten, `:return` in `:onerror … in={}` (außer in Funktionsrümpfen), geräteabhängige Menüs in Slash-Schreibweise (außerhalb von Strings), Array-Literal ohne runde Klammern, `/import … verbose=yes`, unausgeglichene Klammern, Dateien über 60 KB (Hinweis ab 50 KB) und Dotfiles unter `cfm/work/`. Ausnahme per `# rsc-check: erlaubt <regel>`. Der Hook `tools/git-hooks/pre-commit` prüft den Index-Stand der gestagten Dateien; die GitHub Action prüft jeden Push samt Tests des Skripts. `:parse` und `e2e.sh` bleiben im lokalen Labor (CHR-Download, Laufzeit).
+**Umsetzung:** `tools/rsc-check.py` zerlegt Skripte mit einem kleinen Tokenizer (Strings, Kommentare, Zeilenfortsetzung, Klammerebenen) und prüft die statisch erkennbaren [Eigenheiten](ROUTEROS-QUIRKS.md): `[` am Zeilenanfang, `\"` in direkten Funktionsargumenten, `:return` in `:onerror … in={}` (außer in Funktionsrümpfen), geräteabhängige Menüs in Slash-Schreibweise (außerhalb von Strings), Array-Literal ohne runde Klammern, `/import … verbose=yes`, unausgeglichene Klammern, Dateien über 60 KB (Hinweis ab 50 KB) und Dotfiles unter `cfm/work/`. Ausnahme per `# rsc-check: allow <regel>`. Der Hook `tools/git-hooks/pre-commit` prüft den Index-Stand der gestagten Dateien; die GitHub Action prüft jeden Push samt Tests des Skripts. `:parse` und `e2e.sh` bleiben im lokalen Labor (CHR-Download, Laufzeit).
 
 #### <a id="dt1.3"></a>DT1.3 · Release-Kriterium: ca. ein Tag ohne Befund, ausgelegt nach Abdeckung
 

@@ -1,9 +1,14 @@
 # ============================================================
-# cfm – WLAN: CAPsMAN (Rolle capsman) und lokaler Fallback der APs
-# Alle Schlüssel: Admin-Guide 4.4, Kanäle planen 9.2, Steering 9.6
-# Doku: docs/{de,en}/admin-guide.md im Release-Archiv, github.com/langausd/mikrotik-fleetmanager
-# Passphrasen nur im Vault: $cfmSecret key=psk.<Schlüssel unter ssids> value=... (z.B. psk.main)
-# 5 GHz: drei 80-MHz-Blöcke, zwei mit DFS (bis 1 min Pause nach dem Start); Variante ohne DFS unten
+#de cfm – WLAN: CAPsMAN (Rolle capsman) und lokaler Fallback der APs
+#de Alle Schlüssel: Admin-Guide 4.4, Kanäle planen 9.2, Steering 9.6
+#de Doku: docs/de/admin-guide.md im Release-Archiv, github.com/langausd/mikrotik-fleetmanager
+#de Passphrasen nur im Vault: $cfmSecret key=psk.<Schlüssel unter ssids> value=... (z.B. psk.main)
+#de 5 GHz: drei 80-MHz-Blöcke, zwei mit DFS (bis 1 min Pause nach dem Start); Variante ohne DFS unten
+#en cfm – Wi-Fi: CAPsMAN (role capsman) and local fallback of the APs
+#en All keys: admin guide 4.4, planning channels 9.2, steering 9.6
+#en Docs: docs/en/admin-guide.md in the release archive, github.com/langausd/mikrotik-fleetmanager
+#en Passphrases only in the vault: $cfmSecret key=psk.<key under ssids> value=... (e.g. psk.main)
+#en 5 GHz: three 80 MHz blocks, two with DFS (up to 1 min pause after the start); variant without DFS below
 # ============================================================
 :global cfmWifi {
   "country"="Germany";
@@ -27,5 +32,6 @@
   "steer"={};
   "others"={}
 }
-# Variante ohne DFS: keine CAC, aber nur ein 80-MHz-Block - alle APs im selben Kanal. Zum Umschalten einkommentieren:
+#de Variante ohne DFS: keine CAC, aber nur ein 80-MHz-Block - alle APs im selben Kanal. Zum Umschalten Kommentarzeichen weg:
+#en Variant without DFS: no CAC, but only one 80 MHz block - all APs on the same channel. Uncomment it to switch over:
 # :set ($cfmWifi->"channels"->"5") {"band"="5ghz-ax";"freq"="5180,5200,5220,5240";"width"="20/40/80mhz";"dfs"="no-cac"}

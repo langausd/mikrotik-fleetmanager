@@ -22,6 +22,7 @@ verpflichtet. Davon leben alle Standorte, die cfm einsetzen.
 * **Änderungen:** als Pull Request gegen `main`. Was dazugehört, steht im Admin-Guide (Kapitel „Eigene Templates“ und
   Feature-Module): `tools/rsc-check.py` ohne Fehler, Tests im CHR-Labor (`tools/chr-lab/`), eine Zeile in
   `docs/de/DECISIONS.md`, wenn sich Verhalten ändert. Breaking Changes nach den Regeln in DG1.6.
-* **Sprache:** Bis 1.0 sind Doku und Code-Kommentare überwiegend deutsch; mit 1.0 werden Doku und Framework
-  zweisprachig (englisch/deutsch, DG1.7). Neue Dokumente beginnen englisch, mit einer deutschen `_de`-Variante.
+* **Sprache:** Doku und Meldungen gibt es auf Englisch und Deutsch (DG1.7), Code-Kommentare sind englisch, Commit-Texte,
+  `DECISIONS.md` und `TODO.md` deutsch. In den Vorlagen (`cfm/work/*.rsc`, `hosts/`, `cfm/meta/`) steht jeder Kommentar in
+  beiden Sprachen, als `#de …` und `#en …` (DG1.7.4). Neue Dokumente beginnen englisch, mit einer deutschen `_de`-Variante.
   Issues und Pull Requests gern auf Englisch oder Deutsch.

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Baut den Konfigurations-Wizard tools/wizard/site-wizard.html (TODO 113, DT2.10).
+"""Builds the configuration wizard tools/wizard/site-wizard.html (TODO 113, DT2.10).
 
-Aufruf: tools/wizard/build.py            -> tools/wizard/site-wizard.html
-        tools/wizard/build.py --check    nichts schreiben, Exit-Code 1, wenn die gebaute Datei nicht zur Quelle passt
-                                         (auch im Pre-Commit-Hook und in der CI)
-        tools/wizard/build.py --data F   nur die eingebetteten Daten als JSON nach F (Paritätstest in node)
+Usage:  tools/wizard/build.py            -> tools/wizard/site-wizard.html
+        tools/wizard/build.py --check    write nothing, exit code 1 if the built file does not match the source
+                                         (also in the pre-commit hook and in the CI)
+        tools/wizard/build.py --data F   only the embedded data as JSON to F (parity test in node)
 
-Die Seite ist eine einzelne Datei ohne Netz: wizard.html (Rahmen, CSS), die Daten aus tools/sitewizard.templates()
-(Beispieldaten aus cfm/work, Inventar-Kopf, STAND.<lang>.md, bootstrap-manager.rsc je Sprache ausgefüllt, alle Texte
-WIZnnn) sowie wizard-core.js und wizard-ui.js. Nach einer Änderung an einer dieser Quellen – auch an den
-Beispieldaten oder den Texten – neu bauen und die gebaute Datei mit committen.
+The page is a single file without network: wizard.html (frame, CSS), the data from tools/sitewizard.templates()
+(sample data from cfm/work, inventory header, STAND.<lang>.md, bootstrap-manager.rsc filled in per language, all texts
+WIZnnn) and wizard-core.js and wizard-ui.js. After a change to one of these sources – also to the sample
+data or the texts – build again and commit the built file as well.
 """
 import json
 import pathlib
@@ -31,7 +31,7 @@ def data():
 
 
 def script(s):
-    # in <script> darf kein </script> stehen; U+2028/2029 sind in alten Engines Zeilenenden
+    # there must be no </script> in <script>; U+2028/2029 are line ends in old engines
     return s.replace("</", "<\\/").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
@@ -41,8 +41,8 @@ def build():
     out = shell.replace("/*DATA*/", script(js), 1)
     out = out.replace("/*CORE*/", script((HIER / "wizard-core.js").read_text(encoding="utf-8")), 1)
     out = out.replace("/*UI*/", script((HIER / "wizard-ui.js").read_text(encoding="utf-8")), 1)
-    head = ("<!-- GEBAUT von tools/wizard/build.py aus wizard.html, wizard-core.js, wizard-ui.js und den Vorlagen "
-            "des Repos - nicht von Hand ändern -->\n")
+    head = ("<!-- BUILT by tools/wizard/build.py from wizard.html, wizard-core.js, wizard-ui.js and the templates "
+            "of the repo - do not edit by hand -->\n")
     return out.replace("<!doctype html>\n", "<!doctype html>\n" + head, 1)
 
 

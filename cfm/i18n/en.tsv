@@ -1554,6 +1554,7 @@ TIN038	-	warning: {w}
 TIN039	-	error: {e}
 TIN040	-	i18n: {e} errors, {w} warnings
 TIN041	-	unknown command {c}
+TIN042	-	{w}: bilingual comment incomplete, a block needs {l} (DG1.7.4)
 TLC000	-	tool cfm-lease.sh
 TLC001	-	invalid characters in the arguments
 TLC002	-	CFM_LEASE_PW missing (password of the user)

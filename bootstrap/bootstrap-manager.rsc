@@ -1,35 +1,45 @@
 # ============================================================
-# cfm – Bootstrap des PRIMARY-Managers (einmalig)
-# Voraussetzung: tools/upload-seed.sh hat cfm/work + cfm/meta hochgeladen, diese Datei liegt als
-#                bootstrap-manager.rsc im Wurzelverzeichnis des Geräts.
-# Ausführen:  /import bootstrap-manager.rsc   (als Admin)
-#   clean="yes": Das Gerät setzt sich zuerst auf eine leere Config zurück (entfernt Werks- oder
-#   CAPs-Config) und führt den Bootstrap nach dem Neustart selbst aus. User, Passwörter und
-#   SSH-Schlüssel bleiben (keep-users). Die SSH-Sitzung bricht dabei ab; Fortschritt danach im
-#   Log: /log print where message~"cfm: "
-# Danach:     Secrets setzen ($cfmSecret ...), weitere Geräte bootstrappen/enrollen.
+#de cfm – Bootstrap des PRIMARY-Managers (einmalig)
+#de Voraussetzung: tools/upload-seed.sh hat cfm/work + cfm/meta hochgeladen, diese Datei liegt als
+#de                bootstrap-manager.rsc im Wurzelverzeichnis des Geräts.
+#de Ausführen:  /import bootstrap-manager.rsc   (als Admin)
+#de   clean="yes": Das Gerät setzt sich zuerst auf eine leere Config zurück (entfernt Werks- oder
+#de   CAPs-Config) und führt den Bootstrap nach dem Neustart selbst aus. User, Passwörter und
+#de   SSH-Schlüssel bleiben (keep-users). Die SSH-Sitzung bricht dabei ab; Fortschritt danach im
+#de   Log: /log print where message~"cfm: "
+#de Danach:     Secrets setzen ($cfmSecret ...), weitere Geräte bootstrappen/enrollen.
+#en cfm – bootstrap of the PRIMARY manager (once)
+#en Requirement: tools/upload-seed.sh has uploaded cfm/work + cfm/meta, this file is in the root
+#en              directory of the device as bootstrap-manager.rsc.
+#en Run:        /import bootstrap-manager.rsc   (as admin)
+#en   clean="yes": the device first resets itself to an empty config (removes the factory or CAPs
+#en   config) and runs the bootstrap itself after the reboot. Users, passwords and SSH keys stay
+#en   (keep-users). The SSH session breaks off meanwhile; progress afterwards in the log:
+#en   /log print where message~"cfm: "
+#en Afterwards: set secrets ($cfmSecret ...), bootstrap/enroll further devices.
 # ============================================================
-# ---- anpassen ----
-:local myname "cm1"              ;# Name dieses Managers im Inventar
-:local ip "192.168.10.2/24"      ;# MGMT-IP = managers[0] aus global.rsc
-:local uplink "ether1"           ;# Port, über den das MGMT-VLAN (tagged) kommt
-:local mv 10                     ;# MGMT-VLAN
-:local gw "192.168.10.1"         ;# Gateway im MGMT-VLAN (= ip bei router,manager: dann keine Route)
-:local admin "admin"             ;# dein Admin-User (bekommt den Manager-Key für ssh-exec)
-:local role "manager"            ;# ggf. "switch,manager" oder "router,manager"
-:local clean "yes"               ;# "yes" = vorher auf leere Config zurücksetzen (empfohlen),
-                                 ;# "no" = auf der vorhandenen Config aufbauen (Reste: $cfmAudit)
-:local apply "yes"               ;# "no" = ohne ersten Apply (laufendes Gerät übernehmen, 7.3): danach
+#de ---- anpassen ----
+#en ---- adjust ----
+:local myname "cm1"              ;#de Name dieses Managers im Inventar ;#en name of this manager in the inventory
+:local ip "192.168.10.2/24"      ;#de MGMT-IP = managers[0] aus global.rsc ;#en management IP = managers[0] from global.rsc
+:local uplink "ether1"           ;#de Port, über den das MGMT-VLAN (tagged) kommt ;#en port on which the management VLAN arrives (tagged)
+:local mv 10                     ;#de MGMT-VLAN ;#en management VLAN
+:local gw "192.168.10.1"         ;#de Gateway im MGMT-VLAN (= ip bei router,manager: dann keine Route) ;#en gateway in the management VLAN (= ip with router,manager: no route then)
+:local admin "admin"             ;#de dein Admin-User (bekommt den Manager-Key für ssh-exec) ;#en your admin user (gets the manager key for ssh-exec)
+:local role "manager"            ;#de ggf. "switch,manager" oder "router,manager" ;#en if needed "switch,manager" or "router,manager"
+:local clean "yes"               ;#de "yes" = vorher auf leere Config zurücksetzen (empfohlen), ;#en "yes" = reset to an empty config first (recommended),
+                                 ;#de "no" = auf der vorhandenen Config aufbauen (Reste: $cfmAudit) ;#en "no" = build on the existing config (remains: $cfmAudit)
+:local apply "yes"               ;#de "no" = ohne ersten Apply (laufendes Gerät übernehmen, 7.3): danach ;#en "no" = without a first apply (take over a running device, 7.3): then
                                  ;# $cfmPlan host=<myname>, $cfmPush host=<myname> force=yes
-:local post ""                   ;# optional: Befehle direkt nach dem Reset (zusätzlicher Zugang)
+:local post ""                   ;#de optional: Befehle direkt nach dem Reset (zusätzlicher Zugang) ;#en optional: commands right after the reset (additional access)
 # -------------------
 :local b "cfm"
-# flash/ meldet RouterOS je nach Version als "directory" oder "disk" (hEX 7.25.2): beides ist der Flash, wie $cfmMB
+# RouterOS reports flash/ as "directory" or "disk" depending on the version (hEX 7.25.2): both are the flash, like $cfmMB
 :onerror e in={ :if ([/file/get "flash" type] ~ "^(directory|disk)\$") do={ :set b "flash/cfm" } } do={}
 :if ([:len [/file/find where name=($b . "/work/lib/mgr-core.rsc")]] = 0) do={ :error ({%BST030 b=$b%}) }
-# myname gegen das mitgelieferte Inventar prüfen: Ein Tippfehler - auch nur in der
-# Groß-/Kleinschreibung - legt beim Selbst-Enroll einen zweiten Eintrag an, und das Hostfile
-# hosts/<myname>.rsc greift nicht (fehlendes Hostfile ist nur eine Warnung, der Apply läuft durch).
+# Check myname against the inventory supplied: a typo - even only in upper/lower case - creates a second entry
+# with the self-enroll, and the host file hosts/<myname>.rsc does not apply (a missing host file is only a warning,
+# the apply runs through).
 :local invf ($b . "/meta/inventory.rsc")
 :if ([:len [/file/find where name=$invf]] > 0) do={
   :global cfmInv
@@ -41,7 +51,7 @@
     :error ({%BST003 myname=$myname invf=$invf known=$known%})
   }
 }
-# Dateinamen klein (TODO 103): hosts/<name>.rsc und meta/keys/<name>.pem wie $cfmLower (lib/mgr-core.rsc)
+# File names in lower case (TODO 103): hosts/<name>.rsc and meta/keys/<name>.pem like $cfmLower (lib/mgr-core.rsc)
 :local myfile ""
 :local lo "abcdefghijklmnopqrstuvwxyz"; :local up "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 :for i from=0 to=([:len $myname] - 1) do={ :local c [:pick $myname $i]; :local p [:find $up $c]; :if ([:typeof $p] = "num") do={ :set c [:pick $lo $p] }; :set myfile ($myfile . $c) }
@@ -49,18 +59,18 @@
   :put ({%BST031 b=$b f=$myfile%})
 }
 
-# Ablauf mit clean="yes" in Stufen, erkannt an Markierungsdateien unter cfm/:
-#   1 (du, per /import): Prüfungen, Reset mit run-after-reset=diese Datei.
-#   2 (nach dem Neustart, als Systemnutzer *sys): post, MGMT-Zugang, User cfm mit Einmal-Passwort.
-#     *sys hat keinen SSH-Schlüssel, ssh-exec und SFTP für den Selbst-Enroll scheitern; die Dienste
-#     starten außerdem erst nach dem run-after-reset-Skript. Deshalb die Übergabe an cfm:
-#   u (Scheduler cfm-bootstrap-2, als *sys, nach dem Hochfahren): lädt per SFTP mit dem
-#     Einmal-Passwort eine .auto.rsc an 127.0.0.1 hoch. RouterOS führt sie als cfm aus; sie legt
-#     die Markierung für Stufe 3 und den Scheduler cfm-bootstrap-3 an, der cfm gehört.
-#   3 (Scheduler cfm-bootstrap-3, als cfm): der Bootstrap unten, wie mit clean="no" ("0").
+# Procedure with clean="yes" in stages, recognized by marker files below cfm/:
+#   1 (you, with /import): checks, reset with run-after-reset=this file.
+#   2 (after the reboot, as system user *sys): post, management access, user cfm with a one-time password.
+#     *sys has no SSH key, ssh-exec and SFTP for the self-enroll fail; besides, the services only start
+#     after the run-after-reset script. Hence the handover to cfm:
+#   u (scheduler cfm-bootstrap-2, as *sys, after booting): uploads an .auto.rsc to 127.0.0.1 over SFTP
+#     with the one-time password. RouterOS runs it as cfm; it creates the marker for stage 3 and the
+#     scheduler cfm-bootstrap-3, which belongs to cfm.
+#   3 (scheduler cfm-bootstrap-3, as cfm): the bootstrap below, as with clean="no" ("0").
 :local me "bootstrap-manager.rsc"
 :local m2 ($b . "/bootstrap-stufe2.txt")
-:local mu ($b . "/bootstrap-uebergabe.txt")       ;# enthält das Einmal-Passwort von cfm
+:local mu ($b . "/bootstrap-uebergabe.txt")       ;# contains the one-time password of cfm
 :local m3 ($b . "/bootstrap-stufe3.txt")
 :local pwc "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 :local stage "0"
@@ -69,21 +79,21 @@
 :if ([:len [/file/find where name=$mu]] > 0) do={ :set stage "u" }
 :if ([:len [/file/find where name=$m3]] > 0) do={ :set stage "3" }
 
-# RouterOS 7.25: Der SSH-Client prüft Host-Keys, nach Reset und Neuinstallation standardmäßig an –
-# die Übergabe per SFTP an sich selbst und später jeder Pull scheiterten sonst ("host key not
-# trusted"). cfm sichert Manifeste selbst ab (DS1.5); 7.24 kennt die Property nicht
+# RouterOS 7.25: the SSH client checks host keys, on by default after a reset and a new installation – otherwise the
+# handover to itself over SFTP and later every pull would fail ("host key not trusted"). cfm secures manifests itself
+# (DS1.5); 7.24 does not know the property
 :if ([:typeof ([/ip/ssh/get]->"known-hosts-validation")] != "nothing") do={ /ip/ssh/set known-hosts-validation=no }
 
-# MGMT erreichbar machen (wie bei jedem Gerät): in Stufe 2 und im Bootstrap
+# Make management reachable (as on every device): in stage 2 and in the bootstrap
 :local mgmt do={
   :local br "bridge"
   :if ([:len [/interface/bridge/find where name=$br]] = 0) do={
-    # laufendes Gerät (clean=no): eine Bridge mit anderem Namen erst umbenennen (7.3), sonst entstünde eine zweite
+    # running device (clean=no): rename a bridge with another name first (7.3), otherwise a second one would be created
     :foreach x in=[/interface/bridge/find] do={ :local bn [/interface/bridge/get $x name]; :error ({%BST032 br=$bn%}) }
     /interface/bridge/add name=$br protocol-mode=rstp vlan-filtering=no
   }
   :if ([:len [/interface/bridge/port/find where interface=$uplink]] = 0) do={ /interface/bridge/port/add bridge=$br interface=$uplink }
-  # MGMT-Interface über die VLAN-ID suchen: ein vorhandenes (z.B. "MGMT") benennt cfm später selbst um (DP1.3)
+  # Find the management interface by the VLAN ID: cfm renames an existing one (e.g. "MGMT") later itself (DP1.3)
   :local vif ("vlan" . $mv)
   :local vi [/interface/vlan/find where interface=$br and vlan-id=$mv]
   :if ([:len $vi] = 0) do={ /interface/vlan/add name=$vif interface=$br vlan-id=$mv } else={ :set vif [/interface/vlan/get [:pick $vi 0] name] }
@@ -91,7 +101,7 @@
   :foreach e in=[/interface/bridge/vlan/find where bridge=$br] do={ :foreach v in=[/interface/bridge/vlan/get $e vlan-ids] do={ :if ([:tostr $v] = [:tostr $mv]) do={ :set hv 1 } } }
   :if ($hv = 0) do={ /interface/bridge/vlan/add bridge=$br vlan-ids=$mv tagged=($br . "," . $uplink) }
   :if ([:len [/ip/address/find where interface=$vif]] = 0) do={ /ip/address/add address=$ip interface=$vif }
-  # Ist der Manager selbst das Gateway (Rolle router,manager), zeigte die Route auf ihn selbst
+  # If the manager is the gateway itself (role router,manager), the route would point to itself
   :if ($gw != [:pick $ip 0 [:find $ip "/"]] and [:len [/ip/route/find where dst-address="0.0.0.0/0" and gateway=$gw]] = 0) do={ /ip/route/add dst-address=0.0.0.0/0 gateway=$gw }
 }
 
@@ -99,8 +109,8 @@
   :if ([:len [/system/script/find where name="cfm-mgr"]] > 0) do={ :error {%BST005%} }
   :if ([:len [/file/find where name=$me]] = 0) do={ :error ({%BST006 me=$me%}) }
   :if ([:len [/user/find where name=$admin]] = 0) do={ :error ({%BST007 admin=$admin%}) }
-  # Reste eines abgebrochenen Bootstraps: Die Schlüssel von cfm passen danach nicht mehr sicher
-  # zum Host-Key, Stufe 2 legt den User und der Bootstrap die Schlüssel neu an
+  # Remains of an aborted bootstrap: afterwards the keys of cfm no longer match the host key for sure, stage 2
+  # creates the user and the bootstrap the keys anew
   /user/ssh-keys/private/remove [find where user=cfm]
   /user/remove [find where name=cfm]
   /file/add name=$m2 contents="cfm: Bootstrap Stufe 2 nach dem Reset"
@@ -108,7 +118,7 @@
   :put {%BST009%}
   :put ({%BST010 ip=$ip uplink=$uplink%})
   :delay 2s
-  # keep-users: User, Passwörter und SSH-Schlüssel bleiben, der Zugang geht nicht verloren
+  # keep-users: users, passwords and SSH keys stay, the access is not lost
   /system/reset-configuration no-defaults=yes skip-backup=yes keep-users=yes run-after-reset=$me
   :error {%BST011%}
 }
@@ -117,8 +127,8 @@
   /file/remove [find where name=$m2]
   :log info {%BST012%}
   :delay 10s
-  # Ein Fehler bricht ein run-after-reset-Skript ab (Log: "error while running run-after-reset
-  # script"), deshalb ist alles abgesichert; ein Fehler in post gibt nur eine Warnung
+  # An error aborts a run-after-reset script (log: "error while running run-after-reset script"), so everything is
+  # protected; an error in post only gives a warning
   :if ([:len $post] > 0) do={
     :onerror e in={ :local pf [:parse $post]; $pf; :log info {%BST014%} } do={ :log warning ({%BST013 e=$e%}) }
   }
@@ -156,27 +166,26 @@
 
 :if ($stage = "0" or $stage = "3") do={
   :onerror err in={
-    # 0) RAM-Log ohne system,info wie später die Rolle base (DU3.2): Release und Enroll schreiben gleich
-    #    Dutzende Dateien, RouterOS loggt jede samt Inhalt - die Meldungen des Bootstraps fielen sonst aus
-    #    dem Puffer (Labor 2026-10-20). logMemory aus global.rsc setzt base beim ersten Apply
+    # 0) RAM log without system,info like the role base later (DU3.2): release and enroll are about to write dozens
+    #    of files, RouterOS logs each of them including the content - otherwise the messages of the bootstrap would
+    #    drop out of the buffer (lab 2026-10-20). base sets logMemory from global.rsc with the first apply
     :local tp "info,!system"
     :foreach id in=[/system/logging/find where action="memory"] do={
       :if ([:pick [/system/logging/get $id topics] 0] = "info") do={ /system/logging/set $id topics=$tp }
     }
-    # 1) MGMT erreichbar machen
+    # 1) Make management reachable
     $mgmt uplink=$uplink mv=$mv ip=$ip gw=$gw
 
-    # 2) User cfm + Manager-Schlüssel (ed25519-Host-Key = Identität des Managers)
+    # 2) User cfm + manager key (ed25519 host key = identity of the manager)
     :if ([:len [/user/find where name="cfm"]] = 0) do={
       /user/add name=cfm group=full comment="cfm-sys:user" password=[:rndstr length=40 from=$pwc]
     }
     :if ([:len [/user/group/find where name="cfm-dev"]] = 0) do={ /user/group/add name=cfm-dev policy=ssh,ftp,read comment="cfm-sys:grp" }
-    # Der Manager-Schlüssel ist der ed25519-Host-Key. Nach einem Reset steht der Typ wieder auf
-    # rsa. Hängt die Umstellung am Vorhandensein privater Benutzerschlüssel (die ein Reset mit
-    # keep-users behält), exportiert RouterOS den rsa-Key, die erwartete ed25519-Datei fehlt und
-    # der nächste Zugriff scheitert mit "no such item" (2026-09-20 mit clean="no" aufgelaufen).
-    # Deshalb zuerst den Typ prüfen; ein neuer Host-Key macht alte private Schlüssel ohnehin
-    # wertlos, sie werden dann ersetzt.
+    # The manager key is the ed25519 host key. After a reset the type is rsa again. If the change depended on the
+    # existence of private user keys (which a reset with keep-users keeps), RouterOS would export the rsa key, the
+    # expected ed25519 file would be missing and the next access would fail with "no such item" (happened 2026-09-20
+    # with clean="no"). So check the type first; a new host key makes old private keys worthless anyway, they are
+    # replaced then.
     :local newkey false
     :if ([:tostr [/ip/ssh/get host-key-type]] != "ed25519") do={
       /ip/ssh/set host-key-type=ed25519
@@ -207,8 +216,8 @@
     }
     /file/add name=($b . "/meta/keys/" . $myfile . ".pem") contents=$pub
 
-    # 3) Manager-Funktionen laden (je Modul lib/mgr-*.rsc ein Skript cfm-mgr-<modul>, das Skript
-    #    cfm-mgr lädt alle, ab dem ersten Release auch abweichende aus work/lib/, DM1.4), erstes Release, sich selbst enrollen
+    # 3) Load the manager functions (a script cfm-mgr-<module> per module lib/mgr-*.rsc, the script cfm-mgr loads
+    #    all, from the first release on also differing ones from work/lib/, DM1.4), first release, enroll itself
     :foreach f in=[/file/find where name~("^" . $b . "/work/lib/mgr-.*[.]rsc\$")] do={
       :local fn [/file/get $f name]
       :local s ("cfm-mgr-" . [:pick $fn ([:find $fn "lib/mgr-"] + 8) ([:len $fn] - 4)])

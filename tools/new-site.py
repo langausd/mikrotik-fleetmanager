@@ -27,7 +27,6 @@ import datetime
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 
@@ -95,7 +94,7 @@ def main(argv=None):
         if not re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}(/\d{1,2})?", n):
             sys.exit(t("TNS012", n=n))
 
-    # Beispieldaten lesen
+    # Read the sample data
     g = read(os.path.join(WORK, "global.rsc"))
     inv = read(os.path.join(ROOT, "cfm", "meta", "inventory.rsc"))
     mv = find(r'"mgmtVlan"=(\d+);', g, "mgmtVlan")
@@ -111,12 +110,11 @@ def main(argv=None):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name):
         sys.exit(t("TNS013", n=name))
 
-    # Daten kopieren
+    # Copy the data, with the comments in the language of the site (DG1.7.4)
     os.makedirs(ziel, exist_ok=True)
-    for f in DATA:
-        shutil.copy(os.path.join(WORK, f), os.path.join(ziel, f))
-    shutil.copytree(os.path.join(WORK, "hosts"), os.path.join(ziel, "hosts"), dirs_exist_ok=True)
-    write(os.path.join(ziel, "meta", "inventory.rsc"), inv)
+    for f in list(DATA) + ["hosts/" + h for h in sorted(os.listdir(os.path.join(WORK, "hosts"))) if h.endswith(".rsc")]:
+        write(os.path.join(ziel, f), i18n.lang_lines(read(os.path.join(WORK, f)), lang))
+    write(os.path.join(ziel, "meta", "inventory.rsc"), i18n.lang_lines(inv, lang))
     # Language of the site: upload-seed.sh reads it from this file (does not upload it)
     write(os.path.join(ziel, "lang"), lang + "\n")
 

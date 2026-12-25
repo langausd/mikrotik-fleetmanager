@@ -1,15 +1,15 @@
 # ============================================================
-# cfm lib/router.ddns.rsc – Rumpf des Skripts cfm-ddns (Rolle router, DynDNS DR4.4, DG4.6): Update nach dem
-# dyndns2-Protokoll. Kein Import: roles/router.rsc setzt davor ":local url/name/ipUrl/wgV/dns" und dahinter den
-# Aufruf. Als Funktion, damit die Datei auch allein :parse besteht ($cfmRelease).
-#  url    Update-URL des Anbieters ohne hostname/myip (z.B. https://update.dedyn.io/nic/update)
-#  name   der eigene DynDNS-Name       ipUrl  liefert die eigene öffentliche Adresse (Standard https://api.ipify.org)
-#  wgV    WAN-VLAN bei VRRP (leer = Einzelrouter: immer)   dns  Upstream für die Kontrolle des Namens
-# Ablauf je Lauf (Scheduler, Standard alle 5 min): nur als Master des WAN-VLANs; eigene Adresse per ipUrl holen;
-# den Namen über den Upstream auflösen (nicht über den eigenen DNS: Cache, Weiterleitungen); nur bei Abweichung oder
-# einmal täglich GET url?hostname=<name>&myip=<ip> mit HTTP-Basic "user:passwort" aus /ppp/secret cfm:ddns (Vault
-# ddns.auth, Secret-Push). Antwort good/nochg = ok, sonst Warnung. Merker im RAM (cfmDdnsT/cfmDdnsIp): nach einem
-# Neustart sendet das Skript einmal. Kein :return in :onerror (RouterOS-Eigenheit) - Ergebnis über Flags.
+# cfm lib/router.ddns.rsc – body of the script cfm-ddns (role router, DynDNS DR4.4, DG4.6): update with the dyndns2
+# protocol. Not imported: roles/router.rsc puts ":local url/name/ipUrl/wgV/dns" in front and the call behind. As a
+# function, so that the file also passes :parse on its own ($cfmRelease).
+#  url    update URL of the provider without hostname/myip (e.g. https://update.dedyn.io/nic/update)
+#  name   its own DynDNS name       ipUrl  returns its own public address (default https://api.ipify.org)
+#  wgV    WAN VLAN with VRRP (empty = single router: always)   dns  upstream for checking the name
+# Steps per run (scheduler, default every 5 min): only as the master of the WAN VLAN; get its own address by ipUrl;
+# resolve the name through the upstream (not through its own DNS: cache, forwarding); only if it differs or once a day
+# GET url?hostname=<name>&myip=<ip> with HTTP basic "user:password" from /ppp/secret cfm:ddns (vault ddns.auth, secret
+# push). Answer good/nochg = ok, otherwise a warning. Markers in RAM (cfmDdnsT/cfmDdnsIp): after a reboot the script
+# sends once. No :return in :onerror (RouterOS peculiarity) - result through flags.
 # ============================================================
 :local ddns do={
   :global cfmDdnsT; :global cfmDdnsIp

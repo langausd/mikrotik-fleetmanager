@@ -1,12 +1,12 @@
-# --- generischer Teil von cfm-bootstrap.rsc (wird von $cfmBootstrap angehängt) ---
-# Erwartet die Locals: ip (x.x.x.x/nn), uplink (Port oder "*" = alle Ethernet-Ports),
-#                      mv (MGMT-VLAN), gw, keys (PEM-Liste)
-# Minimal: MGMT-VLAN erreichbar machen + User cfm mit den Manager-Schlüsseln.
-# VLAN-Filtering bleibt aus – das schaltet erst die Rolle base scharf.
+# --- generic part of cfm-bootstrap.rsc (appended by $cfmBootstrap) ---
+# Expects the locals: ip (x.x.x.x/nn), uplink (port or "*" = all Ethernet ports),
+#                      mv (management VLAN), gw, keys (list of PEMs)
+# Minimal: make the management VLAN reachable + user cfm with the manager keys. VLAN filtering stays off – only the role
+# base arms it.
 :local br "bridge"
 :if ([:len [/interface/bridge/find where name=$br]] = 0) do={ /interface/bridge/add name=$br protocol-mode=rstp vlan-filtering=no }
 :if ($uplink = "*") do={
-  # Onboarding-Push: alle Ethernet-Ports in die Bridge – egal, wo das Kabel steckt
+  # Onboarding push: all Ethernet ports into the bridge – no matter where the cable is
   :foreach i in=[/interface/ethernet/find] do={
     :local n [/interface/ethernet/get $i name]
     :if ([:len [/interface/bridge/port/find where interface=$n]] = 0) do={ /interface/bridge/port/add bridge=$br interface=$n }
@@ -18,12 +18,12 @@
 :if ([:len [/interface/vlan/find where name=$vif]] = 0) do={ /interface/vlan/add name=$vif interface=$br vlan-id=$mv }
 :if ($uplink != "*" and [:len [/interface/bridge/vlan/find where vlan-ids=$mv]] = 0) do={ /interface/bridge/vlan/add bridge=$br vlan-ids=$mv tagged=($br . "," . $uplink) }
 :if ([:len [/ip/address/find where interface=$vif]] = 0) do={ /ip/address/add address=$ip interface=$vif }
-# Kommentar = cfm-Tag der Rolle base: Sie übernimmt die Route und setzt ggf. das Gateway aus dem Hostfile
-# (gw=...). Ohne Tag bliebe sie daneben stehen – zwei Default-Routen per ECMP (Hardware-Befund 2026-09-26).
+# Comment = cfm tag of the role base: it takes over the route and sets the gateway from the host file if there is one
+# (gw=...). Without the tag it would stay next to it – two default routes by ECMP (found on hardware 2026-09-26).
 :if ([:len [/ip/route/find where dst-address="0.0.0.0/0" and gateway=$gw]] = 0) do={ /ip/route/add dst-address=0.0.0.0/0 gateway=$gw comment="cfm:rt:default" }
-# Werks-Config eines Routers: MGMT-VLAN in die LAN-Liste, sonst blockiert dessen Firewall den Manager
+# Factory config of a router: management VLAN into the LAN list, otherwise its firewall blocks the manager
 :if ([:len [/interface/list/find where name="LAN"]] > 0 and [:len [/interface/list/member/find where list="LAN" and interface=$vif]] = 0) do={ /interface/list/member/add list=LAN interface=$vif }
-# nach reset-configuration no-defaults fehlen auch die Log-Regeln
+# after reset-configuration no-defaults the log rules are missing as well
 :if ([:len [/system/logging/find]] = 0) do={ :foreach t in={"info";"warning";"error";"critical"} do={ /system/logging/add topics=$t action=memory } }
 :if ([:len [/user/find where name="cfm"]] = 0) do={
   /user/add name=cfm group=full comment="cfm-sys:user" password=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]
@@ -37,8 +37,8 @@
   /user/ssh-keys/import user=cfm public-key-file=("cfm-mgr" . $i . ".pem")
 }
 /ip/service/set [find where name=ssh and !dynamic] disabled=no
-# RouterOS 7.25 prüft im SSH-Client Host-Keys (nach Reset an): Der erste Pull des Agents vom Manager
-# scheiterte sonst mit "host key not trusted" (DS1.5); 7.24 kennt die Property nicht
+# RouterOS 7.25 checks host keys in the SSH client (on after a reset): otherwise the first pull of the agent from the
+# manager would fail with "host key not trusted" (DS1.5); 7.24 does not know the property
 :if ([:typeof ([/ip/ssh/get]->"known-hosts-validation")] != "nothing") do={ /ip/ssh/set known-hosts-validation=no }
 :local s ""
 :onerror e in={ :set s [/system routerboard get serial-number] } do={}

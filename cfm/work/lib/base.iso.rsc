@@ -1,9 +1,9 @@
 # ============================================================
-# cfm lib/base.iso.rsc – Feature-Modul der Rolle base (DG4.6): Filter der isolierten VLANs (DP3.1, isolate="yes"
-# in vlans.rsc). base lädt es per $cfmFeat nur mit einem isolierten VLAN und nur, wo Client-Ports sein können
-# (reine Access-Ports eines solchen VLANs, Rollen ap, capsman, manager); ohne es bleibt der Block leer.
-# Clients erreichen nur das Gateway (Router im VLAN, alles außerhalb des eigenen Netzes), Broadcast und die
-# Ausnahmen aus isolateAllow. Von der Rolle: cfmCtx->"iso" = {VID=1} der isolierten VLANs
+# cfm lib/base.iso.rsc – feature module of the role base (DG4.6): filters of the isolated VLANs (DP3.1, isolate="yes" in
+# vlans.rsc). base only loads it with $cfmFeat if there is an isolated VLAN and only where there can be client ports
+# (pure access ports of such a VLAN, roles ap, capsman, manager); without it the block stays empty.
+# Clients only reach the gateway (routers in the VLAN, everything outside their own network), broadcast and the
+# exceptions from isolateAllow. From the role: cfmCtx->"iso" = {VID=1} of the isolated VLANs
 # ============================================================
 :global cfmVlans; :global cfmLeases; :global cfmMf; :global cfmCtx
 :global cfmNet; :global cfmMacUp; :global cfmLog; :global cfmBlock
@@ -15,7 +15,7 @@
   :local nn [$cfmNet $vid]
   :local net [:tostr ($nn->"net")]
   :if ([:len $net] > 0) do={
-    # Router im VLAN: VIP bzw. Gateway .gw und die realen Adressen .250+routerId (DR1.1)
+    # Routers in the VLAN: VIP or gateway .gw and the real addresses .250+routerId (DR1.1)
     :local rips ({})
     :set ($rips->[:tostr ($nn->"gw")]) 1
     :for r from=1 to=4 do={ :set ($rips->[:tostr (($nn->"addr") + 250 + $r)]) 1 }
@@ -36,11 +36,11 @@
   :set ($fl->[:len $fl]) ({"chain"="forward";"in-interface-list"="cfm-iso";"dst-mac-address"=($mac . "/FF:FF:FF:FF:FF:FF");"action"="accept"})
   :set ($fl->[:len $fl]) ({"chain"="forward";"in-interface-list"="cfm-iso";"src-mac-address"=($mac . "/FF:FF:FF:FF:FF:FF");"action"="accept"})
 }
-# Multicast vor den IP-Regeln: eine Multicast-Adresse liegt außerhalb des eigenen Netzes
+# Multicast before the IP rules: a multicast address is outside the own network
 :set ($fl->[:len $fl]) ({"chain"="forward";"in-interface-list"="cfm-iso";"dst-mac-address"="01:00:00:00:00:00/01:00:00:00:00:00";"action"="drop"})
-# Gateway: VRRP-MAC und die MACs der Router aus dem Manifest. Je nach Gerät sieht der Bridge-Filter
-# einen ungetaggt angekommenen Frame als ip oder als vlan (Labor: virtio ip, e1000 vlan) - IP-Matcher
-# greifen dann nicht, MAC-Matcher immer. Die IP-Regeln danach ergänzen nur.
+# Gateway: VRRP MAC and the MACs of the routers from the manifest. Depending on the device the bridge filter sees a
+# frame that arrived untagged as ip or as vlan (lab: virtio ip, e1000 vlan) - IP matchers do not work then, MAC matchers
+# always do. The IP rules after this are only an addition.
 :set ($fl->[:len $fl]) ({"chain"="forward";"in-interface-list"="cfm-iso";"dst-mac-address"="00:00:5E:00:01:00/FF:FF:FF:FF:FF:00";"action"="accept"})
 :foreach mac in=($cfmMf->"rmac") do={ :set ($fl->[:len $fl]) ({"chain"="forward";"in-interface-list"="cfm-iso";"dst-mac-address"=([$cfmMacUp $mac] . "/FF:FF:FF:FF:FF:FF");"action"="accept"}) }
 :if ([:len ($cfmMf->"rmac")] = 0) do={ $cfmLog {%XIS002%} }

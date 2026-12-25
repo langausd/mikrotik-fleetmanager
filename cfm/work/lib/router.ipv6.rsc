@@ -1,24 +1,24 @@
 # ============================================================
-# cfm lib/router.ipv6.rsc – Feature-Modul der Rolle router (DG4.6): IPv6-Grundgerüst (TODO 13, DR5.1)
-# router.rsc lädt es per $cfmFeat nur, wenn ein VLAN "ipv6" trägt; ohne räumt die GC Adressen, RA, DHCPv6-Client,
-# Route und den Firewall-Block fw6r weg.
-#  Präfix: global.rsc ipv6.prefix (fest, z.B. "2001:db8:5::/48") oder per DHCPv6-PD vom Upstream (Hostfile
-#          wan.dhcp6="yes", z.B. Fritz!Box „anderen IPv6-Routern Präfixe zuweisen“; Pool cfm-pd6, je VLAN ein /64
-#          in der Reihenfolge, in der RouterOS sie vergibt). Ein festes Präfix geht vor.
-#  ULA:    global.rsc ipv6.ula (ein /48 aus fd00::/8, einmal zufällig wählen) - stabile interne Adressen; der Router
-#          kündigt seine ULA je VLAN als DNS-Server an (RDNSS).
-#  je VLAN: vlans.rsc "ipv6"="yes" (Subnetz-ID = VID, als Hex-Ziffern gelesen: VLAN 20 -> :20::/64) oder
-#          "ipv6"="<1-4 Hex-Ziffern>" (eigene Subnetz-ID). Router-Adresse ::1, Clients per SLAAC.
-#  Firewall (Block fw6r, vor fw6 der Rolle base): input DNS/NTP aus den Zonen, DHCPv6-Antworten am WAN,
-#          mgmtAccess-Zonen; forward wie die IPv4-Policy, soweit sie ohne IPv4-Adressen auskommt (Zonen, "*",
-#          "wan"), Freigabelisten und mtupdate über eigene IPv6-Adresslisten (Hostnamen löst RouterOS per AAAA auf,
-#          "*.domain" füllt der FWD-Eintrag aus router.rsc; IPv4-Adressen entfallen). Kein NAT.
-#  VRRP:   Nur der Router mit routerId 1 macht IPv6 (ohne Umschalten; die übrigen bekommen nichts), $cfmCheck warnt.
+# cfm lib/router.ipv6.rsc – feature module of the role router (DG4.6): basic IPv6 (TODO 13, DR5.1)
+# router.rsc only loads it with $cfmFeat if a VLAN has "ipv6"; without it the GC removes addresses, RA, DHCPv6 client,
+# route and the firewall block fw6r.
+#  Prefix: global.rsc ipv6.prefix (fixed, e.g. "2001:db8:5::/48") or by DHCPv6-PD from the upstream (host file
+#          wan.dhcp6="yes", e.g. Fritz!Box "assign prefixes to other IPv6 routers"; pool cfm-pd6, one /64 per VLAN
+#          in the order in which RouterOS assigns them). A fixed prefix takes precedence.
+#  ULA:    global.rsc ipv6.ula (a /48 from fd00::/8, choose it randomly once) - stable internal addresses; the router
+#          announces its ULA per VLAN as the DNS server (RDNSS).
+#  per VLAN: vlans.rsc "ipv6"="yes" (subnet ID = VID, read as hex digits: VLAN 20 -> :20::/64) or
+#          "ipv6"="<1-4 hex digits>" (subnet ID of your own). Router address ::1, clients by SLAAC.
+#  Firewall (block fw6r, before fw6 of the role base): input DNS/NTP from the zones, DHCPv6 answers on the WAN,
+#          mgmtAccess zones; forward like the IPv4 policy as far as it works without IPv4 addresses (zones, "*",
+#          "wan"), allow lists and mtupdate through IPv6 address lists of their own (RouterOS resolves host names by
+#          AAAA, the FWD entry from router.rsc fills "*.domain"; IPv4 addresses are dropped). No NAT.
+#  VRRP:   only the router with routerId 1 does IPv6 (without failover; the others get nothing), $cfmCheck warns.
 # ============================================================
 :global cfmG; :global cfmVlans; :global cfmHost; :global cfmCtx
 :global cfmEnsure; :global cfmBlock; :global cfmLog; :global cfmTarget; :global cfmAllowEntry
 
-# "<Präfix>/<Länge>" + Subnetz-ID (Hex-Ziffern) -> "<Adresse>::1/64"
+# "<prefix>/<length>" + subnet ID (hex digits) -> "<address>::1/64"
 :local adr6 do={
   :local s [:find $1 "/"]
   :return ([:tostr ([:toip6 [:pick $1 0 $s]] | [:toip6 ("0:0:0:" . $2 . "::1")])] . "/64")
@@ -60,23 +60,23 @@
         :if ([:len $dns] = 0) do={ :set dns [:pick $a 0 [:find $a "/"]] }
       } else={
         :if ($pd) do={
-          # Adresse aus dem Pool: RouterOS setzt das Präfix ein, address liest es danach anders zurück - nur beim
-          # Anlegen setzen
+          # Address from the pool: RouterOS inserts the prefix, afterwards it returns address differently - only set it
+          # on creation
           $cfmEnsure m="/ipv6/address" k=("pd6:" . $vid) n=({"interface"=$ifn;"from-pool"="cfm-pd6"}) p=({"interface"=$ifn;"from-pool"="cfm-pd6";"advertise"="yes"}) a=({"address"="::1/64"})
         }
       }
-      # Router Advertisement je VLAN; DNS-Server = eigene ULA (sonst feste GUA). Mit nur PD ohne ULA keine
-      # Ankündigung: Die Adresse aus dem Pool kann wechseln, Clients fragen dann den DNS-Server per IPv4.
-      # /ipv6/nd kennt kein comment (7.25): Schlüssel ist das Interface (cfmByName in lib.rsc)
+      # Router advertisement per VLAN; DNS server = its own ULA (otherwise the fixed GUA). With only PD and no ULA no
+      # announcement: the address from the pool may change, clients then ask the DNS server over IPv4. /ipv6/nd has no
+      # comment (7.25): the key is the interface (cfmByName in lib.rsc)
       :local nd ({"interface"=$ifn;"advertise-dns"="no"})
       :if ([:len $dns] > 0) do={ :set nd ({"interface"=$ifn;"advertise-dns"="yes";"dns"=$dns}) }
       $cfmEnsure m="/ipv6/nd" k=$ifn p=$nd
     }
   }
 
-  # --- Adresslisten IPv6: Freigabelisten (DR2.4, DP3.1, DR2.8) und mtupdate. Hostnamen löst RouterOS in der
-  #     IPv6-Liste per AAAA auf, Einträge "*.domain" füllt der FWD-Eintrag aus router.rsc (gleicher Listenname),
-  #     IPv4-Adressen/-Netze entfallen. al6 = Listen mit mindestens einem IPv6-tauglichen Eintrag
+  # --- IPv6 address lists: allow lists (DR2.4, DP3.1, DR2.8) and mtupdate. In the IPv6 list RouterOS resolves host
+  # names by AAAA, the FWD entry from router.rsc fills entries "*.domain" (same list name), IPv4 addresses/networks are
+  # dropped. al6 = lists with at least one entry usable for IPv6
   :local al6 ({})
   :foreach ln,lst in=($cfmG->"allow") do={
     :set ($al6->$ln) ({})
@@ -95,14 +95,14 @@
     $cfmEnsure m="/ipv6/firewall/address-list" k=("al6:mt:" . $h) p=({"list"="cfm-mtupdate";"address"=$h})
   }
 
-  # "wan" heißt Internet, nicht das Netz am WAN-Interface (DR5.3, wie cfm-private bei IPv4): Steht der Internet-Router in
-  # einem VLAN des LANs, erreichte eine Zone mit policy "wan" (Gäste) sonst per IPv6 die Clients dort. Das von DHCPv6-PD
-  # vergebene Präfix kennt der Router beim Apply nicht sicher (Admin-Guide 10.6)
+  # "wan" means the internet, not the network at the WAN interface (DR5.3, like cfm-private with IPv4): if the internet
+  # router is in a VLAN of the LAN, a zone with policy "wan" (guests) would otherwise reach the clients there over IPv6.
+  # The router does not reliably know the prefix assigned by DHCPv6-PD during the apply (admin guide 10.6)
   :foreach n in=({"fc00::/7";"fe80::/10";$pfx}) do={
     :if ([:len $n] > 0) do={ $cfmEnsure m="/ipv6/firewall/address-list" k=("al6:priv:" . $n) p=({"list"="cfm-private6";"address"=$n}) }
   }
 
-  # --- Firewall IPv6 (Block fw6r, vor fw6 der Rolle base) ---
+  # --- IPv6 firewall (block fw6r, before fw6 of the role base) ---
   :local r ({})
   :if ($pd) do={
     :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"in-interface-list"="WAN";"protocol"="udp";"dst-port"="546";"src-address"="fe80::/10"})

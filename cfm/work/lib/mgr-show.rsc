@@ -116,7 +116,7 @@
     :if ([:typeof $vv] != "array") do={ :set t ({%SHW016 t=$t%}) }
     :put ("  " . $t)
   }
-  # --- Router: feste Leases, DNS-Namen (DN1.1) ---
+  # --- Router: static leases, DNS names (DN1.1) ---
   :if ($rl ~ ",router,") do={
     :local nl 0
     :foreach vid,ls in=$cfmLeases do={
@@ -139,7 +139,7 @@
       :if ([:typeof $lm] = "num" and $lm > 0) do={ :set t ({%SHW020 t=$t lm=$lm%}) }
       :if ([:tostr ($cfmDns->"log"->"syslog")] = "yes") do={ :set t ({%SHW021 t=$t%}) }
       :put $t
-      # Selbstbedienung (DN3.2)
+      # Self-service (DN3.2)
       :local ds ($cfmDns->"self")
       :if ([:len ($ds->"zones")] > 0) do={
         :local sh [:tostr ($ds->"hours")]; :if ([:len $sh] = 0) do={ :set sh "2" }
@@ -183,7 +183,7 @@
       }
     }
   }
-  # --- WLAN ---
+  # --- Wi-Fi ---
   :if ($rl ~ ",ap," or $rl ~ ",capsman,") do={
     :put "WLAN"
     :foreach k,s in=($cfmWifi->"ssids") do={

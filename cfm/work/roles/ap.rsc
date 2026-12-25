@@ -1,14 +1,13 @@
 # ============================================================
-# Rolle ap – WLAN-Access-Point als CAP des (wifi-)CAPsMAN
-#  SSIDs/Kanäle/Security rendert der CAPsMAN (Rolle capsman, DW1.5). Welche Geräte das sind, steht im
-#  Manifest-Feld cm (Name + MGMT-IP) – daraus caps-man-addresses/-names.
-#  Lokaler Fallback (DW1.6): Jedes Radio trägt zusätzlich eine lokale Kopie der Master-SSID
-#  (configuration.manager=capsman-or-local). Reißt die Verbindung zum CAPsMAN ab, sendet der AP nach
-#  ~10 s mit der lokalen Konfiguration weiter, statt die Radios abzuschalten; kommt der CAPsMAN
-#  zurück, übernimmt er wieder. Passphrasen per Secret-Push aus dem Vault (wie beim CAPsMAN). Weitere SSIDs mit
-#  fallback="yes" über eigene lokale virtuelle APs, geschaltet vom Skript cfm-fallback (DW1.12).
-#  Lokales Forwarding: SSIDs landen per datapath vlan-id im VLAN,
-#  der Uplink braucht daher das Profil "trunk-ap".
+# Role ap – Wi-Fi access point as a CAP of the (wifi) CAPsMAN
+#  The CAPsMAN renders SSIDs/channels/security (role capsman, DW1.5). Which devices these are is in the manifest field
+#  cm (name + management IP) – caps-man-addresses/-names are set from it.
+#  Local fallback (DW1.6): every radio additionally carries a local copy of the master SSID
+#  (configuration.manager=capsman-or-local). If the connection to the CAPsMAN breaks, the AP goes on transmitting with
+#  the local configuration after ~10 s instead of switching off the radios; when the CAPsMAN is back, it takes over
+#  again. Passphrases from the vault by secret push (as for the CAPsMAN). Further SSIDs with fallback="yes" through
+#  local virtual APs of their own, switched by the script cfm-fallback (DW1.12).
+#  Local forwarding: SSIDs get into their VLAN by datapath vlan-id, so the uplink needs the profile "trunk-ap".
 # ============================================================
 :global cfmG; :global cfmMf; :global cfmEnsure; :global cfmSet; :global cfmLog; :global cfmDry
 :global cfmWifi; :global cfmWifiRender
@@ -16,14 +15,14 @@
 
 :local mv [:tostr ($cfmG->"mgmtVlan")]
 
-# Radios mit wifi-qcom-ac (hAP ac², cAP ac …) übernehmen vlan-id nicht vom CAPsMAN (TODO 23) - die
-# SSIDs landen dann nicht in ihrem VLAN. cfm unterstützt das Paket noch nicht, nur Warnung
+# Radios with wifi-qcom-ac (hAP ac², cAP ac …) do not take over vlan-id from the CAPsMAN (TODO 23) - the SSIDs then do
+# not end up in their VLAN. cfm does not support the package yet, only a warning
 :global cfmWarn
 :local qac 0
 :onerror e in={ :set qac [:len [/system/package/find where name="wifi-qcom-ac" and !disabled and !available]] } do={ :set qac [:len [/system/package/find where name="wifi-qcom-ac" and !disabled]] }
 :if ($qac > 0) do={ $cfmWarn {%WIF034%} }
 
-# CAPsMAN-Geräte aus dem Manifest
+# CAPsMAN devices from the manifest
 :local cmA ({}); :local cmN ({})
 :foreach c in=($cfmMf->"cm") do={
   :set ($cmA->[:len $cmA]) [:tostr ($c->"ip")]
@@ -33,11 +32,10 @@
 :foreach n in=$cmN do={ :set cmS ($cmS . "," . $n) }
 :if ([:len $cmS] > 0) do={ :set cmS [:pick $cmS 1 [:len $cmS]] }
 
-# Lokaler Datapath (DW1.3): Die Bridge ist beim wifi-CAPsMAN eine Einstellung des CAP. Der CAPsMAN
-# schickt vlan-id und client-isolation, aber nie "bridge" (er kennt die Interfaces des CAP nicht).
-# Ohne diesen Datapath wird kein Radio Bridge-Port: Clients melden sich an, erreichen aber kein
-# VLAN. Virtuelle APs (slaves-datapath) zeigen darauf, vlan-id bleibt leer.
-# Im Kommentar merkt er sich die CAPsMAN-Namen des letzten Apply (Zertifikatswechsel, s.u.).
+# Local datapath (DW1.3): with the wifi CAPsMAN the bridge is a setting of the CAP. The CAPsMAN sends vlan-id and
+# client-isolation but never "bridge" (it does not know the interfaces of the CAP). Without this datapath no radio
+# becomes a bridge port: clients log in but do not reach any VLAN. Virtual APs (slaves-datapath) point to it, vlan-id
+# stays empty. In its comment it remembers the CAPsMAN names of the last apply (change of certificates, see below).
 :local dp "cfm-cap"
 :local oldCm ""
 :onerror e in={
@@ -49,10 +47,10 @@
 :if ([:len $cmS] > 0) do={ :set dpx ("cm=" . $cmS) }
 $cfmEnsure m="/interface/wifi/datapath" k="wdp-cap" n=({"name"=$dp}) p=({"name"=$dp;"bridge"="bridge"}) x=$dpx
 
-# Zertifikate eines anderen CAPsMAN (TODO 26): Ein CAP vertraut nur der CA des CAPsMAN, bei dem er
-# sein Zertifikat angefordert hat. Hängt er an einem CAPsMAN, der nicht in cm steht, oder hat sich cm
-# seit dem letzten Apply geändert (Umzug der Rolle capsman), CAPsMAN-Zertifikate löschen und neu
-# anfordern – den kurzen Abriss überbrückt der lokale Fallback.
+# Certificates of another CAPsMAN (TODO 26): a CAP only trusts the CA of the CAPsMAN from which it requested its
+# certificate. If it is connected to a CAPsMAN that is not in cm, or if cm has changed since the last apply (role
+# capsman moved), delete the CAPsMAN certificates and request them again – the local fallback bridges the short
+# interruption.
 :if ([:len $cmS] > 0) do={
   :local cur ""
   :onerror e in={ :set cur [:tostr [/interface/wifi/cap/get current-caps-man-identity]] } do={}
@@ -72,11 +70,11 @@ $cfmEnsure m="/interface/wifi/datapath" k="wdp-cap" n=({"name"=$dp}) p=({"name"=
 :if ([:len $cmN] > 0) do={ :set ($cp->"caps-man-names") $cmN }
 $cfmSet m="/interface/wifi/cap" p=$cp
 
-# MLO (Wi-Fi 7, z.B. hAP be³): Der CAPsMAN fasst Radios mit gleicher SSID zu einem MLD-Interface
-# zusammen, über das der Verkehr läuft. Auch dafür kommen Bridge und vlan-id nicht vom CAPsMAN an
-# (Hardware-Befund: MLD ohne Datapath kein Bridge-Port -> kein DHCP; mit dem Profil cfm-cap PVID 1).
-# Eigener Datapath mit dem VLAN der Master-SSID; ein mld-datapath gilt für alle MLDs des CAP, weitere
-# SSIDs mit MLO bräuchten eigene VLANs (TODO 32). Ohne Wi-Fi 7 wirkungslos.
+# MLO (Wi-Fi 7, e.g. hAP be³): the CAPsMAN combines radios with the same SSID into an MLD interface that carries the
+# traffic. Bridge and vlan-id do not arrive from the CAPsMAN for it either (found on hardware: MLD without a datapath is
+# not a bridge port -> no DHCP; with the profile cfm-cap PVID 1). Own datapath with the VLAN of the master SSID; one
+# mld-datapath applies to all MLDs of the CAP, further SSIDs with MLO would need VLANs of their own (TODO 32). No effect
+# without Wi-Fi 7.
 :local mdp "cfm-mld"
 :local mdpp ({"name"=$mdp;"bridge"="bridge"})
 :local mvl [:tostr ($cfmWifi->"ssids"->[:tostr ($cfmWifi->"master")]->"vlan")]
@@ -84,28 +82,27 @@ $cfmSet m="/interface/wifi/cap" p=$cp
 $cfmEnsure m="/interface/wifi/datapath" k="wdp-mld" n=({"name"=$mdp}) p=$mdpp
 :onerror e in={ $cfmSet m="/interface/wifi/cap" p=({"mld-datapath"=$mdp}) } do={ $cfmLog ({%WIF037 e=$e%}) }
 
-# Lokaler Fallback (DW1.6): Profile wie beim CAPsMAN, Master-Konfiguration cfm-l<Band> je Band
+# Local fallback (DW1.6): profiles as on the CAPsMAN, master configuration cfm-l<band> per band
 :local lcf [$cfmWifiRender ap=[:tostr ($cfmMf->"name")]]
-# Passphrasen fehlen (neue Profile): Secret-Push anfordern
+# Passphrases missing (new profiles): request a secret push
 :global cfmPskMissing
 $cfmPskMissing
 
-# Lokale Radios: CAPsMAN mit lokalem Fallback. Band über /interface/wifi/radio; Radios ohne Band in
-# wifi.rsc bleiben reine CAPs. Datapath des Radios = Datapath der Master-SSID
-# (Bridge + VLAN), gilt so im CAPsMAN-Betrieb (dieselbe vlan-id) wie im Fallback.
+# Local radios: CAPsMAN with local fallback. Band through /interface/wifi/radio; radios without a band in wifi.rsc stay
+# pure CAPs. Datapath of the radios = datapath of the master SSID (bridge + VLAN), valid both under the CAPsMAN (the
+# same vlan-id) and in the fallback.
 :local mdpn ("cfm-" . [:tostr ($cfmWifi->"master")])
-# Wi-Fi 7 (hAP be³): Ab Werk hängen die Radios am statischen, abgeschalteten MLD mld1. Im
-# CAPsMAN-Betrieb stört das nicht (der CAPsMAN legt sein MLD dynamisch an), im Fallback blieben die
-# Radios damit aus ("mld-interface not enabled"). Deshalb lösen – lokal senden sie dann ohne MLO.
-# Im CAPsMAN-Betrieb zeigt mld-interface das dynamische MLD, der statische Wert ist nicht lesbar;
-# das unset leert ihn trotzdem und stört das dynamische MLD nicht (Hardware-Test) -> bei jedem Apply
-# still, sofern das Gerät ein statisches MLD hat. Über das Eigenschafts-Array: Radios ohne MLO
-# kennen mld-name nicht.
+# Wi-Fi 7 (hAP be³): from the factory the radios are attached to the static, disabled MLD mld1. Under the CAPsMAN that
+# does not matter (it creates its MLD dynamically), but in the fallback the radios would stay off ("mld-interface not
+# enabled"). So detach them – locally they then transmit without MLO. Under the CAPsMAN mld-interface shows the dynamic
+# MLD, the static value cannot be read; the unset empties it nevertheless and does not disturb the dynamic MLD (hardware
+# test) -> silently with every apply if the device has a static MLD. Through the property array: radios without MLO do
+# not know mld-name.
 :local smld false
 :foreach x in=[/interface/wifi/find where !dynamic] do={
   :if ([:len [:tostr ([/interface/wifi/get $x]->"mld-name")]] > 0) do={ :set smld true }
 }
-# Radios mit lokaler Konfiguration {Name=Band} - für die lokalen virtuellen APs der Fallback-SSIDs (DW1.12)
+# Radios with a local configuration {name=band} - for the local virtual APs of the fallback SSIDs (DW1.12)
 :local rads ({})
 :foreach i in=[/interface/wifi/find where default-name~"^wifi"] do={
   :local rn [/interface/wifi/get $i name]
@@ -121,7 +118,7 @@ $cfmPskMissing
   :local curC [:tostr [/interface/wifi/get $i configuration]]
   :local curD [:tostr [/interface/wifi/get $i datapath]]
   :local curX [/interface/wifi/get $i disabled]
-  # Band an diesem AP aus (radios "off", DW3.7): Radio abschalten - im CAPsMAN-Betrieb wie im Fallback
+  # Band off on this AP (radios "off", DW3.7): switch the radio off - under the CAPsMAN as well as in the fallback
   :if ($cfg = "off") do={
     :if (!$curX) do={
       :if ($cfmDry != true) do={ /interface/wifi/set $i disabled=yes }
@@ -144,14 +141,14 @@ $cfmPskMissing
   }
 }
 
-# Weitere SSIDs im lokalen Fallback (TODO 84, DW1.12, ersetzt DW1.8): fallback="yes" an einer SSID -> je Radio, dessen
-# Band die SSID trägt, ein eigener lokaler virtueller AP fb-<key>-<Radio> mit der lokalen Konfiguration der SSID
-# (cfm-<key> bzw. cfm-<key>-<Band>g; deren Datapath: Bridge + VLAN, cfm-iso bei isolierten VLANs). Normal aus - das
-# Skript cfm-fallback (unten) schaltet ihn ein, wenn der CAP ~20 s keinen CAPsMAN hat, und beim Wiederverbinden aus;
-# der Apply rührt den Schaltzustand nicht an. Die vom CAPsMAN angelegten virtuellen APs nimmt RouterOS im Fallback
-# außer Betrieb (Hardware 2026-11-16).
-# /interface/wifi steht nicht in cfmMenus (das Audit meldete sonst jedes Radio und jedes Interface des CAPsMAN als
-# unverwaltet): hier bei jedem Lauf indizieren, damit der Abgleich fb-… auch nach dem Entfernen von fallback abräumt
+# Further SSIDs in the local fallback (TODO 84, DW1.12, replaces DW1.8): fallback="yes" on an SSID -> per radio whose
+# band the SSID uses, an own local virtual AP fb-<key>-<radio> with the local configuration of the SSID (cfm-<key> or
+# cfm-<key>-<band>g; its datapath: bridge + VLAN, cfm-iso for isolated VLANs). Normally off - the script cfm-fallback
+# (below) switches it on when the CAP has had no CAPsMAN for ~20 s, and off when it reconnects; the apply does not touch
+# the switch state. In the fallback RouterOS takes the virtual APs created by the CAPsMAN out of service (hardware
+# 2026-11-16).
+# /interface/wifi is not in cfmMenus (otherwise the audit would report every radio and every interface of the CAPsMAN as
+# unmanaged): index it here in every run, so that the reconciler also cleans up fb-… after fallback has been removed
 :global cfmIndex
 $cfmIndex "/interface/wifi"
 :local fbs ""
@@ -171,13 +168,13 @@ $cfmIndex "/interface/wifi"
     }
   }
 }
-# Isolierte VLANs (DP3.1): WLAN-Interfaces, deren Bridge-Port in einem isolierten VLAN liegt, in die Liste
-# cfm-iso - sofern der Datapath sie nicht schon selbst einträgt (der CAPsMAN gibt interface-list nicht an die CAPs
-# weiter, Hardware 2026-11-04). Gilt für Interfaces, die beim Apply bestehen.
+# Isolated VLANs (DP3.1): Wi-Fi interfaces whose bridge port is in an isolated VLAN go into the list cfm-iso - unless
+# the datapath already adds them itself (the CAPsMAN does not pass interface-list on to the CAPs, hardware 2026-11-04).
+# Applies to interfaces that exist during the apply.
 :global cfmVlans
 :local isv ({})
 :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"isolate")] = "yes") do={ :set ($isv->$vid) 1 } }
-# für den Agent: Er trägt neu entstandene Interfaces dieser VLANs auch zwischen zwei Applys nach
+# for the agent: it adds newly created interfaces of these VLANs between two applies as well
 :global cfmIsoV
 :set cfmIsoV $isv
 :if ([:len $isv] > 0) do={
@@ -192,9 +189,9 @@ $cfmIndex "/interface/wifi"
   }
 }
 
-# Skript cfm-fallback (DW1.12, Rumpf lib/ap.fbwatch.rsc, DG4.6): alle 10 s - lokale Fallback-SSIDs ein/aus nach der
-# Verbindung zum CAPsMAN, cfm-iso nach dem Wiederverbinden. Nur mit Fallback-SSIDs oder isolierten VLANs; sonst
-# entfernt der Apply Skript und Scheduler (nicht mehr gesehen)
+# Script cfm-fallback (DW1.12, body lib/ap.fbwatch.rsc, DG4.6): every 10 s - local fallback SSIDs on/off depending on
+# the connection to the CAPsMAN, cfm-iso after reconnecting. Only with fallback SSIDs or isolated VLANs; otherwise the
+# apply removes script and scheduler (no longer seen)
 :if ([:len $fbs] > 0 or [:len $isv] > 0) do={
   :global cfmBody
   :local isl ""

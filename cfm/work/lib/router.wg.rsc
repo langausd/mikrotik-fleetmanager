@@ -1,16 +1,14 @@
 # ============================================================
-# cfm lib/router.wg.rsc – Feature-Modul der Rolle router (DG4.6); router.rsc lädt es per $cfmFeat nur mit
-# Peers in wireguard.rsc. Ohne Peers räumt die GC Interface, Peers, Adresse, Route und Listeneinträge weg.
-# WireGuard-Fernzugang (DR4.1): eigenes, nicht überlappendes Subnetz (wireguard.rsc "net") -
-# RouterOS legt sonst keine Route für "allowed-address" an, wenn sie in einem bereits
-# verbundenen Subnetz (z.B. MGMT) liegt, und ohne eigenes Subnetz bräuchte es zusätzlich
-# Proxy-ARP (frühere Version, siehe docs/de/TODO.md "Bekannte Fehler" zur Vorgeschichte). Peers
-# zählen trotzdem als Zone mgmt (volle mgmt-Rechte) über die Interface-Liste, unabhängig vom
-# Subnetz. Privater Schlüssel: alle Router denselben aus dem Vault (DR4.2, Secret-Push); beim Anlegen
-# erzeugt RouterOS erst einen eigenen, weicht er vom Manifest ab ("wgpub"), fordert die Rolle den
-# Secret-Push an. Öffentlichen Schlüssel abrufen: /interface/wireguard/print. Leere peers-Liste =
-# Interface bleibt aus.
-# Von der Rolle: cfmCtx->"wgV" = VLAN des WAN bei VRRP (leer = Einzelrouter), cfmCtx->"mv" = MGMT-VLAN
+# cfm lib/router.wg.rsc – feature module of the role router (DG4.6); router.rsc only loads it with $cfmFeat if there are
+# peers in wireguard.rsc. Without peers the GC removes interface, peers, address, route and list entries.
+# WireGuard remote access (DR4.1): a subnet of its own that does not overlap (wireguard.rsc "net") - otherwise RouterOS
+# does not create a route for "allowed-address" if it is within a subnet already connected (e.g. management), and
+# without a subnet of its own proxy ARP would be needed as well. Peers count as zone mgmt nevertheless (full management
+# rights) through the interface list, independent of the subnet. Private key: all routers the same one from the vault
+# (DR4.2, secret push); on creation RouterOS first creates one of its own, and if it differs from the manifest
+# ("wgpub"), the role requests the secret push. Get the public key: /interface/wireguard/print. Empty list of peers =
+# the interface stays off.
+# From the role: cfmCtx->"wgV" = VLAN of the WAN with VRRP (empty = single router), cfmCtx->"mv" = management VLAN
 # ============================================================
 :global cfmWg; :global cfmMf; :global cfmCtx; :global cfmDry
 :global cfmEnsure; :global cfmNet; :global cfmLog
@@ -21,7 +19,7 @@
 :local wslash [:find $wnet "/"]
 :local wbase [:toip [:pick $wnet 0 $wslash]]
 :local wpfx [:pick $wnet ($wslash + 1) [:len $wnet]]
-# bei VRRP nur auf dem Master des WAN-VLANs an (wie DHCP; danach schalten on-master/on-backup um)
+# with VRRP only on on the master of the WAN VLAN (like DHCP; afterwards on-master/on-backup switch it)
 :local wgDis "no"
 :if ([:len $wgV] > 0) do={
   :set wgDis "yes"
@@ -38,18 +36,18 @@ $cfmEnsure m="/interface/wireguard" k="wg:admin" n=({"name"=$wgIf}) p=({"name"=$
     $cfmLog {%XWG001%}
   }
 }
-# Backups: Antworten ins WG-Netz über die MGMT-VIP zum Master, der den Tunnel hält
+# Backups: answers to the WG network through the management VIP to the master, which holds the tunnel
 :if ([:len $wgV] > 0) do={
   :local wrd "no"
   :if ($wgDis = "no") do={ :set wrd "yes" }
   $cfmEnsure m="/ip/route" k="rt:wg" p=({"dst-address"=$wnet;"gateway"=[:tostr ([$cfmNet $mv]->"gw")];"disabled"=$wrd})
 }
 $cfmEnsure m="/interface/list/member" k="ilm:wg-mgmt" n=({"list"="Z-mgmt";"interface"=$wgIf}) p=({"list"="Z-mgmt";"interface"=$wgIf})
-# Eigene Adresse auf wg-admin: die verbundene Route fürs ganze WG-Subnetz entsteht daraus von
-# selbst (kein Proxy-ARP, keine Route je Peer nötig - anders als im MGMT-Subnetz zuvor).
+# Own address on wg-admin: the connected route for the whole WG subnet results from it by itself (no proxy ARP, no route
+# per peer needed).
 $cfmEnsure m="/ip/address" k="ip:wg" n=({"interface"=$wgIf}) p=({"address"=([:tostr ($wbase + 1)] . "/" . $wpfx);"interface"=$wgIf})
-# WG-Subnetz zu cfm-mgmt: sonst erreichen Peers zwar andere Geräte (per Zone), aber nicht cm1s
-# eigene Dienste (SSH/Winbox) - die richten sich nach cfm-mgmt, nicht nach der Zonen-Liste.
+# WG subnet to cfm-mgmt: otherwise peers reach other devices (by zone) but not the own services of the router
+# (SSH/Winbox) - those go by cfm-mgmt, not by the zone list.
 $cfmEnsure m="/ip/firewall/address-list" k="al:mgmt:wg" p=({"list"="cfm-mgmt";"address"=$wnet})
 :foreach pname,pd in=($cfmWg->"peers") do={
   :local pk [:tostr ($pd->"pubkey")]

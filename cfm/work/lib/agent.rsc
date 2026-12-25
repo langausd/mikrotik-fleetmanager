@@ -551,7 +551,7 @@
     }
   }
 
-  # --- Manifest holen ---
+  # --- Fetch the manifest ---
   :local mgr [$cfmFetch r=$mfr l=$mfl prefer=($st->"mgr")]
   :if ($mgr = "") do={
     # Started by hand from an admin session (TODO 35): /tool/fetch uses the private key of the calling user, which only
@@ -692,13 +692,13 @@
     # ms
     :local pt0 [:tonsec [:timestamp]]
     $cfmGetFiles mf=$mf d=$cfmDl mgr=$mgr
-    # Sicherung + Watchdog
+    # Backup + watchdog
     /system/backup/save name=($dir . "/pre") password=$key encryption=aes-sha256
     :set ($st->"pending") $v
     $cfmWrite ($dir . "/state.json") [:serialize to=json $st]
     /system/scheduler/remove [find where name="cfm-watchdog"]
     /system/scheduler/add name="cfm-watchdog" interval=($mf->"watchdog") comment="cfm-sys:watchdog" on-event=":global cfmArg \"wd\"; /system script run cfm-agent"
-    # Anwenden
+    # Apply
     :local pt1 [:tonsec [:timestamp]]
     :local aerr [$cfmImportAll mf=$mf d=$cfmDl]
     :local pt2 [:tonsec [:timestamp]]

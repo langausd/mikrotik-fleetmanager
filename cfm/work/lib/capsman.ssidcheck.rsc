@@ -1,11 +1,11 @@
 # ============================================================
-# cfm lib/capsman.ssidcheck.rsc – Rumpf des Skripts cfm-ssid-check (schaltbare SSIDs, DW4.1/DW4.2, DG4.6)
-# Kein Import: $cfmCapsmanOn (lib/lib-wifi.rsc) setzt davor ":local ssids" und dahinter den Aufruf. Als Funktion,
-# damit die Datei allein :parse besteht ($cfmRelease). Läuft alle 10 min (Scheduler cfm-ssid-check).
-#  ssids  je schaltbarer SSID {"k"=Schlüssel;"f"=Zustandsdatei;"d"=Grundzustand aus wifi.rsc;"a"=Auto-Aus in s}
-# Zustand aus der Datei (ohne Datei der Grundzustand), Auto-Aus nach Ablauf ("on <Unixzeit>" -> Skript
-# cfm-ssid-<key>-off), dann :global cfmSsid<key> setzen und den Zustand an den Interfaces durchsetzen - auch an
-# denen eines neu verbundenen CAP, die eingeschaltet entstehen.
+# cfm lib/capsman.ssidcheck.rsc – body of the script cfm-ssid-check (switchable SSIDs, DW4.1/DW4.2, DG4.6)
+# Not imported: $cfmCapsmanOn (lib/lib-wifi.rsc) puts ":local ssids" in front and the call behind. As a function, so
+# that the file passes :parse on its own ($cfmRelease). Runs every 10 min (scheduler cfm-ssid-check).
+#  ssids  per switchable SSID {"k"=key;"f"=state file;"d"=basic state from wifi.rsc;"a"=automatic switch-off in s}
+# State from the file (without a file the basic state), automatic switch-off after the expiry ("on <Unix time>" ->
+# script cfm-ssid-<key>-off), then set :global cfmSsid<key> and enforce the state on the interfaces - including those of
+# a newly connected CAP, which are created enabled.
 # ============================================================
 :local ssidcheck do={
   :local now ([:tonsec [:timestamp]] / 1000000000)

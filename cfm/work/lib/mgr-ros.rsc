@@ -101,7 +101,7 @@
   :return $r
 }
 
-# Bytes -> "12,3 MB"
+# Bytes -> "12.3 MB" (with a comma)
 :global cfmMiB do={
   :local b [:tonum $1]
   :return (($b / 1048576) . "," . (($b % 1048576) * 10 / 1048576) . " MB")

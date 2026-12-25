@@ -369,7 +369,7 @@
   :global cfmFleet
   :onerror e in={ $cfmFleet cur=$cur fl=$fl b=$b now=$now lic=$lm chr=([:len [:tostr ($lic->"deadline-at")]] > 0) } do={ :log warning ({%NTF021 e=$e%}) }
   :if ($nourl) do={ :return 0 }
-  # Wechsel gegen meta/notify.dat melden
+  # report changes compared to meta/notify.dat
   :local f ($b . "/meta/notify.dat")
   :local nj [$cfmJson $f]
   :local sr [$cfmNotifySync cur=$cur a0=($nj->"act") now=$now]

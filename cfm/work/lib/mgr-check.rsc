@@ -82,7 +82,7 @@
     :return $r
   }
 
-  # Port-Profile
+  # Port profiles
   :foreach pn,pr in=$cfmProfiles do={
     :local u [:tostr ($pr->"untag")]
     :if ([:len $u] > 0 and $u != "arg" and [:typeof ($cfmVlans->$u)] != "array") do={ :set ($err->[:len $err]) ({%CHK070 pn=$pn u=$u%}) }
@@ -322,7 +322,7 @@
   }
   :if ([:typeof ($cfmVlans->[:tostr ($cfmG->"mgmtVlan")])] != "array") do={ :set ($err->[:len $err]) ({%CHK139 mgmtVlan=($cfmG->"mgmtVlan")%}) }
 
-  # Inventar + Hostfiles
+  # Inventory + host files
   :local ips ({})
   :local inv [$cfmInvLoad]
   # Device names unique regardless of the case (host= searches that way, TODO 77); skip without $cfmLower (mgr-core)

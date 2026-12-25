@@ -207,7 +207,7 @@
   :if ([:typeof $d] != "array" or ![$cfmEnrolled $d]) do={ :put ({%ONB009 host=$host%}); :return false }
   :local mgr ((("," . ($d->"role") . ",") ~ ",manager"))
   :if (![$cfmChallenge ip=($d->"ip") serial=($d->"serial")]) do={ :put ({%ONB010 host=$host%}); :return false }
-  # 1) neuer Host-Key
+  # 1) new host key
   :local c ":if ([:len [/system/scheduler/find where name=\"cfm-watchdog\"]] = 0 and [:len [/system/script/job/find where script=\"cfm-agent\"]] = 0) do={ /ip/ssh/set host-key-type=ed25519; /ip/ssh/regenerate-host-key; :delay 1s; /file/remove [find where name~\"^cfm-rk\"]; /ip/ssh/export-host-key key-file-prefix=cfm-rk; :delay 1s; :put \"<<PUB\"; :put [/file/get cfm-rk_ed25519_pub.pem contents]; :put \"PUB>>\";"
   :if ($mgr) do={ :set c ($c . " :put \"<<PRV\"; :put [/file/get cfm-rk_ed25519.pem contents]; :put \"PRV>>\";") }
   :set c ($c . " /file/remove [find where name~\"^cfm-rk\"] } else={ :put busy }")

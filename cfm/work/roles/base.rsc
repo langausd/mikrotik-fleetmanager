@@ -1,7 +1,7 @@
 # ============================================================
-# Rolle base – gilt für ALLE Geräte, wird immer zuerst angewendet
-#  Identität, Bridge + VLAN-Filtering, Port-Profile, MGMT-Zugang,
-#  Dienste-Härtung, Zeit/Logging, Admin-Benutzer, cfm-Agent.
+# Role base – applies to ALL devices, is always applied first
+#  Identity, bridge + VLAN filtering, port profiles, management access, hardening of services, time/logging, admin
+#  users, cfm agent.
 # ============================================================
 :global cfmG; :global cfmVlans; :global cfmHost; :global cfmMf; :global cfmDl; :global cfmWg
 :global cfmEnsure; :global cfmSet; :global cfmProfile; :global cfmNet; :global cfmKeys
@@ -15,39 +15,38 @@
 :local isRouter [$cfmHas "router"]
 :local isMgr ([$cfmHas "manager"] or [$cfmHas "manager-backup"])
 
-# --- Identität ---
+# --- Identity ---
 $cfmSet m="/system/identity" p=({"name"=($cfmMf->"name")})
 
-# --- Bridge (VLAN-Filtering wird erst am Ende aktiviert) ---
-#     stp="none" (Hostfile) schaltet RSTP ab. Gedacht für Router/Manager in einer VM mit einer Karte
-#     je VLAN: Deren Ports führen alle zum selben Netz, RSTP hielte das für eine Schleife und würde
-#     Ports blockieren; die VM streute außerdem BPDUs in jedes dieser VLANs. Die Trennung leistet
-#     dort das VLAN-Filtering. $cfmCheck warnt, wenn zwei Ports desselben Geräts im selben VLAN
-#     liegen - dann wäre die Schleife echt (DP1.2).
-# MLAG-Paar dieses Geräts (mlag.rsc, DP2.2): beide Knoten brauchen dieselbe STP-Priorität, stpPrio des
-# Paars gilt deshalb vor der aus dem Hostfile
+# --- Bridge (VLAN filtering is only switched on at the end) ---
+# stp="none" (host file) switches RSTP off. Meant for routers/managers in a VM with one card per VLAN: all their ports
+# lead to the same network, RSTP would take that for a loop and block ports; besides, the VM would spread BPDUs into
+# each of these VLANs. There VLAN filtering does the separation. $cfmCheck warns if two ports of the same device are in
+# the same VLAN - then the loop would be real (DP1.2).
+# MLAG pair of this device (mlag.rsc, DP2.2): both nodes need the same STP priority, so stpPrio of the pair takes
+# precedence over that of the host file
 :local ml [$cfmMlagOf ($cfmMf->"name")]
 :local stp [:tostr ($cfmHost->"stpPrio")]
 :if ([:len [:tostr ($ml->"stp")]] > 0) do={ :set stp ($ml->"stp") }
 :if ([:len $stp] = 0) do={ :set stp "0x8000" }
 :local proto "rstp"
 :if ([:tostr ($cfmHost->"stp")] = "none") do={ :set proto "none" }
-# Ohne RSTP liefert RouterOS keine priority (nil) – sie zu setzen, erschiene bei jedem Apply als
-# Änderung (TODO 27); die Priorität zählt dann ohnehin nicht
+# Without RSTP RouterOS returns no priority (nil) – setting it would show up as a change with every apply (TODO 27); the
+# priority does not count then anyway
 :local brp ({"name"=$br;"protocol-mode"=$proto;"priority"=$stp})
 :if ($proto = "none") do={ :set brp ({"name"=$br;"protocol-mode"=$proto}) }
 $cfmEnsure m="/interface/bridge" k="br" n=({"name"=$br}) p=$brp a=({"vlan-filtering"="no"})
 
-# --- Bonds (DP2.1) und MLAG (DP2.2): Feature-Modul lib/base.bond.rsc (DG4.6), nur mit bonds im Hostfile oder als
-#     Knoten eines Paars in mlag.rsc. Bonds, die es nicht mehr geben soll, entfernt die Rolle selbst und schon
-#     hier, damit ihre Slaves unten bei den Ports wieder frei sind - auch ohne Modul (tools/upload-seed.sh lädt
-#     es nur für Sites mit Bonds oder MLAG hoch) ---
+# --- Bonds (DP2.1) and MLAG (DP2.2): feature module lib/base.bond.rsc (DG4.6), only with bonds in the host file or as a
+# node of a pair in mlag.rsc. The role itself removes bonds that should no longer exist, and already here, so that their
+# slaves are free again below at the ports - also without the module (tools/upload-seed.sh only uploads it for sites
+# with bonds or MLAG) ---
 :local brc ({})
 :onerror e in={ :set brc [/interface/bridge/get [find where name=$br and !dynamic]] } do={}
 :local hasMl ([:typeof ($brc->"mlag-peer-port")] != "nothing")
 :if ([:len $ml] > 0 and !$hasMl) do={ :error {%SYS005%} }
 :if ($hasMl and [:len $ml] = 0 and [:tostr ($brc->"mlag-peer-port")] != "none") do={ $cfmSet m="/interface/bridge" n=({"name"=$br}) p=({"mlag-peer-port"="none"}) }
-# gewollte Bonds: aus dem Hostfile, dazu Peer- und MLAG-Bonds des Paars
+# wanted bonds: from the host file, plus peer and MLAG bonds of the pair
 :local bw ({})
 :foreach bn,b in=($cfmHost->"bonds") do={ :set ($bw->$bn) 1 }
 :if ([:len $ml] > 0) do={
@@ -76,7 +75,7 @@ $cfmIndex "/interface/bridge/port"
   :set slv ($cfmCtx->"slv"); :set bspec ($cfmCtx->"bspec")
 }
 
-# --- Ports nach Profil (portDefault gilt für alle nicht genannten Ethernet-Ports, nicht für Slaves) ---
+# --- Ports by profile (portDefault applies to all Ethernet ports not named, not to slaves) ---
 :local ports ({})
 :local def [:tostr ($cfmHost->"portDefault")]
 :if ([:len $def] > 0) do={
@@ -91,9 +90,9 @@ $cfmIndex "/interface/bridge/port"
   }
 }
 :foreach bn,sp in=$bspec do={ :set ($ports->$bn) $sp }
-# Umschaltbare Ports (DP1.4): Hostfile portSwitch={"<name>"={"port"=…;"alt"=<Profil>;"button"="mode"|"reset"}}. Steht in
-# <cfm>/port-<name>.txt "alt" (schreiben die Skripte cfm-port-<name>-*), gilt das alt-Profil - ein Release
-# schaltet nicht zurück. Ohne Datei bzw. mit "normal" das Profil aus ports/portDefault
+# Switchable ports (DP1.4): host file portSwitch={"<name>"={"port"=…;"alt"=<profile>;"button"="mode"|"reset"}}. If
+# <cfm>/port-<name>.txt says "alt" (written by the scripts cfm-port-<name>-*), the alt profile applies - a release does
+# not switch back. Without a file or with "normal" the profile from ports/portDefault
 :global cfmDir; :global cfmWarn; :global cfmBody; :global cfmFGet
 :local psw ({})
 :if ([:typeof ($cfmHost->"portSwitch")] = "array") do={
@@ -107,19 +106,19 @@ $cfmIndex "/interface/bridge/port"
     }
   }
 }
-# für spätere Rollen (switch: DHCP-Snooping vertraut den Trunks)
+# for later roles (switch: DHCP snooping trusts the trunks)
 :global cfmPortMap; :set cfmPortMap $ports
 
-# --- Isolierte VLANs (DP3.1): isolate="yes" in vlans.rsc ---
-#     Clients eines isolierten VLANs erreichen nur das Gateway (Adressen der Router im VLAN und alles
-#     außerhalb des eigenen Netzes), Broadcast (ARP, DHCP) und die Ausnahmen aus isolateAllow (Namen aus
-#     leases.rsc oder MAC-Adressen); Multicast zwischen Clients nicht. Gefiltert wird am Eingang der
-#     Client-Ports (Liste cfm-iso): reine Access-Ports des VLANs - mit hw=no, sonst sähe der Bridge-Filter
-#     den Verkehr im Switch-Chip nicht - und WLAN-Interfaces isolierter SSIDs (Datapath interface-list,
-#     Rolle ap). Ein Frame von Client zu Client endet damit schon am Gerät des Absenders.
+# --- Isolated VLANs (DP3.1): isolate="yes" in vlans.rsc ---
+# Clients of an isolated VLAN only reach the gateway (addresses of the routers in the VLAN and everything outside their
+# own network), broadcast (ARP, DHCP) and the exceptions from isolateAllow (names from leases.rsc or MAC addresses); no
+# multicast between clients. Filtering happens at the ingress of the client ports (list cfm-iso): pure access ports of
+# the VLAN - with hw=no, otherwise the bridge filter would not see the traffic in the switch chip - and Wi-Fi interfaces
+# of isolated SSIDs (datapath interface-list, role ap). So a frame from client to client already ends at the device of
+# the sender.
 :local iso ({})
 :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"isolate")] = "yes") do={ :set ($iso->$vid) 1 } }
-# Ports, die zuletzt isoliert waren (hw=no zurücknehmen, wenn sie es nicht mehr sind)
+# Ports that were isolated last (undo hw=no when they no longer are)
 :local wasIso ({})
 $cfmIndex "/interface/list/member"
 :foreach k,id in=($cfmIdx->"/interface/list/member") do={ :if ([:pick $k 0 8] = "ilm:ISO:") do={ :set ($wasIso->[:pick $k 8 [:len $k]]) 1 } }
@@ -129,10 +128,10 @@ $cfmIndex "/interface/list/member"
 :local nIso 0
 :local tagged ({}); :local untagged ({})
 :local flap ({})
-# Nachbarsuche (LLDP/MNDP/CDP) auf allen Bridge-Ports + MGMT-VLAN: Grundlage für $cfmLinks (DU1.1)
+# Neighbor discovery (LLDP/MNDP/CDP) on all bridge ports + management VLAN: basis for $cfmLinks (DU1.1)
 $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"})
-# Profile nur einmal auflösen und die Ethernet-Ports in einem Zug lesen (DG4.8): Ein Switch hat viele Ports mit
-# wenigen verschiedenen Profilen
+# Resolve profiles only once and read the Ethernet ports in one go (DG4.8): a switch has many ports with few different
+# profiles
 :local prC ({})
 :local ethD ({})
 :foreach e in=[/interface/ethernet/print as-value] do={ :set ($ethD->[:tostr ($e->"name")]) [:tostr ($e->"disabled")] }
@@ -140,7 +139,7 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
 :foreach p,spec in=$ports do={
   :local pr ($prC->[:tostr $spec])
   :if ([:typeof $pr] = "nothing") do={
-    # Peer-Bond eines MLAG-Paars: alle VLANs getaggt, keine ungetaggten Frames (MikroTik-Doku)
+    # Peer bond of an MLAG pair: all VLANs tagged, no untagged frames (MikroTik docs)
     :if ($spec = "*mlag-peer") do={ :set pr ({"tag"=[$cfmVids "*"];"untag"="";"bridge"=true;"edge"="auto";"disabled"=false;"frame"="admit-only-vlan-tagged"}) } else={ :set pr [$cfmProfile $spec] }
     :set ($prC->[:tostr $spec]) $pr
   }
@@ -151,7 +150,7 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
     :local bpdu "no"
     :if (($pr->"edge") = "yes") do={ :set bpdu "yes" }
     :local bpp ({"bridge"=$br;"interface"=$p;"pvid"=$pv;"frame-types"=($pr->"frame");"ingress-filtering"="yes";"edge"=($pr->"edge");"bpdu-guard"=$bpdu})
-    # reiner Access-Port eines isolierten VLANs (DP3.1): Client-Port, Verkehr über die CPU (Bridge-Filter)
+    # pure access port of an isolated VLAN (DP3.1): client port, traffic through the CPU (bridge filter)
     :local isoP ([:len ($pr->"untag")] > 0 and [:typeof ($iso->[:tostr ($pr->"untag")])] != "nothing" and [:len [$cfmKeys ($pr->"tag")]] = 0)
     :if ($isoP) do={
       :set nIso ($nIso + 1)
@@ -186,7 +185,7 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
       :set ($untagged->$u->$p) 1
     }
   } else={
-    # Port ausdrücklich NICHT in der Bridge (wan/off): fremde Einträge entfernen
+    # Port explicitly NOT in the bridge (wan/off): remove foreign entries
     :foreach bid in=[/interface/bridge/port/find where interface=$p and !dynamic] do={
       :if (!([:tostr [/interface/bridge/port/get $bid comment]] ~ "^cfm")) do={
         :if ($cfmDry != true) do={ /interface/bridge/port/remove $bid }
@@ -201,16 +200,16 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
   }
 }
 
-# Filter der isolierten VLANs (DP3.1): Feature-Modul lib/base.iso.rsc (DG4.6), nur wo Client-Ports sein können
-# (Access-Ports, WLAN); sonst leerer Block (räumt alte Regeln weg)
+# Filters of the isolated VLANs (DP3.1): feature module lib/base.iso.rsc (DG4.6), only where there can be client ports
+# (access ports, Wi-Fi); otherwise an empty block (removes old rules)
 :if ([:len $iso] > 0 and ($nIso > 0 or [$cfmHas "ap"] or [$cfmHas "capsman"] or [$cfmHas "manager"])) do={
   :set cfmCtx ({"iso"=$iso}); $cfmFeat "base.iso"
 } else={ $cfmBlock m="/interface/bridge/filter" k="iso" l=({}) }
 
-# --- Bridge-VLAN-Tabelle: aus Profilen abgeleitet ---
-#     Hostfile cpuVlans={177;...}: die Bridge (CPU) bleibt in diesen VLANs getaggt, obwohl das Gerät
-#     kein Router ist - für eigene VLAN-Interfaces aus der post.rsc oder von Hand (Bestandsgerät,
-#     das heute noch routet). Ohne den Eintrag verlören diese Interfaces beim ersten Apply ihr VLAN.
+# --- Bridge VLAN table: derived from profiles ---
+# Host file cpuVlans={177;...}: the bridge (CPU) stays tagged in these VLANs although the device is not a router - for
+# VLAN interfaces of your own from the post.rsc or made by hand (existing device that still routes today). Without the
+# entry these interfaces would lose their VLAN with the first apply.
 :local cpuV ({})
 :foreach x in=($cfmHost->"cpuVlans") do={ :set ($cpuV->[:tostr $x]) 1 }
 :foreach vid,v in=$cfmVlans do={
@@ -261,9 +260,9 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
   }
 }
 
-# --- Umschaltbare Ports (DP1.4): Skripte cfm-port-<name>-normal/-alt/-toggle, optional am Mode- oder Reset-Taster ---
-#     Die Skripte schalten nur diesen Port um (Rumpf lib/base.portsw.rsc, DG4.6), ohne Apply und ohne Manager -
-#     auch vom Taster aus. Die Werte je Zustand rechnet der Apply hier vor; jeder Apply schreibt sie neu.
+# --- Switchable ports (DP1.4): scripts cfm-port-<name>-normal/-alt/-toggle, optionally on the mode or reset button ---
+# The scripts only switch this port (body lib/base.portsw.rsc, DG4.6), without an apply and without the manager - from
+# the button as well. The apply computes the values per state here in advance; every apply writes them anew.
 :local btn ""
 :local btk ""
 :global cfmPortBtn
@@ -286,8 +285,8 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
       :set c ($c . "\"" . $s . "\"={\"pv\"=" . $pv . ";\"ft\"=\"" . ($pr->"frame") . "\";\"ed\"=\"" . ($pr->"edge") . "\";\"bg\"=\"" . $bg . "\";\"tg\"=\"" . $tl . "\";\"ut\"=\"" . $u . "\";\"iso\"=" . [:tostr $isoP] . ";\"spec\"=\"" . $sp . "\"}")
     }
     :local sf ($cfmDir . "/port-" . $nm . ".txt")
-    # Jeder Wechsel geht an den Webhook aus notify.url (DP1.4.1, z.B. Home Assistant aktualisiert den Schalter);
-    # die Werte landen im Skripttext, Anführungszeichen, Backslash und $ fallen weg
+    # Every change goes to the webhook from notify.url (DP1.4.1, e.g. Home Assistant updates the switch); the values end
+    # up in the script text, quotation marks, backslash and $ are dropped
     :local san do={ :local o ""; :for i from=0 to=([:len $1] - 1) do={ :local ch [:pick $1 $i]; :if ($ch != "\"" and $ch != "\\" and $ch != "\$") do={ :set o ($o . $ch) } }; :return $o }
     :local nu [$san [:tostr ($cfmG->"notify"->"url")]]
     :local site [:tostr ($cfmG->"notify"->"site")]
@@ -303,7 +302,7 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
     :if (($x->"button") = "mode" or ($x->"button") = "reset") do={ :set btn ("cfm-port-" . $nm . "-toggle"); :set cfmPortBtn ("/system script run " . $btn); :set btk ($x->"button") }
   }
 }
-# Zustandsdateien entfernter Einträge löschen (ihr Port hat schon wieder sein Profil aus ports)
+# Delete state files of removed entries (their port already has its profile from ports again)
 :foreach f in=[/file/find where name~("^" . $cfmDir . "/port-[a-z0-9]+\\.txt\$")] do={
   :local fn [/file/get $f name]
   :local nm [:pick $fn ([:len $cfmDir] + 6) ([:len $fn] - 4)]
@@ -312,11 +311,11 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
     $cfmLog ({%SYS012 nm=$nm%})
   }
 }
-# Taster (button="mode" bzw. "reset"): startet das toggle-Skript; nicht (mehr) belegte Taster mit cfm-Belegung wieder
-# lösen. Der Reset-Taster setzt beim Einschalten weiter zurück (RouterBOOT), im Betrieb startet er nur das Skript.
-# Die Menüs fehlen auf Geräten ohne Taster (CHR) - deshalb per :parse, sonst wäre schon das Laden ein Syntaxfehler.
-# on-event ist Code (nicht der Skriptname wie in der MikroTik-Doku), und eine geänderte Belegung wirkt erst, wenn
-# hold-time mitgesetzt wird (hAP be³ Media, 7.25, 2026-11-06)
+# Button (button="mode" or "reset"): starts the toggle script; release buttons that are not used (any more) and were
+# assigned by cfm. The reset button still resets when held while powering on (RouterBOOT), during operation it only
+# starts the script. The menus are missing on devices without a button (CHR) - hence :parse, otherwise even loading
+# would be a syntax error. on-event is code (not the script name as in the MikroTik docs), and a changed assignment only
+# takes effect if hold-time is set along with it (hAP be³ Media, 7.25, 2026-11-06)
 :foreach bk in={"mode";"reset"} do={
   :local mn ("/system routerboard " . $bk . "-button")
   :onerror e in={
@@ -333,13 +332,13 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
   } do={ :if ($btk = $bk) do={ $cfmWarn ({%SYS015 bk=$bk e=$e btn=$btn%}) } }
 }
 
-# --- Management: VLAN-Interface, IP, Route, DNS ---
+# --- Management: VLAN interface, IP, route, DNS ---
 :local mn [$cfmNet $mv]
 $cfmEnsure m="/interface/vlan" k=("vlan:" . $mv) n=[$cfmVlanKey $mv] p=({"name"=$mif;"interface"=$br;"vlan-id"=[:tonum $mv]}) x=($cfmVlans->$mv->"name")
 $cfmEnsure m="/ip/address" k="ip:mgmt" n=({"interface"=$mif}) p=({"address"=(($cfmMf->"ip") . "/" . ($mn->"pfx"));"interface"=$mif})
-# Hostfile gw/dns/ntp ersetzen MGMT-Gateway bzw. globale Werte - für Geräte, die selbst das
-# MGMT-Gateway sind (sonst Default-Route, DNS und NTP auf sich selbst) oder einen eigenen Ausgang
-# brauchen (z.B. ein Käfig-Netz, das direkt über den Internet-Router ins Internet geht).
+# Host file gw/dns/ntp replace the management gateway and global values - for devices that are the management gateway
+# themselves (otherwise default route, DNS and NTP point to themselves) or need an exit of their own (e.g. a cage
+# network that goes to the internet directly through the internet router).
 :if (!$isRouter) do={
   :local gw [:tostr ($mn->"gw")]
   :if ([:len [:tostr ($cfmHost->"gw")]] > 0) do={ :set gw [:tostr ($cfmHost->"gw")] }
@@ -348,13 +347,13 @@ $cfmEnsure m="/ip/address" k="ip:mgmt" n=({"interface"=$mif}) p=({"address"=(($c
   :local ntp ($cfmG->"ntp")
   :if ([:len [:tostr ($cfmHost->"ntp")]] > 0) do={ :set ntp ($cfmHost->"ntp") }
   $cfmEnsure m="/ip/route" k="rt:default" n=({"dst-address"="0.0.0.0/0";"gateway"=$gw}) p=({"dst-address"="0.0.0.0/0";"gateway"=$gw})
-  # Eigener Ausgang: Antworten an WireGuard-Peers (DR4.1) gingen sonst an diesen Gateway, der das
-  # WG-Netz nicht kennt -> WG-Netz über das MGMT-Gateway (bei VRRP die VIP, DR4.2)
+  # Own exit: answers to WireGuard peers (DR4.1) would otherwise go to this gateway, which does not know the WG network
+  # -> WG network through the management gateway (with VRRP the VIP, DR4.2)
   :if ($gw != [:tostr ($mn->"gw")] and [:typeof $cfmWg] = "array" and [:len ($cfmWg->"peers")] > 0 and [:len [:tostr ($cfmWg->"net")]] > 0) do={
     $cfmEnsure m="/ip/route" k="rt:wg" p=({"dst-address"=[:tostr ($cfmWg->"net")];"gateway"=[:tostr ($mn->"gw")];"disabled"="no"})
   }
-  # ebenso die Netze gekoppelter Standorte (DR4.3): über das MGMT-Gateway zu den Routern, die den Tunnel halten -
-  # erst mit pubkey, vorher ist der Standort nur vorbereitet (DR4.3.1)
+  # likewise the networks of coupled sites (DR4.3): through the management gateway to the routers that hold the tunnel -
+  # only with a pubkey, before that the site is only prepared (DR4.3.1)
   :if ($gw != [:tostr ($mn->"gw")] and [:typeof $cfmWg] = "array" and [:len ($cfmWg->"sites")] > 0) do={
     :foreach sn,sd in=($cfmWg->"sites") do={
       :local i 0
@@ -372,13 +371,13 @@ $cfmEnsure m="/ip/address" k="ip:mgmt" n=({"interface"=$mif}) p=({"address"=(($c
 $cfmEnsure m="/interface/list" k="il:MGMT" n=({"name"="MGMT"}) p=({"name"="MGMT"})
 $cfmEnsure m="/interface/list/member" k="ilm:MGMT" n=({"list"="MGMT";"interface"=$mif}) p=({"list"="MGMT";"interface"=$mif})
 $cfmEnsure m="/interface/list/member" k="ilm:DISC:mgmt" n=({"list"="DISC";"interface"=$mif}) p=({"list"="DISC";"interface"=$mif})
-# Alle drei Protokolle auf allen Geräten: Winbox findet Geräte nur per MNDP. MNDP über Bridge-Ports
-# ohne Adresse (Quelle 0.0.0.0) verwirft der input-Block der Empfänger still (DR2.5)
+# All three protocols on all devices: Winbox only finds devices by MNDP. The input block of the receivers silently drops
+# MNDP through bridge ports without an address (source 0.0.0.0) (DR2.5)
 $cfmSet m="/ip/neighbor/discovery-settings" p=({"discover-interface-list"="DISC";"protocol"="cdp,lldp,mndp"})
 $cfmSet m="/tool/mac-server" p=({"allowed-interface-list"="none"})
 $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
 
-# --- IP-Services: nur die in global.rsc genannten, nur aus Management-Netzen ---
+# --- IP services: only those named in global.rsc, only from management networks ---
 :local an ({})
 :foreach vid,v in=$cfmVlans do={
   :if ((("," . ($cfmG->"mgmtAccess") . ",") ~ ("," . ($v->"zone") . ","))) do={
@@ -387,23 +386,22 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   }
 }
 :foreach x in=($cfmG->"mgmtExtra") do={ :set ($an->$x) 1 }
-# WireGuard-Peers (DR4.1) zählen überall als mgmt, nicht nur beim Forwarding über den Router -
-# sonst lässt zwar die Firewall SSH/Winbox-Pakete durch, aber der Dienst selbst (eigene
-# Adressliste, unabhängig von der Firewall) weist sie zurück.
+# WireGuard peers (DR4.1) count as mgmt everywhere, not only when forwarded by the router - otherwise the firewall lets
+# SSH/Winbox packets pass, but the service itself (own address list, independent of the firewall) rejects them.
 :if ([:typeof $cfmWg] = "array" and [:len ($cfmWg->"peers")] > 0 and [:len [:tostr ($cfmWg->"net")]] > 0) do={
   :set ($an->[:tostr ($cfmWg->"net")]) 1
 }
-# Lese-Zugang per RouterOS-API nur auf dem CAPsMAN, auf Geräten mit umschaltbarem Port und auf den Managern (Primary und
-# Backup: Flottenzustand cfm-fleet, TODO 99), nur für capsmanApi.from
-# (DU2.1, z.B. Home Assistant: welcher Client an welchem AP, Port umschalten DP1.4.1) - unabhängig von services und
-# den Management-Netzen. Gruppe read,api,test, User (Passwort per Secret-Push aus dem Vault, user.<name>; bis dahin
-# abgeschaltet), Freigabe in local-input. Entfällt beides (CAPsMAN zieht um, portSwitch entfernt), räumt die GC auf.
+# Read access through the RouterOS API only on the CAPsMAN, on devices with a switchable port and on the managers
+# (primary and backup: fleet state cfm-fleet, TODO 99), only for capsmanApi.from (DU2.1, e.g. Home Assistant: which
+# client on which AP, switching a port DP1.4.1) - independent of services and the management networks. Group
+# read,api,test, user (password by secret push from the vault, user.<name>; disabled until then), permission in
+# local-input. If both go away (CAPsMAN moves, portSwitch removed), the GC cleans up.
 :global cfmIsCapsman
 :local capi ($cfmG->"capsmanApi")
 :local capiOn false
 :if ([:typeof $capi] = "array") do={ :if ([:len ($capi->"from")] > 0 and ([$cfmIsCapsman] or [:len $psw] > 0 or $isMgr)) do={ :set capiOn true } }
-# "ssl"="yes" (DU2.1.1): api-ssl auf sslPort (8729), 8728 nur noch mit "plain"="yes"; ohne ssl wie bisher nur 8728.
-# Zertifikat aus tls, sonst ein selbstsigniertes cfm-api (unten bei den Diensten)
+# "ssl"="yes" (DU2.1.1): api-ssl on sslPort (8729), 8728 only with "plain"="yes"; without ssl only 8728 as before.
+# Certificate from tls, otherwise a self-signed cfm-api (below at the services)
 :local capiSsl false
 :local capiPlain true
 :local capiSP ""
@@ -425,7 +423,7 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   }
   :if ($capiSsl) do={ :if ([:len $ap] > 0) do={ :set ap ($ap . "," . $capiSP) } else={ :set ap $capiSP } }
   $cfmEnsure m="/user/group" k="grp:api" n=({"name"="cfm-api"}) p=({"name"="cfm-api";"policy"="read,api,test"})
-  # Neu angelegt trägt der User ein Zufallspasswort und ist aus: Secret-Push anfordern (SV 0, wie SNMP)
+  # Newly created, the user has a random password and is off: request a secret push (SV 0, like SNMP)
   :if ([:len [/user/find where name=$au]] = 0 and $cfmDry != true) do={
     :onerror e in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={}
     $cfmLog ({%SYS016 au=$au%})
@@ -435,17 +433,17 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   :foreach a in=($capi->"from") do={ :set ($fl->[:len $fl]) ({"chain"="local-input";"action"="accept";"protocol"="tcp";"dst-port"=$ap;"src-address"=$a}) }
   $cfmBlock m="/ip/firewall/filter" k="capi" l=$fl
 }
-# Ab RouterOS 7.24 heißt das Feld available-from, address ist veraltet (Warnung beim Setzen, TODO 43);
-# ältere Versionen kennen nur address -> Feldname aus dem Eigenschafts-Array (ssh gibt es auch dynamisch)
+# From RouterOS 7.24 on the field is called available-from, address is deprecated (warning when setting it, TODO 43);
+# older versions only know address -> field name from the property array (ssh also exists as dynamic)
 :local saf "address"
 :onerror e in={
   :if ([:typeof ([/ip/service/get [:pick [find where name="ssh" and !dynamic] 0]]->"available-from")] != "nothing") do={ :set saf "available-from" }
 } do={}
-# reverse-proxy (RouterOS 7.2x) ist ab Werk an, Port 443 ohne Adressbeschränkung (TODO 30); ältere
-# Versionen kennen den Dienst nicht, $cfmSet findet dann nichts
-# DNS-Selbstbedienung (DN3.2): Auf Routern erreichen die Netze der Zonen aus dns.rsc self.zones WebFig/REST
-# zusätzlich zu den Management-Netzen (Dienst www, ohne Eintrag in services auf Port 80) - für das Lesezeichen
-# cfm-DNS am eigenen Gateway
+# reverse-proxy (RouterOS 7.2x) is on from the factory, port 443 without an address restriction (TODO 30); older
+# versions do not know the service, $cfmSet then finds nothing.
+# DNS self-service (DN3.2): on routers the networks of the zones from dns.rsc self.zones reach WebFig/REST in addition
+# to the management networks (service www, without an entry in services on port 80) - for the bookmark cfm-DNS on their
+# own gateway
 :global cfmDns
 :local selfN ({})
 :if ($isRouter and [:typeof ($cfmDns->"self")] = "array") do={
@@ -460,11 +458,12 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
     }
   }
 }
-# per https (TODO 69, DN3.2.1): trägt das Zertifikat den Namen aus self.name, bekommen die Zonen www-ssl statt www
+# over https (TODO 69, DN3.2.1): if the certificate carries the name from self.name, the zones get www-ssl instead of
+# www
 :global cfmSelfHttps
 :local selfS false
 :if ([:len $selfN] > 0) do={ :set selfS [$cfmSelfHttps] }
-# Zertifikate (DS3.6): Dienste mit Zertifikat aus tls, Signer-Adressen (nur auf Managern, SSH)
+# Certificates (DS3.6): services with a certificate from tls, signer addresses (only on managers, SSH)
 :local tls ($cfmG->"tls")
 :local tlsSvc ({})
 :local tlsFrom ({})
@@ -483,7 +482,8 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   :foreach a in=$tlsFrom do={ :set ($fl->[:len $fl]) ({"chain"="local-input";"action"="accept";"protocol"="tcp";"dst-port"=[:tostr ($cfmG->"services"->"ssh")];"src-address"=$a}) }
   $cfmBlock m="/ip/firewall/filter" k="tlssign" l=$fl
 }
-# Leases von außen (DN1.3): SSH (rest=yes: auch www-ssl) zum Manager von lease.from (User cfm-lease, roles/manager.rsc)
+# Leases from outside (DN1.3): SSH (rest=yes: www-ssl too) to the manager from lease.from (user cfm-lease,
+# roles/manager.rsc)
 :local leFrom ({})
 :local leRest false
 :if ([:typeof ($cfmG->"lease")] = "array") do={
@@ -502,7 +502,7 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   }
   $cfmBlock m="/ip/firewall/filter" k="lsext" l=$fl
 }
-# NetBox-Abgleich (DT2.3): SSH zum Manager auch von netbox.from (User cfm-netbox, roles/manager.rsc)
+# NetBox comparison (DT2.3): SSH to the manager from netbox.from as well (user cfm-netbox, roles/manager.rsc)
 :local nbFrom ({})
 :if ([:typeof ($cfmG->"netbox")] = "array") do={
   :foreach x in=($cfmG->"netbox"->"from") do={
@@ -516,8 +516,8 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   :foreach a in=$nbFrom do={ :set ($fl->[:len $fl]) ({"chain"="local-input";"action"="accept";"protocol"="tcp";"dst-port"=[:tostr ($cfmG->"services"->"ssh")];"src-address"=$a}) }
   $cfmBlock m="/ip/firewall/filter" k="nbread" l=$fl
 }
-# Selbstsigniertes Zertifikat für api-ssl (DU2.1.1), solange tls api-ssl nicht abdeckt: EC P-256 (~1 s auch auf
-# kleinen Geräten), 10 Jahre, Name = Identity; Home Assistant prüft es per Fingerprint oder gar nicht. Ohne Bedarf weg
+# Self-signed certificate for api-ssl (DU2.1.1) as long as tls does not cover api-ssl: EC P-256 (~1 s even on small
+# devices), 10 years, name = identity; Home Assistant checks it by fingerprint or not at all. Removed when not needed
 :local caNeed ($capiSsl and [:typeof ($tlsSvc->"api-ssl")] = "nothing")
 :local caId [/certificate/find where name="cfm-api"]
 :if ($caNeed and [:len $caId] = 0) do={
@@ -534,7 +534,7 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   }
 }
 :if (!$caNeed and [:len $caId] > 0 and $cfmDry != true) do={
-  # erst den Dienst lösen, sonst verweigert RouterOS das Entfernen
+  # detach the service first, otherwise RouterOS refuses to remove it
   :onerror e in={ /ip/service/set [find where name="api-ssl" and certificate="cfm-api"] certificate=none } do={}
   :onerror e in={ /certificate/remove $caId; $cfmLog ({%SYS025%}) } do={}
 }
@@ -556,14 +556,14 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
     :local aa ({}); :foreach x in=$addr do={ :set ($aa->$x) 1 }; :foreach x,y in=$selfN do={ :set ($aa->$x) 1 }
     :set addr [$cfmKeys $aa]
   }
-  # Signer der Zertifikate (DS3.6): SSH zum Manager nur von tls.from (User cfm-cert, roles/manager.rsc)
+  # Signer of the certificates (DS3.6): SSH to the manager only from tls.from (user cfm-cert, roles/manager.rsc)
   :if ($s = "ssh" and $isMgr and ([:len $tlsFrom] + [:len $nbFrom] + [:len $leFrom]) > 0) do={
     :local aa ({}); :foreach x in=$addr do={ :set ($aa->$x) 1 }; :foreach x in=$tlsFrom do={ :set ($aa->$x) 1 }
     :foreach x in=$nbFrom do={ :set ($aa->$x) 1 }
     :foreach x in=$leFrom do={ :set ($aa->$x) 1 }
     :set addr [$cfmKeys $aa]
   }
-  # Leases per REST (DN1.3): www-ssl am Manager auch für lease.from
+  # Leases over REST (DN1.3): www-ssl on the manager also for lease.from
   :if ($s = "www-ssl" and $isMgr and $leRest and [:len $leFrom] > 0 and [:len $port] > 0) do={
     :local aa ({}); :foreach x in=$addr do={ :set ($aa->$x) 1 }; :foreach x in=$leFrom do={ :set ($aa->$x) 1 }
     :set addr [$cfmKeys $aa]
@@ -571,7 +571,7 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   :if ([:len $port] > 0) do={
     :local sp ({"disabled"="no";"port"=$port})
     :set ($sp->$saf) $addr
-    # Zertifikat aus tls (DS3.6, lib/base.tls.rsc); bis es da ist, none (der Dienst lauscht dann nicht)
+    # Certificate from tls (DS3.6, lib/base.tls.rsc); none until it is there (the service does not listen then)
     :if ([:typeof ($tlsSvc->$s)] != "nothing") do={
       :if ([:len [/certificate/find where name="cfm-tls"]] > 0) do={ :set ($sp->"certificate") "cfm-tls" } else={ :set ($sp->"certificate") "none" }
     } else={
@@ -583,10 +583,10 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
   }
 }
 $cfmSet m="/ip/ssh" p=({"strong-crypto"="yes";"host-key-type"="ed25519"})
-# Host-Key-Prüfung des SSH-Clients (RouterOS 7.25, nach Reset an). Standard: aus wie nach einem Update -
-# Manifeste sind signiert, der Secret-Push prüft die Identität (DS1.4, DS1.5). Mit "sshHostKeys"="pin" (DS1.5.1):
-# known-hosts für die Adressen der Manager aus dem Manifest ("mk"), Prüfung an; Manager vertrauen zusätzlich dem
-# Onboarding-VLAN (erster Kontakt) und pflegen die Schlüssel der Geräte selbst ($cfmKhLocal, Rolle manager)
+# Host key check of the SSH client (RouterOS 7.25, on after a reset). Default: off as after an update - manifests are
+# signed, the secret push checks the identity (DS1.4, DS1.5). With "sshHostKeys"="pin" (DS1.5.1): known-hosts for the
+# addresses of the managers from the manifest ("mk"), check on; managers additionally trust the onboarding VLAN (first
+# contact) and maintain the keys of the devices themselves ($cfmKhLocal, role manager)
 :if ([:typeof ([/ip/ssh/get]->"known-hosts-validation")] != "nothing") do={
   :global cfmKhApply; :global cfmKhTrusted; :global cfmKhTsSet
   :local mk ($cfmMf->"mk")
@@ -604,10 +604,10 @@ $cfmSet m="/ip/ssh" p=({"strong-crypto"="yes";"host-key-type"="ed25519"})
   }
 }
 
-# --- Minimale Firewall (DR2.2). Nicht-Router bekommen einen input-Block, Router haben die
-#     Zonen-Firewall der Rolle router. Erlaubt: Antworten, ICMP, Management-Netze (MGMT-Netz,
-#     mgmtAccess-Zonen, mgmtExtra), auf Managern DHCP im Onboarding-VLAN. Eigene Regeln gehören
-#     in die Chain local-input; der Rest wird begrenzt geloggt (cfm-drop) und verworfen. ---
+# --- Minimal firewall (DR2.2). Non-routers get an input block, routers have the zone firewall of the role router.
+# Allowed: answers, ICMP, management networks (management network, mgmtAccess zones, mgmtExtra), on managers DHCP in the
+# onboarding VLAN. Rules of your own belong into the chain local-input; the rest is logged with a limit (cfm-drop) and
+# dropped. ---
 :if (!$isRouter) do={
   :local fa $an
   :set ($fa->($mn->"net")) 1
@@ -616,11 +616,12 @@ $cfmSet m="/ip/ssh" p=({"strong-crypto"="yes";"host-key-type"="ed25519"})
   :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"connection-state"="established,related,untracked"})
   :set ($r->[:len $r]) ({"chain"="input";"action"="drop";"connection-state"="invalid"})
   :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"protocol"="icmp"})
-  # unbeförderter Backup-Manager: SSH der Geräte abweisen (DS2.5.1), vor der Freigabe des MGMT-Netzes
+  # backup manager that has not been promoted: reject SSH of the devices (DS2.5.1), before the permission for the
+  # management network
   :foreach x in=[$cfmBkSsh] do={ :set ($r->[:len $r]) $x }
   :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"src-address-list"="cfm-mgmt"})
-  # Manager: DHCP-Anfragen der Werksgeräte (Broadcast). Ohne Interface-Bindung, weil das
-  # Onboarding-VLAN-Interface erst die Rolle manager anlegt; der DHCP-Server läuft nur dort.
+  # Manager: DHCP requests of the factory devices (broadcast). Not bound to an interface because only the role manager
+  # creates the onboarding VLAN interface; the DHCP server only runs there.
   :if ($isMgr) do={
     :local ob false
     :foreach vid,v in=$cfmVlans do={ :if ([:tostr ($v->"onboard")] = "yes") do={ :set ob true } }
@@ -628,63 +629,62 @@ $cfmSet m="/ip/ssh" p=({"strong-crypto"="yes";"host-key-type"="ed25519"})
   }
   :set ($r->[:len $r]) ({"chain"="input";"action"="accept";"dst-address"="127.0.0.1"})
   :set ($r->[:len $r]) ({"chain"="input";"action"="jump";"jump-target"="local-input"})
-  # MNDP über Bridge-Ports ohne Adresse (Quelle 0.0.0.0) still verwerfen, sonst füllt es das Log: Hinter
-  # einem Access-Port (z.B. die Karten einer VM, DP1.2) erreicht es jedes Gerät im VLAN (DR2.5)
+  # Silently drop MNDP through bridge ports without an address (source 0.0.0.0), otherwise it fills the log: behind an
+  # access port (e.g. the cards of a VM, DP1.2) it reaches every device in the VLAN (DR2.5)
   :set ($r->[:len $r]) ({"chain"="input";"action"="drop";"protocol"="udp";"dst-port"="5678";"src-address"="0.0.0.0"})
-  # DHCP-Discover eines Clients im VLAN (Quelle 0.0.0.0, Broadcast) ebenso: Nicht-Router ohne DHCP-Server sehen
-  # ihn, sobald ein Gerät an einem Port mit MGMT-VLAN steckt oder ein Port umschaltet (DP1.4); Manager mit
-  # Onboarding nehmen udp/67 schon oben an (DR2.5.1)
+  # Likewise the DHCP discover of a client in the VLAN (source 0.0.0.0, broadcast): non-routers without a DHCP server
+  # see it as soon as a device is plugged into a port with the management VLAN or a port switches over (DP1.4); managers
+  # with onboarding already accept udp/67 above (DR2.5.1)
   :set ($r->[:len $r]) ({"chain"="input";"action"="drop";"protocol"="udp";"src-port"="68";"dst-port"="67";"src-address"="0.0.0.0"})
   :set ($r->[:len $r]) ({"chain"="input";"action"="log";"log-prefix"="cfm-drop";"limit"="10/1m,5:packet"})
   :set ($r->[:len $r]) ({"chain"="input";"action"="drop"})
   $cfmBlock m="/ip/firewall/filter" k="fwb" l=$r
 }
-# IPv6 auf allen Geräten (bis zum IPv6-Konzept): Antworten, ICMPv6, Link-Local aus dem MGMT-VLAN
+# IPv6 on all devices: answers, ICMPv6, link-local from the management VLAN
 :local r6 ({})
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="accept";"connection-state"="established,related,untracked"})
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="drop";"connection-state"="invalid"})
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="accept";"protocol"="icmpv6"})
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="accept";"src-address"="fe80::/10";"in-interface-list"="MGMT"})
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="jump";"jump-target"="local-input"})
-# MNDP-Nachbarsuche (UDP 5678 an ff02::1) aus anderen VLANs still verwerfen, sonst füllt sie das Log
+# Silently drop MNDP neighbor discovery (UDP 5678 to ff02::1) from other VLANs, otherwise it fills the log
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="drop";"protocol"="udp";"dst-port"="5678"})
-# übriger Multicast mit Link-Scope (ff02::/16, z.B. UDP an ff02::1 alle 10 min von einem Client) ebenso still -
-# ICMPv6 (ND, MLD) ist oben schon angenommen, DHCPv6 des Routers in fw6r davor (TODO 111, Nutzer 2026-12-08)
+# other multicast with link scope (ff02::/16, e.g. UDP to ff02::1 every 10 min from a client) silently as well - ICMPv6
+# (ND, MLD) is already accepted above, DHCPv6 of the router in fw6r before this (TODO 111)
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="drop";"dst-address"="ff02::/16"})
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="log";"log-prefix"="cfm-drop6";"limit"="10/1m,5:packet"})
 :set ($r6->[:len $r6]) ({"chain"="input";"action"="drop"})
 $cfmBlock m="/ipv6/firewall/filter" k="fw6" l=$r6
 
-# --- Zeit & Logging ---
+# --- Time & logging ---
 $cfmSet m="/system/clock" p=({"time-zone-autodetect"="no";"time-zone-name"=($cfmG->"tz")})
 :local sl [:tostr ($cfmG->"syslog")]
 :if ([:len $sl] > 0) do={
   :local slp ({"name"="cfmremote";"target"="remote";"remote"=$sl})
-  # Format (TODO 54): "syslog" = RFC-Kopf mit Facility daemon und Schwere aus dem Topic (LibreNMS sortiert
-  # danach), "default" = RouterOS-eigenes Format. remote-log-format kennen erst neuere Versionen
+  # Format (TODO 54): "syslog" = RFC header with facility daemon and severity from the topic (LibreNMS sorts by it),
+  # "default" = RouterOS format. Only newer versions know remote-log-format
   :local slf [:tostr ($cfmG->"syslogFormat")]
   :if ([:len $slf] = 0) do={ :set slf "syslog" }
   :onerror e in={ :if ([:typeof ([/system/logging/action/get [find where name="remote" and default]]->"remote-log-format")] != "nothing") do={ :set ($slp->"remote-log-format") $slf } } do={}
   $cfmEnsure m="/system/logging/action" k="log:remote" n=({"name"="cfmremote"}) p=$slp
-  # ohne $cfmEnsure (kein "comment"): manche RouterOS-Builds (beobachtet auf hAP AX²,
-  # wifiwave2) lehnen /system/logging/add mit "comment" ab ("expected end of command"),
-  # obwohl derselbe Aufruf auf anderer Hardware (z.B. CRS418) funktioniert.
+  # without $cfmEnsure (no "comment"): some RouterOS builds (seen on hAP AX², wifiwave2) reject /system/logging/add with
+  # "comment" ("expected end of command") although the same call works on other hardware (e.g. CRS418).
   :foreach t in={"info";"warning";"error";"critical"} do={
     :local lid [/system/logging/find where action="cfmremote" and topics=$t]
     :if ([:len $lid] = 0 and $cfmDry != true) do={ /system/logging/add action="cfmremote" topics=$t }
   }
 } else={
-  # syslog leer: die Einträge entfernen, solange es cfmremote noch gibt - die Aktion selbst entfernt die GC.
-  # Löscht man nur die Aktion, bleiben die Einträge ungültig stehen, und find action="cfmremote" trifft
-  # danach auch die Standardregeln (RouterOS 7.25)
+  # syslog empty: remove the entries while cfmremote still exists - the GC removes the action itself. If only the action
+  # is deleted, the entries stay invalid, and find action="cfmremote" then also matches the default rules (RouterOS
+  # 7.25)
   :if ([:len [/system/logging/action/find where name="cfmremote"]] > 0 and $cfmDry != true) do={
     /system/logging/remove [find where action="cfmremote"]
   }
 }
-# WLAN-Debug-Log für Messungen (DU3.5, TODO 96): global.rsc "wifiDebug"={"<Gerät>"=<RAM-Zeilen>} - Aktion cfmwdebug
-# (RAM) und Regel wireless,debug -> cfmwdebug, z.B. am CAPsMAN: Anmeldungen, Abweisungen (access-list), Abbrüche,
-# 802.11v. Ersetzt den Handeintrag der Dauermessung. Entfällt der Eintrag, entfernt die Rolle die Regel, solange es
-# die Aktion noch gibt (wie bei cfmremote), und die GC die Aktion; die Zeilen im RAM sind dann weg
+# Wi-Fi debug log for measurements (DU3.5, TODO 96): global.rsc "wifiDebug"={"<device>"=<RAM lines>} - action cfmwdebug
+# (RAM) and rule wireless,debug -> cfmwdebug, e.g. on the CAPsMAN: logins, rejections (access-list), drops, 802.11v. If
+# the entry goes away, the role removes the rule while the action still exists (as with cfmremote) and the GC the
+# action; the lines in RAM are gone then
 :local wdl [:tostr ($cfmG->"wifiDebug"->[:tostr ($cfmMf->"name")])]
 :if ([:len $wdl] > 0) do={
   $cfmEnsure m="/system/logging/action" k="log:wdebug" n=({"name"="cfmwdebug"}) p=({"name"="cfmwdebug";"target"="memory";"memory-lines"=[:tonum $wdl]})
@@ -694,21 +694,21 @@ $cfmSet m="/system/clock" p=({"time-zone-autodetect"="no";"time-zone-name"=($cfm
     /system/logging/remove [find where action="cfmwdebug"]
   }
 }
-# --- SNMPv3 nur lesend für LibreNMS (TODO 54, DU4.3): Feature-Modul lib/base.snmp.rsc (DG4.6), nur mit snmp.from.
-#     Ohne snmp räumt die GC die Community weg, /snmp selbst bleibt unangetastet ---
+# --- SNMPv3, read-only, for LibreNMS (TODO 54, DU4.3): feature module lib/base.snmp.rsc (DG4.6), only with snmp.from.
+# Without snmp the GC removes the community, /snmp itself stays untouched ---
 :local snmp ($cfmG->"snmp")
 :if ([:typeof $snmp] = "array") do={ :if ([:len ($snmp->"from")] > 0) do={ $cfmFeat "base.snmp" } }
-# --- Eigene DNS-Einträge (DN3.3, dns.rsc records): Feature-Modul lib/base.dnsrec.rsc auf Routern und auf jedem
-#     Gerät mit eigenem DNS-Server (allow-remote-requests, z.B. Käfig aus post.rsc). Ohne sie räumt die GC weg ---
+# --- Own DNS entries (DN3.3, dns.rsc records): feature module lib/base.dnsrec.rsc on routers and on every device with
+# its own DNS server (allow-remote-requests, e.g. a cage from a post.rsc). Without them the GC cleans up ---
 :if ([:len ($cfmDns->"records")] > 0) do={
   :local dsrv $isRouter
   :onerror e in={ :if ([/ip/dns/get allow-remote-requests]) do={ :set dsrv true } } do={}
   :if ($dsrv) do={ $cfmFeat "base.dnsrec" }
 }
 
-# RAM-Log ohne system,info (DU3.2): RouterOS loggt jede Konfig-Änderung (bei Skripten samt Quelltext) und
-# jede Anmeldung als system,info - ein Framework-Update verdrängte so die Hälfte der 1000 Zeilen des
-# Managers. logMemory = Topics der Regel info -> memory (RouterOS-Standard "info"); Syslog bekommt alles.
+# RAM log without system,info (DU3.2): RouterOS logs every config change (for scripts including the source) and every
+# login as system,info - a framework update would push out half of the 1000 lines of the manager. logMemory = topics of
+# the rule info -> memory (RouterOS default "info"); syslog gets everything.
 :global cfmStat
 :local lm [:tostr ($cfmG->"logMemory")]
 :if ([:len $lm] = 0) do={ :set lm "info,!system" }
@@ -721,34 +721,33 @@ $cfmSet m="/system/clock" p=({"time-zone-autodetect"="no";"time-zone-name"=($cfm
   }
 }
 
-# --- Admin-Benutzer (Passwort + Aktivierung kommen per Secret-Push) ---
+# --- Admin users (password + activation come by secret push) ---
 :foreach u,grp in=($cfmG->"users") do={
   $cfmEnsure m="/user" k=("user:" . $u) n=({"name"=$u}) p=({"name"=$u;"group"=$grp}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"];"disabled"="yes"})
 }
 
-# --- Persönliche Admin-SSH-Keys je User (TODO 19, DS3.3): work/authorized_keys.<user> im OpenSSH-Format ist der
-#     vollständige Sollzustand der Keys dieses Users. Feature-Modul lib/base.sshkeys.rsc (DG4.6), nur wenn es
-#     die Datei für einen User aus users gibt - ohne Datei bleiben die Keys eines Users unangetastet ---
+# --- Personal admin SSH keys per user (TODO 19, DS3.3): work/authorized_keys.<user> in OpenSSH format is the complete
+# target state of the keys of this user. Feature module lib/base.sshkeys.rsc (DG4.6), only if the file exists for a user
+# from users - without a file the keys of a user stay untouched ---
 :local akn 0
 :foreach u,grp in=($cfmG->"users") do={ :onerror e in={ :if ([:len [$cfmFGet ($cfmDl . "/authorized_keys." . $u) p="name"]] > 0) do={ :set akn ($akn + 1) } } do={} }
 :if ($akn > 0) do={ $cfmFeat "base.sshkeys" }
 
-# --- cfm-Agent, Konfiguration und Scheduler aktuell halten ---
+# --- Keep the cfm agent, its configuration and its schedulers up to date ---
 :local ms ""
 :foreach a in=($cfmG->"managers") do={ :set ms ($ms . ";\"" . $a . "\"") }
 :local conf (":global cfmConf {\"mgrs\"={" . [:pick $ms 1 [:len $ms]] . "};\"path\"=\"" . ($cfmG->"mgrPath") . "\";\"user\"=\"cfmd-" . ($cfmMf->"name") . "\"}")
 $cfmEnsure m="/system/script" k="sys:conf" n=({"name"="cfm-conf"}) p=({"name"="cfm-conf";"source"=$conf;"policy"="read"})
 $cfmEnsure m="/system/script" k="sys:agent" n=({"name"="cfm-agent"}) p=({"name"="cfm-agent";"source"=[$cfmFGet ($cfmDl . "/lib/agent.rsc") must=yes];"policy"="ftp,reboot,read,write,policy,test,password,sensitive"})
 $cfmEnsure m="/system/scheduler" k="sys:agent" n=({"name"="cfm-agent"}) p=({"name"="cfm-agent";"start-time"="startup";"interval"=($cfmG->"interval");"on-event"="/system script run cfm-agent";"disabled"="no"})
-# Mit Intervall läuft "startup" erst nach dem ersten Intervall (7.24). Eigener Boot-Scheduler,
-# damit ein Gerät nach jedem Neustart (Update, Rollback, Stromausfall) gleich Status meldet.
-# Der Boot-Lauf ist als "boot" gekennzeichnet: findet er keinen Manager, startet der Agent
-# die Bridge-Ports neu (RouterOS-Eigenheit nach einem Neustart, siehe agent.rsc)
+# With an interval, "startup" only runs after the first interval (7.24). Own boot scheduler, so that a device reports
+# its status right after every reboot (update, rollback, power failure). The boot run is marked as "boot": if it finds
+# no manager, the agent restarts the bridge ports (RouterOS peculiarity after a reboot, see agent.rsc)
 :local bev ":delay 20s; :global cfmArg \"boot\"; /system script run cfm-agent"
 $cfmEnsure m="/system/scheduler" k="sys:agent-boot" n=({"name"="cfm-agent-boot"}) p=({"name"="cfm-agent-boot";"start-time"="startup";"interval"="0s";"on-event"=$bev})
 
-# --- Werks-User admin abschalten (global adminUser="disable"), sobald hier mindestens ein
-#     eigener Admin-User aus users aktiv ist – vorher nie, sonst droht Aussperren ---
+# --- Switch off the factory user admin (global adminUser="disable") as soon as at least one admin user of your own from
+# users is active here – never before, otherwise you would lock yourself out ---
 :global cfmAU; :set cfmAU [:tostr ($cfmG->"adminUser")]
 :if ([:tostr ($cfmG->"adminUser")] = "disable" and [:typeof ($cfmG->"users"->"admin")] = "nothing") do={
   :local act 0
@@ -758,27 +757,27 @@ $cfmEnsure m="/system/scheduler" k="sys:agent-boot" n=({"name"="cfm-agent-boot"}
   :if ($act > 0) do={ $cfmSet m="/user" n=({"name"="admin"}) p=({"disabled"="yes"}) }
 }
 
-# --- Nur der cfm-CAPsMAN darf im MGMT-VLAN antworten (DW1.5, TODO 26): Ein zweiter CAPsMAN lockt
-#     frische CAPs per Discovery an und verteilt eine fremde CA. Auf Geräten, die nicht CAPsMAN sind
-#     (Manifest-Feld cm), den Dienst abschalten – auch nach einem Umzug der Rolle capsman ---
+# --- Only the cfm CAPsMAN may answer in the management VLAN (DW1.5, TODO 26): a second CAPsMAN attracts fresh CAPs by
+# discovery and hands out a foreign CA. Switch the service off on devices that are not the CAPsMAN (manifest field cm) –
+# also after the role capsman has moved ---
 :if (![$cfmIsCapsman]) do={
   :onerror e in={ $cfmSet m="/interface/wifi/capsman" p=({"enabled"="no"}) } do={}
 }
 
-# --- RouterBOOT-Firmware nach RouterOS-Updates automatisch nachziehen (fehlt auf CHR/x86) ---
+# --- Update the RouterBOOT firmware automatically after RouterOS updates (missing on CHR/x86) ---
 :onerror e in={ $cfmSet m="/system/routerboard/settings" p=({"auto-upgrade"="yes"}) } do={}
 
-# --- zuletzt: VLAN-Filtering scharf schalten ---
-#     Hostfile bridgeFrames="admit-all": die Bridge (CPU) nimmt weiter ungetaggte Frames an - nur für
-#     Bestandsgeräte mit einer Adresse direkt auf der Bridge (VLAN 1), die erhalten bleiben soll.
+# --- last: arm VLAN filtering ---
+# Host file bridgeFrames="admit-all": the bridge (CPU) keeps accepting untagged frames - only for existing devices with
+# an address directly on the bridge (VLAN 1) that should stay.
 :local bfr "admit-only-vlan-tagged"
 :if ([:len [:tostr ($cfmHost->"bridgeFrames")]] > 0) do={ :set bfr [:tostr ($cfmHost->"bridgeFrames")] }
 $cfmSet m="/interface/bridge" n=({"name"=$br}) p=({"vlan-filtering"="yes";"frame-types"=$bfr})
-# MLAG erst mit VLAN-Filtering (Peer-Port im Bridge-Menü seit 7.22); Primary = mlag-priority 50
+# MLAG only with VLAN filtering (peer port in the bridge menu since 7.22); primary = mlag-priority 50
 :if ([:len $ml] > 0) do={
   :local mp ({"mlag-peer-port"=($ml->"peer");"mlag-priority"=128})
   :if ($ml->"primary") do={ :set ($mp->"mlag-priority") 50 }
-  # ab 7.25: LACP-Fallback und Startverzögerung, nur wenn in mlag.rsc gesetzt
+  # from 7.25: LACP fallback and start delay, only if set in mlag.rsc
   :if ([:len ($ml->"fallback")] > 0 and [:typeof ($brc->"mlag-lacp-fallback")] != "nothing") do={ :set ($mp->"mlag-lacp-fallback") ($ml->"fallback") }
   :if ([:len ($ml->"initDelay")] > 0 and [:typeof ($brc->"mlag-init-delay")] != "nothing") do={ :set ($mp->"mlag-init-delay") ($ml->"initDelay") }
   $cfmSet m="/interface/bridge" n=({"name"=$br}) p=$mp

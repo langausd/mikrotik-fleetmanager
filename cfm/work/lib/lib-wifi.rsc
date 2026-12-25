@@ -636,7 +636,7 @@
     :if ([:len $al] > 0) do={ :set al ($al . ";") }
     :set al ($al . [$esc $a])
   }
-  # Rumpf: lib/capsman.reprov.rsc (DG4.6)
+  # Body: lib/capsman.reprov.rsc (DG4.6)
   :local rp ({%WIF045%} . ":local aps ({" . $al . "})\n")
   :set rp ($rp . [$cfmBody "capsman.reprov"] . "\n\$reprov aps=\$aps\n")
   $cfmEnsure m="/system/script" k="sys:reprov" n=({"name"="cfm-reprov"}) p=({"name"="cfm-reprov";"source"=$rp;"policy"="read,write,test"})

@@ -6,7 +6,7 @@
 #   (overview of all commands: lib/mgr-core.rsc)
 # ============================================================
 
-# ---------- Vault (deaktivierte /ppp secret "cfm:<key>", Passwort = Secret) ----------
+# ---------- Vault (disabled /ppp secret "cfm:<key>", password = secret) ----------
 :global cfmVaultGet do={
   :local r ""
   :onerror e in={ :set r [/ppp/secret/get [find where name=("cfm:" . $1)] password] } do={}
@@ -87,7 +87,7 @@
   :return ($kp->"pub")
 }
 
-# ---------- Secret-Push ----------
+# ---------- Secret push ----------
 :global cfmSecretPush do={
   :global cfmSt
   :global cfmInvLoad; :global cfmVaultGet; :global cfmExec; :global cfmEsc; :global cfmJson

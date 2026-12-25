@@ -1,17 +1,16 @@
 # ============================================================
-# cfm lib/capsman.ssid.rsc – Rumpf der Skripte cfm-ssid-<key>-on/-off (schaltbare SSID, DW4.1/DW4.2, DG4.6)
-# Kein Import: $cfmCapsmanOn (lib/lib-wifi.rsc) setzt davor die Locals und dahinter den Aufruf. Als Funktion,
-# damit die Datei allein :parse besteht ($cfmRelease).
-#  st  "on"/"off"   k  Schlüssel der SSID in wifi.rsc (a-z0-9)   ssid  Name fürs Log
-#  sf  Zustandsdatei <cfm>/ssid-<key>.txt                        aos   Auto-Aus nach s (0 = nie)
-# Schaltet nur die Interfaces der SSID (Konfiguration cfm-<key> bzw. cfm-<key>-<Band>g) an allen CAPs und den
-# eigenen Radios, die Regeln bleiben. :global cfmSsid<key> gilt für die Konsole, die Datei für Home Assistant
-# und den Apply.
+# cfm lib/capsman.ssid.rsc – body of the scripts cfm-ssid-<key>-on/-off (switchable SSID, DW4.1/DW4.2, DG4.6)
+# Not imported: $cfmCapsmanOn (lib/lib-wifi.rsc) puts the locals in front and the call behind. As a function, so that
+# the file passes :parse on its own ($cfmRelease).
+#  st  "on"/"off"   k  key of the SSID in wifi.rsc (a-z0-9)      ssid  name for the log
+#  sf  state file <cfm>/ssid-<key>.txt                           aos   automatic switch-off after s (0 = never)
+# Only switches the interfaces of the SSID (configuration cfm-<key> or cfm-<key>-<band>g) on all CAPs and its own
+# radios, the rules stay. :global cfmSsid<key> is for the console, the file for Home Assistant and the apply.
 # ============================================================
 :local ssidsw do={
   :local dis "no"
   :if ($st = "off") do={ :set dis "yes" }
-  # zuerst die Datei: Ein Apply oder cfm-ssid-check zugleich setzte sonst den alten Zustand durch
+  # the file first: an apply or cfm-ssid-check at the same time would otherwise enforce the old state
   :local v $st
   :if ($st = "on" and $aos > 0) do={ :set v ("on " . (([:tonsec [:timestamp]] / 1000000000) + $aos)) }
   :onerror e in={ /file/set $sf contents=$v } do={ /file/add name=$sf contents=$v }

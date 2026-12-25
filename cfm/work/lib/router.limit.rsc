@@ -1,16 +1,15 @@
 # ============================================================
-# cfm lib/router.limit.rsc – Feature-Modul der Rolle router (DG4.6); router.rsc lädt es per $cfmFeat nur, wenn ein
-# VLAN limit oder limitClient trägt. Ohne räumt die GC Queues und Queue-Typen weg.
-# Bandbreitenlimit je VLAN (DR2.7): "limit" für das ganze Netz, "limitClient" je Client (Download/Upload aus
-# Sicht der Clients). Eine Simple Queue je VLAN mit dem Netz als target (aller Verkehr des Netzes); PCQ
-# teilt unter den Clients gleich auf, mit limitClient über eigene Queue-Typen mit pcq-rate (ohne comment,
-# Schlüssel = Name). max-limit liest RouterOS als Upload/Download und in eigener Schreibweise zurück.
-# Fasttrack umgeht die Queues: Zurück an die Rolle geht cfmCtx->"limNets" (Netze mit Limit), ihr Firewall-Block
-# nimmt sie vom Fasttrack aus
+# cfm lib/router.limit.rsc – feature module of the role router (DG4.6); router.rsc only loads it with $cfmFeat if a VLAN
+# has limit or limitClient. Without it the GC removes queues and queue types.
+# Bandwidth limit per VLAN (DR2.7): "limit" for the whole network, "limitClient" per client (download/upload from the
+# point of view of the clients). One simple queue per VLAN with the network as the target (all traffic of the network);
+# PCQ shares evenly among the clients, with limitClient through queue types of its own with pcq-rate (without comment,
+# key = name). RouterOS returns max-limit as upload/download and in its own notation. Fasttrack bypasses the queues:
+# cfmCtx->"limNets" (networks with a limit) goes back to the role, whose firewall block excludes them from the fasttrack
 # ============================================================
 :global cfmVlans; :global cfmCtx
 :global cfmEnsure; :global cfmNet; :global cfmLimit
-# bit/s in der Schreibweise, die RouterOS zurückliest (größte Einheit, die glatt teilt: 1500000 = "1500k")
+# bit/s in the notation that RouterOS returns (largest unit that divides evenly: 1500000 = "1500k")
 :local rateFmt do={
   :local n [:tonum $1]
   :if ($n = 0) do={ :return "0" }

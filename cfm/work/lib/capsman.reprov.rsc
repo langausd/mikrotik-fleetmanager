@@ -1,12 +1,11 @@
 # ============================================================
-# cfm lib/capsman.reprov.rsc – Rumpf der Skripte cfm-reprov und cfm-reprov-all (DG4.6)
-# Kein Import: $cfmCapsmanOn (lib/lib-wifi.rsc) setzt davor ":local aps" (Identities der CAPs mit veralteten
-# Interfaces, jeder Apply neu) und dahinter den Aufruf. Als Funktion, damit die Datei allein :parse besteht.
-# Startet der Mensch, wann die ~3 s ohne WLAN je AP passen: neu provisionieren, danach den Schaltzustand der
-# SSIDs durchsetzen (Neuprovisionieren legt die festen Interfaces eingeschaltet neu an).
-# cfm-reprov-all (all="yes"): alle CAPs, die gerade Radios am CAPsMAN haben, und mit own="yes"
-# (capsmanRadios) zuletzt die eigenen Radios - für Änderungen, die die Prüfung auf veraltete Interfaces nicht
-# sieht (z.B. multi-link-mode beim Umschalten von MLO).
+# cfm lib/capsman.reprov.rsc – body of the scripts cfm-reprov and cfm-reprov-all (DG4.6)
+# Not imported: $cfmCapsmanOn (lib/lib-wifi.rsc) puts ":local aps" (identities of the CAPs with outdated interfaces,
+# anew with every apply) in front and the call behind. As a function, so that the file passes :parse on its own. A human
+# starts it when the ~3 s without Wi-Fi per AP are convenient: provision again, then enforce the switch state of the
+# SSIDs (provisioning again creates the fixed interfaces anew, enabled). cfm-reprov-all (all="yes"): all CAPs that have
+# radios on the CAPsMAN right now, and with own="yes" (capsmanRadios) its own radios last - for changes that the check
+# for outdated interfaces does not see (e.g. multi-link-mode when switching MLO).
 # ============================================================
 :local reprov do={
   :local l $aps
@@ -30,7 +29,7 @@
     :if ([:len [/system/script/find where name="cfm-ssid-check"]] > 0) do={ /system/script/run cfm-ssid-check }
     :delay 20s
   }
-  # eigene Radios nur mit capsmanRadios: ohne würden die Regeln ohne identity-regexp sie als AP einschalten
+  # own radios only with capsmanRadios: without it the rules without identity-regexp would switch them on as an AP
   :if ([:tostr $own] = "yes" and [:len [/interface/wifi/radio/find where local]] > 0) do={
     /interface/wifi/radio/provision [find where local]
     :log info {%XRP003%}

@@ -352,7 +352,7 @@
       :set ($fc->($ap . "|" . $cf)) $c
     }
   }
-  # Kosten eines Plans {AP-Index -> Frequenz}
+  # Cost of a plan {AP index -> frequency}
   :local cost do={
     :global cfmScanW; :global cfmScanOv
     :local t 0

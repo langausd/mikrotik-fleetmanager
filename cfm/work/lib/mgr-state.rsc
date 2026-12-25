@@ -5,7 +5,7 @@
 #   The status itself is in $cfmSt/$cfmStPut (lib/mgr-core.rsc). Overview of all commands: there as well
 # ============================================================
 
-# ---------- Push-Trigger ----------
+# ---------- Push trigger ----------
 :global cfmPush do={
   :global cfmInvLoad; :global cfmExec; :global cfmEnrolled; :global cfmCapsmen; :global cfmNow; :global cfmFollowAdd; :global cfmHostName
   :global cfmStColT

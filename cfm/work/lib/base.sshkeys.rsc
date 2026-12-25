@@ -1,32 +1,29 @@
 # ============================================================
-# cfm lib/base.sshkeys.rsc – Feature-Modul der Rolle base (DG4.6); base lädt es per $cfmFeat nur, wenn es für
-# einen User aus users eine Datei authorized_keys.<user> gibt (das Manifest liefert es nur dann mit).
-# Persönliche Admin-SSH-Keys je User (TODO 19, DS3.3): work/authorized_keys.<user> im OpenSSH-Format,
-# eine Zeile je Key "<typ> <base64> [kommentar]" (ssh-ed25519, ssh-rsa, sk-ssh-ed25519@openssh.com;
-# keine OpenSSH-Optionen wie command=... davor; "#"-Zeilen und Leerzeilen zählen nicht).
-# Gibt es die Datei für einen User aus global.rsc users, ist sie SEIN vollständiger Sollzustand:
-# fehlende Keys legt base an, alle übrigen Keys dieses Users entfernt es (auch von Hand
-# hinzugefügte). Entzug = Zeile löschen + $cfmRelease; alle Keys einer Person entziehen = Datei
-# leeren (nur Kommentare) - eine gelöschte Datei lässt die Keys dagegen stehen: Ohne Datei bleiben
-# die Keys eines Users unangetastet. Abgleich über den Fingerprint: Jeder Key wird angelegt
-# (add key=, liefert fingerprint) und gleich wieder entfernt, wenn der User ihn schon hat - so gibt
-# es nie einen Moment ohne Key. Scheitert ein Key, entfernt base für diesen User nichts (ein
-# halber Sollzustand sperrt niemanden aus). Im Probelauf ist kein add möglich - Abgleich dort
-# näherungsweise über den Kommentar (info). Das Passwort (Secret-Push) bleibt gesetzt, gilt mit Key
-# aber nur noch für Winbox/WebFig: RouterOS lehnt SSH per Passwort ab, sobald der User einen Key
-# hat (always-allow-password-login=no, TODO 29). Kein Ersatz für die ssh-keys der Rolle manager
-# (cfm/cfmd-<name>) - die sind Maschinen-Identität, hier geht es um Menschen.
+# cfm lib/base.sshkeys.rsc – feature module of the role base (DG4.6); base only loads it with $cfmFeat if there is a
+# file authorized_keys.<user> for a user from users (the manifest only delivers it then).
+# Personal admin SSH keys per user (TODO 19, DS3.3): work/authorized_keys.<user> in OpenSSH format, one line per key
+# "<type> <base64> [comment]" (ssh-ed25519, ssh-rsa, sk-ssh-ed25519@openssh.com; no OpenSSH options such as command=...
+# in front; "#" lines and empty lines do not count). If the file exists for a user from global.rsc users, it is the
+# complete target state of that user: base creates missing keys and removes all other keys of this user (including those
+# added by hand). Revoking = delete the line + $cfmRelease; revoking all keys of a person = empty the file (only
+# comments) - a deleted file, however, leaves the keys: without a file the keys of a user stay untouched. Comparison by
+# fingerprint: every key is created (add key=, returns fingerprint) and removed again right away if the user already has
+# it - so there is never a moment without a key. If a key fails, base removes nothing for this user (half a target state
+# locks nobody out). No add is possible in the dry run - there the comparison is approximate, by the comment (info). The
+# password (secret push) stays set but with a key only counts for Winbox/WebFig: RouterOS rejects SSH by password as
+# soon as the user has a key (always-allow-password-login=no, TODO 29). Not a replacement for the ssh-keys of the role
+# manager (cfm/cfmd-<name>) - those are machine identities, this is about humans.
 # ============================================================
 :global cfmG; :global cfmDl; :global cfmDry; :global cfmStat
 :global cfmLog; :global cfmWarn; :global cfmShowAll; :global cfmShowObj
-# Die Rolle manager lädt das Modul ein zweites Mal für den User des Zertifikat-Signers (DS3.6): cfmCtx->"users"
+# The role manager loads the module a second time for the user of the certificate signer (DS3.6): cfmCtx->"users"
 :global cfmCtx; :global cfmFGet
 :local ul ($cfmG->"users")
 :if ([:typeof ($cfmCtx->"users")] = "array") do={ :set ul ($cfmCtx->"users") }
 :foreach u,grp in=$ul do={
   :local akf ($cfmDl . "/authorized_keys." . $u)
-  # per Name statt /file/find (DG4.1, auf dem Manager Hunderte Dateien); eine gelöschte Datei liefert
-  # /file/get u.U. weiter als Eintrag ohne Namen
+  # by name instead of /file/find (DG4.1, hundreds of files on the manager); /file/get may still return a deleted file
+  # as an entry without a name
   :local akx false
   :onerror e in={ :set akx ([:len [$cfmFGet $akf p="name"]] > 0) } do={}
   :if ($akx and [:len [/user/find where name=$u]] > 0) do={
@@ -41,7 +38,7 @@
     }
     :if ($cfmShowAll = true) do={ $cfmShowObj m="/user/ssh-keys" k=("ak:" . $u) p=({"user"=$u;"keys"=[:len $lines]}) }
     :if ($cfmDry = true) do={
-      # Kommentar = alles nach dem zweiten Feld; RouterOS legt ihn als info ab
+      # Comment = everything after the second field; RouterOS stores it as info
       :local want ({})
       :foreach ln in=$lines do={
         :local c ""
@@ -64,7 +61,7 @@
       :foreach c,x in=$want do={ :if ([:typeof ($have->$c)] = "nothing") do={ :set na ($na + 1) } }
       :if (($na + $nr) > 0) do={ $cfmLog ({%XSK001 u=$u na=$na nr=$nr%}) }
     } else={
-      # vorhandene Keys nach Fingerprint; doppelte gleich entfernen
+      # existing keys by fingerprint; remove duplicates right away
       :local have ({})
       :foreach id in=[/user/ssh-keys/find where user=$u] do={
         :local fp ("f" . [:tostr [/user/ssh-keys/get $id fingerprint]])

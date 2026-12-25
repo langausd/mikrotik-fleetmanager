@@ -1,12 +1,12 @@
-# cfm Onboarding Stufe 1 (Probe) – vom Manager als cfm-probe.auto.rsc hochgeladen und sofort
-# ausgeführt. Meldet Seriennummer/Modell/Version in cfm-probe.txt, prüft den Update-Kanal und
-# installiert ein Update (das Gerät startet dann neu und wird erneut geprüft). Dazu device-mode (TODO 101):
-# devmiss nennt, was cfm braucht und der Modus sperrt (fetch, scheduler; flagged) - ohne Menü (vor 7.17) leer.
-# Platzhalter @GW@ (Gateway im Onboarding-VLAN) und @CH@ (Kanal) ersetzt der Manager.
+# cfm onboarding stage 1 (probe) – uploaded by the manager as cfm-probe.auto.rsc and executed at once. Reports serial
+# number/model/version in cfm-probe.txt, checks the update channel and installs an update (the device then reboots and
+# is checked again). Plus device-mode (TODO 101): devmiss names what cfm needs and the mode blocks (fetch, scheduler;
+# flagged) - empty without the menu (before 7.17). The manager replaces the placeholders @GW@ (gateway in the onboarding
+# VLAN) and @CH@ (channel).
 :onerror e in={ /file/remove [find where name="cfm-probe.txt"] } do={}
-# Uhr vom Manager (@DATE@ @TIME@): Geräte ohne Echtzeituhr starten mit einem alten Datum (hEX S 7.23.1: 2026-06-01),
-# dann lehnt die Update-Prüfung das Zertifikat von upgrade.mikrotik.com ab ("cert not valid before") und das Gerät
-# bleibt auf der alten Version (Hardware 2026-12-07). Nur bei anderem Datum stellen; Abweichung der Zeitzone egal.
+# Clock from the manager (@DATE@ @TIME@): devices without a real-time clock start with an old date (hEX S 7.23.1:
+# 2026-06-01), then the update check rejects the certificate of upgrade.mikrotik.com ("cert not valid before") and the
+# device stays on the old version (hardware 2026-12-07). Only set it if the date differs; the time zone does not matter.
 :onerror e in={ :if ([/system/clock/get date] != "@DATE@") do={ /system/clock/set date="@DATE@" time="@TIME@" } } do={}
 :local s
 :onerror e in={ :set s [/system routerboard get serial-number] } do={}

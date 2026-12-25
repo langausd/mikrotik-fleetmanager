@@ -1,46 +1,48 @@
 # ============================================================
-# cfm lib/base.tls.rsc – Feature-Modul der Rolle base (DG4.6): Zertifikate einer öffentlichen CA (DS3.6, TODO 25)
-# Lädt der Agent bei jedem Lauf (nicht nur beim Apply), wenn das Manifest "tls" enthält:
-#   :set st [$cfmTls tls=($mf->"tls") st=$st key=<Geräteschlüssel> mgr=<Manager>]
-# tls = {"cn"=<name>.<domain>;"f"=<Pfad am Manager>;"h"=<SHA-512 des bereitliegenden Zertifikats>;"r"=<Tage>;"s"=<Dienste>;
-#        "a"=<weitere Namen, z.B. dns.<domain> der DNS-Selbstbedienung (TODO 69, DN3.2.1)>}
-#  Ein Zertifikat ohne alle Namen aus a gilt als fehlend (neuer CSR). Trägt das neue den Namen der Selbstbedienung und
-#  das alte nicht, vergisst der Lauf den Manifest-Hash und plant einen Folgelauf in 30 s: Der wendet an und gibt den
-#  Zonen www-ssl statt www.
-#  1. Liegt ein neues Zertifikat bereit (h), laden, Hash prüfen, Kette und dann den Schlüssel (tls.key) importieren.
-#     Nur wenn der Import ein Zertifikat für cn MIT privatem Schlüssel ergibt, geht es an die Dienste und heißt
-#     cfm-tls; die Kette heißt cfm-tls-ca-<skid>. Sonst wird der Import verworfen, das alte bleibt aktiv.
-#  2. Fehlt ein gültiges Zertifikat für cn oder gilt es weniger als r Tage: neuen Schlüssel und CSR erzeugen
-#     (Passphrase = Geräteschlüssel). Der CSR liegt in <cfmTmp>/out/tls.csr, der Manager holt ihn mit dem Status;
-#     der verschlüsselte Schlüssel bleibt bis zum Import in <cfm>/tls.key auf dem Gerät.
-# Status für den Manager: st->"tls" = {"cn";"d"=Resttage (-1 = keins);"st"=ok|csr|err;"e"=Fehler}, st->"csr" = MD5 des CSR.
+# cfm lib/base.tls.rsc – feature module of the role base (DG4.6): certificates of a public CA (DS3.6, TODO 25)
+# The agent loads it in every run (not only with the apply) if the manifest contains "tls":
+#   :set st [$cfmTls tls=($mf->"tls") st=$st key=<device key> mgr=<manager>]
+# tls = {"cn"=<name>.<domain>;"f"=<path on the manager>;"h"=<SHA-512 of the certificate provided>;"r"=<days>;"s"=<services>;
+#        "a"=<further names, e.g. dns.<domain> of the DNS self-service (TODO 69, DN3.2.1)>}
+#  A certificate without all names from a counts as missing (new CSR). If the new one carries the name of the
+#  self-service and the old one does not, the run forgets the manifest hash and schedules a follow-up run in 30 s: that
+#  one applies and opens www-ssl instead of www for the zones.
+#  1. If a new certificate is available (h), load it, check the hash, import the chain and then the key (tls.key). Only
+#     if the import results in a certificate for cn WITH a private key does it go to the services and get the name
+#     cfm-tls; the chain is called cfm-tls-ca-<skid>. Otherwise the import is discarded and the old one stays active.
+#  2. If there is no valid certificate for cn or it is valid for less than r days: create a new key and CSR (passphrase
+#     = device key). The CSR is in <cfmTmp>/out/tls.csr, the manager fetches it with the status; the encrypted key stays
+#     on the device in <cfm>/tls.key until the import.
+# Status for the manager: st->"tls" = {"cn";"d"=days left (-1 = none);"st"=ok|csr|err;"e"=error}, st->"csr" = MD5 of the
+# CSR.
 # ============================================================
 :global cfmTls do={
   :global cfmFetch; :global cfmWrite; :global cfmDir; :global cfmFGet; :global cfmTmp
   :local d $cfmDir
-  # CSR neben dem Status (<cfmTmp>/out, holt der Manager); Schlüssel und Zertifikat bleiben in der Ablage (TODO 129)
+  # CSR next to the status (<cfmTmp>/out, fetched by the manager); key and certificate stay in the storage (TODO 129)
   :local o ($cfmTmp . "/out")
   :local s $st
   :local cn [:tostr ($tls->"cn")]
-  # weitere Namen (a): SAN-Text für den CSR und Merker, ob der CSR schon dazu passt
+  # further names (a): SAN text for the CSR and a marker whether the CSR already matches
   :local san ("DNS:" . $cn)
   :local alt ""
   :foreach x in=($tls->"a") do={ :set san ($san . ",DNS:" . [:tostr $x]); :set alt ($alt . "," . [:tostr $x]) }
-  # hat ein Zertifikat (get-Array) alle Namen aus a?
+  # does a certificate (get array) have all names from a?
   :local hasAlt do={ :local sa [:convert [:tostr ($1->"subject-alt-name")] transform=lc]; :local r true; :foreach x in=$2 do={ :if ([:typeof [:find $sa ("dns:" . [:convert [:tostr $x] transform=lc])]] != "num") do={ :set r false } }; :return $r }
-  # trug das bisherige Zertifikat die weiteren Namen schon? (unabhängig von den Site-Daten, die nur der Apply lädt)
+  # did the previous certificate already carry the further names? (independent of the site data, which only the apply
+  # loads)
   :local altBefore false
   :onerror e in={ :local c0 [/certificate/find where name="cfm-tls"]; :if ([:len $c0] > 0) do={ :set altBefore [$hasAlt [/certificate/get ($c0->0)] ($tls->"a")] } } do={}
   :local rn [:tonum ($tls->"r")]
   :if ([:typeof $rn] != "num" or $rn < 1) do={ :set rn 30 }
   :local err ""
-  # neuer Schlüssel nötig (der vorhandene passt nicht oder fehlt)
+  # new key needed (the existing one does not match or is missing)
   :local renew false
-  # Passphrase für den Schlüssel: der Geräteschlüssel (nur hier bekannt), gekürzt
+  # Passphrase for the key: the device key (only known here), shortened
   :local pw [:pick $key 0 32]
   :local fex do={ :global cfmFGet; :local r false; :onerror e in={ :set r ([:len [$cfmFGet $1 p="name"]] > 0) } do={}; :return $r }
 
-  # --- 1. bereitliegendes Zertifikat übernehmen ---
+  # --- 1. take over an available certificate ---
   :local h [:tostr ($tls->"h")]
   :if ([:len $h] > 0 and $h != [:tostr ($s->"tlsh")]) do={
     :set ($s->"tlsh") $h
@@ -79,7 +81,7 @@
           :set renew true
           :foreach i in=$news do={ :onerror e in={ /certificate/remove $i } do={} }
         } else={
-          # an die Dienste, dann das alte weg und umbenennen (der Dienst verweist auf die ID)
+          # to the services, then remove the old one and rename (the service refers to the ID)
           :foreach sv in=($tls->"s") do={
             :onerror e in={ /ip/service/set [find where name=$sv and !dynamic] certificate=$leaf } do={}
           }
@@ -93,7 +95,7 @@
               :if ([:len [/certificate/find where name=$nm]] > 0) do={ /certificate/remove $i } else={ /certificate/set $i name=$nm trusted=no }
             }
           }
-          # Kette früherer Zertifikate: nur behalten, was das neue (oder dessen Zwischenzertifikat) braucht
+          # Chain of earlier certificates: only keep what the new one (or its intermediate certificate) needs
           :local keep ({})
           :foreach i in=[/certificate/find where name~"^cfm-tls-ca-"] do={
             :if ([:tostr [/certificate/get $i skid]] = $la) do={
@@ -104,9 +106,10 @@
           }
           :foreach i in=[/certificate/find where name~"^cfm-tls-ca-"] do={ :if ([:typeof ($keep->[:tostr $i])] = "nothing") do={ /certificate/remove $i } }
           :log info ({%XTL005 cn=$cn after=[:tostr [/certificate/get $leaf invalid-after]]%})
-          # Name der DNS-Selbstbedienung neu im Zertifikat: Folgelauf wendet an (www-ssl für die Zonen)
+          # Name of the DNS self-service new in the certificate: a follow-up run applies (www-ssl for the zones)
           :if ([:len $alt] > 0 and !$altBefore and [$hasAlt [/certificate/get $leaf] ($tls->"a")]) do={ :set ($s->"mfh"); :log info ({%XTL009 cn=[:pick $alt 1 [:len $alt]]%})
-            # Folgelauf in 30 s statt erst nach dem Agent-Intervall (wie ein übersprungener Lauf, sonst bis 15 min www)
+            # Follow-up run in 30 s instead of only after the agent interval (like a skipped run, otherwise www for up
+            # to 15 min)
             :if ([:len [/system/scheduler/find where name="cfm-agent-retry"]] = 0) do={ /system/scheduler/add name=cfm-agent-retry interval=30s comment="cfm-sys:retry" on-event="/system/scheduler/remove [find where name=cfm-agent-retry]; /system script run cfm-agent" }
           }
           :onerror e in={ /file/remove ($o . "/tls.csr") } do={}
@@ -118,7 +121,7 @@
     }
   }
 
-  # --- 2. Zustand des aktuellen Zertifikats ---
+  # --- 2. state of the current certificate ---
   :local left -1
   :local cur [/certificate/find where name="cfm-tls"]
   :if ([:len $cur] > 0) do={
@@ -130,7 +133,7 @@
     }
   }
 
-  # --- 3. CSR, wenn nötig ---
+  # --- 3. CSR if needed ---
   :if ($left < $rn) do={
     :local have ([$fex ($o . "/tls.csr")] and [$fex ($d . "/tls.key")] and [:tostr ($s->"tlscn")] = ($cn . $alt) and !$renew)
     :if (!$have) do={

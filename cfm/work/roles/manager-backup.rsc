@@ -1,9 +1,9 @@
 # ============================================================
-# Rolle manager-backup – Backup-Config-Manager
-#  Identisch zur Rolle manager, aber:
-#   * kein CAPsMAN (DW1.5: eigene Rolle capsman, bei Ausfall auf ein anderes Gerät verschieben)
-#   * cfm-mgr spiegelt den Primary (live/, archive/, meta/, state/) und
-#     verweigert Releases, bis er per $cfmPromoteManager befördert wurde.
+# Role manager-backup – backup config manager
+#  Identical to the role manager, but:
+#   * no CAPsMAN (DW1.5: own role capsman, move it to another device in case of a failure)
+#   * cfm-mgr mirrors the primary (live/, archive/, meta/, state/) and refuses releases until it has been promoted with
+#     $cfmPromoteManager.
 # ============================================================
 :global cfmDl
 :global cfmIsBackup true

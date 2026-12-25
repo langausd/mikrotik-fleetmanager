@@ -229,7 +229,7 @@
   }
 }
 
-# Platzhalter ersetzen: $1 Text, $2 Suchtext, $3 Ersatz
+# Replace placeholders: $1 text, $2 search text, $3 replacement
 :global cfmSub do={
   :local t [:tostr $1]
   :local o ""
@@ -580,7 +580,7 @@
 # meta/onbqueue.dat: {"st"="run"|"stop"|"halt";"err"=<text>;"q"={"<name> <sw|-> <port|-> <0|1>";…}}
 # Entries as text with spaces: :deserialize does not reinterpret that (ROUTEROS-QUIRKS).
 
-# Eintrag zerlegen: $1 -> {"name";"sw";"port";"man"} (passt zu $cfmOnbWhere)
+# Split an entry: $1 -> {"name";"sw";"port";"man"} (matches $cfmOnbWhere)
 :global cfmOnbQSplit do={
   :local r ({})
   :local t ([:tostr $1] . " ")

@@ -341,7 +341,7 @@
       $cfmHookState
       :log info {%AUT015%}
       :global cfmNotifyTick; $cfmNotifyTick
-      # beendete Mitschnitte abholen ($cfmSniff, lib/mgr-sniff.rsc)
+      # collect finished captures ($cfmSniff, lib/mgr-sniff.rsc)
       :global cfmSniffTick; $cfmSniffTick
       :global cfmDevUserSync; $cfmDevUserSync
       :global cfmMirIdx; $cfmMirIdx tick=yes

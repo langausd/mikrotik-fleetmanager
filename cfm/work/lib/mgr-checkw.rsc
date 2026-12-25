@@ -65,7 +65,7 @@
     :return ({$lo;($lo + $w)})
   }
 
-  # WLAN
+  # Wi-Fi
   :foreach k,s in=($cfmWifi->"ssids") do={
     :local vv [:tostr ($s->"vlan")]
     :if ([:len $vv] > 0 and [:typeof ($cfmVlans->$vv)] != "array") do={ :set ($err->[:len $err]) ({%CHW001 k=$k vv=$vv%}) }

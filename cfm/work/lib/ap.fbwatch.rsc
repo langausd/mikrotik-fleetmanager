@@ -1,20 +1,20 @@
 # ============================================================
-# cfm lib/ap.fbwatch.rsc – Rumpf des Skripts cfm-fallback (Rolle ap, DW1.12, DG4.6)
-# Kein Import: roles/ap.rsc setzt davor die Locals und dahinter den Aufruf (wie lib/base.portsw.rsc). Als Funktion,
-# damit die Datei allein :parse besteht ($cfmRelease). Läuft alle 10 s (Scheduler cfm-fallback).
-#  iso  isolierte VLANs {"<VID>"=1} (DP3.1), leer = nichts nachtragen
-# Lokaler Fallback weiterer SSIDs (TODO 84): Ist der CAP zweimal hintereinander mit keinem CAPsMAN verbunden (~20 s),
-# schaltet es die lokalen virtuellen APs der Fallback-SSIDs ein (Kommentar cfm:wfb:…, angelegt von der Rolle, normal
-# aus); ist er wieder verbunden, sofort aus. Die vom CAPsMAN angelegten virtuellen APs nimmt RouterOS im Fallback
-# außer Betrieb (Hardware 2026-11-16), die Master-SSID sendet über die lokale Konfiguration der Radios (DW1.6).
-# Isolierte VLANs (DP3.1.1, DW1.12.2): Der CAP legt seine virtuellen APs bei jedem Verbinden neu an, die statischen
-# Mitglieder in cfm-iso zeigen dann ins Leere; den Slave am DFS-Radio legt er erst nach der CAC an (>= 60 s), und die
-# lokalen fb-… bekommen ihren Bridge-Port erst beim Einschalten im Fallback. Darum gleicht es bei jedem Takt ab -
-# verbunden wie im Fallback: WLAN-Interfaces isolierter VLANs nachtragen, Verweise auf verschwundene entfernen (wie
-# der Agent, ohne bis zu dessen nächstem Lauf zu warten; Hardware 2026-11-18: 5-GHz-Gast bis zu 15 min offen).
-# Schlüssel wie Rolle und Agent (ilm:ISO:<Interface>). Kosten: zwei kurze Listen je Takt.
-# Zustand in Globals: cfmFbN (Takte ohne CAPsMAN), cfmFbC (zuletzt verbunden), cfmFbIsoE (Fehler schon gemeldet).
-# Log nur bei einem Wechsel.
+# cfm lib/ap.fbwatch.rsc – body of the script cfm-fallback (role ap, DW1.12, DG4.6)
+# Not imported: roles/ap.rsc puts the locals in front and the call behind (like lib/base.portsw.rsc). As a function, so
+# that the file passes :parse on its own ($cfmRelease). Runs every 10 s (scheduler cfm-fallback).
+#  iso  isolated VLANs {"<VID>"=1} (DP3.1), empty = add nothing
+# Local fallback of further SSIDs (TODO 84): if the CAP is not connected to any CAPsMAN twice in a row (~20 s), it
+# switches on the local virtual APs of the fallback SSIDs (comment cfm:wfb:…, created by the role, normally off); when
+# it is connected again, off at once. In the fallback RouterOS takes the virtual APs created by the CAPsMAN out of
+# service (hardware 2026-11-16), the master SSID transmits through the local configuration of the radios (DW1.6).
+# Isolated VLANs (DP3.1.1, DW1.12.2): the CAP creates its virtual APs anew with every connection, and the static members
+# in cfm-iso then point nowhere; it only creates the slave on the DFS radio after the CAC (>= 60 s), and the local fb-…
+# only get their bridge port when they are switched on in the fallback. So it reconciles with every cycle - connected as
+# well as in the fallback: add Wi-Fi interfaces of isolated VLANs, remove references to ones that have disappeared (like
+# the agent, without waiting for its next run; hardware 2026-11-18: 5 GHz guest open for up to 15 min). Keys as in role
+# and agent (ilm:ISO:<interface>). Cost: two short lists per cycle.
+# State in globals: cfmFbN (cycles without a CAPsMAN), cfmFbC (last connected), cfmFbIsoE (error already reported). Log
+# only on a change.
 # ============================================================
 :local fbwatch do={
   :global cfmFbN; :global cfmFbC; :global cfmFbIsoE

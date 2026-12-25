@@ -380,7 +380,7 @@
   :local v $ver
   :if ([:len [:tostr $v]] = 0) do={ :set v ([$cfmRings]->"latest") }
   :local d ($b . "/archive/v" . $v)
-  # ver=0: Arbeitsstand work/ bzw. dir=<verzeichnis> ($cfmPlan from=)
+  # ver=0: working state work/ or dir=<directory> ($cfmPlan from=)
   :if ($v = 0) do={ :set d ($b . "/work"); :if ([:len [:tostr $dir]] > 0) do={ :set d ($b . "/" . $dir) } }
   # Also load the device library that belongs to the version: manager functions use its helpers ($cfmNet, $cfmTarget).
   # Otherwise they are only global after an apply of the agent - right after bootstrap or reboot they are missing, and
@@ -393,10 +393,10 @@
   # leases.rsc (DN1.1) is optional
   :global cfmLeases; :set cfmLeases ({})
   :onerror e in={ [[:parse [/file/get ($d . "/leases.rsc") contents]]] } do={}
-  # mlag.rsc (DP2.2) ebenso optional
+  # mlag.rsc (DP2.2) is optional as well
   :global cfmMlag; :set cfmMlag ({})
   :onerror e in={ [[:parse [/file/get ($d . "/mlag.rsc") contents]]] } do={}
-  # dns.rsc (DN3.1) ebenso optional
+  # dns.rsc (DN3.1) is optional as well
   :global cfmDns; :set cfmDns ({})
   :onerror e in={ [[:parse [/file/get ($d . "/dns.rsc") contents]]] } do={}
   :if ($hold != "yes") do={ :set cfmMgrData 0 }
@@ -479,7 +479,7 @@
   :return ([:len [/ip/address/find where address~("^" . $p . "/")]] > 0)
 }
 
-# ---------- Externe Sicherung (Git-Host per ssh-exec) ----------
+# ---------- External backup (Git host with ssh-exec) ----------
 :global cfmHook do={
   :global cfmG; :global cfmLoadData
   :if ([:typeof $cfmG] != "array") do={ $cfmLoadData }
@@ -585,7 +585,7 @@
    }
   }
   :foreach src,x in=$srcs do={
-    # Manifest-Regeln dieser Version laden (DG2.5)
+    # load the manifest rules of this version (DG2.5)
     :local how ""
     :local mf ($b . "/" . $src . "/lib/mgr-mf.rsc")
     :if ([$cfmFileEx $mf]) do={

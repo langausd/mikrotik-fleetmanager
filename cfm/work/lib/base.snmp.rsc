@@ -1,10 +1,10 @@
 # ============================================================
-# cfm lib/base.snmp.rsc – Feature-Modul der Rolle base (DG4.6): SNMPv3 nur lesend für LibreNMS (TODO 54, DU4.3)
-# base lädt es per $cfmFeat nur mit snmp.from in global.rsc. authPriv, nur von snmp.from (die MGMT-Adresse
-# des Servers; der input-Block lässt das MGMT-Netz ohnehin durch). Passwörter NUR im Vault (snmp.auth,
-# snmp.priv), per Secret-Push; bis dahin Zufallswerte. Die Standard-Community public (v1/v2c ohne Passwort, von
-# überall) lässt sich nicht löschen, sie wird abgeschaltet. Ohne snmp räumt die GC die Community weg, /snmp
-# selbst bleibt unangetastet.
+# cfm lib/base.snmp.rsc – feature module of the role base (DG4.6): SNMPv3, read-only, for LibreNMS (TODO 54, DU4.3)
+# base only loads it with $cfmFeat if snmp.from is set in global.rsc. authPriv, only from snmp.from (the management
+# address of the server; the input block lets the management network pass anyway). Passwords ONLY in the vault
+# (snmp.auth, snmp.priv), by secret push; random values until then. The default community public (v1/v2c without a
+# password, from everywhere) cannot be deleted, it is disabled. Without snmp the GC removes the community, /snmp itself
+# stays untouched.
 # ============================================================
 :global cfmG; :global cfmHost; :global cfmDry
 :global cfmEnsure; :global cfmSet; :global cfmLog; :global cfmWarn
@@ -13,7 +13,7 @@
 :if ([:len $su] = 0) do={ :set su "librenms" }
 :local sa [:tostr ($snmp->"auth")]
 :if ([:len $sa] = 0) do={ :set sa "SHA256" }
-# RouterOS liest Hostadressen als x.x.x.x/32 zurück
+# RouterOS returns host addresses as x.x.x.x/32
 :local sf ({})
 :foreach a in=($snmp->"from") do={
   :local x [:tostr $a]
@@ -23,9 +23,10 @@
 :local loc [:tostr ($cfmHost->"location")]
 :if ([:len $loc] = 0) do={ :set loc [:tostr ($snmp->"location")] }
 :local rc "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-# SHA256/SHA384/SHA512 kennt /snmp/community erst ab RouterOS 7.25 (Labor 2026-12-07: 7.23.1, 7.24, 7.24.2 nur MD5
-# und SHA1). Älter: Community weglassen statt Apply-Fehler und Rollback (Hardware 2026-12-07, hEX S mit 7.23.1 in einer
-# Neustart-Schleife); SNMP fehlt dann bis zum RouterOS-Update, die Standard-Community bleibt trotzdem aus.
+# /snmp/community only knows SHA256/SHA384/SHA512 from RouterOS 7.25 on (lab 2026-12-07: 7.23.1, 7.24, 7.24.2 only MD5
+# and SHA1). Older: leave out the community instead of an apply error and a rollback (hardware 2026-12-07, hEX S with
+# 7.23.1 in a reboot loop); SNMP is then missing until the RouterOS update, the default community stays off
+# nevertheless.
 :local ok true
 :if ($sa ~ "^SHA(256|384|512)\$") do={
   :local rv [/system/resource/get version]
@@ -36,7 +37,7 @@
   :if ([:typeof $d2] = "nil") do={ :set d2 [:find $mn " "] }
   :if ([:typeof $d2] = "nil") do={ :set d2 [:len $mn] }
   :set mn [:pick $mn 0 $d2]
-  # 7.25rc1 → "25rc1": nur die Ziffern vorn
+  # 7.25rc1 → "25rc1": only the digits at the front
   :local k 0
   :while ($k < [:len $mn] and [:pick $mn $k ($k + 1)] ~ "[0-9]") do={ :set k ($k + 1) }
   :set mn [:tonum [:pick $mn 0 $k]]
@@ -45,7 +46,7 @@
     $cfmWarn ({%XSN002 sa=$sa rv=$rv%})
   }
 }
-# Neu angelegt (erster Rollout, anderer user) trägt sie Zufallspasswörter: Secret-Push anfordern (SV 0)
+# Newly created (first rollout, another user) it has random passwords: request a secret push (SV 0)
 :if ($ok and [:len [/snmp/community/find where name=$su]] = 0 and $cfmDry != true) do={
   :onerror e in={ /ppp/secret/set [find where name="cfm:key"] comment="cfm-sys:key sv=0" } do={}
   $cfmLog ({%XSN001 su=$su%})

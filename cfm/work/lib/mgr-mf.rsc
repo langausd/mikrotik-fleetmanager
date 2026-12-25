@@ -22,9 +22,9 @@
     :foreach p,h in=$fx do={ :if ($p ~ "^lib/mgr-") do={ :set ($want->[:len $want]) ({$p;0;1}) } }
   }
   :foreach f in={"global.rsc";"vlans.rsc";"profiles.rsc";"wifi.rsc";"wireguard.rsc"} do={ :set ($want->[:len $want]) ({$f;1;1}) }
-  # optional (DN1.1): feste Leases
+  # optional (DN1.1): static leases
   :set ($want->[:len $want]) ({"leases.rsc";1;0})
-  # optional (DP2.2): MLAG-Paare
+  # optional (DP2.2): MLAG pairs
   :set ($want->[:len $want]) ({"mlag.rsc";1;0})
   # optional (DN3.1): DNS of the routers (upstreams, ad lists, exceptions, forwarding, query log)
   :set ($want->[:len $want]) ({"dns.rsc";1;0})

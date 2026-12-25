@@ -1,8 +1,7 @@
 # ============================================================
-# Rolle switch – Ports/VLANs erledigt bereits base.
-# Hier nur Switch-Spezifika (bewusst schlank).
-#  Hostfile-Parameter: igmp="yes"   IGMP-Snooping
-#                      dhcpSnoop="yes"  DHCP-Snooping; Trunks (tagged, ohne PVID) = trusted
+# Role switch – base already takes care of ports/VLANs. Only switch specifics here (deliberately slim).
+#  Host file parameters: igmp="yes"   IGMP snooping
+#                        dhcpSnoop="yes"  DHCP snooping; trunks (tagged, without a PVID) = trusted
 # ============================================================
 :global cfmHost; :global cfmSet; :global cfmProfile
 
@@ -12,7 +11,7 @@
 :if ([:len $snoop] = 0) do={ :set snoop "no" }
 $cfmSet m="/interface/bridge" n=({"name"="bridge"}) p=({"igmp-snooping"=$igmp;"dhcp-snooping"=$snoop})
 
-# Ports samt Bonds und MLAG-Peer aus der Rolle base (cfmPortMap, DP2.1/DP2.2)
+# Ports including bonds and MLAG peer from the role base (cfmPortMap, DP2.1/DP2.2)
 :global cfmPortMap
 :if ($snoop = "yes" and [:typeof $cfmPortMap] = "array") do={
   :foreach p,spec in=$cfmPortMap do={

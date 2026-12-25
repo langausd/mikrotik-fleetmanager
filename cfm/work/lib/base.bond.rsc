@@ -1,13 +1,13 @@
 # ============================================================
-# cfm lib/base.bond.rsc – Feature-Modul der Rolle base (DG4.6): Bonds (DP2.1) und MLAG (DP2.2). base lädt es per
-# $cfmFeat nur mit bonds im Hostfile oder als Knoten eines Paars in mlag.rsc. Bonds, die es nicht mehr geben
-# soll, entfernt base selbst vorher (auch ohne Modul); MLAG an der Bridge setzt base am Ende.
-#  Hostfile bonds={"bond1"={"slaves"="sfp1,sfp2";"mode"="802.3ad"|"active-backup";"hash"=…;"primary"=…}},
-#  das Profil steht wie bei jedem Port unter ports ("bond1"="trunk"). Ist das Gerät Knoten eines Paars
-#  in mlag.rsc, kommen der Peer-Bond peer-<Paar> (alle VLANs getaggt) und die MLAG-Bonds (mlag-id,
-#  Profil aus mlag.rsc) dazu. Die Slaves verlassen die Bridge: Unten bei den Ports wären sie sonst belegt.
-# Von der Rolle: cfmCtx->"ml" = MLAG-Paar dieses Geräts ($cfmMlagOf); zurück: cfmCtx->"slv" = {Slave=Bond},
-# cfmCtx->"bspec" = {Bond=Port-Profil} der MLAG-Bonds
+# cfm lib/base.bond.rsc – feature module of the role base (DG4.6): bonds (DP2.1) and MLAG (DP2.2). base only loads it
+# with $cfmFeat if there are bonds in the host file or the device is a node of a pair in mlag.rsc. base itself removes
+# bonds that should no longer exist beforehand (also without the module); MLAG on the bridge is set by base at the end.
+#  Host file bonds={"bond1"={"slaves"="sfp1,sfp2";"mode"="802.3ad"|"active-backup";"hash"=…;"primary"=…}}, the profile
+#  is under ports as for every port ("bond1"="trunk"). If the device is a node of a pair in mlag.rsc, the peer bond
+#  peer-<pair> (all VLANs tagged) and the MLAG bonds (mlag-id, profile from mlag.rsc) are added. The slaves leave the
+#  bridge: otherwise they would be in use below at the ports.
+# From the role: cfmCtx->"ml" = MLAG pair of this device ($cfmMlagOf); back: cfmCtx->"slv" = {slave=bond},
+# cfmCtx->"bspec" = {bond=port profile} of the MLAG bonds
 # ============================================================
 :global cfmHost; :global cfmCtx; :global cfmIdx; :global cfmDry
 :global cfmEnsure; :global cfmSet; :global cfmLog; :global cfmIds; :global cfmRun
@@ -42,7 +42,7 @@
   :if ([:len [/interface/ethernet/find where name=$x]] > 0) do={ $cfmSet m="/interface/ethernet" n=({"name"=$x}) p=({"disabled"="no"}) }
 }
 :foreach bn,b in=$bonds do={ $cfmEnsure m="/interface/bonding" k=("bond:" . $bn) n=({"name"=$bn}) p=$b }
-# MLAG verträgt kein L3-Hardware-Offloading (MikroTik-Doku): wie bei der Rolle router (DR1.2) aus
+# MLAG does not get along with L3 hardware offloading (MikroTik docs): off, as in the role router (DR1.2)
 :if ([:len $ml] > 0) do={
   :local sws ({})
   :onerror e in={ :set sws [$cfmIds "/interface/ethernet/switch" N=({})] } do={ :set sws ({}) }

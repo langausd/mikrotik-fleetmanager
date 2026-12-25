@@ -1,30 +1,30 @@
 # ============================================================
-# cfm lib/router.site.rsc – Feature-Modul der Rolle router (DG4.6): Standortkopplung per WireGuard (DR4.3).
-# router.rsc lädt es per $cfmFeat nur mit "sites" in wireguard.rsc. Je entferntem Standort:
-#  * Interface wg-site-<name> (eigener listen-port, Standard 13232) in der Interface-Liste Z-<name> - der Standort
-#    ist eine Zone wie jede andere, die Policy in global.rsc entscheidet (Zeile "<name>"=... und Ziel <name>)
-#  * ein Peer mit dessen öffentlichem Schlüssel, allowed-address = seine Netze, Keepalive 25 s; der Endpoint
-#    (Name:Port) wird über den ersten Upstream aufgelöst (:resolve server=), nicht über den Router-DNS - sonst
-#    liefe ein Name in einer weitergeleiteten Domain in den noch nicht stehenden Tunnel. Das Skript cfm-wgsite
-#    löst Namen alle 2 min erneut auf und setzt die Adresse nach einem DynDNS-Wechsel neu
-#  * Routen zu seinen Netzen über das Interface; bei VRRP zusätzlich mit Distanz 10 über die MGMT-VIP: Auf den
-#    Backups ist der Tunnel aus (on-master/on-backup wie wg-admin), die Route über das Interface inaktiv, die
-#    über die VIP greift - ohne Umschalten per Skript
-#  * DNS-Weiterleitung seiner Domain an seinen Resolver ("domain" -> "dns", FWD mit match-subdomain)
-#  Ohne pubkey (Gegenstelle noch nicht eingerichtet) ist der Standort nur vorbereitet: Interface, Schlüssel, Zone
-#  und Portfreigabe ja, Routen und DNS-Weiterleitung nein - sonst endete Verkehr zu seinen Netzen im Tunnel ohne
-#  Peer, auch wenn sie bis zur Umstellung anders erreichbar sind (z.B. über ein VPN des Internet-Routers, DR4.3.1).
-#  Mit "via"="wan" (DR4.3.2) läuft der Standort bis dahin über den Internet-Router: DNS-Weiterleitung ja (normale
-#  Route, also über den Internet-Router), DNS aus seinen Netzen am WAN offen (Firewall in router.rsc), keine Warnung.
-#  Bei VRRP schickt der DNS-Dienst die Antwort auf eine Anfrage an die VIP über deren Interface (vrrp<WAN>, nur /32)
-#  und sucht ein geroutetes Ziel dort per ARP, statt der Route zu folgen - die Antwort geht verloren (Hardware,
-#  zwei Standorte 2026-12-18, ROUTEROS-QUIRKS). Deshalb: Tabelle cfm-wan mit Default über das WAN-Gateway, Antworten von Port 53
-#  an die Netze des Standorts per mark-routing (Mangle output) dorthin (TODO 128). Eine Route über "gw%vrrp<WAN>"
-#  bleibt inaktiv, dst-nat auf die eigene Adresse hilft nicht (Labor 7.25.2)
-# Alle Router eines Standorts haben denselben privaten Schlüssel (Vault wg.site, Secret-Push; öffentlich
-# "wgsitepub" im Manifest). Weicht ein Interface ab, fordert die Rolle den Secret-Push an (sv=0, wie DR4.2).
-# Von der Rolle: cfmCtx->"wgV" = VLAN des WAN bei VRRP (leer = Einzelrouter), "mv" = MGMT-VLAN, "up" = Upstream,
-# "wgw" = WAN-Gateway (leer bei DHCP am WAN)
+# cfm lib/router.site.rsc – feature module of the role router (DG4.6): site coupling with WireGuard (DR4.3). router.rsc
+# only loads it with $cfmFeat if there are "sites" in wireguard.rsc. Per remote site:
+#  * interface wg-site-<name> (listen-port of its own, default 13232) in the interface list Z-<name> - the site is a
+#    zone like any other, the policy in global.rsc decides (line "<name>"=... and target <name>)
+#  * a peer with its public key, allowed-address = its networks, keepalive 25 s; the endpoint (name:port) is resolved
+#    through the first upstream (:resolve server=), not through the router DNS - otherwise a name in a forwarded domain
+#    would go into the tunnel that is not up yet. The script cfm-wgsite resolves names again every 2 min and sets the
+#    address anew after a DynDNS change
+#  * routes to its networks through the interface; with VRRP additionally with distance 10 through the management VIP:
+#    on the backups the tunnel is off (on-master/on-backup like wg-admin), the route through the interface inactive, the
+#    one through the VIP takes effect - without switching by script
+#  * DNS forwarding of its domain to its resolver ("domain" -> "dns", FWD with match-subdomain)
+#  Without a pubkey (other side not set up yet) the site is only prepared: interface, key, zone and open port yes,
+#  routes and DNS forwarding no - otherwise traffic to its networks would end in the tunnel without a peer, even if they
+#  can be reached in another way until the switch (e.g. through a VPN of the internet router, DR4.3.1).
+#  With "via"="wan" (DR4.3.2) the site runs through the internet router until then: DNS forwarding yes (normal route,
+#  i.e. through the internet router), DNS from its networks open on the WAN (firewall in router.rsc), no warning. With
+#  VRRP the DNS service sends the answer to a request to the VIP through its interface (vrrp<WAN>, only /32) and looks
+#  for a routed target there by ARP instead of following the route - the answer gets lost (hardware, two sites
+#  2026-12-18, ROUTEROS-QUIRKS). Hence: table cfm-wan with a default through the WAN gateway, answers from port 53 to
+#  the networks of the site go there by mark-routing (mangle output) (TODO 128). A route through "gw%vrrp<WAN>" stays
+#  inactive, dst-nat to the own address does not help (lab 7.25.2)
+# All routers of a site have the same private key (vault wg.site, secret push; public "wgsitepub" in the manifest). If
+# an interface differs, the role requests the secret push (sv=0, like DR4.2).
+# From the role: cfmCtx->"wgV" = VLAN of the WAN with VRRP (empty = single router), "mv" = management VLAN, "up" =
+# upstream, "wgw" = WAN gateway (empty with DHCP on the WAN)
 # ============================================================
 :global cfmWg; :global cfmMf; :global cfmCtx; :global cfmDry
 :global cfmEnsure; :global cfmNet; :global cfmLog; :global cfmWarn
@@ -32,9 +32,9 @@
 :local mv [:tostr ($cfmCtx->"mv")]
 :local up [:tostr ($cfmCtx->"up")]
 :local wgw [:tostr ($cfmCtx->"wgw")]
-# Netze der Standorte über das WAN (via=wan ohne pubkey) für die DNS-Antworten der VIP
+# Networks of the sites through the WAN (via=wan without a pubkey) for the DNS answers of the VIP
 :local wanNets ({})
-# bei VRRP nur auf dem Master des WAN-VLANs an (wie wg-admin; danach schalten on-master/on-backup um)
+# with VRRP only on on the master of the WAN VLAN (like wg-admin; afterwards on-master/on-backup switch it)
 :local wgDis "no"
 :if ([:len $wgV] > 0) do={
   :set wgDis "yes"
@@ -59,7 +59,7 @@
     }
   }
   $cfmEnsure m="/interface/list/member" k=("ilm:site:" . $sn) n=({"list"=("Z-" . $sn);"interface"=$ifn}) p=({"list"=("Z-" . $sn);"interface"=$ifn})
-  # Peer: ohne pubkey (Gegenstelle noch nicht eingerichtet) bleibt das Interface ohne Peer
+  # Peer: without a pubkey (other side not set up yet) the interface stays without a peer
   :local pk [:tostr ($sd->"pubkey")]
   :local aa ""
   :foreach n in=($sd->"nets") do={ :if ([:len $aa] > 0) do={ :set aa ($aa . ",") }; :set aa ($aa . [:tostr $n]) }
@@ -83,8 +83,8 @@
   } else={
     :if ([:len $pk] = 0 and [:tostr ($sd->"via")] != "wan") do={ $cfmWarn ({%XST003 sn=$sn%}) }
   }
-  # Routen zu den Netzen des Standorts; bei VRRP Rückfall über die MGMT-VIP (Distanz 10), solange der Tunnel hier aus ist.
-  # Nur mit pubkey (DR4.3.1): vorher hat der Tunnel keine Gegenstelle
+  # Routes to the networks of the site; with VRRP falling back through the management VIP (distance 10) while the tunnel
+  # is off here. Only with a pubkey (DR4.3.1): before that the tunnel has no other side
   :if ([:len $pk] > 0) do={
     :local i 0
     :foreach n in=($sd->"nets") do={
@@ -95,8 +95,8 @@
       :set i ($i + 1)
     }
   }
-  # Namen des Standorts: seine Domain samt Subdomains an seinen Resolver - durch den Tunnel (pubkey) oder ohne
-  # pubkey mit via=wan über den Internet-Router (DR4.3.2)
+  # Names of the site: its domain including subdomains to its resolver - through the tunnel (pubkey) or without a pubkey
+  # with via=wan through the internet router (DR4.3.2)
   :if ([:len $pk] > 0 or [:tostr ($sd->"via")] = "wan") do={
     :local dom [:tostr ($sd->"domain")]
     :local dns [:tostr ($sd->"dns")]
@@ -109,8 +109,9 @@
     :foreach n in=($sd->"nets") do={ :set ($wanNets->[:len $wanNets]) ({$sn;$i;[:tostr $n]}); :set i ($i + 1) }
   }
 }
-# DNS-Antworten der VIP an Standorte über das WAN (DR4.3.2, TODO 128): nur bei VRRP und festem WAN-Gateway. Auf den
-# Backups trifft die Regel nichts (die VIP liegt dort nicht), sie steht trotzdem, damit nach dem Umschalten nichts fehlt
+# DNS answers of the VIP to sites through the WAN (DR4.3.2, TODO 128): only with VRRP and a fixed WAN gateway. On the
+# backups the rule matches nothing (the VIP is not there), it exists nevertheless so that nothing is missing after a
+# failover
 :if ([:len $wgV] > 0 and [:len $wgw] > 0 and [:len $wanNets] > 0) do={
   $cfmEnsure m="/routing/table" k="rtab:wan" n=({"name"="cfm-wan"}) p=({"name"="cfm-wan";"fib"=true})
   $cfmEnsure m="/ip/route" k="rtw:wan" p=({"dst-address"="0.0.0.0/0";"gateway"=$wgw;"routing-table"="cfm-wan"})
@@ -120,8 +121,8 @@
     }
   }
 }
-# Endpoint-Namen regelmäßig neu auflösen (DynDNS der Gegenstelle): Skript + Scheduler nur, wenn es Namen gibt;
-# sonst räumt die GC beides weg
+# Resolve endpoint names again regularly (DynDNS of the other side): script + scheduler only if there are names;
+# otherwise the GC removes both
 :if ([:len $names] > 0) do={
   :local lst ""
   :foreach e in=$names do={ :if ([:len $lst] > 0) do={ :set lst ($lst . ";") }; :set lst ($lst . "{\"" . ($e->0) . "\";\"" . ($e->1) . "\"}") }

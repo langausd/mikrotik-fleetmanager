@@ -1,16 +1,16 @@
 # ============================================================
-# cfm lib/base.dnsrec.rsc – Feature-Modul der Rolle base (DG4.6): eigene DNS-Einträge aus dns.rsc records (DN3.3)
-# base lädt es auf Routern und auf jedem Gerät mit eigenem DNS-Server (/ip/dns allow-remote-requests, z.B. ein Käfig
-# aus post.rsc - dort ab dem Apply nach dem Einschalten). Typ aus dem Wert: IPv4 -> A, IPv6 -> AAAA, sonst CNAME.
-# Namen und CNAME-Ziele ohne Punkt bekommen die Domain aus global.rsc (wie die Namen aus leases.rsc, DN1.1).
+# cfm lib/base.dnsrec.rsc – feature module of the role base (DG4.6): own DNS entries from dns.rsc records (DN3.3)
+# base loads it on routers and on every device with its own DNS server (/ip/dns allow-remote-requests, e.g. a cage from
+# a post.rsc - there from the apply after switching it on). Type from the value: IPv4 -> A, IPv6 -> AAAA, otherwise
+# CNAME. Names and CNAME targets without a dot get the domain from global.rsc (like the names from leases.rsc, DN1.1).
 #   "iot-hub"="192.168.10.60"               A
-#   "nas"={"192.168.10.5";"fd00:10::5"}       A und AAAA (Liste: je Wert ein Eintrag)
-#   "wiki"="nas"                             CNAME auf nas.<domain>
-#   "dev.example"={"a"="192.168.10.7";"sub"="yes";"ttl"="1h"}   lange Form: a/aaaa/cname (Wert oder Liste),
-#                                             sub = samt Subdomains (match-subdomain), ttl (Standard 1d)
-# RouterOS lehnt doppelte Einträge ab ("entry already exists"): Ein Name, den schon leases.rsc, ein Gerät oder eine
-# post.rsc liefert, ist ein Fehler in $cfmCheck. Einträge mit demselben Namen und Wert übernimmt cfm (z.B. beim
-# Umzug aus post.rsc im selben Release).
+#   "nas"={"192.168.10.5";"fd00:10::5"}       A and AAAA (list: one entry per value)
+#   "wiki"="nas"                             CNAME to nas.<domain>
+#   "dev.example"={"a"="192.168.10.7";"sub"="yes";"ttl"="1h"}   long form: a/aaaa/cname (value or list),
+#                                             sub = including subdomains (match-subdomain), ttl (default 1d)
+# RouterOS rejects duplicate entries ("entry already exists"): a name that leases.rsc, a device or a post.rsc already
+# provides is an error in $cfmCheck. cfm takes over entries with the same name and value (e.g. when moving from a
+# post.rsc in the same release).
 # ============================================================
 :global cfmG; :global cfmDns; :global cfmEnsure
 :local dom [:tostr ($cfmG->"domain")]
@@ -58,7 +58,7 @@
     }
     :set ($n->"type") ($p->"type")
     :if (($p->"type") = "CNAME") do={ :set ($n->"cname") ($p->"cname") } else={ :set ($n->"address") ($p->"address") }
-    # A/AAAA: erstes Label vor dem Kommentar, damit Home Assistant das Gerät so nennt (TODO 118)
+    # A/AAAA: first label in front of the comment, so that Home Assistant names the device like that (TODO 118)
     :local hl ""
     :if (($p->"type") != "CNAME") do={
       :set hl $name

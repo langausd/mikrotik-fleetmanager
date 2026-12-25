@@ -84,13 +84,9 @@ class UploadSeed(unittest.TestCase):
         with open(os.path.join(bin_, "sftp"), "w") as fh:
             fh.write(FAKE_SFTP)
         os.chmod(os.path.join(bin_, "sftp"), 0o755)
-        # Nachbau von ssh für die Frage nach dem Lader (TODO 86): Antwort aus FAKE_SSH_OUT, ohne = Fehler
-        with open(os.path.join(bin_, "ssh"), "w") as fh:
-            fh.write('#!/bin/sh\n[ -n "$FAKE_SSH_OUT" ] || exit 255\nprintf \'%s\\r\\n\' "$FAKE_SSH_OUT"\n')
-        os.chmod(os.path.join(bin_, "ssh"), 0o755)
         self.log = os.path.join(self.tmp, "sftp.log")
         self.env = dict(os.environ, PATH=bin_ + os.pathsep + os.environ["PATH"], FAKE_SFTP_ROOT=self.mgr,
-                        FAKE_SFTP_LOG=self.log, FAKE_SSH_OUT="", CFM_LANG="de")
+                        FAKE_SFTP_LOG=self.log, CFM_LANG="de")
 
     def tearDown(self):
         shutil.rmtree(self.tmp)
@@ -295,22 +291,37 @@ class UploadSeed(unittest.TestCase):
         self.assertNotIn("nicht hochgeladen (die Site", out)
         self.assertEqual(self.lib(), MODULE)
 
-    def test_hinweis_je_lader(self):
-        # TODO 86: neuer Lader (DM1.4) -> cfm-mgr; alter -> Module importieren; ssh scheitert -> beide Fälle
-        self.env["FAKE_SSH_OUT"] = "true"
-        out = self.upload()
-        self.assertIn("Nächster Schritt am Manager: /system script run cfm-mgr", out)
-        self.assertNotIn("/import cfm/work/lib/", out)
-        self.env["FAKE_SSH_OUT"] = "false"
-        out = self.upload()
-        self.assertIn("Lader vor DM1.4", out)
-        self.assertIn("/import cfm/work/lib/<modul>.rsc", out)
-        self.assertNotIn("/system script run cfm-mgr", out)
-        self.env["FAKE_SSH_OUT"] = ""
-        out = self.upload()
-        self.assertIn("nicht ermittelt", out)
-        self.assertIn("/system script run cfm-mgr", out)
-        self.assertIn("/import cfm/work/lib/<modul>.rsc", out)
+    def stand(self, r0, r2, **versionen):
+        """Manager mit Ringen und Versionsdateien im Archiv, z.B. v7="0.9.2 (abc)"; None = ohne mgr-version.rsc"""
+        m = os.path.join(self.mgr, "cfm")
+        os.makedirs(os.path.join(m, "meta"), exist_ok=True)
+        with open(os.path.join(m, "meta/rings.dat"), "w") as fh:
+            fh.write('{"latest":%d,"r0":%d,"r1":%d,"r2":%d}' % (r0, r0, r2, r2))
+        for v, text in versionen.items():
+            d = os.path.join(m, "archive", v, "lib")
+            os.makedirs(d, exist_ok=True)
+            if text is not None:
+                with open(os.path.join(d, "mgr-version.rsc"), "w") as fh:
+                    fh.write('# Kopf\n:global cfmVersion "%s"\n' % text)
+
+    def test_update_nur_ab_0_9_2(self):
+        # neuer Manager (ohne rings.dat) und alles ab 0.9.2 (auch -dev, -rc) geht
+        self.assertIn("Nächster Schritt am Manager: /system script run cfm-mgr", self.upload())
+        self.stand(8, 7, v7="0.9.2-dev (57acfae)", v8="0.9.2")
+        self.upload()
+        self.stand(9, 9, v9="1.0.0")
+        self.upload()
+        # ein Ring steht noch auf 0.9.1, 0.9.10 ist neuer als 0.9.2, ohne Versionsdatei gilt als zu alt
+        for r0, r2, vs, geht in ((8, 6, {"v6": "0.9.1", "v8": "0.9.2"}, False), (5, 5, {"v5": "0.9.10"}, True), (4, 4, {"v4": None}, False)):
+            self.stand(r0, r2, **vs)
+            open(self.log, "w").close()
+            r = subprocess.run([str(ROOT / "tools/upload-seed.sh"), "admin@manager"], env=self.env, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0 if geht else 1, r.stdout + r.stderr)
+            with open(self.log) as fh:
+                self.assertEqual(any(z.startswith("put ") for z in fh), geht)
+            if not geht:
+                self.assertIn("nur ab 0.9.2", r.stderr)
+                self.assertIn("v%d (cfm " % min(r0, r2), r.stderr)
 
     def test_rsc_check_bricht_ab(self):
         # Kommentar in einem Array-Literal (Hostfile, 2026-11-06): Abbruch vor dem ersten put, --no-check lädt

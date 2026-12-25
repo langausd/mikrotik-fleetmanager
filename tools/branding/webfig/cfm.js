@@ -11,7 +11,7 @@
     { file: 'cfm-monitor.js', title: 'cfm-Monitor', note: {%LDR003%}, where: {%LDR004%} },
     { file: 'cfm-dns.js', title: 'cfm-DNS', note: {%LDR005%}, where: {%LDR006%} },
   ];
-  const DIRS = ['cfm/dl/web/', 'flash/cfm/dl/web/', 'cfm/work/web/', 'flash/cfm/work/web/'];
+  const DIRS = ['cfm/dl/web/', 'cfm/work/web/', 'flash/cfm/work/web/'];
   const $ = (id) => document.getElementById(id);
   const el = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);

@@ -4,7 +4,7 @@
 $cfmWifiScan rechnet Zigbee, Thread, Milight und Bluetooth in den Kanalvorschlag ein; für Zigbee/Thread mit Kanal
 "auto" schlägt er einen 802.15.4-Kanal vor und nimmt dabei die Energie je Kanal, die der Koordinator gemessen hat.
 Die Werte trägst du von Hand in wifi.rsc ein – dieses Werkzeug hilft, sie zu finden, und gibt den fertigen Eintrag
-aus. Wo die Werte stehen: Admin-Guide 8.7 (Andere Funknetze).
+aus. Wo die Werte stehen: Admin-Guide 9.5 (Andere Funknetze).
 
   tools/rf-others.py                                   # fragt je Funknetz nach (Typ, Quelle, neben welchem AP)
   tools/rf-others.py --overlay site-x                  # dazu die APs des Standorts zur Auswahl

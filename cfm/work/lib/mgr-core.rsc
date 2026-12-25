@@ -23,7 +23,7 @@
 #   mgr-mf       Manifest-Regeln (welche Dateien ein Gerät bekommt); lädt $cfmManifests aus der
 #                jeweiligen Version (DG2.5)
 # Die Module hängen nur beim Aufruf voneinander ab (:global in den Funktionen), die Ladereihenfolge ist egal.
-# Laden im Terminal des Managers: /system script run cfm-mgr. Befehle: Admin-Guide 13 (Befehlsreferenz).
+# Laden im Terminal des Managers: /system script run cfm-mgr. Befehle: Admin-Guide 16 (Befehlsreferenz).
 # Automatisch: $cfmTick (Scheduler cfm-mgr-tick, global.rsc mgrTick), $cfmOnbTickRun (cfm-mgr-onb-tick, fest 1m,
 # Onboarding), $cfmFollow (cfm-mgr-follow, 30 s, nach einem Push an einen CAPsMAN, bis er gemeldet hat)
 # ============================================================
@@ -49,11 +49,47 @@
   :set cfmMBv $r
   :return $r
 }
+# RAM-Disk "cfm-ram" für Kurzlebiges (DG4.7.1): Auf Geräten, deren Wurzel der Flash ist (hAP, cAP, CRS mit NAND, CHR),
+# schriebe sonst jeder Lauf Manifest und Status in den Flash. Legt sie an, falls sie fehlt; Rückgabe "cfm-ram" oder "",
+# wenn RouterOS keine anlegt. Gleiche Fassung in lib/agent.rsc und lib/mgr-core.rsc
+:global cfmRamD do={
+  :local ok false
+  :onerror e in={ :set ok ([:tostr [/file/get "cfm-ram" type]] = "disk") } do={}
+  :if (!$ok) do={
+    :onerror e in={
+      :local f [:parse "/disk/add type=tmpfs slot=cfm-ram tmpfs-max-size=32M"]
+      $f
+      # eingehängt ist sie erst einen Moment später
+      :local w 0
+      :while (!$ok and $w < 10) do={ :delay 300ms; :set w ($w + 1); :onerror e2 in={ :set ok ([:tostr [/file/get "cfm-ram" type]] = "disk") } do={} }
+    } do={}
+  }
+  :if ($ok) do={ :return "cfm-ram" }
+  :return ""
+}
+# Ablage im RAM (DG4.7.1): RAM-Disk, auf Managern mit flash/ die Wurzel (dort RAM); ohne beides die normale Ablage
+:global cfmRamB do={
+  :global cfmRamBv; :global cfmMB; :global cfmRamD
+  :if ([:typeof $cfmRamBv] = "str") do={ :return $cfmRamBv }
+  :local r [$cfmMB]
+  :if ($r != "cfm") do={ :set r "cfm" } else={ :local d [$cfmRamD]; :if ([:len $d] > 0) do={ :set r $d } }
+  :set cfmRamBv $r
+  :return $r
+}
 :global cfmWrite do={
   :global cfmFileEx
+  # gleicher Inhalt: nicht schreiben (Flash, DG4.7.1)
+  :local eq false
+  :onerror e in={ :set eq ([:len [/file/get $1 name]] > 0 and [/file/get $1 contents] = $2) } do={}
+  :if ($eq) do={ :return true }
   # Eine gelöschte Datei meldet /file/get u.U. noch, /file/set scheitert dann mit "no such item"
   # (Hardware 2026-10-03: zweimal $cfmPlan hintereinander, der zweite leert plan/ und schreibt neu)
   :if ([$cfmFileEx $1]) do={ :onerror e in={ /file/set $1 contents=$2 } do={ /file/add name=$1 contents=$2 } } else={ /file/add name=$1 contents=$2 }
+  # Was der Backup-Manager spiegelt (Schlüssel, Inventar, Ringe), gleich ins Verzeichnis, nicht erst im nächsten Tick (DM3.4)
+  :if ($1 ~ "/meta/((rings|vault)\\.dat|inventory\\.rsc|(host)?keys/.*)\$") do={
+    :global cfmMirIdx
+    :if ([:typeof $cfmMirIdx] != "nothing") do={ :onerror e in={ $cfmMirIdx } do={} }
+  }
 }
 :global cfmRead do={
   :local r ""
@@ -87,6 +123,54 @@
   :return $r
 }
 :global cfmNow do={ :return ([:tonsec [:timestamp]] / 1000000000) }
+# Status der Geräte (DG4.7.1): Jeder Abruf ($cfmCollect) kommt in den RAM (<cfmRamB>/state/<name>/status.dat). In die
+# Ablage (<cfm>/state/<name>/status.dat) geht er nur, wenn sich mehr geändert hat als Zeitpunkt, freier Platz, Kanäle oder die
+# Reihenfolge der Nachbarn - bei 15 min Takt und vielen Geräten schrieb der Manager sonst ständig in den Flash. Nach
+# einem Neustart gilt die Ablage, bis der erste Tick neu abholt. Immer über $cfmSt <Name> lesen.
+:global cfmSt do={
+  :global cfmJson; :global cfmRamB; :global cfmMB; :global cfmLower
+  :local p ("/state/" . [$cfmLower $1] . "/status.dat")
+  :local r [$cfmJson ([$cfmRamB] . $p)]
+  :if ([:len $r] = 0) do={ :set r [$cfmJson ([$cfmMB] . $p)] }
+  :return $r
+}
+# Vergleichswert eines Status ohne die Felder, die sich bei jedem Lauf ändern
+:global cfmStSig do={
+  :local s $1
+  :foreach k in={"seen";"fs";"radios"} do={ :set ($s->$k) }
+  :local nb ({})
+  :foreach e in=($s->"nb") do={ :set ($nb->[:tostr $e]) 1 }
+  :set ($s->"nb") $nb
+  :return [:serialize to=json $s]
+}
+# Neuen Status übernehmen: name= c=<JSON-Text> -> true, wenn lesbar
+:global cfmStPut do={
+  :global cfmJson; :global cfmRamB; :global cfmMB; :global cfmLower; :global cfmWrite; :global cfmStSig
+  :local j
+  :onerror e in={ :set j [:deserialize from=json $c] } do={}
+  :if ([:typeof $j] != "array" or [:len $j] = 0) do={ :return false }
+  :local p ("/state/" . [$cfmLower $name] . "/status.dat")
+  :local rb [$cfmRamB]
+  :local b [$cfmMB]
+  :if ($rb = $b) do={ $cfmWrite ($b . $p) $c; :return true }
+  $cfmWrite ($rb . $p) $c
+  :if ([$cfmStSig $j] != [$cfmStSig [$cfmJson ($b . $p)]]) do={ $cfmWrite ($b . $p) $c }
+  :return true
+}
+# Stand aus dem RAM in die Ablage, für Werkzeuge, die state/ per SFTP lesen (NetBox-Abgleich, $cfmNetbox)
+:global cfmStFlush do={
+  :global cfmInvLoad; :global cfmRamB; :global cfmMB; :global cfmLower; :global cfmRead; :global cfmWrite
+  :local rb [$cfmRamB]
+  :local b [$cfmMB]
+  :if ($rb = $b) do={ :return 0 }
+  :local n 0
+  :foreach nm,d in=[$cfmInvLoad] do={
+    :local p ("/state/" . [$cfmLower $nm] . "/status.dat")
+    :local c [$cfmRead ($rb . $p)]
+    :if ([:len $c] > 0) do={ $cfmWrite ($b . $p) $c; :set n ($n + 1) }
+  }
+  :return $n
+}
 :global cfmEsc do={
   :local s [:tostr $1]
   :local o ""
@@ -158,24 +242,34 @@
   }
   :return $r
 }
+# Wert einer Datendatei lesen, ohne ihre Globale anzufassen: $1 = Text mit ":global <name> …", $2 = Name. Lief ein zweiter
+# Aufruf dazwischen, sah der erste dessen leeren Anfangswert (Labor 2026-12-25: 3 Skripte zugleich, 53 von 1200 Aufrufen
+# von $cfmInvLoad ohne Geräte - das nächste Speichern hätte alle übrigen verloren)
+:global cfmParseVar do={
+  :local t ("\n" . $1)
+  :local k ("\n:global " . $2)
+  :local p [:find $t $k]
+  :if ([:typeof $p] != "num") do={ :error (":global " . $2 . "?") }
+  :return [[:parse ([:pick $t 0 $p] . "\n:local " . $2 . [:pick $t ($p + [:len $k]) [:len $t]] . "\n:return \$" . $2)]]
+}
 # cfmInvBad = true: Datei vorhanden, aber nicht lesbar oder fehlerhaft - $cfmInvSave schriebe dann ein Inventar, in dem
 # alle übrigen Geräte fehlen, und lehnt ab
 :global cfmInvLoad do={
-  :global cfmMB; :global cfmInv; :global cfmInvBad
+  :global cfmMB; :global cfmInvBad; :global cfmParseVar
   :local f ([$cfmMB] . "/meta/inventory.rsc")
+  :local inv ({})
   :local ok false
   :local n 0
   :local le ""
   :while (!$ok and $n < 3) do={
     :if ($n > 0) do={ :delay 500ms }
     :set n ($n + 1)
-    :set cfmInv ({})
-    :onerror e in={ [[:parse [/file/get $f contents]]]; :set ok true } do={ :set le $e }
+    :onerror e in={ :set inv [$cfmParseVar [/file/get $f contents] "cfmInv"]; :set ok ([:typeof $inv] = "array") } do={ :set le $e }
     :if (!$ok and [:len [/file/find where name=$f]] = 0) do={ :set n 9 }
   }
   :set cfmInvBad (!$ok and $n < 9)
-  :if (!$ok) do={ :set cfmInv ({}); :log warning ({%MGR001 e=$le%}) }
-  :return $cfmInv
+  :if (!$ok) do={ :set inv ({}); :log warning ({%MGR001 e=$le%}) }
+  :return $inv
 }
 # Kleinschreibung (nur A-Z; RouterOS kennt kein tolower). Leer bleibt leer - ":for … to=-1" liefe rückwärts.
 :global cfmLower do={
@@ -207,8 +301,13 @@
 }
 # Der Manager führt inventory.rsc aus (:parse): Werte maskieren, die Seriennummer meldet das Gerät selbst
 :global cfmInvSave do={
-  :global cfmWrite; :global cfmMB; :global cfmEsc; :global cfmInvBad
-  :if ($cfmInvBad = true) do={ :error {%MGR070%} }
+  :global cfmWrite; :global cfmMB; :global cfmEsc; :global cfmInvBad; :global cfmInvLoad; :global cfmRead
+  # Es kommen nur Geräte dazu: Fehlt eins, das in der Datei steht (inzwischen von einem anderen Lauf eingetragen oder
+  # nicht lesbar), nicht speichern. Entfernt wird ein Gerät nur von Hand in der Datei
+  :local cur [$cfmInvLoad]
+  :local bad ($cfmInvBad = true or ([:len $cur] = 0 and [:typeof [:find [$cfmRead ([$cfmMB] . "/meta/inventory.rsc")] "\"serial\""]] = "num"))
+  :foreach n,d in=$cur do={ :if ([:typeof ($1->$n)] != "array") do={ :set bad true } }
+  :if ($bad) do={ :error {%MGR070%} }
   :local s ({%MGR046%} . ":global cfmInv {\n")
   :local sep ""
   :foreach n,d in=$1 do={
@@ -241,28 +340,41 @@
   }
   :return $r
 }
-# globale Daten (cfmG, cfmVlans, cfmWifi …) der Version ver (Default: neueste; 0 = work/)
-:global cfmLoadData do={
-  :global cfmMB; :global cfmRings; :global cfmApplyBusy
-  # Nicht mitten in einen Apply des Agents auf diesem Gerät importieren: beide nutzen cfmG und die
-  # Bibliothek global, der Apply verlöre die Werte aus dem Hostfile (Labor 2026-10-11). Gegenrichtung: Ein
-  # Apply, der jetzt startet, wartet, solange cfmMgrData jünger als 30 s ist. Beide Seiten setzen erst ihren
-  # Merker und prüfen dann den anderen (sonst liefen zwei, die fast zugleich starten, beide los); sieht dieser
-  # Befehl den Apply, nimmt er seinen Merker zurück und wartet, solange der läuft (Sperre gesetzt und Job
-  # vorhanden), höchstens 120 s. hold=yes: nicht freigeben, der Aufrufer importiert danach noch Hostfiles und
-  # frischt den Zeitstempel selbst auf ($cfmCheck, $cfmShow)
-  :global cfmMgrData
+# Globale Daten halten (DM2.4): cfmG, cfmVlans, cfmHost … und die Bibliothek gibt es auf dem Gerät nur einmal, Apply,
+# Tick und Befehle von Hand teilen sie sich. $cfmDataLock wartet, bis niemand sonst damit rechnet, und setzt cfmMgrData
+# (Zeitstempel in s; 0 = frei, älter als 30 s = liegengeblieben, z.B. nach Strg-C):
+# - ein anderer Manager-Befehl: Der Tick lud sonst mitten in einer Release-Prüfung die neueste Version nach, die Prüfung
+#   rechnete dann halb mit work/, halb mit ihr (Labor 2026-12-25). cfmMgrId entscheidet, wenn zwei zugleich zugreifen
+# - ein Apply des Agents auf diesem Gerät, er verlöre die Werte aus dem Hostfile (Labor 2026-10-11). Gegenrichtung: Ein
+#   Apply, der jetzt startet, wartet auf cfmMgrData. Beide setzen erst ihren Merker und prüfen dann den anderen; sieht
+#   dieser Befehl den Apply, nimmt er seinen zurück und wartet, solange der läuft (Sperre gesetzt und Job vorhanden)
+# Je höchstens 120 s. Wer länger hält (hold=yes), frischt cfmMgrData selbst auf und setzt es am Ende auf 0
+:global cfmDataLock do={
+  :global cfmMgrData; :global cfmMgrId; :global cfmApplyBusy
   :local aw 0
+  :local fw 0
   :local go false
   :while (!$go) do={
-    :set cfmMgrData ([:tonsec [:timestamp]] / 1000000000)
-    :if ($cfmApplyBusy = true and [:len [/system/script/job/find where script="cfm-agent"]] > 0 and $aw < 120) do={
-      :set cfmMgrData 0
-      :delay 1s
-      :set aw ($aw + 1)
-    } else={ :set go true }
+    :while ([:typeof $cfmMgrData] = "num" and $cfmMgrData > 0 and (([:tonsec [:timestamp]] / 1000000000) - $cfmMgrData) < 30 and $fw < 120) do={ :delay 1s; :set fw ($fw + 1) }
+    :local id [:tonsec [:timestamp]]
+    :set cfmMgrId $id
+    :set cfmMgrData ($id / 1000000000)
+    :delay 20ms
+    :if ($cfmMgrId = $id or $fw >= 120) do={
+      :if ($cfmApplyBusy = true and [:len [/system/script/job/find where script="cfm-agent"]] > 0 and $aw < 120) do={
+        :set cfmMgrData 0
+        :delay 1s
+        :set aw ($aw + 1)
+      } else={ :set go true }
+    }
   }
   :if ($aw >= 120) do={ :log warning {%MGR002%} }
+}
+# globale Daten (cfmG, cfmVlans, cfmWifi …) der Version ver (Default: neueste; 0 = work/). hold=yes: danach nicht
+# freigeben, der Aufrufer importiert noch Hostfiles ($cfmCheck, $cfmShow). own=yes: Der Aufrufer hält die Daten schon
+:global cfmLoadData do={
+  :global cfmMB; :global cfmRings; :global cfmMgrData; :global cfmDataLock
+  :if ($own = "yes") do={ :set cfmMgrData ([:tonsec [:timestamp]] / 1000000000) } else={ $cfmDataLock }
   :local b [$cfmMB]
   :local v $ver
   :if ([:len [:tostr $v]] = 0) do={ :set v ([$cfmRings]->"latest") }
@@ -277,7 +389,7 @@
   # Terminal (bei $cfmCheck/$cfmPlan Dutzende Zeilen); /file/get liest bis ~60 KB - mehr lässt $cfmRelease nicht zu
   :onerror e in={ [[:parse [/file/get ($d . "/lib/lib.rsc") contents]]] } do={}
   :foreach f in={"global.rsc";"vlans.rsc";"profiles.rsc";"wifi.rsc";"wireguard.rsc"} do={ [[:parse [/file/get ($d . "/" . $f) contents]]] }
-  # leases.rsc (DN1.1) ist optional: ältere Versionen im Archiv haben sie nicht
+  # leases.rsc (DN1.1) ist optional
   :global cfmLeases; :set cfmLeases ({})
   :onerror e in={ [[:parse [/file/get ($d . "/leases.rsc") contents]]] } do={}
   # mlag.rsc (DP2.2) ebenso optional
@@ -386,10 +498,9 @@
 # plan=<host>: nur für diesen Host ein Plan-Manifest aus dem Schnappschuss plan/ ($cfmPlan);
 # role=<rollen>: dabei statt der Rollen aus dem Inventar (Probe eines Rollenwechsels)
 # Welche Dateien ein Gerät bekommt, regelt $cfmMfWant aus lib/mgr-mf.rsc der Version, die es bekommt
-# (DG2.5): je Version einmal geladen. Versionen ohne die Datei baut die installierte Fassung (Skript
-# cfm-mgr-mf), fehlt auch die, die der neuesten Version (Übergang vom Manager-Code vor DG2.5).
+# (DG2.5): je Version einmal geladen; fehlt sie dort, bekommen die Geräte dieser Version kein neues Manifest.
 :global cfmManifests do={
-  :global cfmLower
+  :global cfmSt
   :global cfmMB; :global cfmRings; :global cfmInvLoad; :global cfmVaultGet; :global cfmWrite
   :global cfmJson; :global cfmG; :global cfmLoadData; :global cfmCapsmen; :global cfmFileEx
   :local b [$cfmMB]
@@ -448,7 +559,7 @@
     :foreach rn,rd in=$inv do={
       :if (("," . [:tostr ($rd->"role")] . ",") ~ ",router,") do={
         :local rm ""
-        :onerror e in={ :set rm [:tostr ([$cfmJson ($b . "/state/" . [$cfmLower $rn] . "/status.dat")]->"mac")] } do={}
+        :onerror e in={ :set rm [:tostr ([$cfmSt $rn]->"mac")] } do={}
         :if ([:len $rm] > 0) do={ :set ($rmac->[:len $rmac]) $rm } else={ :log warning ({%MGR009 rn=$rn%}) }
       }
     }
@@ -480,13 +591,6 @@
     :local mf ($b . "/" . $src . "/lib/mgr-mf.rsc")
     :if ([$cfmFileEx $mf]) do={
       :onerror e in={ [[:parse [/file/get $mf contents]]]; :set how $src } do={ :log warning ({%MGR010 src=$src e=$e%}) }
-    }
-    :if ([:len $how] = 0 and [:len [/system/script/find where name="cfm-mgr-mf"]] > 0) do={
-      :onerror e in={ /system/script/run cfm-mgr-mf; :set how {%MGR063%} } do={}
-    }
-    :if ([:len $how] = 0) do={
-      :local lf ($b . "/archive/v" . ($rg->"latest") . "/lib/mgr-mf.rsc")
-      :if ([$cfmFileEx $lf]) do={ :onerror e in={ [[:parse [/file/get $lf contents]]]; :set how {%MGR064%} } do={} }
     }
     :global cfmMfWant
     :if ([:len $how] = 0 or [:typeof $cfmMfWant] = "nothing") do={
@@ -557,6 +661,8 @@
      }
     }
   }
+  # neue Manifeste gleich für den Backup-Manager ankündigen (DM3.4)
+  :if ($pl = 0) do={ :global cfmMirIdx; :if ([:typeof $cfmMirIdx] != "nothing") do={ :onerror e in={ $cfmMirIdx } do={} } }
   :return $cnt
 }
 
@@ -583,7 +689,49 @@
 }
 
 # ---------- Release / Ringe ----------
+# Nie zwei Releases oder Aufstiege zugleich (DM2.5): Admin, cfm-lease und der Tick ($cfmAutoPromote) lesen rings.dat, rechnen
+# und schreiben es zurück - ein Release kopiert dazwischen sekundenlang das Archiv. $cfmRelLock wartet bis zu 120 s auf
+# einen laufenden Vorgang (älter als 10 min = liegengeblieben) und liefert die Kennung der Sperre, 0 = der andere läuft
+# noch. $cfmRelLock free=<Kennung> gibt nur die eigene frei: Ein Release tut das vor Hook und Push, danach kann schon der
+# nächste Vorgang die Sperre haben
+:global cfmRelLock do={
+  :global cfmRelBusy
+  :if ([:typeof $free] != "nothing") do={ :if ([:tostr $cfmRelBusy] = [:tostr $free]) do={ :set cfmRelBusy }; :return 0 }
+  :local busy do={ :global cfmRelBusy; :return ([:typeof $cfmRelBusy] = "num" and ([:tonsec [:timestamp]] - $cfmRelBusy) < 600000000000) }
+  :local w 0
+  :while ($w < 120) do={
+    :if (![$busy]) do={
+      :local t [:tonsec [:timestamp]]
+      :set cfmRelBusy $t
+      # haben zwei zugleich zugegriffen, gilt der spätere Eintrag
+      :delay 50ms
+      :if ($cfmRelBusy = $t) do={ :return $t }
+    }
+    :delay 1s
+    :set w ($w + 1)
+  }
+  :return 0
+}
+# Fehlertext ohne den Zusatz " (:error; line N)", den RouterOS anhängt - für das Weiterreichen eines Fehlers
+:global cfmErrTxt do={
+  :local t [:tostr $1]
+  :local p [:find $t " (:error"]
+  :if ([:typeof $p] = "num") do={ :set t [:pick $t 0 $p] }
+  :return $t
+}
 :global cfmRelease do={
+  :global cfmReleaseDo; :global cfmRelLock; :global cfmErrTxt
+  :local lk [$cfmRelLock]
+  :if ($lk = 0) do={ :error {%MGR072%} }
+  :local v ""
+  :local er ""
+  :onerror e in={ :set v [$cfmReleaseDo msg=$msg all=$all force=$force lk=$lk] } do={ :set er [$cfmErrTxt $e] }
+  $cfmRelLock free=$lk
+  :if ([:len $er] > 0) do={ :error $er }
+  :return $v
+}
+:global cfmReleaseDo do={
+  :global cfmRelLock
   :global cfmMB; :global cfmIsPrimary; :global cfmWrite; :global cfmRings; :global cfmManifests
   :global cfmHook; :global cfmPush; :global cfmNow; :global cfmParseWork; :global cfmCheck; :global cfmArchivePrune
   :local b [$cfmMB]
@@ -636,6 +784,8 @@
   }
   $cfmWrite ($b . "/meta/rings.dat") [:serialize to=json $rg]
   :local n [$cfmManifests]
+  # Ringe und Manifeste stehen: Sperre auf, Hook und Push können bei nicht erreichbaren Geräten dauern
+  $cfmRelLock free=$lk
   # Kommentar mit Leerzeichen absetzen (msg="Text" wie msg=" Text")
   :local mt [:tostr $msg]
   :if ([:len $mt] > 0 and [:pick $mt 0 1] != " ") do={ :set mt (" " . $mt) }
@@ -650,19 +800,26 @@
 
 :global cfmPromote do={
   :global cfmMB; :global cfmRings; :global cfmWrite; :global cfmManifests; :global cfmHook
-  :global cfmPush; :global cfmNow
+  :global cfmPush; :global cfmNow; :global cfmRelLock; :global cfmErrTxt
+  :local lk [$cfmRelLock]
+  :if ($lk = 0) do={ :error {%MGR072%} }
   :local r [:tonum $ring]
-  :if ($r < 1 or $r > 2) do={
+  :local v ""
+  :local er ""
+  :onerror e in={
     :local rg [$cfmRings]
-    :set r 1
-    :if (($rg->"r1") = ($rg->"r0")) do={ :set r 2 }
-  }
-  :local rg [$cfmRings]
-  :local v ($rg->("r" . ($r - 1)))
-  :set ($rg->("r" . $r)) $v
-  :set ($rg->("t" . $r)) [$cfmNow]
-  $cfmWrite ([$cfmMB] . "/meta/rings.dat") [:serialize to=json $rg]
-  $cfmManifests
+    :if ($r < 1 or $r > 2) do={
+      :set r 1
+      :if (($rg->"r1") = ($rg->"r0")) do={ :set r 2 }
+    }
+    :set v ($rg->("r" . ($r - 1)))
+    :set ($rg->("r" . $r)) $v
+    :set ($rg->("t" . $r)) [$cfmNow]
+    $cfmWrite ([$cfmMB] . "/meta/rings.dat") [:serialize to=json $rg]
+    $cfmManifests
+  } do={ :set er [$cfmErrTxt $e] }
+  $cfmRelLock free=$lk
+  :if ([:len $er] > 0) do={ :error $er }
   :put ({%MGR022 r=$r v=$v%})
   :log info ({%MGR023 r=$r v=$v%})
   $cfmHook ev="promote" ver=$v host=("ring" . $r)
@@ -670,18 +827,37 @@
 }
 
 :global cfmRollback do={
-  :global cfmMB; :global cfmRelease; :global cfmWrite; :global cfmHook; :global cfmFileEx; :global cfmLower
+  :global cfmMB; :global cfmRelease; :global cfmWrite; :global cfmHook; :global cfmFileEx
   :local b [$cfmMB]
   :if (![$cfmFileEx ($b . "/archive/v" . $ver . "/index.dat")]) do={ :error ({%MGR024 ver=$ver%}) }
-  # work/ durch den alten Stand ersetzen (nicht gesichert, Admin-Guide 9), dann normal releasen
-  :foreach f in=[/file/find where name~("^" . $b . "/work/") and type!="directory"] do={ /file/remove $f }
-  :foreach f in=[/file/find where name~("^" . $b . "/archive/v" . $ver . "/") and type!="directory"] do={
-    :local n [/file/get $f name]
-    :local rel [:pick $n ([:len ($b . "/archive/v" . $ver)] + 1) [:len $n]]
-    # Hostfiles aus Versionen vor TODO 103 tragen noch Großbuchstaben: in work/ klein (das Archiv bleibt, wie es ist)
-    :if ([:pick $rel 0 6] = "hosts/") do={ :set rel ("hosts/" . [$cfmLower [:pick $rel 6 [:len $rel]]]) }
-    :if ($rel != "index.dat") do={ :onerror e in={ /file/copy $f name=($b . "/work/" . $rel) } do={ $cfmWrite ($b . "/work/" . $rel) [/file/get $f contents] } }
-  }
+  # work/ durch den alten Stand ersetzen (nicht gesichert, Admin-Guide 12), dann normal releasen. Nur Abweichendes anfassen
+  # (Flash); erst kopieren, dann entfernen, was es in der alten Version nicht gab
+  :global cfmRelLock; :global cfmErrTxt
+  :local lk [$cfmRelLock]
+  :if ($lk = 0) do={ :error {%MGR072%} }
+  :local er ""
+  :onerror e in={
+    :local have ({})
+    :foreach f in=[/file/find where name~("^" . $b . "/work/") and type!="directory"] do={ :set ($have->[/file/get $f name]) 1 }
+    :foreach f in=[/file/find where name~("^" . $b . "/archive/v" . $ver . "/") and type!="directory"] do={
+      :local n [/file/get $f name]
+      :local rel [:pick $n ([:len ($b . "/archive/v" . $ver)] + 1) [:len $n]]
+      :if ($rel != "index.dat") do={
+        :local t ($b . "/work/" . $rel)
+        :local c [/file/get $f contents]
+        :local eq false
+        :if ([:typeof ($have->$t)] != "nothing") do={ :onerror e2 in={ :set eq ([/file/get $t contents] = $c) } do={} }
+        :if (!$eq) do={
+          :onerror e2 in={ /file/remove [find where name=$t] } do={}
+          :onerror e2 in={ /file/copy $f name=$t } do={ $cfmWrite $t $c }
+        }
+        :set ($have->$t)
+      }
+    }
+    :foreach n,x in=$have do={ /file/remove [find where name=$n] }
+  } do={ :set er [$cfmErrTxt $e] }
+  $cfmRelLock free=$lk
+  :if ([:len $er] > 0) do={ :error $er }
   # force: ein alter, bewährter Stand soll nicht an neueren Prüfregeln scheitern
   :local v [$cfmRelease msg=({%MGR049 ver=$ver%}) all=$all force="yes"]
   $cfmHook ev="rollback" ver=$v host=("from-v" . $ver)
@@ -722,7 +898,7 @@
 
 # ---------- Status ----------
 :global cfmStatus do={
-  :global cfmLower
+  :global cfmSt
   :global cfmInvLoad; :global cfmRings; :global cfmJson; :global cfmMB; :global cfmPad; :global cfmNow
   :global cfmEnrolled; :global cfmCollect; :global cfmStColT
   :local b [$cfmMB]
@@ -738,7 +914,7 @@
   :local fr ""
   :foreach name,d in=$inv do={
     :if ([$cfmEnrolled $d]) do={
-      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
+      :local s [$cfmSt $name]
       :local want [:tostr ($rg->("r" . [:tostr ($d->"ring")]))]
       :if (([:tostr ($s->"v")] != $want or [:len [:tostr ($s->"pending")]] > 0) and ($now - [:tonum ($cfmStColT->$name)]) > 15) do={
         :set ($cfmStColT->$name) $now
@@ -757,7 +933,7 @@
   :global cfmHead
   :put [$cfmHead ({({{%MGR050%};$nw});({{%MGR051%};5});({{%MGR052%};7});({{%MGR053%};7});({{%MGR054%};26});({"SV";4});({"RouterOS";16});({{%MGR055%};0})}) color=$color]
   :foreach name,d in=$inv do={
-    :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
+    :local s [$cfmSt $name]
     :local ros [:tostr ($s->"ros")]
     :set ros [:pick $ros 0 [:find ($ros . " ") " "]]
     :if ([:typeof ($ord->$name)] = "array") do={ :set ros ($ros . "->" . [:pick [:tostr ($ord->$name->"rv")] 1 99]) }
@@ -808,30 +984,41 @@
 }
 
 # ---------- Rückkanal: Status + Export bei den Geräten abholen ----------
-# Geräte haben am Manager nur Lesezugriff; der Manager (User cfm auf dem Gerät)
-# holt cfm/out/status.json und – wenn neu – cfm/out/export.rsc nach state/<name>/.
+# Geräte haben am Manager nur Lesezugriff; der Manager (User cfm auf dem Gerät) holt out/status.json und - wenn neu -
+# out/export.rsc nach state/<name>/. out/ liegt auf der RAM-Disk des Geräts (cfm-ram/out), auf Geräten mit flash/ in cfm/out
+# (dort RAM), ebenso bis zum ersten Lauf nach dem Update von 0.9.2. Der letzte Ort je Gerät steht in cfmOutP: Ein
+# Fehlversuch per SFTP kostet rund eine Sekunde
 :global cfmCollect do={
-  :global cfmLower
-  :global cfmInvLoad; :global cfmMB; :global cfmJson; :global cfmEnrolled; :global cfmFileEx; :global cfmHostName
+  :global cfmLower; :global cfmSt; :global cfmStPut; :global cfmRamB; :global cfmRead; :global cfmOutP
+  :global cfmInvLoad; :global cfmMB; :global cfmEnrolled; :global cfmFileEx; :global cfmHostName
   :local hn [$cfmHostName $host]; :local host $hn
   :local b [$cfmMB]
+  :local rb [$cfmRamB]
+  :if ([:typeof $cfmOutP] != "array") do={ :set cfmOutP ({}) }
   :local n 0
   :foreach name,d in=[$cfmInvLoad] do={
     :if (([:len $host] = 0 or $host = $name) and [:len [:tostr ($d->"ip")]] > 0 and [$cfmEnrolled $d]) do={
       :if ([:typeof ([/ping ($d->"ip") count=1 as-value]->"time")] = "time") do={
         :local sd ($b . "/state/" . [$cfmLower $name])
-        :local old [$cfmJson ($sd . "/status.dat")]
+        # je Gerät eine eigene Zwischendatei: Tick und Befehle von Hand holen zugleich ab
+        :local tmp ($rb . "/state/" . [$cfmLower $name] . "/status.new")
+        :local old [$cfmSt $name]
         :local got ""
-        # cfm/out zuerst: seit 0.9.2 liegen Status und Export dort, auch auf Geräten mit flash/ (RAM, TODO 129); flash/cfm/out
-        # nur noch für Agents 0.9.1 (APL077 räumt es beim ersten Lauf von 0.9.2 weg)
-        :foreach p in={"cfm/out";"flash/cfm/out"} do={
+        :local ps ({"cfm-ram/out";"cfm/out"})
+        :if ([:tostr ($cfmOutP->$name)] = "cfm/out") do={ :set ps ({"cfm/out";"cfm-ram/out"}) }
+        :foreach p in=$ps do={
           :if ($got = "") do={
-            :onerror e in={ /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $p . "/status.json") user="cfm" dst-path=($sd . "/status.dat") as-value; :set got $p } do={}
+            :onerror e in={
+              /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $p . "/status.json") user="cfm" dst-path=$tmp as-value
+              :if ([$cfmStPut name=$name c=[$cfmRead $tmp]]) do={ :set got $p }
+            } do={}
           }
         }
+        :onerror e in={ /file/remove $tmp } do={}
         :if ($got != "") do={
+          :set ($cfmOutP->$name) $got
           :set n ($n + 1)
-          :local new [$cfmJson ($sd . "/status.dat")]
+          :local new [$cfmSt $name]
           :if ([:tostr ($new->"et")] != [:tostr ($old->"et")] or ![$cfmFileEx ($sd . "/export.rsc")]) do={
             :onerror e in={ /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $got . "/export.rsc") user="cfm" dst-path=($sd . "/export.rsc") as-value } do={}
           }
@@ -855,7 +1042,7 @@
 # Behält die letzten archiveKeep Versionen (global.rsc, Standard 5) und alle Versionen, die ein
 # Ring nutzt oder die ein Gerät meldet (angewendet, ausstehend, als fehlerhaft markiert).
 :global cfmArchivePrune do={
-  :global cfmLower
+  :global cfmSt
   :global cfmMB; :global cfmRings; :global cfmInvLoad; :global cfmJson; :global cfmG
   :local b [$cfmMB]
   :local rg [$cfmRings]
@@ -866,7 +1053,7 @@
   :local used ({})
   :foreach r in={"r0";"r1";"r2";"latest"} do={ :set ($used->[:tostr ($rg->$r)]) 1 }
   :foreach name,d in=[$cfmInvLoad] do={
-    :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
+    :local s [$cfmSt $name]
     :foreach f in={"v";"pending";"bad";"target"} do={ :if ([:len [:tostr ($s->$f)]] > 0) do={ :set ($used->[:tostr ($s->$f)]) 1 } }
   }
   :local lim ([:tonum ($rg->"latest")] - $k)

@@ -11,10 +11,11 @@
 :local ssidsw do={
   :local dis "no"
   :if ($st = "off") do={ :set dis "yes" }
-  :foreach i in=[/interface/wifi/find where !dynamic and (configuration=("cfm-" . $k) or configuration~("^cfm-" . $k . "-[0-9]+g"))] do={ /interface/wifi/set $i disabled=$dis }
+  # zuerst die Datei: Ein Apply oder cfm-ssid-check zugleich setzte sonst den alten Zustand durch
   :local v $st
   :if ($st = "on" and $aos > 0) do={ :set v ("on " . (([:tonsec [:timestamp]] / 1000000000) + $aos)) }
   :onerror e in={ /file/set $sf contents=$v } do={ /file/add name=$sf contents=$v }
+  :foreach i in=[/interface/wifi/find where !dynamic and (configuration=("cfm-" . $k) or configuration~("^cfm-" . $k . "-[0-9]+g"))] do={ /interface/wifi/set $i disabled=$dis }
   :local fs [:parse (":global cfmSsid" . $k . "; :set cfmSsid" . $k . " \"" . $st . "\"")]
   $fs
   :log info ({%XSS001 ssid=$ssid st=$st%})

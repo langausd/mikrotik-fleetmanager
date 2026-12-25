@@ -1,6 +1,6 @@
 # ============================================================
 # cfm – WLAN: CAPsMAN (Rolle capsman) und lokaler Fallback der APs
-# Alle Schlüssel: Admin-Guide 4.4, Kanäle planen 8.19, Steering 8.16
+# Alle Schlüssel: Admin-Guide 4.4, Kanäle planen 9.2, Steering 9.6
 # Doku: docs/{de,en}/admin-guide.md im Release-Archiv, github.com/langausd/mikrotik-fleetmanager
 # Passphrasen nur im Vault: $cfmSecret key=psk.<Schlüssel unter ssids> value=... (z.B. psk.main)
 # 5 GHz: drei 80-MHz-Blöcke, zwei mit DFS (bis 1 min Pause nach dem Start); Variante ohne DFS unten

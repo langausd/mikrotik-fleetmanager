@@ -30,6 +30,7 @@
   :if ($key = "wg.site") do={ :global cfmWgKeyPair; :set ($vj->"wgsitepub") ([$cfmWgKeyPair $value]->"pub") }
   $cfmWrite $f [:serialize to=json $vj]
   :put ({%SEC002 key=$key ver=($vj->"ver")%})
+  :if ($key = "vaultpw" and [:len $value] < 16) do={ :put {%SEC034%} }
 }
 
 # WireGuard-Schlüsselpaar über ein abgeschaltetes Hilfs-Interface: $1 = privater Schlüssel (leer = neu
@@ -89,7 +90,7 @@
 
 # ---------- Secret-Push ----------
 :global cfmSecretPush do={
-  :global cfmLower
+  :global cfmSt
   :global cfmInvLoad; :global cfmVaultGet; :global cfmExec; :global cfmEsc; :global cfmJson
   :global cfmMB; :global cfmG; :global cfmWifi; :global cfmLoadData; :global cfmChallenge; :global cfmCapsmen
   :global cfmEnrolled; :global cfmWg; :global cfmHostName
@@ -118,7 +119,7 @@
       # Werks-User admin gleich mit abschalten, wenn das Gerät den effektiven Wert
       # adminUser=disable meldet (inkl. Hostfile-Ausnahme) und die eigenen User gesetzt sind.
       # Die Rolle base setzt das bei jedem Apply ohnehin durch.
-      :if ([:tostr ([$cfmJson ([$cfmMB] . "/state/" . [$cfmLower $name] . "/status.dat")]->"au")] = "disable" and $upw) do={
+      :if ([:tostr ([$cfmSt $name]->"au")] = "disable" and $upw) do={
         :set c ($c . ":if (\$ok) do={ /user/set [find where name=\"admin\"] disabled=yes };")
       }
       :local rl ("," . ($d->"role") . ",")

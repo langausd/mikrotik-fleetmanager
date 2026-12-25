@@ -15,7 +15,14 @@
 :local dnsreq do={
   :local dre "^[a-z0-9_]([a-z0-9_-]*[a-z0-9])?(\\.[a-z0-9_]([a-z0-9_-]*[a-z0-9])?)+\$"
   :local isDeny do={ :local r false; :foreach x in=$2 do={ :local lx [:len $x]; :if ($1 = $x or ([:len $1] > $lx and [:pick $1 ([:len $1] - $lx - 1) [:len $1]] = ("." . $x))) do={ :set r true } }; :return $r }
-  :if ([:len [/system/script/job/find where script="cfm-dnsreq"]] < 2) do={
+  # Nacheinander: Läuft schon ein Lauf, der vor diesem begann, erst dessen Ende abwarten (höchstens 60 s) - er hat die
+  # Anfrage dieses Laufs vielleicht nicht mehr gesehen. Früher holte das ein Lauf je Minute nach, der jedes Mal das ganze
+  # Log durchsuchte (auf einem CRS328 rund 9 s CPU)
+  :local js [/system/script/job/find where script="cfm-dnsreq"]
+  :local me [:pick $js ([:len $js] - 1)]
+  :local jw 0
+  :while ($jw < 60 and [:len $js] > 1 and [:pick $js 0] != $me) do={ :delay 1s; :set jw ($jw + 1); :set js [/system/script/job/find where script="cfm-dnsreq"] }
+  {
     :local now ([:tonsec [:timestamp]] / 1000000000)
     :local ident [/system/identity/get name]
     # abgelaufene Freischaltungen entfernen

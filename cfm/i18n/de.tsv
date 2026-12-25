@@ -30,7 +30,6 @@ APL026	L	kein Manager erreichbar
 APL027	L	v{v} ist als fehlerhaft markiert - übersprungen (force am Manager: $cfmPush host={name} force=yes)
 APL028	L	wende v{v} an (Rollen: base,{role})
 APL029	L	Apply v{v} fehlgeschlagen ({aerr}) -> Rollback
-APL030	L	slaves-static umgestellt - zweiter Apply folgt, sobald der CAP wieder verbunden ist
 APL031	L	RouterOS {tv} nicht installiert - Auftrag fehlgeschlagen
 APL032	L	RouterOS {tv}: {via} bietet {lv} - nichts installiert
 APL033	L	Platz fehlt: {free} KB frei, {req} KB nötig
@@ -69,17 +68,17 @@ APL065	L	audit {op} {ref} {m}{sum}
 APL066	-	 -> entfernt
 APL067	-	 -> FEHLER {e}
 APL068	-	\n… gekürzt (über 50 000 Zeichen)\n
-APL069	L	CAP wieder verbunden - zweiter Apply nach slaves-static
 APL070	L	:{v} v{v} angewendet {st}
 APL071	-	... ({n} Zeichen)
 APL072	-	# Soll-Objekte
 APL074	L	Watchdog - Apply läuft noch, einmal ausgesetzt: nächste Prüfung nach einem weiteren Intervall, dann auch bei hängendem Apply Rollback
 APL075	L	{f} per Name nicht lesbar, über die Dateiliste gelesen (Versuch {t})
 APL076	L	Datei {f} nicht lesbar ({n} Versuche)
-APL077	L	kurzlebige Dateien aus {dir} entfernt ({n}) - Manifeste, Downloads und Ausgaben liegen jetzt unter {tmp} (RAM, schont den Flash)
+APL077	L	kurzlebige Dateien aus {dir}/ entfernt ({n}) - Manifeste und Ausgaben liegen jetzt unter {tmp} (RAM, schont den Flash)
 APL078	L	v{v} nicht angewendet: zu wenig Platz für die Sicherung ({free} KB frei, nötig {req} KB) - alte Dateien vom Flash löschen
 APL079	L	Dateien von v{v} nach dem Neustart neu geladen (dl/ liegt im RAM)
 APL080	L	Dateien der angewendeten Version nicht ladbar: {e}
+APL081	L	v{v} geprüft (Reapply), nichts zu ändern
 APL900	-	Warnung: 
 AUT000	-	Automatik des Managers
 AUT001	L	{name} meldet nach dem Push Secrets v{sv} (Vault v{vv}) - Secret-Push sofort
@@ -120,7 +119,7 @@ BRB016	-	Optionen
 BRB017	-	an
 BRB018	-	an (vorläufig, siehe O8: sonst fiele ein Gerät im cfm-Betrieb bei der Installation auf den Stub zurück)
 BRB019	-	Danach
-BRB020	-	Nach einem Reset meldet sich das Gerät als `cfm-new` im Onboarding-VLAN 88 (DHCP und 192.168.88.1). Aufnahme am Manager mit `$cfmRegister` (ohne `pw=`, sobald der Manager den Onboarding-Schlüssel nutzt, TODO 79) und `$cfmOnboard`. Auf der WebFig-Login-Seite startet der Knopf „cfm“ Editor, Monitor bzw. cfm-DNS.
+BRB020	-	Nach einem Reset meldet sich das Gerät als `cfm-new` im Onboarding-VLAN 88 (DHCP und 192.168.88.1). Aufnahme am Manager mit `$cfmRegister` (ohne `pw=`, sobald der Manager den Onboarding-Schlüssel nutzt) und `$cfmOnboard`. Auf der WebFig-Login-Seite startet der Knopf „cfm“ Editor, Monitor bzw. cfm-DNS.
 BRB021	-	Branding-Paket zusammengestellt: {out}
 BRD000	-	Branding-Paket (Stub, Login-Seite)
 BRD001	-	cfm: Anmeldung an der REST-API fehlgeschlagen.
@@ -223,7 +222,6 @@ CHK057	L	{vw}Subnetz-ID {sid} hat schon VLAN {n}
 CHK058	L	{vw}geht nicht mit isolate (der Filter isolierter VLANs kennt nur IPv4, DP3.1)
 CHK059	L	vlans.rsc: IPv6 ohne ipv6.prefix und ipv6.ula in global.rsc - Adressen nur per DHCPv6-PD (Hostfile wan.dhcp6=yes am Router)
 CHK060	L	vlans.rsc: IPv6 mit VRRP (routerId an {vrN}): nur der Router mit routerId 1 macht IPv6, ohne Umschalten (DR5.1)
-CHK061	L	Dateinamen mit Großbuchstaben (TODO 103): {l} - der Manager sucht sie klein; einmal tools/lower-names.sh <user>@<manager> laufen lassen (auch am Backup-Manager)
 CHK062	-	Warnung: {w}
 CHK063	-	Fehler: {x}
 CHK064	-	Hinweis: {x}
@@ -316,7 +314,7 @@ CHK150	-	wifi.rsc switch, SSID {k}
 CHK151	-	wifi.rsc fallback, SSID {k}
 CHK152	L	inventory: MGMT-IP {ip} doppelt ({ip2}, {n})
 CHK153	L	inventory: {n}: Rolle {r} ohne roles/{r2}.rsc
-CHK154	L	inventory: {n} hat das Paket wifi-qcom-ac - SSIDs bekommen dort ihr VLAN nicht vom CAPsMAN (TODO 23)
+CHK154	L	inventory: {n} hat das Paket wifi-qcom-ac - SSIDs bekommen dort ihr VLAN nicht vom CAPsMAN
 CHK155	L	inventory: {n} hat kein hosts/{n2}.rsc
 CHK156	-	hosts/{n}.rsc bonds
 CHK157	-	hosts/{n}.rsc portSwitch
@@ -380,7 +378,6 @@ CHK214	L	global.rsc users: cfm-netbox ist der User des NetBox-Abgleichs (DT2.3) 
 CHK215	L	{rel}: Zeile {ln}: kein gültiger OpenSSH-Public-Key ("<typ> <base64> [kommentar]", Typ ssh-ed25519, ssh-rsa oder sk-ssh-ed25519@openssh.com, keine Optionen wie command=... davor)
 CHK216	L	lib/{m}.rsc fehlt, {why} nutzt das Feature (DG4.6) - Framework hochladen: tools/upload-seed.sh
 CHK217	-	{mw}stp=none - MLAG braucht auf beiden Knoten dieselbe STP-Einstellung
-CHK218	-	 und {n} weitere
 CHK219	L	{w}ip = Host-Anteil 1-{hmax}
 CHK220	L	{mw}mlag-id {id} doppelt ({a}, {bn})
 CHK221	L	{dn}leer oder kein Array - Einträge als "name"="wert" (dns.rsc, DN3.3)
@@ -408,7 +405,7 @@ CHK242	L	sshHostKeys=pin: privater Host-Key von {n} nicht im Vault - $cfmHostKey
 CHK243	L	sshHostKeys=pin: hook.host ohne hook.hostKey - die externe Sicherung scheitert an der Host-Key-Prüfung
 CHK244	L	sshHostKeys=pin: zur Adresse {ip} aus managers gibt es keinen Manager mit Host-Key im Inventar - die Geräte nutzen sie nicht, bis er aufgenommen ist
 CHK245	L	capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"
-CHK246	L	capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 6.7)
+CHK246	L	capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 11.1)
 CHK247	L	capsmanApi: "plain" wirkt nur mit "ssl"="yes"
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
@@ -429,7 +426,7 @@ CHW015	L	wifi.rsc: SSID {k}: mlo = enabled oder disabled
 CHW016	L	wifi.rsc: SSID {k}: MLO nur zusammen mit der Master-SSID {mmk} (RouterOS: multi-link-mode master oder all)
 CHW017	L	wifi.rsc: SSID {k}: MLO nur im VLAN der Master-SSID ({mlv}) - es gibt ein mld-datapath je CAP, der Verkehr landete dort
 CHW018	L	wifi.rsc: MLO auf Band {b} nur an{on}, nicht an{off} - RouterOS nimmt je Regel nur die Master-SSID oder alle (DW2.3.1)
-CHW019	L	wifi.rsc: MLO an der Master-SSID {mmk} - FT am MLD erst ab RouterOS 7.25 (vorher mieden FT-Clients die Wi-Fi-7-APs); nach dem Umschalten am CAPsMAN cfm-reprov-all (cfm-reprov sieht multi-link-mode nicht); die eigenen Radios des CAPsMAN (capsmanRadios) bleiben ohne MLO (TODO 48)
+CHW019	L	wifi.rsc: MLO an der Master-SSID {mmk} - FT am MLD erst ab RouterOS 7.25 (vorher mieden FT-Clients die Wi-Fi-7-APs); nach dem Umschalten am CAPsMAN cfm-reprov-all (cfm-reprov sieht multi-link-mode nicht); die eigenen Radios des CAPsMAN (capsmanRadios) bleiben ohne MLO
 CHW020	L	wifi.rsc: ppsk nennt unbekannte SSID {k}
 CHW021	L	wifi.rsc: PPSK auf SSID {k} braucht sec=wpa2-psk (Multi-Passphrase gibt es nicht mit WPA3)
 CHW022	L	wifi.rsc: PPSK {k}.{e}: VLAN {vv} fehlt in vlans.rsc
@@ -508,7 +505,7 @@ DNU002	-	Domain freischalten (gilt samt Subdomains und für alle Geräte in dies
 DNU003	-	{d} ist kein gültiger Domainname.
 DNU004	-	{d} ist von der Selbstbedienung ausgenommen ({dn}). Bitte den Admin fragen.
 DNU005	-	Anfrage für {d} läuft …
-DNU006	-	Anfrage abgeschickt, Ergebnis noch offen – das Skript läuft spätestens in einer Minute.
+DNU006	-	Anfrage abgeschickt, Ergebnis noch offen – bitte in ein paar Sekunden neu laden.
 DNU007	-	{x}. Neu laden der Seite (oder ein paar Sekunden warten) – Geräte merken sich die Sperre oft noch kurz.
 DNU008	-	Anfrage fehlgeschlagen: {message}
 DNU009	-	Fehler: {err}
@@ -706,7 +703,7 @@ INS000	-	Seite install.html
 INS001	-	<p>Site-Daten des Managers im Browser bearbeiten, prüfen, Probelauf, Release (DT3.1).</p>\n<ol>\n<li>WebFig des Managers öffnen und anmelden (z.B. <code>http://192.168.10.2/webfig/</code>).</li>\n<li>Lesezeichen „cfm“ anklicken, „cfm-Editor“ wählen, mit einem RouterOS-User der Gruppe full anmelden (REST-API).\nDer Browser merkt sich die Anmeldung bis zum Schließen, auch für cfm-Monitor.</li>\n<li>Site-Datei links wählen, ändern, Strg+S. Dann „Prüfen“, „Diff zum Release“, „Probelauf“,\n„Release (Ring 0)“, „Promote“ (nächster Ring bzw. Ring 1/2) und „Status“; „WLAN-Schild“ druckt ein A4-Schild.\n„Kanäle“ zeigt Kanal und Sendeleistung je AP, „WLAN-Scan“ misst je Band und übernimmt einen Vorschlag in wifi.rsc\n(nur in den Editor – speichern, prüfen und releasen wie sonst).</li>\n</ol>
 INS002	-	<p>Zwei Reiter (DU2.2, DU1.4; früher „cfm-WLAN“): <b>WLAN</b> zeigt die Clients aller APs live und als\nZeitleiste je Client – Roaming nachvollziehen. <b>Suche</b> findet Geräte nach MAC, IP, Name, Port, AP,\nSSID oder Signal (<code>$cfmFind</code>).</p>\n<ol>\n<li>WLAN: WebFig des <b>CAPsMAN</b> öffnen (Gerät mit Rolle <code>capsman</code>, ohne sie der Manager),\nLesezeichen anklicken und anmelden; ein User mit Leserecht genügt, die Ansicht ändert nichts am Gerät.</li>\n<li>Suche: WebFig des <b>Managers</b> öffnen, Lesezeichen anklicken, mit einem User der Gruppe full\nanmelden. Klick auf Gerät, Port, AP, SSID oder VLAN in der Tabelle sucht danach.</li>\n<li>Ist der Manager zugleich CAPsMAN, gehen beide Reiter an derselben Stelle. Der WLAN-Verlauf bleibt\n24 h im Browser; Namen per Klick.</li>\n</ol>
 INS003	-	<p>DNS-Selbstbedienung (DN3.2): gesperrte Namen der letzten Minuten, häufigste Abfragen, Freischaltungen; eine\ngesperrte Domain für einige Stunden freischalten lassen. Nur auf Routern mit <code>self</code> in\n<code>dns.rsc</code>.</p>\n<ol>\n<li>WebFig des eigenen Gateways öffnen (z.B. <code>http://192.168.20.1/</code>), Lesezeichen anklicken.</li>\n<li>Mit dem User der DNS-Selbstbedienung anmelden (<code>self.user</code>, Standard <code>dns</code>): Die Seite\nzeigt nur die Abfragen des eigenen Geräts. Ein Admin (Gruppe full) sieht alle Clients und macht eine\nFreischaltung dauerhaft oder nimmt sie zurück.</li>\n<li>„Freischalten anfragen“ gilt samt Subdomains für alle Geräte, die diesen Router fragen, und meldet sich\nbeim Admin (<code>notify.url</code>).</li>\n</ol>
-INS004	-	<h1>cfm-Lesezeichen für WebFig</h1>\n<p>Den Knopf in die Lesezeichen-Leiste ziehen (oder per Rechtsklick als Lesezeichen speichern).</p>\n<h2>cfm</h2>\n<p>Ein Lesezeichen für beide, einmal anlegen (DT3.2): WebFig des Geräts öffnen, „cfm“ anklicken, anmelden.\nEs startet cfm-Editor oder cfm-Monitor in der Fassung, die auf dem Gerät liegt – neue Fassungen kommen mit\ndem Framework-Update (<code>upload-seed.sh</code>, Release), das Lesezeichen bleibt.</p>\n<p><a class="bm" href="{lader}">cfm</a></p>\n{nur}\n<h2>Vollständige Lesezeichen (Rückfall)</h2>\n<p>Für ein Gerät mit einem Framework-Stand vor DT3.2 (ohne <code>web/</code>). Der ganze Code steckt im\nLesezeichen; nach einer neuen Fassung hier neu ziehen und das alte ersetzen. Den cfm-Editor gibt es nur noch über\n„cfm“ (TODO 107).</p>\n{teile}\n<p>Voraussetzung: Dienst <code>www</code> (später <code>www-ssl</code>) auf dem Gerät, siehe\n<code>services</code> in <code>global.rsc</code>. Die Lesezeichen laden nichts aus dem Netz.\nStand: {stand}.</p>
+INS004	-	<h1>cfm-Lesezeichen für WebFig</h1>\n<p>Den Knopf in die Lesezeichen-Leiste ziehen (oder per Rechtsklick als Lesezeichen speichern).</p>\n<h2>cfm</h2>\n<p>Ein Lesezeichen für beide, einmal anlegen (DT3.2): WebFig des Geräts öffnen, „cfm“ anklicken, anmelden.\nEs startet cfm-Editor oder cfm-Monitor in der Fassung, die auf dem Gerät liegt – neue Fassungen kommen mit\ndem Framework-Update (<code>upload-seed.sh</code>, Release), das Lesezeichen bleibt.</p>\n<p><a class="bm" href="{lader}">cfm</a></p>\n{nur}\n<h2>Vollständige Lesezeichen (Rückfall)</h2>\n<p>Für ein Gerät mit einem Framework-Stand vor DT3.2 (ohne <code>web/</code>). Der ganze Code steckt im\nLesezeichen; nach einer neuen Fassung hier neu ziehen und das alte ersetzen. Den cfm-Editor gibt es nur noch über\n„cfm“.</p>\n{teile}\n<p>Voraussetzung: Dienst <code>www</code> (später <code>www-ssl</code>) auf dem Gerät, siehe\n<code>services</code> in <code>global.rsc</code>. Die Lesezeichen laden nichts aus dem Netz.\nStand: {stand}.</p>
 INS005	-	cfm-Lesezeichen installieren
 INS006	-	{titel} {stand}, nur über „cfm“
 INS007	-	{titel} {stand}, {n} Zeichen
@@ -777,6 +774,7 @@ LEA043	-	Prüfung:{m} - nichts geändert
 LEA044	-	kein Befehl (add|del|list)
 LEA045	-	{t} (erwartet k=v)
 LEA046	-	unbekannter Schlüssel {k}
+LEA047	-	work/leases.rsc wurde gerade geändert - nichts eingetragen, bitte noch einmal
 MGR000	-	Manager
 MGR001	L	inventory.rsc: {e}
 MGR002	L	Daten geladen, obwohl der Agent noch anwendet (120 s gewartet)
@@ -840,14 +838,13 @@ MGR059	L	mgr-boot:
 MGR060	L	mgr-tick läuft trotz Onboarding-Tick (60 s gewartet)
 MGR061	L	mgr-tick übersprungen (Vorlauf hängt)
 MGR062	L	mgr-onb-tick übersprungen (Vorlauf hängt)
-MGR063	-	installiert
-MGR064	-	neueste
 MGR065	-	Push -> {name} FEHLER {o}
 MGR066	-	{job} läuft bereits
 MGR067	-	 (Texte nicht eingesetzt: Datei aus dem Quellbaum statt aus tools/upload-seed.sh bzw. dem Release-Archiv)
 MGR069	L	{f} ist da, aber nicht lesbar - Abbruch, sonst begänne die Zählung der Versionen bei 1 (Sicherung: Backup-Manager, archive/v*)
-MGR070	L	inventory.rsc war nicht lesbar - Änderung abgelehnt, sonst fehlten alle übrigen Geräte
+MGR070	L	inventory.rsc war nicht lesbar oder wurde gerade geändert - nicht gespeichert, sonst fehlten Geräte. Bitte noch einmal
 MGR071	L	{job} abgelehnt: User {u} ist nicht angemeldet
+MGR072	L	Ein anderes Release oder ein Ring-Aufstieg läuft noch - bitte gleich noch einmal
 MON000	-	Web-Oberfläche Monitor
 MON001	-	Anmeldung abgelaufen - bitte neu anmelden.
 MON002	-	Fehler: {err}
@@ -884,7 +881,6 @@ MON034	-	über Uplink zu {x}
 MON035	-	{x} MACs am Port
 MON036	-	nur ARP/Lease bei {x}
 MON037	-	Die Suche läuft auf dem cfm-Manager, dies ist er nicht. Das Lesezeichen in WebFig des Managers öffnen (User der Gruppe full){x}
-MON038	-	Dieser Manager hat die Suche noch nicht: Seine Manager-Module sind älter als DU1.4 (2026-10-16), dort ist $cfmFind noch ein interner Helfer. Sie kommt mit dem Framework-Update (upload-seed.sh, $cfmRelease), sobald der Manager die neue Version selbst angewendet hat (sein Ring).
 MON039	-	MAC, IP, Name, Gerät:Port, AP, SSID
 MON040	-	Gerät
 MON041	-	Port
@@ -1165,7 +1161,7 @@ ROS026	-	Bedarf {sum}
 ROS027	-	Pakete fehlen
 ROS028	-	alle Pakete liegen in 
 ROS029	L	Update abgebrochen: {mhint}
-ROS030	-	{name}: zu wenig Platz für die Pakete (+1 MB Reserve) - kein Auftrag; aufräumen oder anders aktualisieren (TODO 38)
+ROS030	-	{name}: zu wenig Platz für die Pakete (+1 MB Reserve) - kein Auftrag; aufräumen oder anders aktualisieren
 ROS031	-	kein Gerät mit genug Platz - nichts zu tun
 ROS032	-	Auftrag {name}: {how} auf {ver} ({w})
 ROS033	L	RouterOS-Auftrag {ver} für {plan} Geräte
@@ -1181,6 +1177,7 @@ ROS042	-	Pakete fehlen oder sind ungültig - von https://download.mikrotik.com/r
 ROS043	-	frei ?
 ROS044	-	frei {x}
 ROS045	-	Bedarf ?
+ROS046	-	{name}: RouterOS lässt {ver} dort nicht zu (device-mode allowed-versions {av}) - kein Auftrag
 RTR000	-	Rolle router
 RTR001	L	allow: *.domain braucht einen Upstream (wan.dns oder dns.rsc servers) - Domain-Freigaben nicht angelegt (DR2.8)
 RTR002	-	# cfm (Rolle router, DR4.4): DynDNS-Update nach dyndns2 - nur auf dem Master des WAN-VLANs, nur bei neuer Adresse. Jeder Apply schreibt es neu\n
@@ -1266,6 +1263,7 @@ SEC030	-	privater Schlüssel für User {u} nicht ersetzt: {e}
 SEC031	-	Host-Key von {nm} eingespielt, Fingerprint {fp} - die Geräte erreichen diesen Manager wieder
 SEC032	L	Host-Key von {nm} aus dem Vault eingespielt
 SEC033	L	sshHostKeys=pin: {n} Geräten den neuen Host-Key von {host} mitgeteilt
+SEC034	-	Warnung: vaultpw ist kürzer als 16 Zeichen. Jedes aufgenommene Gerät kann das verschlüsselte Backup des Vaults lesen, nur dieses Passwort schützt es.
 SHW000	-	Anzeigen und Probelauf
 SHW001	L	Aufruf: $cfmShow host=<name> [ver=<N>] [objects=yes]
 SHW002	-	{host} ({src}): Rollen base,{role}  Ring {ring} (v{ring2})  MGMT {ip}  Seriennr. {serial}  aufgenommen: {en}
@@ -1311,7 +1309,6 @@ SHW045	-	Fehler (ein Release würde abbrechen): {e}
 SHW046	L	kein Plan-Manifest für {host} (Geräteschlüssel oder Pflichtdateien fehlen, siehe Log)
 SHW047	L	Gerät nicht erreichbar: {output}
 SHW048	-	Probelauf auf {host} läuft ...
-SHW049	L	Bericht des Probelaufs größer als eine Datei fasst (~60 KB) - der Agent auf {host} kürzt ihn erst nach dem nächsten Release (TODO 6); bis dahin kleinere Schritte planen
 SHW050	L	keine Antwort vom Probelauf - letzter cfm-Fehler im Log von {host} (evtl. älter): {le}
 SHW051	L	keine Antwort vom Probelauf (Agent beschäftigt?) - später erneut
 SHW052	-	Hinweis: Der Agent auf {host} kennt die Objektliste noch nicht (erst nach dem nächsten Release) - oben steht der normale Plan
@@ -1379,9 +1376,9 @@ SYS014	L	{bk}-Taster: cfm-Belegung entfernt
 SYS015	L	{bk}-Taster nicht belegt ({e}) - {btn} von Hand starten
 SYS016	L	API-User {au} neu - Secret-Push angefordert
 SYS017	L	gesetzt: /system/logging: topics={lm}
-SYS018	L	Bridge-Port {p} neu in den Switch-Chip geladen (aus/ein, {w}; TODO 109)
-SYS019	L	Bridge-Port {p}: {w} geändert, Port der Management-Verbindung (oder Weg unbekannt) - nicht neu gestartet; getaggten Verkehr prüfen, ggf. Port von Hand aus/ein (TODO 109)
-SYS020	L	Bridge-Port {p}: wird nach dem Apply aus/ein geschaltet ({w}; TODO 109)
+SYS018	L	Bridge-Port {p} neu in den Switch-Chip geladen (aus/ein, {w})
+SYS019	L	Bridge-Port {p}: {w} geändert, Port der Management-Verbindung (oder Weg unbekannt) - nicht neu gestartet; getaggten Verkehr prüfen, ggf. Port von Hand aus/ein
+SYS020	L	Bridge-Port {p}: wird nach dem Apply aus/ein geschaltet ({w})
 SYS021	L	Bridge-Port {p}: aus/ein fehlgeschlagen: {e}
 SYS022	L	Probelauf: würde ein selbstsigniertes Zertifikat cfm-api für api-ssl anlegen
 SYS023	L	Zertifikat cfm-api für api-ssl angelegt (selbstsigniert), Fingerprint {fp}
@@ -1556,17 +1553,6 @@ TLC000	-	Werkzeug cfm-lease.sh
 TLC001	-	unzulässige Zeichen in den Argumenten
 TLC002	-	CFM_LEASE_PW fehlt (Passwort des Users)
 TLC003	-	Antwort gehört zu einem anderen Aufruf (zwei Aufrufe gleichzeitig) – später noch einmal
-TLN000	-	Werkzeug lower-names.sh
-TLN001	-	Manager-Module neu geladen (cfm-mgr)
-TLN002	-	WARNUNG: cfm-mgr nicht gestartet
-TLN003	-	  {dir}/{name} -> {l} (zusammengeführt, {l2} bleibt führend)
-TLN004	-	  {dir}/{name}: {l} gibt es schon, gleicher Inhalt - alte weg
-TLN005	-	  KONFLIKT {dir}/{name} und {l} mit verschiedenem Inhalt - von Hand klären
-TLN006	-	nichts umzubenennen ({d}:{b})
-TLN007	-	(--dry-run) {n} Einträge, nichts geändert
-TLN008	-	FEHLER bei SFTP:
-TLN009	-	  noch: {dir}/{name}
-TLN010	-	{n} Einträge umbenannt, {r} übrig, {k} Konflikte
 TLP000	-	Werkzeug cfm-lease-pve.py
 TLP001	-	Fehler: pvesh {k}: {e}
 TLP002	-	Fehler: pvesh /cluster/resources: {e} - gelöschte Gäste nicht geprüft
@@ -1650,7 +1636,7 @@ TNA037	-	# Vorschlag aus NetBox (netbox-adopt.py) - Standortkopplung (DR4.3): pu
 TNA038	-	wireguard.rsc: Vorschlag aus NetBox steht schon drin
 TNA039	-	# Vorschlag aus NetBox (netbox-adopt.py) - zone, dhcp usw. ergänzen und in cfmVlans aufnehmen:
 TNA040	-	vlans.rsc: Vorschlag aus NetBox steht schon drin ({v})
-TNA041	-	Plan aus NetBox als Vorschlag für die Site-Daten (TODO 55, DT2.5)
+TNA041	-	Plan aus NetBox als Vorschlag für die Site-Daten (DT2.5)
 TNA042	-	Site-Overlay (Verzeichnis mit hosts/, leases.rsc, vlans.rsc)
 TNA043	-	NetBox-Plan aus Datei (netbox-compare.py --save-plan; ohne Leases)
 TNA045	-	Dateien im Overlay ändern
@@ -1737,7 +1723,7 @@ TNC072	-	nur in NetBox (an {d})
 TNC073	-	{a} Abweichungen, {h} Hinweise
 TNC074	-	Keine Abweichungen.
 TNC075	-	NetBox-Abgleich: Site {s} <-> cfm {v}
-TNC078	-	NetBox-Planung mit cfm abgleichen (TODO 55)
+TNC078	-	NetBox-Planung mit cfm abgleichen
 TNC079	-	URL der NetBox
 TNC080	-	Slug der NetBox-Site
 TNC081	-	CA-Zertifikat (PEM) für eine NetBox mit eigenem Zertifikat
@@ -1803,7 +1789,7 @@ TNI031	-	(keiner)
 TNI032	-	 (davon {n} Werte {w})
 TNI033	-	überschrieben
 TNI034	-	zu überschreiben
-TNI035	-	Start-Import cfm -> NetBox (TODO 55 Baustein 2), mit --live regelmäßig
+TNI035	-	Start-Import cfm -> NetBox, mit --live regelmäßig
 TNI036	-	Slug der NetBox-Site (wird angelegt, wenn sie fehlt)
 TNI037	-	URL der NetBox (ohne: nur den Plan bauen)
 TNI038	-	VRF für Netze, die auch andere Standorte nutzen (DT2.6), mit --vrf-net
@@ -1870,7 +1856,7 @@ TNS025	-	DIR fehlt (oder --from wizard.json)
 TNS026	-	new-site: {f} nicht lesbar: {e}
 TNS027	-	new-site: {r} angelegt ({n} Geräte im Inventar). Weiter mit {r2}/ONBOARDING.md
 TNV000	-	Werkzeug npk-verify.py
-TNV001	-	RouterOS-Pakete vor dem Hochladen prüfen: NPK-Kennung und SHA-256 gegen die Prüfsumme von MikroTik (TODO 37, DV1.4.1); Einzelheiten im Kopf von tools/npk-verify.py.
+TNV001	-	RouterOS-Pakete vor dem Hochladen prüfen: NPK-Kennung und SHA-256 gegen die Prüfsumme von MikroTik (DV1.4.1); Einzelheiten im Kopf von tools/npk-verify.py.
 TNV002	-	keine NPK-Kennung  {f}
 TNV003	-	ungeprüft  {f} (keine Prüfsumme gefunden)
 TNV004	-	FALSCH  {f} (MikroTik {e}, Datei {g})
@@ -1912,7 +1898,7 @@ TPS004	-	FEHLER beim Holen der Dateien
 TPS006	-	{p}{n} Dateien unverändert
 TPS007	-	{p}geändert auf dem Manager:{l}
 TPS008	-	  alte lokale Fassung jeweils als <datei>~
-TPS009	-	{p}Hostfiles klein umbenannt (TODO 103):{l}
+TPS009	-	{p}Hostfiles klein umbenannt:{l}
 TPS010	-	{p}neu vom Manager:{l}
 TPS011	-	nur im Overlay (nicht auf dem Manager):{l}
 TPZ000	-	Werkzeug pcap-targets.py
@@ -1944,7 +1930,7 @@ TRC009	-	Klammern oder Anführungszeichen nicht ausgeglichen.
 TRC010	-	RouterOS liest per /file get nur ca. 60 KB; $cfmRelease weist größere Dateien unter work/ ab.
 TRC011	-	Dateien mit führendem Punkt erscheinen nicht in /file und fehlen damit im Release.
 TRC012	-	Version, Datum oder Uhrzeit ungeschützt in ein Array, das als JSON gespeichert wird: :deserialize deutet den Text beim Lesen um ("7.25.1" -> IP 7.25.0.1, "7.25" -> 7.0.0.25, "2026-10-11" -> Zeitwert). Präfix davor ("v" . $x) oder Text mit Leerzeichen dahinter.
-TRC013	-	Log-Meldung mit Umlaut oder anderem Nicht-ASCII-Zeichen: RouterOS schickt jedes solche Byte als '?' an den Syslog (TODO 70). ae/oe/ue/ss und '-' schreiben. Fehler unter cfm/work/, sonst Hinweis.
+TRC013	-	Log-Meldung mit Umlaut oder anderem Nicht-ASCII-Zeichen: RouterOS schickt jedes solche Byte als '?' an den Syslog. ae/oe/ue/ss und '-' schreiben. Fehler unter cfm/work/, sonst Hinweis.
 TRC014	-	$cfmFeat/$cfmBody "<Rolle>.<Feature>" (DG4.6): Der Name passt nicht zu lib/<Rolle>.<Feature>.rsc (a-z, 0-9, '-'), die Rolle ist weder base noch die eigene (das Manifest liefert das Modul dann nicht jedem Gerät, das es lädt) oder die Datei fehlt unter cfm/work/lib/.
 TRC015	-	FEHLER
 TRC016	-	HINWEIS
@@ -1960,7 +1946,7 @@ TRC025	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TRC026	-	Global in dieser Funktion nicht per :global angemeldet: Sie ist dort leer, ohne Fehler
 TRC027	-	cfm-Funktion gibt es nirgends: Der Aufruf läuft ohne Fehler und liefert nichts
 TRF000	-	Werkzeug rf-others.py
-TRF001	-	Andere Funknetze im 2,4-GHz-Band für wifi.rsc others zusammenstellen (TODO 51, DW3.5.1); Einzelheiten im Kopf von tools/rf-others.py und im Admin-Guide 8.7 (Andere Funknetze).
+TRF001	-	Andere Funknetze im 2,4-GHz-Band für wifi.rsc others zusammenstellen (DW3.5.1); Einzelheiten im Kopf von tools/rf-others.py und im Admin-Guide 9.5 (Andere Funknetze).
 TRF002	-	Zigbee2MQTT: configuration.yaml oder bridge/info als JSON (Kanal)
 TRF003	-	ZHA: Diagnose aus Home Assistant als JSON (Kanal, Energie-Scan in Prozent)
 TRF004	-	OpenThread: Ausgabe von ot-ctl channel und ot-ctl scan energy (Kanal, Energie in dBm)
@@ -1985,7 +1971,7 @@ TRF027	-	Energie je Kanal, z.B. 11=-82 12=-75 (leer = keine)
 TRF028	-	  APs des Standorts: {a}
 TRF029	-	neben AP (Name, mehrere mit Komma, leer = keiner)
 TRF030	-	Weiteres Funknetz? (j/n)
-TRF031	-	Keine Datei angegeben - interaktiv. Wo die Werte stehen: Admin-Guide 8.7 (Andere Funknetze).
+TRF031	-	Keine Datei angegeben - interaktiv. Wo die Werte stehen: Admin-Guide 9.5 (Andere Funknetze).
 TRF032	-	Für wifi.rsc (ersetzt "others"={{}}):
 TRF033	-	Wizard, Energie für {k}: {f}
 TRL000	-	Werkzeug release-check.py
@@ -2025,7 +2011,7 @@ TSU005	-	survey.py [--github [--repo besitzer/name]] [antwort.md …] [--lang de
 TSU006	-	{f}: nicht lesbar ({e})
 TSU007	-	Issues von {repo} nicht abrufbar: {e}
 TUM000	-	Werkzeug upgrade-mirror.py
-TUM001	-	Befristeter Spiegel für das eingebaute RouterOS-Update (TODO 38, DV1.5); Einzelheiten im Kopf von tools/upgrade-mirror.py und in tools/README_de.md.
+TUM001	-	Befristeter Spiegel für das eingebaute RouterOS-Update (DV1.5); Einzelheiten im Kopf von tools/upgrade-mirror.py und in tools/README_de.md.
 TUM002	-	  {r}: keine NPK-Kennung, verworfen
 TUM003	-	  geladen: {r} ({n} Bytes)
 TUM004	-	Zielversion, z.B. 7.24.5 oder 7.25beta5
@@ -2053,7 +2039,7 @@ TUP011	-	ABBRUCH: i18n build ({l}) fehlgeschlagen
 TUP012	-	ABBRUCH: i18n build der Bootstrap-Datei fehlgeschlagen
 TUP013	-	Sprache: {l}
 TUP014	-	ABBRUCH: {d}:{b}/meta/inventory.rsc enthält echte Seriennummern ({e}...).\nEin Upload der Vorlage würde sie überschreiben, die Geräte fänden ihr Manifest nicht mehr.\nOhne --seed-inventory hochladen (Inventar bleibt unangetastet) oder --force erzwingen.
-TUP015	-	Hostfiles klein hochgeladen (TODO 103):{l}
+TUP015	-	Hostfiles klein hochgeladen:{l}
 TUP016	-	Site-Daten nicht hochgeladen (führt der Manager; --site lädt sie hoch, tools/pull-site.sh holt sie)
 TUP017	-	--site: aus der Vorlage ergänzt (nicht im Overlay):{l}
 TUP018	-	--site: Profile der Vorlage fehlen in profiles.rsc des Overlays: {l} (bei Bedarf nachtragen, Admin-Guide 4)
@@ -2073,14 +2059,10 @@ TUP031	-	FEHLER: {f} würde beim Hochladen sofort ausgeführt - umbenennen
 TUP032	-	Bootstrap hochgeladen: {f} (Wurzelverzeichnis)
 TUP033	-	Nächster Schritt auf dem Gerät: Kopf prüfen, dann /import {f}
 TUP034	-	/system script run cfm-mgr (nimmt geänderte lib/mgr-*.rsc aus work/), dann $cfmDiff und $cfmRelease msg="…"
-TUP035	-	geänderte Manager-Module direkt vor dem Release importieren: /import cfm/work/lib/<modul>.rsc verbose=no je geändertem lib/mgr-*.rsc (nicht cfm-mgr - der lädt die alten), dann $cfmDiff und $cfmRelease msg="…" (Admin-Guide 8.1, Übergang)
 TUP036	-	Nächster Schritt am Manager: {h}
-TUP037	-	Der Manager hat noch den Lader vor DM1.4 (cfm-mgr ohne cfmMgrFromWork).
-TUP038	-	Lader des Managers nicht ermittelt (ssh) - nächster Schritt am Manager:
-TUP039	-	  mit cfmMgrFromWork in cfm-mgr (DM1.4): {h}
-TUP040	-	  ohne (Lader vor DM1.4): {h}
 TUP041	-	(Ersteinrichtung: Bootstrap mit --bootstrap hochladen, dann /import bootstrap-manager.rsc)
 TUP042	-	rsc-strip.py konnte nicht alle Dateien bearbeiten - nichts hochgeladen; mit --keep-comments geht es mit Kommentaren
+TUP043	-	FEHLER: Auf {d} läuft noch ein älterer Stand:{l}. Auf {new} geht es nur ab {n}: erst {n} einspielen (Archiv cfm-{n} von GitHub, tools/upload-seed.sh, $cfmRelease), warten, bis alle Geräte und Ringe es haben ($cfmStatus), dann diesen Aufruf wiederholen. Nichts hochgeladen.
 TWB000	-	Werkzeug wlan-btm.py
 TWB001	-	keine MAC: {s}
 TWB002	-	ja
@@ -2181,16 +2163,13 @@ WIF030	L	eigenes Radio {mi}: Band {b} aus (wifi.rsc radios)
 WIF031	L	eigenes Radio {mi}: Band {b} wieder an
 WIF032	L	eigene Radios: Band aus/an nicht gesetzt: {e}
 WIF033	L	lib/lib-wifi.rsc fehlt im Manifest (DG4.3)
-WIF034	L	Paket wifi-qcom-ac: SSIDs bekommen ihr VLAN nicht vom CAPsMAN (TODO 23) - Rolle ap hier nicht verwenden
+WIF034	L	Paket wifi-qcom-ac: SSIDs bekommen ihr VLAN nicht vom CAPsMAN - Rolle ap hier nicht verwenden
 WIF035	L	CAPsMAN-Zertifikate würden erneuert (verbunden: {cur}, bisher: {oldCm}, jetzt: {cmS})
 WIF036	L	CAPsMAN-Zertifikate erneuert (verbunden: {cur}, bisher: {oldCm}, jetzt: {cmS})
 WIF037	L	mld-datapath nicht gesetzt: {e}
 WIF038	L	Radio {rn}: Band {b} aus (wifi.rsc radios)
 WIF039	L	Radio {rn}: CAPsMAN mit lokalem Fallback {cfg}, Datapath {mdpn}
 WIF040	L	Radio {rn} -> CAPsMAN, Datapath {dp}
-WIF041	L	slaves-static nicht abgeschaltet: {e}
-WIF042	L	statischer virtueller AP {vn} (an {mi}, ohne cfm-Kommentar) würde entfernt
-WIF043	L	statischer virtueller AP {vn} (an {mi}) entfernt - Rest aus slaves-static
 WIF044	L	SSID {ssid} {st}: Interface {nm} geschaltet
 WIF045	-	# cfm (Rolle capsman): CAPs mit veralteten Interfaces nacheinander neu provisionieren (~3 s ohne WLAN je AP),\n# danach den Schaltzustand der SSIDs durchsetzen. Die Liste schreibt jeder Apply neu.\n
 WIF046	-	# cfm (Rolle capsman): ALLE CAPs nacheinander neu provisionieren (~3 s ohne WLAN je AP), mit capsmanRadios\n# zuletzt die eigenen Radios; danach den Schaltzustand der SSIDs durchsetzen. Z.B. nach dem Umschalten von MLO.\n
@@ -2291,22 +2270,22 @@ WIZ145	-	- [ ] Außerhalb von cfm (nur Gegenstelle, wird nicht angefasst): {list
 WIZ146	-	Schneller mit der Warteschlange am Manager (Admin-Guide 7.1): erst jedes neue Gerät registrieren (Schritt 1 unten),\ndann die Befehle hier. Der Manager schaltet einen Port nach dem anderen frei und macht erst weiter, wenn das vorige Gerät\n„ok“ meldet. Bestandsgeräte und Geräte hinter Switches ohne cfm bleiben von Hand (wie unten). Scheitert ein Gerät oder\nfehlt seine Gegenstelle noch, hält die Warteschlange an: `$cfmOnboardQueue` zeigt den Stand, `start` macht weiter.
 WIZ147	-	Oder mit Liste: `onboarding-queue.csv` (liegt neben dieser Datei) um Seriennummern und Aufkleber-Passwörter ergänzen,\nauf den Manager laden (WebFig > Files) und `$cfmOnboardQueue add file=onboarding-queue.csv` – registriert und trägt alle in\neinem Schritt ein, die Datei mit Passwörtern löscht der Manager danach. Dann `$cfmOnboardQueue start`.
 WIZ148	-	- [ ] Management-Port: dein PC an `{dev}` Port `{port}` – dort liegt das MGMT-VLAN {mv} ohne Tagging. Am PC eine\n  feste Adresse {ip}/24 mit Gateway {gw} eintragen (im MGMT-VLAN gibt es kein DHCP). Der Port gilt ab dem ersten\n  Apply von {dev}; bis dahin erreichst du das Gerät wie bisher (Werks-Config 192.168.88.1).
-WIZ149	-	- [ ] WireGuard-Fernzugang (Admin-Guide 8.8): am PC `tools/wg-client-setup.sh genkey`, den Public Key als Peer in\n  `wireguard.rsc` eintragen (z.B. `"laptop"={{"pubkey"="…";"addr"=2}}`), `$cfmRelease`. Am Internet-Router UDP 13231 an\n  die WAN-Adresse von {r} weiterleiten, dann `tools/wg-client-setup.sh connect …` (Befehl im Admin-Guide).
+WIZ149	-	- [ ] WireGuard-Fernzugang (Admin-Guide 10.4): am PC `tools/wg-client-setup.sh genkey`, den Public Key als Peer in\n  `wireguard.rsc` eintragen (z.B. `"laptop"={{"pubkey"="…";"addr"=2}}`), `$cfmRelease`. Am Internet-Router UDP 13231 an\n  die WAN-Adresse von {r} weiterleiten, dann `tools/wg-client-setup.sh connect …` (Befehl im Admin-Guide).
 WIZ150	-	## {n}. Danach
 WIZ151	-	- [ ] `$cfmStatus`: alle Geräte „ok“; `$cfmLinks` vergleicht die Verkabelung mit `links` aus den Hostfiles.
 WIZ152	-	- [ ] Weitere Funktionen nach Bedarf, jeweils mit Kapitel im Admin-Guide:
-WIZ160	-	WireGuard-Fernzugang für Admins (8.8)
-WIZ161	-	Standorte koppeln, DynDNS (8.17)
+WIZ160	-	WireGuard-Fernzugang für Admins (10.4)
+WIZ161	-	Standorte koppeln, DynDNS (10.5)
 WIZ162	-	Benachrichtigungen, z.B. an Home Assistant (8.9)
-WIZ163	-	LibreNMS mit SNMPv3 und Syslog (8.12), Graylog (8.15)
-WIZ164	-	Git-Sicherung (6.5)
-WIZ165	-	Zertifikate für WebFig und API, z.B. Let's Encrypt (8.20)
-WIZ166	-	NetBox: planen und abgleichen (8.21)
-WIZ167	-	Feste Leases von außen eintragen, z.B. Proxmox (8.22)
-WIZ168	-	IPv6 (8.24)
-WIZ169	-	Home Assistant: Clients je AP, SSID und Ports schalten, Gerätezustand (6.7–6.10)
-WIZ170	-	WLAN-Kanäle planen (8.19), Steering (8.16)
-WIZ171	-	Freigaben für Cloud-Geräte (8.18), DNS-Sperren (8.14)
+WIZ163	-	LibreNMS mit SNMPv3 und Syslog (11.5), Graylog (11.6)
+WIZ164	-	Git-Sicherung (11.10)
+WIZ165	-	Zertifikate für WebFig und API, z.B. Let's Encrypt (11.9)
+WIZ166	-	NetBox: planen und abgleichen (11.7)
+WIZ167	-	Feste Leases von außen eintragen, z.B. Proxmox (11.8)
+WIZ168	-	IPv6 (10.6)
+WIZ169	-	Home Assistant: Clients je AP, SSID und Ports schalten, Gerätezustand (11.1–11.4)
+WIZ170	-	WLAN-Kanäle planen (9.2), Steering (9.6)
+WIZ171	-	Freigaben für Cloud-Geräte (10.2), DNS-Sperren (10.1)
 WIZ180	-	- [ ] Der Manager ist selbst Router: Er legt das MGMT-VLAN {mv} mit dem Gateway {gw} selbst an und reicht es an `{uplink}`\n  getaggt an die Geräte dahinter weiter – vorher muss nichts getaggt ankommen. Bis dahin über seine heutige Adresse.
 WIZ181	-	2. Im Terminal des Geräts `/import bootstrap-manager.rsc`: **ohne Reset** (`clean` und `apply` stehen auf "no") – legt User\n   `cfm`, den Schlüssel, das MGMT-VLAN-Interface mit {ip}/24 an und nimmt den Manager auf, ohne seine Config\n   anzuwenden. Die Bridge muss `bridge` heißen (vorher umbenennen, 7.3). Am Ende steht im Log `{bst025}`.
 WIZ182	-	Danach den Manager {name} selbst (Bestand, Admin-Guide 7.3): ersten Apply prüfen, anwenden, Reste ansehen. Der Uplink\nmuss das Profil behalten, das die Gegenseite heute liefert.
@@ -2339,7 +2318,7 @@ WIZ216	-	Neu aufbauen
 WIZ217	-	Alle Geräte sind neu oder du kennst ihre Daten: Netz, Geräte und Verkabelung im Dialog eingeben.
 WIZ218	-	Los geht's
 WIZ219	-	Laufender Gerätepark
-WIZ220	-	Auf jedem Gerät <code>/export terse file=&lt;name&gt;</code>, die Dateien über Winbox oder WebFig (Files) herunterladen und hier auswählen (mehrere auf einmal). Schneller mit SSH: eine Sammeldatei aller Geräte samt Nachbarn (Admin-Guide 6.11). Übernommen werden Name, Modell, Seriennummer, MGMT-IP, Port-Profile und VLANs, mit Nachbarn auch Uplink und Gegenstelle.
+WIZ220	-	Auf jedem Gerät <code>/export terse file=&lt;name&gt;</code>, die Dateien über Winbox oder WebFig (Files) herunterladen und hier auswählen (mehrere auf einmal). Schneller mit SSH: eine Sammeldatei aller Geräte samt Nachbarn (Admin-Guide 6.5). Übernommen werden Name, Modell, Seriennummer, MGMT-IP, Port-Profile und VLANs, mit Nachbarn auch Uplink und Gegenstelle.
 WIZ221	-	NetBox oder gespeicherte Sitzung
 WIZ222	-	Eine <code>wizard.json</code> von früher, oder den NetBox-Export: Custom Script <i>cfm-Export</i> in NetBox oder <code>tools/netbox-export.py</code> (Admin-Guide 6.1). Geräte, Kabel, Port-Profile und VLANs kommen dann aus NetBox.
 WIZ223	-	Der Stand wird in diesem Browser gespeichert und ist beim nächsten Öffnen wieder da. „wizard.json speichern“ im letzten Schritt sichert ihn als Datei.
@@ -2419,7 +2398,7 @@ WIZ297	-	Bänder
 WIZ298	-	Clients trennen
 WIZ299	-	alte Geräte (WPA2, ohne FT)
 WIZ300	-	SSID hinzufügen
-WIZ301	-	Kanäle, Sendeleistung, Steering und weitere WLAN-Einstellungen übernimmt der Wizard aus der Vorlage; anpassen in wifi.rsc (Admin-Guide 4.4, 8.19).
+WIZ301	-	Kanäle, Sendeleistung, Steering und weitere WLAN-Einstellungen übernimmt der Wizard aus der Vorlage; anpassen in wifi.rsc (Admin-Guide 4.4, 9.2).
 WIZ302	-	Optional. Was hier leer bleibt, ist aus und lässt sich jederzeit in global.rsc nachtragen.
 WIZ303	-	Syslog-Server
 WIZ304	-	Ein echter Syslog-Server, z.B. LibreNMS oder Graylog – nicht der Manager.

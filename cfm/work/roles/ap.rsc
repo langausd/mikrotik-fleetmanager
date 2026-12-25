@@ -23,13 +23,12 @@
 :onerror e in={ :set qac [:len [/system/package/find where name="wifi-qcom-ac" and !disabled and !available]] } do={ :set qac [:len [/system/package/find where name="wifi-qcom-ac" and !disabled]] }
 :if ($qac > 0) do={ $cfmWarn {%WIF034%} }
 
-# CAPsMAN-Geräte aus dem Manifest (fehlt cm bei einem Manager vor DW1.5: alle Manager, Namen offen lassen)
+# CAPsMAN-Geräte aus dem Manifest
 :local cmA ({}); :local cmN ({})
 :foreach c in=($cfmMf->"cm") do={
   :set ($cmA->[:len $cmA]) [:tostr ($c->"ip")]
   :set ($cmN->[:len $cmN]) [:tostr ($c->"n")]
 }
-:if ([:len $cmA] = 0) do={ :set cmA ($cfmG->"managers") }
 :local cmS ""
 :foreach n in=$cmN do={ :set cmS ($cmS . "," . $n) }
 :if ([:len $cmS] > 0) do={ :set cmS [:pick $cmS 1 [:len $cmS]] }
@@ -150,7 +149,7 @@ $cfmPskMissing
 # (cfm-<key> bzw. cfm-<key>-<Band>g; deren Datapath: Bridge + VLAN, cfm-iso bei isolierten VLANs). Normal aus - das
 # Skript cfm-fallback (unten) schaltet ihn ein, wenn der CAP ~20 s keinen CAPsMAN hat, und beim Wiederverbinden aus;
 # der Apply rührt den Schaltzustand nicht an. Die vom CAPsMAN angelegten virtuellen APs nimmt RouterOS im Fallback
-# außer Betrieb, auch mit slaves-static und lokaler Konfiguration daran (Hardware 2026-11-16).
+# außer Betrieb (Hardware 2026-11-16).
 # /interface/wifi steht nicht in cfmMenus (das Audit meldete sonst jedes Radio und jedes Interface des CAPsMAN als
 # unverwaltet): hier bei jedem Lauf indizieren, damit der Abgleich fb-… auch nach dem Entfernen von fallback abräumt
 :global cfmIndex
@@ -172,41 +171,6 @@ $cfmIndex "/interface/wifi"
     }
   }
 }
-# slaves-static (DW1.8) braucht der Fallback nicht mehr: Mit slaves-static bekamen die virtuellen APs bei jedem
-# Neuprovisionieren neue Namen, die alten blieben liegen (TODO 85). Ist es noch an, einmal abschalten - das trennt den
-# CAP kurz vom CAPsMAN (DW1.9); danach räumt der zweite Apply die übrig gebliebenen statischen auf (unten)
-:local cst ""
-:onerror e in={ :set cst [:tostr [/interface/wifi/cap/get slaves-static]] } do={}
-:local sstOn ($cst = "true" or $cst = "yes")
-:if ($sstOn) do={
-  :onerror e in={
-    $cfmSet m="/interface/wifi/cap" p=({"slaves-static"="no"})
-    :if ($cfmDry != true) do={ :global cfmApFollow; :set cfmApFollow true }
-  } do={ $cfmLog ({%WIF041 e=$e%}) }
-}
-# Übrig gebliebene statische virtuelle APs (TODO 85, DW1.12): Ohne slaves-static legt der CAPsMAN seine virtuellen
-# APs dynamisch an; statische mit master-interface ohne Kommentar cfm… stammen aus der Zeit mit slaves-static (je
-# Neuprovisionieren neue, die alten deaktiviert). Entfernen - nicht im Apply, der slaves-static gerade abschaltet (dort
-# sind sie noch in Gebrauch), nicht auf dem CAPsMAN-Gerät (dessen eigene Radios haben statische virtuelle APs aus der
-# Provisionierung). Eigene von Hand: Kommentar mit "cfm" beginnen lassen (z.B. cfm-override), dann bleiben sie.
-# Achtung: Ohne eigenen Kommentar zeigt RouterOS am Interface den des Datapaths ("cfm:wdp…") - der zählt nicht.
-:global cfmIsCapsman
-:if (!$sstOn and ![$cfmIsCapsman]) do={
-  :foreach i in=[/interface/wifi/find where !dynamic] do={
-    :local mi ""
-    :onerror e in={ :set mi [:tostr [/interface/wifi/get $i master-interface]] } do={}
-    :local cm [:tostr [/interface/wifi/get $i comment]]
-    # "cfm:wdp…" ist der Kommentar des Datapaths, den RouterOS am Interface ohne eigenen Kommentar zeigt (2026-11-17)
-    :if ([:len $mi] > 0 and (!($cm ~ "^cfm") or ($cm ~ "^cfm:wdp"))) do={
-      :local vn [/interface/wifi/get $i name]
-      :if ($cfmDry = true) do={ $cfmLog ({%WIF042 vn=$vn mi=$mi%}) } else={
-        /interface/wifi/remove $i
-        $cfmLog ({%WIF043 vn=$vn mi=$mi%})
-      }
-    }
-  }
-}
-
 # Isolierte VLANs (DP3.1): WLAN-Interfaces, deren Bridge-Port in einem isolierten VLAN liegt, in die Liste
 # cfm-iso - sofern der Datapath sie nicht schon selbst einträgt (der CAPsMAN gibt interface-list nicht an die CAPs
 # weiter, Hardware 2026-11-04). Gilt für Interfaces, die beim Apply bestehen.

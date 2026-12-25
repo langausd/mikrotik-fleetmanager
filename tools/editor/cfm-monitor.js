@@ -15,7 +15,7 @@
   document.getElementById('cfmwl')?.remove();
   const KEEP = 24 * 3600e3;
   const PAL = ['#1f77b4', '#e8710a', '#2ca02c', '#9467bd', '#8c564b', '#d6338a', '#12939a', '#a39e14', '#5f6b6d', '#c62828'];
-  const S = { ident: '', tab: 'wlan', mgr: false, findOk: true, mgrAddr: '', isCm: true, cms: [], every: 10, span: 3600e3, timer: null, busy: false, tick: 0, first: true,
+  const S = { ident: '', tab: 'wlan', mgr: false, mgrAddr: '', isCm: true, cms: [], every: 10, span: 3600e3, timer: null, busy: false, tick: 0, first: true,
     ifs: {}, caps: {}, names: {}, alias: {}, cur: {}, hist: {}, ev: [], logEv: [], logKeys: {}, off: 0, err: '', last: 0, saved: 0 };
   const KEY = 'cfm-wlan:' + location.host;
   const $ = (sel) => root.querySelector(sel);
@@ -446,7 +446,7 @@
   // CAPsMAN laut Manifest des Agents (Feld cm, DW1.5: Name und Adresse); ohne Manifest: läuft hier der Dienst?
   // Manager? Sonst die Adresse, von der dieses Gerät zuletzt gezogen hat (state.json des Agents)
   async function detect() {
-    for (const n of ['cfm/mf.mf', 'flash/cfm/mf.mf']) {
+    for (const n of ['cfm-ram/mf.mf', 'cfm/mf.mf']) {
       try {
         const t = await readFile(n);
         if (t === null) continue;
@@ -465,9 +465,6 @@
     }
     S.mgr = ((await rest('GET', '/system/script?name=cfm-mgr').catch(() => [])) || []).length > 0;
     if (S.mgr) {
-      // Manager-Module vor DU1.4: dort ist $cfmFind noch der alte interne Helfer (heute $cfmIds)
-      const net = ((await rest('GET', '/system/script?name=cfm-mgr-net').catch(() => [])) || [])[0];
-      S.findOk = !net || net.source === undefined || String(net.source).includes(':global cfmFind do={');
       return;
     }
     for (const n of ['cfm/state.json', 'flash/cfm/state.json']) {
@@ -553,10 +550,6 @@
     if (!m || S.tab !== 'find') return;
     if (!S.mgr) {
       m.replaceChildren(el('div', { class: 'hinweis' }, {%MON037 x=(S.mgrAddr ? ': ' : '.')%}, ...(S.mgrAddr ? [wf(S.mgrAddr, S.mgrAddr)] : [])));
-      return;
-    }
-    if (!S.findOk) {
-      m.replaceChildren(el('div', { class: 'note' }, {%MON038%}));
       return;
     }
     let form = $('.ff');

@@ -27,7 +27,7 @@ import sitewizard as sw  # noqa: E402
 NODE = shutil.which("node")
 DATE = "2026-12-10"
 
-# Sammeldatei wie aus der SSH-Schleife in Admin-Guide 6.11: Router, Switch, AP; MGMT heißt "MGMT" (VLAN 99)
+# Sammeldatei wie aus der SSH-Schleife in Admin-Guide 6.5: Router, Switch, AP; MGMT heißt "MGMT" (VLAN 99)
 BUNDLE = """### cfm-device 10.0.99.1
 # 2026-12-08 21:00:00 by RouterOS 7.20.4
 # software id = AAAA-BBBB

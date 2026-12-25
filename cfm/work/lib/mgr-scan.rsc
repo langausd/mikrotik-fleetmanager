@@ -87,7 +87,7 @@
   :return $c
 }
 :global cfmWifiScan do={
-  :global cfmLower
+  :global cfmSt
   :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmPad; :global cfmExec; :global cfmEnrolled
   :global cfmWrite; :global cfmCapsmen; :global cfmLoadData; :global cfmWifi; :global cfmScanW; :global cfmScanOv
   :global cfmOthCost; :global cfmOthSig; :global cfmOthOv; :global cfmOthNear; :global cfmHostName; :global cfmScanBlk
@@ -302,7 +302,7 @@
   :local na [:len $aps]
   :if ($na = 0) do={ :put {%SCN040%}; :return false }
   # andere Funknetze (TODO 51) aus dem Arbeitsstand
-  :onerror e in={ $cfmLoadData ver=0 } do={ :put ({%SCN041 e=$e%}) }
+  :onerror e in={ $cfmLoadData ver=0 } do={ :global cfmMgrData; :set cfmMgrData 0; :put ({%SCN041 e=$e%}) }
   :local oth ($cfmWifi->"others")
   :if ([:typeof $oth] != "array") do={ :set oth ({}) }
   :foreach k,e in=$oth do={
@@ -326,7 +326,7 @@
   :global cfmChLive
   :local live [$cfmChLive inv=$inv]
   :for i from=0 to=($na - 1) do={
-    :local st [$cfmJson ($b . "/state/" . [$cfmLower ($aps->$i)] . "/status.dat")]
+    :local st [$cfmSt ($aps->$i)]
     :local cq ""
     :foreach r in=($st->"radios") do={
       :local ch [:pick [:tostr ($r->1)] 1 99]

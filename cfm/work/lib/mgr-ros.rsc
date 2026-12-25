@@ -110,13 +110,13 @@
 
 # Paketversionen löschen, die kein Gerät installiert hat und kein offener Auftrag nennt
 :global cfmPkgPrune do={
-  :global cfmLower
+  :global cfmSt
   :global cfmPkgDir; :global cfmInvLoad; :global cfmJson; :global cfmMB
   :local b [$cfmMB]
   :local pd [$cfmPkgDir]
   :local used ({})
   :foreach name,d in=[$cfmInvLoad] do={
-    :local r [:tostr ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"ros")]
+    :local r [:tostr ([$cfmSt $name]->"ros")]
     :set ($used->[:pick $r 0 [:find ($r . " ") " "]]) 1
   }
   :foreach name,o in=[$cfmJson ($b . "/meta/upgrade.dat")] do={ :set ($used->[:pick [:tostr ($o->"rv")] 1 99]) 1 }
@@ -134,10 +134,31 @@
   :return $n
 }
 
+# Liegt Version $1 in einem der Bereiche $2 (device-mode allowed-versions, "7.24.4..7.*,7.23.7..7.23.*")? "*" steht für
+# jede Fortsetzung, ein Eintrag ohne ".." für genau diese Version
+:global cfmVerIn do={
+  :global cfmVerGe
+  :local v [:tostr $1]
+  :local t ([:tostr $2] . ",")
+  :local r false
+  :while ([:len $t] > 0) do={
+    :local p [:find $t ","]
+    :local x [:pick $t 0 $p]
+    :set t [:pick $t ($p + 1) [:len $t]]
+    :local q [:find $x ".."]
+    :local lo $x; :local hi $x
+    :if ([:typeof $q] = "num") do={ :set lo [:pick $x 0 $q]; :set hi [:pick $x ($q + 2) [:len $x]] }
+    :if ([:len $x] > 0 and [$cfmVerGe $v $lo]) do={
+      :local st [:find $hi "*"]
+      :if ([:typeof $st] = "num") do={ :if ([:pick ($v . ".") 0 $st] = [:pick $hi 0 $st]) do={ :set r true } } else={ :if ([$cfmVerGe $hi $v]) do={ :set r true } }
+    }
+  }
+  :return $r
+}
 :global cfmUpgrade do={
-  :global cfmLower
+  :global cfmSt
   :global cfmMB; :global cfmInvLoad; :global cfmJson; :global cfmWrite; :global cfmManifests
-  :global cfmPush; :global cfmVerGe; :global cfmPkgFetch; :global cfmPkgPrune; :global cfmPkgDir
+  :global cfmPush; :global cfmVerGe; :global cfmVerIn; :global cfmPkgFetch; :global cfmPkgPrune; :global cfmPkgDir
   :global cfmIsPrimary; :global cfmNow; :global cfmDtNum; :global cfmLoadData; :global cfmPad
   :global cfmEnrolled; :global cfmMiB; :global cfmHostName
   :local hn [$cfmHostName $host]; :local host $hn
@@ -149,7 +170,7 @@
   :if ([:len $ver] = 0 and $cancel != "yes") do={
     :if ([:len $ord] = 0) do={ :put {%ROS007%} }
     :foreach name,o in=$ord do={
-      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
+      :local s [$cfmSt $name]
       :local w {%ROS039%}
       :if ([:len [:tostr ($o->"at")]] > 0) do={ :set w [:pick [:tostr ($o->"at")] 1 99] }
       :put ([$cfmPad $name 10] . [$cfmPad ([:tostr ($s->"ros")] . " -> " . [:pick [:tostr ($o->"rv")] 1 99]) 32] . [$cfmPad $w 18] . [:tostr ($s->"upg")])
@@ -203,7 +224,7 @@
   :local plan ({})
   :local err ""
   :foreach name,d in=$tg do={
-    :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
+    :local s [$cfmSt $name]
     :local cur [:tostr ($s->"ros")]
     :set cur [:pick $cur 0 [:find ($cur . " ") " "]]
     :local arch [:tostr ($s->"arch")]
@@ -212,8 +233,14 @@
       :if ($cur = $ver) do={ :put ({%ROS015 name=$name ver=$ver%}) } else={
         :local how "upgrade"
         :if (![$cfmVerGe $ver $cur]) do={ :set how "downgrade" }
-        :set ($plan->$name) ({"arch"=$arch;"pkgs"=$pk;"how"=$how;"cur"=$cur;"fs"=($s->"fs")})
-        :foreach p in=$pk do={ :set ($need->($arch . "|" . $p)) 1 }
+        # ab 7.25.3 installiert RouterOS nur Versionen aus allowed-versions (device-mode), sonst startet es nur neu
+        :local av [:tostr ($s->"av")]
+        :if ([:len $av] > 1 and ![$cfmVerIn $ver [:pick $av 1 [:len $av]]]) do={
+          :put ({%ROS046 name=$name ver=$ver av=[:pick $av 1 [:len $av]]%})
+        } else={
+          :set ($plan->$name) ({"arch"=$arch;"pkgs"=$pk;"how"=$how;"cur"=$cur;"fs"=($s->"fs")})
+          :foreach p in=$pk do={ :set ($need->($arch . "|" . $p)) 1 }
+        }
       }
     }
   }
@@ -237,6 +264,8 @@
     :local wat ""
     :if ([:len $when] > 0) do={ :set wat ("@" . $when) }
     # Präfixe wie bei rv: :deserialize machte aus der Adresse sonst einen IP-Wert
+    # noch einmal lesen: Der Tick kann seit dem Anfang Aufträge ausgetragen haben
+    :set ord [$cfmJson $of]
     :foreach name,pl in=$ok do={ :set ($ord->$name) ({"rv"=("v" . $ver);"at"=$wat;"id"=$id;"how"="upgrade";"via"=$vi;"mirror"=("m" . $mip);"files"=({})}) }
     $cfmWrite $of [:serialize to=json $ord]
     $cfmManifests
@@ -302,6 +331,8 @@
   :local wat ""
   :if ([:len $when] > 0) do={ :set wat ("@" . $when) }
   :local path ([$cfmPkgDir] . "/" . $ver)
+  # noch einmal lesen: Das Laden der Pakete dauert, der Tick kann inzwischen Aufträge ausgetragen haben
+  :set ord [$cfmJson $of]
   :foreach name,pl in=$plan do={
     :local fl ({})
     :foreach p in=($pl->"pkgs") do={ :set ($fl->[:len $fl]) ($got->(($pl->"arch") . "|" . $p)) }
@@ -321,7 +352,7 @@
 
 # Erledigte Aufträge (Gerät meldet die Zielversion) austragen, danach Pakete aufräumen
 :global cfmUpgTick do={
-  :global cfmLower
+  :global cfmSt
   :global cfmMB; :global cfmJson; :global cfmWrite; :global cfmManifests; :global cfmPkgPrune
   :local b [$cfmMB]
   :local of ($b . "/meta/upgrade.dat")
@@ -330,7 +361,7 @@
   :local no ({})
   :local done 0
   :foreach name,o in=$ord do={
-    :local r [:tostr ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"ros")]
+    :local r [:tostr ([$cfmSt $name]->"ros")]
     :local tv [:pick [:tostr ($o->"rv")] 1 99]
     :if ([:pick $r 0 [:find ($r . " ") " "]] = $tv) do={
       :set done ($done + 1)

@@ -30,7 +30,6 @@ APL026	L	no manager reachable
 APL027	L	v{v} is marked as faulty - skipped (force on the manager: $cfmPush host={name} force=yes)
 APL028	L	applying v{v} (roles: base,{role})
 APL029	L	Apply v{v} failed ({aerr}) -> rollback
-APL030	L	slaves-static changed - a second apply follows as soon as the CAP is connected again
 APL031	L	RouterOS {tv} not installed - job failed
 APL032	L	RouterOS {tv}: {via} offers {lv} - nothing installed
 APL033	L	Not enough space: {free} KB free, {req} KB needed
@@ -69,17 +68,17 @@ APL065	L	audit {op} {ref} {m}{sum}
 APL066	-	 -> removed
 APL067	-	 -> ERROR {e}
 APL068	-	\n… truncated (over 50 000 characters)\n
-APL069	L	CAP connected again - second apply after slaves-static
 APL070	L	:{v} v{v} applied {st}
 APL071	-	... ({n} characters)
 APL072	-	# Target objects
 APL074	L	Watchdog - apply still running, skipped once: next check after another interval, then rollback even if the apply hangs
 APL075	L	{f} not readable by name, read via the file list (attempt {t})
 APL076	L	file {f} not readable ({n} attempts)
-APL077	L	short-lived files removed from {dir} ({n}) - manifests, downloads and outputs are now under {tmp} (RAM, spares the flash)
+APL077	L	short-lived files removed from {dir}/ ({n}) - manifests and outputs are now under {tmp} (RAM, spares the flash)
 APL078	L	v{v} not applied: not enough space for the backup ({free} KB free, {req} KB needed) - delete old files from the flash
 APL079	L	files of v{v} downloaded again after the reboot (dl/ is in RAM)
 APL080	L	files of the applied version not loadable: {e}
+APL081	L	v{v} checked (reapply), nothing to change
 APL900	-	Warning: 
 AUT000	-	Manager automation
 AUT001	L	{name} reports secrets v{sv} after the push (vault v{vv}) - secret push now
@@ -120,7 +119,7 @@ BRB016	-	Options
 BRB017	-	on
 BRB018	-	on (for now, see O8: otherwise a device in cfm operation would fall back to the stub on installation)
 BRB019	-	Afterwards
-BRB020	-	After a reset the device shows up as `cfm-new` in onboarding VLAN 88 (DHCP and 192.168.88.1). Adopt it on the manager with `$cfmRegister` (without `pw=` once the manager uses the onboarding key, TODO 79) and `$cfmOnboard`. On the WebFig login page the "cfm" button starts the editor, monitor or cfm-DNS.
+BRB020	-	After a reset the device shows up as `cfm-new` in onboarding VLAN 88 (DHCP and 192.168.88.1). Adopt it on the manager with `$cfmRegister` (without `pw=` once the manager uses the onboarding key) and `$cfmOnboard`. On the WebFig login page the "cfm" button starts the editor, monitor or cfm-DNS.
 BRB021	-	Branding package put together: {out}
 BRD000	-	Branding package (stub, login page)
 BRD001	-	cfm: login to the REST API failed.
@@ -223,7 +222,6 @@ CHK057	L	{vw}subnet ID {sid} already belongs to VLAN {n}
 CHK058	L	{vw}does not work with isolate (the filter of isolated VLANs only knows IPv4, DP3.1)
 CHK059	L	vlans.rsc: IPv6 without ipv6.prefix and ipv6.ula in global.rsc - addresses only via DHCPv6-PD (hostfile wan.dhcp6=yes on the router)
 CHK060	L	vlans.rsc: IPv6 with VRRP (routerId on {vrN}): only the router with routerId 1 does IPv6, without failover (DR5.1)
-CHK061	L	File names with uppercase letters (TODO 103): {l} - the manager looks for them in lowercase; run tools/lower-names.sh <user>@<manager> once (also on the backup manager)
 CHK062	-	Warning: {w}
 CHK063	-	Error: {x}
 CHK064	-	Note: {x}
@@ -316,7 +314,7 @@ CHK150	-	wifi.rsc switch, SSID {k}
 CHK151	-	wifi.rsc fallback, SSID {k}
 CHK152	L	inventory: MGMT IP {ip} used twice ({ip2}, {n})
 CHK153	L	inventory: {n}: role {r} without roles/{r2}.rsc
-CHK154	L	inventory: {n} has the package wifi-qcom-ac - SSIDs there do not get their VLAN from CAPsMAN (TODO 23)
+CHK154	L	inventory: {n} has the package wifi-qcom-ac - SSIDs there do not get their VLAN from CAPsMAN
 CHK155	L	inventory: {n} has no hosts/{n2}.rsc
 CHK156	-	hosts/{n}.rsc bonds
 CHK157	-	hosts/{n}.rsc portSwitch
@@ -380,7 +378,6 @@ CHK214	L	global.rsc users: cfm-netbox is the user of the NetBox comparison (DT2.
 CHK215	L	{rel}: line {ln}: not a valid OpenSSH public key ("<type> <base64> [comment]", type ssh-ed25519, ssh-rsa or sk-ssh-ed25519@openssh.com, no options like command=... in front)
 CHK216	L	lib/{m}.rsc missing, {why} uses the feature (DG4.6) - upload the framework: tools/upload-seed.sh
 CHK217	-	{mw}stp=none - MLAG needs the same STP setting on both nodes
-CHK218	-	 and {n} more
 CHK219	L	{w}ip = host part 1-{hmax}
 CHK220	L	{mw}mlag-id {id} used twice ({a}, {bn})
 CHK221	L	{dn}empty or not an array - entries as "name"="value" (dns.rsc, DN3.3)
@@ -408,7 +405,7 @@ CHK242	L	sshHostKeys=pin: private host key of {n} not in the vault - $cfmHostKey
 CHK243	L	sshHostKeys=pin: hook.host without hook.hostKey - the external backup fails the host key check
 CHK244	L	sshHostKeys=pin: for the address {ip} from managers there is no manager with a host key in the inventory - the devices do not use it until it is adopted
 CHK245	L	capsmanApi: "ssl" is "yes" or "no", not "{cs}"
-CHK246	L	capsmanApi without "ssl"="yes": the password of the API user crosses the network unencrypted at login - "ssl"="yes" recommended (api-ssl, Admin Guide 6.7)
+CHK246	L	capsmanApi without "ssl"="yes": the password of the API user crosses the network unencrypted at login - "ssl"="yes" recommended (api-ssl, Admin Guide 11.1)
 CHK247	L	capsmanApi: "plain" only takes effect with "ssl"="yes"
 CHW000	-	Check of the Wi-Fi data ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} missing in vlans.rsc
@@ -429,7 +426,7 @@ CHW015	L	wifi.rsc: SSID {k}: mlo = enabled or disabled
 CHW016	L	wifi.rsc: SSID {k}: MLO only together with the master SSID {mmk} (RouterOS: multi-link-mode master or all)
 CHW017	L	wifi.rsc: SSID {k}: MLO only in the VLAN of the master SSID ({mlv}) - there is one mld-datapath per CAP, the traffic would end up there
 CHW018	L	wifi.rsc: MLO on band {b} only on{on}, not on{off} - RouterOS takes either the master SSID or all per rule (DW2.3.1)
-CHW019	L	wifi.rsc: MLO on the master SSID {mmk} - FT on the MLD only from RouterOS 7.25 (before, FT clients avoided the Wi-Fi 7 APs); after switching run cfm-reprov-all on the CAPsMAN (cfm-reprov does not see multi-link-mode); the CAPsMAN's own radios (capsmanRadios) stay without MLO (TODO 48)
+CHW019	L	wifi.rsc: MLO on the master SSID {mmk} - FT on the MLD only from RouterOS 7.25 (before, FT clients avoided the Wi-Fi 7 APs); after switching run cfm-reprov-all on the CAPsMAN (cfm-reprov does not see multi-link-mode); the CAPsMAN's own radios (capsmanRadios) stay without MLO
 CHW020	L	wifi.rsc: ppsk names unknown SSID {k}
 CHW021	L	wifi.rsc: PPSK on SSID {k} needs sec=wpa2-psk (there is no multi-passphrase with WPA3)
 CHW022	L	wifi.rsc: PPSK {k}.{e}: VLAN {vv} missing in vlans.rsc
@@ -508,7 +505,7 @@ DNU002	-	Unblock domain (applies including subdomains and to all devices in this
 DNU003	-	{d} is not a valid domain name.
 DNU004	-	{d} is excluded from the self-service ({dn}). Please ask the admin.
 DNU005	-	Request for {d} running …
-DNU006	-	Request sent, result still open – the script runs within a minute at the latest.
+DNU006	-	Request sent, result still pending – please reload in a few seconds.
 DNU007	-	{x}. Reload the page (or wait a few seconds) – devices often remember the block for a short while.
 DNU008	-	Request failed: {message}
 DNU009	-	Error: {err}
@@ -706,7 +703,7 @@ INS000	-	Page install.html
 INS001	-	<p>Edit the manager's site data in the browser, check, dry run, release (DT3.1).</p>\n<ol>\n<li>Open the manager's WebFig and log in (e.g. <code>http://192.168.10.2/webfig/</code>).</li>\n<li>Click the bookmark “cfm”, choose “cfm-Editor”, log in with a RouterOS user of group full (REST API).\nThe browser remembers the login until it is closed, also for cfm-Monitor.</li>\n<li>Choose a site file on the left, edit, Ctrl+S. Then “Check”, “Diff to release”, “Dry run”,\n“Release (ring 0)”, “Promote” (next ring or ring 1/2) and “Status”; “Wi-Fi sign” prints an A4 sign.\n“Channels” shows channel and transmit power per AP, “Wi-Fi scan” measures per band and takes a proposal into wifi.rsc\n(only into the editor – save, check and release as usual).</li>\n</ol>
 INS002	-	<p>Two tabs (DU2.2, DU1.4; formerly “cfm-WLAN”): <b>Wi-Fi</b> shows the clients of all APs live and as a\ntimeline per client – follow roaming. <b>Search</b> finds devices by MAC, IP, name, port, AP,\nSSID or signal (<code>$cfmFind</code>).</p>\n<ol>\n<li>Wi-Fi: open the WebFig of the <b>CAPsMAN</b> (device with role <code>capsman</code>, without one the manager),\nclick the bookmark and log in; a user with read rights is enough, the view changes nothing on the device.</li>\n<li>Search: open the WebFig of the <b>manager</b>, click the bookmark, log in with a user of group full.\nA click on device, port, AP, SSID or VLAN in the table searches for it.</li>\n<li>If the manager is also the CAPsMAN, both tabs work in the same place. The Wi-Fi history stays\n24 h in the browser; names by click.</li>\n</ol>
 INS003	-	<p>DNS self-service (DN3.2): blocked names of the last minutes, most frequent queries, unblocks; have a\nblocked domain unblocked for a few hours. Only on routers with <code>self</code> in\n<code>dns.rsc</code>.</p>\n<ol>\n<li>Open the WebFig of your own gateway (e.g. <code>http://192.168.20.1/</code>), click the bookmark.</li>\n<li>Log in with the user of the DNS self-service (<code>self.user</code>, default <code>dns</code>): the page\nshows only the queries of your own device. An admin (group full) sees all clients and makes an\nunblock permanent or takes it back.</li>\n<li>“Request unblock” applies including subdomains to all devices that ask this router, and notifies\nthe admin (<code>notify.url</code>).</li>\n</ol>
-INS004	-	<h1>cfm bookmarks for WebFig</h1>\n<p>Drag the button into the bookmarks bar (or save it as a bookmark with a right click).</p>\n<h2>cfm</h2>\n<p>One bookmark for both, created once (DT3.2): open the device's WebFig, click “cfm”, log in.\nIt starts cfm-Editor or cfm-Monitor in the version stored on the device – new versions come with\nthe framework update (<code>upload-seed.sh</code>, release), the bookmark stays.</p>\n<p><a class="bm" href="{lader}">cfm</a></p>\n{nur}\n<h2>Full bookmarks (fallback)</h2>\n<p>For a device with a framework state before DT3.2 (without <code>web/</code>). The whole code is in the\nbookmark; after a new version drag it here again and replace the old one. cfm-Editor is only available via\n“cfm” (TODO 107).</p>\n{teile}\n<p>Requirement: service <code>www</code> (later <code>www-ssl</code>) on the device, see\n<code>services</code> in <code>global.rsc</code>. The bookmarks load nothing from the network.\nVersion: {stand}.</p>
+INS004	-	<h1>cfm bookmarks for WebFig</h1>\n<p>Drag the button into the bookmarks bar (or save it as a bookmark with a right click).</p>\n<h2>cfm</h2>\n<p>One bookmark for both, created once (DT3.2): open the device's WebFig, click “cfm”, log in.\nIt starts cfm-Editor or cfm-Monitor in the version stored on the device – new versions come with\nthe framework update (<code>upload-seed.sh</code>, release), the bookmark stays.</p>\n<p><a class="bm" href="{lader}">cfm</a></p>\n{nur}\n<h2>Full bookmarks (fallback)</h2>\n<p>For a device with a framework state before DT3.2 (without <code>web/</code>). The whole code is in the\nbookmark; after a new version drag it here again and replace the old one. cfm-Editor is only available via\n“cfm”.</p>\n{teile}\n<p>Requirement: service <code>www</code> (later <code>www-ssl</code>) on the device, see\n<code>services</code> in <code>global.rsc</code>. The bookmarks load nothing from the network.\nVersion: {stand}.</p>
 INS005	-	Install cfm bookmarks
 INS006	-	{titel} {stand}, only via “cfm”
 INS007	-	{titel} {stand}, {n} characters
@@ -777,6 +774,7 @@ LEA043	-	check:{m} - nothing changed
 LEA044	-	no command (add|del|list)
 LEA045	-	{t} (expected k=v)
 LEA046	-	unknown key {k}
+LEA047	-	work/leases.rsc was just changed - nothing entered, please try again
 MGR000	-	Manager
 MGR001	L	inventory.rsc: {e}
 MGR002	L	Data loaded although the agent is still applying (waited 120 s)
@@ -840,14 +838,13 @@ MGR059	L	mgr-boot:
 MGR060	L	mgr-tick running despite onboarding tick (waited 60 s)
 MGR061	L	mgr-tick skipped (previous run hangs)
 MGR062	L	mgr-onb-tick skipped (previous run hangs)
-MGR063	-	installed
-MGR064	-	newest
 MGR065	-	Push -> {name} ERROR {o}
 MGR066	-	{job} already running
 MGR067	-	 (texts not inserted: file from the source tree instead of tools/upload-seed.sh or the release archive)
 MGR069	L	{f} exists but cannot be read - stopped, otherwise version numbers would restart at 1 (copy: backup manager, archive/v*)
-MGR070	L	inventory.rsc could not be read - change refused, otherwise all other devices would be missing
+MGR070	L	inventory.rsc could not be read or was just changed - not saved, otherwise devices would be missing. Please try again
 MGR071	L	{job} refused: user {u} is not logged in
+MGR072	L	Another release or ring promotion is still running - please try again in a moment
 MON000	-	Web UI monitor
 MON001	-	Login expired - please log in again.
 MON002	-	Error: {err}
@@ -884,7 +881,6 @@ MON034	-	via uplink to {x}
 MON035	-	{x} MACs on the port
 MON036	-	only ARP/lease on {x}
 MON037	-	The search runs on the cfm manager, and this is not it. Open the bookmark in the manager's WebFig (user of group full){x}
-MON038	-	This manager does not have the search yet: its manager modules are older than DU1.4 (2026-10-16), where $cfmFind is still an internal helper. It comes with the framework update (upload-seed.sh, $cfmRelease) once the manager has applied the new version itself (its ring).
 MON039	-	MAC, IP, name, device:port, AP, SSID
 MON040	-	Device
 MON041	-	Port
@@ -1165,7 +1161,7 @@ ROS026	-	needed {sum}
 ROS027	-	packages missing
 ROS028	-	all packages are in 
 ROS029	L	Update aborted: {mhint}
-ROS030	-	{name}: not enough space for the packages (+1 MB reserve) - no job; clean up or update differently (TODO 38)
+ROS030	-	{name}: not enough space for the packages (+1 MB reserve) - no job; clean up or update differently
 ROS031	-	no device with enough space - nothing to do
 ROS032	-	Job {name}: {how} to {ver} ({w})
 ROS033	L	RouterOS job {ver} for {plan} devices
@@ -1181,6 +1177,7 @@ ROS042	-	Packages missing or invalid - load from https://download.mikrotik.com/r
 ROS043	-	free ?
 ROS044	-	free {x}
 ROS045	-	needed ?
+ROS046	-	{name}: RouterOS does not allow {ver} there (device-mode allowed-versions {av}) - no job
 RTR000	-	Role router
 RTR001	L	allow: *.domain needs an upstream (wan.dns or dns.rsc servers) - domain allow rules not created (DR2.8)
 RTR002	-	# cfm (role router, DR4.4): DynDNS update via dyndns2 - only on the master of the WAN VLAN, only for a new address. Every apply rewrites it\n
@@ -1266,6 +1263,7 @@ SEC030	-	private key for user {u} not replaced: {e}
 SEC031	-	host key of {nm} imported, fingerprint {fp} - the devices reach this manager again
 SEC032	L	host key of {nm} imported from the vault
 SEC033	L	sshHostKeys=pin: told {n} devices the new host key of {host}
+SEC034	-	Warning: vaultpw is shorter than 16 characters. Every adopted device can read the encrypted backup of the vault, only this password protects it.
 SHW000	-	Views and dry run
 SHW001	L	Usage: $cfmShow host=<name> [ver=<N>] [objects=yes]
 SHW002	-	{host} ({src}): roles base,{role}  ring {ring} (v{ring2})  MGMT {ip}  serial no. {serial}  adopted: {en}
@@ -1311,7 +1309,6 @@ SHW045	-	Error (a release would abort): {e}
 SHW046	L	no plan manifest for {host} (device key or required files missing, see log)
 SHW047	L	Device not reachable: {output}
 SHW048	-	Dry run on {host} running ...
-SHW049	L	Report of the dry run larger than one file holds (~60 KB) - the agent on {host} only shortens it after the next release (TODO 6); until then plan smaller steps
 SHW050	L	no answer from the dry run - last cfm error in the log of {host} (possibly older): {le}
 SHW051	L	no answer from the dry run (agent busy?) - try again later
 SHW052	-	Note: the agent on {host} does not know the object list yet (only after the next release) - the normal plan is shown above
@@ -1379,9 +1376,9 @@ SYS014	L	{bk} button: cfm assignment removed
 SYS015	L	{bk} button not assigned ({e}) - start {btn} by hand
 SYS016	L	API user {au} new - secret push requested
 SYS017	L	set: /system/logging: topics={lm}
-SYS018	L	bridge port {p} reloaded into the switch chip (disable/enable, {w}; TODO 109)
-SYS019	L	bridge port {p}: {w} changed, port of the management connection (or path unknown) - not restarted; check tagged traffic, disable/enable the port by hand if needed (TODO 109)
-SYS020	L	bridge port {p}: will be disabled/enabled after the apply ({w}; TODO 109)
+SYS018	L	bridge port {p} reloaded into the switch chip (disable/enable, {w})
+SYS019	L	bridge port {p}: {w} changed, port of the management connection (or path unknown) - not restarted; check tagged traffic, disable/enable the port by hand if needed
+SYS020	L	bridge port {p}: will be disabled/enabled after the apply ({w})
 SYS021	L	bridge port {p}: disable/enable failed: {e}
 SYS022	L	dry run: would create a self-signed certificate cfm-api for api-ssl
 SYS023	L	certificate cfm-api for api-ssl created (self-signed), fingerprint {fp}
@@ -1556,17 +1553,6 @@ TLC000	-	tool cfm-lease.sh
 TLC001	-	invalid characters in the arguments
 TLC002	-	CFM_LEASE_PW missing (password of the user)
 TLC003	-	answer belongs to another call (two calls at the same time) – try again later
-TLN000	-	tool lower-names.sh
-TLN001	-	manager modules reloaded (cfm-mgr)
-TLN002	-	WARNING: cfm-mgr not started
-TLN003	-	  {dir}/{name} -> {l} (merged, {l2} stays leading)
-TLN004	-	  {dir}/{name}: {l} exists already, same content - old one removed
-TLN005	-	  CONFLICT {dir}/{name} and {l} with different content - resolve by hand
-TLN006	-	nothing to rename ({d}:{b})
-TLN007	-	(--dry-run) {n} entries, nothing changed
-TLN008	-	ERROR in SFTP:
-TLN009	-	  still: {dir}/{name}
-TLN010	-	{n} entries renamed, {r} left, {k} conflicts
 TLP000	-	tool cfm-lease-pve.py
 TLP001	-	error: pvesh {k}: {e}
 TLP002	-	error: pvesh /cluster/resources: {e} - deleted guests not checked
@@ -1650,7 +1636,7 @@ TNA037	-	# Proposal from NetBox (netbox-adopt.py) - site coupling (DR4.3): add p
 TNA038	-	wireguard.rsc: the proposal from NetBox is already in it
 TNA039	-	# Proposal from NetBox (netbox-adopt.py) - add zone, dhcp etc. and include in cfmVlans:
 TNA040	-	vlans.rsc: the proposal from NetBox is already in it ({v})
-TNA041	-	plan from NetBox as a proposal for the site data (TODO 55, DT2.5)
+TNA041	-	plan from NetBox as a proposal for the site data (DT2.5)
 TNA042	-	site overlay (directory with hosts/, leases.rsc, vlans.rsc)
 TNA043	-	NetBox plan from a file (netbox-compare.py --save-plan; without leases)
 TNA045	-	change the files in the overlay
@@ -1737,7 +1723,7 @@ TNC072	-	only in NetBox (on {d})
 TNC073	-	{a} deviations, {h} notes
 TNC074	-	No deviations.
 TNC075	-	NetBox comparison: site {s} <-> cfm {v}
-TNC078	-	compare the planning in NetBox with cfm (TODO 55)
+TNC078	-	compare the planning in NetBox with cfm
 TNC079	-	URL of the NetBox
 TNC080	-	slug of the NetBox site
 TNC081	-	CA certificate (PEM) for a NetBox with its own certificate
@@ -1803,7 +1789,7 @@ TNI031	-	(none)
 TNI032	-	 (of these {n} values {w})
 TNI033	-	overwritten
 TNI034	-	to overwrite
-TNI035	-	initial import cfm -> NetBox (TODO 55 part 2), with --live regularly
+TNI035	-	initial import cfm -> NetBox, with --live regularly
 TNI036	-	slug of the NetBox site (created if missing)
 TNI037	-	URL of the NetBox (without: only build the plan)
 TNI038	-	VRF for networks that other sites use too (DT2.6), with --vrf-net
@@ -1870,7 +1856,7 @@ TNS025	-	DIR missing (or --from wizard.json)
 TNS026	-	new-site: cannot read {f}: {e}
 TNS027	-	new-site: {r} created ({n} devices in the inventory). Continue with {r2}/ONBOARDING.md
 TNV000	-	tool npk-verify.py
-TNV001	-	check RouterOS packages before uploading: NPK signature and SHA-256 against MikroTik's checksum (TODO 37, DV1.4.1); details in the head of tools/npk-verify.py.
+TNV001	-	check RouterOS packages before uploading: NPK signature and SHA-256 against MikroTik's checksum (DV1.4.1); details in the head of tools/npk-verify.py.
 TNV002	-	no NPK signature  {f}
 TNV003	-	unchecked  {f} (no checksum found)
 TNV004	-	WRONG  {f} (MikroTik {e}, file {g})
@@ -1912,7 +1898,7 @@ TPS004	-	ERROR fetching the files
 TPS006	-	{p}{n} files unchanged
 TPS007	-	{p}changed on the manager:{l}
 TPS008	-	  old local version kept as <file>~
-TPS009	-	{p}hostfiles renamed to lower case (TODO 103):{l}
+TPS009	-	{p}hostfiles renamed to lower case:{l}
 TPS010	-	{p}new from the manager:{l}
 TPS011	-	only in the overlay (not on the manager):{l}
 TPZ000	-	tool pcap-targets.py
@@ -1944,7 +1930,7 @@ TRC009	-	brackets or quotes not balanced.
 TRC010	-	RouterOS reads only about 60 KB with /file get; $cfmRelease rejects larger files under work/.
 TRC011	-	files with a leading dot do not appear in /file and are therefore missing in the release.
 TRC012	-	version, date or time unprotected in an array that is stored as JSON: :deserialize reinterprets the text when reading ("7.25.1" -> IP 7.25.0.1, "7.25" -> 7.0.0.25, "2026-10-11" -> time value). Put a prefix in front ("v" . $x) or text with a space after it.
-TRC013	-	log message with an umlaut or another non-ASCII character: RouterOS sends every such byte as '?' to the syslog (TODO 70). Write ae/oe/ue/ss and '-'. Error under cfm/work/, otherwise note.
+TRC013	-	log message with an umlaut or another non-ASCII character: RouterOS sends every such byte as '?' to the syslog. Write ae/oe/ue/ss and '-'. Error under cfm/work/, otherwise note.
 TRC014	-	$cfmFeat/$cfmBody "<role>.<feature>" (DG4.6): the name does not match lib/<role>.<feature>.rsc (a-z, 0-9, '-'), the role is neither base nor its own (the manifest then does not give the module to every device that loads it) or the file is missing under cfm/work/lib/.
 TRC015	-	ERROR
 TRC016	-	NOTE
@@ -1960,7 +1946,7 @@ TRC025	-	output language (de, en; otherwise CFM_LANG or locale)
 TRC026	-	global not declared with :global in this function: it is empty there, without an error
 TRC027	-	cfm function does not exist anywhere: the call runs without an error and returns nothing
 TRF000	-	tool rf-others.py
-TRF001	-	put together other radio networks in the 2.4 GHz band for wifi.rsc others (TODO 51, DW3.5.1); details in the head of tools/rf-others.py and in the admin guide 8.7 (other radio networks).
+TRF001	-	put together other radio networks in the 2.4 GHz band for wifi.rsc others (DW3.5.1); details in the head of tools/rf-others.py and in the admin guide 9.5 (other radio networks).
 TRF002	-	Zigbee2MQTT: configuration.yaml or bridge/info as JSON (channel)
 TRF003	-	ZHA: diagnostics from Home Assistant as JSON (channel, energy scan in percent)
 TRF004	-	OpenThread: output of ot-ctl channel and ot-ctl scan energy (channel, energy in dBm)
@@ -1985,7 +1971,7 @@ TRF027	-	energy per channel, e.g. 11=-82 12=-75 (empty = none)
 TRF028	-	  APs of the site: {a}
 TRF029	-	next to AP (name, several with commas, empty = none)
 TRF030	-	another radio network? (y/n)
-TRF031	-	No file given - interactive. Where to find the values: admin guide 8.7 (other radio networks).
+TRF031	-	No file given - interactive. Where to find the values: admin guide 9.5 (other radio networks).
 TRF032	-	For wifi.rsc (replaces "others"={{}}):
 TRF033	-	wizard, energy for {k}: {f}
 TRL000	-	tool release-check.py
@@ -2025,7 +2011,7 @@ TSU005	-	survey.py [--github [--repo owner/name]] [answer.md …] [--lang de|en]
 TSU006	-	{f}: not readable ({e})
 TSU007	-	could not fetch issues of {repo}: {e}
 TUM000	-	tool upgrade-mirror.py
-TUM001	-	temporary mirror for the built-in RouterOS update (TODO 38, DV1.5); details in the head of tools/upgrade-mirror.py and in tools/README.md.
+TUM001	-	temporary mirror for the built-in RouterOS update (DV1.5); details in the head of tools/upgrade-mirror.py and in tools/README.md.
 TUM002	-	  {r}: no NPK signature, discarded
 TUM003	-	  loaded: {r} ({n} bytes)
 TUM004	-	target version, e.g. 7.24.5 or 7.25beta5
@@ -2053,7 +2039,7 @@ TUP011	-	ABORT: i18n build ({l}) failed
 TUP012	-	ABORT: i18n build of the bootstrap file failed
 TUP013	-	Language: {l}
 TUP014	-	ABORT: {d}:{b}/meta/inventory.rsc contains real serial numbers ({e}...).\nUploading the template would overwrite them, the devices would no longer find their manifest.\nUpload without --seed-inventory (the inventory stays untouched) or force it with --force.
-TUP015	-	hostfiles uploaded in lower case (TODO 103):{l}
+TUP015	-	hostfiles uploaded in lower case:{l}
 TUP016	-	site data not uploaded (the manager keeps them; --site uploads them, tools/pull-site.sh fetches them)
 TUP017	-	--site: added from the template (not in the overlay):{l}
 TUP018	-	--site: profiles of the template missing in the overlay's profiles.rsc: {l} (add them if needed, admin guide 4)
@@ -2073,14 +2059,10 @@ TUP031	-	ERROR: {f} would be executed right on upload - rename it
 TUP032	-	bootstrap uploaded: {f} (root directory)
 TUP033	-	next step on the device: check the head, then /import {f}
 TUP034	-	/system script run cfm-mgr (takes changed lib/mgr-*.rsc from work/), then $cfmDiff and $cfmRelease msg="…"
-TUP035	-	import changed manager modules right before the release: /import cfm/work/lib/<module>.rsc verbose=no per changed lib/mgr-*.rsc (not cfm-mgr - it loads the old ones), then $cfmDiff and $cfmRelease msg="…" (admin guide 8.1, transition)
 TUP036	-	next step on the manager: {h}
-TUP037	-	the manager still has the loader from before DM1.4 (cfm-mgr without cfmMgrFromWork).
-TUP038	-	loader of the manager not determined (ssh) - next step on the manager:
-TUP039	-	  with cfmMgrFromWork in cfm-mgr (DM1.4): {h}
-TUP040	-	  without (loader from before DM1.4): {h}
 TUP041	-	(initial setup: upload the bootstrap with --bootstrap, then /import bootstrap-manager.rsc)
 TUP042	-	rsc-strip.py could not process all files - nothing uploaded; with --keep-comments the upload keeps the comments
+TUP043	-	ERROR: {d} still runs an older state:{l}. {new} can only be installed on top of {n}: install {n} first (archive cfm-{n} from GitHub, tools/upload-seed.sh, $cfmRelease), wait until all devices and rings have it ($cfmStatus), then repeat this call. Nothing uploaded.
 TWB000	-	tool wlan-btm.py
 TWB001	-	not a MAC: {s}
 TWB002	-	yes
@@ -2181,16 +2163,13 @@ WIF030	L	own radio {mi}: band {b} off (wifi.rsc radios)
 WIF031	L	own radio {mi}: band {b} on again
 WIF032	L	own radios: band off/on not set: {e}
 WIF033	L	lib/lib-wifi.rsc missing in the manifest (DG4.3)
-WIF034	L	Package wifi-qcom-ac: SSIDs do not get their VLAN from the CAPsMAN (TODO 23) - do not use role ap here
+WIF034	L	Package wifi-qcom-ac: SSIDs do not get their VLAN from the CAPsMAN - do not use role ap here
 WIF035	L	CAPsMAN certificates would be renewed (connected: {cur}, so far: {oldCm}, now: {cmS})
 WIF036	L	CAPsMAN certificates renewed (connected: {cur}, so far: {oldCm}, now: {cmS})
 WIF037	L	mld-datapath not set: {e}
 WIF038	L	Radio {rn}: band {b} off (wifi.rsc radios)
 WIF039	L	Radio {rn}: CAPsMAN with local fallback {cfg}, datapath {mdpn}
 WIF040	L	Radio {rn} -> CAPsMAN, datapath {dp}
-WIF041	L	slaves-static not switched off: {e}
-WIF042	L	static virtual AP {vn} (on {mi}, without cfm comment) would be removed
-WIF043	L	static virtual AP {vn} (on {mi}) removed - leftover from slaves-static
 WIF044	L	SSID {ssid} {st}: interface {nm} switched
 WIF045	-	# cfm (role capsman): reprovision CAPs with outdated interfaces one after another (~3 s without Wi-Fi per AP),\n# then enforce the switch state of the SSIDs. Every apply rewrites the list.\n
 WIF046	-	# cfm (role capsman): reprovision ALL CAPs one after another (~3 s without Wi-Fi per AP), with capsmanRadios\n# the own radios last; then enforce the switch state of the SSIDs. E.g. after switching MLO.\n
@@ -2291,22 +2270,22 @@ WIZ145	-	- [ ] Outside of cfm (peer only, left untouched): {list}.
 WIZ146	-	Faster with the queue on the manager (Admin Guide 7.1): first register every new device (step 1 below), then run\nthe commands here. The manager enables one port after the other and only continues once the previous device reports\n“ok”. Existing devices and devices behind switches without cfm stay manual (as below). If a device fails or its peer is\nnot there yet, the queue stops: `$cfmOnboardQueue` shows the state, `start` continues.
 WIZ147	-	Or with a list: complete `onboarding-queue.csv` (next to this file) with serial numbers and sticker passwords, upload it\nto the manager (WebFig > Files) and `$cfmOnboardQueue add file=onboarding-queue.csv` – registers and adds all in one step,\nthe manager deletes the file with passwords afterwards. Then `$cfmOnboardQueue start`.
 WIZ148	-	- [ ] Management port: your PC on `{dev}` port `{port}` – it carries the MGMT VLAN {mv} untagged. Give the PC a\n  fixed address {ip}/24 with gateway {gw} (there is no DHCP in the MGMT VLAN). The port works from the first apply of\n  {dev}; until then you reach the device as before (factory config 192.168.88.1).
-WIZ149	-	- [ ] WireGuard remote access (admin guide 8.8): on the PC `tools/wg-client-setup.sh genkey`, add the public key as a\n  peer in `wireguard.rsc` (e.g. `"laptop"={{"pubkey"="…";"addr"=2}}`), `$cfmRelease`. On the internet router forward UDP\n  13231 to the WAN address of {r}, then `tools/wg-client-setup.sh connect …` (command in the admin guide).
+WIZ149	-	- [ ] WireGuard remote access (admin guide 10.4): on the PC `tools/wg-client-setup.sh genkey`, add the public key as a\n  peer in `wireguard.rsc` (e.g. `"laptop"={{"pubkey"="…";"addr"=2}}`), `$cfmRelease`. On the internet router forward UDP\n  13231 to the WAN address of {r}, then `tools/wg-client-setup.sh connect …` (command in the admin guide).
 WIZ150	-	## {n}. Afterwards
 WIZ151	-	- [ ] `$cfmStatus`: all devices "ok"; `$cfmLinks` compares the cabling with `links` from the host files.
 WIZ152	-	- [ ] More functions as needed, each with its chapter in the admin guide:
-WIZ160	-	WireGuard remote access for admins (8.8)
-WIZ161	-	Coupling sites, DynDNS (8.17)
+WIZ160	-	WireGuard remote access for admins (10.4)
+WIZ161	-	Coupling sites, DynDNS (10.5)
 WIZ162	-	Notifications, e.g. to Home Assistant (8.9)
-WIZ163	-	LibreNMS with SNMPv3 and syslog (8.12), Graylog (8.15)
-WIZ164	-	Git backup (6.5)
-WIZ165	-	Certificates for WebFig and API, e.g. Let's Encrypt (8.20)
-WIZ166	-	NetBox: planning and comparing (8.21)
-WIZ167	-	Adding static leases from outside, e.g. Proxmox (8.22)
-WIZ168	-	IPv6 (8.24)
-WIZ169	-	Home Assistant: clients per AP, switching SSIDs and ports, device state (6.7–6.10)
-WIZ170	-	Planning Wi-Fi channels (8.19), steering (8.16)
-WIZ171	-	Releases for cloud devices (8.18), DNS blocks (8.14)
+WIZ163	-	LibreNMS with SNMPv3 and syslog (11.5), Graylog (11.6)
+WIZ164	-	Git backup (11.10)
+WIZ165	-	Certificates for WebFig and API, e.g. Let's Encrypt (11.9)
+WIZ166	-	NetBox: planning and comparing (11.7)
+WIZ167	-	Adding static leases from outside, e.g. Proxmox (11.8)
+WIZ168	-	IPv6 (10.6)
+WIZ169	-	Home Assistant: clients per AP, switching SSIDs and ports, device state (11.1–11.4)
+WIZ170	-	Planning Wi-Fi channels (9.2), steering (9.6)
+WIZ171	-	Releases for cloud devices (10.2), DNS blocks (10.1)
 WIZ180	-	- [ ] The manager is a router itself: it creates the MGMT VLAN {mv} with the gateway {gw} and passes it on tagged at\n  `{uplink}` to the devices behind it – nothing has to arrive tagged beforehand. Until then use its current address.
 WIZ181	-	2. In the terminal of the device `/import bootstrap-manager.rsc`: **without reset** (`clean` and `apply` are "no") –\n   creates user `cfm`, the key, the MGMT VLAN interface with {ip}/24 and enrolls the manager without applying its\n   config. The bridge has to be named `bridge` (rename it first, 7.3). At the end the log shows `{bst025}`.
 WIZ182	-	Then the manager {name} itself (existing device, admin guide 7.3): check the first apply, apply, look at leftovers. The\nuplink has to keep the profile the other side delivers today.
@@ -2339,7 +2318,7 @@ WIZ216	-	Build from scratch
 WIZ217	-	All devices are new or you know their data: enter network, devices and cabling in the dialog.
 WIZ218	-	Let's go
 WIZ219	-	Running device fleet
-WIZ220	-	On each device <code>/export terse file=&lt;name&gt;</code>, download the files via Winbox or WebFig (Files) and select them here (several at once). Faster with SSH: one bundle file of all devices including neighbours (admin guide 6.11). Taken over are name, model, serial number, MGMT IP, port profiles and VLANs, with neighbours also uplink and peer.
+WIZ220	-	On each device <code>/export terse file=&lt;name&gt;</code>, download the files via Winbox or WebFig (Files) and select them here (several at once). Faster with SSH: one bundle file of all devices including neighbours (admin guide 6.5). Taken over are name, model, serial number, MGMT IP, port profiles and VLANs, with neighbours also uplink and peer.
 WIZ221	-	NetBox or saved session
 WIZ222	-	A <code>wizard.json</code> from earlier, or the NetBox export: custom script <i>cfm-Export</i> in NetBox or <code>tools/netbox-export.py</code> (admin guide 6.1). Devices, cables, port profiles and VLANs then come from NetBox.
 WIZ223	-	The state is saved in this browser and is back the next time you open the page. "Save wizard.json" in the last step keeps it as a file.
@@ -2419,7 +2398,7 @@ WIZ297	-	Bands
 WIZ298	-	Isolate clients
 WIZ299	-	old devices (WPA2, without FT)
 WIZ300	-	Add SSID
-WIZ301	-	Channels, transmit power, steering and further Wi-Fi settings come from the template; adjust them in wifi.rsc (admin guide 4.4, 8.19).
+WIZ301	-	Channels, transmit power, steering and further Wi-Fi settings come from the template; adjust them in wifi.rsc (admin guide 4.4, 9.2).
 WIZ302	-	Optional. What stays empty here is off and can be added to global.rsc at any time.
 WIZ303	-	Syslog server
 WIZ304	-	A real syslog server, e.g. LibreNMS or Graylog – not the manager.

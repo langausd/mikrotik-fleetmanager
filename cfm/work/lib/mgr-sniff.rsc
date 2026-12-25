@@ -79,10 +79,11 @@
   :set ml [:pick $ml 1 [:len $ml]]
   :local fi "all"
   :if ([:len $iface] > 0) do={ :set fi $iface }
-  # Datei unter cfm/out/ (bzw. flash/cfm/out/): von dort holt der Manager per SFTP (wie den Status)
-  :local c (":local o \"cfm/out\"; :onerror e in={ :if ([/file/get flash type] ~ \"^(directory|disk)\\\$\") do={ :set o \"flash/cfm/out\" } } do={}; ")
-  :if ($self) do={ :set c (":local o \"" . $b . "/sniff\"; ") }
-  :set c ($c . ":if (([/system/resource/get free-hdd-space] / 1048576) < " . ($mx + 5) . ") do={ :put \"ERR kein Platz\" } else={ ")
+  # Datei unter cfm/ auf dem Gerät: von dort holt der Manager sie per SFTP. Auf Geräten mit flash/ ist das der RAM (auf 16 MB
+  # Flash passte kein Mitschnitt), dann zählt der freie Arbeitsspeicher, mit 64 MB Reserve
+  :local c (":local o \"cfm\"; :local fr (([/system/resource/get free-hdd-space] / 1048576) - 5); :onerror e in={ :if ([/file/get flash type] ~ \"^(directory|disk)\\\$\") do={ :set fr (([/system/resource/get free-memory] / 1048576) - 64) } } do={}; ")
+  :if ($self) do={ :set c (":local o \"" . $b . "/sniff\"; :local fr (([/system/resource/get free-hdd-space] / 1048576) - 5); ") }
+  :set c ($c . ":if (\$fr < " . $mx . ") do={ :put \"ERR kein Platz\" } else={ ")
   :set c ($c . "/tool/sniffer/stop; :onerror e in={ /file/remove [find where name=(\$o . \"/" . $fn . "\")] } do={}; ")
   :set c ($c . "/tool/sniffer/set filter-mac-address=" . $ml . " filter-interface=" . $fi . " file-name=(\$o . \"/" . $fn . "\") file-limit=" . ($mx * 1024) . " memory-limit=1024 streaming-enabled=no only-headers=no filter-stream=no; ")
   :set c ($c . "/system/scheduler/remove [find where name=\"cfm-sniff-stop\"]; ")
@@ -149,7 +150,7 @@
     :if ($now > ([:tonum ($j->"bis")] + 60)) do={
       :local ip [:tostr ($inv->$h->"ip")]
       :local od [:tostr ($j->"dir")]
-      :if ([:len $od] = 0) do={ :set od "cfm/out" }
+      :if ([:len $od] = 0) do={ :set od "cfm" }
       :local ts [:pick [:tostr [/system/clock/get date]] 0 10]
       :local tm [:tostr [/system/clock/get time]]
       :local dst ($b . "/sniff/" . $h . "-" . $ts . "-" . [:pick $tm 0 2] . [:pick $tm 3 5] . ".pcap")

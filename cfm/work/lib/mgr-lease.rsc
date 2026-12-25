@@ -32,13 +32,11 @@
   :return ($t . "}")
 }
 
-# leases.rsc laden, ohne den laufenden Stand zu verlieren -> Array der Leases oder Fehlertext (str)
+# leases.rsc auswerten, ohne cfmLeases anzufassen (ein Apply auf dem Manager liest es gerade) -> Array der Leases oder Fehlertext (str)
 :global cfmLeaseEval do={
-  :global cfmLeases
-  :local keep $cfmLeases
+  :global cfmParseVar
   :local r ""
-  :onerror e in={ :set cfmLeases ({}); [[:parse $1]]; :set r $cfmLeases } do={ :set r ({%LEA001 e=$e%}) }
-  :set cfmLeases $keep
+  :onerror e in={ :set r [$cfmParseVar $1 "cfmLeases"] } do={ :set r ({%LEA001 e=$e%}) }
   :return $r
 }
 
@@ -122,7 +120,7 @@
   :local v ([$cfmRings]->"latest")
   :if ([:tonum $v] = 0) do={ :return {%LEA002%} }
   :local ix ([$cfmJson ($b . "/archive/v" . $v . "/index.dat")]->"files")
-  :if ([:typeof $ix] != "array") do={ :return ("archive/v" . $v . "/index.dat fehlt") }
+  :if ([:typeof $ix] != "array") do={ :return ({%MGR024 ver=$v%}) }
   :local d ""; :local seen ({})
   :foreach f in=[/file/find where name~("^" . $b . "/work/") and type!="directory"] do={
     :local n [/file/get $f name]
@@ -168,7 +166,7 @@
   :if ([:len $c] = 0) do={ :return [$fail ({%LEA021%})] }
   :local cur [$cfmLeaseEval $c]
   :if ([:typeof $cur] != "array") do={ :return [$fail ("work/leases.rsc " . $cur)] }
-  :onerror e in={ $cfmLoadData ver=0 } do={ :return [$fail ({%LEA022 e=$e%})] }
+  :onerror e in={ $cfmLoadData ver=0 } do={ :global cfmMgrData; :set cfmMgrData 0; :return [$fail ({%LEA022 e=$e%})] }
   :local nm [:tostr $name]
 
   :if ($cmd = "list") do={
@@ -198,6 +196,7 @@
     :if ([:len $nc] = 0) do={ :return [$fail ({%LEA026 n=$nm%})] }
     :local chk [$cfmLeaseEval $nc]
     :if ([:typeof $chk] != "array" or [:typeof ($chk->$hasV->$nm)] != "nothing") do={ :return [$fail ({%LEA027%})] }
+    :if ([$cfmRead $fn] != $c) do={ :return [$fail ({%LEA047%})] }
     $cfmWrite $fn $nc
     :put ("LEASE removed vlan=" . $hasV . " name=" . $nm)
     :put ("RELEASE " . [$cfmLeaseRelease [:tostr $release] ({%LEA028 n=$nm%})])
@@ -302,6 +301,8 @@
   :local chk [$cfmLeaseEval $nc]
   :if ([:typeof $chk] != "array") do={ :return [$fail ({%LEA041 c=$chk%})] }
   :if ([$cfmMacUp ($chk->$vid->$nm->"mac")] != $mc or [:tonum ($chk->$vid->$nm->"ip")] != $h) do={ :return [$fail ({%LEA042%})] }
+  # inzwischen im Editor oder von einem zweiten Aufruf geändert: nichts überschreiben
+  :if ([$cfmRead $fn] != $c) do={ :return [$fail ({%LEA047%})] }
   $cfmWrite $fn $nc
   # inhaltliche Prüfung: Fehler zur neuen Lease -> zurück; andere Fehler -> Lease bleibt, kein Release
   :local ck [$cfmCheck quiet=yes]
@@ -310,7 +311,10 @@
     :if ([:typeof [:find $x ("leases.rsc: VLAN " . $vid . " " . $nm . ":")]] = "num" or [:typeof [:find $x ("Name " . $nm . " ")]] = "num") do={ :set mine ($mine . " " . $x) } else={ :set other ($other + 1) }
   }
   :if ([:len $mine] > 0) do={
-    $cfmWrite $fn $c
+    :if ([$cfmRead $fn] = $nc) do={ $cfmWrite $fn $c } else={
+      :local now [$cfmLeaseCut [$cfmRead $fn] vid=$vid name=$nm]
+      :if ([:len $now] > 0) do={ $cfmWrite $fn $now }
+    }
     :return [$fail ({%LEA043 m=$mine%})]
   }
   :put ("LEASE ok vlan=" . $vid . " name=" . $nm . " mac=" . $mc . " ip=" . (($nn->"addr") + $h))

@@ -53,8 +53,11 @@
 :global cfmWrite do={
   # über den Namen statt /file/find (TODO 21, auf dem Manager liegen Hunderte Dateien). Eine gelöschte
   # Datei liefert /file/get u.U. weiter als Eintrag ohne Namen - dann neu anlegen
+  # gleicher Inhalt: nicht schreiben (Flash, DG4.7.1)
   :local ex false
-  :onerror e in={ :if ([:len [/file/get $1 name]] > 0) do={ :set ex true } } do={}
+  :local eq false
+  :onerror e in={ :if ([:len [/file/get $1 name]] > 0) do={ :set ex true; :set eq ([/file/get $1 contents] = $2) } } do={}
+  :if ($eq) do={ :return true }
   :if ($ex) do={ :onerror e in={ /file/set $1 contents=$2 } do={ /file/add name=$1 contents=$2 } } else={
     # "file already exists": per Name nicht greifbar (DG4.4.1)
     :onerror e in={ /file/add name=$1 contents=$2 } do={
@@ -64,6 +67,25 @@
       :log info ({%APL075 f=$1 t=1%})
     }
   }
+}
+
+# RAM-Disk "cfm-ram" für Kurzlebiges (DG4.7.1): Auf Geräten, deren Wurzel der Flash ist (hAP, cAP, CRS mit NAND, CHR),
+# schriebe sonst jeder Lauf Manifest und Status in den Flash. Legt sie an, falls sie fehlt; Rückgabe "cfm-ram" oder "",
+# wenn RouterOS keine anlegt. Gleiche Fassung in lib/agent.rsc und lib/mgr-core.rsc
+:global cfmRamD do={
+  :local ok false
+  :onerror e in={ :set ok ([:tostr [/file/get "cfm-ram" type]] = "disk") } do={}
+  :if (!$ok) do={
+    :onerror e in={
+      :local f [:parse "/disk/add type=tmpfs slot=cfm-ram tmpfs-max-size=32M"]
+      $f
+      # eingehängt ist sie erst einen Moment später
+      :local w 0
+      :while (!$ok and $w < 10) do={ :delay 300ms; :set w ($w + 1); :onerror e2 in={ :set ok ([:tostr [/file/get "cfm-ram" type]] = "disk") } do={} }
+    } do={}
+  }
+  :if ($ok) do={ :return "cfm-ram" }
+  :return ""
 }
 
 # Text in ASCII für das Log (Remote-Syslog macht aus Nicht-ASCII "?", DU3.4): für Meldungstexte, die erst in einer
@@ -85,10 +107,10 @@
   :return $s
 }
 
-# SFTP zum Manager (Key-Login als cfmd-<name>). r=Pfad auf dem Manager (relativ zu cfm/, mit
-# abs="yes" relativ zur Wurzel), l=lokale Datei, up="yes" = Upload, prefer=zuerst zu
-# probierender Manager. Rückgabe: benutzter Manager
-# Eigene Adressen ohne Geräte-User überspringen (Backup-Manager, TODO 44); der Primary holt bei sich selbst.
+# Datei vom Manager holen (SFTP, Key-Login als cfmd-<name>). r=Pfad auf dem Manager (relativ zu cfm/, mit abs="yes"
+# relativ zur Wurzel), l=lokale Datei, prefer=zuerst zu probierender Manager. Rückgabe: benutzter Manager
+# Eigene Adressen: Der Primary (dort gibt es den User der Geräte) kopiert örtlich, statt sich per SFTP selbst zu fragen - das
+# kostet nur CPU und brach auf dem CHR vereinzelt erst nach 40 s ab. Ein Backup-Manager überspringt sie (TODO 44).
 # Zieht ein Backup-Manager gerade seinen Spiegel (cfmMirBusy, mgr-auto), erst warten (bis 5 min): Solange
 # beantwortet der SFTP-Server des Primary keine weiteren Downloads (sonst "kein Manager erreichbar").
 :global cfmFetch do={
@@ -96,37 +118,32 @@
   :local mw 0
   :while ([:typeof $cfmMirBusy] = "num" and $mw < 60) do={ :delay 5s; :set mw ($mw + 1) }
   :local own ({})
-  :if ([:len [/user/find where name=($cfmConf->"user")]] = 0) do={
-    :foreach i in=[/ip/address/find] do={
-      :local a [:tostr [/ip/address/get $i address]]
-      :set ($own->[:pick $a 0 [:find $a "/"]]) 1
-    }
+  :foreach i in=[/ip/address/find] do={
+    :local a [:tostr [/ip/address/get $i address]]
+    :set ($own->[:pick $a 0 [:find $a "/"]]) 1
   }
+  :local self ([:len [/user/find where name=($cfmConf->"user")]] > 0)
   :local order ({})
-  :if ([:len $prefer] > 0 and [:typeof ($own->$prefer)] = "nothing") do={ :set ($order->0) $prefer }
-  :foreach m in=($cfmConf->"mgrs") do={ :if ($m != $prefer and [:typeof ($own->$m)] = "nothing") do={ :set ($order->[:len $order]) $m } }
-  # Zweiter Durchgang nur nach einem Timeout (SFTP zur eigenen Adresse bricht vereinzelt so ab, CHR 7.25.2);
-  # fehlende Dateien ("no such file", optionale) nicht noch einmal
-  :local pass 0
-  :local tmo true
-  :while ($tmo and $pass < 2) do={
-    :set tmo false
-    :if ($pass > 0) do={ :delay 2s }
-    :set pass ($pass + 1)
-    :foreach m in=$order do={
-      :local ok false
-      :local url ("sftp://" . $m . "/" . ($cfmConf->"path") . "/" . $r)
-      :if ($abs = "yes") do={ :set url ("sftp://" . $m . "/" . $r) }
-      :onerror e in={
-        :if ($up = "yes") do={
-          /tool/fetch url=$url user=($cfmConf->"user") src-path=$l upload=yes as-value
-        } else={
-          /tool/fetch url=$url user=($cfmConf->"user") dst-path=$l as-value
-        }
+  :if ([:len $prefer] > 0) do={ :set ($order->0) $prefer }
+  :foreach m in=($cfmConf->"mgrs") do={ :if ($m != $prefer) do={ :set ($order->[:len $order]) $m } }
+  :local p (($cfmConf->"path") . "/" . $r)
+  :if ($abs = "yes") do={ :set p $r }
+  :foreach m in=$order do={
+    :local ok false
+    :onerror e in={
+      :if ([:typeof ($own->$m)] = "nothing") do={
+        /tool/fetch url=("sftp://" . $m . "/" . $p) user=($cfmConf->"user") dst-path=$l as-value
         :set ok true
-      } do={ :if ($e ~ "timeout") do={ :set tmo true } }
-      :if ($ok) do={ :return $m }
-    }
+      } else={
+        :local f [/file/find where name=$p and type!="directory"]
+        :if ($self and [:len $f] = 1 and $p != $l) do={
+          /file/remove [find where name=$l]
+          /file/copy $f name=$l
+          :set ok true
+        }
+      }
+    } do={}
+    :if ($ok) do={ :return $m }
   }
   :return ""
 }
@@ -169,6 +186,12 @@
   # freier Platz für RouterOS-Pakete ($cfmUpgrade, TODO 38). Mit flash/-Verzeichnis liegt die Wurzel
   # (Ablage der Pakete) im RAM, free-hdd-space beschreibt sie dann nicht -> keine Angabe
   :if (!($d ~ "^flash/")) do={ :set ($s->"fs") [/system/resource/get free-hdd-space] }
+  # Versionen, die RouterOS installiert (device-mode, ab 7.25.3): "7.24.4..7.*,7.23.7..7.23.*,…"; $cfmUpgrade prüft sie
+  :onerror e in={
+    :local dm [/system/device-mode/get]
+    :local av [:tostr ($dm->"allowed-versions")]
+    :if ([:len $av] > 0 and ($dm->"install-any-version") != true) do={ :set ($s->"av") ("v" . $av) }
+  } do={}
   # Nachbarn je physischem Port ($cfmLinks): {Port;Identität;Port der Gegenseite;"m"MAC;Plattform}
   # (interface ist bei Bridge-Ports eine Liste "ether2;bridge", interface-name z.B. "bridge/ether3")
   :local nb ({})
@@ -395,24 +418,33 @@
 :local dex false
 :onerror e in={ :set dex ([:len [/file/get $dir name]] > 0) } do={}
 :if (!$dex) do={ :onerror e in={ /file/add type=directory name=$dir } do={} }
-# Kurzlebiges (Manifeste, Downloads dl/, Probelauf pl/, Ausgaben out/) jeder Lauf neu: auf Geräten mit flash/ in der
-# Wurzel = RAM, sonst nutzte es den Flash ab und füllte 16 MB (TODO 129). Auf flash/cfm bleibt nur, was einen Neustart
-# überstehen muss: state.json, post.json, Schalterstände, TLS-Schlüssel, pre.backup
+# Kurzlebiges (Manifeste, Probelauf pl/, Ausgaben out/) schreibt jeder Lauf neu und gehört deshalb in den RAM (DG4.7,
+# DG4.7.1): auf Geräten mit flash/ in die Wurzel (dort RAM), sonst auf die RAM-Disk cfm-ram. In der Ablage bleibt nur,
+# was einen Neustart überstehen muss: state.json, post.json, Schalterstände, TLS-Schlüssel, pre.backup. Downloads (dl/)
+# ändern sich nur mit einem Release: neben flash/ im RAM (16 MB sind knapp), sonst im Flash
 :local tmp "cfm"
-:set cfmTmp $tmp
-:set cfmDl ($tmp . "/dl")
-:if ($dir != "cfm") do={
-  # Kurzlebiges aus flash/cfm (Agent 0.9.1) wegräumen, einmal (TODO 129); ein offener CSR kommt mit nach out/.
-  # Nur bekannte Namen: out/ kann Mitschnitte von $cfmSniff enthalten
-  :local fl [/file/find where type!="directory" and name~("^" . $dir . "/((dl|pl)/.*|out/(status\\.json|export\\.rsc|plan\\.txt|audit\\.txt|tls\\.csr)|(mf|mf2|plan)\\.mf)\$")]
-  :if ([:len $fl] > 0) do={
-    :onerror e in={ $cfmWrite ($tmp . "/out/tls.csr") [/file/get [/file/find where name=($dir . "/out/tls.csr")] contents] } do={}
-    :foreach f in=$fl do={ :onerror e in={ /file/remove $f } do={} }
-    # leere Verzeichnisse dl/, pl/ (samt Unterverzeichnissen) mit; je Durchgang fällt die unterste Ebene
-    :for i from=1 to=4 do={ :foreach f in=[/file/find where type="directory" and name~("^" . $dir . "/(dl|pl)(/.*)?\$")] do={ :onerror e in={ /file/remove $f } do={} } }
-    :log warning ({%APL077 dir=$dir n=[:len $fl] tmp=$tmp%})
+:set cfmDl "cfm/dl"
+:if ($dir = "cfm") do={
+  :local rd [$cfmRamD]
+  :if ([:len $rd] > 0) do={
+    :set tmp $rd
+    # Übergang von 0.9.2, einmal: Dort lag Kurzlebiges in cfm/. Ein offener CSR zieht mit um; nur bekannte Namen
+    :local old false
+    :onerror e in={ :set old ([:len [/file/get "cfm/mf.mf" name]] > 0) } do={}
+    :if ($old) do={
+      :onerror e in={ $cfmWrite ($tmp . "/out/tls.csr") [/file/get "cfm/out/tls.csr" contents] } do={}
+      :local fl [/file/find where type!="directory" and name~"^cfm/(pl/.*|out/(status\\.json|export\\.rsc|plan\\.txt|audit\\.txt|tls\\.csr)|(mf|mf2|plan)\\.mf)\$"]
+      :foreach f in=$fl do={ :onerror e in={ /file/remove $f } do={} }
+      # leere Verzeichnisse: je Durchgang fällt die unterste Ebene
+      :for i from=1 to=4 do={ :foreach f in=[/file/find where type="directory" and name~"^cfm/(pl|out)(/.*)?\$"] do={ :onerror e in={ /file/remove $f } do={} } }
+      :log info ({%APL077 dir="cfm" n=[:len $fl] tmp=$tmp%})
+    }
   }
+} else={
+  # gab es hier einmal die RAM-Disk, läse der Manager dort sonst weiter den alten Status
+  :onerror e in={ /file/remove "cfm-ram/out/status.json" } do={}
 }
+:set cfmTmp $tmp
 :local now ([:tonsec [:timestamp]] / 1000000000)
 
 # Nur ein Lauf gleichzeitig, geprüft über die Job-Liste: gilt unabhängig davon, aus welcher
@@ -604,7 +636,9 @@
   :set ($st->"role") ($mf->"role")
 
   :local need (($st->"mfh") != $mfh)
-  :if (!$need and ($now - [:tonum ($st->"t")]) > [:tonum ($mf->"reapply")]) do={ :set need true }
+  # rea: nur der regelmäßige Reapply ist fällig, das Manifest ist unverändert
+  :local rea false
+  :if (!$need and ($now - [:tonum ($st->"t")]) > [:tonum ($mf->"reapply")]) do={ :set need true; :set rea ($arg != "force") }
   :if ($arg = "force") do={ :set need true }
   :if ($need and ($st->"bad") = $v and $arg != "force") do={
     :set need false
@@ -614,6 +648,25 @@
   # ein Audit lesen sie aber in jedem Lauf. Nur für die angewendete Version nachladen (nicht für eine übersprungene)
   :if (!$need and [:tostr ($st->"v")] = [:tostr $v] and [:len [/file/find where name=($cfmDl . "/lib/lib.rsc")]] = 0) do={
     :onerror e in={ $cfmGetFiles mf=$mf d=$cfmDl mgr=$mgr; :log info ({%APL079 v=$v%}) } do={ :log warning ({%APL080 e=$e%}) }
+  }
+
+  # Fälliger Reapply (DG2.3.2): erst im Trockenlauf prüfen. Weicht nichts ab, ist er damit erledigt - ohne Sicherung,
+  # Watchdog und Schreibzugriffe. Mit einer post.rsc immer richtig anwenden: Ihre Befehle kennt der Trockenlauf nicht
+  :if ($need and $rea) do={
+    :foreach fe in=($mf->"files") do={ :if (($fe->0) ~ "\\.post\\.rsc\$") do={ :set rea false } }
+    :if ($rea) do={
+      $cfmGetFiles mf=$mf d=$cfmDl mgr=$mgr
+      :global cfmPlanOut; :set cfmPlanOut ""
+      :set cfmDry true
+      :local de [$cfmImportAll mf=$mf d=$cfmDl skip="post"]
+      :set cfmDry false
+      :if ([:len $de] = 0 and [:len $cfmPlanOut] = 0) do={
+        :set need false
+        :set ($st->"t") $now
+        :log info ({%APL081 v=$v%})
+      }
+      :set cfmPlanOut ""
+    }
   }
 
   # Platz für die Sicherung auf flash/ (TODO 129): Eine halbe pre.backup füllte einen 16-MB-Flash, Config-Änderungen
@@ -684,15 +737,6 @@
     :set ($st->"iso")
     :if ([:typeof $cfmIsoV] = "array" and [:len $cfmIsoV] > 0) do={ :set ($st->"iso") $cfmIsoV }
     :set cfmIsoV
-    # slaves-static umgestellt (Rolle ap; seit DW1.12 nur noch das Abschalten): zweiter Apply, sobald der CAP wieder
-    # am CAPsMAN hängt und seine virtuellen APs neu angelegt hat - er räumt die übrig gebliebenen statischen ab (TODO 85)
-    :global cfmApFollow
-    :if ($cfmApFollow = true) do={
-      /system/scheduler/remove [find where name="cfm-apfollow"]
-      /system/scheduler/add name="cfm-apfollow" interval=30s comment="cfm-sys:apfollow" on-event=(":global cfmApN; :if ([:typeof \$cfmApN] != \"num\") do={ :set cfmApN 0 }; :set cfmApN (\$cfmApN + 1); :local c false; :onerror e in={ :set c ([:len [:tostr [/interface/wifi/cap/get current-caps-man-identity]]] > 0) } do={}; :if (\$c or \$cfmApN > 20) do={ /system/scheduler/remove [find where name=\"cfm-apfollow\"]; :set cfmApN; :if (\$c) do={ :delay 20s; :log info \"" . {%APL069%} . "\"; :global cfmArg \"force\"; /system script run cfm-agent } }")
-      :log info {%APL030%}
-    }
-    :set cfmApFollow
     :set applied true
     # Erreichbarkeit direkt bestätigen (sonst entscheidet der Watchdog)
     :if ([$cfmFetch r=$mfr l=($tmp . "/mf2.mf") prefer=$mgr] != "") do={

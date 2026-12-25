@@ -20,8 +20,10 @@
   :global cfmLower
   :global cfmInvLoad; :global cfmLoadData; :global cfmMB; :global cfmRings; :global cfmFileEx; :global cfmG
   :global cfmVlans; :global cfmHost; :global cfmProfile; :global cfmLeases; :global cfmNet; :global cfmMlagOf
-  :global cfmVids; :global cfmWg; :global cfmWrite; :global cfmEnrolled; :global cfmNow
+  :global cfmVids; :global cfmWg; :global cfmWrite; :global cfmEnrolled; :global cfmNow; :global cfmStFlush
   :local b [$cfmMB]
+  # Die Werkzeuge lesen state/<name>/status.dat neben den Dateien von hier: aktuellen Stand ablegen
+  $cfmStFlush
   :local v [:tonum ([$cfmRings]->"latest")]
   :if ([:len [:tostr $ver]] > 0) do={ :set v [:tonum $ver] }
   :local dir ($b . "/work")
@@ -77,7 +79,7 @@
   # --- je Gerät: Hostfile und Ports mit aufgelöstem Profil ---
   :local n 0
   :foreach hn,hd in=$inv do={
-    :if ($n > 0) do={ $cfmLoadData ver=$v hold="yes" }
+    :if ($n > 0) do={ $cfmLoadData ver=$v hold="yes" own="yes" }
     :set cfmHost ({})
     :local hf ($dir . "/hosts/" . [$cfmLower $hn] . ".rsc")
     :local hasHf [$cfmFileEx $hf]

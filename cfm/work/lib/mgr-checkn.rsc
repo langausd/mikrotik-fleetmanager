@@ -6,8 +6,6 @@
 #                            capsmanApi (DU2.1, api-ssl DU2.1.1): Adressen, User, Passwort im Vault, ssl/plain/sslPort;
 #                            IPv6 (DR5.1): global.rsc ipv6, vlans.rsc ipv6 (Subnetz-IDs, isolate, VRRP)
 #                            -> {"err"={..};"warn"={..}}
-#   $cfmCheckLower b=<Basis> w=<work>  Dateinamen der Geräte klein (TODO 103, DM1.3.1): Fehler je Ordner/Datei unter
-#                            state/, meta/keys/ und work/hosts/ mit Großbuchstaben -> {Meldung;..}
 #   $cfmCheckDnsRec w=<work>  prüft dns.rsc records (DN3.3): Werte (IPv4/IPv6/Name), lange Form, Namen, die schon
 #                            leases.rsc, ein Gerät oder eine post.rsc liefert (RouterOS: "entry already exists")
 #                            -> {"err"={..};"warn"={..}}
@@ -259,21 +257,6 @@
     }
   }
   :return ({"err"=$err;"warn"=$warn})
-}
-
-# Dateinamen der Geräte klein (TODO 103, DM1.3.1): Pfade bildet der Manager seit 2026-11-30 mit $cfmLower aus dem
-# Inventarnamen, ohne Rückgriff auf die alte Schreibweise. Was noch Großbuchstaben trägt, benennt tools/lower-names.sh
-# einmal um (Primary und Backup-Manager) - bis dahin fänden Status, Schlüssel und Hostfiles nichts.
-:global cfmCheckLower do={
-  :local r ({}); :local l ""; :local n 0
-  :foreach f in=[/file/find where (type=directory and name~("^" . $b . "/state/[^/]*[A-Z][^/]*\$")) or name~("^" . $b . "/meta/keys/[^/]*[A-Z][^/]*\\.pem\$") or name~("^" . $w . "/hosts/[^/]*[A-Z][^/]*\\.rsc\$")] do={
-    :local p [/file/get $f name]
-    :set n ($n + 1)
-    :if ($n <= 5) do={ :if ([:len $l] > 0) do={ :set l ($l . ", ") }; :set l ($l . [:pick $p ([:len $b] + 1) [:len $p]]) }
-  }
-  :if ($n > 5) do={ :set l ($l . {%CHK218 n=($n - 5)%}) }
-  :if ($n > 0) do={ :set ($r->0) ({%CHK061 l=$l%}) }
-  :return $r
 }
 
 # Eigene DNS-Einträge (DN3.3): dieselbe Auslegung wie lib/base.dnsrec.rsc. Ein Name, den schon die Router-Rolle

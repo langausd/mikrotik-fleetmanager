@@ -206,7 +206,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 return self.send({"name": "rtr1"})
             if u.path == "/rest/file":
                 n = urllib.parse.parse_qs(u.query).get("name", [""])[0]
-                return self.send([{".id": "*7", "name": n, "size": str(len(WERKZEUG))}] if n == "flash/cfm/dl/web/cfm-dns.js" else [])
+                return self.send([{".id": "*7", "name": n, "size": str(len(WERKZEUG))}] if n == "flash/cfm/work/web/cfm-dns.js" else [])
         self.send({}, code=404)
 
     def do_POST(self):

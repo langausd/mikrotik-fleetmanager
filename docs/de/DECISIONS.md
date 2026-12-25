@@ -410,6 +410,21 @@ bricht ab. Beispieldaten: lib + roles 786 → 530 KB, Switch 188 → 130 KB, `mg
 noch einen Kopf mit Verweis auf den Admin-Guide (4.1–4.8) und die Fallen beim Bearbeiten (Vault, leeres Array,
 Kommentare im Array); sie gehen als Site-Daten auf jedes Gerät. Beispieldaten: Switch 188 → 103 KB.
 
+#### <a id="dg1.10"></a>DG1.10 · Update auf 1.0 nur von 0.9.2
+
+*2026-12-25 · Nutzer (Review für 1.0)*
+
+**Frage:** Welche Übergänge von älteren Ständen trägt 1.0 noch mit?
+
+**Entscheidung:** Nur den von 0.9.2. `tools/upload-seed.sh` prüft das und bricht sonst ab, mit Verweis auf 0.9.2
+(`TUP043`). Maßgeblich ist, was die Geräte bekommen haben: die Versionen in `meta/rings.dat` und deren
+`lib/mgr-version.rsc` im Archiv. Steht ein Ring noch auf einem älteren Stand, gilt das auch als zu alt. `0.9.2-dev` zählt
+als 0.9.2. Ein Manager ohne `rings.dat` ist neu und wird nicht geprüft.
+
+**Umsetzung:** Entfernt sind `tools/lower-names.sh` samt Prüfung und Rückfällen (DM1.3.1), der Umstieg weg von
+`slaves-static` mit `cfm-apfollow` (DW1.12), der Rückfall auf Versionen ohne `mgr-mf.rsc` (DG2.5), das Räumen von
+`flash/cfm` aus 0.9.1 (DG4.7) und die Frage nach dem alten Lader in `upload-seed.sh`.
+
 ### <a id="dg2"></a>DG2 · Release und Verteilung
 
 #### <a id="dg2.1"></a>DG2.1 · Verteilung: Pull mit Push-Trigger
@@ -461,6 +476,21 @@ TODO
 weiter zurückgerollt, aber erst nach bis zu doppelt so langer Zeit (Standard 10 statt 5 min). Das steht im
 Admin-Guide beim Ablauf des Agents, bei `watchdog` und in der Fehlertabelle (Nutzer).
 
+#### <a id="dg2.3.2"></a>DG2.3.2 · Fälliger Reapply erst im Trockenlauf
+
+*2026-12-25 · Nutzer (Review für 1.0: Flash schonen)*
+
+**Frage:** Der regelmäßige Reapply (`reapply`, Standard 24 h) schrieb auf jedem Gerät täglich eine Sicherung von bis zu
+1 MB, auch wenn nichts abwich.
+
+**Entscheidung:** Ist nur der Reapply fällig und das Manifest unverändert, importiert der Agent zuerst im Trockenlauf.
+Weicht nichts ab, ist der Reapply damit erledigt (`cfm-APL081`), ohne Sicherung, Watchdog und Schreibzugriffe. Weicht
+etwas ab, folgt der normale Apply mit Sicherung. Gehört ein `<gerät>.post.rsc` zum Gerät, wird immer angewendet: Seine
+Befehle kennt der Trockenlauf nicht.
+
+**Verworfen:** seltener anwenden (Abweichungen blieben länger stehen) · Sicherung in den RAM (nach einem Stromausfall
+fehlte sie für den Rollback).
+
 #### <a id="dg2.4"></a>DG2.4 · Archiv und Release-Prüfung
 
 *2026-09-12 · technisch, nicht abgefragt · alt D27*
@@ -498,6 +528,9 @@ und lädt den Prüfer aus `work/` – Warnungen und Fehler erscheinen dann einma
 **Verworfen:** nur das Modul der neuesten Version für alle Ringe · nur `$cfmRelease` lädt aus `work/` (wie der Prüfer, DG4.1)
 
 **Begründung:** Neue Dateien, die eine Rolle braucht, wirken genau ab der Version, die sie mitbringt, auch wenn der installierte Manager-Code älter ist. Das Canary-Prinzip gilt damit auch für den Manifest-Bau: Ein Fehler im Modul trifft nur die Ringe auf dieser Version. Je Aufruf höchstens drei kleine Imports. Versionen ohne das Modul baut die installierte Fassung (Skript `cfm-mgr-mf`), fehlt auch die (Übergang), die der neuesten Version. Die Regeln bleiben abwärtskompatibel (Dateien, die ältere Versionen nicht haben, sind optional). Scheitert das Modul, bleiben die Manifeste dieser Version unverändert (Warnung im Log). Übergang von älterem Manager-Code: TODO 47, Handgriff jetzt vor **jedem** Release und Promote, bis der Manager die Version selbst hat
+
+*Nachtrag 2026-12-25:* Jede Version ab 0.9.2 bringt `mgr-mf.rsc` mit, der Rückfall auf die installierte Fassung oder die
+der neuesten Version ist entfernt (DG1.10).
 
 #### <a id="dg2.6"></a>DG2.6 · Erzwungener Apply löscht `bad`
 
@@ -678,6 +711,27 @@ Geräten auf Sicherung und Zustand. Kosten: Nach einem Neustart lädt der erste 
 SFTP). `free-hdd-space` zählt auf diesen Geräten den Flash; im CHR (tmpfs als `flash`) die Wurzel – APL078 ist dort nicht
 prüfbar.
 
+##### <a id="dg4.7.1"></a>DG4.7.1 · RAM-Disk auf Geräten ohne `flash/`, nur Geändertes schreiben
+
+*2026-12-25 · Nutzer (Review für 1.0: Flash schonen)*
+
+**Frage:** Auf Geräten ohne Verzeichnis `flash/` (RB5009, CHR, viele APs) ist die Wurzel der Flash. Manifest, Status und
+Export schrieb dort weiter jeder Lauf auf den Flash, ebenso der Manager die abgeholten Status aller Geräte.
+
+**Messung (CHR 7.25.2, `write-sect-since-reboot`):** 100-mal dieselbe Datei schreiben kostet 864 Sektoren, auf einer
+RAM-Disk 0. Erst lesen, vergleichen und nur bei Abweichung schreiben kostet fast nichts. Ein Agent-Lauf ohne Änderung
+kommt damit auf höchstens rund 30 Sektoren; ein SSH-Login allein kostet schon so viel.
+
+**Entscheidung:** Agent und Manager legen bei Bedarf eine RAM-Disk `cfm-ram` an (`/disk` Typ `tmpfs`, höchstens 32 MB,
+belegt nur, was darin liegt). Dort liegen auf Geräten ohne `flash/` Manifest, Probelauf und Ausgaben, auf dem Manager die
+zuletzt abgeholten Status (`$cfmSt` liest sie, die Ablage unter `state/` bekommt nur inhaltliche Änderungen). Geht die
+RAM-Disk nicht, bleibt es beim bisherigen Ort. Auf Geräten mit `flash/` ändert sich nichts: Dort ist die Wurzel schon
+RAM. `dl/` bleibt ohne `flash/` auf dem Flash, denn es ändert sich nur mit einem Release. `$cfmWrite` schreibt nicht,
+wenn der Inhalt gleich ist; Rollback, Probelauf und Spiegel fassen nur abweichende Dateien an.
+
+**Übergang:** Der erste Lauf räumt das Kurzlebige von 0.9.2 aus `cfm/` weg (`cfm-APL077`). Bis dahin sucht der Manager
+Status und Export auch am alten Ort.
+
 #### <a id="dg4.8"></a>DG4.8 · Kürzerer Import: Objekte in einem Zug lesen
 
 *2026-12-25 · Review für 1.0*
@@ -694,6 +748,17 @@ einem Zug. `$cfmEnsure` vergleicht zuerst damit: Sind alle Soll-Eigenschaften vo
 7.25.2). Fehlt eine oder weicht sie ab, entscheidet wie bisher das `get`.
 
 **Ergebnis:** unveränderter Apply auf dem CHR 500 → 235 ms. Hardware offen (`$cfmPerf`).
+
+#### <a id="dg4.9"></a>DG4.9 · Der Primary holt seine eigenen Dateien ohne SSH
+
+*2026-12-25 · Review für 1.0*
+
+**Befund:** Der Agent auf dem Manager lud Manifest und Dateien per SFTP von der eigenen Adresse. Das kostet nur CPU und
+brach auf dem CHR vereinzelt erst nach 40 s ab: Der erste Apply des Managers dauerte im Labor deshalb zwei bis drei
+Minuten.
+
+**Entscheidung:** Ist die Adresse die eigene und gibt es den Geräte-User auf dem Gerät (also nur auf dem Primary), kopiert
+`$cfmFetch` die Datei örtlich. Die Prüfung per SHA-512 bleibt. Ein Backup-Manager überspringt seine Adresse wie bisher.
 
 ## <a id="dm"></a>DM · Manager
 
@@ -775,6 +840,9 @@ zweiten Umbau; das Skript macht den Übergang an einem Standort in einem Schritt
 Release davor. Rollback auf alte Versionen bleibt möglich, ohne das Archiv anzufassen. Labor: `e2e.sh` 14q (alte
 Schreibweise gemeldet, Skript benennt um, Gerät meldet weiter), Skript gegen ein CHR mit Zusammenführen und
 Konflikt.
+
+*Nachtrag 2026-12-25:* Der Umstieg ist mit 0.9.2 abgeschlossen (DG1.10). `tools/lower-names.sh`, `$cfmCheckLower` und das
+Kleinschreiben beim Rollback sind entfernt.
 
 #### <a id="dm1.4"></a>DM1.4 · Manager-Module aus `work/` laden, Sperre nach einem Rollback
 
@@ -861,6 +929,42 @@ Auf dem Manager teilen sich der Agent und die Manager-Funktionen dieselben globa
 
 `cfmApplyBusy` schützte nur einen Apply, der schon lief, wenn ein Manager-Befehl begann. Startet der Apply erst während `$cfmCheck` oder `$cfmShow`, importieren diese weiter die Hostfiles anderer Geräte in `cfmHost`, den der Apply gerade liest (cm1 bekäme z.B. die Ports von sw1). `$cfmLoadData` setzt deshalb einen Zeitstempel und gibt ihn am Ende frei; mit `hold=yes` hält ihn der Aufrufer, und `$cfmCheck` frischt ihn vor jedem Hostfile auf. `$cfmImportAll` wartet, solange er jünger als 30 s ist (höchstens 120 s), und erst danach setzt es `cfmApplyBusy` – andersherum warteten beide aufeinander. Ein Zeitstempel statt eines Flags, damit ein abgebrochener Befehl nichts dauerhaft sperrt. Labor: `e2e.sh` Schritt 14j.
 
+*Nachtrag 2026-12-25 (Review 1.0):* Zwei Manager-Befehle schützte das nicht voreinander. Der Tick vergleicht nach geänderten Hostfiles die Verkabelung (`$cfmLinkExpect`): Er las dafür alle Hostfiles, ohne die Daten zu halten, und lud danach die neueste Version nach. Lief gerade eine Release-Prüfung, rechnete sie halb mit `work/`, halb mit der neuesten Version. Im Labor brach so ein Release mit 2 Fehlern ab, die es nicht gab; genauso hätte ein Apply auf dem Manager ein fremdes Hostfile bekommen können. Jetzt belegt `$cfmDataLock` die Daten: Es wartet auf den Apply und auf jeden anderen Manager-Befehl, je höchstens 120 s. `$cfmLinkExpect` hält sie während des Lesens. Wer die Daten schon hält, lädt mit `own=yes` nach. Nach einem mit Strg-C abgebrochenen Befehl wartet der nächste bis zu 30 s.
+
+#### <a id="dm2.5"></a>DM2.5 · Nur ein Release oder Aufstieg zugleich
+
+*2026-12-25 · Review für 1.0*
+
+**Befund:** `$cfmRelease`, `$cfmPromote`, `$cfmRollback`, `cfm-lease` und der automatische Aufstieg im Tick lesen
+`rings.dat`, rechnen und schreiben es zurück. Dazwischen kopiert ein Release sekundenlang das Archiv. Zwei zugleich
+konnten dieselbe Versionsnummer vergeben oder einen Aufstieg überschreiben.
+
+**Entscheidung:** Eine Sperre (`$cfmRelLock`, `cfmRelBusy`) um diese Vorgänge. Der zweite wartet bis zu 120 s und meldet
+sonst `cfm-MGR072`. Eine Sperre, die älter als 10 min ist, gilt als liegen geblieben. Hook und Push laufen nach der
+Sperre, weil sie bei nicht erreichbaren Geräten lange dauern können. Jeder Vorgang gibt nur seine eigene Sperre frei
+(Kennung = Zeitstempel).
+
+#### <a id="dm2.6"></a>DM2.6 · Daten lesen, ohne gemeinsame Globale zu benutzen
+
+*2026-12-25 · Review für 1.0*
+
+**Befund:** Globale Variablen gelten auf dem ganzen Gerät, auch über User hinweg. `$cfmInvLoad` leerte `cfmInv`, führte
+`inventory.rsc` aus und gab `cfmInv` zurück. Lief ein zweiter Aufruf dazwischen (Tick und Befehl von Hand), bekam der
+erste ein leeres Inventar: im Labor 53 von 1200 Aufrufen bei drei Skripten zugleich. Las gerade `$cfmRegister` oder
+`$cfmEnroll`, blieb danach im Inventar nur das neue Gerät übrig. `$cfmLeaseEval` tauschte `cfmLeases` kurz gegen den
+Stand aus `work/` aus, den ein Apply auf dem Manager dann übernommen hätte.
+
+**Entscheidung:** `$cfmParseVar` wertet eine Datendatei aus und macht ihre Globale dabei zur lokalen Variablen. Inventar
+und Leases lesen so. `$cfmInvSave` vergleicht vor dem Schreiben mit der Datei: Fehlt im neuen Stand ein Gerät, das dort
+steht, speichert es nicht (`cfm-MGR070`). Entfernt wird ein Gerät nur von Hand in der Datei.
+
+**Weitere Stellen, an denen ein Lauf einen anderen überschrieb:**
+
+* `$cfmUpgrade` liest die Aufträge vor dem Schreiben noch einmal, denn das Laden der Pakete dauert Minuten.
+* Der Onboarding-Tick schreibt seine Sitzung nicht zurück, wenn `$cfmOnboardAbort` sie inzwischen beendet hat.
+* `cfm-port-*` und `cfm-ssid-*` schreiben erst ihre Zustandsdatei und schalten dann. `cfm-port-*` wartet einen laufenden
+  Apply ab (höchstens 60 s), der den Port sonst zurückstellte.
+
 ### <a id="dm3"></a>DM3 · Redundanz
 
 #### <a id="dm3.1"></a>DM3.1 · Manager-Redundanz: Fallback-Liste
@@ -905,6 +1009,19 @@ selbst zu laden.
 
 **Begründung:** Labor: `e2e.sh` Schritt 10 (cm2 mit `rings.dat` auf eine nicht gespiegelte Version: `false` statt
 Abbruch; cm1 lädt die Daten weiter selbst).
+
+#### <a id="dm3.4"></a>DM3.4 · Spiegel nach Verzeichnis, nur Geändertes
+
+*2026-12-25 · Nutzer (Review für 1.0: Flash schonen)*
+
+**Befund:** Der Backup-Manager lud in jedem Tick alle Manifeste und Status, verglich danach und schrieb auch
+Gleichgebliebenes. Das kostete auf beiden Managern CPU und auf dem Backup Flash.
+
+**Entscheidung:** Der Primary führt ein Verzeichnis der Dateien, die der Backup braucht, mit Größe und Änderungszeit
+(`mirror.idx` in der RAM-Disk, `$cfmMirIdx`). Er schreibt es nach jedem Release, in jedem Tick und sobald sich Schlüssel,
+Inventar oder Ringe ändern. Der Backup holt zuerst das Verzeichnis und dann nur, was abweicht. Unveränderte Dateien einer
+neuen Version kopiert er aus der vorherigen. Im Verzeichnis steht auch der letzte Tick des Primary, daran erkennt der
+Backup dessen Ausfall (DU4.1). Fehlt es (Primary noch auf 0.9.2), spiegelt er wie bisher.
 
 ## <a id="ds"></a>DS · Sicherheit
 
@@ -1173,7 +1290,9 @@ Labor: `e2e.sh` 14f.
 eine nachgemachte Kopfzeile im CSR.
 
 **Entscheidung:** Der Signer liest die CSRs base64-kodiert, eine Zeile je Gerät. Er signiert nur `<gerät>.<domain>` und
-die Namen aus `extra_names` (`TCS017`).
+die Namen aus `extra_names` (`TCS017`). Diese lassen sich auf bestimmte Geräte beschränken
+(`{"dns.<domain>": ["rtr1","rtr2"]}`), sonst bekäme jedes Gerät ein Zertifikat für die DNS-Selbstbedienung. Im Subject
+darf nur ein CN stehen: Bei zweien prüfte der Signer den ersten, die CA nähme womöglich den zweiten.
 
 #### <a id="ds3.7"></a>DS3.7 · Skripte mit Eigentümerrechten nur für ihren User
 
@@ -1523,6 +1642,18 @@ Tests: `tools/npk-verify-test.py` (Werkzeug und Spiegel, ohne Netz).
 *2026-10-11 · technisch, nicht abgefragt*
 
 Versionsangaben überstehen den JSON-Umlauf nur geschützt (`:deserialize` macht aus `7.24.5` die IP-Adresse `7.24.0.5`). Befund 2026-10-11: Der Agent merkte sich die geflashte RouterBOARD-Firmware als `"7.24.5"` in `state.json`, der Schutz „je Firmware-Version höchstens ein Neustart“ (2026-09-23) griff deshalb nie – wird eine geflashte Firmware nicht aktiv, hätte der Agent bei jedem Lauf neu geflasht und neu gestartet. Jetzt trägt der Wert das Präfix `v` (wie die Werte im Manifest). Befund im Labor auf 7.25rc1: RouterOS meldet die Version ohne Kanal („7.25.1“ statt „7.24.5 (stable)“), beim Manager wurde daraus eine IP-Adresse (`7.25.0.1`, `7.25` → `7.0.0.25`), `$cfmUpgrade` hätte ein Update nie als erledigt erkannt. Jetzt hängt der Agent den Kanal an. `tools/rsc-check.py` meldet solche ungeschützten Werte (Regel `json-typ`); die Regel fand im alten Stand auch den Fehler der Firmware-Sperre.
+
+#### <a id="dv1.7"></a>DV1.7 · Downgrade nur auf Versionen, die das Gerät annimmt
+
+*2026-12-25 · Review für 1.0, aus TODO 49 vorgezogen*
+
+**Befund:** RouterOS 7.25.3 bringt eine Sperre mit, die bisher nur 7.26rc2 hatte: Laut device-mode (`allowed-versions`)
+installiert ein Gerät nur noch Versionen aus bestimmten Bereichen (`7.24.4..7.*,7.23.7..7.23.*,6.49.22..6.49.*`). Bei
+einer älteren startet es neu und bleibt auf seiner Version. cfm meldete danach nur `cfm-APL057`, ohne Grund.
+
+**Entscheidung:** Der Agent meldet die Bereiche im Status (`av`). `$cfmUpgrade` erteilt für eine Version außerhalb keinen
+Auftrag und nennt den Grund, auch mit `check=yes`. Die übrigen Geräte bekommen ihren Auftrag. Hat jemand am Gerät
+`install-any-version` freigegeben, gilt keine Grenze.
 
 ## <a id="dp"></a>DP · Ports und VLANs
 
@@ -1925,7 +2056,7 @@ damit ein anderer Client mit derselben Adresse nicht durchkommt. Die Regeln steh
 `fw`-Block, auf allen Routern (VRRP). Wirkt nur in gerouteten VLANs (Warnung bei `l3=no`). `$cfmCheck`: Liste
 vorhanden, NAT-Kennzeichen gültig. Labor: `e2e.sh` Schritt 14m (Regeln mit Adresse + MAC je Liste, masquerade je
 Liste, Prüfung, Abbau). Hardware: offen; an einem Standort sollen die Cloud-Geräte eigene Listen bekommen
-(Admin-Guide 8.18: Liste per Mitschnitt erstellen).
+(Admin-Guide 10.2: Liste per Mitschnitt erstellen).
 
 ### <a id="dr3"></a>DR3 · Internet-Router im LAN
 
@@ -1960,7 +2091,7 @@ Hardware 2026-12-07: Linux-Hosts befolgen den Redirect der Router und schicken d
 auch zu Netzen aus DR3.2.1 (TTL 63 bei Gateway VIP, Zähler der `raw`-Regel 0). Erreichbar bleibt alles, der Router hat
 weniger Last; die `raw`-Regel greift für Hosts, die Redirects ignorieren. Verworfen: `send-redirects=no` durch die
 Rolle `router` (einheitlicher Rückweg, Firewall und Zähler sähen alles, mehr Last) – bleibt per Hostfile möglich
-(Admin-Guide 8.13).
+(Admin-Guide 10.3).
 
 ##### <a id="dr3.2.1"></a>DR3.2.1 · `asymRouting` auch für private Netze hinter dem Internet-Router
 
@@ -2052,7 +2183,7 @@ Labor: `e2e-vrrp.sh` Schritt 5d (Gegenstelle auf inet in einer VRF, Schlüssel, 
 aufgelöst, Policy in beide Richtungen, DNS-Weiterleitung, Route am Switch mit eigenem Ausgang), 6/7 (Tunnel folgt dem
 Master), 12 (Abbau) – grün am 2026-11-12 (164), nachdem die `dst-nat`-Regel VIP:Port auch für die Standort-Tunnel
 dazukam (ohne sie wechselte die Gegenstelle auf die reale Adresse des Masters). Hardware: offen (TEST-STATUS); Reihenfolge
-an den Standorten im Admin-Guide 8.17.
+an den Standorten im Admin-Guide 10.5.
 
 ##### <a id="dr4.3.1"></a>DR4.3.1 · Standort ohne `pubkey` nur vorbereitet
 
@@ -2387,6 +2518,16 @@ REST wirkt sofort und braucht keinen Weg zum Manager; die Router erreichen sich 
 Laborbefunde (CHR 7.25.2): `subject-alt-name` kommt als Liste (`DNS:a;DNS:b`), die Weitergabe an sich selbst über
 REST legte den Eintrag `cfm-dnsfwd` an. Labor: `e2e.sh` Schritt 14n (https), `e2e-vrrp.sh` Schritt 15 (Weitergabe).
 
+##### <a id="dn3.2.2"></a>DN3.2.2 · Anfragen nacheinander, Ablauf ohne Dauerlast
+
+*2026-12-25 · Review für 1.0*
+
+**Befund:** Kamen zwei Freischaltungen gleichzeitig, brach die zweite ab und die Anfrage blieb ohne Antwort. Der
+Scheduler startete das Skript jede Minute und durchsuchte das Log, auch ohne offene Freischaltung.
+
+**Entscheidung:** Läufe warten bis zu 60 s aufeinander. Der Scheduler prüft nur, ob eine Freischaltung abgelaufen ist, und
+startet das Skript erst dann.
+
 #### <a id="dn3.3"></a>DN3.3 · Eigene DNS-Einträge zentral in `dns.rsc`
 
 *2026-12-07 · Nutzer, TODO 117*
@@ -2586,6 +2727,9 @@ Schritt 14c (Übergang `slaves-static`, Skript, `cfm-iso` nach dem Verbinden; CH
 Hardware:** ob RouterOS den lokalen virtuellen AP am vom CAPsMAN betriebenen Radio duldet (aus) und im Fallback sendet
 (an), Zeit bis zur Gast-SSID, Rückkehr, Aufräumen der Reste, MAC-Adresse der lokalen virtuellen APs.
 
+*Nachtrag 2026-12-25:* Der Umstieg von `slaves-static` ist mit 0.9.2 abgeschlossen (DG1.10). Umschalten, zweiter Apply
+über `cfm-apfollow` und das Aufräumen der Reste sind entfernt.
+
 ### <a id="dw2"></a>DW2 · Sicherheit und Clients
 
 
@@ -2724,7 +2868,7 @@ wechselt per FT hinein, auch mit zwei Links. **Zum Client kommen aber keine Date
 `mld1`, DHCP gibt die Adresse nach 4–5 s wieder frei, dann „connection lost“ bei −39 dBm; auch mit `mld1` als
 ungetaggtem Mitglied dieses VLANs nicht anders. Beim Zurückstellen der Regeln löschte RouterOS `mld1`. Der Schutz
 bleibt. Weiter (TODO 48): zuerst MLO an einem CAP (mit `mld-datapath`) prüfen; geht es dort, ist der Umzug der
-CAPsMAN-Rolle auf ein Gerät ohne eigene Radios (Admin-Guide 6.6) der Weg zu MLO an allen Wi-Fi-7-APs. Labor: `e2e.sh` (Render mit
+CAPsMAN-Rolle auf ein Gerät ohne eigene Radios (Admin-Guide 9.9) der Weg zu MLO an allen Wi-Fi-7-APs. Labor: `e2e.sh` (Render mit
 `capsmanRadios` und MLO: eigene Regeln `disabled`, übrige `master`), Probe mit Standortdaten.
 
 #### <a id="dw2.4"></a>DW2.4 · Steering für Clients an schwachen APs
@@ -2784,7 +2928,7 @@ Kanal-Pools zentral in `wifi.rsc`, optionales Pinning pro AP ebenfalls in `wifi.
 
 **Verworfen:** nur Radios ohne Clients scannen (`force=yes` für die übrigen)
 
-**Begründung:** Vollständige Daten in einem Durchgang; die kurze Unterbrechung ist vertretbar. Kosten je AP = Summe über gehörte Netze: (Signal + 95 dB) × Überlappung (gleicher Kanal 4/4, ein Kanal daneben 3/4 … ab 4 Kanälen Abstand 0); eigene APs, die sich hören, zählen doppelt. Bis 6 APs alle Kombinationen (Labor: 4096 in 2 s), darüber schrittweise. Die Feldnamen der Scan-Ergebnisse liest der Befehl tolerant (Hardware 2026-10-03: `address`, `channel` „2437/ax“, `signal`, `ssid`). Seit 2026-10-04 zählt der mitfunkende CAPsMAN mit (TODO 46). Formel und Beispiel: Admin-Guide 8.7. Andere Funknetze im 2,4-GHz-Band (Zigbee, Thread, Bluetooth, Milight) und der Kanalsatz 1/5/9: DW3.5.
+**Begründung:** Vollständige Daten in einem Durchgang; die kurze Unterbrechung ist vertretbar. Kosten je AP = Summe über gehörte Netze: (Signal + 95 dB) × Überlappung (gleicher Kanal 4/4, ein Kanal daneben 3/4 … ab 4 Kanälen Abstand 0); eigene APs, die sich hören, zählen doppelt. Bis 6 APs alle Kombinationen (Labor: 4096 in 2 s), darüber schrittweise. Die Feldnamen der Scan-Ergebnisse liest der Befehl tolerant (Hardware 2026-10-03: `address`, `channel` „2437/ax“, `signal`, `ssid`). Seit 2026-10-04 zählt der mitfunkende CAPsMAN mit (TODO 46). Formel und Beispiel: Admin-Guide 9.5. Andere Funknetze im 2,4-GHz-Band (Zigbee, Thread, Bluetooth, Milight) und der Kanalsatz 1/5/9: DW3.5.
 
 #### <a id="dw3.3"></a>DW3.3 · Scan über den CAPsMAN
 
@@ -2984,7 +3128,7 @@ dB, angenommene Reserve darüber 1 je dB – mit 3 je dB schob das Labor alle f�
 die besten K Kandidaten aus verschiedenen Blöcken, nach den Runden je AP auch Paare über ihre sechs besten Blöcke. (3)
 **5/6 GHz ohne gemessene Netze:** Vorschlag für ein freies Spektrum (volle Breite), APs ohne Radio im Band überspringt
 der Scan; 2,4 GHz und ganz ohne Messung wie bisher kein Vorschlag. (4) `$cfmChannels` zeigt die Leistung je Radio
-(`am Anschluss+Gewinn=EIRP`). Dazu der Leitfaden Admin-Guide 8.19.
+(`am Anschluss+Gewinn=EIRP`). Dazu der Leitfaden Admin-Guide 9.2.
 
 **Verworfen:** `current-max-reg-power` als Grenze des Kanals (meldet 30 auch auf 5180: höchste Grenze des Bands im
 Land) · Höchstleistung des Radios aus früheren Messungen merken (eigener Zustand; ein Radio, das weniger kann, lässt
@@ -3045,7 +3189,7 @@ sich nichts; der DFS-Malus bleibt 20.
 
 **Verworfen:** Den DFS-Malus senken (er schützt APs mit Fallback vor 60 s Stille nach jedem Start, DW3.9.2 hat ihn mit
 Absicht gegen 7 dB Reserve abgewogen) · 5725–5850 aus dem Vorschlag streichen (für APs, die leise senden sollen,
-bleibt der Block sinnvoll, Admin-Guide 8.19).
+bleibt der Block sinnvoll, Admin-Guide 9.2).
 
 **Begründung:** 23 dBm EIRP schafft jedes 5-GHz-Radio, das für 36–48 zugelassen ist. Ungewiss ist nur, ob es auf
 100–140 mehr kann. Ein schwächeres Radio (hAP ax²) begrenzt wie bisher `txPower`.
@@ -3120,7 +3264,7 @@ noch nicht (TODO 48).
 
 *2026-10-20 · alt D90*
 
-**Entscheidung:** Provisioning mit festen Interfaces (`action=create-enabled`); schaltbare SSIDs stehen immer in `slave-configurations` (hinter den festen), die Skripte `cfm-ssid-<key>-on/-off` schalten nur noch deren Interfaces ab bzw. an. Ohne Schalter zum alten Verfahren, der Rückweg ist der vorige Framework-Stand (Admin-Guide 6.8) (Nutzer, 2026-10-20)
+**Entscheidung:** Provisioning mit festen Interfaces (`action=create-enabled`); schaltbare SSIDs stehen immer in `slave-configurations` (hinter den festen), die Skripte `cfm-ssid-<key>-on/-off` schalten nur noch deren Interfaces ab bzw. an. Ohne Schalter zum alten Verfahren, der Rückweg ist der vorige Framework-Stand (Admin-Guide 9.8) (Nutzer, 2026-10-20)
 
 **Verworfen:** (b) aus TODO 58: APs nacheinander neu provisionieren (die Unterbrechung je AP bliebe) · beide Verfahren per Schalter in `wifi.rsc`
 
@@ -3191,6 +3335,9 @@ Skript läuft, 0 CAPs). Hardware 2026-11-29: vier CAPs nacheinander (~30 s Absta
 **Optionen (gewählt fett):** Ports: nur Infrastruktur · **alle Bridge-Ports**; Soll: **Baseline + optionale Angaben** · nur Hostfile · nur Baseline; Netzplan: **Mermaid + Tabelle, auf Anforderung zusätzlich Graphviz und CSV** · Graphviz · nur Tabelle
 
 **Umsetzung:** Nachbarsuche (LLDP/MNDP/CDP) auf der Interface-Liste `DISC` (alle Bridge-Ports + MGMT-VLAN). Der Agent meldet die Nachbarn je physischem Port. `$cfmLinks` baut daraus die Links, vergleicht mit der Baseline (`accept=yes`, `meta/links.dat`) und den Angaben `"links"={"ether1"="rtr1:ether2"}` in `work/hosts/<name>.rsc` und schreibt `state/netzplan.md` (Mermaid + Tabelle), mit `export=yes` zusätzlich `netzplan.dot` und `netzplan.csv`. Der Manager-Tick prüft alle 15 min und loggt neue Abweichungen; der Netzplan wird nur bei Änderungen neu geschrieben (Git-Sicherung). MNDP über Bridge-Ports ohne Adresse hat die Quelle `0.0.0.0`; die Empfänger verwerfen es still (DR2.5).
+
+*Nachtrag 2026-12-25:* Der Tick vergleicht die Verkabelung nur, wenn sich Nachbarn, Hostfiles oder Baseline geändert
+haben, die WLAN-Kanäle stündlich. Vorher rechnete jeder zweite Tick alles neu, auf einem Standort mit elf Geräten 7–8 s.
 
 #### <a id="du1.2"></a>DU1.2 · Effektive Konfiguration und Unterschiede anzeigen
 
@@ -4339,7 +4486,7 @@ dem Manager lagen die Labor-Hostfiles der Vorlage (2026-11-08).
 ### WLAN: WPA3-only und Steering nur per 802.11v getestet (2026-11-08)
 
 Entscheidungen: Nachtrag DW2.4 (802.11v allein reicht nicht, `count` als Zahl). Eigenheit: `0 transition requests
-sent` bei `count=unlimited`. Admin-Guide 8.16 (Steering einstellen und prüfen).
+sent` bei `count=unlimited`. Admin-Guide 9.6 (Steering einstellen und prüfen).
 
 Anlass: Test an einem Standort über Nacht und mit einem Rundgang ums Haus (Nutzer, 2026-11-08).
 

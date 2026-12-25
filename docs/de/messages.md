@@ -31,7 +31,6 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-APL027` | `v{v} ist als fehlerhaft markiert - übersprungen (force am Manager: $cfmPush host={name} force=yes)` |
 | `cfm-APL028` | `wende v{v} an (Rollen: base,{role})` |
 | `cfm-APL029` | `Apply v{v} fehlgeschlagen ({aerr}) -> Rollback` |
-| `cfm-APL030` | `slaves-static umgestellt - zweiter Apply folgt, sobald der CAP wieder verbunden ist` |
 | `cfm-APL031` | `RouterOS {tv} nicht installiert - Auftrag fehlgeschlagen` |
 | `cfm-APL032` | `RouterOS {tv}: {via} bietet {lv} - nichts installiert` |
 | `cfm-APL033` | `Platz fehlt: {free} KB frei, {req} KB nötig` |
@@ -66,15 +65,15 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-APL063` | `gesetzt: {m}:{s}` |
 | `cfm-APL064` | `entfernt: {m} {k}` |
 | `cfm-APL065` | `audit {op} {ref} {m}{sum}` |
-| `cfm-APL069` | `CAP wieder verbunden - zweiter Apply nach slaves-static` |
 | `cfm-APL070` | `:{v} v{v} angewendet {st}` |
 | `cfm-APL074` | `Watchdog - Apply läuft noch, einmal ausgesetzt: nächste Prüfung nach einem weiteren Intervall, dann auch bei hängendem Apply Rollback` |
 | `cfm-APL075` | `{f} per Name nicht lesbar, über die Dateiliste gelesen (Versuch {t})` |
 | `cfm-APL076` | `Datei {f} nicht lesbar ({n} Versuche)` |
-| `cfm-APL077` | `kurzlebige Dateien aus {dir} entfernt ({n}) - Manifeste, Downloads und Ausgaben liegen jetzt unter {tmp} (RAM, schont den Flash)` |
+| `cfm-APL077` | `kurzlebige Dateien aus {dir}/ entfernt ({n}) - Manifeste und Ausgaben liegen jetzt unter {tmp} (RAM, schont den Flash)` |
 | `cfm-APL078` | `v{v} nicht angewendet: zu wenig Platz für die Sicherung ({free} KB frei, nötig {req} KB) - alte Dateien vom Flash löschen` |
 | `cfm-APL079` | `Dateien von v{v} nach dem Neustart neu geladen (dl/ liegt im RAM)` |
 | `cfm-APL080` | `Dateien der angewendeten Version nicht ladbar: {e}` |
+| `cfm-APL081` | `v{v} geprüft (Reapply), nichts zu ändern` |
 
 <a id="aut"></a>
 ## AUT – Automatik des Managers
@@ -195,7 +194,6 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK058` | `{vw}geht nicht mit isolate (der Filter isolierter VLANs kennt nur IPv4, DP3.1)` |
 | `cfm-CHK059` | `vlans.rsc: IPv6 ohne ipv6.prefix und ipv6.ula in global.rsc - Adressen nur per DHCPv6-PD (Hostfile wan.dhcp6=yes am Router)` |
 | `cfm-CHK060` | `vlans.rsc: IPv6 mit VRRP (routerId an {vrN}): nur der Router mit routerId 1 macht IPv6, ohne Umschalten (DR5.1)` |
-| `cfm-CHK061` | `Dateinamen mit Großbuchstaben (TODO 103): {l} - der Manager sucht sie klein; einmal tools/lower-names.sh <user>@<manager> laufen lassen (auch am Backup-Manager)` |
 | `cfm-CHK066` | `lib/lib.rsc nicht geladen: Prüfung von VLAN-Netzen und Policy-Zielen nicht möglich` |
 | `cfm-CHK067` | `Daten in work/ nicht ladbar: {le}` |
 | `cfm-CHK070` | `profiles.rsc: {pn}: untag {u} ist kein VLAN` |
@@ -269,7 +267,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK140` | `inventory: {l} und {n} unterscheiden sich nur in der Schreibweise - host= trifft sie nicht eindeutig` |
 | `cfm-CHK152` | `inventory: MGMT-IP {ip} doppelt ({ip2}, {n})` |
 | `cfm-CHK153` | `inventory: {n}: Rolle {r} ohne roles/{r2}.rsc` |
-| `cfm-CHK154` | `inventory: {n} hat das Paket wifi-qcom-ac - SSIDs bekommen dort ihr VLAN nicht vom CAPsMAN (TODO 23)` |
+| `cfm-CHK154` | `inventory: {n} hat das Paket wifi-qcom-ac - SSIDs bekommen dort ihr VLAN nicht vom CAPsMAN` |
 | `cfm-CHK155` | `inventory: {n} hat kein hosts/{n2}.rsc` |
 | `cfm-CHK159` | `{pw}Name nur a-z0-9` |
 | `cfm-CHK160` | `{pw}port fehlt` |
@@ -352,7 +350,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK243` | `sshHostKeys=pin: hook.host ohne hook.hostKey - die externe Sicherung scheitert an der Host-Key-Prüfung` |
 | `cfm-CHK244` | `sshHostKeys=pin: zur Adresse {ip} aus managers gibt es keinen Manager mit Host-Key im Inventar - die Geräte nutzen sie nicht, bis er aufgenommen ist` |
 | `cfm-CHK245` | `capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"` |
-| `cfm-CHK246` | `capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 6.7)` |
+| `cfm-CHK246` | `capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 11.1)` |
 | `cfm-CHK247` | `capsmanApi: "plain" wirkt nur mit "ssl"="yes"` |
 
 <a id="chw"></a>
@@ -378,7 +376,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHW016` | `wifi.rsc: SSID {k}: MLO nur zusammen mit der Master-SSID {mmk} (RouterOS: multi-link-mode master oder all)` |
 | `cfm-CHW017` | `wifi.rsc: SSID {k}: MLO nur im VLAN der Master-SSID ({mlv}) - es gibt ein mld-datapath je CAP, der Verkehr landete dort` |
 | `cfm-CHW018` | `wifi.rsc: MLO auf Band {b} nur an{on}, nicht an{off} - RouterOS nimmt je Regel nur die Master-SSID oder alle (DW2.3.1)` |
-| `cfm-CHW019` | `wifi.rsc: MLO an der Master-SSID {mmk} - FT am MLD erst ab RouterOS 7.25 (vorher mieden FT-Clients die Wi-Fi-7-APs); nach dem Umschalten am CAPsMAN cfm-reprov-all (cfm-reprov sieht multi-link-mode nicht); die eigenen Radios des CAPsMAN (capsmanRadios) bleiben ohne MLO (TODO 48)` |
+| `cfm-CHW019` | `wifi.rsc: MLO an der Master-SSID {mmk} - FT am MLD erst ab RouterOS 7.25 (vorher mieden FT-Clients die Wi-Fi-7-APs); nach dem Umschalten am CAPsMAN cfm-reprov-all (cfm-reprov sieht multi-link-mode nicht); die eigenen Radios des CAPsMAN (capsmanRadios) bleiben ohne MLO` |
 | `cfm-CHW020` | `wifi.rsc: ppsk nennt unbekannte SSID {k}` |
 | `cfm-CHW021` | `wifi.rsc: PPSK auf SSID {k} braucht sec=wpa2-psk (Multi-Passphrase gibt es nicht mit WPA3)` |
 | `cfm-CHW022` | `wifi.rsc: PPSK {k}.{e}: VLAN {vv} fehlt in vlans.rsc` |
@@ -507,7 +505,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-MGR061` | `mgr-tick übersprungen (Vorlauf hängt)` |
 | `cfm-MGR062` | `mgr-onb-tick übersprungen (Vorlauf hängt)` |
 | `cfm-MGR069` | `{f} ist da, aber nicht lesbar - Abbruch, sonst begänne die Zählung der Versionen bei 1 (Sicherung: Backup-Manager, archive/v*)` |
-| `cfm-MGR070` | `inventory.rsc war nicht lesbar - Änderung abgelehnt, sonst fehlten alle übrigen Geräte` |
+| `cfm-MGR070` | `inventory.rsc war nicht lesbar oder wurde gerade geändert - nicht gespeichert, sonst fehlten Geräte. Bitte noch einmal` |
+| `cfm-MGR071` | `{job} abgelehnt: User {u} ist nicht angemeldet` |
+| `cfm-MGR072` | `Ein anderes Release oder ein Ring-Aufstieg läuft noch - bitte gleich noch einmal` |
 
 <a id="nbx"></a>
 ## NBX – NetBox
@@ -667,7 +667,6 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-SHW044` | `Probelauf abgebrochen:{bad}` |
 | `cfm-SHW046` | `kein Plan-Manifest für {host} (Geräteschlüssel oder Pflichtdateien fehlen, siehe Log)` |
 | `cfm-SHW047` | `Gerät nicht erreichbar: {output}` |
-| `cfm-SHW049` | `Bericht des Probelaufs größer als eine Datei fasst (~60 KB) - der Agent auf {host} kürzt ihn erst nach dem nächsten Release (TODO 6); bis dahin kleinere Schritte planen` |
 | `cfm-SHW050` | `keine Antwort vom Probelauf - letzter cfm-Fehler im Log von {host} (evtl. älter): {le}` |
 | `cfm-SHW051` | `keine Antwort vom Probelauf (Agent beschäftigt?) - später erneut` |
 
@@ -713,9 +712,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-SYS015` | `{bk}-Taster nicht belegt ({e}) - {btn} von Hand starten` |
 | `cfm-SYS016` | `API-User {au} neu - Secret-Push angefordert` |
 | `cfm-SYS017` | `gesetzt: /system/logging: topics={lm}` |
-| `cfm-SYS018` | `Bridge-Port {p} neu in den Switch-Chip geladen (aus/ein, {w}; TODO 109)` |
-| `cfm-SYS019` | `Bridge-Port {p}: {w} geändert, Port der Management-Verbindung (oder Weg unbekannt) - nicht neu gestartet; getaggten Verkehr prüfen, ggf. Port von Hand aus/ein (TODO 109)` |
-| `cfm-SYS020` | `Bridge-Port {p}: wird nach dem Apply aus/ein geschaltet ({w}; TODO 109)` |
+| `cfm-SYS018` | `Bridge-Port {p} neu in den Switch-Chip geladen (aus/ein, {w})` |
+| `cfm-SYS019` | `Bridge-Port {p}: {w} geändert, Port der Management-Verbindung (oder Weg unbekannt) - nicht neu gestartet; getaggten Verkehr prüfen, ggf. Port von Hand aus/ein` |
+| `cfm-SYS020` | `Bridge-Port {p}: wird nach dem Apply aus/ein geschaltet ({w})` |
 | `cfm-SYS021` | `Bridge-Port {p}: aus/ein fehlgeschlagen: {e}` |
 | `cfm-SYS022` | `Probelauf: würde ein selbstsigniertes Zertifikat cfm-api für api-ssl anlegen` |
 | `cfm-SYS023` | `Zertifikat cfm-api für api-ssl angelegt (selbstsigniert), Fingerprint {fp}` |
@@ -768,16 +767,13 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-WIF031` | `eigenes Radio {mi}: Band {b} wieder an` |
 | `cfm-WIF032` | `eigene Radios: Band aus/an nicht gesetzt: {e}` |
 | `cfm-WIF033` | `lib/lib-wifi.rsc fehlt im Manifest (DG4.3)` |
-| `cfm-WIF034` | `Paket wifi-qcom-ac: SSIDs bekommen ihr VLAN nicht vom CAPsMAN (TODO 23) - Rolle ap hier nicht verwenden` |
+| `cfm-WIF034` | `Paket wifi-qcom-ac: SSIDs bekommen ihr VLAN nicht vom CAPsMAN - Rolle ap hier nicht verwenden` |
 | `cfm-WIF035` | `CAPsMAN-Zertifikate würden erneuert (verbunden: {cur}, bisher: {oldCm}, jetzt: {cmS})` |
 | `cfm-WIF036` | `CAPsMAN-Zertifikate erneuert (verbunden: {cur}, bisher: {oldCm}, jetzt: {cmS})` |
 | `cfm-WIF037` | `mld-datapath nicht gesetzt: {e}` |
 | `cfm-WIF038` | `Radio {rn}: Band {b} aus (wifi.rsc radios)` |
 | `cfm-WIF039` | `Radio {rn}: CAPsMAN mit lokalem Fallback {cfg}, Datapath {mdpn}` |
 | `cfm-WIF040` | `Radio {rn} -> CAPsMAN, Datapath {dp}` |
-| `cfm-WIF041` | `slaves-static nicht abgeschaltet: {e}` |
-| `cfm-WIF042` | `statischer virtueller AP {vn} (an {mi}, ohne cfm-Kommentar) würde entfernt` |
-| `cfm-WIF043` | `statischer virtueller AP {vn} (an {mi}) entfernt - Rest aus slaves-static` |
 | `cfm-WIF044` | `SSID {ssid} {st}: Interface {nm} geschaltet` |
 | `cfm-WIF049` | `AP {id} nicht mehr im Inventar: feste Interfaces würden entfernt:{l}` |
 | `cfm-WIF050` | `AP {id} nicht mehr im Inventar: feste Interfaces entfernt:{l}` |

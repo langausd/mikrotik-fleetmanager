@@ -11,7 +11,7 @@
     { file: 'cfm-dns.js', title: 'cfm-DNS', note: {%LDR005%}, where: {%LDR006%} },
   ];
   // freigegebener Stand (Agent, cfm/dl) vor dem hochgeladenen (Manager, work/ - erst nach dem Release verteilt)
-  const DIRS = ['cfm/dl/web/', 'flash/cfm/dl/web/', 'cfm/work/web/', 'flash/cfm/work/web/'];
+  const DIRS = ['cfm/dl/web/', 'cfm/work/web/', 'flash/cfm/work/web/'];
   const el = (tag, attrs, ...kids) => {
     const e = document.createElement(tag);
     Object.entries(attrs || {}).forEach(([k, v]) => k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v));

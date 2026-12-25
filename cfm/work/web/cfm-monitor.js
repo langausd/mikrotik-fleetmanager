@@ -1,13 +1,13 @@
-// cfm-monitor.js cb53cc786c0b - erzeugt von tools/editor/build.py, nicht von Hand ändern
+// cfm-monitor.js b0a61b5851b1 - erzeugt von tools/editor/build.py, nicht von Hand ändern
 (() => {
-const STAND = 'cb53cc786c0b';
+const STAND = 'b0a61b5851b1';
 const alt = window.__cfmWl;
 if (alt && alt.stand === STAND) { alt.show(); return; }
 if (alt && alt.drop && !alt.drop()) { alt.show(); return; }
 document.getElementById('cfmwl')?.remove();
 const KEEP = 24 * 3600e3;
 const PAL = ['#1f77b4', '#e8710a', '#2ca02c', '#9467bd', '#8c564b', '#d6338a', '#12939a', '#a39e14', '#5f6b6d', '#c62828'];
-const S = { ident: '', tab: 'wlan', mgr: false, findOk: true, mgrAddr: '', isCm: true, cms: [], every: 10, span: 3600e3, timer: null, busy: false, tick: 0, first: true,
+const S = { ident: '', tab: 'wlan', mgr: false, mgrAddr: '', isCm: true, cms: [], every: 10, span: 3600e3, timer: null, busy: false, tick: 0, first: true,
 ifs: {}, caps: {}, names: {}, alias: {}, cur: {}, hist: {}, ev: [], logEv: [], logKeys: {}, off: 0, err: '', last: 0, saved: 0 };
 const KEY = 'cfm-wlan:' + location.host;
 const $ = (sel) => root.querySelector(sel);
@@ -406,7 +406,7 @@ const f = ((await rest('GET', '/file?name=' + encodeURIComponent(n))) || [])[0];
 return f ? String((await rest('POST', '/file/get', { '.id': f['.id'], 'value-name': 'contents' })).ret || '') : null;
 }
 async function detect() {
-for (const n of ['cfm/mf.mf', 'flash/cfm/mf.mf']) {
+for (const n of ['cfm-ram/mf.mf', 'cfm/mf.mf']) {
 try {
 const t = await readFile(n);
 if (t === null) continue;
@@ -425,8 +425,6 @@ if (c && (c.enabled === 'false' || c.enabled === false)) S.isCm = false;
 }
 S.mgr = ((await rest('GET', '/system/script?name=cfm-mgr').catch(() => [])) || []).length > 0;
 if (S.mgr) {
-const net = ((await rest('GET', '/system/script?name=cfm-mgr-net').catch(() => [])) || [])[0];
-S.findOk = !net || net.source === undefined || String(net.source).includes(':global cfmFind do={');
 return;
 }
 for (const n of ['cfm/state.json', 'flash/cfm/state.json']) {
@@ -509,10 +507,6 @@ const m = $('main');
 if (!m || S.tab !== 'find') return;
 if (!S.mgr) {
 m.replaceChildren(el('div', { class: 'hinweis' }, {%MON037 x=(S.mgrAddr ? ': ' : '.')%}, ...(S.mgrAddr ? [wf(S.mgrAddr, S.mgrAddr)] : [])));
-return;
-}
-if (!S.findOk) {
-m.replaceChildren(el('div', { class: 'note' }, {%MON038%}));
 return;
 }
 let form = $('.ff');

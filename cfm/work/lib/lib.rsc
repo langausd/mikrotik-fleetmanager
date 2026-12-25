@@ -224,13 +224,11 @@
 }
 
 # Ist dieses Gerät CAPsMAN? (DW1.5) Rolle capsman oder im Manifest-Feld cm genannt – das setzt der
-# Manager: alle Geräte mit Rolle capsman, ohne solche übergangsweise der Primary-Manager. Fehlt cm
-# (Manifest von einem Manager vor DW1.5), gilt die alte Regel: Rolle manager = CAPsMAN.
+# Manager: alle Geräte mit Rolle capsman, ohne solche der Primary-Manager.
 :global cfmIsCapsman do={
   :global cfmMf
   :local rl ("," . [:tostr ($cfmMf->"role")] . ",")
   :if ($rl ~ ",capsman,") do={ :return true }
-  :if ([:typeof ($cfmMf->"cm")] != "array") do={ :return ($rl ~ ",manager,") }
   :local r false
   :foreach c in=($cfmMf->"cm") do={ :if ([:tostr ($c->"n")] = [:tostr ($cfmMf->"name")]) do={ :set r true } }
   :return $r

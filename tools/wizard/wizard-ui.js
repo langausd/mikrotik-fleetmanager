@@ -642,7 +642,7 @@
   }
 
   // Andere Funknetze im 2,4-GHz-Band (wifi.rsc others, TODO 51): nur unter „Alle Optionen“; wo die Werte herkommen,
-  // steht im Admin-Guide (8.7), tools/rf-others.py liest sie aus Zigbee2MQTT, ZHA und OpenThread
+  // steht im Admin-Guide (9.5), tools/rf-others.py liest sie aus Zigbee2MQTT, ZHA und OpenThread
   function others() {
     if (!Array.isArray(st.wifi.others)) st.wifi.others = [];
     const ol = st.wifi.others;
@@ -657,7 +657,7 @@
     const doc = "../../docs/" + ui + "/admin-guide.md";
     return [
       h("h3", null, T("WIZ381")),
-      h("p", { class: "hint" }, T("WIZ387"), " ", h("a", { href: doc, target: "_blank" }, "admin-guide.md"), " (8.7)"),
+      h("p", { class: "hint" }, T("WIZ387"), " ", h("a", { href: doc, target: "_blank" }, "admin-guide.md"), " (9.5)"),
       ol.length ? h("table", { class: "tbl" },
         h("tr", null, [T("WIZ295"), T("WIZ382"), T("WIZ383"), T("WIZ384"), T("WIZ385"), ""].map((x) => h("th", null, x))),
         rows) : null,

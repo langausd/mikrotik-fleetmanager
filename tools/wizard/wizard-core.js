@@ -709,7 +709,7 @@
   // Diese Hilfen arbeiten auf dem Bearbeitungsstand der Oberfläche (wizard.json roh) und haben kein Gegenstück in
   // sitewizard.py: Sammeldatei teilen, Nachbarn lesen, VLANs zuordnen, erkannte Port-Profile an Kabeln behalten.
 
-  // Sammeldatei (Admin-Guide 6.11): Abschnitte "### cfm-device <ip>", sonst je Kopfzeile "# … by RouterOS …"
+  // Sammeldatei (Admin-Guide 6.5): Abschnitte "### cfm-device <ip>", sonst je Kopfzeile "# … by RouterOS …"
   function splitBundle(text) {
     const t = String(text).replace(/\r/g, "");
     let re = /^### cfm-device[ \t]*(.*)$/gm;

@@ -451,16 +451,26 @@
   :local ck [$cfmCheck dir=$src quiet=yes]
   :foreach e in=($ck->"err") do={ :put ({%SHW045 e=$e%}) }
   :foreach w in=($ck->"warn") do={ :put ({%CHK062 w=$w%}) }
-  # Schnappschuss work/ (bzw. from=) -> plan/
-  :foreach f in=[/file/find where name~("^" . $b . "/plan/") and type!="directory"] do={ /file/remove $f }
+  # Schnappschuss work/ (bzw. from=) -> plan/: nur Geändertes schreiben (Flash), per /file/copy - das protokolliert im
+  # Gegensatz zu /file/add den Inhalt nicht (TODO 71). Was es in der Quelle nicht mehr gibt, kommt weg
+  :local have ({})
+  :foreach f in=[/file/find where name~("^" . $b . "/plan/") and type!="directory"] do={ :set ($have->[/file/get $f name]) $f }
   :local idx ({})
   :foreach f in=[/file/find where name~("^" . $b . "/" . $src . "/") and type!="directory"] do={
     :local n [/file/get $f name]
     :local rel [:pick $n ([:len $b] + [:len $src] + 2) [:len $n]]
     :local c [/file/get $f contents]
-    $cfmWrite ($b . "/plan/" . $rel) $c
+    :local t ($b . "/plan/" . $rel)
+    :local eq false
+    :if ([:typeof ($have->$t)] != "nothing") do={ :onerror e in={ :set eq ([/file/get $t contents] = $c) } do={} }
+    :if (!$eq) do={
+      :onerror e in={ /file/remove [find where name=$t] } do={}
+      :onerror e in={ /file/copy $f name=$t } do={ $cfmWrite $t $c }
+    }
+    :set ($have->$t)
     :set ($idx->$rel) [:convert $c transform=sha512 to=hex]
   }
+  :foreach n,x in=$have do={ :if ($n != ($b . "/plan/index.dat") and !($n ~ "/plan/m/")) do={ :onerror e in={ /file/remove [find where name=$n] } do={} } }
   $cfmWrite ($b . "/plan/index.dat") [:serialize to=json ({"v"=0;"msg"="plan";"files"=$idx})]
   :if ([$cfmManifests plan=$host role=$role] = 0) do={ :error ({%SHW046 host=$host%}) }
   :local id [:rndstr length=12 from="0123456789abcdef"]
@@ -474,10 +484,14 @@
   :local lf ($b . "/state/" . [$cfmLower $host] . "/plan.txt")
   :local got false
   :local i 0
+  # zuerst dort, wo zuletzt der Status lag ($cfmCollect)
+  :global cfmOutP
+  :local ps ({"cfm-ram/out";"cfm/out"})
+  :if ([:tostr ($cfmOutP->$host)] = "cfm/out") do={ :set ps ({"cfm/out";"cfm-ram/out"}) }
   :while (!$got and $i < 60) do={
-    :delay 3s
+    :delay 2s
     :set i ($i + 1)
-    :foreach p in={"cfm/out";"flash/cfm/out"} do={
+    :foreach p in=$ps do={
       :if (!$got) do={
         :onerror e in={
           /tool/fetch url=("sftp://" . ($d->"ip") . "/" . $p . "/plan.txt") user="cfm" dst-path=$lf as-value
@@ -487,14 +501,13 @@
     }
   }
   :if (!$got) do={
-    # Grund aus dem Log des Geräts: Ein Agent vor TODO 6 scheitert an Plänen über ~60 KB ("contents too long")
+    # Grund aus dem Log des Geräts
     :local le ""
     :onerror e in={
       :local r2 [$cfmExec ip=($d->"ip") cmd=(":local l [/log/find where topics~\"error\" and message~\"^cfm-\"]; :if ([:len \$l] > 0) do={ :put [/log/get [:pick \$l ([:len \$l] - 1)] message] }")]
       :set le [:tostr ($r2->"output")]
       :while ([:len $le] > 0 and [:pick $le ([:len $le] - 1)] ~ "[\r\n]") do={ :set le [:pick $le 0 ([:len $le] - 1)] }
     } do={}
-    :if ($le ~ "contents too long") do={ :error ({%SHW049 host=$host%}) }
     :if ([:len $le] > 0) do={ :error ({%SHW050 host=$host le=[:pick $le 0 200]%}) }
     :error {%SHW051%}
   }
@@ -526,7 +539,7 @@
 
 # ---------- Messwerte des letzten Applys je Gerät (Kompaktheit auf kleinen Geräten, Plan 1.0) ----------
 :global cfmPerf do={
-  :global cfmLower; :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmPad; :global cfmHead; :global cfmEnrolled
+  :global cfmSt; :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmPad; :global cfmHead; :global cfmEnrolled
   :local b [$cfmMB]
   :local inv [$cfmInvLoad]
   :local nw 10
@@ -534,7 +547,7 @@
   :put [$cfmHead ({({{%MGR050%};$nw});({{%SHW072%};22});({{%SHW073%};10});({{%SHW074%};10});({{%SHW075%};16});({{%SHW076%};0})}) color=$color]
   :foreach name,d in=$inv do={
     :if ([$cfmEnrolled $d]) do={
-      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
+      :local s [$cfmSt $name]
       :local p ($s->"perf")
       :local m [:tostr ($s->"rb")]; :if ([:len $m] = 0) do={ :set m [:tostr ($s->"model")] }
       :if ([:typeof $p] = "array") do={

@@ -68,14 +68,14 @@
 }
 
 :global cfmTlsStatus do={
-  :global cfmLower
-  :global cfmInvLoad; :global cfmMB; :global cfmJson; :global cfmPad; :global cfmFileEx; :global cfmEnrolled
+  :global cfmLower; :global cfmSt
+  :global cfmInvLoad; :global cfmMB; :global cfmPad; :global cfmFileEx; :global cfmEnrolled
   :local b [$cfmMB]
   :global cfmHead
   :put [$cfmHead ({({{%TLS026%};12});({"Name";28});({{%TLS027%};6});({{%TLS028%};9});({{%TLS029%};0})}) color=$color]
   :foreach name,d in=[$cfmInvLoad] do={
     :if ([$cfmEnrolled $d]) do={
-      :local t ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"tls")
+      :local t ([$cfmSt $name]->"tls")
       :local cs "-"
       :if ([$cfmFileEx ($b . "/state/" . [$cfmLower $name] . "/tls.csr")]) do={ :set cs {%SHW070%} }
       :if ([:typeof $t] = "array") do={

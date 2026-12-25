@@ -646,8 +646,7 @@
   # Abgebaute APs (TODO 58, DW4.2.1): Feste Interfaces (DW4.2) bleiben am CAPsMAN stehen, wenn ein AP abgebaut
   # wird. Der Manager nennt im Manifest alle Geräte mit Rolle ap ("aps"); feste cfm-Interfaces (Konfiguration
   # cfm-*, ohne default-name) einer Identity, die dort fehlt, fliegen raus - aber nicht, solange ein Radio sie
-  # nutzt (CAP verbunden) und nie die eigenen Radios. Ein AP, der nur offline ist, behält sie. Fehlt "aps"
-  # (Manifest eines älteren Managers), räumt der Apply nichts. Name = <Identity>-<Band>g[n] (name-format %I-<Band>g)
+  # nutzt (CAP verbunden) und nie die eigenen Radios. Ein AP, der nur offline ist, behält sie. Name = <Identity>-<Band>g[n] (name-format %I-<Band>g)
   :global cfmMf
   :if ([:typeof ($cfmMf->"aps")] = "array") do={
     :local known ({})

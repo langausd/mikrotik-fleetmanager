@@ -177,12 +177,12 @@
 
 # ---------- Backup-Manager: Primary überwachen (DU4.1, Nutzer 2026-10-11) ----------
 # Zwei Meldungen (ev primary, level error): Der Spiegel-Abruf per SFTP scheitert seit notify.stale, oder
-# der Primary ist erreichbar, aber sein Tick steht - der neueste gespiegelte Gerätestatus ist älter als
-# notify.stale (der Primary holt die Status in jedem Tick ab). Zustand in meta/notify-b.dat (meta/notify.dat
+# der Primary ist erreichbar, aber sein Tick steht - sein letzter Tick (Verzeichnis des Spiegels) liegt länger zurück als
+# notify.stale. Zustand in meta/notify-b.dat (meta/notify.dat
 # gehört dem Primary). cfmMirLast setzt $cfmMirror nach jedem erfolgreichen Abruf; nach einem Neustart des
 # Backups gilt der Start als letzter Erfolg. skew= (Sekunden) nur fürs Labor.
 :global cfmNotifyBackupTick do={
-  :global cfmLower
+  :global cfmSt
   :global cfmG; :global cfmLoadData; :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmNow
   :global cfmEnrolled; :global cfmWrite; :global cfmNotifySync; :global cfmMirLast
   # Spiegel noch unvollständig (neueste Version fehlt): mit den zuletzt geladenen Daten weiter, sonst ohne
@@ -203,13 +203,16 @@
   :if (($now - $cfmMirLast) > $stale) do={
     :set ($cur->("primary:" . $pn)) ({%NTF011 mirLast=(($now - $cfmMirLast) / 60)%})
   } else={
+    # letzter Tick des Primary aus seinem Verzeichnis ($cfmMirIdx); ohne (Primary auf 0.9.2) der neueste Gerätestatus
+    :global cfmMirTickP
     :local nw 0
-    :foreach name,d in=$inv do={
+    :if ([:typeof $cfmMirTickP] = "num") do={ :set nw $cfmMirTickP }
+    :if ($nw = 0) do={ :foreach name,d in=$inv do={
       :if ([$cfmEnrolled $d]) do={
-        :local sn [:tonum ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"seen")]
+        :local sn [:tonum ([$cfmSt $name]->"seen")]
         :if ([:typeof $sn] = "num" and $sn > $nw) do={ :set nw $sn }
       }
-    }
+    } }
     :if ($nw > 0 and ($now - $nw) > $stale) do={ :set ($cur->("primary-tick:" . $pn)) ({%NTF012 nw=(($now - $nw) / 60)%}) }
   }
   :local f ($b . "/meta/notify-b.dat")
@@ -299,7 +302,7 @@
   :return $n
 }
 :global cfmNotifyTick0 do={
-  :global cfmLower
+  :global cfmSt
   :global cfmG; :global cfmLoadData; :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmNow
   :global cfmEnrolled; :global cfmRings; :global cfmWrite; :global cfmNotify; :global cfmNotifyLic
   :global cfmRosLatest; :global cfmVerGe; :global cfmNotifySync
@@ -323,7 +326,7 @@
   :local fl ({})
   :foreach name,d in=[$cfmInvLoad] do={
     :if ([$cfmEnrolled $d]) do={
-      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
+      :local s [$cfmSt $name]
       :local res [:tostr ($s->"res")]
       :local p ""
       :if ([:len $res] > 0 and $res != "ok") do={ :set p $res }
@@ -380,21 +383,18 @@
   # "7.24.5" eine IP-Adresse. rosv = zuletzt gesehene, roso = gemeldet und offen ("" = keine).
   # Geräte älter als Version $1 (aufgenommen, mit bekannter Version) -> " name=ver …"
   :local older do={
-    :global cfmLower
+    :global cfmSt
     :global cfmInvLoad; :global cfmEnrolled; :global cfmJson; :global cfmVerGe
     :local o ""
     :foreach name,d in=[$cfmInvLoad] do={
       :if ([$cfmEnrolled $d]) do={
-        :local rv [:tostr ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"ros")]
+        :local rv [:tostr ([$cfmSt $name]->"ros")]
         :set rv [:pick $rv 0 [:find ($rv . " ") " "]]
         :if ([:len $rv] > 0 and ![$cfmVerGe $rv $1]) do={ :set o ($o . " " . $name . "=" . $rv) }
       }
     }
     :return $o
   }
-  # Übergang vom Stand vor TODO 64 (ros nur einmal gemeldet): Die zuletzt gemeldete Version gilt als offen,
-  # das "off" kommt, sobald alle Geräte sie haben
-  :if ([:typeof ($nj->"roso")] = "nothing") do={ :set ($nj->"roso") [:tostr ($nj->"rosv")]; :set chg true }
   :local ro [:tostr ($nj->"roso")]
   # offene Version erledigt: in jedem Tick, braucht upgrade.mikrotik.com nicht
   :if (!$down and [:len $ro] > 1) do={

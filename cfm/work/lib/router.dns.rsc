@@ -58,7 +58,7 @@
 # gesperrte Domain für self.hours frei. Anfrage = Log-Eintrag "cfm-dnsreq: <Domain> <IP>" per /execute, danach
 # /system/script/run cfm-dnsreq (dont-require-permissions: der User selbst darf nichts schreiben; ein :global aus
 # /execute käme im Skript nicht an). Den Rumpf des Skripts liefert lib/router.dnsreq.rsc, davor stehen die
-# Einstellungen als Locals. Der Scheduler (1 min) räumt abgelaufene Einträge weg und holt verpasste Anfragen nach.
+# Einstellungen als Locals. Der Scheduler (1 min) startet es nur, wenn eine Freischaltung abgelaufen ist.
 # dnsui:perm (vom Admin im Lesezeichen) bleibt stehen, bis es in allow steht. Die WebFig-Freigabe aus den Zonen
 # setzen base (Dienst www) und router.rsc (Firewall)
 :local dself ($cfmDns->"self")
@@ -113,7 +113,7 @@
   :if ([:len $fq] > 0 and [:len [:tostr ($dself->"addr")]] > 0) do={
     $cfmEnsure m="/ip/dns/static" k="dnsself" n=({"name"=$fq;"type"="A"}) p=({"name"=$fq;"type"="A";"address"=[:tostr ($dself->"addr")]})
   }
-  $cfmEnsure m="/system/scheduler" k="sys:dnsreq" n=({"name"="cfm-dnsreq"}) p=({"name"="cfm-dnsreq";"interval"="1m";"start-time"="startup";"on-event"="/system/script/run cfm-dnsreq";"policy"="read,write,test"})
+  $cfmEnsure m="/system/scheduler" k="sys:dnsreq" n=({"name"="cfm-dnsreq"}) p=({"name"="cfm-dnsreq";"interval"="1m";"start-time"="startup";"on-event"=":local n ([:tonsec [:timestamp]] / 1000000000); :local go false; :foreach i in=[/ip/dns/static/find where comment~\"^dnsui:tmp:\"] do={ :local c [:tostr [/ip/dns/static/get \$i comment]]; :local p [:find \$c \" \" 10]; :if ([:typeof \$p] != \"num\") do={ :set p [:len \$c] }; :if ([:tonum [:pick \$c 10 \$p]] <= \$n) do={ :set go true } }; :if (\$go) do={ /system/script/run cfm-dnsreq }";"policy"="read,write,test"})
   :local pm ""
   :foreach i in=[/ip/dns/static/find where comment~"^dnsui:perm"] do={ :set pm ($pm . " " . [/ip/dns/static/get $i name]) }
   :if ([:len $pm] > 0) do={ $cfmWarn ({%XDN002 pm=$pm%}) }

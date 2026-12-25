@@ -506,7 +506,7 @@
   }
   :return $n
 }
-# $cfmHostKeyRestore [name=<manager>]: Host-Key aus dem Vault einspielen (Ersatzgerät für einen Manager, Admin-Guide 9):
+# $cfmHostKeyRestore [name=<manager>]: Host-Key aus dem Vault einspielen (Ersatzgerät für einen Manager, Admin-Guide 12):
 # Host-Key und die Kopien als private Schlüssel der User (cfm, Admin-User) - die Geräte kennen den alten Manager
 # dann wieder als Host und als User cfm. Datei per :execute file= statt /file/add (das protokolliert den Inhalt)
 :global cfmHostKeyRestore do={

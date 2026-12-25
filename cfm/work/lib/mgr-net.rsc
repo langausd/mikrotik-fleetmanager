@@ -8,7 +8,8 @@
 #   $cfmChannels   Kanäle der APs (Status-Feld radios); Warnung, wenn zwei APs am selben Switch
 #                  denselben Kanal nutzen (Näherung für "benachbart")
 #   (Kanal-Scan der APs mit Pin-Vorschlag, $cfmWifiScan: lib/mgr-scan.rsc)
-#   $cfmNetTick    (aus $cfmTick, alle 15 min) meldet neue oder behobene Abweichungen im Log
+#   $cfmNetTick    (aus $cfmTick, höchstens alle 15 min) meldet neue oder behobene Abweichungen im Log; rechnet nur bei
+#                  geänderten Nachbarn oder Hostfiles neu, die Kanäle einmal je Stunde
 #   $cfmFind [text] [host=] [port=] [ap=] [ssid=] [vlan=] [signal=]   wo hängt ein Gerät? (DU1.4)
 #   (Übersicht aller Befehle: lib/mgr-core.rsc)
 # ============================================================
@@ -16,13 +17,13 @@
 # Links aus den gemeldeten Nachbarn. Schlüssel "a:pa|b:pb" (verwaltete Geräte, jede Richtung nur
 # einmal) bzw. "a:pa|~name" (fremde Geräte) -> {"a";"pa";"b";"pb";"ext";"beide"}
 :global cfmLinkScan do={
-  :global cfmLower
+  :global cfmSt
   :global cfmInvLoad; :global cfmJson; :global cfmMB
   :local b [$cfmMB]
   :local inv [$cfmInvLoad]
   :local lk ({})
   :foreach name,d in=$inv do={
-    :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
+    :local s [$cfmSt $name]
     :foreach e in=($s->"nb") do={
       :local pt [:tostr ($e->0)]
       :local peer [:tostr ($e->1)]
@@ -46,18 +47,22 @@
 # Angaben "links" aus work/hosts/<name>.rsc gegen die gemeldeten Nachbarn -> Liste von Meldungen.
 # Wert "gerät:port", "gerät" (beliebiger Port) oder "-" (dort darf nichts hängen)
 :global cfmLinkExpect do={
-  :global cfmLower
+  :global cfmLower; :global cfmSt
   :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmHost; :global cfmLoadData; :global cfmFileEx
+  :global cfmDataLock; :global cfmMgrData
   :local b [$cfmMB]
   :local out ({})
+  # läuft im Tick: weder einem Apply hier noch einer Release-Prüfung cfmHost und cfmG wegnehmen (DM2.4)
+  $cfmDataLock
   :foreach name,d in=[$cfmInvLoad] do={
     :local hf ($b . "/work/hosts/" . [$cfmLower $name] . ".rsc")
     :if ([$cfmFileEx $hf]) do={
+      :set cfmMgrData ([:tonsec [:timestamp]] / 1000000000)
       :set cfmHost ({})
       :onerror e in={ [[:parse [/file/get $hf contents]]] } do={}
       :local ex ($cfmHost->"links")
       :if ([:typeof $ex] = "array") do={
-        :local nb ([$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]->"nb")
+        :local nb ([$cfmSt $name]->"nb")
         :foreach pt,want in=$ex do={
           :local w [:tostr $want]
           :local got ""
@@ -78,7 +83,7 @@
     }
   }
   # Hostfiles setzen u.U. Overrides in cfmG -> Daten neu laden
-  :onerror e in={ $cfmLoadData } do={}
+  :onerror e in={ $cfmLoadData own="yes" } do={ :set cfmMgrData 0 }
   :return $out
 }
 
@@ -232,7 +237,7 @@
 }
 
 :global cfmChannels do={
-  :global cfmLower
+  :global cfmSt
   :global cfmInvLoad; :global cfmJson; :global cfmMB; :global cfmPad
   :local b [$cfmMB]
   :local inv [$cfmInvLoad]
@@ -249,7 +254,7 @@
   :local live [$cfmChLive inv=$inv]
   :foreach name,d in=$inv do={
     :if ((("," . ($d->"role") . ",") ~ ",ap,") or [:typeof ($cmSet->$name)] != "nothing") do={
-      :local s [$cfmJson ($b . "/state/" . [$cfmLower $name] . "/status.dat")]
+      :local s [$cfmSt $name]
       # Switch am Uplink = verwalteter Nachbar des APs, kein anderer AP; der CAPsMAN mit eigenen Radios hängt an sich selbst
       :local sw ""
       :foreach e in=($s->"nb") do={
@@ -314,14 +319,26 @@
 :global cfmNetT
 :global cfmNetTick do={
   :global cfmNetT; :global cfmNow; :global cfmLinks; :global cfmChannels; :global cfmMB
-  :global cfmJson; :global cfmWrite
+  :global cfmJson; :global cfmWrite; :global cfmInvLoad; :global cfmSt
+  :global cfmNetSg; :global cfmNetDev; :global cfmNetCh; :global cfmNetChT
   :local now [$cfmNow]
   :if (($now - [:tonum $cfmNetT]) < 900) do={ :return false }
   :set cfmNetT $now
-  :local dev [$cfmLinks quiet=yes]
-  :foreach x in=[$cfmChannels quiet=yes] do={ :set ($dev->[:len $dev]) $x }
+  # Der Netzplan liest alle Hostfiles und lädt danach die Daten neu (mehrere Sekunden): nur, wenn sich Nachbarn,
+  # Hostfiles oder die Baseline geändert haben. Stand im RAM, nach einem Neustart einmal
+  :local b [$cfmMB]
+  :local sg ""
+  :foreach n,d in=[$cfmInvLoad] do={ :set sg ($sg . $n . "=" . [:tostr ([$cfmSt $n]->"nb")] . "|") }
+  :foreach f in=[/file/print as-value proplist=name,last-modified where name~("^" . $b . "/(work/hosts/|meta/links\\.dat)")] do={ :set sg ($sg . ($f->"name") . "@" . [:tostr ($f->"last-modified")] . "|") }
+  :set sg [:convert $sg transform=md5 to=hex]
+  :if ($sg != [:tostr $cfmNetSg]) do={ :set cfmNetDev [$cfmLinks quiet=yes]; :set cfmNetSg $sg }
+  # Kanäle fragt $cfmChannels live am CAPsMAN ab
+  :if (($now - [:tonum $cfmNetChT]) >= 3600) do={ :set cfmNetCh [$cfmChannels quiet=yes]; :set cfmNetChT $now }
+  :local dev ({})
+  :foreach x in=$cfmNetDev do={ :set ($dev->[:len $dev]) $x }
+  :foreach x in=$cfmNetCh do={ :set ($dev->[:len $dev]) $x }
   :local sig ("s" . [:convert [:tostr $dev] transform=md5 to=hex])
-  :local f ([$cfmMB] . "/meta/netcheck.dat")
+  :local f ($b . "/meta/netcheck.dat")
   :local nj [$cfmJson $f]
   :if ($sig != [:tostr ($nj->"sig")]) do={
     :foreach x in=$dev do={ :log warning ({%NET014 x=$x%}) }
@@ -373,7 +390,7 @@
 # Rückgabe (cfm-Monitor): Liste {"mac";"ip"=(..);"name"=(..);"best"={Gerät;Port;VLAN;Nachbar;MACs};
 # "uplink"=true|false;"links"=Links per LLDP (eigenes Gerät);"w"={"ap";"band";"ssid";"sig";"up";"vid";"rate"};"src"=Gerät mit ARP/Lease}
 :global cfmFind do={
-  :global cfmLower
+  :global cfmSt
   :global cfmInvLoad; :global cfmEnrolled; :global cfmExec; :global cfmCapsmen; :global cfmPad
   :global cfmCiRe; :global cfmMB; :global cfmJson; :global cfmG; :global cfmNet; :global cfmHostName
   :local q [:tostr $1]; :local fh [$cfmHostName $host]; :local fp [:tostr $port]; :local fa [$cfmHostName $ap]
@@ -387,17 +404,10 @@
   }
   :local re [$cfmCiRe $q]
   :local t0 [:timestamp]
-  # Namen aus work/leases.rsc, ohne die globale Variable anzufassen (der Agent des Managers nutzt sie
-  # beim Apply) und ohne /import (meldet jede Datei im Terminal): ":global cfmLeases" wird lokal
+  # Namen aus work/leases.rsc, ohne cfmLeases anzufassen (der Agent des Managers nutzt sie beim Apply)
+  :global cfmParseVar
   :local lz ({})
-  :onerror e in={
-    :local c ("\n" . [/file/get ([$cfmMB] . "/work/leases.rsc") contents])
-    :local p [:find $c "\n:global cfmLeases"]
-    :if ([:typeof $p] = "num") do={
-      :local fn [:parse ([:pick $c 0 $p] . "\n:local cfmLeases" . [:pick $c ($p + 18) [:len $c]] . "\n:return \$cfmLeases")]
-      :set lz [$fn]
-    }
-  } do={}
+  :onerror e in={ :set lz [$cfmParseVar [/file/get ([$cfmMB] . "/work/leases.rsc") contents] "cfmLeases"] } do={}
   :local inv [$cfmInvLoad]
   :local cms ({})
   :foreach c in=[$cfmCapsmen $inv] do={ :set ($cms->[:tostr ($c->"n")]) 1 }
@@ -427,7 +437,7 @@
   # eigene Geräte: Bridge-MAC aus dem Status (inm: Name -> Schlüssel, für den Ort per LLDP)
   :local inm ({})
   :foreach name,d in=$inv do={
-    :local m [:tostr ([$cfmJson ([$cfmMB] . "/state/" . [$cfmLower $name] . "/status.dat")]->"mac")]
+    :local m [:tostr ([$cfmSt $name]->"mac")]
     :if ([:len $m] > 0) do={
       :local k ("m" . $m)
       :if ([:typeof ($rec->$k)] = "nothing") do={ :set ($rec->$k) $nr; :set ($rec->$k->"mac") $m }

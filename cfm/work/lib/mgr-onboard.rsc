@@ -312,7 +312,7 @@
 #   update -> wait -> probe -> eval -> (update | pending | devmode | push) -> enroll -> Ende
 #   devmode -> wait (erneute Probe, bis device-mode fetch und scheduler erlaubt, TODO 101)
 :global cfmOnbTick do={
-  :global cfmLower
+  :global cfmLower; :global cfmSt
   :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmNow; :global cfmG; :global cfmLoadData
   :global cfmInvLoad; :global cfmVaultGet; :global cfmOnbVid; :global cfmNet; :global cfmOnboardEnd
   :global cfmVerGe; :global cfmExec; :global cfmEnroll; :global cfmBootstrap; :global cfmRings
@@ -322,6 +322,7 @@
   :local s [$cfmJson $f]
   :local st [:tostr ($s->"state")]
   :if ([:len $st] = 0) do={ :return "" }
+  :local t00 [:tostr ($s->"t0")]
   :local now [$cfmNow]
   :if ([:typeof $cfmOnbBusy] = "num" and ($now - $cfmOnbBusy) < 300) do={ :return "busy" }
   :set cfmOnbBusy $now
@@ -515,7 +516,9 @@
       :global cfmKhTrust; $cfmKhTrust ip=$fip on=yes
       :local r [$cfmExec ip=$fip cmd=":put ok"]
       :if (($r->"output") ~ "ok") do={
-        :onerror e in={ /file/remove [find where name=($b . "/state/" . [$cfmLower $nm] . "/status.dat")] } do={}
+        # Status eines früheren Geräts gleichen Namens in RAM und Ablage vergessen
+        :global cfmRamB
+        :foreach x in={[$cfmRamB];$b} do={ :onerror e in={ /file/remove [find where name=($x . "/state/" . [$cfmLower $nm] . "/status.dat")] } do={} }
         :local ee ""
         :onerror e in={ $cfmEnroll name=$nm ip=$fip expect=[:tostr ($s->"p-serial")] } do={ :set ee $e }
         :if ([:len $ee] > 0) do={ :set fail ({%ONB087 ee=$ee%}) } else={
@@ -532,7 +535,9 @@
   # enroll: erster Apply bestätigt -> Port zurück aufs Profil, fertig
   :if ($st = "enroll") do={
     :local nm ($s->"dev")
-    :local sd [$cfmJson ($b . "/state/" . [$cfmLower $nm] . "/status.dat")]
+    # selbst abholen: Der allgemeine Tick käme erst nach bis zu mgrTick (Standard 10 min)
+    :global cfmCollect; $cfmCollect host=$nm
+    :local sd [$cfmSt $nm]
     :local want ([$cfmRings]->("r" . [:tostr ($inv->$nm->"ring")]))
     :if (($sd->"res") = "ok" and [:tostr ($sd->"v")] = [:tostr $want]) do={
       :set cfmOnbBusy
@@ -553,6 +558,8 @@
     :global cfmOnbQDone; $cfmOnbQDone nm=[:tostr ($s->"name")] msg=$fail
     :return "fail"
   }
+  # Inzwischen von Hand beendet ($cfmOnboardAbort) oder neu gestartet: nicht wiederbeleben
+  :if ([:tostr ([$cfmJson $f]->"t0")] != $t00) do={ :return "" }
   :set ($s->"state") $st
   $cfmWrite $f [:serialize to=json $s]
   :return $st

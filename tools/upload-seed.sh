@@ -92,6 +92,26 @@ probe_err=$(echo "pwd" | sftp -q -b - -P "$port" ${SFTP_OPTS:-} "$dest" 2>&1 >/d
   t TUP008 dest="$dest" port="$port" err="$(printf '%s' "$probe_err" | tail -1)" port2="$port" dest2="$dest" >&2
   exit 1
 }
+# Update nur ab 0.9.2 (DG1.10): Übergänge von älteren Ständen enthält 1.0 nicht mehr. Maßgeblich ist, was die Geräte
+# bekommen haben - die Versionen, die die Ringe nutzen (archive/v<N>/lib/mgr-version.rsc); ohne rings.dat ist der Manager neu
+need_version=0.9.2
+vd=$(mktemp -d); trap 'rm -rf "$vd"' EXIT
+if printf 'get %s/meta/rings.dat %s/rings\n' "$base" "$vd" | sftp -q -b - -P "$port" ${SFTP_OPTS:-} "$dest" >/dev/null 2>&1 && [ -s "$vd/rings" ]; then
+  rv=$(python3 -c 'import json, sys
+r = json.load(open(sys.argv[1]))
+print(*sorted({int(r[k]) for k in ("r0", "r1", "r2") if str(r.get(k, "")).isdigit()}))' "$vd/rings" 2>/dev/null || true)
+  for v in $rv; do printf -- '-get %s/archive/v%s/lib/mgr-version.rsc %s/v%s\n' "$base" "$v" "$vd" "$v"; done | sftp -q -b - -P "$port" ${SFTP_OPTS:-} "$dest" >/dev/null 2>&1 || true
+  old=""
+  for v in $rv; do
+    fv=$(sed -nE 's/^:global cfmVersion "([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' "$vd/v$v" 2>/dev/null || true)
+    [ -n "$fv" ] && [ "$(printf '%s\n%s\n' "$need_version" "$fv" | sort -V | head -1)" = "$need_version" ] || old="$old v$v (cfm ${fv:-?})"
+  done
+  if [ -n "$old" ]; then
+    t TUP043 d="$dest" l="$old" n="$need_version" new="$(sed -nE 's/^:global cfmVersion "([^"( ]*).*/\1/p' "$root/cfm/work/lib/mgr-version.rsc")" >&2
+    exit 1
+  fi
+fi
+rm -rf "$vd"
 stage=$(mktemp -d); trap 'rm -rf "$stage"' EXIT
 mkdir -p "$stage/work" "$stage/meta"
 cp -r "$root/cfm/work/." "$stage/work/"; cp -r "$root/cfm/meta/." "$stage/meta/"
@@ -117,6 +137,8 @@ if [ -n "$overlay" ]; then
 fi
 # Editor-Sicherungen auch in hosts/, roles/, lib/ (z.B. sw1.rsc~ von tools/pull-site.sh) nie hochladen
 find "$stage" -type f \( -name '*~' -o -name '#*#' -o -name '.#*' \) -delete
+# Direkt in work/ liegen nur Daten und SSH-Keys - alles andere (z.B. eine liegen gebliebene *.pid) bleibt hier
+find "$stage/work" -maxdepth 1 -type f ! -name '*.rsc' ! -name 'authorized_keys.*' -delete
 # Sprachvariante bauen (DG1.7.2): Message-IDs {%ID …%} durch die Texte der Sprache ersetzen, auch in einer
 # Bootstrap-Datei mit Markern (Vorlage bootstrap/; Kopien in alten Overlays haben keine)
 python3 "$root/tools/i18n.py" build --lang "$lang" "$stage" >/dev/null || { t TUP011 l="$lang" >&2; exit 1; }
@@ -313,19 +335,6 @@ if [ -n "$bootstrap" ]; then
   t TUP032 f="$bn"
   t TUP033 f="$bn"
 else
-  # cfm-mgr lädt geänderte Manager-Module gleich aus work/lib/ (DM1.4) - aber nur der neue Lader, den erst das
-  # Release mit DM1.4 anlegt. Ein Manager davor lüde mit cfm-mgr die alten Module (Befund 2026-11-16, TODO 86):
-  # per ssh nachsehen, ob der installierte cfm-mgr $cfmMgrFromWork aufruft (dieselben Optionen wie sftp)
-  lader=$(ssh -p "$port" -o BatchMode=yes -o ConnectTimeout=10 ${SFTP_OPTS:-} "$dest" \
-    ':put ([:typeof [:find [/system/script/get cfm-mgr source] "cfmMgrFromWork"]] = "num")' 2>/dev/null </dev/null | tr -d '\r' | tail -1 || true)
-  neu_hint=$(t TUP034); alt_hint=$(t TUP035)
-  case $lader in
-    true) t TUP036 h="$neu_hint" ;;
-    false) t TUP037
-           t TUP036 h="$alt_hint" ;;
-    *) t TUP038
-       t TUP039 h="$neu_hint"
-       t TUP040 h="$alt_hint" ;;
-  esac
+  t TUP036 h="$(t TUP034)"
   t TUP041
 fi

@@ -84,7 +84,7 @@
   :global cfmLoadData; :global cfmWifi; :global cfmScanW; :global cfmScanBlk; :global cfmScanGrid; :global cfmScanOv5
   :global cfmPad; :global cfmChLive
   :local own ($sc->"own")
-  :onerror e in={ $cfmLoadData ver=0 } do={ :put ({%SCN001 e=$e%}); :return false }
+  :onerror e in={ $cfmLoadData ver=0 } do={ :global cfmMgrData; :set cfmMgrData 0; :put ({%SCN001 e=$e%}); :return false }
   :local chs ($cfmWifi->"channels"->$bd)
   :if ([:typeof $chs] != "array") do={ :put ({%SCN002 bd=$bd%}); :return true }
   :local wdt [:tostr ($chs->"width")]

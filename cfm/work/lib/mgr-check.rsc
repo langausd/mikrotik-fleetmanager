@@ -22,7 +22,7 @@
   :global cfmMB; :global cfmLoadData; :global cfmG; :global cfmVlans; :global cfmProfiles
   :global cfmWifi; :global cfmInvLoad; :global cfmHost; :global cfmVaultGet; :global cfmWg
   :global cfmNet; :global cfmTarget; :global cfmLeases; :global cfmMacUp; :global cfmMgrData; :global cfmLimit
-  :global cfmMlag; :global cfmMlagOf; :global cfmDns; :global cfmKib; :global cfmLower
+  :global cfmMlag; :global cfmMlagOf; :global cfmDns; :global cfmKib; :global cfmLower; :global cfmSt
   :local b [$cfmMB]
   # dir=<verzeichnis>: statt work/ prüfen ($cfmPlan from=)
   :local w ($b . "/work")
@@ -374,7 +374,7 @@
     # AP mit wifi-qcom-ac (TODO 23): übernimmt vlan-id nicht vom CAPsMAN - Pakete aus dem letzten Status
     :if (("," . [:tostr ($d->"role")] . ",") ~ ",ap,") do={
       :local sp ""
-      :onerror e in={ :set sp [:tostr ([:deserialize from=json [/file/get ($b . "/state/" . [$cfmLower $n] . "/status.dat") contents]]->"pkgs")] } do={}
+      :onerror e in={ :set sp [:tostr ([$cfmSt $n]->"pkgs")] } do={}
       :if ($sp ~ "wifi-qcom-ac") do={ :set ($warn->[:len $warn]) ({%CHK154 n=$n%}) }
     }
     :local hf ($w . "/hosts/" . [$cfmLower $n] . ".rsc")
@@ -594,6 +594,7 @@
   } else={ :if ([:typeof $wdg] != "nothing" and [:len [:tostr $wdg]] > 0) do={ :set ($err->[:len $err]) {%CHK208%} } }
   # WLAN (lib/mgr-checkw.rsc, TODO 73) aus demselben Stand wie die Daten (die installierte wäre nach einem Update
   # veraltet); fehlt sie dort (alter Stand im Probelauf), prüft die installierte
+  :set cfmMgrData ([:tonsec [:timestamp]] / 1000000000)
   :if ([$fex ($w . "/lib/mgr-checkw.rsc")]) do={ :onerror e in={ [[:parse [/file/get ($w . "/lib/mgr-checkw.rsc") contents]]] } do={ :set ($err->[:len $err]) ("lib/mgr-checkw.rsc: " . $e) } }
   :global cfmCheckWifi
   :if ([:typeof $cfmCheckWifi] = "nothing") do={ :set ($err->[:len $err]) {%CHK209%} } else={
@@ -603,14 +604,13 @@
     :foreach x in=($cw->"note") do={ :set ($note->[:len $note]) $x }
   }
   # WireGuard (lib/mgr-checkn.rsc: Admin-Peers, Standortkopplung, DynDNS), aus demselben Stand wie oben
+  :set cfmMgrData ([:tonsec [:timestamp]] / 1000000000)
   :if ([$fex ($w . "/lib/mgr-checkn.rsc")]) do={ :onerror e in={ [[:parse [/file/get ($w . "/lib/mgr-checkn.rsc") contents]]] } do={ :set ($err->[:len $err]) ("lib/mgr-checkn.rsc: " . $e) } }
   :global cfmCheckNet
   :if ([:typeof $cfmCheckNet] = "nothing") do={ :set ($err->[:len $err]) {%CHK210%} } else={
     :local cn [$cfmCheckNet z=$zones vrr=$vrr]
     :foreach x in=($cn->"err") do={ :set ($err->[:len $err]) $x }
     :foreach x in=($cn->"warn") do={ :set ($warn->[:len $warn]) $x }
-    :global cfmCheckLower
-    :foreach x in=[$cfmCheckLower b=$b w=$w] do={ :set ($err->[:len $err]) $x }
     :global cfmCheckDnsRec
     :local cd [$cfmCheckDnsRec w=$w]
     :foreach x in=($cd->"err") do={ :set ($err->[:len $err]) $x }
@@ -646,6 +646,6 @@
   }
 
   # Hostfiles setzen u.U. Overrides in cfmG -> Daten neu laden
-  :onerror e in={ $cfmLoadData ver=0 dir=$dir } do={}
+  :onerror e in={ $cfmLoadData ver=0 dir=$dir own="yes" } do={ :set cfmMgrData 0 }
   :return ({"err"=$err;"warn"=$warn;"note"=$note})
 }

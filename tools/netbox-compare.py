@@ -22,7 +22,7 @@ Optionen: --token-file <datei> (sonst $NETBOX_TOKEN), --vlan-group <slug> (VLANs
   --save-plan <datei>, --json (Befunde als JSON), --all (auch Infos: z.B. Adressen nur in NetBox).
 Exit-Code: 0 = keine Abweichung, 1 = Abweichungen, 2 = Fehler.
 
-NetBox-Felder (Custom Fields, Admin-Guide 8.x):
+NetBox-Felder (Custom Fields, Admin-Guide 11.7):
   Gerät      cfm_role (Text, z.B. "switch,manager"), cfm_port_default (Text, Profil wie portDefault)
   Interface  cfm_port (Text, Profil wie unter ports: trunk, trunk-ap, access:<vid>, hybrid:<vid>, …)
 Ein Interface ohne cfm_port erbt cfm_port_default des Geräts (nur Ethernet-Ports, keine Bond-Slaves).
@@ -118,7 +118,7 @@ _I18N = {
         'TNC073': '{a} Abweichungen, {h} Hinweise',
         'TNC074': 'Keine Abweichungen.',
         'TNC075': 'NetBox-Abgleich: Site {s} <-> cfm {v}',
-        'TNC078': 'NetBox-Planung mit cfm abgleichen (TODO 55)',
+        'TNC078': 'NetBox-Planung mit cfm abgleichen',
         'TNC079': 'URL der NetBox',
         'TNC080': 'Slug der NetBox-Site',
         'TNC081': 'CA-Zertifikat (PEM) für eine NetBox mit eigenem Zertifikat',
@@ -218,7 +218,7 @@ _I18N = {
         'TNC073': '{a} deviations, {h} notes',
         'TNC074': 'No deviations.',
         'TNC075': 'NetBox comparison: site {s} <-> cfm {v}',
-        'TNC078': 'compare the planning in NetBox with cfm (TODO 55)',
+        'TNC078': 'compare the planning in NetBox with cfm',
         'TNC079': 'URL of the NetBox',
         'TNC080': 'slug of the NetBox site',
         'TNC081': 'CA certificate (PEM) for a NetBox with its own certificate',

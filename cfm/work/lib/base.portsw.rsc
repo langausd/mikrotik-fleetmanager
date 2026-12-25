@@ -13,6 +13,9 @@
 # Release schaltet nicht zurück).
 # ============================================================
 :local portsw do={
+  # Einen laufenden Apply abwarten, er stellte den Port sonst nach seinem alten Stand zurück
+  :local w 0
+  :while ([:len [/system/script/job/find where script="cfm-agent"]] > 0 and $w < 60) do={ :delay 1s; :set w ($w + 1) }
   :local s $st
   :if ($s = "toggle") do={
     :local cur ""
@@ -23,6 +26,8 @@
   :local x ($c->$s)
   :local bp [/interface/bridge/port/find where interface=$p and !dynamic]
   :if ([:len $bp] = 0) do={ :log warning ({%XPS001 p=$p%}); :return false }
+  # zuerst die Datei: Ein Apply, der jetzt beginnt, nimmt den neuen Zustand
+  :onerror e in={ /file/set $sf contents=$s } do={ /file/add name=$sf contents=$s }
   # erst Rahmen/Edge, dann die VLAN-Tabelle, zuletzt die neue PVID
   /interface/bridge/port/set $bp frame-types=($x->"ft") edge=($x->"ed") bpdu-guard=($x->"bg")
   :local tg ({})
@@ -62,7 +67,6 @@
   # Link kurz trennen: Das Gerät am Port merkt den Wechsel und holt per DHCP eine Adresse im neuen VLAN (sonst
   # behielte es die alte bis zum Ablauf der Lease); zugleich sichtbare Rückmeldung (Port-LED, Netzwerk-Symbol)
   :onerror e in={ /interface/disable [find where name=$p]; :delay 3s; /interface/enable [find where name=$p] } do={}
-  :onerror e in={ /file/set $sf contents=$s } do={ /file/add name=$sf contents=$s }
   :log info ({%XPS002 p=$p nm=$nm s=$s spec=($x->"spec")%})
   # Meldung an den Webhook (DP1.4.1): ev "port", state = neuer Zustand; HA fragt daraufhin den Schalter neu ab
   :if ([:len $nu] > 0) do={

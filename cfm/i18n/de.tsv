@@ -1397,7 +1397,7 @@ TCA001	-	acme-dns-auth: kein Konto für {n} - erst --register {n}
 TCS000	-	Werkzeug cfm-cert-signer.py
 TCS001	-	SSH zu {h}: {e}
 TCS002	-	CSR-Signatur ungültig
-TCS003	-	CSR ohne CN
+TCS003	-	CSR ohne CN oder mit weiteren Angaben im Subject
 TCS004	-	cfm-cert-signer – signiert die CSRs der cfm-Geräte (DS3.6) und stößt die Manager an.
 TCS005	-	nur lesen und prüfen, nichts signieren
 TCS006	-	CNAME-Zeilen für alle bekannten CNs ausgeben
@@ -1405,7 +1405,7 @@ TCS007	-	Ausgabesprache (de, en; sonst CFM_LANG bzw. Locale)
 TCS008	-	diesen CN neu signieren, auch wenn der CSR bekannt ist
 TCS009	-	FEHLER {e}
 TCS010	-	CN {c} liegt unter keiner erlaubten Domain {d}
-TCS011	-	CSR {c} nennt Namen, die nicht in extra_names stehen: {s}
+TCS011	-	CSR {c} nennt Namen, die das Gerät laut extra_names nicht anfordern darf: {s}
 TCS012	-	{d} ({c}): neuer CSR - würde signieren
 TCS013	-	{d} ({c}): signiere ({m})
 TCS014	-	Zertifikat passt nicht zum CSR

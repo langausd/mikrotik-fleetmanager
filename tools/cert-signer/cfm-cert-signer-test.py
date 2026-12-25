@@ -57,6 +57,21 @@ class Signer(unittest.TestCase):
         self.assertEqual((rc, da), (1, []))
         self.assertIn("cm1.example.net", log)
 
+    def test_zweiter_cn(self):
+        # openssl zeigt beide CN, die CA nähme womöglich den zweiten
+        subprocess.run(["openssl", "req", "-new", "-key", str(self.tmp / "ca.key"), "-out", str(self.tmp / "c2"),
+                        "-subj", "/CN=sw1.example.net/CN=cm1.example.net"], check=True, capture_output=True)
+        rc, da, _ = self.lauf(zeile("sw1", (self.tmp / "c2").read_text()))
+        self.assertEqual((rc, da), (1, []))
+
+    def test_weiterer_name_nur_fuer_genannte_geraete(self):
+        c = json.loads(self.conf.read_text())
+        c["extra_names"] = {"dns.example.net": ["rtr1"]}
+        self.conf.write_text(json.dumps(c))
+        self.assertEqual(self.lauf(zeile("sw1", csr(self.tmp, "sw1.example.net", ["dns.example.net"])))[:2], (1, []))
+        self.assertEqual(self.lauf(zeile("rtr1", csr(self.tmp, "rtr1.example.net", ["dns.example.net"])))[:2],
+                         (0, ["rtr1.example.net.pem"]))
+
     def test_kopfzeile_im_inhalt(self):
         # der Inhalt kommt vom Gerät: eine eingebaute Kopfzeile darf den CSR keinem anderen Gerät zuordnen
         c = csr(self.tmp, "cm1.example.net")

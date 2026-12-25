@@ -20,7 +20,8 @@ Schlüssel sieht der Signer nie: Die Geräte erzeugen sie selbst. Ein CSR, der s
 Konfiguration (JSON):
   {"managers": [{"host": "192.0.2.1", "user": "cfm-cert", "key": "/root/.ssh/cfm-cert", "path": "cfm"}],
    "domains": ["site.example"],            # erlaubte Suffixe (CN = <name>.<domain>)
-   "extra_names": ["dns.site.example"],    # weitere Namen, die ein CSR tragen darf (dns.rsc self.name, DN3.2.1)
+   "extra_names": {"dns.site.example": ["rtr1", "rtr2"]},    # weitere Namen und welche Geräte sie anfordern dürfen
+                                           # (dns.rsc self.name, DN3.2.1); als Liste ["dns.site.example"]: jedes Gerät
    "outdir": "/srv/cfm-certs", "state": "/var/lib/cfm-cert-signer/state.json",
    "mode": "certbot",
    "certbot": {"hook": "/etc/letsencrypt/acme-dns/acme-dns-auth.py", "account": "cfm-mikrotik",
@@ -43,7 +44,7 @@ _I18N = {
     'de': {
         'TCS001': 'SSH zu {h}: {e}',
         'TCS002': 'CSR-Signatur ungültig',
-        'TCS003': 'CSR ohne CN',
+        'TCS003': 'CSR ohne CN oder mit weiteren Angaben im Subject',
         'TCS004': 'cfm-cert-signer – signiert die CSRs der cfm-Geräte (DS3.6) und stößt die Manager an.',
         'TCS005': 'nur lesen und prüfen, nichts signieren',
         'TCS006': 'CNAME-Zeilen für alle bekannten CNs ausgeben',
@@ -51,7 +52,7 @@ _I18N = {
         'TCS008': 'diesen CN neu signieren, auch wenn der CSR bekannt ist',
         'TCS009': 'FEHLER {e}',
         'TCS010': 'CN {c} liegt unter keiner erlaubten Domain {d}',
-        'TCS011': 'CSR {c} nennt Namen, die nicht in extra_names stehen: {s}',
+        'TCS011': 'CSR {c} nennt Namen, die das Gerät laut extra_names nicht anfordern darf: {s}',
         'TCS012': '{d} ({c}): neuer CSR - würde signieren',
         'TCS013': '{d} ({c}): signiere ({m})',
         'TCS014': 'Zertifikat passt nicht zum CSR',
@@ -62,7 +63,7 @@ _I18N = {
     'en': {
         'TCS001': 'SSH to {h}: {e}',
         'TCS002': 'CSR signature invalid',
-        'TCS003': 'CSR without CN',
+        'TCS003': 'CSR without CN or with other fields in the subject',
         'TCS004': 'cfm-cert-signer – signs the CSRs of the cfm devices (DS3.6) and triggers the managers.',
         'TCS005': 'only read and check, sign nothing',
         'TCS006': 'print CNAME lines for all known CNs',
@@ -70,7 +71,7 @@ _I18N = {
         'TCS008': 'sign this CN again, even if the CSR is known',
         'TCS009': 'ERROR {e}',
         'TCS010': 'CN {c} is not below any allowed domain {d}',
-        'TCS011': 'CSR {c} contains names that are not in extra_names: {s}',
+        'TCS011': 'CSR {c} contains names that the device may not request according to extra_names: {s}',
         'TCS012': '{d} ({c}): new CSR - would sign',
         'TCS013': '{d} ({c}): signing ({m})',
         'TCS014': 'certificate does not match the CSR',
@@ -168,7 +169,8 @@ def csr_info(pem):
         r = run(["openssl", "req", "-in", fn, "-noout", "-verify", "-subject", "-text"])
         if r.returncode != 0 or "verify OK" not in (r.stdout + r.stderr):
             raise ValueError(T("TCS002"))
-        m = re.search(r"subject=.*?CN\s*=\s*([^,/\n]+)", r.stdout)
+        # genau ein CN und sonst nichts: Mit einem zweiten CN bekäme das Gerät ein Zertifikat für einen fremden Namen
+        m = re.search(r"^subject=\s*/?CN\s*=\s*([A-Za-z0-9.-]+)\s*$", r.stdout, re.M)
         if not m:
             raise ValueError(T("TCS003"))
         cn = m.group(1).strip().lower()
@@ -243,12 +245,14 @@ def main():
     except (OSError, ValueError):
         state = {}
     domains = [d.lower().strip(".") for d in cfg.get("domains", [])]
-    extra = {n.lower().strip(".") for n in cfg.get("extra_names", [])}
+    # Liste = jedes Gerät, {"<name>": ["<gerät>", ...]} = nur diese Geräte
+    ex = cfg.get("extra_names", [])
+    extra = {n.lower().strip("."): ({x.lower() for x in ex[n]} if isinstance(ex, dict) else None) for n in ex}
     sign = sign_certbot if cfg.get("mode", "certbot") == "certbot" else sign_testca
 
     if a.cnames:
         tgt = cfg.get("certbot", {}).get("cname_target", "<ziel>")
-        for cn in sorted(set(state) | extra):
+        for cn in sorted(set(state) | set(extra)):
             print("_acme-challenge.%s.  CNAME  %s." % (cn, tgt.strip(".")))
         return 0
 
@@ -270,8 +274,9 @@ def main():
                 # nur der eigene Name ($cfmTlsCn: <gerät>.<domain>): Ein Gerät bekäme sonst Zertifikate für andere
                 if cn not in {dev.lower() + "." + d for d in domains}:
                     raise ValueError(T("TCS017", c=cn, d=dev))
-                if any(s != cn and s not in extra for s in sans):
-                    raise ValueError(T("TCS011", c=cn, s=[s for s in sans if s != cn and s not in extra]))
+                bad = [s for s in sans if s != cn and (s not in extra or (extra[s] is not None and dev.lower() not in extra[s]))]
+                if bad:
+                    raise ValueError(T("TCS011", c=cn, s=bad))
                 out = os.path.join(outdir, cn + ".pem")
                 if state.get(cn, {}).get("pk") == pk and os.path.exists(out) and a.force != cn \
                         and cert_pubkey(out) == pk:

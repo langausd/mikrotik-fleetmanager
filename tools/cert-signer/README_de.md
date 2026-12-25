@@ -42,8 +42,9 @@ Danach:
   Zeilen für alle bekannten Namen aus, auch für die aus `extra_names`.
 * **Weitere Namen (`extra_names`):** Ein CSR darf außer seinem CN nur Namen aus dieser Liste tragen, z.B. den Namen
   der DNS-Selbstbedienung (`dns.rsc` `self.name`, Admin-Guide 10.1, DN3.2.1), den jeder Router zusätzlich in sein
-  Zertifikat nimmt: `"extra_names": ["dns.site.example.org"]`. Für jeden dieser Namen braucht es ebenfalls den CNAME
-  `_acme-challenge.<name>` auf dasselbe Ziel.
+  Zertifikat nimmt: `"extra_names": {"dns.site.example.org": ["rtr1", "rtr2"]}`. Dahinter stehen die Geräte, die den
+  Namen anfordern dürfen. Als einfache Liste (`["dns.site.example.org"]`) darf es jedes Gerät. Für jeden dieser Namen
+  braucht es ebenfalls den CNAME `_acme-challenge.<name>` auf dasselbe Ziel.
 * **Firewall des Signers:** Port 8080 nur für die Manager öffnen; die acme-dns-API nur für localhost bzw. die Hosts mit
   eigenem Client.
 * **Manager:** `tls` in `global.rsc` (Admin-Guide 11.9), `authorized_keys.cfm-cert`, Release.
@@ -54,7 +55,8 @@ Danach:
 ## Was der Signer prüft
 
 * CSR-Signatur gültig, CN = `<gerät>.<domain>` des Geräts, das den CSR gemeldet hat (kein Gerät bekommt ein Zertifikat
-  für einen anderen Namen), im SAN außer dem CN nur Namen aus `extra_names`.
+  für einen anderen Namen), im Subject nichts außer dem CN, im SAN außer ihm nur Namen aus `extra_names`, die dieses
+  Gerät anfordern darf.
 * Ein CSR mit schon signiertem öffentlichem Schlüssel wird nicht noch einmal signiert (`state`); `--force <CN>`
   erzwingt es. Die Erneuerung löst das Gerät aus (neuer Schlüssel, `tls.renew` in `global.rsc`).
 * Das ausgestellte Zertifikat muss zum öffentlichen Schlüssel des CSR passen, sonst wird es verworfen.

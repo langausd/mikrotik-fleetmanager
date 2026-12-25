@@ -5,4 +5,4 @@
 # uncommitted changes, after a tag "v0.9.0" or "(v0.9.0-3-ga1b2c3d)". $cfmStatus shows the value in its first line. Do
 # not change it by hand on the manager.
 # ============================================================
-:global cfmVersion "1.0.0-dev"
+:global cfmVersion "1.1.0-dev"

@@ -324,6 +324,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   * **Gefunden und behoben** haben die Läufe unter anderem: Der Tick ließ ein Release mit Fehlern abbrechen, die es nicht
     gab (DM2.4). Ein neues Gerät mit `flash/` ließ sich nicht aufnehmen (Fehler in 0.9.2). `$cfmPlan` blieb ohne
     Ergebnis, wenn der Agent gerade lief (DM2.6). Mit 7.25.3 lehnt RouterOS den Downgrade auf 7.24.1 ab.
+  * **Update 0.9.2 → 1.0** an drei Geräten (Manager, Router, Backup-Manager, 7.25.2) nach Anleitung: Hochladen ohne `--site`,
+    Release, beide Ringe. Kurzlebiges zieht auf die RAM-Disk um (`cfm-APL077`), der Spiegel holt danach nur Geändertes.
+    Zurück mit `$cfmRollback` auf die Version mit 0.9.2 und noch einmal auf 1.0, ohne Fehler.
   * **Tool-Tests** grün, auch mit `LC_ALL=C`.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 * **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `44258a5`):**

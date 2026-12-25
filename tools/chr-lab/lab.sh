@@ -1,38 +1,37 @@
 #!/usr/bin/env bash
-# CHR-Testlabor für das cfm-Framework.
-#   ./lab.sh start [n]   startet n VMs (default 3: cm1, cm2, dev1)
-#   ./lab.sh stop        stoppt alle VMs
-#   ./lab.sh ssh <i> [cmd...]   SSH auf VM i (1..n), ohne cmd interaktiv
-#   ./lab.sh put <i> <local> [remote]   Datei per SFTP hochladen
-#   ./lab.sh save <name>  Schnappschuss aller laufenden VMs samt RAM (in vm<i>.qcow2), danach sind sie aus;
-#                         LOADVM=<name> ./lab.sh start [n] macht genau dort weiter
+# CHR test lab for the cfm framework.
+#   ./lab.sh start [n]   starts n VMs (default 3: cm1, cm2, dev1)
+#   ./lab.sh stop        stops all VMs
+#   ./lab.sh ssh <i> [cmd...]   SSH to VM i (1..n), interactive without cmd
+#   ./lab.sh put <i> <local> [remote]   upload a file over SFTP
+#   ./lab.sh save <name>  snapshot of all running VMs including RAM (in vm<i>.qcow2), they are off afterwards;
+#                         LOADVM=<name> ./lab.sh start [n] goes on exactly there
 #   ./lab.sh status
 #
-# Netz: nic0 = QEMU-User-Net (ether1, DHCP 10.0.2.x, SSH-Forward auf 22<i>0; 10.0.2.100:80 führt zu
-#       127.0.0.1:LABPORT+90 auf dem Host, dort lauscht im Test tools/upgrade-mirror.py, DV1.5),
-#       Stern: vm1 ether2..etherN <-> vm2..vmN ether2 (Trunks), andere Topologien per LABLINKS (topo()).
-#       vm1 muss zuerst starten (lauscht), "start" startet in dieser Reihenfolge.
-# Voraussetzung: CHR-Image (raw .img) in $CHR_IMG oder im Arbeitsverzeichnis $LAB.
+# Network: nic0 = QEMU user net (ether1, DHCP 10.0.2.x, SSH forward to 22<i>0; 10.0.2.100:80 leads to
+#       127.0.0.1:LABPORT+90 on the host, where tools/upgrade-mirror.py listens in the test, DV1.5),
+#       star: vm1 ether2..etherN <-> vm2..vmN ether2 (trunks), other topologies with LABLINKS (topo()).
+#       vm1 has to start first (listens), "start" starts in this order.
+# Needs a CHR image (raw .img) in $CHR_IMG or in the working directory $LAB.
 set -euo pipefail
-# VM-Disks bewusst NICHT im (evtl. synchronisierten) Projektverzeichnis
+# VM disks deliberately NOT in the project directory (which may be synchronized)
 LAB=${LAB:-${XDG_CACHE_HOME:-$HOME/.cache}/cfm-chr-lab}
 CHR_IMG=${CHR_IMG:-$(ls "$LAB"/chr-*.img 2>/dev/null | sort -V | tail -1 || true)}
 KEY="$LAB/lab_key"
 MEM=${MEM:-256}
-# Port-Basen: SSH-Forward LABPORT + 10*i, Sockets der Stern-Topologie LABSOCK + i. Zwei Labore
-# nebeneinander brauchen eigene Werte und ein eigenes LAB-Verzeichnis.
+# Port bases: SSH forward LABPORT + 10*i, sockets of the star topology LABSOCK + i. Two labs side by side need values of
+# their own and a LAB directory of their own.
 export LABPORT=${LABPORT:-2200} LABSOCK=${LABSOCK:-12000}
 mkdir -p "$LAB"
 
 port() { echo $((LABPORT + $1 * 10)); }
-# Weiterleitung 10.0.2.100:80 -> Host LABPORT+90 (Spiegel für das eingebaute Update), nur mit nc
+# Forwarding 10.0.2.100:80 -> host LABPORT+90 (mirror for the built-in update), only with nc
 gfwd() { command -v nc >/dev/null && echo ",guestfwd=tcp:10.0.2.100:80-cmd:nc 127.0.0.1 $((LABPORT + 90))"; }
 
-# Topologie: Punkt-zu-Punkt-Links (TCP-Socket), Standard Stern: vm1 (Manager) hat ether2..etherN
-# zu vm2..vmN (je ether2). LABLINKS="1-2 2-3 2-3 2-4 3-4" legt die Links frei fest (je Link ein
-# Paar VM-Nummern, kleinere zuerst; doppelt = zwei Kabel); die Ports zählen je VM in der Reihenfolge
-# der Liste ab ether2. Kein Multicast-Hub: der spiegelt jeder VM ihre eigenen Frames zurück, RSTP
-# sieht dann eine Schleife und blockiert den Port.
+# Topology: point-to-point links (TCP socket), default star: vm1 (manager) has ether2..etherN to vm2..vmN (ether2 each).
+# LABLINKS="1-2 2-3 2-3 2-4 3-4" sets the links freely (per link a pair of VM numbers, smaller one first; twice = two
+# cables); per VM the ports count from ether2 on in the order of the list. Not a multicast hub: that mirrors every VM
+# its own frames back, RSTP then sees a loop and blocks the port.
 links() { # links <anzahl>
   if [ -n "${LABLINKS:-}" ]; then echo "$LABLINKS"; else local j; for j in $(seq 2 "$1"); do printf '1-%s ' "$j"; done; fi
 }
@@ -62,10 +61,10 @@ start)
   [ -f "$CHR_IMG" ] || { echo "CHR image missing (CHR_IMG=$CHR_IMG)"; exit 1; }
   [ -f "$KEY" ] || ssh-keygen -q -t ed25519 -N "" -f "$KEY"
   cd "$LAB"   # relative Socket-Pfade (Unix-Sockets max. 108 Zeichen)
-  # reicht der Arbeitsspeicher nicht, beendet der Kernel VMs ohne ein Wort - im Test heißt es dann "not reachable"
+  # if the memory is not enough, the kernel ends VMs without a word - in the test it then says "not reachable"
   free=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo 2>/dev/null || echo 0)
   [ "$free" = 0 ] || [ "$free" -gt $((n * (MEM + 60))) ] || echo "warning: only $free MB of memory free for $n VMs" >&2
-  # volle Platte: QEMU hält die VMs mitten im Lauf an, und der Rechner steht
+  # full disk: QEMU pauses the VMs in the middle of a run, and the computer stands still
   avail=$(df -Pm "$LAB" | awk 'NR == 2 {print $4}')
   [ "${avail:-9999}" -gt 2000 ] || { echo "only $avail MB free in $LAB - clean up old labs first" >&2; exit 1; }
   for i in $(seq 1 "$n"); do
@@ -83,8 +82,8 @@ start)
     echo "vm$i started (ssh port $(port "$i"))"
   done ;;
 stop)
-  # auf das Ende jeder VM warten: ein direkt folgendes "start" fände sonst noch die alte
-  # VM an den Socket-Ports (vm1 lauscht) bzw. am SSH-Forward
+  # wait for the end of every VM: a "start" right after it would otherwise still find the old VM at the socket ports
+  # (vm1 listens) or at the SSH forward
   for p in "$LAB"/vm*.pid; do
     [ -f "$p" ] || continue; pid=$(cat "$p")
     kill "$pid" 2>/dev/null || true
@@ -93,7 +92,7 @@ stop)
     rm -f "$p"
   done; echo stopped ;;
 save)
-  # erst alle anhalten, dann sichern: So passen die Stände der VMs zueinander (offene Verbindungen, Uhr)
+  # first pause all, then save: this way the states of the VMs match each other (open connections, clock)
   name=${2:?name}; cd "$LAB"
   python3 - "$name" vm*.pid <<'PY'
 import os, socket, sys, time
@@ -134,7 +133,7 @@ status)
     kill -0 "$(cat "$p")" 2>/dev/null && echo "vm$i up (port $(port "$i"))" || echo "vm$i down"; done ;;
 ssh)
   i=$2; shift 2; askpass
-  # Key-Login bevorzugt, sonst leeres Passwort per SSH_ASKPASS
+  # Key login preferred, otherwise an empty password with SSH_ASKPASS
   SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUIRE=force \
     ssh $(sshopts "$i") -i "$KEY" admin@127.0.0.1 "$@" ;;
 put)

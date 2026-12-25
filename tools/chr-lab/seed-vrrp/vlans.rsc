@@ -1,8 +1,7 @@
 # ============================================================
-# LAB (Router-Probe, e2e-vrrp.sh): VLANs wie im Zielbild eines Standorts, dessen Internet-Router im
-# LAN steht (Variante C): LAN-Gateway der Router ist die VIP .2, der Internet-Router behält .1 und
-# bleibt Default-Gateway der LAN-Clients (dhcpGw, DN1.2); LAN, IoT und Gast mit DHCP vom VRRP-Master,
-# DNS der LAN-Clients ist die VIP (DR3.1).
+# LAB (router test, e2e-vrrp.sh): VLANs as in the target setup of a site whose internet router is in the LAN (variant
+# C): LAN gateway of the routers is the VIP .2, the internet router keeps .1 and stays the default gateway of the LAN
+# clients (dhcpGw, DN1.2); LAN, IoT and guest with DHCP from the VRRP master, DNS of the LAN clients is the VIP (DR3.1).
 # ============================================================
 :global cfmVlans {
   "10"={"name"="MGMT";"zone"="mgmt"};

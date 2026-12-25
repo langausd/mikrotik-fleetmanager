@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Kleiner dyndns2-Server für das Labor (DR4.4): nimmt GET /nic/update?hostname=…&myip=… mit HTTP-Basic entgegen,
-antwortet "good <ip>" und schreibt jede Anfrage als JSON-Zeile in eine Datei; GET /ip liefert die Adresse des
-Aufrufers (Ersatz für api.ipify.org). Aufruf: ./fake-ddns.py <port> <datei> [user:passwort]"""
+"""Small dyndns2 server for the lab (DR4.4): accepts GET /nic/update?hostname=…&myip=… with HTTP basic, answers
+"good <ip>" and writes every request as a JSON line into a file; GET /ip returns the address of the caller
+(replacement for api.ipify.org). Usage: ./fake-ddns.py <port> <file> [user:password]"""
 import base64
 import json
 import sys

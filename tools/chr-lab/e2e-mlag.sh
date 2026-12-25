@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------
-# LACP-Bonds (DP2.1) und MLAG (DP2.2) im CHR-Labor, fünf VMs mit e1000-Karten (virtio meldet keine
-# Geschwindigkeit, LACP bündelt damit nur einen Port – docs/de/ROUTEROS-QUIRKS.md):
-#   vm1 = cm1   Primary-Manager           ether2 -> sw1
-#   vm2 = sw1   MLAG-Knoten (primary)     ether2 cm1, ether3/4 Peer zu sw2, ether5 srv1, ether6/7 Clients
-#   vm3 = sw2   MLAG-Knoten               ether2/3 Peer zu sw1, ether4 srv1, ether5 Client
-#   vm4 = srv1  LACP-Bond über beide      ether2 sw1, ether3 sw2
-#   vm5 = cl    nicht verwaltet: Clients im IoT-VLAN (VRF a, b an sw1; c an sw2)
-# Geprüft: Aufnahme ohne Bonds, Prüfungen von $cfmCheck, Umbau auf MLAG per Release (alle Geräte
-# gleichzeitig), Zustand (MLAG verbunden, LACP auf allen Ports), Ausfall eines Links, Idempotenz,
-# Rückbau; danach isolierte VLANs (DP3.1) mit cm1 als Router. Daten: seed-mlag/ (Overlay),
-# seed-mlag-phase/ (Umbau auf MLAG), seed-mlag-iso/ (Isolation).
-#   ./e2e-mlag.sh          (setzt die VMs immer neu auf)
+# LACP bonds (DP2.1) and MLAG (DP2.2) in the CHR lab, five VMs with e1000 cards (virtio reports no
+# speed, LACP then only bundles one port – docs/en/ROUTEROS-QUIRKS.md):
+#   vm1 = cm1   primary manager           ether2 -> sw1
+#   vm2 = sw1   MLAG node (primary)       ether2 cm1, ether3/4 peer to sw2, ether5 srv1, ether6/7 clients
+#   vm3 = sw2   MLAG node                 ether2/3 peer to sw1, ether4 srv1, ether5 client
+#   vm4 = srv1  LACP bond over both       ether2 sw1, ether3 sw2
+#   vm5 = cl    not managed: clients in the IoT VLAN (VRF a, b on sw1; c on sw2)
+# Checked: adoption without bonds, checks of $cfmCheck, change to MLAG by release (all devices at
+# the same time), state (MLAG connected, LACP on all ports), failure of a link, idempotence,
+# change back; then isolated VLANs (DP3.1) with cm1 as the router. Data: seed-mlag/ (overlay),
+# seed-mlag-phase/ (change to MLAG), seed-mlag-iso/ (isolation).
+#   ./e2e-mlag.sh          (always sets up the VMs anew)
 # ------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")"
 ROOT=$(cd ../.. && pwd)
-# Sprache der Ausgaben (DG1.7.2): CFM_LANG, sonst lang im Overlay. tx = Text einer ID, txr/txe = grep-Muster
-# (BRE/ERE) aus ID und Werten, fehlende Werte als ".*"
+# Language of the outputs (DG1.7.2): CFM_LANG, otherwise lang in the overlay. tx = text of an ID, txr/txe = grep
+# patterns (BRE/ERE) from ID and values, missing values as ".*"
 LANGX=${CFM_LANG:-$(cat seed-mlag/lang)}
 tx() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" "$@"; }
 txr() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" --re "$@"; }
@@ -38,15 +38,15 @@ mgr()  { r 1 "/system script run cfm-mgr; $1"; }
 waitssh() { for _ in $(seq 1 60); do r "$1" ':put up' | grep -q up && return 0; sleep 2; done; return 1; }
 expect() { if r "$1" ":put ($2)" | grep -q true; then ok "$3"; else bad "$3"; fi; }
 stat() { mgr ':global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
-# statw: vorher den Stand vom Gerät holen, statt auf den nächsten Tick zu warten
+# statw: fetch the state from the device first instead of waiting for the next tick
 statw() { mgr ':global cfmCollect; $cfmCollect host="'"$1"'"; :global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
 agentwait() { for _ in $(seq 1 "${4:-45}"); do [ "$(statw "$3" v)" = "$2" ] && return 0; sleep 4; done; return 1; }
 pings() { r "$1" ":put [/ping $2 count=5 interval=200ms]" | tail -1 | tr -dc 0-9; }
-# LACP je Slave (monitor-slaves läuft nur interaktiv weiter: im Hintergrund in eine Datei)
-# -> "ether2:S ether3:S" (S = synchron und aktiv, - = nicht)
+# LACP per slave (monitor-slaves only keeps running interactively: in the background into a file) -> "ether2:S ether3:S"
+# (S = in sync and active, - = not)
 lacp() { r "$1" ':local j [:execute script="/interface/bonding/monitor-slaves bond='"$2"'" file=cfm-ms.txt]; :delay 2500ms; :onerror e in={ /system/script/job/remove $j } do={}; :delay 500ms; :local c [/file/get cfm-ms.txt contents]; /file/remove cfm-ms.txt; :local o ""; :local p 0; :while ([:typeof [:find $c "port=" $p]] = "num") do={ :local a ([:find $c "port=" $p] + 5); :local e [:find $c " " $a]; :local f [:find $c "flags=\"" $e]; :local fl [:pick $c ($f + 7) ($f + 15)]; :local s "-"; :if ([:pick $fl 3 4] = "S") do={ :set s "S" }; :local n ([:pick $c $a $e] . ":" . $s); :if ([:typeof [:find $o $n]] = "nil") do={ :set o ($o . " " . $n) }; :set p $e }; :put ("L=" . $o)' | grep -o 'L=.*' | cut -c3- | xargs; }
 mstate() { r "$1" '/interface/bridge/monitor bridge once' | grep -o 'mlag-state: [a-z]*' | awk '{print $2}'; }
-pushwait() { # pushwait <name> <vm>: Apply anstoßen und das Ende abwarten (Status t ändert sich)
+pushwait() { # pushwait <name> <vm>: trigger an apply and wait for its end (status t changes)
   local t0; t0=$(stat "$1" t)
   for _ in $(seq 1 40); do r "$2" ':put [:len [/system/script/job/find where script="cfm-agent"]]' | tail -1 | grep -qx 0 && break; sleep 3; done
   mgr "\$cfmPush host=$1 force=yes" >/dev/null
@@ -91,7 +91,7 @@ step "4. \$cfmCheck: errors in mlag.rsc and bonds are detected"
 for f in mlag.rsc hosts/sw1.rsc hosts/sw2.rsc hosts/srv1.rsc; do echo "put $PWD/seed-mlag-phase/$f cfm/work/$f" | put 1; done
 ck() { mgr ':global cfmCheck; :local c [$cfmCheck]; :foreach e in=($c->"err") do={ :put ("ERR " . $e) }; :foreach w in=($c->"warn") do={ :put ("WARN " . $w) }'; }
 out=$(ck); echo "$out" | grep -q '^ERR' && bad "rebuild data with errors: $(echo "$out" | grep '^ERR' | head -3)" || ok "rebuild data without errors"
-# gezielt kaputt machen: Port doppelt (Hostfile und mlag.rsc), Bond-Modus falsch, Knoten in anderem Ring
+# break it on purpose: port twice (host file and mlag.rsc), wrong bond mode, node in another ring
 mgr ':local f [/file/find name="cfm/work/hosts/sw2.rsc"]; :local c [/file/get $f contents]; :local p [:find $c "\"ether5\"="]; /file/set $f contents=([:pick $c 0 $p] . "\"ether4\"=\"trunk\";" . [:pick $c $p [:len $c]])' >/dev/null
 mgr ':local f [/file/find name="cfm/work/hosts/srv1.rsc"]; :local c [/file/get $f contents]; :local p [:find $c "\"slaves\""]; /file/set $f contents=([:pick $c 0 $p] . "\"mode\"=\"balance-rr\";" . [:pick $c $p [:len $c]])' >/dev/null
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"sw2"->"ring") 1; $cfmInvSave $i' >/dev/null
@@ -103,7 +103,7 @@ for f in hosts/sw2.rsc hosts/srv1.rsc; do echo "put $PWD/seed-mlag-phase/$f cfm/
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"sw2"->"ring") 0; $cfmInvSave $i' >/dev/null
 out=$(ck); echo "$out" | grep -q '^ERR' && bad "still errors after resetting: $(echo "$out" | grep '^ERR' | head -2)" || ok "reset: no errors"
 a=$(mgr '$cfmShow host=sw1'); echo "$a" | grep -q "$(txr SHW005 peer='.*peer-core *' partner='sw2' pri='primary' peerSlaves='ether3,ether4.*')" && echo "$a" | grep -q "$(txr SHW006 bn='srv1 *' id=10)" && ok "\$cfmShow sw1: peer bond and MLAG bond" || bad "\$cfmShow sw1: $(echo "$a" | grep -A3 Bonds | tr '\n' '|')"
-# mlag.rsc ist eine gemeinsame Datendatei: alle Geräte betroffen, Zeilen sichtbar (nicht nur die Hostfiles)
+# mlag.rsc is a shared data file: all devices concerned, lines visible (not only the host files)
 a=$(mgr '$cfmDiff'); echo "$a" | grep -qE "$(txe 'SHW036|SHW069'): mlag.rsc" && echo "$a" | grep -q "$(txr SHW038)" && echo "$a" | grep -q '^mlag.rsc:' && ok "\$cfmDiff: mlag.rsc affects all devices, lines visible" || bad "\$cfmDiff mlag.rsc: $(echo "$a" | head -8 | tr '\n' '|')"
 
 step "5. Rebuild to MLAG: release to all (sw1, sw2, srv1 at the same time)"
@@ -173,7 +173,7 @@ done
 expect 2 '[/interface/bridge/port/get [find interface=ether6] hw] = false and [:len [/interface/list/member/find where list=cfm-iso and interface~"^ether[67]\$"]] = 2' "sw1: ether6/7 in cfm-iso, hw=no"
 expect 2 '[/interface/bridge/port/get [find interface=ether2] hw] = true' "sw1: trunk ether2 stays in the switch chip (hw=yes)"
 expect 4 '[:len [/interface/bridge/filter/find where comment~"^cfm:iso"]] = 0' "srv1 (no client ports, no Wi-Fi): no filter rules"
-# Gateway an der MAC des Routers (cm1, Bridge-MAC aus dessen Status, Manifest-Feld rmac)
+# Gateway by the MAC of the router (cm1, bridge MAC from its status, manifest field rmac)
 cmac=$(r 1 ':put [/interface/bridge/get [find where name="bridge"] mac-address]' | tail -1)
 expect 2 '[:len [/interface/bridge/filter/find where comment~"^cfm:iso" and dst-mac-address~"^'"$cmac"'/"]] = 1' "sw1: filter allows the MAC of the router cm1 ($cmac)"
 sleep 3
@@ -200,8 +200,8 @@ expect 2 '[/interface/bridge/port/get [find interface=ether6] hw] = true and [:l
 [ "$(cping a 192.168.30.72)" -ge 3 ] && ok "without isolation: a -> b open again" || bad "a -> b after switching off"
 
 step "12. Profile change reloads the port (TODO 109, DP1.5): sw2/ether5 access:30 -> hybrid:30"
-# ether5 führt zum Client c (vm5), weder Manager noch Gateway: der Apply schaltet den Port nach der VLAN-Tabelle einmal
-# aus und ein (SYS018), der Probelauf kündigt es an (SYS020), danach erreicht c das Gateway; ohne Änderung nichts
+# ether5 leads to client c (vm5), neither manager nor gateway: the apply switches the port off and on once after the
+# VLAN table (SYS018), the dry run announces it (SYS020), afterwards c reaches the gateway; nothing without a change
 lc() { r "$1" ':put [:len [/log/find where message~"^cfm-'"$2"' .*ether5"]]' | tail -1 | tr -dc 0-9; }
 expect 3 '[/interface/bridge/port/get [find interface=ether5] hw] = true' "sw2: ether5 with hw=yes (CHR Ethernet)"
 mgr ':global e2eM109 [/file/get [/file/find name="cfm/work/hosts/sw2.rsc"] contents]; /file/set [/file/find name="cfm/work/hosts/sw2.rsc"] contents=($e2eM109 . ":set (\$cfmHost->\"ports\"->\"ether5\") \"hybrid:30\"\n")' >/dev/null

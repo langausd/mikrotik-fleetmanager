@@ -1,5 +1,5 @@
 # ============================================================
-# LAB (MLAG und Isolation, e2e-mlag.sh): MGMT, LAN, IoT (später isoliert), Gast, Onboarding
+# LAB (MLAG and isolation, e2e-mlag.sh): management, LAN, IoT (isolated later), guest, onboarding
 # ============================================================
 :global cfmVlans {
   "10"={"name"="MGMT";"zone"="mgmt"};

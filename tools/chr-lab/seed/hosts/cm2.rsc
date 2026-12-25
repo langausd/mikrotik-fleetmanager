@@ -1,7 +1,7 @@
-# LAB cm2 (vm3): Backup-Manager. stp="none" prüft die Option aus DP1.2 (nur ein Uplink, keine Schleife).
+# LAB cm2 (vm3): backup manager. stp="none" checks the option from DP1.2 (only one uplink, no loop).
 :global cfmHost {"ports"={"ether2"="trunk"};"stp"="none"}
 :global cfmG; :set ($cfmG->"mgmtExtra") ({"10.0.2.0/24"})
-# Labor: admin bleibt aktiv (SSH-Zugang vom Host über lab.sh)
+# Lab: admin stays active (SSH access from the host through lab.sh)
 :set ($cfmG->"adminUser") "keep"
-# Labor: Manager-Tick jede Minute (Standard 10m), sonst warten die Tests minutenlang auf Rückmeldungen
+# Lab: manager tick every minute (default 10m), otherwise the tests wait minutes for feedback
 :set ($cfmG->"mgrTick") "1m"

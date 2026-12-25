@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------
-# Test des Konfigurations-Wizards im CHR-Labor (TODO 113, DT2.10, DO2.3): Die Site entsteht aus wizard-lab.json mit
-# tools/new-site.py --from (derselbe Generator wie die HTML-Seite, Paritätstest tools/wizard/wizard-test.py). Dann
-# arbeitet der Test den erzeugten Onboarding-Plan ab – in dessen Reihenfolge und mit den Befehlen aus ONBOARDING.md.
-#   vm1 = cm1 (Primary-Manager, switch,manager), Uplink ether2 zu vm2
-#   vm2 = core (außerhalb von cfm, nur Gegenstelle und Nachbar)
-#   vm3 = ob1 (neu, Werkszustand 192.168.88.1, switch,router mit WAN ether1 per DHCP – so bleibt er nach dem Reset
-#         über das QEMU-Netz erreichbar, wie in e2e-onboard.sh) an cm1:ether3 -> $cfmOnboard sw=cm1 port=ether3
-# Labor-Anpassungen der erzeugten Site (wie seed/): adminUser keep und mgrTick 1m in den Hostfiles, Bootstrap mit
-# clean="no" (den Reset prüft e2e.sh); mgmtExtra 10.0.2.0/24 (QEMU-Netz) steht schon in wizard-lab.json.
+# Test of the configuration wizard in the CHR lab (TODO 113, DT2.10, DO2.3): the site is created from wizard-lab.json
+# with tools/new-site.py --from (the same generator as the HTML page, parity test tools/wizard/wizard-test.py). Then the
+# test works through the generated onboarding plan – in its order and with the commands from ONBOARDING.md.
+#   vm1 = cm1 (primary manager, switch,manager), uplink ether2 to vm2
+#   vm2 = core (outside cfm, only the other side and a neighbor)
+#   vm3 = ob1 (new, factory state 192.168.88.1, switch,router with WAN ether1 by DHCP – so it stays reachable through
+#         the QEMU net after the reset, as in e2e-onboard.sh) on cm1:ether3 -> $cfmOnboard sw=cm1 port=ether3
+# Lab adjustments of the generated site (like seed/): adminUser keep and mgrTick 1m in the host files, bootstrap with
+# clean="no" (e2e.sh checks the reset); mgmtExtra 10.0.2.0/24 (QEMU net) is already in wizard-lab.json.
 #   ./e2e-wizard.sh [fresh]
 # ------------------------------------------------------------------
 set -uo pipefail
@@ -31,10 +31,10 @@ mgr()  { r 1 "/system script run cfm-mgr; $1"; }
 waitssh() { for _ in $(seq 1 60); do r "$1" ':put up' | grep -q up && return 0; sleep 2; done; return 1; }
 expect() { if r "$1" ":put ($2)" | grep -q true; then ok "$3"; else bad "$3"; fi; }
 stat() { mgr ':global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
-# statw: vorher den Stand vom Gerät holen, statt auf den nächsten Tick zu warten
+# statw: fetch the state from the device first instead of waiting for the next tick
 statw() { mgr ':global cfmCollect; $cfmCollect host="'"$1"'"; :global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
 SITE="$LAB/site-lab-wizard"
-# Zeilen aller Codeblöcke im Onboarding-Plan (in Reihenfolge, Einrückung entfernt)
+# Lines of all code blocks in the onboarding plan (in order, indentation removed)
 plan() { python3 - "$SITE/ONBOARDING.md" <<'EOF'
 import sys
 inb = False
@@ -66,7 +66,7 @@ grep -q '"ports"={"ether2"="trunk";"ether1"="wan"}' "$SITE/hosts/ob1.rsc" && gre
   && ok "ob1: WAN port and wan in the hostfile" || bad "ob1: Hostfile $(tr '\n' ' ' < "$SITE/hosts/ob1.rsc")"
 grep -q '^### 4.1 ob1 ' "$SITE/ONBOARDING.md" && ok "plan: ob1 as the only device after the manager" || bad "plan: order"
 plan | grep -qx '\$cfmOnboard sw=cm1 port=ether3 name=ob1' && ok "plan: onboarding via cm1:ether3" || bad "plan: no \$cfmOnboard sw=cm1 port=ether3"
-# Labor-Anpassungen
+# Lab adjustments
 for h in "$SITE"/hosts/*.rsc; do
   printf ':global cfmG; :set ($cfmG->"adminUser") "keep"\n:set ($cfmG->"mgrTick") "1m"\n' >> "$h"
 done
@@ -96,7 +96,7 @@ expect 1 '[/system/identity/get name] = "cm1"' "cm1: identity from the wizard"
 
 step "3. Secrets by plan"
 n=0
-# nicht per while read: ssh in mgr liest sonst die übrigen Zeilen von stdin
+# not with while read: ssh in mgr would otherwise read the remaining lines from stdin
 mapfile -t secs < <(plan | grep '^\$cfmSecret ')
 for c in "${secs[@]}"; do
   c=${c/value=\"…\"/value=\"Lab-Secret-1234\"}
@@ -128,7 +128,7 @@ expect 1 '[/interface/bridge/port/get [find interface=ether3] frame-types] = "ad
 waitssh 3 && expect 3 '[/system/identity/get name] = "ob1"' "ob1: identity set, reachable via SSH" || bad "ob1 not reachable"
 
 step "5. Cabling from the wizard (\$cfmLinks against links of the hostfiles)"
-# cm1 hat ob1 zuletzt noch mit der Werks-Identity (CHR) gemeldet: anstoßen, bis der neue Nachbar im Status steht
+# cm1 last reported ob1 with the factory identity (CHR): push until the new neighbor is in the status
 for n in 1 2 3; do
   for h in cm1 ob1; do mgr "\$cfmPush host=$h force=yes" >/dev/null; done
   for _ in $(seq 1 12); do out=$(mgr '$cfmLinks'); echo "$out" | grep -qE "^cm1 +ether3 +ob1 " && break 2; sleep 5; done

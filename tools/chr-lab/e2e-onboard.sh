@@ -1,29 +1,29 @@
 #!/usr/bin/env bash
 # ------------------------------------------------------------------
-# Test des automatischen Onboardings (Push in die Werks-Config) im CHR-Labor.
-#   vm1 = cm1 (Primary-Manager, zugleich "Switch" mit dem Onboarding-Port ether3)
-#   vm3 = neues Gerät "ob1" an cm1/ether3 (Stern-Topologie aus lab.sh)
-# Der Werkszustand wird auf dem frischen CHR simuliert: 192.168.88.1 auf ether2,
-# admin ohne Passwort (echte Geräte: Aufkleber-Passwort per $cfmRegister pw=...).
+# Test of the automatic onboarding (push into the factory config) in the CHR lab.
+#   vm1 = cm1 (primary manager, also the "switch" with the onboarding port ether3)
+#   vm3 = new device "ob1" on cm1/ether3 (star topology from lab.sh)
+# The factory state is simulated on the fresh CHR: 192.168.88.1 on ether2,
+# admin without a password (real devices: sticker password with $cfmRegister pw=...).
 #   ./e2e-onboard.sh [fresh] [dhcp] [manual] [devmode] [queue] [key] [pin]
 #   pin = with global.rsc "sshHostKeys"="pin" (DS1.5.1): the manager checks host keys, first contact through the
 #          trusted onboarding VLAN and the address trusted by the enroll
-#   dhcp = Werksgerät im CAPs-Modus: DHCP-Client auf dem Uplink statt 192.168.88.1, wie ein hAP,
-#          der per PoE an ether1 hängt (dessen normale Werks-Config dort eine WAN-Firewall hat)
-#   manual = Switch gilt als nicht verwaltet ($cfmOnboard manual=yes, TODO 31): der Test schaltet
-#          cm1/ether3 "von Hand" um und zurück, cfm darf den Port nicht anfassen
-#   devmode = Werksgerät im device-mode home (fetch und scheduler gesperrt, TODO 101): das Onboarding wartet im
-#          Zustand devmode; der Test gibt frei (mode=advanced, "Strom aus" = VM hart neu starten), danach läuft es durch
-#   queue = über die Warteschlange (TODO 114, DO2.4): ob1 an cm1/ether3, danach ob2 (aus einer CSV registriert, ohne
-#          Gerät) an cm1/ether2. Nach ob1 startet ob2 von selbst; der Test bricht ob2 ab, die Warteschlange hält an
-#   key = Onboarding-Schlüssel (O3 Variante A2, DO1.8.1): vm3 hat wie der Stub des Branding-Pakets den öffentlichen
-#          Schlüssel für admin und ein unbekanntes Passwort; der Manager nimmt es über den User cfm-onb auf
+#   dhcp = factory device in CAPs mode: DHCP client on the uplink instead of 192.168.88.1, like a hAP
+#          connected by PoE through ether1 (whose normal factory config has a WAN firewall there)
+#   manual = the switch counts as not managed ($cfmOnboard manual=yes, TODO 31): the test switches
+#          cm1/ether3 "by hand" there and back, cfm must not touch the port
+#   devmode = factory device in device-mode home (fetch and scheduler blocked, TODO 101): the onboarding waits in
+#          the state devmode; the test releases it (mode=advanced, "power off" = hard restart of the VM), then it finishes
+#   queue = through the queue (TODO 114, DO2.4): ob1 on cm1/ether3, then ob2 (registered from a CSV, without a
+#          device) on cm1/ether2. After ob1, ob2 starts by itself; the test aborts ob2, the queue stops
+#   key = onboarding key (O3 variant A2, DO1.8.1): like the stub of the branding package, vm3 has the public key
+#          for admin and an unknown password; the manager adopts it through the user cfm-onb
 # ------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")"
 ROOT=$(cd ../.. && pwd)
-# Sprache der Ausgaben (DG1.7.2): CFM_LANG, sonst lang im Overlay. tx = Text einer ID, txr/txe = grep-Muster
-# (BRE/ERE) aus ID und Werten, fehlende Werte als ".*"
+# Language of the outputs (DG1.7.2): CFM_LANG, otherwise lang in the overlay. tx = text of an ID, txr/txe = grep
+# patterns (BRE/ERE) from ID and values, missing values as ".*"
 LANGX=${CFM_LANG:-$(cat seed/lang)}
 tx() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" "$@"; }
 txr() { python3 "$ROOT/tools/i18n.py" text --lang "$LANGX" --re "$@"; }
@@ -41,11 +41,11 @@ put()  { printf '#!/bin/sh\necho ""\n' > "$LAB/askpass"
 mgr()  { r 1 "/system script run cfm-mgr; $1"; }
 waitssh() { for _ in $(seq 1 60); do r "$1" ':put up' | grep -q up && return 0; sleep 2; done; return 1; }
 expect() { if r "$1" ":put ($2)" | grep -q true; then ok "$3"; else bad "$3"; fi; }
-# device-mode auf vm3 setzen: RouterOS wartet bis 5 min auf "Strom aus" - auf CHR ein harter Neustart der VM
+# set device-mode on vm3: RouterOS waits up to 5 min for "power off" - on a CHR a hard restart of the VM
 devmode() { (timeout 20 ./lab.sh ssh 3 "/system/device-mode/update mode=$1" >/dev/null 2>&1 &); sleep 6
   kill -9 "$(cat "$LAB/vm3.pid")" 2>/dev/null; sleep 2; ./lab.sh start 3 >/dev/null || exit 1; waitssh 3; }
 stat() { mgr ':global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
-# statw: vorher den Stand vom Gerät holen, statt auf den nächsten Tick zu warten
+# statw: fetch the state from the device first instead of waiting for the next tick
 statw() { mgr ':global cfmCollect; $cfmCollect host="'"$1"'"; :global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
 
 fresh=0; mode=static; man=0; dm=0; q=0; key=0; pin=0
@@ -59,7 +59,7 @@ for i in 1 3; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; done
 step "1. Primary manager cm1"
 SFTP_OPTS="-i $LAB/lab_key ${O[*]}" SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUIRE=force \
   "$ROOT/tools/upload-seed.sh" admin@127.0.0.1 --port $((LABPORT+10)) --overlay "$PWD/seed" --seed-inventory --all-features >/dev/null && ok "seed uploaded" || bad "seed upload failed"
-# hier der Weg ohne Reset (clean="no"), den Reset testet e2e.sh
+# here the way without a reset (clean="no"), e2e.sh tests the reset
 sed -e 's/^:local uplink "ether1"/:local uplink "ether2"/' -e 's/^:local clean "yes"/:local clean "no" /' \
     <(python3 "$ROOT/tools/i18n.py" expand --lang "$LANGX" "$ROOT/bootstrap/bootstrap-manager.rsc") > "$LAB/bm.rsc"
 echo "put $LAB/bm.rsc bootstrap-manager.rsc" | put 1
@@ -67,8 +67,8 @@ r 1 '/import bootstrap-manager.rsc verbose=no' | grep -q "$(txr "BST025|BST026")
 for _ in $(seq 1 45); do [ "$(statw cm1 v)" = 1 ] && break; sleep 4; done
 [ "$(stat cm1 v)" = 1 ] && ok "cm1 applied v1" || bad "cm1 Apply v1"
 expect 1 '[:len [/ip/dhcp-server/find where name=dhcp88]] = 1' "cm1: DHCP in the onboarding VLAN 88"
-# Log-Zeilen aus Variablen in ASCII (Hardware 2026-12-07: "best??tigt" in Graylog)
-# (Bytes als Escapes: die Konsole von RouterOS verwirft Nicht-ASCII-Zeichen in der Eingabe)
+# Log lines from variables in ASCII (hardware 2026-12-07: "best??tigt" in Graylog). (Bytes as escapes: the RouterOS
+# console discards non-ASCII characters in the input)
 asc=':global cfmAsc; :local s "best\C3\A4tigt \E2\80\93 f\C3\BCr Gr\C3\B6\C3\9Fe"; :local p "plain"; :put ("A=" . [$cfmAsc $s] . "|" . [$cfmAsc $p])'
 mgr "$asc" | grep -q "A=bestaetigt - fuer Groesse|plain" && ok "\$cfmAsc: umlauts and dash in ASCII" || bad "\$cfmAsc: $(mgr "$asc" | tail -1)"
 
@@ -89,7 +89,7 @@ if [ $key = 1 ]; then
   mgr '$cfmPush host=cm1 force=yes' >/dev/null
   for _ in $(seq 1 30); do r 1 ':put [:len [/user/find where name=cfm-onb]]' | tail -1 | grep -qx 1 && break; sleep 4; done
   expect 1 '[/user/get [find where name=cfm-onb] group] = "cfm-onb"' "cm1: user cfm-onb after the apply"
-  # der private Schlüssel darf nicht ins Log (/file/add contents= protokolliert den Inhalt, DS2.6)
+  # the private key must not get into the log (/file/add contents= logs the content, DS2.6)
   r 1 '/system/logging/add topics=system,info action=memory prefix=e2ek' >/dev/null
   ko=$(mgr ':global cfmOnbKey; :put ("K=" . [$cfmOnbKey])' | tail -1)
   echo "$ko" | grep -q "^K=192\.168\.10\." && ok "\$cfmOnbKey: key set up, ssh-exec as cfm-onb ($ko)" || bad "\$cfmOnbKey: $ko"
@@ -102,14 +102,15 @@ fi
 serial=$(r 3 ':put [/system/license/get system-id]' | tail -1)
 if [ $mode = dhcp ]; then
   step "2. Simulate the factory state on vm3: CAPs mode (DHCP client on the uplink, no 192.168.88.1)"
-  # ohne Default-Route: im Labor gibt es den Onboarding-Router .250 nicht, das Update-Prüfen
-  # läuft weiter über ether1 (QEMU-Netz); ein echtes Gerät nutzt den Router des Onboarding-VLANs
+  # without a default route: in the lab the onboarding router .250 does not exist, the update check keeps using ether1
+  # (QEMU net); a real device uses the router of the onboarding VLAN
   r 3 '/ip/dhcp-client/add interface=ether2 add-default-route=no use-peer-dns=no disabled=no' >/dev/null
 else
   step "2. Simulate the factory state on vm3: factory bridge (RSTP) with 192.168.88.1, clock without RTC"
-  # wie ein echter Router: Bridge mit RSTP schickt BPDUs (am Access-Port sperrte BPDU-Guard, Hardware 2026-12-06);
-  # altes Datum wie ein hEX S nach dem Start (die Update-Prüfung lehnte dann das Zertifikat ab, Hardware 2026-12-07)
-  # RouterOS stellt die Uhr nicht vor die Bauzeit des Pakets: also auf die Bauzeit (wie der hEX S nach dem Start)
+  # like a real router: a bridge with RSTP sends BPDUs (on an access port BPDU guard blocked it, hardware 2026-12-06);
+  # old date like a hEX S after the start (the update check then rejected the certificate, hardware 2026-12-07).
+  # RouterOS does not set the clock before the build time of the package: so to the build time (like the hEX S after the
+  # start)
   r 3 '/interface/bridge/add name=bridge protocol-mode=rstp; /interface/bridge/port/add bridge=bridge interface=ether2; /ip/address/add address=192.168.88.1/24 interface=bridge' >/dev/null
   bd=$(r 3 ':put [:pick [/system/resource/get build-time] 0 10]' | tail -1)
   [ "$bd" != "$(date +%Y-%m-%d)" ] && r 3 "/system/clock/set date=$bd time=09:25:00" >/dev/null
@@ -131,13 +132,14 @@ fi
 step "3. Register + onboarding port cm1/ether3"
 mgr "\$cfmRegister name=ob1 serial=\"$serial\" role=switch,router ring=0 ip=192.168.10.23" | grep -q "$(txr ONB045)" && ok "ob1 registered" || bad "registration"
 if [ $man = 1 ]; then
-  # "von Hand": dieselbe Umschaltung wie cfm, aber ohne dessen Fail-safe-Timer
+  # "by hand": the same switching as cfm, but without its fail-safe timer
   mgr '$cfmOnbPort sw=cm1 port=ether3 on=yes' >/dev/null
   r 1 '/system/scheduler/remove [find where name=cfm-onboard-revert]' >/dev/null
   mgr '$cfmOnboard manual=yes name=ob1 sw=cm1 port=ether3' | grep -q "$(txr ONB060)" && ok "onboarding started manually" || bad "cfmOnboard manual=yes"
   mgr '$cfmOnboardStatus' | grep -q "$(txr ONB065 s="$(txr ONB095 w=cm1/ether3)")" && ok "status shows the manual session" || bad "status of the manual session"
 else
-  # Zielport ohne MGMT getaggt (wie ein Access-Port, Hardware 2026-12-06): ether2 im Labor aus der MGMT-VLAN-Zeile nehmen
+  # Target port without tagged management (like an access port, hardware 2026-12-06): take ether2 out of the management
+  # VLAN line in the lab
   mgvlan=':local mi [/ip/address/get [find where comment~"^cfm:ip:mgmt"] interface]; :local vid [/interface/vlan/get [find name=$mi] vlan-id]; :local v [/interface/bridge/vlan/find where vlan-ids=$vid]'
   r 1 "$mgvlan"'; :local nt ({}); :foreach x in=[/interface/bridge/vlan/get $v tagged] do={ :if ($x != "ether2") do={ :set ($nt->[:len $nt]) $x } }; /interface/bridge/vlan/set $v tagged=$nt' >/dev/null
   out=$(mgr '$cfmOnboard sw=cm1 port=ether2 name=ob1')
@@ -147,8 +149,8 @@ else
     mgr '$cfmOnboardQueue add name=ob9 sw=cm1 port=ether2' | grep -q "$(txr ONB102 name=ob9)" && ok "queue: unregistered device refused" || bad "queue: ob9 not refused"
     mgr '$cfmOnboardQueue add name=OB1 sw=cm1 port=ether3' | grep -q "$(txr ONB105 n=1 name=ob1 w=cm1/ether3)" && ok "queue: ob1 entered (name as in the inventory)" || bad "queue: add ob1"
     mgr '$cfmOnboardQueue add name=ob1 sw=cm1 port=ether3' | grep -q "$(txr ONB104 name=ob1)" && ok "queue: duplicate refused" || bad "queue: duplicate entry"
-    # ob2 aus einer CSV (Nutzer 2026-12-09): ; als Trenner, Anführungszeichen, Kommentar, CRLF, Passwort -> Datei gelöscht.
-    # Erst eine kaputte Datei: Zeile 3 ohne Port -> nichts eingetragen, nichts registriert
+    # ob2 from a CSV: ; as the separator, quotation marks, comment, CRLF, password -> file deleted. First a broken file:
+    # line 3 without a port -> nothing entered, nothing registered
     printf 'name;sw;port;serial;ip;role;ring;pw\r\n# Kommentar\r\n"ob2";cm1;ether2;LABQ2;192.168.10.24;switch;0;geheim\r\nob3;cm1;;LABQ3;192.168.10.25;ap;0;\r\n' > "$LAB/q.csv"
     echo "put $LAB/q.csv q.csv" | put 1
     mgr '$cfmOnboardQueue add file=q.csv' | grep -q "$(txr ONB125 f=q.csv i=3)" && mgr ':global cfmInvLoad; :put [:typeof ([$cfmInvLoad]->"ob2")]' | tail -1 | grep -qx nothing && ok "CSV: faulty line 3, nothing entered or registered" || bad "CSV: error in line 3 not reported"
@@ -171,20 +173,20 @@ expect 1 '[/interface/bridge/port/get [find interface=ether3] pvid] = 88' "cm1/e
 step "4. Automatic flow (probe -> update check -> bootstrap/reset -> enroll -> apply)"
 last=""; fs=0; dmw=0
 for _ in $(seq 1 90); do
-  # ohne die Zeile zur Warteschlange am Ende (ONB122), sonst sähe der Lauf mit queue die Sitzung nie
+  # without the line about the queue at the end (ONB122), otherwise the run with queue would never see the session
   st=$(mgr '$cfmOnboardStatus' | grep -v "$(txr ONB122 n='.*')" | tail -1)
   [ "$st" != "$last" ] && echo "   $st" && last=$st
   if [ $dm = 1 ] && [ $dmw = 0 ] && echo "$st" | grep -q "$(txr ONB065 state=devmode)device-mode home"; then
     dmw=1; ok "onboarding waits in state devmode with instructions"
     mgr ':put [:len [/log/find where message~"^cfm-ONB079 .*ob1.*home"]]' | tail -1 | grep -qx 1 && ok "warning in the log (once)" || bad "warning about device-mode in the log"
-    sleep 150   # zweite Probe: bleibt im Zustand, keine zweite Warnung
+    sleep 150   # second probe: stays in the state, no second warning
     mgr ':put [:len [/log/find where message~"^cfm-ONB079 .*ob1.*home"]]' | tail -1 | grep -qx 1 && mgr '$cfmOnboardStatus' | tail -1 | grep -q "Status: devmode\|Status: wait\|Status: probe" && ok "after another probe still devmode, no second warning" || bad "repeated probe with device-mode home"
     devmode advanced
     [ "$(r 3 ':put [/system/device-mode/get mode]' | tail -1)" = advanced ] && ok "vm3: device-mode advanced (approval on the device)" || bad "vm3: approve device-mode"
   fi
   [ $man = 1 ] && r 1 ':put [:len [/system/scheduler/find where name=cfm-onboard-revert]]' | tail -1 | grep -qx 1 && fs=1
   echo "$st" | grep -q "$(txr ONB064)" && break
-  # Warteschlange: nach ob1 läuft gleich die Sitzung für ob2
+  # Queue: after ob1 the session for ob2 runs right away
   [ $q = 1 ] && echo "$st" | grep -q "$(txr ONB065 s=cm1/ether2)" && break
   sleep 15
 done
@@ -202,17 +204,17 @@ mgr ':put [:len [/log/find where message~"^cfm-ONB066 .*'"$(tx ONB099 nm=ob1)"'"
 if [ $mode = static ] && [ $man = 0 ]; then
   d=$(r 1 ':put [/system/clock/get date]' | tail -1)
   mgr ':local c [/file/get cfm/onb/probe.rsc contents]; :put ("P=" . [:typeof [:find $c "@DATE@"]] . "/" . [:typeof [:find $c "date=\"'"$d"'\""]])' | grep -q "P=nil/num" && ok "probe carries the manager's date ($d)" || bad "probe without the manager's date"
-  # die Probe allein auf vm2 (ohne Update am Ende): stellt sie die alte Uhr auf das Datum des Managers?
+  # the probe alone on vm2 (without the update at the end): does it set the old clock to the date of the manager?
   bd2=$(r 2 ':put [:pick [/system/resource/get build-time] 0 10]' | tail -1)
   r 2 "/system/clock/set date=$bd2 time=09:25:00" >/dev/null
-  # nur die Uhr-Zeile der Probe (die ganze Probe meldet sich am Manager und installiert Updates)
+  # only the clock line of the probe (the whole probe reports to the manager and installs updates)
   tm=$(r 1 ':put [/system/clock/get time]' | tail -1)
   cl=$(grep -m1 '^:onerror e in={ :if (\[/system/clock/get date\]' ../../cfm/work/lib/onboard-probe.rsc | sed "s/@DATE@/$d/g; s/@TIME@/$tm/g")
   r 2 "$cl" >/dev/null
   [ "$bd2" = "$d" ] && ok "probe sets the clock (build time = today, nothing to check)" || { r 2 ':put [/system/clock/get date]' | tail -1 | grep -qx "$d" && ok "probe sets the clock from $bd2 to the manager's date" || bad "probe did not set the clock: $(r 2 ':put [/system/clock/get date]' | tail -1)"; }
   mgr ':put [:len [/log/find where message~"^cfm-ONB100 "]]' | tail -1 | grep -qx 0 && ok "update check despite an old date without errors (no ONB100)" || bad "update check failed: $(mgr ':foreach l in=[/log/find where message~"^cfm-ONB100 "] do={:put [/log/get $l message]}' | tail -1)"
 fi
-# den Status holt der allgemeine Manager-Tick ab, der parallel zum Onboarding-Tick läuft: kurz warten
+# the general manager tick, which runs in parallel to the onboarding tick, fetches the status: wait a moment
 for _ in $(seq 1 24); do [ "$(statw ob1 res)" = ok ] && break; sleep 5; done
 [ "$(stat ob1 res)" = ok ] && ok "ob1 reports apply ok (v$(stat ob1 v))" || bad "ob1 Status: $(stat ob1 res)"
 [ $mode = dhcp ] && expect 1 '[:len [/ip/dhcp-server/lease/find where server=dhcp88 and mac-address="52:54:00:00:03:02"]] = 1' "cm1: ob1 got its address via DHCP in the onboarding VLAN (CAPs mode)"
@@ -235,12 +237,12 @@ step "5. Port back to its profile, device fully adopted"
 if [ $man = 1 ]; then
   sleep 30
   expect 1 '[/interface/bridge/port/get [find interface=ether3] pvid] = 88' "manual: cfm leaves the port as it is"
-  # nur die Warnzeile selbst (RouterOS protokolliert auch Datei-Inhalte, die den Text enthalten)
+  # only the warning line itself (RouterOS also logs file contents that contain the text)
   mgr ':put [:len [/log/find where message~"^cfm-ONB067 "]]' | tail -1 | grep -qx 1 && ok "manual: log reminds to switch back" || bad "manual: no reminder in the log"
-  # der Admin stellt zurück - hier per erzwungenem Apply des (im Labor doch verwalteten) cm1
+  # the admin sets it back - here with a forced apply of cm1 (managed in the lab after all)
   mgr '$cfmPush host=cm1 force=yes' >/dev/null
 fi
-# die Rückstellung kommt mit dem angestoßenen Apply auf cm1 (im Labor ca. 25 s): bis 2 min warten
+# the port is set back with the triggered apply on cm1 (about 25 s in the lab): wait up to 2 min
 for _ in $(seq 1 24); do r 1 ':put [/interface/bridge/port/get [find interface=ether3] pvid]' | tail -1 | grep -qx 1 && break; sleep 5; done
 expect 1 '[/interface/bridge/port/get [find interface=ether3] pvid] = 1' "cm1/ether3: PVID 1 again"
 expect 1 '[/interface/bridge/port/get [find interface=ether3] frame-types] = "admit-only-vlan-tagged"' "cm1/ether3: plain trunk again"
@@ -259,8 +261,8 @@ if [ $pin = 1 ]; then
 fi
 
 step "6. Storage under flash/ when RouterOS reports flash/ as disk (hardware 2026-12-07)"
-# CHR hat kein flash/: eine tmpfs-Disk mit dem Namen flash zeigt sich wie beim hEX als Typ disk. Der Agent legt Zustand
-# und Sicherung dann unter flash/cfm ab, Kurzlebiges unter cfm/ (dort RAM, keine RAM-Disk)
+# CHR has no flash/: a tmpfs disk with the name flash shows up as type disk like on the hEX. The agent then stores state
+# and backup below flash/cfm, short-lived data below cfm/ (RAM there, no RAM disk)
 v0=$(stat ob1 v)
 r 3 '/disk/add type=tmpfs tmpfs-max-size=30M slot=flash; :delay 2s; :put [/file/get flash type]' | tail -1 | grep -qx disk && ok "ob1: flash/ as disk (tmpfs)" || bad "ob1: tmpfs disk flash missing"
 t0=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
@@ -295,12 +297,12 @@ fi
 
 
 step "8. Umlauts from values in the log, manager storage with flash/ as disk (TODO 115)"
-# $cfmWarn (lib.rsc, auf jedem Gerät) schreibt einen Wert mit Umlauten in ASCII ins Log (Escapes: die Konsole verwirft
-# Nicht-ASCII in der Eingabe)
+# $cfmWarn (lib.rsc, on every device) writes a value with umlauts to the log in ASCII (escapes: the console discards
+# non-ASCII in the input)
 r 3 ':global cfmWarn; :local v "f\C3\BCr Gr\C3\B6\C3\9Fe \E2\80\93 ok"; $cfmWarn ("cfm-TST115 " . $v)' >/dev/null
 expect 3 '[:len [/log/find where message="cfm-TST115 fuer Groesse - ok"]] = 1' "ob1: \$cfmWarn writes umlauts from values in ASCII"
-# Manager: flash/ als disk -> flash/cfm. cfmMBv ist je Sitzung gespeichert (globale Variable): vor jeder Probe
-# zurücksetzen. Kein Agent-Lauf auf cm1, solange die tmpfs-Disk da ist.
+# Manager: flash/ as disk -> flash/cfm. cfmMBv is stored per session (global variable): reset it before every try. No
+# agent run on cm1 while the tmpfs disk exists.
 mb() { mgr ':global cfmMBv; :set cfmMBv 0; :global cfmMB; :put ("MB=" . [$cfmMB])' | grep -o 'MB=[a-z/]*' | tail -1; }
 r 1 '/disk/add type=tmpfs tmpfs-max-size=10M slot=flash; :delay 2s' >/dev/null
 [ "$(mb)" = "MB=flash/cfm" ] && ok "cm1: storage flash/cfm with flash/ as disk" || bad "cm1: storage $(mb) instead of flash/cfm"

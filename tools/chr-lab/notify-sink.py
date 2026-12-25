@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Empfänger für cfm-Benachrichtigungen (DU4.1) im Labor oder zum Ausprobieren.
+"""Receiver for cfm notifications (DU4.1) in the lab or for trying them out.
 
-    notify-sink.py <port> <datei> [--bind 127.0.0.1]
+    notify-sink.py <port> <file> [--bind 127.0.0.1]
 
-Nimmt POSTs an, schreibt je Meldung eine JSON-Zeile (UTF-8) in <datei> und antwortet 200.
-Ungültiges JSON landet als {"invalid": …}; der Content-Type steht im Feld "_ct".
-Im CHR-Labor erreichen die VMs den Host als 10.0.2.2 (QEMU-User-Net).
+Accepts POSTs, writes one JSON line (UTF-8) per message into <file> and answers 200.
+Invalid JSON ends up as {"invalid": …}; the content type is in the field "_ct".
+In the CHR lab the VMs reach the host as 10.0.2.2 (QEMU user net).
 """
 import argparse
 import http.server

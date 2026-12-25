@@ -1,7 +1,6 @@
-# LAB ob1 (vm3): Testgerät für den Onboarding-Push. ether2 = Trunk zu cm1/ether3,
-# ether1 = QEMU-User-Net als WAN (Router-Rolle stellt nach dem no-defaults-Reset den DHCP-Client
-# und damit den SSH-Zugang vom Host wieder her)
+# LAB ob1 (vm3): test device for the onboarding push. ether2 = trunk to cm1/ether3, ether1 = QEMU user net as WAN (after
+# the no-defaults reset the router role restores the DHCP client and with it the SSH access from the host)
 :global cfmHost {"ports"={"ether2"="trunk";"ether1"="wan"};"wan"={"if"="ether1";"dhcp"="yes"}}
 :global cfmG; :set ($cfmG->"mgmtExtra") ({"10.0.2.0/24"})
-# Labor: admin bleibt aktiv (SSH-Zugang vom Host über lab.sh)
+# Lab: admin stays active (SSH access from the host through lab.sh)
 :set ($cfmG->"adminUser") "keep"

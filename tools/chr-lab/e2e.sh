@@ -1361,7 +1361,7 @@ echo "$out" | grep -q "$(txr "NTF005|NTF006" u="http://10.0.2.2:$NP/hook.*")" &&
 nwait '"ev": "e2e"' && grep '"ev": "e2e"' "$NL" | grep -q '"site": "Labor", "host": "sw1", "ev": "e2e", "state": "once", "msg": "Prüfung äöü \\"x\\"", "text": "Labor: sw1 - Prüfung äöü \\"x\\""' && grep '"ev": "e2e"' "$NL" | grep -q '"_ct": "application/json"' && ok "JSON with umlauts and quotes, Content-Type application/json" || { bad "JSON of the message"; tail -1 "$NL"; }
 grep '"ev": "test"' "$NL" | grep -q '"level": "info", "device": "cm1", "message": "Labor: '"$(txr NTF002)"'"' && grep '"ev": "e2e"' "$NL" | grep -q '"level": "warning", "device": "sw1"' && ok "level/device/message (probe info, device instead of sender)" || { bad "level/device/message"; grep '"ev": "test"' "$NL" | tail -1; }
 # Switchable port from Home Assistant (DP1.4.1): API also on a device with portSwitch (sw1 is not the CAPsMAN here, that
-# is cm1 by the transition rule), password by secret push, every change as a message to the webhook
+# is cm1), password by secret push, every change as a message to the webhook
 r 2 '/interface/eoip/add name=dock remote-address=127.0.0.2 tunnel-id=77 local-address=127.0.0.1' >/dev/null
 mgr ':global e2eP15 [/file/get [/file/find name="cfm/work/hosts/sw1.rsc"] contents]; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=($e2eP15 . ":set (\$cfmHost->\"ports\"->\"dock\") \"hybrid:20\"\n:set (\$cfmHost->\"portSwitch\") {\"dock\"={\"port\"=\"dock\";\"alt\"=\"access:40\"}}\n"); :global e2eG15 [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG15 . ":set (\$cfmG->\"capsmanApi\") {\"from\"={\"10.0.2.2/32\"};\"user\"=\"hatest\"}\n")' >/dev/null
 rv=$(mgr '$cfmRelease msg=" portSwitch mit API" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
@@ -2272,7 +2272,15 @@ snapshot() {
 restore() { # restore <directory of the snapshot> <steps>
   ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; cp --sparse=always "$1"/* "$LAB/" || exit 1
   LOADVM=base ./lab.sh start 3 >/dev/null || exit 1; local i; for i in 1 2 3; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; r $i "/system/clock/set date=$(date +%F) time=$(date +%T)" >/dev/null; done
-  case " $2 " in *" 13 "*) ;; *) invdel ph1;; esac; }
+  case " $2 " in *" 13 "*) ;; *) invdel ph1;; esac; newstates; }
+# The collected states are as old as the snapshot. A group that starts more than 30 min later (JOBS=1) would report the
+# devices as silent (14f, lab 2026-12-25): let all of them report first
+newstates() { local h e a; mgr '$cfmPush' >/dev/null
+  for h in cm1 sw1 cm2; do e=$((SECONDS + 120))
+    while [ $SECONDS -lt $e ]; do
+      a=$(mgr ':global cfmCollect; $cfmCollect host="'"$h"'"; :global cfmNow; :global cfmSt; :put ("AGE=" . ([$cfmNow] - ([$cfmSt "'"$h"'"]->"seen")))' | grep -o 'AGE=[0-9]*' | tail -1 | tr -dc 0-9)
+      [ -n "$a" ] && [ "$a" -lt 300 ] && break; sleep 3
+    done; done; }
 base() { fresh; runsteps $BASE; echo; echo "== Snapshot"; snapshot; }
 # Groups in labs of their own next to this one: $LAB/g<n>, ports LABPORT + 100*n and LABSOCK + 100*n. JOBS = how many at
 # once (default: number of cores; 3 VMs per lab, about 0.6 GB of RAM)

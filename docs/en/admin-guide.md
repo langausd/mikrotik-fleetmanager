@@ -1942,7 +1942,8 @@ the computer's address in `mgmtExtra`.
 reports the failure. If it takes longer, it takes over:
 
 1. On the backup manager: `$cfmPromoteManager`. From now on the devices fetch their state from there.
-2. In `global.rsc` move its address to the front in `managers`, release.
+2. In `global.rsc` move its address to the front in `managers`, release. If the failed manager also had the role `capsman`,
+   move that to another device first (9.9).
 3. When the old primary comes back, set it up anew as a backup manager. Do not let it run as a second primary.
 
 **Both managers are lost.** Everything you need is in the Git repository (11.10), if you have set it up: `work/`,

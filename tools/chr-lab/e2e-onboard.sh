@@ -180,7 +180,7 @@ for _ in $(seq 1 90); do
     dmw=1; ok "onboarding waits in state devmode with instructions"
     mgr ':put [:len [/log/find where message~"^cfm-ONB079 .*ob1.*home"]]' | tail -1 | grep -qx 1 && ok "warning in the log (once)" || bad "warning about device-mode in the log"
     sleep 150   # second probe: stays in the state, no second warning
-    mgr ':put [:len [/log/find where message~"^cfm-ONB079 .*ob1.*home"]]' | tail -1 | grep -qx 1 && mgr '$cfmOnboardStatus' | tail -1 | grep -q "Status: devmode\|Status: wait\|Status: probe" && ok "after another probe still devmode, no second warning" || bad "repeated probe with device-mode home"
+    mgr ':put [:len [/log/find where message~"^cfm-ONB079 .*ob1.*home"]]' | tail -1 | grep -qx 1 && mgr '$cfmOnboardStatus' | tail -1 | grep -qiE "status: (devmode|wait|probe)" && ok "after another probe still devmode, no second warning" || bad "repeated probe with device-mode home"
     devmode advanced
     [ "$(r 3 ':put [/system/device-mode/get mode]' | tail -1)" = advanced ] && ok "vm3: device-mode advanced (approval on the device)" || bad "vm3: approve device-mode"
   fi

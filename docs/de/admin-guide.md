@@ -1952,7 +1952,8 @@ der nur dieses Skript starten darf, ein Lese-Benutzer `cfm-git` auf dem Manager,
 Backup-Manager meldet den Ausfall. Dauert es länger, übernimmt er:
 
 1. Auf dem Backup-Manager: `$cfmPromoteManager`. Die Geräte holen sich ihren Stand ab sofort von dort.
-2. In `global.rsc` seine Adresse in `managers` nach vorn, releasen.
+2. In `global.rsc` seine Adresse in `managers` nach vorn, releasen. Hatte der ausgefallene Manager auch die Rolle `capsman`,
+   trag sie vorher auf ein anderes Gerät um (9.9).
 3. Kommt der alte Primary zurück, setz ihn neu als Backup-Manager auf. Lass ihn nicht als zweiten Primary laufen.
 
 **Beide Manager sind verloren.** Alles Nötige liegt im Git-Repo (11.10), sofern du es eingerichtet hast: `work/`,

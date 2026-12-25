@@ -2226,7 +2226,9 @@ groups)   [ -f "$LAB/snap/vm1.qcow2" ] || { echo "no snapshot in $LAB/snap - fir
 only)     snap="$LAB/snap"; [ -f "$snap/vm1.qcow2" ] || { echo "no snapshot in $snap - first ./e2e.sh base"; exit 1; }
           export LAB="$LAB/only" LABPORT=$((LABPORT + 90 * 10)) LABSOCK=$((LABSOCK + 900)); mkdir -p "$LAB"
           echo "(lab: LAB=$LAB LABPORT=$LABPORT LABSOCK=$LABSOCK)"; restore "$snap" "$2"; runsteps $2; result ;;
-group)    restore "$E2E_SNAP" "$2"; runsteps $2; result; rc=$?; [ $rc = 0 ] && ./lab.sh stop >/dev/null; exit $rc ;;
+group)    restore "$E2E_SNAP" "$2"; runsteps $2; result; rc=$?
+          # ohne Fehlschlag aufräumen: Jede Kopie des Schnappschusses belegt samt Arbeitsspeicher rund 500 MB
+          [ $rc = 0 ] && { ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; }; exit $rc ;;
 list)     echo "base: $BASE"; n=0; for g in "${GROUPS_[@]}"; do n=$((n + 1)); echo "group $n: $g"; done; grep -oE '^step "[^"]*"' "$0" | sed 's/^step "/  /; s/"$//; s/\\\$/$/g' ;;
 *)        sed -n '3,17p' "$0"; exit 1 ;;
 esac

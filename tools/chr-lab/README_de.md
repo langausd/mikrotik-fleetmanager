@@ -13,7 +13,9 @@ Hintergrund: DT1.1 in [DECISIONS](../../docs/de/DECISIONS.md), Admin-Guide Absch
 * Linux mit KVM: `/dev/kvm` muss existieren, und dein User muss es benutzen dürfen (meist Gruppe
   `kvm`: `sudo usermod -aG kvm $USER`, danach neu anmelden).
 * Pakete (Debian/Ubuntu): `qemu-system-x86 qemu-utils openssh-client python3 netcat-openbsd`.
-* Arbeitsspeicher: 256 MB je VM (`MEM`), je nach Test 3 bis 5 VMs, `e2e.sh parallel` startet mehrere Labore. Platz: unter 1 GB in `~/.cache`.
+* Arbeitsspeicher: 256 MB je VM (`MEM`), je nach Test 3 bis 5 VMs, `e2e.sh parallel` startet mehrere Labore.
+* Platz in `~/.cache`: unter 1 GB, für `e2e.sh parallel` 2 bis 3 GB, denn jede Gruppe kopiert den Schnappschuss. Gruppen
+  ohne Fehlschlag räumen ihre Kopie wieder weg. Unter 2 GB startet `lab.sh` nichts mehr.
 * Internet: Der Gesamttest lädt in einem Schritt ein RouterOS-Paket (rund 20 MB) von MikroTik.
 
 ## 2. CHR-Image holen

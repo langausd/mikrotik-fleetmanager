@@ -65,6 +65,9 @@ start)
   # reicht der Arbeitsspeicher nicht, beendet der Kernel VMs ohne ein Wort - im Test heißt es dann "not reachable"
   free=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo 2>/dev/null || echo 0)
   [ "$free" = 0 ] || [ "$free" -gt $((n * (MEM + 60))) ] || echo "warning: only $free MB of memory free for $n VMs" >&2
+  # volle Platte: QEMU hält die VMs mitten im Lauf an, und der Rechner steht
+  avail=$(df -Pm "$LAB" | awk 'NR == 2 {print $4}')
+  [ "${avail:-9999}" -gt 2000 ] || { echo "only $avail MB free in $LAB - clean up old labs first" >&2; exit 1; }
   for i in $(seq 1 "$n"); do
     disk="$LAB/vm$i.qcow2"
     [ -f "$disk" ] || qemu-img create -q -f qcow2 -b "$CHR_IMG" -F raw "$disk"

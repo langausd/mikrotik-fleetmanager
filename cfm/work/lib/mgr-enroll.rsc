@@ -1,6 +1,6 @@
 # ============================================================
 # cfm lib/mgr-enroll.rsc – Manager-Funktionen: Geräte aufnehmen
-#   $cfmEnroll, $cfmBootstrap, $cfmTrust, $cfmDevUser, $cfmRekeySsh
+#   $cfmEnroll, $cfmBootstrap, $cfmTrust, $cfmDevUser, $cfmDevUserSync, $cfmRekeySsh
 #   (Übersicht aller Befehle: lib/mgr-core.rsc)
 # ============================================================
 # ---------- Vertrauen: alle Manager-Schlüssel auf Geräte verteilen ----------
@@ -84,6 +84,44 @@
   :return $n
 }
 
+# Geräte-User mit dem Inventar abgleichen (DS2.5.2), in jedem Tick: Ein Gerät, das nicht mehr im Inventar steht, verliert
+# seinen Lesezugang. Der User enthält nichts Eigenes: Schlüssel (meta/keys/<name>.pem) und mac.<Seriennummer> im Vault
+# bleiben, steht die Zeile wieder da, legt der Primary ihn neu an. Gelöscht wird erst, wenn auch der vorige Abgleich das
+# Gerät vermisste (cfmDevGone): $cfmEnroll legt den User kurz vor dem Eintrag im Inventar an. Umbenannt (Seriennummer
+# noch im Inventar): bleibt. Eine offene Sitzung überlebt das Löschen und liest weiter (Labor 7.25.3), deshalb danach
+# Sitzung und Jobs beenden. Inventar leer oder nicht lesbar: nichts anfassen. del=yes (Backup-Manager): nur löschen,
+# anlegen tut der Spiegel
+:global cfmDevUserSync do={
+  :global cfmInvLoad; :global cfmDevUser; :global cfmEnrolled; :global cfmDevGone
+  :local inv [$cfmInvLoad]
+  :if ([:len $inv] = 0) do={ :return false }
+  :local keep ({})
+  :foreach n,d in=$inv do={
+    :set ($keep->("cfmd-" . $n)) 1
+    :set ($keep->("serial " . [:tostr ($d->"serial")])) 1
+    :if ($del != "yes") do={
+      :if ([:len [/user/find where name=("cfmd-" . $n)]] = 0 and [$cfmEnrolled $d]) do={
+        :if ([$cfmDevUser name=$n serial=($d->"serial")]) do={ :log info ({%ONB141 du=("cfmd-" . $n)%}) }
+      }
+    }
+  }
+  :local gone ({})
+  :foreach i in=[/user/find where name~"^cfmd-" and comment~"^cfm-sys:dev "] do={
+    :local du [/user/get $i name]
+    :local s [:pick [/user/get $i comment] 12 200]
+    :set s [:pick $s 0 [:find ($s . " ") " "]]
+    :if ([:typeof ($keep->$du)] = "nothing" and [:typeof ($keep->("serial " . $s))] = "nothing") do={
+      :if ([:typeof $cfmDevGone] = "array" and [:typeof ($cfmDevGone->$du)] != "nothing") do={
+        :onerror e in={ /user/remove $i; :log info ({%ONB140 du=$du%}) } do={ :log warning ({%ONB142 du=$du e=$e%}) }
+        :onerror e in={ /user/active/remove [find where name=$du] } do={}
+        :foreach j in=[/system/script/job/find where owner=$du] do={ :onerror e in={ /system/script/job/remove $j } do={} }
+      } else={ :set ($gone->$du) 1 }
+    }
+  }
+  :set cfmDevGone $gone
+  :return true
+}
+
 # PEM für einen RouterOS-String in einem ssh-exec-Befehl: Zeilenumbrüche als \n, ohne \r
 :global cfmPemEsc do={
   :local k [:tostr $1]
@@ -105,17 +143,56 @@
   :return $r
 }
 
+# ---------- Private Schlüssel als Datei (DS2.6) ----------
+# RouterOS gibt private SSH-Schlüssel nur als Datei her und nimmt sie nur aus einer Datei. In dieser Zeit liest sie jeder
+# User mit: cfmd-<gerät>, cfm-lease, der API-User … (Labor 7.25.3: 10 von 10 Exporten). Ein anderer Dateiname oder eine
+# RAM-Disk hilft nicht (Dateiliste), sperren allein auch nicht (offene Sitzungen lesen weiter). $cfmKeyGuard liefert Code
+# als Text, für :parse hier oder ssh-exec auf einem anderen Gerät (dort ohne Bibliothek):
+#   "on"   alle User ohne Recht "policy" sperren, ihre Sitzungen und Jobs beenden. Bleibt eine offen: Fehler, kein Export
+#   "off"  wieder freigeben
+#   "cmd"  mit c=<Code>: on, Code, off; ein Fehler darin erscheint als "key-fail …" in der Ausgabe
+# Der Scheduler cfm-keyguard ist Sperre gegen einen zweiten Export, merkt sich die User und gibt sie nach 2 min frei, falls
+# der Lauf abbricht. Vorher höchstens 20 s auf cfm-lease, cfm-netbox-run und cfm-cert-pull warten: Sie laufen in einer
+# Sitzung, die gleich getrennt wird. Alles zusammen unter 60 s, dann bricht ssh-exec ab
+:global cfmKeyGuard do={
+  :local off ":local ge [/system/scheduler/find where name=\"cfm-keyguard\"]; :if ([:len \$ge] > 0) do={ :local gx [:parse [/system/scheduler/get \$ge on-event]]; \$gx }"
+  :local on ":local gw 0; :while ([:len [/system/scheduler/find where name=\"cfm-keyguard\"]] > 0 and \$gw < 20) do={ :delay 1s; :set gw (\$gw + 1) }; "
+  :set on ($on . ":if (\$gw >= 20) do={ :error \"" . {%SEC035%} . "\" }; ")
+  :set on ($on . ":set gw 0; :while ([:len [/system/script/job/find where script~\"^cfm-(lease|netbox-run|cert-pull)\\\$\"]] > 0 and \$gw < 20) do={ :delay 1s; :set gw (\$gw + 1) }; ")
+  :set on ($on . ":local gu \"\"; :foreach i in=[/user/find where !disabled] do={ :local gg [/user/get \$i group]; :local gp \"\"; :onerror e in={ :set gp (\";\" . [:tostr [/user/group/get [find where name=\$gg] policy]] . \";\") } do={}; ")
+  :set on ($on . ":if ([:typeof [:find \$gp \";policy;\"]] = \"nil\") do={ :set gu (\$gu . \",\" . [/user/get \$i name]) } }; :set gu [:pick \$gu 1 [:len \$gu]]; ")
+  :set on ($on . "/system/scheduler/add name=cfm-keyguard interval=2m comment=\"cfm-sys:keyguard\" on-event=(\":foreach n in=[:toarray \\\"\" . \$gu . \"\\\"] do={ :local u [:tostr \\\$n]; /user/set [find where name=\\\$u] disabled=no }; /system/scheduler/remove [find where name=\\\"cfm-keyguard\\\"]\"); ")
+  :set on ($on . ":foreach n in=[:toarray \$gu] do={ :local u [:tostr \$n]; /user/set [find where name=\$u] disabled=yes }; ")
+  :set on ($on . ":set gw 1; :local gr 0; :while (\$gw > 0 and \$gr < 15) do={ :set gw 0; :set gr (\$gr + 1); :foreach n in=[:toarray \$gu] do={ :local u [:tostr \$n]; ")
+  :set on ($on . ":foreach a in=[/user/active/find where name=\$u] do={ :set gw (\$gw + 1); :onerror e in={ /user/active/remove \$a } do={} }; ")
+  :set on ($on . ":foreach j in=[/system/script/job/find where owner=\$u] do={ :set gw (\$gw + 1); :onerror e in={ /system/script/job/remove \$j } do={} } }; :if (\$gw > 0) do={ :delay 200ms } }; ")
+  :set on ($on . ":if (\$gw > 0) do={ " . $off . "; :error \"" . {%SEC036%} . "\" }")
+  :return ({"on"=$on;"off"=$off;"cmd"=($on . "; :onerror ke in={ " . $c . " } do={ :put (\"key-fail \" . \$ke) }; " . $off)})
+}
+# Schlüssel $2 (PEM) als Datei <$1>.txt ablegen, nur unter $cfmKeyGuard. Nicht mit /file/add: RouterOS protokolliert den
+# Inhalt vollständig (system,info), mit Syslog ginge er übers Netz (TODO 71)
+:global cfmKeyFile do={
+  :local f ($1 . ".txt")
+  :global cfmHkPem $2
+  :onerror e in={ /file/remove [find where name=$f] } do={}
+  :execute script=":global cfmHkPem; :put \$cfmHkPem" file=$f
+  :local w 0
+  :while ([:len [/file/find where name=$f]] = 0 and $w < 20) do={ :delay 500ms; :set w ($w + 1) }
+  :delay 1s
+  :set cfmHkPem
+  :return $f
+}
+
 # ---------- SFTP-/Host-Schlüssel erneuern ($cfmRekey sftp=yes, DS2.5) ----------
 # Der SFTP-Schlüssel eines Geräts ist sein exportierter ed25519-Host-Key (DS1.4): Die Erneuerung ändert
 # deshalb auch den Host-Key (SSH-Clients melden ihn einmal als geändert). Ablauf ohne Lücke:
-#  1. Gerät: neuen Host-Key erzeugen, exportieren, öffentlichen Teil ausgeben. Ein Manager gibt auch
-#     den privaten Teil aus und löscht die Dateien sofort (seine Geräte-User dürfen per SFTP lesen) -
-#     der private Schlüssel lebt danach nur in dieser Funktion.
+#  1. Gerät: neuen Host-Key erzeugen, exportieren, öffentlichen Teil ausgeben, Dateien sofort löschen. Ein Manager
+#     gibt auch den privaten Teil aus, er lebt danach nur in dieser Funktion. Jeder Export unter $cfmKeyGuard (DS2.6).
 #  2. Manager: neuen Schlüssel zusätzlich bei cfmd-<name>. Bei einem Manager-Gerät zusätzlich beim
 #     User cfm ALLER aufgenommenen Geräte (er ist dort der Trust-Key, DS3.2); fehlt auch nur eines,
 #     Abbruch: $cfmTrust stellt den alten Stand her, der alte Schlüssel gilt weiter.
 #  3. Gerät: neuen privaten Schlüssel importieren (cfm; bei Managern jeder User mit privatem Schlüssel,
-#     das sind alles Kopien des Host-Keys), die alten entfernen. Ein Manager exportiert dafür seinen
+#     das sind alles Kopien des Host-Keys), die alten entfernen. Das Gerät exportiert dafür seinen
 #     Host-Key je User neu (der Import verbraucht die Datei) - nie /file/add mit dem Schlüssel: RouterOS
 #     protokolliert Dateiinhalte vollständig (system,info), mit Syslog ginge er übers Netz (TODO 71).
 #  4. meta/keys/<name>.pem, cfmd-<name> nur noch mit dem neuen Schlüssel; Manager: $cfmTrust (alter
@@ -124,7 +201,7 @@
   :global cfmLower
   :global cfmInvLoad; :global cfmChallenge; :global cfmExec; :global cfmEnrolled; :global cfmDevUser
   :global cfmPemEsc; :global cfmBetween; :global cfmTrust; :global cfmMB; :global cfmWrite; :global cfmFileEx
-  :global cfmBootstrap; :global cfmG; :global cfmLoadData
+  :global cfmBootstrap; :global cfmG; :global cfmLoadData; :global cfmKeyGuard
   :local inv [$cfmInvLoad]
   :local d ($inv->$host)
   :if ([:typeof $d] != "array" or ![$cfmEnrolled $d]) do={ :put ({%ONB009 host=$host%}); :return false }
@@ -132,9 +209,9 @@
   :if (![$cfmChallenge ip=($d->"ip") serial=($d->"serial")]) do={ :put ({%ONB010 host=$host%}); :return false }
   # 1) neuer Host-Key
   :local c ":if ([:len [/system/scheduler/find where name=\"cfm-watchdog\"]] = 0 and [:len [/system/script/job/find where script=\"cfm-agent\"]] = 0) do={ /ip/ssh/set host-key-type=ed25519; /ip/ssh/regenerate-host-key; :delay 1s; /file/remove [find where name~\"^cfm-rk\"]; /ip/ssh/export-host-key key-file-prefix=cfm-rk; :delay 1s; :put \"<<PUB\"; :put [/file/get cfm-rk_ed25519_pub.pem contents]; :put \"PUB>>\";"
-  :if ($mgr) do={ :set c ($c . " :put \"<<PRV\"; :put [/file/get cfm-rk_ed25519.pem contents]; :put \"PRV>>\"; /file/remove [find where name~\"^cfm-rk\"];") }
-  :set c ($c . " } else={ :put busy }")
-  :local r [$cfmExec ip=($d->"ip") cmd=$c]
+  :if ($mgr) do={ :set c ($c . " :put \"<<PRV\"; :put [/file/get cfm-rk_ed25519.pem contents]; :put \"PRV>>\";") }
+  :set c ($c . " /file/remove [find where name~\"^cfm-rk\"] } else={ :put busy }")
+  :local r [$cfmExec ip=($d->"ip") cmd=([$cfmKeyGuard c=$c]->"cmd")]
   :local pub [$cfmBetween ($r->"output") "<<PUB" "PUB>>"]
   :local prv ""
   :if ($mgr) do={ :set prv [$cfmBetween ($r->"output") "<<PRV" "PRV>>"] }
@@ -173,14 +250,11 @@
     }
   }
   # 3) Gerät stellt um
-  :local sc ""
-  :if ($mgr) do={
-    :set sc (":local us ({}); :foreach i in=[/user/ssh-keys/private/find] do={ :set (\$us->[/user/ssh-keys/private/get \$i user]) 1 }; :local ok true; :foreach u,x in=\$us do={ :local old [/user/ssh-keys/private/find where user=\$u]; :onerror e in={ /file/remove [find where name~\"^cfm-rk\"] } do={}; /ip/ssh/export-host-key key-file-prefix=cfm-rk; :delay 1s; :onerror e in={ /user/ssh-keys/private/import user=\$u private-key-file=cfm-rk_ed25519.pem; :foreach i in=\$old do={ /user/ssh-keys/private/remove \$i } } do={ :set ok false }; :onerror e in={ /file/remove [find where name~\"^cfm-rk\"] } do={} }; :if (\$ok) do={ :put rk-ok } else={ :put rk-fail }")
-  } else={
-    :set sc (":local old [/user/ssh-keys/private/find where user=cfm]; :onerror e in={ /user/ssh-keys/private/import user=cfm private-key-file=cfm-rk_ed25519.pem; :foreach i in=\$old do={ /user/ssh-keys/private/remove \$i }; :put rk-ok } do={ :put (\"rk-fail \" . \$e) }; :onerror e in={ /file/remove [find where name~\"^cfm-rk\"] } do={}")
-  }
+  :local sc ":local us ({\"cfm\"=1});"
+  :if ($mgr) do={ :set sc ":local us ({}); :foreach i in=[/user/ssh-keys/private/find] do={ :set (\$us->[/user/ssh-keys/private/get \$i user]) 1 };" }
+  :set sc ($sc . " :local ok true; :foreach u,x in=\$us do={ :local old [/user/ssh-keys/private/find where user=\$u]; :onerror e in={ /file/remove [find where name~\"^cfm-rk\"] } do={}; /ip/ssh/export-host-key key-file-prefix=cfm-rk; :delay 1s; :onerror e in={ /user/ssh-keys/private/import user=\$u private-key-file=cfm-rk_ed25519.pem; :foreach i in=\$old do={ /user/ssh-keys/private/remove \$i } } do={ :set ok false; :put (\"rk-fail \" . \$e) }; :onerror e in={ /file/remove [find where name~\"^cfm-rk\"] } do={} }; :if (\$ok) do={ :put rk-ok }")
   :set prv ""
-  :set r [$cfmExec ip=($d->"ip") cmd=$sc]
+  :set r [$cfmExec ip=($d->"ip") cmd=([$cfmKeyGuard c=$sc]->"cmd")]
   :if (!(($r->"output") ~ "rk-ok")) do={
     :put ({%ONB017 host=$host output=[:pick ($r->"output") 0 80]%})
     $cfmDevUser name=$host serial=($d->"serial")
@@ -233,7 +307,10 @@
   :local isM (("," . [:tostr $role] . "," . [:tostr ([$cfmInvLoad]->$name->"role")] . ",") ~ ",manager")
   :local pv ""
   :if ($isM) do={ :set pv ":put \"<<PRV\"; :put [/file/get cfm-id_ed25519.pem contents]; :put \"PRV>>\";" }
-  :set r [$cfmExec ip=$ip cmd=(":if ([:len [/user/ssh-keys/private/find where user=cfm]] = 0 or \"" . $rk . "\" = \"yes\") do={ /ip/ssh/set host-key-type=ed25519; /ip/ssh/regenerate-host-key; :delay 1s; /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; " . $pv . " /user/ssh-keys/private/remove [find where user=cfm]; /user/ssh-keys/private/import user=cfm private-key-file=cfm-id_ed25519.pem } else={ /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; " . $pv . " }; :put [/file/get cfm-id_ed25519_pub.pem contents]; /file/remove [find where name~\"^cfm-id\"]")]
+  # Manager: seine lesenden User solange aussperren ($cfmKeyGuard). Andere Geräte haben beim Aufnehmen noch keine
+  :local kc (":if ([:len [/user/ssh-keys/private/find where user=cfm]] = 0 or \"" . $rk . "\" = \"yes\") do={ /ip/ssh/set host-key-type=ed25519; /ip/ssh/regenerate-host-key; :delay 1s; /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; " . $pv . " /user/ssh-keys/private/remove [find where user=cfm]; /user/ssh-keys/private/import user=cfm private-key-file=cfm-id_ed25519.pem } else={ /ip/ssh/export-host-key key-file-prefix=cfm-id; :delay 1s; " . $pv . " }; :put [/file/get cfm-id_ed25519_pub.pem contents]; /file/remove [find where name~\"^cfm-id\"]")
+  :if ($isM) do={ :global cfmKeyGuard; :set kc ([$cfmKeyGuard c=$kc]->"cmd") }
+  :set r [$cfmExec ip=$ip cmd=$kc]
   :local pub ($r->"output")
   :local prv ""
   :if ($isM) do={ :global cfmBetween; :set prv [$cfmBetween $pub "<<PRV" "PRV>>"]; :local z [:find $pub "PRV>>"]; :if ([:typeof $z] = "num") do={ :set pub [:pick $pub ($z + 5) [:len $pub]] } }
@@ -481,13 +558,20 @@
   :local p [:tostr $prv]
   :if ([:len $p] = 0) do={
     :local d ([$cfmInvLoad]->$name)
-    :local c ":onerror e in={ /file/remove [find where name~\"^cfm-hv\"] } do={}; /ip/ssh/export-host-key key-file-prefix=cfm-hv; :delay 1s; :put \"<<PRV\"; :put [/file/get cfm-hv_ed25519.pem contents]; :put \"PRV>>\"; /file/remove [find where name~\"^cfm-hv\"]"
+    :global cfmKeyGuard
+    :local vc ":onerror e in={ /file/remove [find where name~\"^cfm-hv\"] } do={}; /ip/ssh/export-host-key key-file-prefix=cfm-hv; :delay 1s; :put \"<<PRV\"; :put [/file/get cfm-hv_ed25519.pem contents]; :put \"PRV>>\"; /file/remove [find where name~\"^cfm-hv\"]"
+    :local kg [$cfmKeyGuard c=$vc]
     :if ($name = [/system/identity/get name]) do={
-      /ip/ssh/export-host-key key-file-prefix=cfm-hv
-      :delay 1s
-      :set p [/file/get cfm-hv_ed25519.pem contents]
-      /file/remove [find where name~"^cfm-hv"]
-    } else={ :set p [$cfmBetween ([$cfmExec ip=($d->"ip") cmd=$c]->"output") "<<PRV" "PRV>>"] }
+      :local x
+      :onerror e in={ :set x [[:parse ($kg->"on")]] } do={ :put $e; :return false }
+      :onerror e in={
+        /ip/ssh/export-host-key key-file-prefix=cfm-hv
+        :delay 1s
+        :set p [/file/get cfm-hv_ed25519.pem contents]
+      } do={ :put $e }
+      :onerror e in={ /file/remove [find where name~"^cfm-hv"] } do={}
+      :set x [[:parse ($kg->"off")]]
+    } else={ :set p [$cfmBetween ([$cfmExec ip=($d->"ip") cmd=($kg->"cmd")]->"output") "<<PRV" "PRV>>"] }
   }
   :local b [$cfmPemB64 $p]
   :if ([:len $b] < 40) do={ :return false }
@@ -515,25 +599,29 @@
   :if ([:len $nm] = 0) do={ :set nm [/system/identity/get name] }
   :local b [$cfmVaultGet ("hostkey." . $nm)]
   :if ([:len $b] < 40) do={ :error ({%SEC029 nm=$nm%}) }
-  :global cfmHkPem ("-----BEGIN PRIVATE KEY-----\n" . $b . "\n-----END PRIVATE KEY-----\n")
+  # alles unter $cfmKeyGuard (DS2.6): Auf einem Ersatz mit wiederhergestellten Usern läse sonst jemand mit
+  :global cfmKeyGuard; :global cfmKeyFile
+  :local kg [$cfmKeyGuard]
+  :local x [[:parse ($kg->"on")]]
+  :local er ""
+  :onerror e in={
+    :local kf [$cfmKeyFile "cfm-hr" ("-----BEGIN PRIVATE KEY-----\n" . $b . "\n-----END PRIVATE KEY-----\n")]
+    /ip/ssh/import-host-key private-key-file=$kf
+    :onerror e2 in={ /file/remove [find where name~"^cfm-hr"] } do={}
+    :local us ({})
+    :foreach i in=[/user/ssh-keys/private/find] do={ :set ($us->[/user/ssh-keys/private/get $i user]) 1 }
+    :set ($us->"cfm") 1
+    :foreach u,y in=$us do={
+      :local old [/user/ssh-keys/private/find where user=$u]
+      /ip/ssh/export-host-key key-file-prefix=cfm-hr
+      :delay 1s
+      :onerror e2 in={ /user/ssh-keys/private/import user=$u private-key-file=cfm-hr_ed25519.pem; :foreach i in=$old do={ /user/ssh-keys/private/remove $i } } do={ :put ({%SEC030 u=$u e=$e2%}) }
+      :onerror e2 in={ /file/remove [find where name~"^cfm-hr"] } do={}
+    }
+  } do={ :set er $e }
   :onerror e in={ /file/remove [find where name~"^cfm-hr"] } do={}
-  :execute script=":global cfmHkPem; :put \$cfmHkPem" file=cfm-hr.txt
-  :local w 0
-  :while ([:len [/file/find where name="cfm-hr.txt"]] = 0 and $w < 20) do={ :delay 500ms; :set w ($w + 1) }
-  :delay 1s
-  :set cfmHkPem
-  /ip/ssh/import-host-key private-key-file=cfm-hr.txt
-  :onerror e in={ /file/remove [find where name~"^cfm-hr"] } do={}
-  :local us ({})
-  :foreach i in=[/user/ssh-keys/private/find] do={ :set ($us->[/user/ssh-keys/private/get $i user]) 1 }
-  :set ($us->"cfm") 1
-  :foreach u,x in=$us do={
-    :local old [/user/ssh-keys/private/find where user=$u]
-    /ip/ssh/export-host-key key-file-prefix=cfm-hr
-    :delay 1s
-    :onerror e in={ /user/ssh-keys/private/import user=$u private-key-file=cfm-hr_ed25519.pem; :foreach i in=$old do={ /user/ssh-keys/private/remove $i } } do={ :put ({%SEC030 u=$u e=$e%}) }
-    :onerror e in={ /file/remove [find where name~"^cfm-hr"] } do={}
-  }
+  :set x [[:parse ($kg->"off")]]
+  :if ([:len $er] > 0) do={ :global cfmErrTxt; :error [$cfmErrTxt $er] }
   :put ({%SEC031 nm=$nm fp=[/ip/ssh/get host-key-fingerprint]%})
   :log info ({%SEC032 nm=$nm%})
 }

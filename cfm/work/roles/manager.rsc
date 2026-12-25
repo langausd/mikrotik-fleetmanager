@@ -184,10 +184,23 @@ $cfmEnsure m="/user/group" k="grp:dev" n=({"name"="cfm-dev"}) p=({"name"="cfm-de
 :foreach u,g in=($cfmG->"users") do={
   :if ([:len [/user/find where name=$u]] > 0 and [:len [/user/ssh-keys/private/find where user=$u]] = 0) do={
     :if ($cfmDry = true) do={ $cfmLog ({%MGR043 u=$u%}) } else={
-      /ip/ssh/export-host-key key-file-prefix=cfm-uk
-      :delay 1s
-      :onerror e in={ /user/ssh-keys/private/import user=$u private-key-file=cfm-uk_ed25519.pem; $cfmLog ({%MGR045 u=$u%}) } do={ $cfmLog ({%MGR044 u=$u e=$e%}) }
-      :onerror e in={ /file/remove [find where name~"^cfm-uk"] } do={}
+      # lesende User solange aussperren (DS2.6). Beim ersten Apply sind die Manager-Module noch nicht geladen
+      :global cfmKeyGuard
+      :if ([:typeof $cfmKeyGuard] = "nothing") do={ :local mx [[:parse [/file/get ($cfmDl . "/lib/mgr-enroll.rsc") contents]]] }
+      :local kg [$cfmKeyGuard]
+      :onerror e in={
+        :local x [[:parse ($kg->"on")]]
+        :local er ""
+        :onerror e2 in={
+          /ip/ssh/export-host-key key-file-prefix=cfm-uk
+          :delay 1s
+          /user/ssh-keys/private/import user=$u private-key-file=cfm-uk_ed25519.pem
+        } do={ :set er $e2 }
+        :onerror e2 in={ /file/remove [find where name~"^cfm-uk"] } do={}
+        :set x [[:parse ($kg->"off")]]
+        :if ([:len $er] > 0) do={ :error $er }
+        $cfmLog ({%MGR045 u=$u%})
+      } do={ $cfmLog ({%MGR044 u=$u e=$e%}) }
     }
   }
 }

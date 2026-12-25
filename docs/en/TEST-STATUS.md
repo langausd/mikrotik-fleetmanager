@@ -15,7 +15,7 @@ under "Bestanden", what is still missing under "Offen auf Hardware" – and the 
 ## Overview
 
 * **Lab:** all tests run without errors with RouterOS 7.25.2 and 7.25.3, in German and English, most recently on 2026-12-25
-  for 1.0 (full test 714 and 715 checks, VRRP 246, MLAG 78, adoption 31 to 46 per variant, wizard 24). Radio parts cannot be tested on CHR. All earlier runs, also with 7.24.x and 7.26beta1, are listed in
+  for 1.0 (full test 714 and 715 checks, 731 with the last security fixes, VRRP 246, MLAG 78, adoption 31 to 46 per variant, wizard 24). Radio parts cannot be tested on CHR. All earlier runs, also with 7.24.x and 7.26beta1, are listed in
   the German version.
 * **Hardware:** cfm runs at two sites with 14 devices, all with RouterOS 7.25.2 (second site since 2026-11-28, first
   since 2026-12-01); at the second site four devices have been routing all VLANs via VRRP behind a Fritz!Box since
@@ -79,6 +79,10 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   * **Mirror** (DM3.4): on the backup manager no new files under `cfm/` after a tick without changes.
   * **Network map** (DU1.1): move a cable, `cfm-NET014` comes with one of the next ticks.
   * **`cfm-lease`** (DS3.7): the timer on the Proxmox host still adds leases. Started by another user, `cfm-MGR071` comes.
+  * **Device users** (DS2.5.2): if devices have been removed before, `cfm-ONB140` in the log of both managers after two
+    ticks, the users of all other devices stay.
+  * **Key guard** (DS2.6): `$cfmHostKeySave` on the primary, afterwards all users are enabled again (`/user/print where
+    disabled`), `$cfmStatus` stays `ok`, Home Assistant reconnects.
   * **Signer** (DS3.6.2): new script on the Linux host, one run without `TCS017`.
 * **Checking SSH host keys** (DS1.5.1, TODO 126, 2026-12-17, lab `e2e.sh` 14t, `e2e-onboard.sh pin`): first at the
   second site `"sshHostKeys"="pin"`, `$cfmCheck` (no `cfm-CHK241`), release ring by ring. Expected: `cfm-SYS030` on the

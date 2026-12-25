@@ -1132,6 +1132,9 @@ ONB135	-	probe sent to {a} (onboarding key)
 ONB137	L	Serial number contains characters that are not allowed: {s}
 ONB138	L	The device reports serial number {s}, expected {x} - not enrolled
 ONB139	L	archive/v{v}: no hash for lib/agent.rsc - a new release is needed
+ONB140	L	User {du} deleted: device is no longer in the inventory
+ONB141	L	User {du} created again: device is in the inventory
+ONB142	L	User {du} not deleted: {e}
 ROS000	-	RouterOS updates
 ROS001	-	no NPK signature
 ROS002	L	Download {fn} attempt {n} failed ({fe}) - next attempt in {w} s
@@ -1264,6 +1267,8 @@ SEC031	-	host key of {nm} imported, fingerprint {fp} - the devices reach this ma
 SEC032	L	host key of {nm} imported from the vault
 SEC033	L	sshHostKeys=pin: told {n} devices the new host key of {host}
 SEC034	-	Warning: vaultpw is shorter than 16 characters. Every adopted device can read the encrypted backup of the vault, only this password protects it.
+SEC035	L	key not exported: another export is still running - please try again in a moment
+SEC036	L	key not exported: sessions of users with read access could not be closed
 SHW000	-	Views and dry run
 SHW001	L	Usage: $cfmShow host=<name> [ver=<N>] [objects=yes]
 SHW002	-	{host} ({src}): roles base,{role}  ring {ring} (v{ring2})  MGMT {ip}  serial no. {serial}  adopted: {en}

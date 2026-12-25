@@ -12,24 +12,15 @@ Nummer (zuletzt vergeben: 134).
 |---|---|---|
 | 123 | Kompaktheit auf hEX und CRS328 | mit 1.0 messen (`$cfmPerf`): Import halb so lang (DG4.8), weniger Flash (DG4.7.1) |
 | 25 | WebFig nur per HTTPS | zweiter Standort, danach `www` im Management abschalten |
-| 131 | Privater Host-Key kurz als Datei | klären, ob ein lesender User ihn in dieser Sekunde holen kann |
 | 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken, Labor grün: an beiden Standorten ringweise einspielen |
 
 **Sicherheit**
 
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
-| 130 | Altes Manifest noch einmal ausliefern | entscheiden, ob der Agent ältere Versionen ablehnt |
+| 130 | Host-Keys prüfen als Standard | `sshHostKeys` `pin` mit 1.0 zuerst am zweiten Standort, dann am ersten; danach zum Standard machen |
 | 132 | Gefälschte Absender aus dem Management-Netz | auf Routern Pakete mit Management-Absender an anderen Interfaces verwerfen |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |
-
-**Falls es noch ein 0.9.3 gibt:** Diese Fixe betreffen auch 0.9.2 und lassen sich einzeln übernehmen: **neue Geräte mit
-`flash/` lassen sich mit 0.9.2 nicht aufnehmen** (`2cb8105`, Abhilfe `/file/add type=directory name=flash/cfm`), Aufnahme mit
-geprüfter Seriennummer (DS1.3.1, `ce90edc`), Signer nur für den eigenen Namen (DS3.6.2, `d87f4e7`), IPv6-Ziel `wan` (DR5.3,
-`3db64ff`), `cfm-lease` und `cfm-netbox-run` nur für ihren User (DS3.7, `614566c`), Sperre für die
-gemeinsamen Daten (DM2.4, `$cfmDataLock`: Der Tick konnte ein Release mit Fehlern abbrechen lassen, die es nicht gibt),
-**Inventar lesen ohne gemeinsame Globale** (DM2.6, `$cfmParseVar`/`$cfmInvSave`: Mit Pech blieb nach einer Aufnahme nur das
-neue Gerät im Inventar).
 
 **WLAN**
 
@@ -475,17 +466,10 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     auf Hardware prüfen (Sammeldatei aus der SSH-Schleife, Bootstrap mit `apply="no"` auf einem laufenden Manager).
     6. (Vorbelegung Rolle/Ring) und 7. (SSID-Schlüssel abfragen) erledigt mit PR 5 (Einsteigerpfad).
     Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.
-130. **Altes Manifest noch einmal ausliefern** (Review 2026-12-25): Ein Manifest ist mit dem Schlüssel des Geräts
-    unterschrieben, sagt aber nicht, dass es das neueste ist. Ohne `sshHostKeys` `pin` könnte jemand im Management-Netz ein
-    früher mitgelesenes Manifest samt Dateien noch einmal ausliefern und das Gerät auf einen alten Stand bringen.
-    Vorschlag: Der Agent lehnt eine kleinere Version ab als die zuletzt angewendete (`$cfmRollback` vergibt immer eine neue
-    Nummer). Gefahr: Nach Verlust von `rings.dat` beginnt der Manager wieder bei v1, dann nähmen die Geräte nichts mehr an.
-    Dafür bräuchte es einen Ausweg (`$cfmPush … force=yes`). Mit `pin` als Standard entfällt der Angriff weitgehend.
-131. **Privater Host-Key kurz als Datei** (Review 2026-12-25): `$cfmEnroll`, `$cfmRekey` und das Sichern des Host-Keys
-    exportieren den privaten Schlüssel eines Geräts für etwa eine Sekunde als Datei (`cfm-hv_…`, `cfm-uk_…`, `cfm-rk_…`).
-    Zu klären, ob ein User mit reinem Lesezugriff (`cfmd-<name>`, Gruppe `cfm-dev`) ihn in dieser Zeit per SFTP holen
-    kann. Test im Labor vorbereitet, noch nicht gelaufen. Falls ja: Dateiname zufällig, oder die SFTP-User so lange
-    sperren.
+130. **Host-Keys prüfen als Standard** (DS1.5.1, DS1.5.2, Entscheidung 2026-12-25): `"sshHostKeys"="pin"` verhindert auch, dass
+    jemand ein altes Manifest noch einmal ausliefert. Nach dem Update auf 1.0 zuerst am zweiten Standort einschalten,
+    Ablauf in [TEST-STATUS.md](TEST-STATUS.md), dann am ersten. Läuft es dort, in einem späteren Release Standard, ein
+    Release vorher mit Warnung (DG1.6).
 132. **Gefälschte Absender aus dem Management-Netz** (Review 2026-12-25): Die Adressliste `cfm-mgmt` lässt Pakete nach
     Absenderadresse zu. Ein Gerät in einem anderen VLAN kann eine solche Adresse eintragen. Eine TCP-Verbindung kommt so
     nicht zustande, einzelne UDP-Pakete (SNMP) kämen durch. Abhilfe auf Routern: `rp-filter=loose` bzw. eine Regel, die

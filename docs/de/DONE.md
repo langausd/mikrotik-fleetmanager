@@ -12,7 +12,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 * **Am 2026-12-25 (Nachtschicht, Review für 1.0):** Sicherheit: Seriennummer beim Aufnehmen geprüft, Agent mit Prüfsumme
   (DS1.3.1), Signer nur für den eigenen Gerätenamen (DS3.6.2), IPv6-Ziel `wan` ohne private Netze (DR5.3), `cfm-lease` und
-  `cfm-netbox-run` nur für ihren User (DS3.7). Nebenläufigkeit: Sperre um Release und Aufstieg (DM2.5), Anfragen der
+  `cfm-netbox-run` nur für ihren User (DS3.7), User entfernter Geräte gelöscht (DS2.5.2), private Schlüssel beim Export nicht mehr mitlesbar (131, DS2.6). Kein 0.9.3:
+  Die Fixe kommen mit 1.0 (Entscheidung des Nutzers). Nebenläufigkeit: Sperre um Release und Aufstieg (DM2.5), Anfragen der
   DNS-Selbstbedienung nacheinander (DN3.2.2). Laufzeit und Flash: Import halbiert (DG4.8), RAM-Disk (DG4.7.1), Reapply im
   Trockenlauf (DG2.3.2), Spiegel nach Verzeichnis (DM3.4), örtliche Abrufe (DG4.9). Übergänge vor 0.9.2 entfernt, das
   Upload-Skript prüft den Stand (DG1.10). Admin-Guide neu gegliedert und in beiden Sprachen neu geschrieben, Labor mit

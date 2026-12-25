@@ -606,6 +606,9 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-ONB137` | `Seriennummer mit unzulässigen Zeichen: {s}` |
 | `cfm-ONB138` | `Am Gerät steht Seriennummer {s}, erwartet {x} - nicht aufgenommen` |
 | `cfm-ONB139` | `archive/v{v}: kein Hash für lib/agent.rsc - neues Release nötig` |
+| `cfm-ONB140` | `User {du} gelöscht: Gerät steht nicht mehr im Inventar` |
+| `cfm-ONB141` | `User {du} wieder angelegt: Gerät steht im Inventar` |
+| `cfm-ONB142` | `User {du} nicht gelöscht: {e}` |
 
 <a id="ros"></a>
 ## ROS – RouterOS-Updates
@@ -654,6 +657,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-SEC026` | `known-hosts auf {nm} nicht gesetzt: {o}` |
 | `cfm-SEC032` | `Host-Key von {nm} aus dem Vault eingespielt` |
 | `cfm-SEC033` | `sshHostKeys=pin: {n} Geräten den neuen Host-Key von {host} mitgeteilt` |
+| `cfm-SEC035` | `Schlüssel nicht exportiert: ein anderer Export läuft noch - bitte gleich noch einmal` |
+| `cfm-SEC036` | `Schlüssel nicht exportiert: Sitzungen lesender User ließen sich nicht trennen` |
 
 <a id="shw"></a>
 ## SHW – Anzeigen und Probelauf

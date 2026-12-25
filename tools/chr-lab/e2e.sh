@@ -1530,6 +1530,44 @@ for h in sw1 cm1; do
 done
 mirror | grep -q MIR=true && ok "cm2 mirrors after the rotation of cm1" || bad "cm2 does not mirror after the rotation of cm1"
 kill $npid 2>/dev/null
+# Privater Schlüssel als Datei (DS2.6): Ein lesender User liest einen ungeschützten Export mit (Gegenprobe), unter
+# $cfmKeyGuard nicht - weder in seiner offenen Sitzung noch über einen Hintergrundjob; danach ist er wieder frei
+rm -f "$LAB"/ro1*; ssh-keygen -q -t ed25519 -N "" -f "$LAB/ro1"; echo "put $LAB/ro1.pub e2e-ro.pub" | put 1
+r 1 '/user/add name=e2e-ro group=cfm-dev password=Lab-Ro-12345; /user/ssh-keys/import user=e2e-ro public-key-file=e2e-ro.pub' >/dev/null
+rod() { ssh -n -i "$LAB/ro1" -p $((LABPORT+10)) "${O[@]}" e2e-ro@127.0.0.1 "$1" 2>&1 | tr -d '\r'; }
+roloop() { # roloop <Marke>: Hintergrundjob und offene Sitzung lesen 25 s lang mit
+  rod ':execute script=":for i from=1 to=250 do={ :onerror e in={ :if ([/file/get cfm-hv_ed25519.pem contents] ~ \"PRIVATE\") do={ :log warning \"'"$1"'\"; :error \"x\" } } do={ :if (\$e ~ \"^x\") do={ :error \"cfm-done\" } }; :delay 100ms }"' >/dev/null
+  rod ':for i from=1 to=250 do={ :onerror e in={ :if ([/file/get cfm-hv_ed25519.pem contents] ~ "PRIVATE") do={ :put GELESEN } } do={}; :delay 100ms }' > "$LAB/ro1.out" & ropid=$!; sleep 2; }
+roloop e2e-ro-a; r 1 '/ip/ssh/export-host-key key-file-prefix=cfm-hv; :delay 2s; /file/remove [find where name~"^cfm-hv"]; :foreach j in=[/system/script/job/find where owner=e2e-ro] do={ /system/script/job/remove $j }' >/dev/null; kill $ropid 2>/dev/null; wait $ropid 2>/dev/null
+grep -q GELESEN "$LAB/ro1.out" && expect 1 '[:len [/log/find where message="e2e-ro-a"]] > 0' "cm1: a plain key export can be read by a user with read access (cross-check)" || bad "cross-check of the key export read nothing"
+roloop e2e-ro-b; out=$(mgr '$cfmHostKeySave host=cm1'); sleep 1
+expect 1 '[:len [/system/script/job/find where owner=e2e-ro]] = 0 and [:len [/user/active/find where name=e2e-ro]] = 0' "cm1: \$cfmHostKeySave ends sessions and jobs of users with read access"
+kill $ropid 2>/dev/null; wait $ropid 2>/dev/null
+echo "$out" | grep -q "$(txr SEC027 nm=cm1)" && ! grep -q GELESEN "$LAB/ro1.out" && expect 1 '[:len [/log/find where message="e2e-ro-b"]] = 0' "cm1: key saved, nobody read it" || { bad "key export under the guard"; echo "$out" | tail -2; tail -2 "$LAB/ro1.out"; }
+expect 1 '[:len [/user/find where disabled and (name="e2e-ro" or name~"^cfmd-")]] = 0 and [:len [/system/scheduler/find where name=cfm-keyguard]] = 0 and [:len [/file/find where name~"^cfm-hv"]] = 0' "cm1: users enabled again, nothing left behind"
+r 1 ':global cfmKeyGuard; /system/script/run cfm-mgr; :local g [$cfmKeyGuard]; :local x [[:parse ($g->"on")]]' >/dev/null
+expect 1 '[/user/get [find where name=e2e-ro] disabled]' "cm1: export aborted -> users locked for now"
+out=$(mgr '$cfmHostKeySave host=cm1'); echo "$out" | grep -q "$(txr SEC028 nm=cm1)" && ok "cm1: no second export meanwhile" || bad "second export: $(echo "$out" | tail -1)"
+waitfor 1 '[:len [/user/find where disabled and (name="e2e-ro" or name~"^cfmd-")]] = 0 and [:len [/system/scheduler/find where name=cfm-keyguard]] = 0' 150 && ok "cm1: the scheduler enables them again after 2 min" || bad "cm1: users stay locked"
+r 1 '/user/remove [find where name=e2e-ro]' >/dev/null
+# Geräte-User folgen dem Inventar (DS2.5.2): sw1 aus dem Inventar - nach zwei Ticks auf beiden Managern weg, Schlüssel
+# bleibt; Zeile wieder da - User neu, sw1 zieht ohne neue Aufnahme
+rm -f "$LAB"/gone1*; openssl genpkey -algorithm ed25519 -out "$LAB/gone1" 2>/dev/null; chmod 600 "$LAB/gone1"; gp=$(openssl pkey -in "$LAB/gone1" -pubout | awk '{printf "%s\\n", $0}')
+mgr ':global cfmDevUser; :global cfmDevGone; :set cfmDevGone; :global cfmDevUserSync; $cfmDevUser name=gone1 serial=GONE1 pem=("'"$gp"'"); $cfmDevUserSync; :put ("G1=" . [:len [/user/find where name="cfmd-gone1"]])' | grep -q 'G1=1' && ok "cm1: unknown device user survives the first comparison (an adoption may be running)" || bad "cm1: cfmd-gone1 gone at once"
+timeout 400 ssh -n -i "$LAB/gone1" -p $((LABPORT+10)) "${O[@]}" cfmd-gone1@127.0.0.1 ':delay 390s' >/dev/null 2>&1 & gpid=$!
+waitfor 1 '[:len [/user/active/find where name="cfmd-gone1"]] > 0' 20 && s0=1 || s0=0
+waitfor 1 '[:len [/user/find where name="cfmd-gone1"]] = 0' 200; sleep 2
+[ $s0 = 1 ] && expect 1 '[:len [/user/active/find where name="cfmd-gone1"]] = 0 and [:len [/system/script/job/find where owner="cfmd-gone1"]] = 0' "cm1: its open session ends as well" || bad "cm1: no session of cfmd-gone1 to test"
+kill $gpid 2>/dev/null
+waitfor 1 '[:len [/user/find where name="cfmd-gone1"]] = 0' 5 && ok "cm1: tick deletes the user of a device outside the inventory" || bad "cm1: cfmd-gone1 still there"
+r 1 '/file/remove [find where name="e2e-inv.txt"]; /file/add name=e2e-inv.txt contents=[/file/get "cfm/meta/inventory.rsc" contents]' >/dev/null
+invdel sw1; mirror >/dev/null
+waitfor 1 '[:len [/user/find where name="cfmd-sw1"]] = 0' 200 && expect 1 '[:len [/user/ssh-keys/find where user="cfmd-sw1"]] = 0 and [:len [/file/find where name="cfm/meta/keys/sw1.pem"]] = 1 and [:len [/user/find where name="cfmd-cm1"]] = 1 and [:len [/user/find where name="cfmd-cm2"]] = 1' "cm1: sw1 removed from the inventory -> user gone, key file and the other users stay" || bad "cm1: cfmd-sw1 still there"
+waitfor 3 '[:len [/user/find where name="cfmd-sw1"]] = 0' 400 && expect 3 '[:len [/user/find where name="cfmd-cm1"]] = 1' "cm2: user of sw1 gone as well" || bad "cm2: cfmd-sw1 still there"
+r 1 '/file/set [find where name="cfm/meta/inventory.rsc"] contents=[/file/get "e2e-inv.txt" contents]; /file/remove e2e-inv.txt' >/dev/null
+waitfor 1 '[:len [/user/ssh-keys/find where user="cfmd-sw1"]] = 1' 200 && ok "cm1: sw1 back in the inventory -> user created again" || bad "cm1: cfmd-sw1 not created"
+applied sw1 && ok "sw1 pulls again without a new adoption" || bad "sw1 after its return: $(stat sw1 res)"
+mirror >/dev/null; expect 3 '[:len [/user/find where name="cfmd-sw1" and disabled]] = 1' "cm2: user of sw1 back, locked"
 }
 
 s_14h() {
@@ -2163,6 +2201,9 @@ for _ in 1 2 3; do
   [ $((f1 - f0)) -le 2 ] && break
 done
 [ $((f1 - f0)) -le 2 ] && ok "cm2: mirror without changes fetches the index only ($((f1 - f0)) downloads)" || bad "cm2: mirror without changes: $((f1 - f0)) downloads"
+# Sperre eines mit Strg-C abgebrochenen Release von Hand freigeben (Admin-Guide 8.2)
+out=$(mgr ':global cfmRelBusy; :global cfmRelLock; :set cfmRelBusy [:tonsec [:timestamp]]; :set cfmRelBusy; :local l [$cfmRelLock]; :put ("L=" . ($l > 0)); $cfmRelLock free=$l' | tail -1)
+[ "$out" = "L=true" ] && ok "cm1: release lock cleared by hand" || bad "release lock by hand: $out"
 # zwei Releases zugleich: nacheinander, jede Version einmal
 v0=$(mgr ':global cfmRings; :put ([$cfmRings]->"latest")' | tail -1)
 mgr ':execute script="/system script run cfm-mgr; :global cfmRelease; \$cfmRelease msg=\" e2e-A\""; :delay 300ms; :global cfmRelease; $cfmRelease msg=" e2e-B"' >/dev/null

@@ -344,6 +344,7 @@
       :global cfmNotifyTick; $cfmNotifyTick
       # beendete Mitschnitte abholen ($cfmSniff, lib/mgr-sniff.rsc)
       :global cfmSniffTick; $cfmSniffTick
+      :global cfmDevUserSync; $cfmDevUserSync
       :global cfmMirIdx; $cfmMirIdx tick=yes
       :local vj [$cfmJson ([$cfmMB] . "/meta/vault.dat")]
       # als String vergleichen: [:tonum nothing] ist nil, und "3 != nil" ist weder wahr noch falsch
@@ -351,6 +352,7 @@
       :log info {%AUT016%}
     } else={
       $cfmMirror
+      :global cfmDevUserSync; $cfmDevUserSync del=yes
       :global cfmNotifyBackupTick; $cfmNotifyBackupTick
     }
   } do={ :log warning ({%AUT017 e=$e%}) }

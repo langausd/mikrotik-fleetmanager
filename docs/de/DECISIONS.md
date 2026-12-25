@@ -940,7 +940,8 @@ Auf dem Manager teilen sich der Agent und die Manager-Funktionen dieselben globa
 konnten dieselbe Versionsnummer vergeben oder einen Aufstieg überschreiben.
 
 **Entscheidung:** Eine Sperre (`$cfmRelLock`, `cfmRelBusy`) um diese Vorgänge. Der zweite wartet bis zu 120 s und meldet
-sonst `cfm-MGR072`. Eine Sperre, die älter als 10 min ist, gilt als liegen geblieben. Hook und Push laufen nach der
+sonst `cfm-MGR072`. Eine Sperre, die älter als 10 min ist, gilt als liegen geblieben. Kürzer (30 s wie bei DM2.4) hat der
+Nutzer abgelehnt: Je nach Gerät dauert ein Release länger. Nach Strg-C gibt `:global cfmRelBusy; :set cfmRelBusy` sie frei. Hook und Push laufen nach der
 Sperre, weil sie bei nicht erreichbaren Geräten lange dauern können. Jeder Vorgang gibt nur seine eigene Sperre frei
 (Kennung = Zeitstempel).
 
@@ -1136,6 +1137,21 @@ mehr erreichen, stellt er die vorige Konfiguration samt Prüfung aus wieder her.
 Adresse, kein `set`, `trusted-subnets` nicht lesbar, Port egal): ROUTEROS-QUIRKS. Labor: `e2e.sh` 14t,
 `e2e-onboard.sh pin`.
 
+##### <a id="ds1.5.2"></a>DS1.5.2 · Altes Manifest noch einmal ausliefern: `pin` statt Versionsprüfung
+
+*2026-12-25 · Nutzer (TODO 130, Review für 1.0)*
+
+**Frage:** Ein Manifest ist mit dem Schlüssel des Geräts unterschrieben, aber nicht als neuestes erkennbar. Wer ein altes
+aufhebt (lesen kann es jedes aufgenommene Gerät) und sich im MGMT-Netz als Manager ausgibt, brächte ein Gerät auf einen
+alten Stand zurück.
+
+**Optionen (gewählt fett):** Agent lehnt kleinere Versionen ab · **`sshHostKeys` `pin` auf Hardware erproben und später zum
+Standard machen** · so lassen
+
+**Begründung:** Mit `pin` erkennt das Gerät den falschen Manager schon beim Verbinden, das schützt auch die Secrets. Eine
+Versionsprüfung stünde im Notfall im Weg: Ein beförderter Backup-Manager oder ein Manager ohne `rings.dat` liefert
+womöglich kleinere Nummern aus.
+
 ### <a id="ds2"></a>DS2 · Secrets und Sicherung
 
 #### <a id="ds2.1"></a>DS2.1 · Rück-Export ohne Secrets
@@ -1215,6 +1231,58 @@ statt nach dem SSH-Handshake. Über das Inventar statt über das ganze MGMT-Netz
 über ein getaggtes VLAN am Trunk) und der Primary (Push, `$cfmExec`) frei bleiben. Ein Gerät, das nach dem letzten
 Spiegel aufgenommen wurde, fehlt bis zum nächsten Apply des Backups in der Liste – es erzeugt dann wie bisher Einträge.
 Labor: `e2e.sh` Schritt 14g.
+
+##### <a id="ds2.5.2"></a>DS2.5.2 · Geräte-User folgen dem Inventar
+
+*2026-12-25 · Entscheidung des Nutzers: löschen statt sperren*
+
+**Befund:** Nach dem Löschen eines Geräts aus dem Inventar blieb `cfmd-<name>` auf beiden Managern stehen. Das Gerät
+konnte dort weiter lesen.
+
+**Optionen (gewählt fett):** **löschen** · sperren (ohne Vorteil: Der User enthält nichts Eigenes, sein Passwort ist
+zufällig, sein Schlüssel steht in `meta/keys/<name>.pem`)
+
+**Entscheidung:** `$cfmDevUserSync` gleicht in jedem Tick ab. Es löscht den User, wenn weder Name noch Seriennummer
+(Kommentar des Users) im Inventar stehen, und meldet `cfm-ONB140`. Ein umbenanntes Gerät behält also seinen Zugang.
+Steht ein aufgenommenes Gerät im Inventar, hat aber keinen User, legt der Primary ihn an (`cfm-ONB141`); auf dem
+Backup-Manager tut das der Spiegel. `meta/keys/<name>.pem` und `mac.<Seriennummer>` im Vault bleiben, damit ein Gerät
+ohne neue Aufnahme zurückkommen kann.
+
+**Grenzen gegen Versehen:** Gelöscht wird erst, wenn zwei Abgleiche nacheinander das Gerät vermissen. `$cfmEnroll` legt
+den User kurz vor dem Eintrag im Inventar an, ein Tick dazwischen nähme ihn sonst wieder weg. Bei leerem oder nicht
+lesbarem Inventar geschieht nichts. Eine offene Sitzung überlebt das Löschen ihres Users und liest weiter (Labor
+7.25.3), der Abgleich beendet sie deshalb samt laufenden Jobs. Labor: `e2e.sh` Schritt 14g.
+
+#### <a id="ds2.6"></a>DS2.6 · Private Schlüssel als Datei: lesende User solange aussperren
+
+*2026-12-25 · Review für 1.0, Entscheidung des Nutzers, betrifft auch 0.9.x*
+
+**Befund:** RouterOS gibt private SSH-Schlüssel nur als Datei her und nimmt sie nur aus einer Datei. cfm exportierte so den
+Host-Key eines Managers, der zugleich sein Schlüssel für alle Geräte ist, für etwa eine Sekunde. Ein User mit den Rechten
+von `cfm-dev` las ihn im Labor (7.25.3) bei 10 von 10 Exporten mit, per SSH, SFTP und API. Ein übernommenes Gerät hätte
+damit das ganze Netz erreicht. Der Onboarding-Schlüssel stand außerdem im Log: `/file/add contents=` protokolliert den
+Inhalt, mit Syslog auch über das Netz.
+
+**Optionen (gewählt fett):** **lesende User sperren, Sitzungen und Jobs beenden** · nur sperren (offene Sitzungen lesen
+weiter) · zufälliger Dateiname oder RAM-Disk (die Dateiliste zeigt beides) · SSH per Firewall anhalten (beendet keine
+Hintergrundjobs, die auch ein lesender User mit `:execute` starten kann)
+
+**Entscheidung:** `$cfmKeyGuard` umschließt jeden Export und Import: `$cfmHostKeySave`, `$cfmHostKeyRestore`, `$cfmRekey …
+sftp=yes`, `$cfmEnroll` eines Managers, das Hinterlegen für neue Admins (Rolle `manager`) und den Onboarding-Schlüssel.
+Betroffen sind alle User ohne das Recht `policy`. Lässt sich eine Sitzung nicht trennen, exportiert cfm nicht
+(`cfm-SEC036`). Der Scheduler `cfm-keyguard` verhindert zwei Exporte zugleich (`cfm-SEC035`) und gibt die User nach
+2 Minuten frei, falls ein Lauf abbricht. Auf ein laufendes `cfm-lease`, `cfm-netbox-run` oder `cfm-cert-pull` wartet die
+Sperre bis zu 20 s, weil sie dessen Sitzung sonst mittendrin träfe.
+
+Den eigenen öffentlichen Schlüssel nimmt das Onboarding jetzt aus `meta/keys/` statt aus einem Export. `$cfmRekey` lässt
+auch auf Geräten ohne Manager-Rolle keine Schlüsseldatei mehr zwischen zwei Schritten liegen. Den Onboarding-Schlüssel
+schreibt `$cfmKeyFile` ohne Log-Eintrag.
+
+**Folgen:** Holt ein Gerät in diesen ein bis drei Sekunden gerade Dateien, versucht es der Agent noch einmal. Home Assistant
+verbindet sich neu.
+
+**Grenzen:** Der Bootstrap eines Managers exportiert ohne diese Sperre, dort gibt es noch keine lesenden User. Sitzungen
+per RADIUS (`/user aaa`) sperrt sie nicht. Labor: `e2e.sh` Schritt 14g, `e2e-onboard.sh key`.
 
 ### <a id="ds3"></a>DS3 · Benutzer und Dienste
 

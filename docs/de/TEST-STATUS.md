@@ -326,6 +326,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     Ergebnis, wenn der Agent gerade lief (DM2.6). Mit 7.25.3 lehnt RouterOS den Downgrade auf 7.24.1 ab.
   * **Nach dem Aufteilen von `mgr-core`** (`mgr-state`) noch einmal: Gesamttest mit 7.25.2 **714/714**, mit 7.25.3 VRRP
     **246/246**, MLAG **78/78**, Wizard **24/24**, Aufnahme `key pin` **43/43** und `dhcp queue` **46/46**.
+  * **Mit den letzten Sicherheitsfixes** (Geräte-User DS2.5.2, Schlüssel-Sperre DS2.6), 7.25.3 deutsch: Gesamttest
+    **731/731**, Aufnahme `key pin` **44/44**. VRRP, MLAG, Wizard und 7.25.2 damit nicht wiederholt.
   * **Update 0.9.2 → 1.0** an drei Geräten (Manager, Router, Backup-Manager, 7.25.2) nach Anleitung: Hochladen ohne `--site`,
     Release, beide Ringe. Kurzlebiges zieht auf die RAM-Disk um (`cfm-APL077`), der Spiegel holt danach nur Geändertes.
     Zurück mit `$cfmRollback` auf die Version mit 0.9.2 und noch einmal auf 1.0, ohne Fehler.
@@ -647,6 +649,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   * **Netzplan** (DU1.1): ein Kabel umstecken, `cfm-NET014` kommt mit einem der nächsten Ticks.
   * **`cfm-lease`** (DS3.7): Der Timer auf dem Proxmox-Host trägt weiter ein. Von einem anderen User gestartet kommt
     `cfm-MGR071`.
+  * **Geräte-User** (DS2.5.2): Wurden schon Geräte entfernt, nach zwei Ticks `cfm-ONB140` im Log beider Manager, die User
+    aller übrigen Geräte bleiben.
+  * **Schlüssel-Sperre** (DS2.6): `$cfmHostKeySave` am Primary, danach sind alle User wieder frei (`/user/print where
+    disabled`), `$cfmStatus` bleibt `ok`, Home Assistant verbindet sich neu.
   * **Signer** (DS3.6.2): neues Skript auf dem Linux-Host, ein Lauf ohne `TCS017`.
 * **SSH-Host-Keys prüfen** (DS1.5.1, TODO 126, 2026-12-17, Labor `e2e.sh` 14t, `e2e-onboard.sh pin`): zuerst am zweiten
   Standort `"sshHostKeys"="pin"`, `$cfmCheck` (kein `cfm-CHK241`), Release ringweise. Erwartet: `cfm-SYS030` auf dem

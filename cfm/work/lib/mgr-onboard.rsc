@@ -253,7 +253,7 @@
 # Weg. Liefert die eigene MGMT-IP, "" ohne Onboarding-Schlüssel im Vault oder "err: <Text>".
 # onboard.key: PEM (PKCS#8, openssl genpkey -algorithm ed25519) oder nur dessen Base64-Zeile
 :global cfmOnbKey do={
-  :global cfmVaultGet; :global cfmG; :global cfmLoadData
+  :global cfmVaultGet; :global cfmG; :global cfmLoadData; :global cfmKeyGuard; :global cfmKeyFile; :global cfmInvLoad; :global cfmRead; :global cfmLower; :global cfmMB
   :local pk [$cfmVaultGet "onboard.key"]
   :if ([:len $pk] = 0) do={ :return "" }
   :if ([:len [/user/find where name="cfm-onb"]] = 0) do={ :return ("err: " . {%ONB130%}) }
@@ -264,19 +264,28 @@
   }
   :if ([:len $me] = 0) do={ :return ("err: " . {%ONB131%}) }
   :if ([:typeof [:find $pk "BEGIN"]] = "nil") do={ :set pk ("-----BEGIN PRIVATE KEY-----\n" . $pk . "\n-----END PRIVATE KEY-----\n") }
+  # öffentlicher Schlüssel dieses Managers (cfm und die Admin-User haben den privaten Teil): steht seit seiner Aufnahme in
+  # meta/keys, ein Export ist nicht nötig
+  :local hp ""
+  :foreach n,d in=[$cfmInvLoad] do={ :if ([:tostr ($d->"ip")] = $me) do={ :set hp [$cfmRead ([$cfmMB] . "/meta/keys/" . [$cfmLower $n] . ".pem")] } }
+  :if (!($hp ~ "BEGIN PUBLIC KEY")) do={ :return ("err: " . {%ONB132 e="meta/keys"%}) }
+  # der Onboarding-Schlüssel liegt kurz als Datei: solange niemand sonst lesen lassen (DS2.6)
+  :local kg [$cfmKeyGuard]
   :local ee ""
+  :local x
+  :onerror e in={ :set x [[:parse ($kg->"on")]] } do={ :return ("err: " . {%ONB132 e=$e%}) }
   :onerror e in={
-    :onerror x in={ /file/remove [find where name~"^cfm-onb"] } do={}
-    /file/add name="cfm-onb.pem" contents=$pk
-    :delay 300ms
+    :onerror x2 in={ /file/remove [find where name~"^cfm-onb"] } do={}
+    :local kf [$cfmKeyFile "cfm-onb" $pk]
     /user/ssh-keys/private/remove [find where user="cfm-onb"]
-    /user/ssh-keys/private/import user="cfm-onb" private-key-file="cfm-onb.pem"
-    /ip/ssh/export-host-key key-file-prefix="cfm-onbh"
-    :delay 1s
+    /user/ssh-keys/private/import user="cfm-onb" private-key-file=$kf
+    /file/add name="cfm-onbh.pem" contents=$hp
+    :delay 300ms
     /user/ssh-keys/remove [find where user="cfm-onb"]
-    /user/ssh-keys/import user="cfm-onb" public-key-file="cfm-onbh_ed25519_pub.pem"
+    /user/ssh-keys/import user="cfm-onb" public-key-file="cfm-onbh.pem"
   } do={ :set ee $e }
-  :onerror x in={ /file/remove [find where name~"^cfm-onb"] } do={}
+  :onerror x2 in={ /file/remove [find where name~"^cfm-onb"] } do={}
+  :set x [[:parse ($kg->"off")]]
   :if ([:len $ee] > 0) do={ :return ("err: " . {%ONB132 e=$ee%}) }
   :local r ({"output"=""})
   :onerror e in={ :set r [/system/ssh-exec address=$me user="cfm-onb" command=":put cfm-onb-ok" as-value] } do={ :set ($r->"output") $e }

@@ -89,10 +89,14 @@ if [ $key = 1 ]; then
   mgr '$cfmPush host=cm1 force=yes' >/dev/null
   for _ in $(seq 1 30); do r 1 ':put [:len [/user/find where name=cfm-onb]]' | tail -1 | grep -qx 1 && break; sleep 4; done
   expect 1 '[/user/get [find where name=cfm-onb] group] = "cfm-onb"' "cm1: user cfm-onb after the apply"
+  # der private Schlüssel darf nicht ins Log (/file/add contents= protokolliert den Inhalt, DS2.6)
+  r 1 '/system/logging/add topics=system,info action=memory prefix=e2ek' >/dev/null
   ko=$(mgr ':global cfmOnbKey; :put ("K=" . [$cfmOnbKey])' | tail -1)
   echo "$ko" | grep -q "^K=192\.168\.10\." && ok "\$cfmOnbKey: key set up, ssh-exec as cfm-onb ($ko)" || bad "\$cfmOnbKey: $ko"
   expect 1 '[:len [/user/ssh-keys/private/find where user=cfm-onb]] = 1 and [:len [/user/ssh-keys/find where user=cfm-onb]] = 1' "cm1: cfm-onb with one private and one authorized key"
-  expect 1 '[:len [/file/find where name~"^cfm-onb"]] = 0' "cm1: no key files left behind"
+  expect 1 '[:len [/file/find where name~"^cfm-onb"]] = 0 and [:len [/system/scheduler/find where name=cfm-keyguard]] = 0' "cm1: no key files left behind"
+  expect 1 '[:len [/log/find where message~"^e2ek"]] > 0 and [:len [/log/find where message~"PRIVATE KEY"]] = 0 and [:len [/log/find where message~"'"$onbb64"'"]] = 0' "cm1: onboarding key not in the log"
+  r 1 '/system/logging/remove [find where prefix="e2ek"]' >/dev/null
 fi
 
 serial=$(r 3 ':put [/system/license/get system-id]' | tail -1)

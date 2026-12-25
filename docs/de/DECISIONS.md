@@ -2185,6 +2185,20 @@ bekommt keine IPv6-Regel. `mtupdate` geht genauso (Liste `cfm-mtupdate` mit den 
 bestanden 10.12.2026 (7.24.5, `e2e.sh fresh` 652/653, das ✘ nur wegen `git archive`). Hardware offen. Offen:
 ob der FWD-Eintrag AAAA-Antworten in die IPv6-Liste schreibt (Handbuch sagt es nicht ausdrücklich).
 
+#### <a id="dr5.3"></a>DR5.3 · Ziel `wan` heißt auch bei IPv6 Internet
+
+*2026-12-25 · Review für 1.0*
+
+**Befund:** Bei IPv4 schließt `wan` private Ziele aus (`cfm-private`), bei IPv6 galt die Regel für alles, was über das
+WAN-Interface geht. Steht der Internet-Router in einem VLAN des LANs, erreichten Gäste die Clients dort per IPv6.
+
+**Entscheidung:** Adressliste `cfm-private6` mit `fc00::/7`, `fe80::/10` und dem festen Präfix (`ipv6.prefix`), `wan` gilt
+für alles andere.
+
+**Grenze:** Ein Präfix per DHCPv6-PD wechselt und ist beim Apply nicht sicher bekannt. Clients im VLAN des
+Internet-Routers mit öffentlicher Adresse bleiben dann erreichbar, wenn jemand die Adresse kennt. Abhilfe: Internet-Router
+in ein eigenes VLAN ohne Clients (Admin-Guide).
+
 ## <a id="dn"></a>DN · Netzdienste
 
 ### <a id="dn1"></a>DN1 · DHCP und Namen

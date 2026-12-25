@@ -95,6 +95,13 @@
     $cfmEnsure m="/ipv6/firewall/address-list" k=("al6:mt:" . $h) p=({"list"="cfm-mtupdate";"address"=$h})
   }
 
+  # "wan" heißt Internet, nicht das Netz am WAN-Interface (DR5.3, wie cfm-private bei IPv4): Steht der Internet-Router in
+  # einem VLAN des LANs, erreichte eine Zone mit policy "wan" (Gäste) sonst per IPv6 die Clients dort. Das von DHCPv6-PD
+  # vergebene Präfix kennt der Router beim Apply nicht sicher (Admin-Guide 10.6)
+  :foreach n in=({"fc00::/7";"fe80::/10";$pfx}) do={
+    :if ([:len $n] > 0) do={ $cfmEnsure m="/ipv6/firewall/address-list" k=("al6:priv:" . $n) p=({"list"="cfm-private6";"address"=$n}) }
+  }
+
   # --- Firewall IPv6 (Block fw6r, vor fw6 der Rolle base) ---
   :local r ({})
   :if ($pd) do={
@@ -113,7 +120,7 @@
       :foreach t0 in=[:toarray $to] do={
         :local t ([$cfmTarget $t0]->"t")
         :if ($t = "*") do={ :set ($r->[:len $r]) ({"chain"="forward";"action"="accept";"in-interface-list"=("Z-" . $from)}) }
-        :if ($t = "wan") do={ :set ($r->[:len $r]) ({"chain"="forward";"action"="accept";"in-interface-list"=("Z-" . $from);"out-interface-list"="WAN"}) }
+        :if ($t = "wan") do={ :set ($r->[:len $r]) ({"chain"="forward";"action"="accept";"in-interface-list"=("Z-" . $from);"out-interface-list"="WAN";"dst-address-list"="!cfm-private6"}) }
         :if ($t = "mtupdate") do={ :set ($r->[:len $r]) ({"chain"="forward";"action"="accept";"in-interface-list"=("Z-" . $from);"out-interface-list"="WAN";"dst-address-list"="cfm-mtupdate"}) }
         :if ([:pick $t 0 6] = "allow:") do={
           :foreach gl,gp in=($al6->[:pick $t 6 [:len $t]]) do={

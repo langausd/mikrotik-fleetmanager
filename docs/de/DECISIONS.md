@@ -3737,6 +3737,27 @@ dringende Fixes auf · nur Abdeckung ohne Grundzeit – unterschätzt Nebenwirku
 **Umsetzung:** [RELEASE.md](RELEASE.md) Checkliste; unter „Getestet“ in den Release-Notes der Zeitraum am Standort und
 je relevanter Funktion Datum und Befund.
 
+#### <a id="dt1.4"></a>DT1.4 · Labor: Grundschritte einmal, dann Gruppen ab einem Schnappschuss
+
+*2026-12-25 · Nutzer (Review für 1.0: die Labortests dauern zu lang)*
+
+**Frage:** Der Gesamttest lief zuletzt rund zwei Stunden, für ein Release in zwei Sprachen. Wo lässt sich Zeit sparen, ohne
+etwas ungeprüft zu lassen?
+
+**Entscheidung:**
+* `e2e.sh` besteht aus Schritten. Die Grundschritte 1 bis 9 bauen Manager, Router und Backup-Manager auf, danach
+  speichert QEMU die VMs samt Arbeitsspeicher (`savevm`). Jede Gruppe weiterer Schritte startet in einem eigenen Labor ab
+  diesem Schnappschuss, mehrere nebeneinander (`parallel`, `JOBS`).
+* `only "<Schritte>"` wiederholt einzelne Schritte ab dem Schnappschuss, etwa nach einem ✘ oder beim Entwickeln.
+* Statt fester Pausen warten die Skripte auf den Zustand und holen den Status selbst ab, statt auf den nächsten Tick zu
+  warten.
+* Englisch (`CFM_LANG=en`) laufen vor einem Release nur noch die Grundschritte und die Schritte mit geänderten Texten. Die
+  Prüfungen suchen IDs und Werte, die in beiden Sprachen gleich sind.
+
+**Entfallen:** die Prüfungen der Übergänge vor 0.9.2 (DG1.10).
+
+**Folge:** Ein Schritt darf nur voraussetzen, was die Grundschritte oder seine eigene Gruppe herstellen.
+
 ### <a id="dt2"></a>DT2 · Site-Daten
 
 #### <a id="dt2.1"></a>DT2.1 · Lokale Site anlegen und hochladen

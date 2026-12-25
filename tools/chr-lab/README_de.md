@@ -6,14 +6,14 @@ Das Labor startet RouterOS als **CHR** (Cloud Hosted Router) in virtuellen Masch
 deinem Linux-Rechner und spielt damit ganze Abläufe von cfm durch: Aufnahme, Release, Probelauf,
 Rollback, Backup-Manager, Onboarding, VRRP, MLAG und mehr. Ein Lauf meldet jede Prüfung mit ✔ oder ✘.
 Funkteile gibt es auf CHR nicht. WLAN prüft das Labor nur auf Darstellung und Konfiguration.
-Hintergrund: DT1.1 in [DECISIONS](../../docs/de/DECISIONS.md), Admin-Guide Abschnitt 12.
+Hintergrund: DT1.1 in [DECISIONS](../../docs/de/DECISIONS.md), Admin-Guide Abschnitt 15.
 
 ## 1. Voraussetzungen
 
 * Linux mit KVM: `/dev/kvm` muss existieren, und dein User muss es benutzen dürfen (meist Gruppe
   `kvm`: `sudo usermod -aG kvm $USER`, danach neu anmelden).
 * Pakete (Debian/Ubuntu): `qemu-system-x86 qemu-utils openssh-client python3 netcat-openbsd`.
-* Arbeitsspeicher: 256 MB je VM (`MEM`), je nach Test 3 bis 5 VMs. Platz: unter 1 GB in `~/.cache`.
+* Arbeitsspeicher: 256 MB je VM (`MEM`), je nach Test 3 bis 5 VMs, `e2e.sh parallel` startet mehrere Labore. Platz: unter 1 GB in `~/.cache`.
 * Internet: Der Gesamttest lädt in einem Schritt ein RouterOS-Paket (rund 20 MB) von MikroTik.
 
 ## 2. CHR-Image holen
@@ -50,7 +50,11 @@ stoppen die VMs selbst, `lab.sh` brauchst du nur zum Nachsehen.
 
 | Aufruf | VMs | Dauer | Was geprüft wird |
 |---|---|---|---|
-| `./e2e.sh fresh` | 3 | ~2 h | Gesamttest: Aufnahme, Firewall, Probelauf, Prüfung, Rollback, Backup-Manager, Router, Leases, Bandbreitenlimit, Archiv, Schlüsselwechsel, RouterOS-Update (auch vom Spiegel), Netzplan, Gerätesuche, PPSK, WLAN-Daten, Bestandsgeräte, CAPsMAN-Umzug, Watchdog, Admin-Keys, Benachrichtigungen, SNMPv3, Zertifikate (Test-CA), NetBox-Abgleich, Leases von außen, Dateinamen klein, Manager-Module aus `work/` … |
+| `./e2e.sh parallel` | 3 je Labor | ~30 min | Gesamttest: Grundschritte (Aufnahme, Firewall, Probelauf, Prüfung, Rollback, Backup-Manager, Router), danach Gruppen nebeneinander ab einem Schnappschuss: Archiv, Schlüsselwechsel, RouterOS-Update, Netzplan, WLAN-Daten, CAPsMAN-Umzug, Watchdog, Admin-Keys, Benachrichtigungen, SNMPv3, Zertifikate (Test-CA), NetBox-Abgleich, Leases von außen, IPv6, Manager-Module aus `work/` … |
+| `./e2e.sh base` | 3 | ~10 min | nur die Grundschritte, danach liegt der Schnappschuss bereit |
+| `./e2e.sh groups` | 3 je Labor | ~20 min | nur die Gruppen, ab dem vorhandenen Schnappschuss |
+| `./e2e.sh only "14f 14g"` | 3 | wenige min | einzelne Schritte ab dem Schnappschuss, die VMs laufen danach weiter |
+| `./e2e.sh fresh` | 3 | ~1 h | alle Schritte nacheinander in einem Labor |
 | `./e2e-onboard.sh fresh` | 3 | ~10 min | automatisches Onboarding eines „Werksgeräts“ (192.168.88.1) |
 | `./e2e-onboard.sh fresh dhcp` | 3 | ~10 min | dasselbe im CAPs-Modus (DHCP-Client, wie ein hAP an PoE) |
 | `./e2e-onboard.sh fresh manual` | 3 | ~10 min | Switch, den cfm nicht verwaltet (`$cfmOnboard manual=yes`) |
@@ -58,6 +62,12 @@ stoppen die VMs selbst, `lab.sh` brauchst du nur zum Nachsehen.
 | `./e2e-wizard.sh fresh` | 3 | ~10 min | Konfigurations-Wizard: Site aus `wizard-lab.json` (`new-site.py --from`), Onboarding-Plan in seiner Reihenfolge mit den Befehlen aus `ONBOARDING.md`, Verkabelung gegen `links` (TODO 113) |
 | `./e2e-vrrp.sh` | 5 | ~15 min | drei VRRP-Router hinter einem Internet-Router, dazu ein Switch mit eigenem Ausgang: Failover, kurzer Master-Ausflug, Zonen, NAT, DHCP/DNS im LAN = WAN, WireGuard |
 | `./e2e-mlag.sh` | 5 | ~15 min | LACP-Bonds, MLAG-Paar, Ausfall eines Links, isolierte VLANs, Port-Aus/Ein nach Profilwechsel (TODO 109) |
+
+**So arbeitest du damit:** einmal `./e2e.sh parallel`. Steht irgendwo ein ✘, wiederholst du nur diesen Schritt mit
+`./e2e.sh only "<Schritt>"`, das dauert Minuten statt einer Stunde. `./e2e.sh list` zeigt alle Schritte und Gruppen. `JOBS=2
+./e2e.sh parallel` lässt weniger Labore zugleich laufen, rechne mit 0,6 GB Arbeitsspeicher je Labor. Der Schnappschuss
+enthält den Code von `base`: Nach einer Änderung am Framework, die schon die Grundschritte betrifft, `base` neu laufen lassen.
+Die Ausgabe jeder Gruppe liegt in `$LAB/g<n>/e2e.log`.
 
 `fresh` setzt die VM-Disks neu aus dem Image auf. Ohne `fresh` laufen die VMs mit dem Stand des
 letzten Laufs weiter, das ist nur zum Nachstellen gedacht. `e2e-vrrp.sh` und `e2e-mlag.sh` setzen
@@ -77,7 +87,7 @@ Result: 297 ok, 1 failed
 * `==` leitet einen Schritt ein, jede Zeile darunter ist eine Prüfung. Die letzte Zeile zählt alles
   zusammen („Result: … ok, … failed“). Der Rückgabewert ist 0 nur ohne Fehlschlag. Die Ausgabe der Testskripte ist
   seit 1.0 englisch (TODO 119), unabhängig von der Sprache der Geräte.
-* Ausgabe sichern und Fehlschläge suchen: `./e2e.sh fresh 2>&1 | tee ~/e2e.log`, danach `grep ✘ ~/e2e.log`.
+* Ausgabe sichern und Fehlschläge suchen: `./e2e.sh parallel 2>&1 | tee ~/e2e.log`, danach `grep ✘ ~/e2e.log`.
 * Ein einzelnes ✘ kann am Timing liegen, z.B. wenn der Rechner gleichzeitig ein zweites Labor
   rechnet. Erst wiederholen, dann nachforschen.
 * Nach dem Lauf laufen die VMs weiter, damit du nachsehen kannst (`./lab.sh ssh 2 '/log/print'`).
@@ -106,6 +116,10 @@ Ausgabe der Testskripte selbst ist englisch.
   `cd /tmp/cfm-lauf/tools/chr-lab && ./e2e.sh fresh` (mit nicht committeten Änderungen: `cp -a` des Repos).
   Die Kopie braucht `.git` (bei `git archive` fehlt es): Ohne Git-Stand scheitert im Gesamttest die Prüfung
   „Version in $cfmStatus“.
+* **Jedes Labor braucht eigene Ports.** Zwei mit demselben `LABPORT` redeten sonst mit denselben VMs, `lab.sh start`
+  bricht deshalb ab.
+* **Wird der Arbeitsspeicher knapp,** beendet der Kernel einzelne VMs ohne Meldung. Im Test steht dann „not reachable“.
+  Mit 8 GB laufen etwa 14 VMs zugleich, `lab.sh start` warnt vorher.
 * Getestet wird der Stand des Verzeichnisses, aus dem du startest, samt nicht committeter Änderungen.
 * Auch nach einem Abbruch (Strg+C) laufen die VMs weiter: `./lab.sh stop`.
 * Die Labor-Daten liegen in `seed/` (Gesamttest und Onboarding), `seed-vrrp/` und `seed-mlag*/`.

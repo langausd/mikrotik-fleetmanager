@@ -45,8 +45,10 @@ get()  { echo "get $2 $3" | put "$1"; }
 mgr()  { r 1 "/system script run cfm-mgr; $1"; }
 waitssh() { for _ in $(seq 1 60); do r "$1" ':put up' | grep -q up && return 0; sleep 2; done; return 1; }
 expect() { if r "$1" ":put ($2)" | grep -q true; then ok "$3"; else bad "$3"; fi; }
-stat() { mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$1"'/status.dat"]->"'"$2"'")]' | tail -1; }
-agentwait() { for _ in $(seq 1 45); do mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$3"'/status.dat"]->"v")]' | grep -qx "$2" && return 0; sleep 4; done; return 1; }
+stat() { mgr ':global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
+# statw: vorher den Stand vom Gerät holen, statt auf den nächsten Tick zu warten
+statw() { mgr ':global cfmCollect; $cfmCollect host="'"$1"'"; :global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
+agentwait() { for _ in $(seq 1 90); do [ "$(statw "$3" v)" = "$2" ] && return 0; sleep 2; done; return 1; }
 # Antworten eines Pings (letzte Zeile = Anzahl): pings <vm> '<Ziel und Optionen>'
 pings() { r "$1" ":put [/ping $2 count=5 interval=200ms]" | tail -1 | tr -dc 0-9; }
 # VRRP-Master in allen vier VLANs? vrrp: running = Master
@@ -111,7 +113,7 @@ state() { # state <master-vm> <name> [abgetrennte VMs]: genau dieser Router ist 
 }
 
 step "Set up VMs from scratch (5)"
-./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 5
+./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 5 || exit 1
 for i in 1 2 3 4 5; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; done
 
 step "1. Internet router inet (vm4, by hand)"
@@ -159,7 +161,7 @@ step "4. Roles router (r1, r2) and switch,router,manager (cm1)"
 r 4 '/ip/address/add address=192.168.20.10/24 interface=[/ip/address/get [find where address~"^192.168.20.1/"] interface]; /ip/route/set [find where dst-address="192.168.10.0/24"] pref-src=192.168.20.10' >/dev/null
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"r1"->"role") "switch,router"; :set ($i->"r2"->"role") "switch,router"; :set ($i->"cm1"->"role") "switch,router,manager"; $cfmInvSave $i; :global cfmManifests; $cfmManifests; $cfmPush' >/dev/null
 for n in r1 r2 cm1; do
-  for _ in $(seq 1 60); do [[ "$(stat $n role)" == *router* ]] && [ "$(stat $n res)" = ok ] && break; sleep 4; done
+  for _ in $(seq 1 60); do [[ "$(statw $n role)" == *router* ]] && [ "$(statw $n res)" = ok ] && break; sleep 4; done
   [[ "$(stat $n role)" == *router* ]] && [ "$(stat $n res)" = ok ] && ok "$n applied as $(stat $n role)" || bad "$n: $(stat $n role) $(stat $n res)"
 done
 sleep 5
@@ -216,7 +218,7 @@ xk=$(r 4 ':local i [/interface/wireguard/add name=wgx listen-port=51821]; :put (
 r 3 "/interface/wireguard/set [find name=wg-admin] private-key=\"$xk\"" >/dev/null
 for _ in $(seq 1 40); do r 3 ':put [:len [/system/script/job/find where script="cfm-agent"]]' | tail -1 | grep -qx 0 && break; sleep 3; done
 l0=$(wglog); t0=$(stat r2 t); mgr '$cfmPush host=r2 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat r2 t)" != "$t0" ] && break; sleep 4; done
+for _ in $(seq 1 60); do [ "$(statw r2 t)" != "$t0" ] && break; sleep 4; done
 [ "$(wglog)" -gt "${l0:-0}" ] && ok "r2 with a foreign key: apply requests the secret push" || bad "r2: no request in the log ($l0 -> $(wglog))"
 mgr '$cfmSecretPush host=r2' >/dev/null; sleep 2
 [ "$(wgpub 3)" = "$k0" ] && ok "r2 has the shared key again after the secret push" || bad "r2 key $(wgpub 3)"
@@ -392,7 +394,7 @@ for n in r1 r2 cm1 sw1; do
   case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac
   for _ in $(seq 1 40); do r $vm ':put [:len [/system/script/job/find where script="cfm-agent"]]' | tail -1 | grep -qx 0 && break; sleep 3; done
   t0=$(stat $n t); mgr "\$cfmPush host=$n force=yes" >/dev/null
-  for _ in $(seq 1 60); do [ "$(stat $n t)" != "$t0" ] && break; sleep 4; done
+  for _ in $(seq 1 60); do [ "$(statw $n t)" != "$t0" ] && break; sleep 4; done
   stat $n stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "$n: second apply without changes" || bad "$n idempotent: $(stat $n stats)"
 done
 
@@ -457,7 +459,7 @@ r 2 ':put ("R=" . [:resolve "wiki.'"$dom"'"] . "/" . [:resolve "x.wild.example"]
 # c) idempotent: zweiter Apply ohne Änderungen (ttl/match-subdomain kommen anders zurück, vgl. cache-size am Standort)
 for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 t0=$(stat r1 t); mgr '$cfmPush host=r1 force=yes' >/dev/null
-for _ in $(seq 1 45); do [ "$(stat r1 t)" != "$t0" ] && break; sleep 4; done
+for _ in $(seq 1 45); do [ "$(statw r1 t)" != "$t0" ] && break; sleep 4; done
 r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get [:pick $l ([:len $l] - 1)] message]' | tail -1 | grep -q "add=0;rem=0;set=0" && ok "r1: renewed apply without changes" || bad "r1: erneuter Apply: $(r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get [:pick $l ([:len $l] - 1)] message]' | tail -1)"
 # d) Eintrag fällt weg -> GC räumt ihn ab
 wf dns.rsc ':global cfmDns {\"records\"={\"mosq\"=\"192.168.20.60\";\"nas\"={\"192.168.20.5\";\"fd00:20::5\"};\"wiki\"=\"nas\"}}\n'
@@ -483,7 +485,7 @@ for i in 2 3 1; do for _ in $(seq 1 10); do dnsui $i | grep -q true && break; sl
 r 3 '/ppp/secret/remove [find where name="cfm:dnsui"]' >/dev/null
 svz() { r 3 ':put [/ppp/secret/get [find where name="cfm:key"] comment]' | tail -1; }
 sv0=$(svz); t0=$(stat r2 t); mgr '$cfmPush host=r2 force=yes' >/dev/null
-for _ in $(seq 1 45); do [ "$(stat r2 t)" != "$t0" ] && break; sleep 4; done
+for _ in $(seq 1 45); do [ "$(statw r2 t)" != "$t0" ] && break; sleep 4; done
 [ "$(svz)" != "$sv0" ] && svz | grep -q 'sv=0' && ok "r2: cfm:dnsui missing after the update - secret push requested" || bad "r2: no secret push requested ($sv0 -> $(svz))"
 ssync
 for _ in $(seq 1 10); do dnsui 3 | grep -q true && break; sleep 3; done

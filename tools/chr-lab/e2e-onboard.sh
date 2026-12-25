@@ -43,14 +43,16 @@ waitssh() { for _ in $(seq 1 60); do r "$1" ':put up' | grep -q up && return 0; 
 expect() { if r "$1" ":put ($2)" | grep -q true; then ok "$3"; else bad "$3"; fi; }
 # device-mode auf vm3 setzen: RouterOS wartet bis 5 min auf "Strom aus" - auf CHR ein harter Neustart der VM
 devmode() { (timeout 20 ./lab.sh ssh 3 "/system/device-mode/update mode=$1" >/dev/null 2>&1 &); sleep 6
-  kill -9 "$(cat "$LAB/vm3.pid")" 2>/dev/null; sleep 2; ./lab.sh start 3 >/dev/null; waitssh 3; }
-stat() { mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$1"'/status.dat"]->"'"$2"'")]' | tail -1; }
+  kill -9 "$(cat "$LAB/vm3.pid")" 2>/dev/null; sleep 2; ./lab.sh start 3 >/dev/null || exit 1; waitssh 3; }
+stat() { mgr ':global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
+# statw: vorher den Stand vom Gerät holen, statt auf den nächsten Tick zu warten
+statw() { mgr ':global cfmCollect; $cfmCollect host="'"$1"'"; :global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
 
 fresh=0; mode=static; man=0; dm=0; q=0; key=0; pin=0
 for a in "$@"; do case $a in fresh) fresh=1;; dhcp) mode=dhcp;; manual) man=1;; devmode) dm=1;; queue) q=1;; key) key=1;; pin) pin=1;; esac; done
 if [ $fresh = 1 ]; then
   step "Set up VMs from scratch"
-  ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 3
+  ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 3 || exit 1
 fi
 for i in 1 3; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; done
 
@@ -62,7 +64,7 @@ sed -e 's/^:local uplink "ether1"/:local uplink "ether2"/' -e 's/^:local clean "
     <(python3 "$ROOT/tools/i18n.py" expand --lang "$LANGX" "$ROOT/bootstrap/bootstrap-manager.rsc") > "$LAB/bm.rsc"
 echo "put $LAB/bm.rsc bootstrap-manager.rsc" | put 1
 r 1 '/import bootstrap-manager.rsc verbose=no' | grep -q "$(txr "BST025|BST026")" && ok "manager bootstrap" || bad "manager bootstrap"
-for _ in $(seq 1 45); do [ "$(stat cm1 v)" = 1 ] && break; sleep 4; done
+for _ in $(seq 1 45); do [ "$(statw cm1 v)" = 1 ] && break; sleep 4; done
 [ "$(stat cm1 v)" = 1 ] && ok "cm1 applied v1" || bad "cm1 Apply v1"
 expect 1 '[:len [/ip/dhcp-server/find where name=dhcp88]] = 1' "cm1: DHCP in the onboarding VLAN 88"
 # Log-Zeilen aus Variablen in ASCII (Hardware 2026-12-07: "best??tigt" in Graylog)
@@ -74,7 +76,7 @@ if [ $pin = 1 ]; then
   step "1b. sshHostKeys=pin on cm1 (DS1.5.1)"
   mgr '/file/set [/file/find name="cfm/work/global.rsc"] contents=([/file/get [/file/find name="cfm/work/global.rsc"] contents] . ":set (\$cfmG->\"sshHostKeys\") \"pin\"\n")' >/dev/null
   rv=$(mgr '$cfmRelease all=yes msg=" pin"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
-  for _ in $(seq 1 45); do [ "$(stat cm1 v)" = "$rv" ] && break; sleep 4; done
+  for _ in $(seq 1 45); do [ "$(statw cm1 v)" = "$rv" ] && break; sleep 4; done
   [ "$(stat cm1 res)" = ok ] && [ "$(stat cm1 v)" = "$rv" ] && ok "cm1 applied v$rv (pin)" || bad "cm1 apply v$rv (pin): $(stat cm1 res)"
   expect 1 '([/ip/ssh/get]->"known-hosts-validation") = true and [:len [/ip/ssh/known-hosts/find where comment="cfm:kh:m"]] = 1 and [:len [/log/find where message~"^cfm-SYS030 .*192.168.88.0/24"]] >= 1' "cm1: checks host keys, knows its own key, trusts the onboarding VLAN"
 fi
@@ -165,7 +167,8 @@ expect 1 '[/interface/bridge/port/get [find interface=ether3] pvid] = 88' "cm1/e
 step "4. Automatic flow (probe -> update check -> bootstrap/reset -> enroll -> apply)"
 last=""; fs=0; dmw=0
 for _ in $(seq 1 90); do
-  st=$(mgr '$cfmOnboardStatus' | tail -1)
+  # ohne die Zeile zur Warteschlange am Ende (ONB122), sonst sähe der Lauf mit queue die Sitzung nie
+  st=$(mgr '$cfmOnboardStatus' | grep -v "$(txr ONB122 n='.*')" | tail -1)
   [ "$st" != "$last" ] && echo "   $st" && last=$st
   if [ $dm = 1 ] && [ $dmw = 0 ] && echo "$st" | grep -q "$(txr ONB065 state=devmode)device-mode home"; then
     dmw=1; ok "onboarding waits in state devmode with instructions"
@@ -206,12 +209,13 @@ if [ $mode = static ] && [ $man = 0 ]; then
   mgr ':put [:len [/log/find where message~"^cfm-ONB100 "]]' | tail -1 | grep -qx 0 && ok "update check despite an old date without errors (no ONB100)" || bad "update check failed: $(mgr ':foreach l in=[/log/find where message~"^cfm-ONB100 "] do={:put [/log/get $l message]}' | tail -1)"
 fi
 # den Status holt der allgemeine Manager-Tick ab, der parallel zum Onboarding-Tick läuft: kurz warten
-for _ in $(seq 1 24); do [ "$(stat ob1 res)" = ok ] && break; sleep 5; done
+for _ in $(seq 1 24); do [ "$(statw ob1 res)" = ok ] && break; sleep 5; done
 [ "$(stat ob1 res)" = ok ] && ok "ob1 reports apply ok (v$(stat ob1 v))" || bad "ob1 Status: $(stat ob1 res)"
 [ $mode = dhcp ] && expect 1 '[:len [/ip/dhcp-server/lease/find where server=dhcp88 and mac-address="52:54:00:00:03:02"]] = 1' "cm1: ob1 got its address via DHCP in the onboarding VLAN (CAPs mode)"
 if [ $q = 1 ]; then
   step "4q. Queue: ob2 started by itself, abort stops it"
   mgr ':put [:len [/log/find where message~"^cfm-ONB119 .*ob2"]]' | tail -1 | grep -qx 1 && ok "queue: ob2 started after ob1 (log)" || bad "queue: ob2 not started"
+  for _ in $(seq 1 30); do r 1 ':put [/interface/bridge/port/get [find interface=ether2] pvid]' | tail -1 | grep -qx 88 && break; sleep 2; done
   expect 1 '[/interface/bridge/port/get [find interface=ether2] pvid] = 88' "cm1/ether2: PVID = Onboarding-VLAN (ob2)"
   mgr '$cfmOnboardQueue skip' | grep -q "$(txr ONB109 name=ob2)" && ok "queue: skip refused during the session" || bad "queue: skip not refused"
   mgr '$cfmOnboardAbort' >/dev/null
@@ -252,11 +256,11 @@ fi
 
 step "6. Storage under flash/ when RouterOS reports flash/ as disk (hardware 2026-12-07)"
 # CHR hat kein flash/: eine tmpfs-Disk mit dem Namen flash zeigt sich wie beim hEX als Typ disk. Der Agent legt Zustand
-# und Sicherung dann unter flash/cfm ab, der Manager liest den Status aus flash/cfm/out (seit 1.0 ohne Umzug aus cfm/)
+# und Sicherung dann unter flash/cfm ab, Kurzlebiges unter cfm/ (dort RAM, keine RAM-Disk)
 v0=$(stat ob1 v)
 r 3 '/disk/add type=tmpfs tmpfs-max-size=30M slot=flash; :delay 2s; :put [/file/get flash type]' | tail -1 | grep -qx disk && ok "ob1: flash/ as disk (tmpfs)" || bad "ob1: tmpfs disk flash missing"
 t0=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
-for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t0" ] && break; sleep 4; done
+for _ in $(seq 1 45); do [ "$(statw ob1 t)" != "$t0" ] && break; sleep 4; done
 expect 3 '[:len [/file/find where name="flash/cfm/state.json"]] = 1 and [:len [/file/find where name="flash/cfm/pre.backup"]] = 1' "ob1: state and backup under flash/cfm"
 [ "$(stat ob1 res)" = ok ] && [ "$(stat ob1 v)" = "$v0" ] && [ "$(stat ob1 t)" != "$t0" ] && ok "manager reads the new status (v$v0 ok)" || bad "status on a device with flash/: $(stat ob1 res) v$(stat ob1 v)"
 # TODO 129: short-lived files (manifests, dl/, pl/, out/) under cfm/ (RAM on real hardware), not on flash/cfm
@@ -272,20 +276,11 @@ r 3 '/file/remove [find where name~"^cfm/dl/"]' >/dev/null
 mgr '$cfmPush host=ob1' >/dev/null
 for _ in $(seq 1 30); do r 3 ':put [:len [/log/find where message~"^cfm-APL079 "]]' | tail -1 | grep -qx 1 && break; sleep 3; done
 expect 3 '[:len [/log/find where message~"^cfm-APL079 "]] = 1 and [:len [/file/find where name="cfm/dl/lib/lib.rsc"]] = 1' "ob1: files reloaded after an empty dl/ (APL079)"
-# transition from 0.9.1 (everything under flash/cfm): clean up once (APL077), captures in out/ stay, an open CSR moves along
-r 3 ':foreach f in={"flash/cfm/dl/lib/alt.rsc";"flash/cfm/pl/x.rsc";"flash/cfm/mf.mf";"flash/cfm/mf2.mf";"flash/cfm/out/status.json";"flash/cfm/out/export.rsc";"flash/cfm/out/tls.csr";"flash/cfm/out/lab.pcap"} do={ /file/add name=$f contents="alt" }; :delay 1s' >/dev/null
-t2=$(stat ob1 t); mgr '$cfmPush host=ob1 force=yes' >/dev/null
-for _ in $(seq 1 45); do [ "$(stat ob1 t)" != "$t2" ] && break; sleep 4; done
-# directories dl/, pl/ count as well (left empty = leftover); show the leftovers on failure
-expect 3 '[:len [/file/find where name~"^flash/cfm/((dl|pl)(/|\$)|out/(status|export|tls)|mf)"]] = 0 and [:len [/file/find where name="flash/cfm/out/lab.pcap"]] = 1 and [:len [/file/find where name="flash/cfm/state.json"]] = 1' "ob1: old files removed from flash/cfm, capture stays"
-lo=$(r 3 ':foreach f in=[/file/find where name~"^flash/cfm/((dl|pl)(/|\$)|out/(status|export|tls)|mf)"] do={ :put [/file/get $f name] }' | tr -d '\r' | grep -v '^$'); [ -n "$lo" ] && echo "    leftovers: $(echo $lo)"
-r 3 ':put [:len [/log/find where message~"^cfm-APL077 "]]' | tail -1 | grep -qx 1 && [ "$(stat ob1 res)" = ok ] && ok "ob1: transition in the log (APL077), apply ok" || bad "ob1: APL077/status after the transition ($(stat ob1 res))"
-r 3 '/file/remove [find where name="flash/cfm/out/lab.pcap"]; :onerror e in={ /file/remove [find where name="cfm/out/tls.csr"] } do={}' >/dev/null
 
 step "7. SNMP with SHA256 only from RouterOS 7.25 (hardware 2026-12-07: apply error and rollback on 7.23.1)"
 mgr ':local f [/file/find name="cfm/work/hosts/cm1.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmG->\"snmp\") {\"from\"={\"10.0.2.2\"};\"contact\"=\"lab\"}\n")' >/dev/null
 rv=$(mgr '$cfmRelease all=yes msg=" snmp"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
-for _ in $(seq 1 45); do [ "$(stat cm1 v)" = "$rv" ] && break; sleep 4; done
+for _ in $(seq 1 45); do [ "$(statw cm1 v)" = "$rv" ] && break; sleep 4; done
 mn=$(r 1 ':put [/system/resource/get version]' | tail -1 | cut -d. -f2 | tr -dc 0-9)
 if [ "${mn:-0}" -ge 25 ]; then
   [ "$(stat cm1 res)" = ok ] && expect 1 '[:len [/snmp/community/find where name=librenms and authentication-protocol=SHA256]] = 1' "cm1 (7.$mn): SNMP community with SHA256" || bad "cm1 (7.$mn): SNMP $(stat cm1 res)"
@@ -312,7 +307,7 @@ r 1 '/disk/remove [find slot=flash]; :delay 2s' >/dev/null
 step "9. Own DNS records on a router (dns.rsc records, DN3.3; device without role router: e2e.sh 14s)"
 mgr ':local f [/file/find name="cfm/work/dns.rsc"]; :if ([:len $f] = 0) do={ /file/add name="cfm/work/dns.rsc" contents=""; :delay 1s; :set f [/file/find name="cfm/work/dns.rsc"] }; /file/set $f contents=":global cfmDns {\"records\"={\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}}\n"' >/dev/null
 rv=$(mgr '$cfmRelease all=yes msg=" dnsrec"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
-for _ in $(seq 1 45); do [ "$(stat ob1 v)" = "$rv" ] && break; sleep 4; done
+for _ in $(seq 1 45); do [ "$(statw ob1 v)" = "$rv" ] && break; sleep 4; done
 [ "$(stat ob1 res)" = ok ] && expect 3 '[:len [/ip/dns/static/find where name="nas.example" and comment~"cfm:dnsrec:"]] = 2 and [/ip/dns/static/get [find where name="alias.example"] cname] = "nas.example"' "ob1 (switch,router): A, AAAA and CNAME created" || bad "ob1: v$rv $(stat ob1 res)"
 
 echo; echo "Result: $pass ok, $fail failed"; [ $fail -eq 0 ]

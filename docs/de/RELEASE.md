@@ -37,9 +37,10 @@ den Vorschlag in der alten Fassung zeigt `git show v0.9.0:docs/de/RELEASE.md`.
 
 ## 2. Voraussetzungen für den Tag
 
-* [ ] **Labor grün** auf der RouterOS-Version der Standorte, aus einem Schnappschuss des Kandidaten: `e2e.sh fresh`,
-  `e2e-vrrp.sh`, `e2e-mlag.sh`, `e2e-onboard.sh` (Varianten), `e2e-wizard.sh`; `e2e.sh` auch mit `CFM_LANG=en`.
-  Bekannte Wackler wiederholen (TODO „Bekannte Fehler“). Ergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
+* [ ] **Labor grün** auf der RouterOS-Version der Standorte, aus einem Schnappschuss des Kandidaten: `e2e.sh parallel`,
+  `e2e-vrrp.sh`, `e2e-mlag.sh`, `e2e-onboard.sh` (Varianten), `e2e-wizard.sh`. Mit `CFM_LANG=en` genügen die
+  Grundschritte (`e2e.sh base`) und die Schritte, deren Texte sich geändert haben (DT1.4). Einzelne ✘ mit
+  `e2e.sh only "<Schritte>"` wiederholen (TODO „Bekannte Fehler“). Ergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
 * [ ] **Tool-Tests** (`tools/*-test.py`, `tools/*/*-test.py`) in deutscher und englischer Locale, z.B. mit
   `LC_ALL=C` (die CI läuft englisch). `tools/rsc-check.py` über alles; `build.py --check` für Editor und Wizard.
 * [ ] **Übersetzungen** (DG1.7.2): `tools/i18n.py check` ohne Fehler, Katalog aktuell (`tools/i18n.py catalog

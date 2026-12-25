@@ -6,7 +6,7 @@ The lab starts RouterOS as **CHR** (Cloud Hosted Router) in virtual machines (QE
 plays through whole procedures of cfm with it: adoption, release, dry run, rollback, backup manager, onboarding,
 VRRP, MLAG and more. A run reports every check with ✔ or ✘. CHR has no radios. The lab checks Wi-Fi only for data
 and configuration.
-Background: DT1.1 in [DECISIONS](../../docs/de/DECISIONS.md) (German), admin guide section 12.
+Background: DT1.1 in [DECISIONS](../../docs/de/DECISIONS.md) (German), admin guide section 15.
 
 ## 1. Requirements
 
@@ -50,7 +50,11 @@ and stop the VMs themselves; you need `lab.sh` only for looking around.
 
 | Call | VMs | Duration | What is checked |
 |---|---|---|---|
-| `./e2e.sh fresh` | 3 | ~2 h | full test: adoption, firewall, dry run, check, rollback, backup manager, router, leases, bandwidth limit, archive, key change, RouterOS update (also from the mirror), network plan, device search, PPSK, Wi-Fi data, existing devices, CAPsMAN move, watchdog, admin keys, notifications, SNMPv3, certificates (test CA), NetBox reconciliation, leases from outside, lower-case file names, manager modules from `work/` … |
+| `./e2e.sh parallel` | 3 per lab | ~30 min | full test: basic steps (adoption, firewall, dry run, check, rollback, backup manager, router), then groups side by side from a snapshot: archive, key change, RouterOS update, network map, Wi-Fi data, CAPsMAN move, watchdog, admin keys, notifications, SNMPv3, certificates (test CA), NetBox comparison, leases from outside, IPv6, manager modules from `work/` … |
+| `./e2e.sh base` | 3 | ~10 min | only the basic steps, then the snapshot is ready |
+| `./e2e.sh groups` | 3 per lab | ~20 min | only the groups, from the existing snapshot |
+| `./e2e.sh only "14f 14g"` | 3 | a few min | individual steps from the snapshot, the VMs keep running afterwards |
+| `./e2e.sh fresh` | 3 | ~1 h | all steps one after the other in one lab |
 | `./e2e-onboard.sh fresh` | 3 | ~10 min | automatic onboarding of a "factory device" (192.168.88.1) |
 | `./e2e-onboard.sh fresh dhcp` | 3 | ~10 min | the same in CAPs mode (DHCP client, like a hAP on PoE) |
 | `./e2e-onboard.sh fresh manual` | 3 | ~10 min | switch that cfm does not manage (`$cfmOnboard manual=yes`) |
@@ -58,6 +62,12 @@ and stop the VMs themselves; you need `lab.sh` only for looking around.
 | `./e2e-wizard.sh fresh` | 3 | ~10 min | configuration wizard: site from `wizard-lab.json` (`new-site.py --from`), onboarding plan in its order with the commands from `ONBOARDING.md`, cabling against `links` (TODO 113) |
 | `./e2e-vrrp.sh` | 5 | ~15 min | three VRRP routers behind an internet router, plus a switch with its own exit: failover, short master excursion, zones, NAT, DHCP/DNS in LAN = WAN, WireGuard |
 | `./e2e-mlag.sh` | 5 | ~15 min | LACP bonds, MLAG pair, failure of a link, isolated VLANs, port reload after a profile change (TODO 109) |
+
+**How to work with it:** run `./e2e.sh parallel` once. If there is a ✘ somewhere, repeat only that step with
+`./e2e.sh only "<step>"`, that takes minutes instead of an hour. `./e2e.sh list` shows all steps and groups.
+`JOBS=2 ./e2e.sh parallel` runs fewer labs at once, allow 0.6 GB of memory per lab. The snapshot contains the code of
+`base`: after a change to the framework that already affects the basic steps, run `base` again. The output of every group
+is in `$LAB/g<n>/e2e.log`.
 
 `fresh` sets up the VM disks again from the image. Without `fresh` the VMs continue with the state of the last run,
 which is only meant for reproducing something. `e2e-vrrp.sh` and `e2e-mlag.sh` always set up anew.
@@ -77,7 +87,7 @@ The output of the test scripts themselves is English (since 1.0, TODO 119), what
 
 * `==` starts a step, every line below it is a check. The last line adds everything up. The exit code is 0 only
   without a failure.
-* Save the output and look for failures: `./e2e.sh fresh 2>&1 | tee ~/e2e.log`, then `grep ✘ ~/e2e.log`.
+* Save the output and look for failures: `./e2e.sh parallel 2>&1 | tee ~/e2e.log`, then `grep ✘ ~/e2e.log`.
 * A single ✘ can be a matter of timing, e.g. if the machine computes a second lab at the same time. Repeat first,
   then investigate.
 * After the run the VMs keep running so that you can look around (`./lab.sh ssh 2 '/log/print'`). Then
@@ -106,6 +116,9 @@ the test scripts themselves is English.
   `cd /tmp/cfm-lauf/tools/chr-lab && ./e2e.sh fresh` (with uncommitted changes: `cp -a` of the repo).
   The copy needs `.git` (`git archive` leaves it out): without the Git state, the full test fails the check
   "Version in $cfmStatus".
+* **Every lab needs its own ports.** Two with the same `LABPORT` would talk to the same VMs, so `lab.sh start` stops.
+* **If memory runs short,** the kernel ends single VMs without a message. The test then says "not reachable". With 8 GB
+  about 14 VMs run at once, `lab.sh start` warns beforehand.
 * What is tested is the state of the directory you start from, including uncommitted changes.
 * Even after an abort (Ctrl+C) the VMs keep running: `./lab.sh stop`.
 * The lab data is in `seed/` (full test and onboarding), `seed-vrrp/` and `seed-mlag*/`. It is laid over

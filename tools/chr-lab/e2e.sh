@@ -5,8 +5,13 @@
 # Stern-Topologie (lab.sh): cm1 ether2/ether3 <-> sw1/cm2 ether2 (Trunks, MGMT-VLAN 10),
 # ether1 ist der SSH-Zugang vom Host (QEMU-User-Net, 10.0.2.0/24 = mgmtExtra).
 #
-#   ./e2e.sh [fresh]      fresh = VM-Disks neu aus dem CHR-Image
-# Voraussetzung: CHR-Image in $LAB (siehe lab.sh).
+#   ./e2e.sh fresh            all steps one after the other, VM disks new from the CHR image
+#   ./e2e.sh parallel         base steps once, then the step groups side by side from a snapshot (fastest)
+#   ./e2e.sh only "14n 14p"   only these steps, from the snapshot of the last parallel run (or ./e2e.sh base)
+#   ./e2e.sh base             only the base steps and the snapshot
+#   ./e2e.sh groups           all step groups side by side from the existing snapshot
+#   ./e2e.sh list             steps and groups
+# Voraussetzung: CHR-Image in $LAB (siehe lab.sh). Jeder Schritt ist eine Funktion s_<Nummer>; die Gruppen stehen unten.
 # ------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")"
@@ -49,7 +54,15 @@ mgr()  { r 1 "/system script run cfm-mgr; $1"; }      # Manager-Funktion auf cm1
 waitssh() { for _ in $(seq 1 60); do r "$1" ':put up' | grep -q up && return 0; sleep 2; done; return 1; }
 expect() { # expect <vm> '<ros-ausdruck, der true liefert>' <beschreibung>
   if r "$1" ":put ($2)" | grep -q true; then ok "$3"; else bad "$3"; fi; }
-stat() { mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$1"'/status.dat"]->"'"$2"'")]' | tail -1; }
+stat() { mgr ':global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
+# wie stat, holt den Status vorher selbst ab (zum Warten: der Tick des Managers käme erst nach bis zu einer Minute)
+statw() { mgr ':global cfmCollect; $cfmCollect host="'"$1"'"; :global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
+# waitrun <host> <t0> [Versuche]: bis der Agent einen neueren Apply meldet als t0
+waitrun() { for _ in $(seq 1 "${3:-90}"); do [ "$(statw "$1" t)" != "$2" ] && return 0; sleep 1; done; return 1; }
+# waitfor <vm> '<Ausdruck>' [Sekunden]: bis der RouterOS-Ausdruck true liefert
+waitfor() { local e=$((SECONDS + ${3:-90})); while [ $SECONDS -lt $e ]; do r "$1" ":put ($2)" | tail -1 | grep -qx true && return 0; sleep 1; done; return 1; }
+# Gerät aus dem Inventar nehmen. $cfmInvSave lehnt einen Stand ab, in dem eins fehlt (DM2.6): vorher die Datei weg
+invdel() { mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :if ([:typeof ($i->"'"$1"'")] = "array" and [:len $i] > 1) do={ :set ($i->"'"$1"'"); /file/remove [find where name="cfm/meta/inventory.rsc"]; :delay 500ms; $cfmInvSave $i }' >/dev/null; }
 # Spiegel auf cm2 sofort anstoßen: als User cfm (dessen Schlüssel braucht der SFTP-Abruf) im Hintergrund,
 # ssh-exec selbst liefe vorher in seine Zeitgrenze; Ergebnis in e2e-mir.txt auf cm2. $1 = Versuche à 4 s (120)
 mirror() { local f="e2e-mir-$RANDOM.txt"
@@ -66,18 +79,37 @@ cm2diag() { # cm2diag <name>: Wackler Backup-Manager (TODO, Bekannte Fehler): Lo
     echo; echo "### cm2 Jobs/Scheduler"; r 3 '/system/script/job/print; /system/scheduler/print'
     echo; echo "### cm2 meta/ and state.json"; r 3 '/file/print where name~"^cfm/meta"; :put [/file/get cfm/meta/rings.dat contents]; :put [/file/get cfm/state.json contents]'
     echo; echo "### cm2 Disk-Log (E2E_DISKLOG)"; r 3 ':foreach f in=[/file/find where name~"^e2elog"] do={ :put [/file/get $f contents] }'
-    echo; echo "### cm1: status of cm2 and rings"; mgr ':global cfmRead; :put [$cfmRead "cfm/state/cm2/status.dat"]; :put [$cfmRead "cfm/meta/rings.dat"]'
+    echo; echo "### cm1: status of cm2 and rings"; mgr ':global cfmRead; :put [$cfmRead "cfm-ram/state/cm2/status.dat"]; :put [$cfmRead "cfm/meta/rings.dat"]'
     echo; echo "### cm1 Log"; r 1 '/log/print where message~"cm2|Spiegel|mirror|Release"'
   } > "$f" 2>&1; echo "    (Diagnose cm2: $f)"; }
-agentwait() { # warten bis Agent auf vm $1 v$2 gemeldet hat; $4 = Anzahl Versuche à 4 s (Standard 45 = 3 min)
-  for _ in $(seq 1 "${4:-45}"); do mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$3"'/status.dat"]->"v")]' | grep -qx "$2" && return 0; sleep 4; done; return 1; }
+agentwait() { # warten bis Agent auf vm $1 v$2 gemeldet hat ($3 = Name); $4 = Sekunden (Standard 180)
+  local e=$((SECONDS + ${4:-180}))
+  while [ $SECONDS -lt $e ]; do [ "$(statw "$3" v)" = "$2" ] && return 0; sleep 1; done; return 1; }
+applied() { # applied <name> [rolle]: Lauf erzwingen und abwarten, true bei res=ok. Vorher warten, bis kein
+  # Agent-Lauf mehr läuft (sonst "Agent läuft bereits", der erzwungene Lauf kommt erst per Retry).
+  # Bis zu 3 Versuche: Synchronisiert cm2 als Backup gerade seinen Spiegel, läuft der Abruf des
+  # Agenten vom Primary gelegentlich in einen Timeout ("kein Manager erreichbar", kein Report).
+  # Mit Rolle (nach invrole) zählt nur ein Report mit dieser Rolle: Ein verspäteter Report des vorigen Laufs
+  # ändert t ebenso, der erzwungene Lauf kam dann nicht (Lab 2026-11-28 und 2026-12-05, cm2 ohne ap).
+  local vm t0 n e want="${2:-}"; case $1 in cm1) vm=1;; sw1) vm=2;; cm2) vm=3;; esac
+  for n in 1 2 3; do
+    waitfor "$vm" '[:len [/system/script/job/find where script="cfm-agent"]] = 0' 120
+    t0=$(stat "$1" t); mgr "\$cfmPush host=$1 force=yes" >/dev/null
+    e=$((SECONDS + 240))
+    while [ $SECONDS -lt $e ]; do
+      [ "$(statw "$1" t)" != "$t0" ] && { [ -z "$want" ] || [ "$(stat "$1" role)" = "$want" ]; } && { [ "$(stat "$1" res)" = ok ]; return; }
+      sleep 1
+    done
+    echo "    ($1: no report${want:+ with role $want} after the push, attempt $n)"
+  done
+  return 1; }
+# Internet für cm1 über ether1: Die Default-Route über das hier fehlende MGMT-Gateway führt ins Leere, zwei halbe Routen gehen
+# vor (Handobjekte, cfm fasst sie nicht an)
+inet() { r 1 ':if ([:len [/ip/route/find where comment=e2e]] = 0) do={ /ip/route/add dst-address=0.0.0.0/1 gateway=10.0.2.2 comment=e2e; /ip/route/add dst-address=128.0.0.0/1 gateway=10.0.2.2 comment=e2e }' >/dev/null; }
+sink() { python3 "$ROOT/tools/chr-lab/notify-sink.py" "$NP" "$NL" & npid=$!; sleep 1; }
+nwait() { for _ in $(seq 1 30); do [ "$(grep -c "$1" "$NL")" -ge "${2:-1}" ] && return 0; sleep 1; done; return 1; }
 
-if [ "${1:-}" = fresh ]; then
-  step "Set up VMs from scratch"
-  ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 3
-fi
-for i in 1 2 3; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; done
-
+s_1() {
 step "1. Seed on cm1 + manager bootstrap"
 SFTP_OPTS="-i $LAB/lab_key ${O[*]}" SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUIRE=force \
   "$ROOT/tools/upload-seed.sh" admin@127.0.0.1 --port $((LABPORT+10)) --overlay "$PWD/seed" --seed-inventory --all-features >/dev/null && ok "seed uploaded" || bad "seed upload failed"
@@ -103,7 +135,9 @@ expect 1 '[/system/scheduler/get [find name="cfm-mgr-tick"] on-event] ~ "cfm-mgr
 expect 1 '[:len [/ip/firewall/filter/find where comment~"^cfm:fwb" and action=accept and dst-port="67"]] = 1' "cm1: minimal firewall allows DHCP in the onboarding VLAN"
 expect 1 '(([/ip/ssh/get]->"known-hosts-validation") != true)' "cm1: SSH client without host key check (on after the reset from 7.25, DS1.5)"
 mgr '$cfmSecret key=user.netadmin value="Lab-Passw0rd!"; $cfmSecret key=psk.main value="lab-psk-12345"; $cfmSecret key=vaultpw value="vault-lab-pw"' >/dev/null
+}
 
+s_2() {
 step "2. Device bootstrap sw1 + enroll"
 mgr '$cfmBootstrap' >/dev/null
 get 1 cfm/cfm-bootstrap.rsc "$LAB/bs.rsc"
@@ -124,12 +158,14 @@ expect 2 '[:tostr [/system/logging/get [find where action="memory" and default a
 expect 2 '(([/ip/ssh/get]->"known-hosts-validation") != true)' "sw1: SSH client without host key check (DS1.5)"
 expect 2 '[:len [/file/find where name~"^cfm/dl/web"]] = 0' "sw1 (switch): no bookmark code (DT3.2)"
 case "$(stat sw1 ros)" in *" ("*) ok "sw1: RouterOS version reported with channel (stays text on the manager, 7.25)";; *) bad "sw1: ros=$(stat sw1 ros)";; esac
+}
 
+s_3() {
 step "3. Secret push & idempotence"
-sleep 70
+waitfor 2 '[/user/get [find name=netadmin] disabled] = false' 100   # per Tick des Managers
 expect 2 '[/user/get [find name=netadmin] disabled] = false' "sw1: user netadmin enabled by secret push"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 3; done
+waitrun sw1 "$t0"
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "second apply without changes (idempotent)" || bad "idempotence: $(stat sw1 stats)"
 # Messwerte des Applys (Plan 1.0, Kompaktheit): Dauer, RAM, Größe der cfm-Dateien je Gerät
 out=$(mgr '$cfmPerf color=no' | grep "^sw1 ")
@@ -155,12 +191,16 @@ expect 1 '[:len [/log/find where message~"^cfm-SEC0(05|16) .*ph1"]] = 0' "secret
 # Agent von Hand aus einer Admin-Sitzung (TODO 35): klare Meldung statt nur "kein Manager erreichbar"
 for _ in 1 2 3; do out=$(r 2 '/system script run cfm-agent'); echo "$out" | grep -q "$(txr "APL013|ONB054")" || break; sleep 35; done
 echo "$out" | grep -q "$(txr APL020 ow="admin")" && ok "agent from an admin session: clear message" || { bad "Agent als admin: $(echo "$out" | tail -1)"; }
+}
 
+s_4() {
 step "4. Remove a VLAN -> reconciler cleans up"
 mgr ':local f [/file/find name="cfm/work/vlans.rsc"]; /file/set $f contents=[:pick [/file/get $f contents] 0 [:find [/file/get $f contents] ":for i from=101"]]; :global cfmRelease; $cfmRelease msg=" ohne 101-119"' >/dev/null
 agentwait 2 2 sw1 && ok "sw1 applied v2" || bad "sw1 Apply v2"
 expect 2 '[:len [/interface/bridge/vlan/find where comment~"^cfm:bv:1[01][0-9]\$"]] = 0' "sw1: VLANs 101-119 removed"
+}
 
+s_5() {
 step "5. Audit: show and mark a hand-made object"
 r 2 '/ip/dns/static/add name=hand.lan address=192.168.10.99' >/dev/null
 mgr '$cfmAudit host=sw1' | grep -q "hand.lan" && ok "audit shows hand.lan" || bad "Audit report"
@@ -179,7 +219,9 @@ out=$(mgr "\$cfmAudit host=sw1 op=purge sel=$sel")
 # die Adresse steht danach mit interface=*N da; verschwundene Folgeobjekte erschienen vorher als Zeile ohne Felder (und verschoben die Nummern)
 [ "$(echo "$out" | grep -c "$(txr APL066)")" = 2 ] && ! echo "$out" | grep -qE "$(txe 'APL019|APL067')|^A[0-9]+ /[a-z0-9/-]+ *$" && ok "audit purge ($sel): VLAN interface removed with its address, no errors" || { bad "Audit purge ($sel)"; echo "$out" | tail -6; }
 expect 2 '[:len [/interface/vlan/find where name=hand99]] = 0 and [:len [/ip/address/find where address="192.168.99.1/24"]] = 0 and [:len [/ip/dns/static/find where name=hand.lan]] = 1' "sw1: hand99 and address gone, marked hand.lan stays"
+}
 
+s_6() {
 step "6. Dry run (\$cfmPlan): shows changes, applies nothing"
 mgr ':global e2eV [/file/get [/file/find name="cfm/work/vlans.rsc"] contents]; /file/set [/file/find name="cfm/work/vlans.rsc"] contents=($e2eV . ":set (\$cfmVlans->\"99\") {\"name\"=\"PLAN\";\"zone\"=\"lan\"}\n")' >/dev/null
 v0=$(stat sw1 v)
@@ -222,9 +264,11 @@ echo "$out" | grep -qE "ERR cfm-CHK140 .*(SW1.*sw1|sw1.*SW1)" && ok "check: sw1 
 expect 1 '[:typeof [:find [/file/get [/file/find name="cfm/meta/inventory.rsc"] contents] "SERIAL-E2E"]] = "nil"' "inventory restored after the collision test"
 
 # Seriennummer kommt vom Gerät, inventory.rsc führt der Manager aus (DS1.3.1): Werte maskiert, unlesbares Inventar nie überschrieben
-out=$(mgr ':global cfmInvLoad; :global cfmInvSave; :global e2eI [/file/get "cfm/meta/inventory.rsc" contents]; :local i [$cfmInvLoad]; :set ($i->"evil") ({"serial"="x\"}; :global e2ePwn 1; :put {\"\$a";"role"="switch";"ring"=2;"ip"="192.168.10.97"}); $cfmInvSave $i; :global e2ePwn; :local j [$cfmInvLoad]; :put ("INJ=" . [:len ($j->"evil"->"serial")] . "/" . [:typeof $e2ePwn] . "/" . ([:len $j] - [:len $i])); /file/set "cfm/meta/inventory.rsc" contents=":global cfmInv {broken"; :local k [$cfmInvLoad]; :onerror e in={ $cfmInvSave $k; :put "INV=written" } do={ :put ("INV=" . $e) }; /file/set "cfm/meta/inventory.rsc" contents=$e2eI; :onerror e in={ :global cfmRegister; $cfmRegister name=evil serial="a b\"" ip=192.168.10.97 } do={ :put ("REG=" . $e) }')
+out=$(mgr ':global cfmInvLoad; :global cfmInvSave; :global e2eI [/file/get "cfm/meta/inventory.rsc" contents]; :local i [$cfmInvLoad]; :set ($i->"evil") ({"serial"="x\"}; :global e2ePwn 1; :put {\"\$a";"role"="switch";"ring"=2;"ip"="192.168.10.97"}); $cfmInvSave $i; :global e2ePwn; :local j [$cfmInvLoad]; :put ("INJ=" . [:len ($j->"evil"->"serial")] . "/" . [:typeof $e2ePwn] . "/" . ([:len $j] - [:len $i])); /file/set "cfm/meta/inventory.rsc" contents=":global cfmInv {broken"; :local k [$cfmInvLoad]; :onerror e in={ $cfmInvSave $k; :put "INV=written" } do={ :put ("INV=" . $e) }; /file/set "cfm/meta/inventory.rsc" contents=$e2eI; :onerror e in={ :global cfmRegister; $cfmRegister name=evil serial=("a b\"") ip=192.168.10.97 } do={ :put ("REG=" . $e) }')
 echo "$out" | grep -q "^INJ=32/nothing/0" && echo "$out" | grep -q "^INV=cfm-MGR070" && echo "$out" | grep -q "^REG=cfm-ONB137" && ok "inventory: values escaped, unreadable file not overwritten, serial number checked (DS1.3.1)" || { bad "inventory hardening"; echo "$out" | tail -4; }
+}
 
+s_7() {
 step "7. Broken version -> check stops, with force: rollback + bad"
 # unbekannter Dienstname und doppelter Port (www-ssl und reverse-proxy auf 443) sind Fehler (TODO 30)
 out=$(mgr ':global e2eG [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG . ":set (\$cfmG->\"services\"->\"http\") 80\n:set (\$cfmG->\"services\"->\"www-ssl\") 443\n:set (\$cfmG->\"services\"->\"reverse-proxy\") 443\n"); :global cfmCheck; :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG')
@@ -235,7 +279,7 @@ echo "$out" | grep -q "^${FEHLER}cfm-CHK128.*http" && echo "$out" | grep -qE "^$
 out=$(mgr ':local f [/file/find name="cfm/work/hosts/sw1.rsc"]; /file/set $f contents=":global cfmHost {\"ports\"={\"ether2\"=\"gibtsnicht\"}}"; :global cfmRelease; $cfmRelease msg=" kaputt"')
 echo "$out" | grep -q "$(txr CHK068 sp="gibtsnicht")" && ok "content check stops the release" || { bad "check did not stop"; echo "$out" | tail -3; }
 mgr '$cfmRelease msg=" kaputt" force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 bad)" = 3 ] && break; sleep 4; done
+for _ in $(seq 1 60); do [ "$(statw sw1 bad)" = 3 ] && break; sleep 2; done
 if [ "$(stat sw1 bad)" = 3 ]; then ok "v3 reported as bad ($(stat sw1 res | cut -c1-60))"; else bad "Rollback/bad: $(stat sw1 res)"; diag step7; fi
 waitssh 2; sleep 20
 expect 2 '[:len [/ip/address/find where address="192.168.10.21/24"]] = 1' "sw1 configured reachable after the rollback"
@@ -245,14 +289,16 @@ mgr '$cfmRollback ver=2 all=yes' >/dev/null
 agentwait 2 4 sw1 || bad "sw1 Apply v4 (Rollback)"
 r 2 ':local f "cfm/state.json"; :local s [:deserialize from=json [/file/get $f contents]]; :set ($s->"bad") 4; /file/set $f contents=[:serialize to=json $s]' >/dev/null
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 [ "$(stat sw1 res)" = ok ] && [ -z "$(stat sw1 bad)" ] && ! mgr '$cfmStatus' | grep "^sw1" | grep -q "bad v" && ok "force on bad v4: applied, bad cleared" || bad "force after bad: res=$(stat sw1 res) bad=$(stat sw1 bad)"
 # bad v3 wiederherstellen: Schritt 11 braucht sie (Archiv behält gemeldete bad-Versionen)
 r 2 ':local f "cfm/state.json"; :local s [:deserialize from=json [/file/get $f contents]]; :set ($s->"bad") 3; /file/set $f contents=[:serialize to=json $s]' >/dev/null
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 [ "$(stat sw1 bad)" = 3 ] || bad "sw1: bad v3 not restored ($(stat sw1 bad))"
+}
 
+s_8() {
 step "8. Backup manager cm2"
 echo "put $LAB/bs.rsc cfm-bootstrap.rsc" | put 3
 sed -e 's|^:local ip ".*"|:local ip "192.168.10.3/24"|' -e 's/^:local uplink "ether1"/:local uplink "ether2"/' "$LAB/bs.rsc" > "$LAB/bs-cm2.rsc"
@@ -267,7 +313,9 @@ expect 3 '[:tostr [/interface/bridge/get bridge protocol-mode]] = "none"' "cm2: 
 expect 2 '[:tostr [/interface/bridge/get bridge protocol-mode]] = "rstp"' "sw1: bridge still with RSTP"
 expect 1 '[:tostr [/interface/wifi/capsman/get enabled]] ~ "yes|true"' "cm1: CAPsMAN active"
 expect 1 '[:len [/interface/wifi/provisioning/find where comment~"^cfm:wprov"]] >= 2' "cm1: provisioning rules rendered"
+}
 
+s_9() {
 step "9. Role router on sw1 (via the real agent path)"
 # Vorhandenes VLAN-Interface unter fremdem Namen (TODO 56): GAST mit VID 40 und der späteren Router-Adresse
 # .251 (routerId 1) - die Rolle übernimmt es über Bridge + VLAN-ID und benennt es um, statt ein zweites anzulegen
@@ -277,7 +325,7 @@ echo "$out" | grep -q "$(txr APL060 m="/interface/vlan" k="vlan:40.*")" && ! ech
 # gezielt sw1 (der Platzhalter ph1 aus Schritt 3 steht alphabetisch davor und hat auch "switch")
 mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"sw1"->"role") "switch,router"; $cfmInvSave $i; :global cfmManifests; $cfmManifests' >/dev/null
 mgr '$cfmPush host=sw1' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 role)" = "switch,router" ] && [ "$(stat sw1 res)" = ok ] && break; sleep 4; done
+for _ in $(seq 1 60); do [ "$(statw sw1 role)" = "switch,router" ] && [ "$(stat sw1 res)" = ok ] && break; sleep 2; done
 [ "$(stat sw1 role)" = "switch,router" ] && [ "$(stat sw1 res)" = ok ] && ok "sw1 applied as switch,router" || bad "router apply: $(stat sw1 role) $(stat sw1 res)"
 expect 2 '[:len [/ip/firewall/filter/find where comment~"^cfm:fw"]] > 15' "sw1: zone firewall block"
 expect 2 '[:len [/interface/vrrp/find where comment~"^cfm:vrrp"]] >= 4' "sw1: VRRP per VLAN"
@@ -298,8 +346,10 @@ expect 2 '[:len [/ip/firewall/address-list/find where list="cfm-allow-iot-cloud-
 expect 2 '[:len [/ip/firewall/nat/find where comment~"^cfm:nat" and action="redirect" and dst-port="53"]] = 4' "sw1: DNS redirect for zones without internet"
 # NTP der Router (TODO 59): WAN per DHCP ohne dns -> pool.ntp.org, dazu der NTP-Server der DHCP-Antwort
 expect 2 '[:tostr [/system/ntp/client/get servers]] = "0.pool.ntp.org;1.pool.ntp.org" and [/ip/dhcp-client/get [find where comment="cfm:dc:wan"] use-peer-ntp]' "sw1: NTP without wan.dns from pool.ntp.org, plus the DHCP server (use-peer-ntp)"
+# DHCP schaltet ein neuer VRRP-Master erst nach 5 s ein (DR1.5) - vorher setzte es der zweite Apply
+waitfor 2 '[:len [/ip/dhcp-server/find where disabled and comment~"^cfm:"]] = 0' 30
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "router role idempotent" || bad "Router idempotent: $(stat sw1 stats)"
 # Feste Leases und DNS-Namen (DN1.1), $cfmDiff und $cfmShow (DU1.2)
 mgr ':global e2eL [/file/get [/file/find name="cfm/work/leases.rsc"] contents]; /file/set [/file/find name="cfm/work/leases.rsc"] contents=($e2eL . ":set (\$cfmLeases->\"30\") {\"drucker\"={\"mac\"=\"02:00:00:00:00:aa\";\"ip\"=20}}\n")' >/dev/null
@@ -326,7 +376,7 @@ mgr '$cfmDiff' | grep -q "$(txr SHW037)" && ok "\$cfmDiff after the release: no 
 out=$(mgr "\$cfmDiff ver=$((rv-1)) to=$rv")
 echo "$out" | grep -q "$(txr SHW036): leases.rsc" && ok "\$cfmDiff between two releases" || { bad "\$cfmDiff ver/to"; echo "$out" | tail -5; }
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "leases, DNS names and limit idempotent" || bad "Leases idempotent: $(stat sw1 stats)"
 # Limit abbauen (DR2.7), im Probelauf: ohne limitClient fallen die PCQ-Typen weg, ohne limit auch Queue und Ausnahme
 mgr ':global e2eV4 [/file/get [/file/find name="cfm/work/vlans.rsc"] contents]; /file/set [/file/find name="cfm/work/vlans.rsc"] contents=($e2eV4 . ":set (\$cfmVlans->\"40\"->\"limitClient\")\n")' >/dev/null
@@ -363,7 +413,9 @@ echo "$out" | grep -q "ERR cfm-CHK048.*vlans.rsc: VLAN 300:.*sw1" && echo "$out"
 out=$(mgr ':global e2eV3 [/file/get [/file/find name="cfm/work/vlans.rsc"] contents]; :global cfmCheck; /file/set [/file/find name="cfm/work/vlans.rsc"] contents=($e2eV3 . ":set (\$cfmVlans->\"20\"->\"asymRouting\") {\"internet\";\"10.9.0.0/16\";\"192.168.30.0/24\"}\n:set (\$cfmVlans->\"30\"->\"asymRouting\") \"ja\"\n"); :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }; :foreach e in=($ck->"warn") do={ :put ("W " . $e) }')
 echo "$out" | grep -q "ERR cfm-CHK037.*v.*lans.rsc: VLAN 30: asymRouting ja" && echo "$out" | grep -q "W cfm-CHK044.*vlans.rsc: VLAN 20: asymRouting.*lan" && echo "$out" | grep -q "ERR cfm-CHK038 .*VLAN 20.*192.168.30.0/24.*30" && ! echo "$out" | grep -q "asymRouting 10.9.0.0/16" && ok "check: asymRouting internet or network (list), no own VLAN, warning with NAT of the zone (DR3.2, DR3.2.1)" || { bad "check asymRouting"; echo "$out" | grep -i asym; }
 mgr ':global e2eV3; /file/set [/file/find name="cfm/work/vlans.rsc"] contents=$e2eV3' >/dev/null
+}
 
+s_10() {
 step "10. Backup mirror & vault backup"
 for _ in $(seq 1 50); do r 3 ':put ([:len [/file/find where name="cfm/meta/rings.dat"]] + [:len [/file/find where name="cfm/archive/v4/index.dat"]])' | grep -qx 2 && break; sleep 8; done
 expect 3 '[:len [/file/find where name="cfm/archive/v4/lib/agent.rsc"]] = 1' "cm2: archive v4 mirrored"
@@ -375,8 +427,12 @@ echo "$out" | grep -qx "P=false" && ok "cm2: \$cfmIsPrimary without loadable dat
 out=$(mgr ':global cfmG; :set cfmG; :global cfmIsPrimary; :put ("P=" . [$cfmIsPrimary] . " G=" . [:typeof $cfmG])')
 echo "$out" | grep -qx "P=true G=array" && ok "cm1: \$cfmIsPrimary still loads the data itself (primary)" || { bad "\$cfmIsPrimary on cm1"; echo "$out" | tail -2; }
 expect 1 '[:len [/file/find where name~"^cfm/vault/.*-vault.bak"]] = 1' "cm1: encrypted vault backup (.bak)"
+}
 
+s_11() {
 step "11. Clean up the archive"
+# cm1 und cm2 zuerst auf v5 - eine Version, die ein Gerät noch meldet, bleibt im Archiv
+mgr '$cfmPush' >/dev/null; agentwait 1 5 cm1; agentwait 3 5 cm2
 out=$(mgr ':global cfmArchivePrune; :put ("AP=" . [$cfmArchivePrune keep=1])')
 # v1-v5: v3 ist kaputt (Schritt 7), v5 das Lease-Release aus Schritt 9 auf allen Ringen
 echo "$out" | grep -q "AP=3" && ok "3 old versions deleted" || bad "archive: $(echo "$out" | tail -1)"
@@ -385,15 +441,20 @@ expect 1 '[:len [/file/find where name="cfm/archive/v3/index.dat"]] = 1' "v3 sta
 mgr '$cfmStatus' | grep "^sw1" | grep -q "bad v" && bad "\$cfmStatus shows the old bad v3 after a newer ok" || ok "\$cfmStatus: old bad v3 hidden after a newer ok"
 expect 1 '[:len [/file/find where name="cfm/archive/v5/index.dat"]] = 1' "v5 stays (used by the rings)"
 # $cfmStatus holt veraltete Stände selbst ab (Soll ≠ Ist): Status von sw1 am Manager künstlich auf v0
+# Der Tick holt jede Minute einige Sekunden lang selbst ab und nähme $cfmStatus die Arbeit weg: so lange aus
+r 1 '/system/scheduler/disable [find name="cfm-mgr-tick"]' >/dev/null; waitfor 1 '[:len [/system/script/job/find where script="cfm-mgr-tick"]] = 0' 60
 v0=$(stat sw1 v)
-out=$(mgr ':global cfmJson; :global cfmWrite; :global cfmStColT; :set cfmStColT ({}); :local s [$cfmJson "cfm/state/sw1/status.dat"]; :set ($s->"v") 0; $cfmWrite "cfm/state/sw1/status.dat" [:serialize to=json $s]; :global cfmStatus; $cfmStatus')
+out=$(mgr ':global cfmJson; :global cfmWrite; :global cfmStColT; :set cfmStColT ({}); :local s [$cfmJson "cfm-ram/state/sw1/status.dat"]; :set ($s->"v") 0; $cfmWrite "cfm-ram/state/sw1/status.dat" [:serialize to=json $s]; :global cfmStatus; $cfmStatus')
 echo "$out" | grep -q "^$(txr MGR027 fr=".* sw1.*")" && ! echo "$out" | grep "^sw1" | grep -q " v0 " && [ "$(stat sw1 v)" = "$v0" ] && ok "\$cfmStatus fetches the outdated state of sw1 itself (v$v0)" || { bad "\$cfmStatus without a fresh state"; echo "$out" | head -4; }
 # Sperre je Gerät 15 s, $cfmPush gibt das Gerät gleich wieder frei (DU1.5 Nachtrag)
-out=$(mgr ':global cfmJson; :global cfmWrite; :global cfmNow; :global cfmStColT; :set ($cfmStColT->"sw1") [$cfmNow]; :local s [$cfmJson "cfm/state/sw1/status.dat"]; :set ($s->"v") 0; $cfmWrite "cfm/state/sw1/status.dat" [:serialize to=json $s]; :global cfmStatus; $cfmStatus')
+out=$(mgr ':global cfmJson; :global cfmWrite; :global cfmNow; :global cfmStColT; :set ($cfmStColT->"sw1") [$cfmNow]; :local s [$cfmJson "cfm-ram/state/sw1/status.dat"]; :set ($s->"v") 0; $cfmWrite "cfm-ram/state/sw1/status.dat" [:serialize to=json $s]; :global cfmStatus; $cfmStatus')
 echo "$out" | grep -q "^$(txr MGR027 fr=".* sw1.*")" && bad "\$cfmStatus: fetched sw1 again within 15 s" || ok "\$cfmStatus: no second fetch of sw1 within 15 s"
-out=$(mgr ':global cfmPush; $cfmPush host=sw1; :delay 8s; :global cfmStatus; $cfmStatus')
+out=$(mgr ':global cfmJson; :global cfmWrite; :global cfmPush; $cfmPush host=sw1; :local s [$cfmJson "cfm-ram/state/sw1/status.dat"]; :set ($s->"v") 0; $cfmWrite "cfm-ram/state/sw1/status.dat" [:serialize to=json $s]; :global cfmStatus; $cfmStatus')
 echo "$out" | grep -q "^$(txr MGR027 fr=".* sw1.*")" && [ "$(stat sw1 v)" = "$v0" ] && ok "\$cfmStatus: fetches sw1 right after \$cfmPush" || { bad "\$cfmStatus after \$cfmPush without fresh state"; echo "$out" | head -4; }
+r 1 '/system/scheduler/enable [find name="cfm-mgr-tick"]' >/dev/null
+}
 
+s_12() {
 step "12. Identity check before the secret push, renew device keys"
 ser=$(stat sw1 serial)
 out=$(mgr ':global cfmVaultGet; :global cfmVaultSet; :global e2eK [$cfmVaultGet "mac.'"$ser"'"]; $cfmVaultSet "mac.'"$ser"'" "falsch"; :put ("SP=" . [$cfmSecretPush host=sw1]); $cfmVaultSet "mac.'"$ser"'" $e2eK')
@@ -405,22 +466,28 @@ echo "$out" | grep -q "$(txr SEC022)" && ok "Rekey sw1" || { bad "Rekey sw1"; ec
 k1=$(mgr ':global cfmVaultGet; :put [$cfmVaultGet "mac.'"$ser"'"]' | tail -1)
 [ -n "$k1" ] && [ "$k0" != "$k1" ] && ok "vault has the new key" || bad "vault key unchanged"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 3; done
+waitrun sw1 "$t0"
 [ "$(stat sw1 t)" != "$t0" ] && [ "$(stat sw1 res)" = ok ] && ok "sw1 accepts the newly signed manifest" || bad "sw1 after rekey: $(stat sw1 res)"
+}
 
-step "13. RouterOS update by command (packages from the manager; in the lab: downgrade to 7.24.1)"
-# Labor: cm1 hat zwei gleichwertige Default-Routen, die über das hier fehlende MGMT-Gateway führt
-# ins Leere -> Internet für den Paket-Download über ether1 (Handobjekte, cfm fasst sie nicht an)
-r 1 '/ip/route/add dst-address=0.0.0.0/1 gateway=10.0.2.2 comment=e2e; /ip/route/add dst-address=128.0.0.0/1 gateway=10.0.2.2 comment=e2e' >/dev/null
+s_13() {
+step "13. RouterOS update by command (packages from the manager; in the lab: downgrade to 7.24.5)"
+inet
 # Probe ohne Auftrag (TODO 37): nennt das fehlende Paket samt Ablageort, lädt nichts, überspringt ph1
-out=$(mgr '$cfmUpgrade ver=7.24.1 all=yes check=yes')
-echo "$out" | grep -q "$(txr "ONB009|ROS010" host=".*ph1" name=".*ph1")" && echo "$out" | grep -q "routeros-7.24.1.npk: $(txr ROS036)" && echo "$out" | grep -q "$(txr ROS042 ver='7.24.1' pdir='cfm/pkg/7.24.1')" && echo "$out" | grep -q "$(txr ROS021)" && ok "check=yes: missing package reported, placeholder skipped" || { bad "check=yes"; echo "$out" | tail -6; }
+out=$(mgr '$cfmUpgrade ver=7.24.5 all=yes check=yes')
+echo "$out" | grep -q "$(txr "ONB009|ROS010" host=".*ph1" name=".*ph1")" && echo "$out" | grep -q "routeros-7.24.5.npk: $(txr ROS036)" && echo "$out" | grep -q "$(txr ROS042 ver='7.24.5' pdir='cfm/pkg/7.24.5')" && echo "$out" | grep -q "$(txr ROS021)" && ok "check=yes: missing package reported, placeholder skipped" || { bad "check=yes"; echo "$out" | tail -6; }
 # upgrade.dat gibt es vor dem ersten Auftrag noch nicht: $cfmJson liefert dann ein leeres Array
-mgr ':global cfmJson; :put ("C=" . [:len [/file/find where name="cfm/pkg/7.24.1/routeros-7.24.1.npk"]] . "/" . [:len [$cfmJson "cfm/meta/upgrade.dat"]])' | grep -q "C=0/0" && ok "check=yes: nothing downloaded, no job" || bad "check=yes downloaded or created a job"
+mgr ':global cfmJson; :put ("C=" . [:len [/file/find where name="cfm/pkg/7.24.5/routeros-7.24.5.npk"]] . "/" . [:len [$cfmJson "cfm/meta/upgrade.dat"]])' | grep -q "C=0/0" && ok "check=yes: nothing downloaded, no job" || bad "check=yes downloaded or created a job"
 echo "$out" | grep "^sw1 " | grep -q "$(txr ROS044 x="[0-9].*")" && ok "sw1 reports the free space (fs)" || bad "sw1 without free space info: $(echo "$out" | grep '^sw1')"
 # Vorabversionen (TODO 36): alpha < beta < rc < fertig, Zusätze wie " (stable)" zählen nicht
 out=$(mgr ':global cfmVerGe; :local n 0; :foreach c in={{"7.25beta5";"7.24.4";true};{"7.24.4";"7.25beta5";false};{"7.25rc1";"7.25beta5";true};{"7.25";"7.25rc2";true};{"7.25rc2";"7.25";false};{"7.25.1";"7.25";true};{"7.25beta10";"7.25beta9";true};{"7.25alpha1";"7.25beta1";false};{"7.24.5 (stable)";"7.24.5";true};{"7.24";"7.24.0";true};{"7.9";"7.24.5";false};{"7.25beta5";"7.25beta5";true}} do={ :if ([$cfmVerGe ($c->0) ($c->1)] = ($c->2)) do={ :set n ($n + 1) } else={ :put ("FALSCH " . ($c->0) . " >= " . ($c->1)) } }; :put ("VG=" . $n)')
 echo "$out" | grep -q "VG=12" && ok "\$cfmVerGe: 12 cases with pre-release versions" || { bad "\$cfmVerGe"; echo "$out" | grep FALSCH; }
+# erlaubte Versionen laut device-mode (lesbar ab 7.25.3): Bereiche mit und ohne Stern; ein verbotenes Ziel gibt keinen Auftrag
+out=$(mgr ':global cfmVerIn; :local n 0; :local av "7.24.4..7.*,7.23.7..7.23.*,6.49.22..6.49.*,7.1.5"; :foreach c in={{"7.24.4";true};{"7.24.3";false};{"7.25.3";true};{"7.26beta5";true};{"7.23.7";true};{"7.23.6";false};{"7.22.1";false};{"6.49.30";true};{"6.50";false};{"8.0";false};{"7.1.5";true};{"7.1.6";false}} do={ :if ([$cfmVerIn ($c->0) $av] = ($c->1)) do={ :set n ($n + 1) } else={ :put ("FALSCH " . ($c->0)) } }; :if ([$cfmVerIn "7.24.1" "7186604..7ffffff,7.23.7+,6.49.22+"]) do={ :set n ($n + 1) }; :put ("VI=" . $n)')
+echo "$out" | grep -q "VI=13" && ok "\$cfmVerIn: 13 cases with ranges" || { bad "\$cfmVerIn"; echo "$out" | grep FALSCH; }
+if stat sw1 av | grep -q '[.][.]7[.][*]'; then
+  mgr '$cfmUpgrade ver=7.20.1 host=sw1 check=yes' | grep -q "$(txr ROS046 name=sw1 ver=7.20.1 av='.*')" && ok "check=yes: version outside allowed-versions refused" || bad "7.20.1 not refused, av=$(stat sw1 av)"
+fi
 # Beta der nächsten Unterversion des Images (7.24.x -> 7.25beta5, 7.25rc1 -> 7.26beta5)
 mi=$(r 2 ':put [/system/resource/get version]' | head -1 | sed -E 's/^7\.([0-9]+).*/\1/')
 nb="7.$((mi + 1))beta5"
@@ -429,41 +496,41 @@ echo "$out" | grep "^sw1 " | grep -q "upgrade" && ok "check=yes: beta of the nex
 # (a) sw1: Wartungsfenster in einer Stunde -> Paket wird sofort geladen, Neustart geplant
 now=$(r 1 ':put ([/system/clock/get date] . " " . [/system/clock/get time])' | head -1)
 at=$(date -d "@$(( $(date -d "$now" +%s) + 3600 ))" '+%Y-%m-%d %H:%M')
-out=$(mgr '$cfmUpgrade ver=7.24.1 host=sw1 at="'"$at"'"')
-echo "$out" | grep -q "$(txr ROS032 name="sw1" how="downgrade" ver="7.24.1" w="am $at")" && ok "job sw1 for the maintenance window $at" || { bad "job sw1"; echo "$out" | tail -3; }
-expect 1 '[/file/get [find where name="cfm/pkg/7.24.1/routeros-7.24.1.npk"] size] > 1000000' "cm1: package 7.24.1 (x86) downloaded before the rollout"
+out=$(mgr '$cfmUpgrade ver=7.24.5 host=sw1 at="'"$at"'"')
+echo "$out" | grep -q "$(txr ROS032 name="sw1" how="downgrade" ver="7.24.5" w="am $at")" && ok "job sw1 for the maintenance window $at" || { bad "job sw1"; echo "$out" | tail -3; }
+expect 1 '[/file/get [find where name="cfm/pkg/7.24.5/routeros-7.24.5.npk"] size] > 1000000' "cm1: package 7.24.5 (x86) downloaded before the rollout"
 # SFTP zwischen CHRs ist langsam (~100 KB/s): das 20-MB-Paket braucht einige Minuten
 for _ in $(seq 1 100); do r 2 ':put [:len [/system/scheduler/find where name="cfm-upgrade"]]' | grep -qx 1 && break; sleep 6; done
-expect 2 '[:tostr [/system/scheduler/get [find where name="cfm-upgrade"] start-time]] = "'"${at#* }"':00" and [/file/get [find where name="routeros-7.24.1.npk"] size] > 1000000' "sw1: package downloaded, reboot planned for $at"
-mgr '$cfmUpgrade ver=7.24.1 host=sw1 check=yes' | grep -q "$(txr ROS028)cfm/pkg/7.24.1/" && ok "check=yes: package present" || bad "check=yes after the download"
-mgr ':global cfmPkgOk; :put ("NPK=" . [$cfmPkgOk "cfm/pkg/7.24.1/routeros-7.24.1.npk"])' | grep -q "NPK=true" && ok "NPK signature of the real package detected" || bad "NPK signature not detected"
+expect 2 '[:tostr [/system/scheduler/get [find where name="cfm-upgrade"] start-time]] = "'"${at#* }"':00" and [/file/get [find where name="routeros-7.24.5.npk"] size] > 1000000' "sw1: package downloaded, reboot planned for $at"
+mgr '$cfmUpgrade ver=7.24.5 host=sw1 check=yes' | grep -q "$(txr ROS028)cfm/pkg/7.24.5/" && ok "check=yes: package present" || bad "check=yes after the download"
+mgr ':global cfmPkgOk; :put ("NPK=" . [$cfmPkgOk "cfm/pkg/7.24.5/routeros-7.24.5.npk"])' | grep -q "NPK=true" && ok "NPK signature of the real package detected" || bad "NPK signature not detected"
 # zu wenig Platz (TODO 38): gemeldeten Wert von cm2 kurz auf 5 MB setzen -> kein Auftrag, Status zurück
-out=$(mgr ':global cfmJson; :global cfmWrite; :global cfmRead; :local f "cfm/state/cm2/status.dat"; :local raw [$cfmRead $f]; :local s [$cfmJson $f]; :set ($s->"fs") 5000000; $cfmWrite $f [:serialize to=json $s]; :onerror e in={ $cfmUpgrade ver=7.24.1 host=cm2 check=yes; $cfmUpgrade ver=7.24.1 host=cm2 } do={ :put ("ERR " . $e) }; $cfmWrite $f $raw')
+out=$(mgr ':global cfmJson; :global cfmWrite; :global cfmRead; :local f "cfm-ram/state/cm2/status.dat"; :local raw [$cfmRead $f]; :local s [$cfmJson $f]; :set ($s->"fs") 5000000; $cfmWrite $f [:serialize to=json $s]; :onerror e in={ $cfmUpgrade ver=7.24.5 host=cm2 check=yes; $cfmUpgrade ver=7.24.5 host=cm2 } do={ :put ("ERR " . $e) }; $cfmWrite $f $raw')
 echo "$out" | grep "^cm2 " | grep -q "$(txr ROS025)" && echo "$out" | grep -q "$(txr ROS030 name="cm2")" && echo "$out" | grep -q "$(txr ROS031)" && ok "manager: no job with too little space" || { bad "space check on the manager"; echo "$out" | tail -4; }
 mgr ':global cfmJson; :put ("N=" . [:len [$cfmJson "cfm/meta/upgrade.dat"]])' | grep -q "N=1" && ok "only the job for sw1 open" || bad "jobs after the space check: $(mgr ':global cfmJson; :put [:tostr [$cfmJson "cfm/meta/upgrade.dat"]]' | tail -1 | cut -c1-80)"
 # Pakete offener Aufträge auf den Backup spiegeln (TODO 7): nach einer Beförderung laden die Geräte dort
-psz=$(r 1 ':put [/file/get [find where name="cfm/pkg/7.24.1/routeros-7.24.1.npk"] size]' | tail -1 | tr -dc 0-9)
+psz=$(r 1 ':put [/file/get [find where name="cfm/pkg/7.24.5/routeros-7.24.5.npk"] size]' | tail -1 | tr -dc 0-9)
 mirror 150 | grep -q MIR=true || echo "    (mirror run on cm2 without answer)"
-for _ in $(seq 1 60); do [ "$(r 3 ':onerror e in={ :put [/file/get [find where name="cfm/pkg/7.24.1/routeros-7.24.1.npk"] size] } do={ :put 0 }' | tail -1 | tr -dc 0-9)" = "$psz" ] && break; sleep 5; done
-expect 3 '[/file/get [find where name="cfm/pkg/7.24.1/routeros-7.24.1.npk"] size] = '"$psz"' and [:tostr ([:deserialize from=json [/file/get cfm/meta/upgrade.dat contents]]->"sw1"->"path")] = "cfm/pkg/7.24.1"' "cm2 (backup): package of the open job mirrored, job with its own storage"
+for _ in $(seq 1 60); do [ "$(r 3 ':onerror e in={ :put [/file/get [find where name="cfm/pkg/7.24.5/routeros-7.24.5.npk"] size] } do={ :put 0 }' | tail -1 | tr -dc 0-9)" = "$psz" ] && break; sleep 5; done
+expect 3 '[/file/get [find where name="cfm/pkg/7.24.5/routeros-7.24.5.npk"] size] = '"$psz"' and [:tostr ([:deserialize from=json [/file/get cfm/meta/upgrade.dat contents]]->"sw1"->"path")] = "cfm/pkg/7.24.5"' "cm2 (backup): package of the open job mirrored, job with its own storage"
 # (b) cm2: sofort -> Download, Neustart, Downgrade, Rückmeldung
-out=$(mgr '$cfmUpgrade ver=7.24.1 host=cm2')
-echo "$out" | grep -q "$(txr ROS032 name="cm2" how="downgrade" ver="7.24.1" w="$(txr ROS039)")" && ok "job cm2 (immediately)" || { bad "job cm2"; echo "$out" | tail -3; }
-for _ in $(seq 1 100); do [ "$(stat cm2 ros | cut -d' ' -f1)" = 7.24.1 ] && break; sleep 6; done
-[ "$(stat cm2 ros | cut -d' ' -f1)" = 7.24.1 ] && ok "cm2 runs 7.24.1 (downgrade immediately)" || bad "cm2: $(stat cm2 ros) $(stat cm2 upg)"
+out=$(mgr '$cfmUpgrade ver=7.24.5 host=cm2')
+echo "$out" | grep -q "$(txr ROS032 name="cm2" how="downgrade" ver="7.24.5" w="$(txr ROS039)")" && ok "job cm2 (immediately)" || { bad "job cm2"; echo "$out" | tail -3; }
+for _ in $(seq 1 100); do [ "$(statw cm2 ros | cut -d' ' -f1)" = 7.24.5 ] && break; sleep 2; done
+[ "$(stat cm2 ros | cut -d' ' -f1)" = 7.24.5 ] && ok "cm2 runs 7.24.5 (downgrade immediately)" || bad "cm2: $(stat cm2 ros) $(stat cm2 upg)"
 # (c) sw1: Auftrag zurückziehen -> geplanter Neustart und Paket verschwinden
 mgr '$cfmUpgrade cancel=yes host=sw1' >/dev/null
 for _ in $(seq 1 30); do r 2 ':put [:len [/system/scheduler/find where name="cfm-upgrade"]]' | grep -qx 0 && break; sleep 3; done
-expect 2 '[:len [/system/scheduler/find where name="cfm-upgrade"]] = 0 and [:len [/file/find where name="routeros-7.24.1.npk"]] = 0' "sw1: withdrawn job - reboot and package removed"
+expect 2 '[:len [/system/scheduler/find where name="cfm-upgrade"]] = 0 and [:len [/file/find where name="routeros-7.24.5.npk"]] = 0' "sw1: withdrawn job - reboot and package removed"
 for _ in $(seq 1 30); do mgr ':global cfmJson; :put ("N=" . [:len [$cfmJson "cfm/meta/upgrade.dat"]])' | grep -q "N=0" && break; sleep 4; done
 mgr ':global cfmJson; :put ("N=" . [:len [$cfmJson "cfm/meta/upgrade.dat"]])' | grep -q "N=0" && ok "finished jobs removed" || bad "jobs still open"
 # (d) der Agent prüft den Platz selbst (TODO 38): Auftrag mit übergroßer Paketangabe direkt in upgrade.dat
-mgr ':global cfmJson; :global cfmWrite; :global cfmManifests; :global cfmNow; :local o [$cfmJson "cfm/meta/upgrade.dat"]; :set ($o->"sw1") ({"rv"="v7.24.1";"at"="";"id"=("i" . [$cfmNow]);"how"="downgrade";"path"="cfm/pkg/7.24.1";"files"={{"routeros-7.24.1.npk";900000000}}}); $cfmWrite "cfm/meta/upgrade.dat" [:serialize to=json $o]; $cfmManifests; $cfmPush host=sw1' >/dev/null
-for _ in $(seq 1 30); do stat sw1 upg | grep -q "^$(txr APL033)" && break; sleep 4; done
+mgr ':global cfmJson; :global cfmWrite; :global cfmManifests; :global cfmNow; :local o [$cfmJson "cfm/meta/upgrade.dat"]; :set ($o->"sw1") ({"rv"="v7.24.5";"at"="";"id"=("i" . [$cfmNow]);"how"="downgrade";"path"="cfm/pkg/7.24.5";"files"={{"routeros-7.24.5.npk";900000000}}}); $cfmWrite "cfm/meta/upgrade.dat" [:serialize to=json $o]; $cfmManifests; $cfmPush host=sw1' >/dev/null
+for _ in $(seq 1 30); do statw sw1 upg | grep -q "^$(txr APL033)" && break; sleep 2; done
 stat sw1 upg | grep -q "^$(txr APL033)" && ok "sw1: agent downloads nothing with too little space ($(stat sw1 upg))" || bad "sw1 space check: '$(stat sw1 upg)'"
-expect 2 '[:len [/file/find where name="routeros-7.24.1.npk"]] = 0 and [:len [/system/scheduler/find where name="cfm-upgrade"]] = 0' "sw1: no package downloaded, no reboot planned"
+expect 2 '[:len [/file/find where name="routeros-7.24.5.npk"]] = 0 and [:len [/system/scheduler/find where name="cfm-upgrade"]] = 0' "sw1: no package downloaded, no reboot planned"
 mgr '$cfmUpgrade cancel=yes host=sw1' >/dev/null
-for _ in $(seq 1 30); do [ -z "$(stat sw1 upg)" ] && break; sleep 3; done
+for _ in $(seq 1 30); do [ -z "$(statw sw1 upg)" ] && break; sleep 2; done
 [ -z "$(stat sw1 upg)" ] && ok "sw1: job withdrawn, message gone" || bad "sw1 after the withdrawal: $(stat sw1 upg)"
 r 1 '/file/add name="cfm/pkg/7.0.0/routeros-7.0.0.npk" contents="x"' >/dev/null
 # keine NPK-Kennung: die Probe meldet das, ohne die Datei anzufassen (TODO 37)
@@ -474,9 +541,9 @@ out=$(mgr ':global cfmPkgFetch; :put ("E=" . ([$cfmPkgFetch ver=7.0.1 arch=x86_6
 echo "$out" | grep -q "E=$(txr ROS003 n=3)" && echo "$out" | grep -q "$(txr ROS038 n=3)" && ok "package download: three attempts, then error" || { bad "package download with retry"; echo "$out" | tail -4; }
 expect 1 '[:len [/log/find where message~"^cfm-ROS002 .*routeros-7.0.1.npk.* 2 "]] = 1 and [:len [/file/find where name~"7.0.1"]] <= 1 and [:len [/file/find where name="cfm/pkg/7.0.1/routeros-7.0.1.npk"]] = 0' "package download: warning per failed attempt, no leftovers"
 mgr '$cfmPkgPrune' >/dev/null
-expect 1 '[:len [/file/find where name~"^cfm/pkg/7.0.0"]] = 0 and [:len [/file/find where name="cfm/pkg/7.24.1/routeros-7.24.1.npk"]] = 1' "package version without use deleted, 7.24.1 stays"
+expect 1 '[:len [/file/find where name~"^cfm/pkg/7.0.0"]] = 0 and [:len [/file/find where name="cfm/pkg/7.24.5/routeros-7.24.5.npk"]] = 1' "package version without use deleted, 7.24.5 stays"
 
-# (e) eingebautes Update über einen Spiegel (TODO 38, DV1.5): cm2 von 7.24.1 zurück auf die Version
+# (e) eingebautes Update über einen Spiegel (TODO 38, DV1.5): cm2 von 7.24.5 zurück auf die Version
 #     des Images; tools/upgrade-mirror.py lauscht auf LABPORT+90, die VMs erreichen ihn als 10.0.2.100
 tv=$(r 1 ':put [/system/resource/get version]' | head -1 | cut -d' ' -f1)
 mkdir -p "$LAB/mirror"
@@ -485,12 +552,12 @@ mpid=$!
 sleep 3
 out=$(mgr "\$cfmUpgrade ver=$tv host=cm2 via=mirror mirror=10.0.2.100 check=yes")
 echo "$out" | grep "^cm2 " | grep -q "$(txr ROS019 vt="$(txr ROS018 mip=10.0.2.100)")" && echo "$out" | grep -q "$(txr ROS021)" && ok "check=yes with via=mirror" || { bad "check=yes via=mirror"; echo "$out" | tail -3; }
-mgr '$cfmUpgrade ver=7.24.1 host=sw1 via=internet check=yes' | grep "^sw1 " | grep -q "$(txr ROS020)" && ok "via=internet: downgrade refused" || bad "via=internet with downgrade"
+mgr '$cfmUpgrade ver=7.24.5 host=sw1 via=internet check=yes' | grep "^sw1 " | grep -q "$(txr ROS020)" && ok "via=internet: downgrade refused" || bad "via=internet with downgrade"
 out=$(mgr ':onerror e in={ $cfmUpgrade ver=7.24.9 host=cm2 via=mirror } do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "ERR $(txr ROS040)" && ok "via=mirror without address refused" || { bad "via=mirror without address"; echo "$out" | tail -3; }
 out=$(mgr "\$cfmUpgrade ver=$tv host=cm2 via=mirror mirror=10.0.2.100")
-echo "$out" | grep -q "$(txr ROS022 name=cm2 ver="$tv" vt="$(txr ROS018 mip=10.0.2.100)" w="$(txr ROS039)")" && ok "job cm2 via the mirror" || { bad "Auftrag cm2 via=mirror"; echo "$out" | tail -3; }
-for _ in $(seq 1 100); do [ "$(stat cm2 ros | cut -d' ' -f1)" = "$tv" ] && break; sleep 6; done
+echo "$out" | grep -q "$(txr ROS022 name=cm2 ver="$tv" vt="$(txr ROS018 mip=10.0.2.100)" w="$(txr ROS039)")" && ok "job cm2 via the mirror" || { bad "job cm2 via=mirror"; echo "$out" | tail -3; }
+for _ in $(seq 1 100); do [ "$(statw cm2 ros | cut -d' ' -f1)" = "$tv" ] && break; sleep 2; done
 [ "$(stat cm2 ros | cut -d' ' -f1)" = "$tv" ] && ok "cm2 runs $tv (built-in update from the mirror)" || { bad "cm2 via=mirror: $(stat cm2 ros) $(stat cm2 upg)"; tail -5 "$LAB/mirror.log"; }
 grep -q "GET /routeros/$tv/routeros-$tv.npk" "$LAB/mirror.log" && ok "package came from the mirror" || bad "no package fetch at the mirror"
 for _ in $(seq 1 40); do r 3 ':put ("M=" . [:len [/ip/dns/static/find where comment="cfm-sys:upgrade-mirror"]] . [/system/package/update/get mode])' | grep -q "M=0https" && break; sleep 5; done
@@ -498,29 +565,19 @@ if r 3 ':put ([:len [/ip/dns/static/find where comment="cfm-sys:upgrade-mirror"]
   bad "cm2: mirror entry or mode=http stayed"; r 3 ':put ("DNS=" . [:len [/ip/dns/static/find where comment="cfm-sys:upgrade-mirror"]] . " mode=" . [/system/package/update/get mode] . " state=" . [/file/get cfm/state.json contents])' | tail -1; fi
 kill $mpid 2>/dev/null
 
-mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"ph1"); $cfmInvSave $i' >/dev/null
+invdel ph1
+}
 
+s_14() {
 step "14. Cabling (LLDP, network map) and Wi-Fi (PPSK, channels)"
-applied() { # applied <name> [rolle]: Lauf erzwingen und abwarten, true bei res=ok. Vorher warten, bis kein
-  # Agent-Lauf mehr läuft (sonst "Agent läuft bereits", der erzwungene Lauf kommt erst per Retry).
-  # Bis zu 3 Versuche: Synchronisiert cm2 als Backup gerade seinen Spiegel, läuft der Abruf des
-  # Agenten vom Primary gelegentlich in einen Timeout ("kein Manager erreichbar", kein Report).
-  # Mit Rolle (nach invrole) zählt nur ein Report mit dieser Rolle: Ein verspäteter Report des vorigen Laufs
-  # ändert t ebenso, der erzwungene Lauf kam dann nicht (Lab 2026-11-28 und 2026-12-05, cm2 ohne ap).
-  local vm t0 n want="${2:-}"; case $1 in cm1) vm=1;; sw1) vm=2;; cm2) vm=3;; esac
-  _ar() { [ "$(stat "$1" t)" != "$t0" ] && { [ -z "$want" ] || [ "$(stat "$1" role)" = "$want" ]; }; }
-  for n in 1 2 3; do
-    for _ in $(seq 1 40); do r "$vm" ':put [:len [/system/script/job/find where script="cfm-agent"]]' | tail -1 | grep -qx 0 && break; sleep 3; done
-    t0=$(stat "$1" t); mgr "\$cfmPush host=$1 force=yes" >/dev/null
-    for _ in $(seq 1 60); do _ar "$1" && break; sleep 4; done
-    _ar "$1" && break
-    echo "    ($1: no report${want:+ with role $want} after the push, attempt $n)"
-  done
-  _ar "$1" && [ "$(stat "$1" res)" = ok ]; }
 # alle Geräte melden ihre Nachbarn mit dem nächsten Lauf
 for h in sw1 cm2 cm1; do mgr "\$cfmPush host=$h force=yes" >/dev/null; done
-for _ in $(seq 1 40); do [ -n "$(stat sw1 nb)" ] && [ -n "$(stat cm2 nb)" ] && [ -n "$(stat cm1 nb)" ] && break; sleep 5; done
-out=$(mgr '$cfmLinks')
+# bis beide Links stehen: LLDP meldet nur alle 30 s, und cm1 kann noch einen Stand haben, in dem cm2 "CHR" hieß
+for _ in $(seq 1 30); do
+  out=$(mgr '$cfmLinks')
+  echo "$out" | grep -qE "^(cm1 +ether2 +sw1 +ether2|sw1 +ether2 +cm1 +ether2) +ok" && echo "$out" | grep -qE "^(cm1 +ether3 +cm2 +ether2|cm2 +ether2 +cm1 +ether3) +ok" && break
+  sleep 3
+done
 echo "$out" | grep -qE "^(cm1 +ether2 +sw1 +ether2|sw1 +ether2 +cm1 +ether2) +ok" && ok "link cm1:ether2 - sw1:ether2 (both sides report)" || { bad "link cm1-sw1 missing"; echo "$out" | tail -8; }
 echo "$out" | grep -qE "^(cm1 +ether3 +cm2 +ether2|cm2 +ether2 +cm1 +ether3) +ok" && ok "link cm1:ether3 - cm2:ether2 (both sides report)" || bad "link cm1-cm2 missing"
 # MNDP über einen Bridge-Port ohne Adresse hat die Quelle 0.0.0.0. Hinter einem Access-Port (PVE vor den
@@ -582,7 +639,7 @@ echo "$out" | grep -qE "✘ cm1 ether1 +$(txe TNC026)" && echo "$out" | grep -qE
 # Start-Import (Baustein 2): der Plan, den netbox-import.py aus cfm baut, passt ohne Abweichung zum Abgleich
 python3 "$ROOT/tools/netbox-import.py" --site labor --state "$LAB/nb-state" --save-plan "$LAB/nb-import.json" >/dev/null 2>&1
 out=$(CFM_LANG=$LANGX python3 "$ROOT/tools/netbox-compare.py" --plan "$LAB/nb-import.json" --state "$LAB/nb-state" 2>&1)
-echo "$out" | grep -qE "^($(txe TNC073 a=0)|$(txe TNC074))" && ok "NetBox import: plan from cfm without differences" || { bad "NetBox-Import: Plan weicht ab"; echo "$out" | tail -8; }
+echo "$out" | grep -qE "^($(txe TNC073 a=0)|$(txe TNC074))" && ok "NetBox import: plan from cfm without differences" || { bad "NetBox import: plan differs"; echo "$out" | tail -8; }
 # Gerätesuche (TODO 53): live über die drei VMs; im Labor gibt es nur die Geräte selbst – ihren Ort liefert LLDP
 mgr '$cfmFind' | grep -q "$(txr NET016)" && ok "\$cfmFind without arguments: usage" || bad "\$cfmFind without arguments"
 swm=$(stat sw1 mac)
@@ -790,7 +847,7 @@ expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:
 # Rolle gleicht einen abweichenden Eintrag an das Profil an; ein zweiter Lauf ändert nichts mehr.
 # Erst den Folge-Apply des Secret-Push abwarten: sein verspäteter Report ließ applied sonst vor dem erzwungenen Lauf
 # zurückkehren, der Eintrag stand noch auf dem falschen Wert (Labor 2026-12-07, 1 von 16 Läufen)
-for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
+for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-mgr-follow"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 1 '/interface/wifi/security/multi-passphrase/set [find comment="cfm:mpp:iot"] passphrase="falsch-12345"' >/dev/null
 applied cm1 && ok "cm1 applied again (entry differed)" || bad "cm1: $(stat cm1 res)"
 expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot"] passphrase] = "lab-iot-psk-1" and [:len [/log/find where message~"^cfm-WIF013 .*iot"]] >= 1' "cm1: role aligns the group entry with the profile"
@@ -808,7 +865,7 @@ ppskdiag() {
 # ppskOnly: kein Eintrag für die normale Passphrase (Probelauf zeigt das Entfernen); Prüfungen
 mgr ':global e2eWp [/file/get [/file/find name="cfm/work/wifi.rsc"] contents]; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eWp . ":set (\$cfmWifi->\"ssids\"->\"iot\"->\"ppskOnly\") \"yes\"\n")' >/dev/null
 # Agent auf cm1 erst frei werden lassen (Folge-Apply/Secret-Push nach dem Apply): sonst "keine Antwort vom Probelauf"
-for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
+for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-mgr-follow"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 out=$(mgr '$cfmPlan host=cm1')
 echo "$out" | grep -q "$(txr APL064 m="/interface/wifi/security/multi-passphrase" k="mpp:iot.*")" && ! echo "$out" | grep -q "mpp:iot.gast$" && ok "ppskOnly: dry run removes only the entry of the normal passphrase" || { bad "ppskOnly in the dry run"; echo "$out" | grep -i "mpp\|Plan\|Probelauf\|Fehler\|failure" | tail -5; echo "$out" | tail -3; mgr ':foreach f in=[/file/find where name~"/plan/m/"] do={ :put ("MF " . [/file/get $f name]) }' | head -5; ppskdiag; }
 out=$(mgr ':global cfmCheck; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=([/file/get [/file/find name="cfm/work/wifi.rsc"] contents] . ":set (\$cfmWifi->\"ssids\"->\"main\"->\"ppskOnly\") \"yes\"\n:set (\$cfmWifi->\"ssids\"->\"guest\"->\"ppskOnly\") \"ja\"\n"); :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
@@ -954,7 +1011,7 @@ r 1 '/system/script/run cfm-ssid-guest-on' >/dev/null
 expect 1 '[:pick [/file/get cfm/ssid-guest.txt contents] 0 3] = "on " and [:tonum [:pick [/file/get cfm/ssid-guest.txt contents] 3 99]] > ([:tonsec [:timestamp]] / 1000000000 + 170000)' "state on with expiry in 50 h"
 [ -n "$s0" ] && [ "$(r 1 "$sig" | tail -1)" = "$s0" ] && ok "switching leaves the rules unchanged (wprov as before)" || bad "rules changed after switching: $(r 1 "$sig" | tail -1)"
 t0=$(stat cm1 t); mgr '$cfmPush host=cm1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat cm1 t)" != "$t0" ] && break; sleep 4; done
+waitrun cm1 "$t0"
 r 1 ':global cfmSsidguest; :put ("S=" . $cfmSsidguest)' | grep -q "S=on" && expect 1 '[:pick [/file/get cfm/ssid-guest.txt contents] 0 3] = "on "' "apply keeps the state on" || bad "apply lost the state on"
 expect 1 '[:find [:tostr [/interface/wifi/provisioning/get [find where comment~"^cfm:wprov" and supported-bands=2ghz-ax] slave-configurations]] "cfm-iot"] < [:find [:tostr [/interface/wifi/provisioning/get [find where comment~"^cfm:wprov" and supported-bands=2ghz-ax] slave-configurations]] "cfm-guest"]' "rules: switchable guest SSID behind the fixed IoT SSID"
 r 1 '/system/script/run cfm-ssid-guest-off' >/dev/null
@@ -971,20 +1028,20 @@ mgr ':global e2eW; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=$e2e
 out=$(mgr '$cfmSniff host=cm2 mac=02:00:00:00:00:01')
 echo "$out" | grep -q "$(txr SNF004)" && ok "\$cfmSniff: not on a device without role router/manager" || { bad "\$cfmSniff without router role"; echo "$out" | tail -2; }
 smac=$(r 2 ':put [/interface/bridge/get [find name="bridge"] mac-address]' | tail -1 | tr -d '\r ')
-out=$(mgr '$cfmSniff host=sw1 mac='"$smac"' duration=20s max=2')
-echo "$out" | grep -q "$(txr "SNF006|SNF024|SNF034" host="sw1.*")" && ok "\$cfmSniff starts on sw1 ($smac, 20 s)" || { bad "\$cfmSniff Start"; echo "$out" | tail -3; }
-expect 2 '[/tool/sniffer/get running] and [:len [/system/scheduler/find where name="cfm-sniff-stop"]] = 1 and [/tool/sniffer/get file-name] = "cfm/out/sniff.pcap"' "sw1: sniffer runs with MAC filter, file under cfm/out, stop by scheduler"
+out=$(mgr '$cfmSniff host=sw1 mac='"$smac"' duration=10s max=2')
+echo "$out" | grep -q "$(txr "SNF006|SNF024|SNF034" host="sw1.*")" && ok "\$cfmSniff starts on sw1 ($smac, 10 s)" || { bad "\$cfmSniff Start"; echo "$out" | tail -3; }
+expect 2 '[/tool/sniffer/get running] and [:len [/system/scheduler/find where name="cfm-sniff-stop"]] = 1 and [/tool/sniffer/get file-name] = "cfm/sniff.pcap"' "sw1: sniffer runs with MAC filter, file under cfm/, stop by scheduler"
 r 1 '/ping 192.168.10.21 count=10 interval=200ms' >/dev/null
-sleep 85
+sleep 72
 mgr '$cfmSniffTick' >/dev/null
 expect 1 '[:len [/file/find where name~"^cfm/sniff/sw1-.*\\.pcap\$" and size>24]] = 1 and [:len [/file/find where name="cfm/meta/sniff.dat"]] = 0' "cm1: capture fetched after expiry (cfm/sniff/sw1-…pcap), job done"
-expect 2 '![/tool/sniffer/get running] and [:len [/file/find where name="cfm/out/sniff.pcap"]] = 0 and [:len [/system/scheduler/find where name="cfm-sniff-stop"]] = 0' "sw1: sniffer stopped, file and scheduler gone"
+expect 2 '![/tool/sniffer/get running] and [:len [/file/find where name="cfm/sniff.pcap"]] = 0 and [:len [/system/scheduler/find where name="cfm-sniff-stop"]] = 0' "sw1: sniffer stopped, file and scheduler gone"
 mgr '$cfmSniff' | grep -q "cfm/sniff/sw1-" && ok "\$cfmSniff without host: overview names the capture" || bad "\$cfmSniff overview"
 # Auf dem Manager selbst (Router und Manager in einem): Datei gleich unter cfm/sniff/, nichts abzuholen
-out=$(mgr '$cfmSniff host=cm1 mac='"$smac"' duration=15s max=1')
+out=$(mgr '$cfmSniff host=cm1 mac='"$smac"' duration=10s max=1')
 expect 1 '[/tool/sniffer/get running] and [/tool/sniffer/get file-name] ~ "^cfm/sniff/cm1-.*\\.pcap\$"' "cm1 (manager): sniffer writes directly to cfm/sniff/"
 r 1 '/ping 192.168.10.21 count=5 interval=200ms' >/dev/null
-sleep 80
+sleep 72
 mgr '$cfmSniffTick' >/dev/null
 expect 1 '![/tool/sniffer/get running] and [:len [/file/find where name~"^cfm/sniff/cm1-.*\\.pcap\$"]] = 1 and [:len [/file/find where name="cfm/meta/sniff.dat"]] = 0 and [:len [/system/scheduler/find where name="cfm-sniff-stop"]] = 0' "cm1: capture on the manager itself finished, file in cfm/sniff/, job done"
 r 1 '/file/remove [find where name~"^cfm/sniff/"]' >/dev/null
@@ -993,7 +1050,9 @@ out=$(mgr ':onerror e in={ $cfmSniff host=sw1 mac='"$smac"' duration=15s max=1 m
 echo "$out" | grep -q "cfm-SNF021.*ether2.*sw1" && ok "\$cfmSniff mirror=: clear message without switch chip" || { bad "\$cfmSniff mirror without switch chip"; echo "$out" | tail -3; }
 expect 2 '![/tool/sniffer/get running] and [:len [/system/scheduler/find where name="cfm-sniff-stop"]] = 0' "sw1: no capture started without mirror"
 expect 1 '[:len [/file/find where name="cfm/meta/sniff.dat"]] = 0' "cm1: no job without mirror"
+}
 
+s_14b() {
 step "14b. Existing devices: hostfile gw/dns/ntp/cpuVlans/bridgeFrames (cm2), enroll without apply (sw1)"
 f14=$fail
 # cm2 ist kein Router und per Bootstrap aufgenommen: prüft zugleich, dass die Rolle base die
@@ -1002,13 +1061,13 @@ mgr ':global e2eC [/file/get [/file/find name="cfm/work/hosts/cm2.rsc"] contents
 rv=$(mgr '$cfmRelease msg=" Hostfile-Overrides" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 # cm2 ist Backup-Manager: Fällt sein Apply in den eigenen Spiegel-Sync, wartet sein Agent auf den SFTP des
 # Primary (Wiederholungen bis 2 min, DM3.2) - deshalb bis zu 6 min
-agentwait 3 "$rv" cm2 90 && [ "$(stat cm2 res)" = ok ] && ok "cm2 applied v$rv (hostfile overrides)" || bad "cm2 Apply v$rv: $(stat cm2 res)"
+agentwait 3 "$rv" cm2 360 && [ "$(stat cm2 res)" = ok ] && ok "cm2 applied v$rv (hostfile overrides)" || bad "cm2 Apply v$rv: $(stat cm2 res)"
 expect 3 '[:len [/ip/route/find where dst-address="0.0.0.0/0" and static]] = 1 and [:tostr [/ip/route/get [find where comment="cfm:rt:default"] gateway]] = "192.168.10.254"' "cm2: exactly one default route, gateway from the hostfile (bootstrap route taken over)"
 expect 3 '[:tostr [/ip/dns/get servers]] = "192.168.10.253" and [:tostr [/system/ntp/client/get servers]] ~ "192.168.10.252"' "cm2: DNS and NTP from the hostfile"
 expect 3 '[:tostr [/interface/bridge/vlan/get [find where comment="cfm:bv:20"] tagged]] ~ "bridge" and [/interface/bridge/get bridge frame-types] = "admit-all"' "cm2: cpuVlans (bridge tagged in VLAN 20) and bridgeFrames"
 mgr ':global e2eC; /file/set [/file/find name="cfm/work/hosts/cm2.rsc"] contents=$e2eC' >/dev/null
 rv=$(mgr '$cfmRelease msg=" Overrides zurück" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
-agentwait 3 "$rv" cm2 90 && ok "cm2 applied v$rv (without overrides)" || bad "cm2 Apply v$rv"
+agentwait 3 "$rv" cm2 360 && ok "cm2 applied v$rv (without overrides)" || bad "cm2 Apply v$rv"
 agentwait 2 "$rv" sw1 || true   # sw1 bekommt das Release auch (all=yes): erst abwarten, sonst fällt sein Lauf in die Messung unten
 expect 3 '[:len [/ip/route/find where dst-address="0.0.0.0/0" and static]] = 1 and [:tostr [/ip/route/get [find where comment="cfm:rt:default"] gateway]] = "192.168.10.1" and [/interface/bridge/get bridge frame-types] = "admit-only-vlan-tagged" and !([:tostr [/interface/bridge/vlan/get [find where comment="cfm:bv:20"] tagged]] ~ "bridge")' "cm2: without overrides the MGMT gateway again, tagged only, VLAN 20 without bridge"
 # Enroll ohne ersten Apply: Scheduler aus, kein Agent-Lauf, Probelauf möglich; ein Apply schaltet ihn ein
@@ -1019,10 +1078,13 @@ sleep 20
 [ "$(stat sw1 t)" = "$t0" ] && ok "sw1: no agent run after noapply" || bad "sw1: agent ran despite noapply"
 mgr '$cfmPlan host=sw1' | grep -q "# Plan sw1" && ok "sw1: dry run after noapply" || bad "sw1: dry run after noapply"
 t1=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t1" ] && break; sleep 3; done
+waitrun sw1 "$t1"
 expect 2 '![/system/scheduler/get [find name="cfm-agent"] disabled]' "sw1: apply switches the agent scheduler on again"
 
 [ "$fail" != "$f14" ] && cm2diag 14b
+}
+
+s_14c() {
 step "14c. CAPsMAN as its own role (DW1.5), AP with local fallback without radios (DW1.6)"
 f14=$fail
 invrole() { # invrole <alt> <neu>: Rolle im Inventar ersetzen (Wert muss eindeutig sein), Manifeste neu bauen
@@ -1065,7 +1127,7 @@ out=$(mgr '$cfmPlan host=sw1')
 echo "$out" | grep -qF "$(tx WIF049 id=ap9 l=)" && ! echo "$out" | grep -qF "$(tx WIF049 id=cm2 l=)" && ok "dry run sw1: fixed interfaces of ap9 would be removed, cm2 not (TODO 58)" || { bad "dry run sw1 without a note on ap9"; echo "$out" | grep -i "wif04\|wif05" | tail -3; }
 expect 2 '[:len [/interface/wifi/find where name~"^ap9-"]] = 2' "sw1: the dry run removed nothing"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 3; done
+waitrun sw1 "$t0"
 expect 2 '[:len [/interface/wifi/find where name~"^ap9-"]] = 0 and [:len [/interface/wifi/find where name="cm2-5g"]] = 1 and [:len [/interface/wifi/find where name="foo-2g"]] = 1 and [:len [/log/find where message~"^cfm-WIF050 .*ap9-2g1 ap9-2g"]] = 1' "sw1 (CAPsMAN): interfaces of the removed AP ap9 removed, cm2 and foreign ones stay (TODO 58)"
 r 2 '/interface/wifi/remove [find name~"^(cm2-5g|foo-2g)\$"]; /interface/wifi/configuration/remove [find name~"^(cfm-e2e58|fremd58)\$"]' >/dev/null
 expect 3 '[:tostr [/interface/wifi/cap/get caps-man-addresses]] = "192.168.10.21" and [:tostr [/interface/wifi/cap/get caps-man-names]] = "sw1" and [/interface/wifi/datapath/get [find name="cfm-cap"] comment] = "cfm:wdp-cap cm=sw1"' "cm2: CAP points to sw1 (address and name from the manifest, remembered in the datapath)"
@@ -1105,7 +1167,7 @@ expect 1 '![/ip/service/get [find name=api] disabled] and [/ip/service/get [find
 # Fallback-Anzeige (TODO 40d): Status-Feld wfb passt zum CAP-Zustand (CHR ohne Radios: verbunden oder nicht)
 conn=$(r 3 ':put [:len [:tostr [/interface/wifi/cap/get current-caps-man-identity]]]' | tail -1 | tr -dc 0-9)
 t0=$(stat cm2 t); mgr '$cfmPush host=cm2 force=yes' >/dev/null
-for _ in $(seq 1 40); do [ "$(stat cm2 t)" != "$t0" ] && break; sleep 3; done
+waitrun cm2 "$t0"
 w=$(stat cm2 wfb | tr -dc 0-9)
 if [ "${conn:-0}" = 0 ]; then
   [ "$w" = 1 ] && mgr '$cfmStatus' | grep -q "$(txr NTF016)" && ok "cm2 without CAPsMAN connection: \$cfmStatus shows Wi-Fi local" || bad "fallback display missing (wfb=$w)"
@@ -1114,28 +1176,17 @@ else
 fi
 applied cm2 || true
 stat cm2 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "role ap idempotent" || bad "ap idempotent: $(stat cm2 stats)"
-expect 3 '[:len [/log/find where message~"slaves-static"]] = 0' "cm2: slaves-static without fallback not set (no loss of the CAPsMAN, TODO 40)"
-# Gast-SSID mit fallback, Gast-VLAN isoliert (DW1.12, DP3.1.1). Übergang von DW1.8: slaves-static noch an (von Hand
-# gesetzt) -> die Rolle schaltet es ab und kündigt den zweiten Apply an. Lokale virtuelle APs entstehen nur an Radios
+# Gast-SSID mit fallback, Gast-VLAN isoliert (DW1.12, DP3.1.1). Lokale virtuelle APs entstehen nur an Radios
 # (CHR hat keine); das Skript cfm-fallback (alle 10 s) kommt wegen fallback/isolate und trägt nach dem Verbinden
 # cfm-iso nach bzw. räumt Verweise auf verschwundene Interfaces ab - wie der Agent bei jedem Lauf
-r 3 '/interface/wifi/cap/set slaves-static=yes' >/dev/null
 mgr ':global e2eWf [/file/get [/file/find name="cfm/work/wifi.rsc"] contents]; :global e2eVf [/file/get [/file/find name="cfm/work/vlans.rsc"] contents]; /file/set [/file/find name="cfm/work/wifi.rsc"] contents=($e2eWf . ":set (\$cfmWifi->\"ssids\"->\"guest\"->\"fallback\") \"yes\"\n"); /file/set [/file/find name="cfm/work/vlans.rsc"] contents=($e2eVf . ":set (\$cfmVlans->\"40\"->\"isolate\") \"yes\"\n")' >/dev/null
 rv=$(mgr '$cfmRelease msg=" Gast fallback+isolate" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 3 "$rv" cm2 && ok "cm2 (ap) applied v$rv (guest fallback, VLAN 40 isolated)" || { bad "cm2 Apply v$rv"; r 3 '/log/print where message~"^cfm-"' | tail -6; }
 agentwait 1 "$rv" cm1 || true; agentwait 2 "$rv" sw1 || true
-expect 3 '[:tostr [/interface/wifi/cap/get slaves-static]] ~ "no|false" and [:len [/log/find where message~"^cfm-APL030 "]] >= 1' "cm2: slaves-static from DW1.8 switched off, second apply announced (DW1.12)"
 expect 3 '[:len [/file/find where name="cfm/dl/lib/ap.fbwatch.rsc"]] = 1 and [:len [/system/script/find where name="cfm-fallback" and source~"fbwatch iso="]] = 1 and [/system/scheduler/get [find name="cfm-fallback"] interval] = 00:00:10' "cm2: script cfm-fallback (body ap.fbwatch) every 10 s"
 expect 3 '[:typeof [:find [/system/script/get [find name="cfm-fallback"] source] ":local iso ({\"40\"=1})"]] = "num" and [:len [/interface/wifi/find where comment~"^cfm:wfb:"]] = 0' "cm2: cfm-fallback knows the isolated VLAN 40; without radios no local fallback APs"
 expect 3 '[:typeof ([:deserialize from=json [/file/get cfm/state.json contents]]->"iso"->"40")] != "nothing" and [:len [/interface/list/find where name="cfm-iso"]] = 1' "cm2: agent remembers the isolated VLAN 40 (DP3.1.1)"
-if [ "${conn:-0}" != 0 ]; then
-  # cfm-apfollow entfernt sich, wartet 20 s und loggt erst dann - auf die Logzeile warten, nicht nur auf den Scheduler
-  for _ in $(seq 1 60); do r 3 ':put (([:len [/system/scheduler/find where name="cfm-apfollow"]] + [:len [/system/script/job/find where script="cfm-agent"]]) . "/" . [:len [/log/find where message~"^cfm-APL069 "]])' | tail -1 | grep -qx '0/[1-9][0-9]*' && break; sleep 4; done
-  expect 3 '[:len [/system/scheduler/find where name="cfm-apfollow"]] = 0 and [:len [/log/find where message~"^cfm-APL069 "]] >= 1' "cm2: CAP connected -> second apply by itself, scheduler gone"
-else
-  expect 3 '[:len [/system/scheduler/find where name="cfm-apfollow" and interval=30s]] = 1' "cm2: scheduler cfm-apfollow waits for the CAPsMAN connection"
-  r 3 ':global cfmApN 20; :local f [:parse [/system/scheduler/get [find name="cfm-apfollow"] on-event]]; $f' >/dev/null
-  expect 3 '[:len [/system/scheduler/find where name="cfm-apfollow"]] = 0' "cm2: cfm-apfollow gives up after 20 attempts without CAPsMAN"
+if [ "${conn:-0}" = 0 ]; then
   r 3 ':global cfmFbN 0; /system/script/run cfm-fallback; /system/script/run cfm-fallback' >/dev/null
   r 3 ':global cfmFbN; :put ($cfmFbN >= 2)' | grep -q true && ok "cm2: cfm-fallback counts the ticks without CAPsMAN" || bad "cm2: cfm-fallback does not count"
 fi
@@ -1145,8 +1196,7 @@ for _ in $(seq 1 30); do r 3 ':put [:len [/system/script/job/find where script="
 r 3 '/system/scheduler/disable [find name="cfm-fallback"]; /interface/bridge/add name=isotmp; /interface/list/member/add list=cfm-iso interface=isotmp comment="cfm:ilm:ISO:isotmp"; /interface/bridge/remove [find name=isotmp]; /system/script/run cfm-fallback' >/dev/null
 expect 3 '[:len [/interface/list/member/find where comment="cfm:ilm:ISO:isotmp"]] = 0 and [:len [/log/find where message~"^cfm-APL046 .*isotmp "]] >= 1' "cm2: cfm-fallback cleans up cfm-iso already in the first tick (DW1.12.2)"
 r 3 '/system/scheduler/enable [find name="cfm-fallback"]' >/dev/null
-# Agent-Abgleich (DP3.1.1) bleibt: erst den zweiten Apply abwarten - sonst räumt dessen GC den Testeintrag ab
-sleep 30
+# Agent-Abgleich (DP3.1.1) bleibt
 for _ in $(seq 1 60); do r 3 ':put [:len [/system/script/job/find where script="cfm-agent"]]' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 3 '/system/scheduler/disable [find name="cfm-fallback"]; /interface/bridge/add name=isotmp2; /interface/list/member/add list=cfm-iso interface=isotmp2 comment="cfm:ilm:ISO:isotmp2"; /interface/bridge/remove [find name=isotmp2]' >/dev/null
 # Agent-Lauf per $cfmPush: Als admin (SSH) holt er kein Manifest und bricht vor dem Abgleich ab (Labor 2026-11-05)
@@ -1161,10 +1211,9 @@ mgr ':global e2eWf; :global e2eVf; /file/set [/file/find name="cfm/work/wifi.rsc
 rv=$(mgr '$cfmRelease msg=" Gast fallback+isolate aus" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 3 "$rv" cm2 && ok "cm2 applied v$rv (without fallback/isolate)" || bad "cm2 Apply v$rv"
 agentwait 1 "$rv" cm1 || true; agentwait 2 "$rv" sw1 || true
-expect 3 '[:tostr [/interface/wifi/cap/get slaves-static]] ~ "no|false" and [:len [/interface/list/find where name="cfm-iso"]] = 0 and [:len [/system/script/find where name="cfm-fallback"]] = 0 and [:len [/system/scheduler/find where name="cfm-fallback"]] = 0' "cm2: slaves-static stays off, cfm-iso and cfm-fallback cleaned up"
-r 3 '/system/scheduler/remove [find where name="cfm-apfollow"]' >/dev/null
+expect 3 '[:len [/interface/list/find where name="cfm-iso"]] = 0 and [:len [/system/script/find where name="cfm-fallback"]] = 0 and [:len [/system/scheduler/find where name="cfm-fallback"]] = 0' "cm2: cfm-iso and cfm-fallback cleaned up"
 # AP mit wifi-qcom-ac (TODO 23): \$cfmCheck warnt anhand der gemeldeten Pakete (Status kurz verändert)
-out=$(mgr ':local f [/file/find name="cfm/state/cm2/status.dat"]; :local c [/file/get $f contents]; :local j [:deserialize from=json $c]; :set ($j->"pkgs") ({"routeros";"wifi-qcom-ac"}); /file/set $f contents=[:serialize to=json $j]; :global cfmCheck; :foreach e in=([$cfmCheck]->"warn") do={ :put ("W " . $e) }; /file/set $f contents=$c')
+out=$(mgr ':local f [/file/find name="cfm-ram/state/cm2/status.dat"]; :local c [/file/get $f contents]; :local j [:deserialize from=json $c]; :set ($j->"pkgs") ({"routeros";"wifi-qcom-ac"}); /file/set $f contents=[:serialize to=json $j]; :global cfmCheck; :foreach e in=([$cfmCheck]->"warn") do={ :put ("W " . $e) }; /file/set $f contents=$c')
 echo "$out" | grep -q "W cfm-CHK154.*cm2" && ok "\$cfmCheck warns about wifi-qcom-ac on the AP (TODO 23)" || { bad "warning wifi-qcom-ac missing"; echo "$out" | tail -3; }
 # CAPsMAN zurück auf cm1 (ohne Rolle capsman übernimmt der Primary): cm2 folgt, erneuert Zertifikate
 nc=$(r 3 ':put [:len [/certificate/find where trust-store=capsman]]' | tail -1 | tr -dc 0-9)
@@ -1195,23 +1244,27 @@ expect 3 '[:len [/log/find where message~"login failure for user cfmd-cm2 from 1
 expect 2 '[:len [/log/find where message~"deprecation warning"]] = 0' "sw1: no deprecation warning (/ip/service available-from, TODO 43)"
 
 [ "$fail" != "$f14" ] && cm2diag 14c
+}
+
+s_14d() {
 step "14d. Watchdog: apply cuts the path to the manager -> rollback after expiry"
 # sw1.post.rsc schaltet die MGMT-Adresse ab: Der Apply gelingt, die Bestätigung scheitert. Zurück
-# rollt erst der Scheduler cfm-watchdog (watchdog=5m, angelegt ohne start-time - RouterOS 7.24 bis
+# rollt erst der Scheduler cfm-watchdog (Standard watchdog=5m, angelegt ohne start-time - RouterOS 7.24 bis
 # 7.24.4: "scheduler scripts with the default start date and time not being triggered"), dessen
 # Lauf das Manifest noch 2 min lang wiederholt abzurufen versucht (TODO 44).
-rv=$(mgr '/file/add name="cfm/work/hosts/sw1.post.rsc" contents=":global cfmDry; :if (\$cfmDry != true) do={ /ip/address/disable [find where address=\"192.168.10.21/24\"] }"; $cfmRelease msg=" Watchdog-Test"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+# Intervall für den Test 90 s statt 5 min (global.rsc, der Manager schreibt es ins Manifest)
+rv=$(mgr ':global e2eGw [/file/get "cfm/work/global.rsc" contents]; /file/set "cfm/work/global.rsc" contents=($e2eGw . ":set (\$cfmG->\"watchdog\") \"90s\"\n"); /file/add name="cfm/work/hosts/sw1.post.rsc" contents=":global cfmDry; :if (\$cfmDry != true) do={ /ip/address/disable [find where address=\"192.168.10.21/24\"] }"; $cfmRelease msg=" Watchdog-Test"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 for _ in $(seq 1 45); do r 2 ':put [:len [/ip/address/find where address="192.168.10.21/24" and disabled]]' | grep -qx 1 && break; sleep 4; done
 expect 2 '[:len [/ip/address/find where address="192.168.10.21/24" and disabled]] = 1 and [:len [/system/scheduler/find where name="cfm-watchdog"]] = 1' "sw1: v$rv applied, MGMT address off, watchdog armed"
 r 2 '/system/scheduler/print detail where name="cfm-watchdog"' | grep -o 'start-date=[^ ]* start-time=[^ ]*' | head -1 | sed 's/^/    /'
-# 5 min Watchdog + Wiederholungen (Abrufe zu beiden Managern mit Zeitüberschreitung, im Labor ~5 min) + Neustart;
-# läuft beim ersten Termin noch ein Agent, setzt der Watchdog einmal aus (APL074): bis ~16 min, Budget ~23 min
+# Watchdog + Wiederholungen (Abrufe zu beiden Managern mit Zeitüberschreitung, im Labor ~5 min) + Neustart;
+# läuft beim ersten Termin noch ein Agent, setzt der Watchdog einmal aus (APL074), Budget ~20 min
 for _ in $(seq 1 200); do r 2 ':put [:len [/ip/address/find where address="192.168.10.21/24" and !disabled]]' 2>/dev/null | grep -qx 1 && break; sleep 6; done
 waitssh 2
-for _ in $(seq 1 45); do [ "$(stat sw1 bad)" = "$rv" ] && break; sleep 4; done
+for _ in $(seq 1 45); do [ "$(statw sw1 bad)" = "$rv" ] && break; sleep 2; done
 [ "$(stat sw1 bad)" = "$rv" ] && [ "$(stat sw1 res)" = rollback-watchdog ] && ok "sw1: watchdog rolled back (res=rollback-watchdog, v$rv as bad)" || { bad "Watchdog: res=$(stat sw1 res) bad=$(stat sw1 bad)"; diag step14d; }
 expect 2 '[:len [/ip/address/find where address="192.168.10.21/24" and !disabled]] = 1 and [:len [/system/scheduler/find where name="cfm-watchdog"]] = 0' "sw1: MGMT address on again, no watchdog any more"
-rv=$(mgr '/file/remove [find name="cfm/work/hosts/sw1.post.rsc"]; $cfmRelease msg=" Watchdog-Test zurück"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+rv=$(mgr ':global e2eGw; /file/set "cfm/work/global.rsc" contents=$e2eGw; /file/remove [find name="cfm/work/hosts/sw1.post.rsc"]; $cfmRelease msg=" Watchdog-Test zurück"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 2 "$rv" sw1 && [ "$(stat sw1 res)" = ok ] && ok "sw1 applied v$rv without post.rsc" || bad "sw1 Apply v$rv: $(stat sw1 res)"
 # Watchdog neben einem laufenden Agent (DG2.3.1): einmal aussetzen (APL074), beim nächsten Mal handeln. Ein Lauf
 # hängt in cfmFetch, solange cfmMirBusy gesetzt ist (Wartestelle für den Spiegel des Backup-Managers)
@@ -1221,7 +1274,9 @@ expect 2 '[:len [/log/find where message~"^cfm-APL074 "]] = 1 and [:len [/system
 r 2 ':global cfmMirBusy; :set cfmMirBusy' >/dev/null
 r 2 ':global cfmArg "wd"; /system script run cfm-agent' >/dev/null
 expect 2 '[:len [/log/find where message~"^cfm-APL074 "]] = 1 and [:len [/system/scheduler/find where name="cfm-watchdog"]] = 0' "watchdog without skipping the second time"
+}
 
+s_14e() {
 step "14e. Admin SSH keys per user (DS3.3)"
 # Datei eines unbekannten Users gewarnt, kaputte Zeile ein Fehler
 out=$(mgr '/file/add name="cfm/work/authorized_keys.niemand" contents="ssh-ed25519 AAAA== x\nkaputt\n"; :delay 200ms; :global cfmCheck; :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }; :foreach e in=($ck->"warn") do={ :put ("W " . $e) }; /file/remove [find name="cfm/work/authorized_keys.niemand"]')
@@ -1234,7 +1289,7 @@ echo "put $LAB/ak.netadmin cfm/work/authorized_keys.netadmin" | put 1
 r 2 "/user/ssh-keys/add user=netadmin key=\"$(cat "$LAB/e2e_k3.pub")\"" >/dev/null
 v0=$(stat sw1 v)
 out=$(mgr '$cfmPlan host=sw1')
-echo "$out" | grep -q "cfm-XSK001.*netadmin.*2.*1" && ok "plan: 2 keys new, hand-made key removed" || { bad "Plan Admin-SSH-Keys"; echo "$out" | grep -i "keys" | head -3; }
+echo "$out" | grep -q "cfm-XSK001.*netadmin.*2.*1" && ok "plan: 2 keys new, hand-made key removed" || { bad "plan: admin SSH keys"; echo "$out" | tail -5; }
 rv=$(mgr '$cfmRelease msg=" Admin-Keys" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 2 "$rv" sw1 && ok "sw1 applied v$rv (admin keys)" || bad "sw1 Apply v$rv"
 agentwait 1 "$rv" cm1 || true; agentwait 3 "$rv" cm2 || true
@@ -1257,13 +1312,13 @@ agentwait 2 "$rv" sw1 || true; agentwait 1 "$rv" cm1 || true; agentwait 3 "$rv" 
 expect 2 '[:len [/user/ssh-keys/find where user=netadmin]] = 0' "sw1: empty file revokes all keys of netadmin"
 expect 1 '[:len [/user/ssh-keys/find where user=netadmin]] = 0' "cm1: empty file revokes all keys of netadmin"
 mgr '/file/remove [find name="cfm/work/authorized_keys.netadmin"]' >/dev/null
+}
 
+s_14f() {
 step "14f. Notifications (DU4.1)"
 # Empfänger auf dem Host; die VMs erreichen ihn über das QEMU-User-Net als 10.0.2.2
 NP=$((LABPORT + 91)); NL="$LAB/notify.log"; : > "$NL"
-sink() { python3 "$ROOT/tools/chr-lab/notify-sink.py" "$NP" "$NL" & npid=$!; sleep 1; }
 sink
-nwait() { for _ in $(seq 1 15); do [ "$(grep -c "$1" "$NL")" -ge "${2:-1}" ] && return 0; sleep 2; done; return 1; }
 out=$(mgr ':global cfmDays; :global cfmNotifyLic; :put ("D=" . [$cfmDays "1970-01-01"] . "," . [$cfmDays "2000-02-29"] . "," . [$cfmDays "2000-03-01"] . "," . [$cfmDays "2024-02-29 10:00:00"] . "," . [$cfmDays "2026-10-08"] . "," . [$cfmDays "oct/08/2026"]); :put ("L1=" . [$cfmNotifyLic now="2026-10-08" renew="2026-10-07 23:00:00" deadline="2026-11-18 00:00:00" warn=14]); :put ("L2=" . [$cfmNotifyLic now="2026-10-08" renew="2026-10-08 01:00:00" deadline="2026-11-18" warn=14]); :put ("L3=" . [$cfmNotifyLic now="2026-11-05" renew="2026-12-01" deadline="2026-11-18" warn=14]); :put ("L4=" . [$cfmNotifyLic now="2026-10-08" renew="" deadline="" warn=14])')
 echo "$out" | grep -q "^D=0,11016,11017,19782,20734,-1$" && ok "\$cfmDays: days since 1970 (leap years, time of day, unreadable = -1)" || { bad "\$cfmDays"; echo "$out" | grep "^D="; }
 echo "$out" | grep -q "^L1=$(txr NTF008 rn=2026-10-07)" && echo "$out" | grep -qx "L2=" && echo "$out" | grep -q "^L3=$(txr NTF009 r='' dl="2026-11-18" today="13")" && echo "$out" | grep -qx "L4=" && ok "license: overdue, in time, expiry in 13 days, without data" || { bad "license check"; echo "$out" | grep "^L"; }
@@ -1290,7 +1345,7 @@ agentwait 2 "$rv" sw1 && ok "sw1 applied v$rv (portSwitch, capsmanApi)" || { bad
 agentwait 1 "$rv" cm1 || true
 expect 2 '![/ip/service/get [find name=api] disabled] and [:tostr [/ip/service/get [find name=api] available-from]] ~ "10.0.2.2" and [/user/get [find name=hatest] group] = "cfm-api" and [:len [/ip/firewall/filter/find where comment~"^cfm:capi" and dst-port="8728" and src-address~"10.0.2.2"]] = 1' "sw1 (portSwitch, no CAPsMAN): API only for capsmanApi.from, user hatest, allow rule in local-input (DP1.4.1)"
 expect 2 '[:len [/ip/firewall/filter/find where comment~"^cfm:fw:" and chain=forward and out-interface-list="Z-mgmt" and dst-port="8728" and src-address~"10.0.2.2"]] = 1' "sw1 (router): forward rule to the API into the MGMT zone"
-mgr '$cfmSecretPush host=sw1' >/dev/null
+mgr '$cfmSecret key=user.hatest value="Lab-Api-12345"; $cfmSecretPush host=sw1' >/dev/null
 expect 2 '![/user/get [find name=hatest] disabled]' "sw1: API user active after the secret push (portSwitch)"
 r 2 '/system script run cfm-port-dock-alt' >/dev/null
 nwait '"ev": "port"' && grep '"ev": "port"' "$NL" | grep -q '"site": "Labor", "host": "sw1", "ev": "port", "state": "alt", "msg": "'"$(txr XPS005 p=dock nm=dock s=alt)"'"' && grep '"ev": "port"' "$NL" | grep -q '"level": "info", "device": "sw1", "message": "Labor: sw1 - '"$(txr XPS005 p=dock nm=dock s=alt)"'", "key": "port:sw1:dock", "port": "dock", "interface": "dock"' && ok "webhook message on switching (ev port, state alt, key port:sw1:dock)" || { bad "webhook message of the port"; grep '"ev": "port"' "$NL" | tail -1; r 2 '/log/print where message~"Port dock"' | tail -3; }
@@ -1304,8 +1359,8 @@ expect 2 '[/ip/service/get [find name=api] disabled] and [:len [/user/find where
 r 2 '/interface/eoip/remove [find name=dock]' >/dev/null
 # Umlaute oben als Bytes (\C3\BC): die Konsole verwirft Mehrbyte-Zeichen aus der ssh-Befehlszeile
 # Zustände von sw1 im gesammelten Status vortäuschen: silent (kein Status), Apply-Fehler, WLAN lokal, Update fehlgeschlagen
-setst() { mgr ':global cfmJson; :global cfmWrite; :global cfmRead; :global cfmNow; :global e2eS; :if ([:typeof $e2eS] != "str") do={ :set e2eS [$cfmRead "cfm/state/sw1/status.dat"] }; :local s [$cfmJson "cfm/state/sw1/status.dat"]; :set ($s->"seen") ([$cfmNow] - 3600); :set ($s->"res") "failed e2e"; :set ($s->"wfb") 1; :set ($s->"upg") "'"$(tx APL057 tv=7.0.0)"'"; $cfmWrite "cfm/state/sw1/status.dat" [:serialize to=json $s]; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])'; }
-rest() { mgr ':global cfmWrite; :global e2eS; $cfmWrite "cfm/state/sw1/status.dat" $e2eS; :set e2eS; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])'; }
+setst() { mgr ':global cfmJson; :global cfmWrite; :global cfmRead; :global cfmNow; :global e2eS; :if ([:typeof $e2eS] != "str") do={ :set e2eS [$cfmRead "cfm-ram/state/sw1/status.dat"] }; :local s [$cfmJson "cfm-ram/state/sw1/status.dat"]; :set ($s->"seen") ([$cfmNow] - 3600); :set ($s->"res") "failed e2e"; :set ($s->"wfb") 1; :set ($s->"upg") "'"$(tx APL057 tv=7.0.0)"'"; $cfmWrite "cfm-ram/state/sw1/status.dat" [:serialize to=json $s]; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])'; }
+rest() { mgr ':global cfmWrite; :global e2eS; $cfmWrite "cfm-ram/state/sw1/status.dat" $e2eS; :set e2eS; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])'; }
 # Zählungen nur für sw1: ros meldet seit TODO 64 auch "on" (host leer)
 ON='"host": "sw1", "ev": "[a-z]*", "state": "on"'; OFF='"host": "sw1", "ev": "[a-z]*", "state": "off"'
 setst >/dev/null
@@ -1318,7 +1373,7 @@ rest >/dev/null
 nwait "$OFF" 4 && grep '"ev": "apply", "state": "off"' "$NL" | grep -q '"msg": "'"$(txr NTF096 m="$(txr NTF092 p='failed e2e')")"'"' && ok "four messages \"ok again\"" || { bad "messages ok again: $(grep -c "$OFF" "$NL")"; }
 [ "$(grep "$OFF" "$NL" | grep -c '"level": "warning"')" = 4 ] && ok "\"ok again\" with level warning" || bad "level of ok again"
 # TLS (TODO 25, DS3.6.1): Ablauf in weniger als tlsWarn (14 Tage), Fehler des Agents; ohne Zertifikat (d -1) still
-tlsst() { mgr ':global cfmJson; :global cfmWrite; :global cfmRead; :global e2eS; :if ([:typeof $e2eS] != "str") do={ :set e2eS [$cfmRead "cfm/state/sw1/status.dat"] }; :local s [$cfmJson "cfm/state/sw1/status.dat"]; :set ($s->"tls") {"cn"="sw1.e2e.example";"d"='"$1"';"st"="'"$2"'";"e"="'"$3"'"}; $cfmWrite "cfm/state/sw1/status.dat" [:serialize to=json $s]; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])'; }
+tlsst() { mgr ':global cfmJson; :global cfmWrite; :global cfmRead; :global e2eS; :if ([:typeof $e2eS] != "str") do={ :set e2eS [$cfmRead "cfm-ram/state/sw1/status.dat"] }; :local s [$cfmJson "cfm-ram/state/sw1/status.dat"]; :set ($s->"tls") {"cn"="sw1.e2e.example";"d"='"$1"';"st"="'"$2"'";"e"="'"$3"'"}; $cfmWrite "cfm-ram/state/sw1/status.dat" [:serialize to=json $s]; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])'; }
 tlsst 20 ok "" >/dev/null; sleep 2
 ! grep -q '"ev": "tls"' "$NL" && ok "TLS: 20 days left - no message" || bad "TLS message at 20 days"
 tlsst 5 csr "" >/dev/null
@@ -1328,8 +1383,9 @@ nwait '"ev": "tls", "state": "off"' && ok "TLS: without a certificate (d -1) no 
 tlsst 60 err "CSR: e2e" >/dev/null
 nwait '"ev": "tls", "state": "on"' 2 && grep '"ev": "tls", "state": "on"' "$NL" | tail -1 | grep -q '"msg": "'"$(txr NTF091 te='CSR: e2e')"'"' && ok "TLS: error of the agent reported" || { bad "TLS error not reported"; grep '"ev": "tls"' "$NL" | tail -1 | cut -c1-250; }
 rest >/dev/null; nwait '"ev": "tls", "state": "off"' 2 && ok "TLS: ok again after the error" || bad "TLS off after the error missing"
-# neue RouterOS-Version (level action): echte Abfrage bei MikroTik (Internet über ether1 aus Schritt 13),
-# dann mit vorgetäuschter Version; je Version nur einmal, auch wenn erneut gefragt wird
+# neue RouterOS-Version (level action): echte Abfrage bei MikroTik, dann mit vorgetäuschter Version; je Version nur
+# einmal, auch wenn erneut gefragt wird
+inet
 mgr ':global cfmRosLatest; :put ("RL=" . [$cfmRosLatest])' | grep -qE '^RL=7\.[0-9]+' && ok "newest RouterOS version queried at MikroTik" || bad "NEWESTa7 not fetchable: $(mgr ':global cfmRosLatest; :put ("RL=" . [$cfmRosLatest])' | tail -1)"
 rost() { mgr ':global cfmJson; :global cfmWrite; :local j [$cfmJson "cfm/meta/notify.dat"]; :set ($j->"rost") 0; $cfmWrite "cfm/meta/notify.dat" [:serialize to=json $j]; :global cfmRosFake "'"${1:-7.99.1}"'"; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick]); :set cfmRosFake'; }
 rost >/dev/null
@@ -1338,7 +1394,7 @@ rost >/dev/null; sleep 2
 [ "$(grep -c 'RouterOS 7.99.1' "$NL")" = 1 ] && ok "the same version not a second time" || bad "version reported several times: $(grep -c 'RouterOS 7.99.1' "$NL")"
 expect 1 '[:len ([:deserialize from=json [/file/get cfm/meta/notify.dat contents]]->"act")] = 0' "notify.dat: no open states"
 # ros als Zustand (TODO 64): offen in roso; neuere Version schließt die alte (überholt) vor dem neuen "on";
-# sind alle Geräte aktuell, "off" in jedem Tick; Übergang: ohne roso gilt die zuletzt gemeldete als offen
+# sind alle Geräte aktuell, "off" in jedem Tick
 grep '"ev": "apply", "state": "on"' "$NL" | grep -q '"key": "apply:sw1"' && grep '"ev": "test"' "$NL" | grep -q '"key": "test:"' && ok "key <ev>:<host> on all messages (TODO 64)" || bad "key missing: $(grep '"ev": "apply", "state": "on"' "$NL" | head -1 | cut -c1-200)"
 expect 1 '[:tostr ([:deserialize from=json [/file/get cfm/meta/notify.dat contents]]->"roso")] = "v7.99.1"' "notify.dat: roso v7.99.1 open"
 rost 7.99.2 >/dev/null
@@ -1346,8 +1402,6 @@ nwait 'RouterOS 7.99.2 (stable)' && grep -n '"ev": "ros"' "$NL" | grep -A1 "\"ms
 mgr ':global cfmJson; :global cfmWrite; :local j [$cfmJson "cfm/meta/notify.dat"]; :set ($j->"roso") "v7.0"; :set ($j->"rosv") "v7.0"; $cfmWrite "cfm/meta/notify.dat" [:serialize to=json $j]; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])' >/dev/null
 nwait "$(txr NTF093 ov=7.0)" && grep "$(txr NTF093 ov='7.0')" "$NL" | grep -q '"state": "off".*"key": "ros:7.0", "ver": "7.0"' && ok "all devices up to date: off with key ros:7.0 in the next tick" || { bad "off for a finished version"; grep '"ev": "ros"' "$NL" | tail -2 | cut -c1-200; }
 expect 1 '[:tostr ([:deserialize from=json [/file/get cfm/meta/notify.dat contents]]->"roso")] = ""' "notify.dat: roso empty afterwards"
-mgr ':global cfmJson; :global cfmWrite; :local j [$cfmJson "cfm/meta/notify.dat"]; :set ($j->"roso"); :set ($j->"rosv") "v7.1"; $cfmWrite "cfm/meta/notify.dat" [:serialize to=json $j]; :global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])' >/dev/null
-nwait "$(txr NTF093 ov=7.1)" && ok "transition from the state before TODO 64: last reported version (rosv) counts as open, off" || { bad "transition rosv -> roso"; grep '"ev": "ros"' "$NL" | tail -2 | cut -c1-200; }
 n1=$(grep -c '"ev": "ros"' "$NL"); mgr ':global cfmNotifyTick; :put ("NT=" . [$cfmNotifyTick])' >/dev/null; sleep 2
 [ "$(grep -c '"ev": "ros"' "$NL")" = "$n1" ] && ok "no further ros message afterwards" || bad "further ros message: $(grep '"ev": "ros"' "$NL" | tail -1 | cut -c1-160)"
 # später aufgenommenes Gerät mit älterer Version (TODO 64): zuletzt gesehene Version 7.99.3 ohne offene Meldung,
@@ -1380,7 +1434,9 @@ nwait '"ev": "primary-tick", "state": "off"' && expect 3 '[:len ([:deserialize f
 expect 1 '[:len [/file/find where name="cfm/meta/notify-b.dat"]] = 0' "primary: no state file of the backup"
 r 3 '/system/scheduler/enable [find name="cfm-mgr-tick"]' >/dev/null
 mgr ':global e2eG; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG' >/dev/null
+}
 
+s_14g() {
 step "14g. SFTP users on the backup, emergency, renew keys (DS2.5)"
 fp() { r "$1" ":put [/user/ssh-keys/get [:pick [find where user=\"$2\"] 0] fingerprint]" | head -1; }
 mirror | grep -q MIR=true && ok "mirror on cm2 triggered" || bad "mirror on cm2"
@@ -1406,11 +1462,11 @@ expect 3 '[:len [/user/find where name~"^cfmd-(cm1|sw1|cm2)\$" and !disabled]] =
 expect 3 '[:len [/ip/firewall/filter/find where src-address-list="cfm-bkssh"]] = 0' "cm2: \$cfmDevUsersOn lifts the SSH block at once"
 # Erst warten, bis kein Agent auf sw1 mehr läuft: ein Lauf, der vor der Testregel noch von cm1 geholt hat, meldete
 # sonst mgr=.2 als neuen Status (Flake 7.12., Lauf r5)
-for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
+for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-mgr-follow"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
 r 2 '/ip/firewall/filter/add chain=output protocol=tcp dst-address=192.168.10.2 dst-port=22 action=reject reject-with=tcp-reset comment=e2e-dr' >/dev/null
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 # wait for a report via cm2: the first change of t can still be a late status of an earlier run via cm1 (mgr=.2, flake 18.12.)
-for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && [ "$(stat sw1 mgr)" = 192.168.10.3 ] && break; sleep 4; done
+for _ in $(seq 1 40); do [ "$(statw sw1 t)" != "$t0" ] && [ "$(stat sw1 mgr)" = 192.168.10.3 ] && break; sleep 2; done
 [ "$(stat sw1 mgr)" = 192.168.10.3 ] && [ "$(stat sw1 res)" = ok ] && ok "sw1 pulls from the backup manager cm2 (res=ok)" || { bad "sw1 from the backup: mgr=$(stat sw1 mgr) res=$(stat sw1 res)"; r 3 '/log/print where message~"login failure"' | tail -3; }
 r 2 '/ip/firewall/filter/remove [find where comment=e2e-dr]' >/dev/null
 expect 2 '[:len [/ip/firewall/filter/find where comment="e2e-dr"]] = 0' "sw1: test rule removed"
@@ -1426,7 +1482,7 @@ f1=$(fp 1 cfmd-sw1)
 [ -n "$f1" ] && [ "$f0" != "$f1" ] && expect 1 '[:len [/user/ssh-keys/find where user="cfmd-sw1"]] = 1' "cm1: cfmd-sw1 has exactly the new key" || bad "cfmd-sw1 unchanged"
 expect 2 '[:len [/user/ssh-keys/private/find where user=cfm]] = 1 and [:len [/file/find where name~"^cfm-rk"]] = 0' "sw1: one private key, no files left"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 [ "$(stat sw1 t)" != "$t0" ] && [ "$(stat sw1 res)" = ok ] && [ "$(stat sw1 mgr)" = 192.168.10.2 ] && ok "sw1 pulls from the primary with the new key" || bad "sw1 after rekey SFTP: mgr=$(stat sw1 mgr) res=$(stat sw1 res)"
 mirror >/dev/null
 [ "$(fp 3 cfmd-sw1)" = "$f1" ] && expect 3 '[:len [/user/ssh-keys/find where user="cfmd-sw1"]] = 1' "cm2: new key of sw1 after the mirror" || bad "cm2 does not have the new key of sw1"
@@ -1437,7 +1493,7 @@ out=$(mgr '$cfmRekey host=cm2 sftp=yes')
 echo "$out" | grep -q "$(txr ONB015 host="cm2" miss=" ph2")" && ok "rotation cm2 aborted (ph2 unreachable)" || { bad "abort of the rotation"; echo "$out" | tail -3; }
 [ "$(r 2 ':put [:len [/user/ssh-keys/find where user=cfm]]' | head -1)" = "$n2a" ] && ok "sw1: trust keys as before ($n2a)" || bad "sw1: trust keys after the abort: $(r 2 ':put [:len [/user/ssh-keys/find where user=cfm]]' | head -1)"
 mirror | grep -q MIR=true && ok "cm2 keeps mirroring after the abort (old key)" || bad "cm2 does not mirror after the abort"
-mgr ':global cfmInvLoad; :global cfmInvSave; :local i [$cfmInvLoad]; :set ($i->"ph2"); $cfmInvSave $i; /ppp/secret/remove [find where name="cfm:mac.SERIAL-PH2"]' >/dev/null
+invdel ph2; r 1 '/ppp/secret/remove [find where name="cfm:mac.SERIAL-PH2"]' >/dev/null
 # Backup-Manager cm2: zweiphasig. Läuft auf cm2 gerade der Agent (oder steht cfm-watchdog), lehnt der Rekey
 # bewusst ab (busy) - vorher warten, bei busy einmal nach Pause wiederholen (vereinzelter Fehlschlag, TODO)
 idle3() { for _ in $(seq 1 60); do [ "$(r 3 ':put ([:len [/system/scheduler/find where name="cfm-watchdog"]] + [:len [/system/script/job/find where script="cfm-agent"]])' | tail -1 | tr -dc 0-9)" = 0 ] && return 0; sleep 5; done; return 1; }
@@ -1457,7 +1513,7 @@ expect 3 '[:len [/user/ssh-keys/private/find where user=cfm]] = 1 and [:len [/fi
 mirror | grep -q MIR=true && ok "cm2 mirrors with the new key" || bad "cm2 does not mirror after the rotation"
 t0=$(stat cm2 t); mgr '$cfmPush host=cm2 force=yes' >/dev/null
 # fällt der Lauf in den eigenen Spiegel-Sync, dauert er gut 3 min (DM3.2)
-for _ in $(seq 1 75); do [ "$(stat cm2 t)" != "$t0" ] && break; sleep 4; done
+waitrun cm2 "$t0"
 [ "$(stat cm2 t)" != "$t0" ] && [ "$(stat cm2 res)" = ok ] && ok "cm2: agent pulls with the new key" || bad "cm2 after rekey SFTP: $(stat cm2 res)"
 # Primary cm1 selbst: danach muss jeder Push mit dem neuen Schlüssel gehen (Schritt 15: auch als netadmin)
 p0=$(fp 1 cfmd-cm1)
@@ -1469,12 +1525,14 @@ expect 1 '[:len [/user/ssh-keys/private/find where user=netadmin]] = 1 and [:len
 expect 1 '[:typeof [:find [/file/get cfm/cfm-bootstrap.rsc contents] [:pick [/file/get cfm/meta/keys/cm1.pem contents] 27 70]]] = "num"' "cm1: bootstrap file with the new key"
 for h in sw1 cm1; do
   t0=$(stat $h t); mgr "\$cfmPush host=$h force=yes" >/dev/null
-  for _ in $(seq 1 40); do [ "$(stat $h t)" != "$t0" ] && break; sleep 4; done
+  waitrun $h "$t0"
   [ "$(stat $h t)" != "$t0" ] && [ "$(stat $h res)" = ok ] && ok "$h: push and apply after the rotation of cm1" || bad "$h after rekey cm1: $(stat $h res)"
 done
 mirror | grep -q MIR=true && ok "cm2 mirrors after the rotation of cm1" || bad "cm2 does not mirror after the rotation of cm1"
 kill $npid 2>/dev/null
+}
 
+s_14h() {
 step "14h. Manifest rules per version (DG2.5)"
 # Eine Regel, die nur die neue Version kennt: Ring 0 bekommt sie mit dem Release, Ring 2 erst mit dem
 # Aufstieg - auch wenn $cfmPromote in einer neuen Sitzung mit dem installierten (älteren) Code läuft
@@ -1497,12 +1555,14 @@ mgr '$cfmPromote ring=1' >/dev/null; mgr '$cfmPromote ring=2' >/dev/null
 a=$(mfhas cm1 e2e-mark); [ "$a" = true ] && ok "cm1 after \$cfmPromote from a new session: rule from v$rv (not from the installed code)" || bad "cm1 after \$cfmPromote: rule missing ($a)"
 a=$(mfhas sw1 e2e-mark); [ "$a" = true ] && ok "sw1: rule stays on the rebuild by \$cfmPromote" || bad "sw1 after \$cfmPromote: rule missing ($a)"
 agentwait 2 "$rv" sw1 && expect 2 '[:len [/file/find where name="cfm/dl/e2e-mark.txt"]] = 1' "sw1: file of the new rule loaded" || bad "sw1 Apply v$rv: $(stat sw1 res)"
-agentwait 1 "$rv" cm1 60 && expect 1 '[:typeof [:find [/system/script/get cfm-mgr-mf source] "e2e-mark"]] = "num"' "cm1: rules of v$rv installed after the apply" || bad "cm1 Apply v$rv: $(stat cm1 res)"
+agentwait 1 "$rv" cm1 240 && expect 1 '[:typeof [:find [/system/script/get cfm-mgr-mf source] "e2e-mark"]] = "num"' "cm1: rules of v$rv installed after the apply" || bad "cm1 Apply v$rv: $(stat cm1 res)"
 built "$ROOT/cfm/work/lib/mgr-mf.rsc" > "$LAB/mgr-mf.rsc"; echo "put $LAB/mgr-mf.rsc cfm/work/lib/mgr-mf.rsc" | put 1
 rv=$(mgr '/file/remove cfm/work/e2e-mark.txt; $cfmRelease all=yes msg=" e2e DG2.5 zurück"' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 2 "$rv" sw1 && expect 2 '[:len [/file/find where name="cfm/dl/e2e-mark.txt"]] = 0' "sw1: file removed after the rule was taken back (DG4.4)" || bad "sw1 Apply v$rv: $(stat sw1 res)"
-agentwait 1 "$rv" cm1 60 && [ "$(stat cm1 res)" = ok ] && ok "cm1 back on the rules from the seed (v$rv)" || bad "cm1 Apply v$rv: $(stat cm1 res)"
+agentwait 1 "$rv" cm1 240 && [ "$(stat cm1 res)" = ok ] && ok "cm1 back on the rules from the seed (v$rv)" || bad "cm1 Apply v$rv: $(stat cm1 res)"
+}
 
+s_14i() {
 step "14i. Apply on the manager in parallel with manager commands (lock cfmApplyBusy)"
 # Ohne Sperre importierte $cfmLoadData (fast jeder Manager-Befehl, der Tick) mitten im Apply von cm1
 # global.rsc neu: cm1 verlor die Werte seines Hostfiles (adminUser keep, mgmtExtra), Labor 2026-10-11
@@ -1512,7 +1572,9 @@ for round in 1 2; do
   a=""; for _ in $(seq 1 30); do a=$(mgr ':global cfmAU; :put ("AU=" . $cfmAU)' | grep -o 'AU=.*'); [ "$a" != "AU=x" ] && break; sleep 3; done
   [ "$a" = "AU=keep" ] && ok "cm1: hostfile applies during the whole apply despite parallel manager commands (round $round)" || { bad "cm1: apply with parallel \$cfmLoadData: '$a'"; break; }
 done
+}
 
+s_14j() {
 step "14j. Manager command already running, then the apply starts on the manager (lock cfmMgrData)"
 # Gegenrichtung zu 14i: $cfmCheck und $cfmShow importieren die Hostfiles aller Geräte in cfmHost, den
 # ein laufender Apply liest. Ohne Sperre bekäme cm1 z.B. die Ports von sw1 (ether3 zu cm2 fiele aus
@@ -1531,7 +1593,17 @@ b1=$(brz)
   || { bad "cm1: apply during \$cfmCheck/\$cfmShow: before '$b0', after '$b1', $a, res $(stat cm1 res)"; diag step14j; }
 w=$(r 1 ':foreach i in=[/log/find where message~"^cfm-APL009 "] do={ :put [/log/get $i message] }' | tail -1)
 [ -n "$w" ] && echo "    ($w)" || echo "    (apply fell into a gap between two commands, no waiting there)"
+# Tick gegen Befehl von Hand: $cfmLinkExpect (Tick) liest alle Hostfiles und lädt die neueste Version nach, eine Prüfung
+# rechnet so lange mit work/ (DM2.4). Ohne Sperre stand in cfmHost und cfmG mitten in der Prüfung etwas anderes
+r 1 ':execute script="/system script run cfm-mgr; :global cfmLinkExpect; :global cfmT14j; :set cfmT14j 0; :for i from=1 to=8 do={ :local x [\$cfmLinkExpect]; :set cfmT14j \$i }"' >/dev/null
+out=$(mgr ':global cfmT14j; :global cfmHost; :global cfmG; :global cfmMgrData; :global cfmLoadData; :local bad 0; :for i from=1 to=4 do={ $cfmLoadData ver=0 hold="yes"; :set cfmHost ({"t14j"=$i}); :set ($cfmG->"t14j") $i; :delay 3s; :if (($cfmHost->"t14j") != $i or ($cfmG->"t14j") != $i) do={ :set bad ($bad + 1) }; $cfmLoadData ver=0 own="yes"; :delay 500ms }; :put ("T14J bad=" . $bad . " n=" . $cfmT14j . " free=" . $cfmMgrData)')
+echo "$out" | grep -q '^T14J bad=0 n=[1-9].* free=[0-9]' && ok "manager command keeps its data while the tick reads the host files (DM2.4)" || { bad "data changed under a manager command"; echo "$out" | tail -3; }
+# Inventar: mehrere Leser zugleich (Tick, Befehl von Hand) stören sich nicht, ein veralteter Stand überschreibt keins (DM2.6)
+out=$(mgr ':global cfmInvLoad; :global cfmInvSave; :global t14i 0; :global t14n 0; :local alt [$cfmInvLoad]; :for j from=1 to=3 do={ :execute script=":global cfmInvLoad; :global t14i; :global t14n; :for i from=1 to=150 do={ :if ([:len [\$cfmInvLoad]] < 3) do={ :set t14i (\$t14i + 1) } }; :set t14n (\$t14n + 1)" }; :local w 0; :while ($t14n < 3 and $w < 60) do={ :delay 1s; :set w ($w + 1) }; :set ($alt->"sw1"); :local r "saved"; :onerror e in={ $cfmInvSave $alt } do={ :set r "refused" }; :put ("T14I n=" . $t14n . " bad=" . $t14i . " " . $r . " " . [:len [$cfmInvLoad]])')
+echo "$out" | grep -q '^T14I n=3 bad=0 refused [3-9]' && ok "inventory: three readers at once, an outdated copy is refused (DM2.6)" || { bad "inventory with several readers"; echo "$out" | tail -3; }
+}
 
+s_14k() {
 step "14k. SNMPv3 and syslog format for LibreNMS (TODO 54)"
 out=$(mgr ':global e2eG14k [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG14k . ":set (\$cfmG->\"snmp\") {\"from\"={\"127.0.0.1\";\"10.0.2.2\"};\"auth\"=\"MD5\"}\n"); $cfmSecret key=snmp.auth value="kurz"; :global cfmCheck; :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }; :foreach e in=($ck->"warn") do={ :put ("W " . $e) }')
 echo "$out" | grep -q "ERR cfm-CHK200.*MD5" && echo "$out" | grep -q "ERR cfm-CHK202.*snmp.auth" && echo "$out" | grep -q "W cfm-CHK201 .*snmp.priv" && ok "check: snmp auth, password length, missing password" || { bad "check snmp"; echo "$out" | grep -i snmp; }
@@ -1560,9 +1632,11 @@ expect 2 '[:len [/snmp/community/find where name="librenms"]] = 0 and [:len [/lo
 fi
 r 2 '/tool/snmp-get address=127.0.0.1 oid=1.3.6.1.2.1.1.6.0 version=2c community=public' | grep -q "Rack 1" && bad "sw1: public (v2c) still answers" || ok "sw1: public (v2c) does not answer"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "SNMP idempotent" || bad "SNMP idempotent: $(stat sw1 stats)"
+}
 
+s_14l() {
 step "14l. DNS of the routers from dns.rsc (DN3.1): upstream, adlist, exception, forwarding, query log; self-service (DN3.2)"
 # Adliste vom Host (QEMU: 10.0.2.2 = Host), Upstream der DNS der QEMU-Umgebung (10.0.2.3). Echte Namen,
 # keine example.*: manche Resolver hinter dem Host sperren die (NXDOMAIN)
@@ -1588,7 +1662,7 @@ a1=$(q www.mikrotik.com); a2=$(q www.wikipedia.org); a3=$(q www.debian.org); a4=
 [ "$a3" != "0.0.0.0" ] && [ "$a3" != err ] && [ "$a4" = err ] && ok "forwarding: debian.org via 10.0.2.3, tot.example fails at dead servers" || bad "forwarding: www.debian.org -> $a3, a.tot.example -> $a4"
 r 2 ':foreach i in=[/log/find where buffer=cfmdns] do={ :put [/log/get $i message] }' | grep -q "query from 192.168.10.2: .* www.mikrotik.com" && ok "query log names the client (cm1) and the name" || bad "query log without client line"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "DNS idempotent" || bad "DNS idempotent: $(stat sw1 stats)"
 # --- DNS-Selbstbedienung (DN3.2): als User dns von cm1 (192.168.10.2, Zone mgmt) per REST an sw1 ---
 NP=$((LABPORT + 92)); NL="$LAB/notify-dns.log"; : > "$NL"; sink
@@ -1624,7 +1698,7 @@ r 2 '/ip/dns/static/set [find where name="heise.de"] comment="dnsui:tmp:1 192.16
 expect 2 '[:len [/ip/dns/static/find where name="heise.de"]] = 0' "expired unlock removed"
 dreq heise.de >/dev/null; r 2 '/ip/dns/static/set [find where name="heise.de"] comment="dnsui:perm 192.168.10.2 2026-10-31"' >/dev/null
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 expect 2 '[:len [/ip/dns/static/find where name="heise.de" and comment~"^dnsui:perm"]] = 1 and [:len [/log/find where message~"dnsui:perm.* heise.de"]] > 0' "dnsui:perm stays on apply, warning to move it to allow"
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "self-service idempotent" || bad "self-service idempotent: $(stat sw1 stats)"
 # self entfernen: User, Gruppe, Skript, Scheduler, befristete Einträge und www gehen, dnsui:perm und der Forwarder bleiben
@@ -1646,7 +1720,9 @@ mgr ':local f [/file/find name="cfm/work/global.rsc"]; /file/set $f contents=([/
 rv=$(mgr '$cfmRelease msg=" ohne Syslog" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 2 "$rv" sw1 || bad "sw1 apply v$rv (without syslog): $(stat sw1 res)"
 expect 2 '[:len [/system/logging/action/find where name="cfmremote"]] = 0 and [:len [/system/logging/find where invalid]] = 0 and [:len [/system/logging/find where !default]] = 0' "sw1: empty syslog removes action cfmremote and its entries"
+}
 
+s_14m() {
 step "14m. Allow rules by domain (DR2.8) and per client (DR2.9)"
 # "*.example.com:tcp/443" in der Liste iot-cloud: statischer DNS-Eintrag FWD mit address-list; ohne dns.rsc und mit
 # WAN per DHCP (sw1) geht er an die dynamischen Server. Lease "sensor" in VLAN 30 mit allow {"*iot-cloud"}: Regeln nur
@@ -1668,7 +1744,9 @@ mgr ':global e2eG14m; :global e2eL14m; /file/set [/file/find name="cfm/work/glob
 rv=$(mgr '$cfmRelease msg=" ohne Domain/Lease-allow" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 2 "$rv" sw1 || bad "sw1 apply v$rv (without domain/lease allow): $(stat sw1 res)"
 expect 2 '[:len [/ip/dns/static/find where comment~"^cfm:dnsal:"]] = 0 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and src-address="192.168.30.21"]] = 0 and [:len [/ip/firewall/nat/find where src-address="192.168.30.21"]] = 0' "sw1: FWD entry and client rules gone again"
+}
 
+s_14n() {
 step "14n. Certificates (DS3.6): CSR from the device, signer (test CA) reads read-only via SSH, manager fetches and distributes"
 # Test-CA mit Zwischenzertifikat auf dem Host; der Signer (tools/cert-signer) liest die CSRs über den SSH-Forward von cm1
 # (Quelle dort 10.0.2.2 = tls.from), legt die Zertifikate in $LAB/tls/out, ein HTTP-Dienst liefert sie (VMs: 10.0.2.2)
@@ -1689,7 +1767,7 @@ echo "put $T/signer_key.pub cfm/work/authorized_keys.cfm-cert" | put 1
 mgr ':global e2eG14n [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG14n . ":set (\$cfmG->\"tls\") {\"signer\"=\"http://10.0.2.2:'$TP'/\";\"from\"={\"10.0.2.2\"};\"services\"={\"www-ssl\";\"api-ssl\"};\"renew\"=10}\n:set (\$cfmG->\"services\"->\"www-ssl\") 443\n:set (\$cfmG->\"services\"->\"api-ssl\") 8729\n")' >/dev/null
 rv=$(mgr '$cfmRelease msg=" TLS" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 2 "$rv" sw1 && agentwait 1 "$rv" cm1 && ok "sw1 and cm1 applied v$rv (tls)" || bad "Apply v$rv (tls): sw1 $(stat sw1 res), cm1 $(stat cm1 res)"
-expect 2 '[:len [/file/find where name="cfm/out/tls.csr"]] = 1 and [:len [/file/find where name="cfm/tls.key"]] = 1 and [:len [/certificate/find where name="cfm-tls-req"]] = 0 and [:len [/file/find where name~"^certificate-request"]] = 0' "sw1: key and CSR created, template and raw files gone"
+expect 2 '[:len [/file/find where name="cfm-ram/out/tls.csr"]] = 1 and [:len [/file/find where name="cfm/tls.key"]] = 1 and [:len [/certificate/find where name="cfm-tls-req"]] = 0 and [:len [/file/find where name~"^certificate-request"]] = 0' "sw1: key and CSR created, template and raw files gone"
 expect 2 '[/ip/service/get [find name="www-ssl" and !dynamic] disabled] = false and [:tostr [/ip/service/get [find name="www-ssl" and !dynamic] certificate]] = "none"' "sw1: www-ssl on, without certificate (certificate=none)"
 expect 1 '[:len [/user/find where name="cfm-cert" and group="cfm-cert" and !disabled]] = 1 and [/user/group/get [find name="cfm-cert"] policy] ~ "ssh" and !([/user/group/get [find name="cfm-cert"] policy] ~ "(^|,)(write|ftp)") and [:len [/user/ssh-keys/find where user="cfm-cert"]] = 1 and [:len [/system/script/find where name="cfm-cert-pull" and dont-require-permissions]] = 1' "cm1: User cfm-cert (ssh,read, Key), Skript cfm-cert-pull"
 mgr ':global cfmCollect; $cfmCollect' >/dev/null
@@ -1702,12 +1780,12 @@ o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&
 echo "$o" | grep -q "$(txr TCS015 d=sw1 c=sw1.internal)" && echo "$o" | grep -q "cfm-cert-pull -> .*$(txr TLS031)[1-9]" && ok "signer: CSR of sw1 signed, cfm-cert-pull fetched" || { bad "Signer"; echo "$o" | tail -8; }
 for _ in $(seq 1 45); do r 2 ':put [:len [/certificate/find where name="cfm-tls"]]' | tail -1 | grep -qx 1 && break; sleep 4; done
 expect 2 '[:len [/certificate/find where name="cfm-tls" and common-name="sw1.internal" and private-key and !trusted]] = 1 and [:len [/certificate/find where name~"^cfm-tls-ca-"]] = 1 and [:tostr [/ip/service/get [find name="www-ssl" and !dynamic] certificate]] = "cfm-tls" and [:tostr [/ip/service/get [find name="api-ssl" and !dynamic] certificate]] = "cfm-tls"' "sw1: certificate with key and chain, on www-ssl and api-ssl"
-expect 2 '[:len [/file/find where name="cfm/out/tls.csr"]] = 0 and [:len [/file/find where name="cfm/tls.key"]] = 0' "sw1: CSR and key file gone after the import"
+expect 2 '[:len [/file/find where name="cfm-ram/out/tls.csr"]] = 0 and [:len [/file/find where name="cfm/tls.key"]] = 0' "sw1: CSR and key file gone after the import"
 # zweiter Lauf: nichts Neues, kein Anstoßen
 o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
 echo "$o" | grep -q "$(txr TCS013)" && bad "signer signs without a new CSR: $o" || ok "signer: nothing to do without a new CSR"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "tls idempotent" || bad "tls idempotent: $(stat sw1 stats)"
 # Erneuern: renew größer als die Laufzeit (20 Tage) -> neuer Schlüssel, neuer CSR, neues Zertifikat ersetzt das alte
 fp0=$(r 2 ':put [/certificate/get [find name="cfm-tls"] fingerprint]' | tail -1)
@@ -1729,7 +1807,7 @@ rv=$(mgr '$cfmRelease msg=" self.name" all=yes' | grep -o 'Release v[0-9]*' | tr
 agentwait 2 "$rv" sw1 && ok "sw1 applied v$rv (self.name)" || bad "Apply v$rv (self.name): sw1 $(stat sw1 res)"
 mgr '$cfmSecretPush host=sw1' >/dev/null
 expect 2 '[/ip/dns/static/get [find where name="dns.internal" and type="A"] address] = 192.168.10.21 and [:tostr [/ip/service/get [find name="www" and !dynamic] available-from]] ~ "192.168.20.0/24"' "sw1: A record dns.internal, www for the zones until the certificate is there"
-for _ in $(seq 1 45); do r 2 ':put [:len [/file/find where name="cfm/out/tls.csr"]]' | tail -1 | grep -qx 1 && break; sleep 4; done
+for _ in $(seq 1 45); do r 2 ':put [:len [/file/find where name="cfm-ram/out/tls.csr"]]' | tail -1 | grep -qx 1 && break; sleep 4; done
 mgr ':global cfmCollect; $cfmCollect' >/dev/null
 get 1 cfm/state/sw1/tls.csr "$T/csr-sw1.pem"
 openssl req -in "$T/csr-sw1.pem" -noout -text 2>/dev/null | grep -q "DNS:sw1.internal, DNS:dns.internal" && ok "CSR of sw1 names sw1.internal and dns.internal" || { bad "CSR without dns.internal"; openssl req -in "$T/csr-sw1.pem" -noout -text 2>&1 | grep -A1 "Alternative" | tail -2; }
@@ -1750,6 +1828,7 @@ r 2 ':put ([:typeof [:find [:tostr [/certificate/get [find name="cfm-tls"] subje
   bad "sw1: certificate with dns.internal installed, follow-up run triggered (XTL009)"
   r 2 ':put ("SAN " . [/certificate/get [find name="cfm-tls"] subject-alt-name]); /log/print where message~"^cfm-(XTL|APL070)"; /system/scheduler/print where name~"retry"' | tail -12; }
 expect 2 '[:tostr [/ip/service/get [find name="www-ssl" and !dynamic] available-from]] ~ "192.168.20.0/24" and ([/ip/service/get [find name="www" and !dynamic] disabled] or !([:tostr [/ip/service/get [find name="www" and !dynamic] available-from]] ~ "192.168.20.0/24")) and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="443"]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and in-interface-list="Z-lan" and dst-port="80"]] = 0' "sw1: zones get www-ssl instead of www, firewall on 443 (TODO 69)"
+mgr '$cfmSecret key=user.dns value="Dns-Lab-2026"; $cfmSecretPush host=sw1' >/dev/null
 # up to 3 attempts: right after the switch to www-ssl the first request once ran into "timeout waiting data"
 for v in 1 2 3; do
   r 1 ':onerror e in={ :put ("B=" . ([/tool/fetch url="https://192.168.10.21/rest/system/identity" user=dns password="Dns-Lab-2026" check-certificate=no output=user as-value]->"data")) } do={ :put ("B=ERROR " . $e) }' > "$T/https.out"
@@ -1764,7 +1843,9 @@ rv=$(mgr '$cfmRelease msg=" ohne TLS" all=yes' | grep -o 'Release v[0-9]*' | tr 
 agentwait 2 "$rv" sw1 && agentwait 1 "$rv" cm1 || bad "apply v$rv (without tls): sw1 $(stat sw1 res), cm1 $(stat cm1 res)"
 expect 1 '[:len [/user/find where name="cfm-cert"]] = 0 and [:len [/system/script/find where name="cfm-cert-pull"]] = 0' "cm1: without tls the user cfm-cert and cfm-cert-pull are gone"
 kill $tpid 2>/dev/null
+}
 
+s_14o() {
 step "14o. NetBox comparison from NetBox (DT2.3): user cfm-netbox read-only, cfm-netbox-run outputs the files"
 # Wie das Custom Script (tools/netbox/cfm_abgleich.py): SSH als cfm-netbox (Quelle 10.0.2.2 = netbox.from), Soll/Ist
 # ohne SFTP lesen, gegen den Plan aus dem Start-Import abgleichen; dazu derselbe Stand per SFTP als Admin zum Vergleich
@@ -1803,7 +1884,9 @@ mgr ':global e2eG14o; /file/set [/file/find name="cfm/work/global.rsc"] contents
 rv=$(mgr '$cfmRelease msg=" ohne NetBox" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 1 "$rv" cm1 || bad "apply v$rv (without netbox): cm1 $(stat cm1 res)"
 expect 1 '[:len [/user/find where name="cfm-netbox"]] = 0 and [:len [/user/group/find where name="cfm-netbox"]] = 0 and [:len [/system/script/find where name="cfm-netbox-run"]] = 0 and [:len [/ip/firewall/filter/find where comment~"nbread"]] = 0' "cm1: without netbox the user, group, script and allow rule are gone"
+}
 
+s_14p() {
 step "14p. Leases from outside (DN1.3): user cfm-lease, script cfm-lease writes leases.rsc and issues a release"
 # Wie tools/pve/cfm-lease-pve.sh: SSH als cfm-lease (Quelle 10.0.2.2 = lease.from), Argumente als Text in $cfmLeaseArg
 L="$LAB/lease"; rm -rf "$L"; mkdir -p "$L"
@@ -1846,21 +1929,9 @@ expect 1 '[:len [/user/find where name="cfm-lease"]] = 0 and [:len [/system/scri
 # REST-Passwort aus dem Vault (TODO 102): rest=yes ohne user.cfm-lease -> Warnung
 out=$(mgr ':global e2eG14p; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG14p . ":set (\$cfmG->\"lease\") {\"from\"={\"10.0.2.2\"};\"rest\"=\"yes\"}\n"); :global cfmCheck; :foreach e in=([$cfmCheck]->"warn") do={ :put ("WARN " . $e) }; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14p')
 echo "$out" | grep -q "WARN cfm-LEA015" && ok "\$cfmCheck: lease rest=yes without user.cfm-lease in the vault warned" || { bad "warning REST password missing"; echo "$out" | grep -i lease; }
+}
 
-step "14q. Device file names in lower case (TODO 103): \$cfmCheck reports the old spelling, tools/lower-names.sh renames"
-# alte Schreibweise nachstellen: state/sw1 -> state/Sw1, meta/keys/sw1.pem -> Sw1.pem
-r 1 '/file/set [find name="cfm/state/sw1"] name="cfm/state/Sw1"; /file/set [find name="cfm/meta/keys/sw1.pem"] name="cfm/meta/keys/Sw1.pem"' >/dev/null
-out=$(mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
-echo "$out" | grep -q "ERR cfm-CHK061 .*state/Sw1" && echo "$out" | grep -q "meta/keys/Sw1.pem" && ok "\$cfmCheck: state/Sw1 and meta/keys/Sw1.pem reported (TODO 103)" || { bad "\$cfmCheck without message on the spelling"; echo "$out" | grep -i "ERR" | head -3; }
-lo=$(SFTP_OPTS="-i $LAB/lab_key ${O[*]}" SSH_OPTS="-i $LAB/lab_key ${O[*]}" SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUIRE=force \
-  CFM_LANG=$LANGX "$ROOT/tools/lower-names.sh" admin@127.0.0.1 --port $((LABPORT+10)) 2>&1) && echo "$lo" | grep -q "$(txr TLN010 k=0)" && ok "tools/lower-names.sh: $(echo "$lo" | tail -1)" || { bad "tools/lower-names.sh"; echo "$lo" | tail -5; }
-out=$(mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
-expect 1 '[:len [/file/find where name~"^cfm/(state/Sw1|meta/keys/Sw1[.]pem)\$"]] = 0 and [:len [/file/find where name="cfm/state/sw1/status.dat"]] = 1 and [:len [/file/find where name="cfm/meta/keys/sw1.pem"]] = 1' "cm1: state/sw1 and meta/keys/sw1.pem lower case again (content kept)"
-! echo "$out" | grep -q "$(txr CHK061)" && ok "\$cfmCheck afterwards without message on the spelling" || bad "\$cfmCheck still reports upper case after lower-names.sh"
-t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
-[ "$(stat sw1 t)" != "$t0" ] && ok "sw1 keeps reporting into state/sw1 (status after the renaming)" || bad "sw1: no new status in state/sw1"
-
+s_14r() {
 step "14r. IPv6 framework (TODO 13, DR5.1): prefix fixed and via DHCPv6-PD, ULA, SLAAC with DNS, firewall by zones"
 # Prüfung: ULA kein /48 aus fd00::/8, Subnetz-ID passt nicht ins Präfix, doppelte ID, isolate, VRRP-Warnung (sw1 routerId 1)
 out=$(mgr ':global e2eV14r [/file/get [/file/find name="cfm/work/vlans.rsc"] contents]; :global e2eG14r [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG14r . ":set (\$cfmG->\"ipv6\") {\"prefix\"=\"2001:db8:cf::/60\";\"ula\"=\"fc00:1::/56\"}\n"); /file/set [/file/find name="cfm/work/vlans.rsc"] contents=($e2eV14r . ":set (\$cfmVlans->\"20\"->\"ipv6\") \"yes\"\n:set (\$cfmVlans->\"30\"->\"ipv6\") \"2\"\n:set (\$cfmVlans->\"40\"->\"ipv6\") \"x1\"\n:set (\$cfmVlans->\"101\"->\"ipv6\") \"02\"\n:set (\$cfmVlans->\"102\"->\"ipv6\") \"3\"\n:set (\$cfmVlans->\"102\"->\"isolate\") \"yes\"\n"); :global cfmCheck; :local ck [$cfmCheck]; :foreach e in=($ck->"err") do={ :put ("ERR " . $e) }; :foreach e in=($ck->"warn") do={ :put ("W " . $e) }')
@@ -1876,7 +1947,7 @@ rv=$(mgr '$cfmRelease msg=" IPv6" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 
 agentwait 2 "$rv" sw1 && ok "sw1 applied v$rv (IPv6)" || bad "Apply v$rv (IPv6): sw1 $(stat sw1 res)"
 expect 2 '[:len [/ipv6/address/find where interface="vlan20" and address="2001:db8:cf:20::1/64" and advertise and comment~"^cfm:ip6:20"]] = 1 and [:len [/ipv6/address/find where interface="vlan20" and address="fdcf:e2e0:1:20::1/64" and advertise]] = 1 and [:len [/ipv6/address/find where interface="vlan30" and address="2001:db8:cf:3a::1/64"]] = 1' "sw1: addresses from prefix and ULA per VLAN (VID or own ID 3a)"
 expect 2 '[:len [/ipv6/nd/find where interface="vlan20" and advertise-dns=yes and dns="fdcf:e2e0:1:20::1"]] = 1 and [:len [/ipv6/nd/find where default and advertise-dns=yes]] = 0' "sw1: RA in VLAN 20 with its own ULA as DNS server (default entry untouched)"
-expect 2 '[:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:" and chain="forward" and in-interface-list="Z-lan" and out-interface-list="WAN" and action="accept"]] = 1 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:" and chain="forward" and in-interface-list="Z-lan" and out-interface-list="Z-iot"]] = 1 ' "sw1: IPv6 forward by the policy (lan -> WAN, lan -> iot)"
+expect 2 '[:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:" and chain="forward" and in-interface-list="Z-lan" and out-interface-list="WAN" and dst-address-list="!cfm-private6" and action="accept"]] = 1 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:" and chain="forward" and in-interface-list="Z-lan" and out-interface-list="Z-iot"]] = 1 and [:len [/ipv6/firewall/address-list/find where !dynamic and list="cfm-private6" and comment~"^cfm:al6:priv:"]] = 3' "sw1: IPv6 forward by the policy (lan -> WAN without private targets, lan -> iot)"
 # Freigabelisten für IPv6 (DR5.2): eigene IPv6-Liste mit dem Hostnamen (IPv4-Adressen entfallen), Regel iot -> Liste;
 # die Liste nur aus IPv4-Adressen (tcp/443,8883) bekommt keine Regel; mtupdate-Liste mit den mtHosts
 expect 2 '[:len [/ipv6/firewall/address-list/find where !dynamic and list="cfm-allow-iot-cloud" and address="cloud.example.com" and comment~"^cfm:al6:allow:iot-cloud:"]] = 1 and [:len [/ipv6/firewall/address-list/find where !dynamic and address~"^203\\."]] = 0 and [:len [/ipv6/firewall/address-list/find where !dynamic and list="cfm-mtupdate" and comment~"^cfm:al6:mt:"]] = 3' "sw1: IPv6 address lists (allow list with host name, mtupdate), without IPv4 addresses"
@@ -1891,7 +1962,7 @@ ok6=""; for _ in $(seq 1 20); do r 1 ':put [:len [/ipv6/address/find where dynam
 r 1 ':put [/ping fdcf:e2e0:1:10::1 count=3]' | tail -1 | grep -qx "[1-3]" && ok "cm1 -> sw1 via IPv6 (ULA, ICMPv6)" || bad "cm1 -> sw1 via IPv6"
 r 1 ':put [:resolve server=fdcf:e2e0:1:10::1 domain-name=sw1.internal]' | grep -q "^192\.168\.\|^fd\|^2001" && ok "cm1: DNS query to the ULA of sw1 (input udp/53 from the zones)" || bad "DNS over IPv6 to sw1"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "IPv6 idempotent" || bad "IPv6 idempotent: $(stat sw1 stats)"
 # DHCPv6-PD (im Labor ohne Server: Client sucht, die Adressen warten auf den Pool) statt festem Präfix
 mgr ':global e2eG14r; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG14r . ":set (\$cfmG->\"ipv6\") {\"ula\"=\"fdcf:e2e0:1::/48\"}\n"); :global e2eH14r [/file/get [/file/find name="cfm/work/hosts/sw1.rsc"] contents]; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=($e2eH14r . ":set (\$cfmHost->\"wan\"->\"dhcp6\") \"yes\"\n")' >/dev/null
@@ -1900,7 +1971,7 @@ agentwait 2 "$rv" sw1 && ok "sw1 applied v$rv (DHCPv6-PD)" || bad "Apply v$rv (D
 expect 2 '[:len [/ipv6/dhcp-client/find where interface="ether1" and pool-name="cfm-pd6" and request~"prefix" and comment~"^cfm:dc6:wan"]] = 1 and [:len [/ipv6/address/find where interface="vlan20" and from-pool="cfm-pd6" and comment~"^cfm:pd6:20"]] = 1 and [:len [/ipv6/address/find where address~"^2001:db8:cf:"]] = 0' "sw1: DHCPv6 client on the WAN, addresses from the pool, fixed prefix removed"
 expect 2 '[:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:" and chain="input" and protocol="udp" and dst-port="546"]] = 1' "sw1: DHCPv6 answers allowed on the WAN"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 60); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 4; done
+waitrun sw1 "$t0"
 stat sw1 stats | grep -q "add=0;rem=0;set=0;skip=0" && ok "DHCPv6-PD idempotent (address from the pool only on creation)" || bad "DHCPv6-PD idempotent: $(stat sw1 stats)"
 # wieder aus: GC räumt alles weg
 mgr ':global e2eV14r; :global e2eG14r; :global e2eH14r; /file/set [/file/find name="cfm/work/vlans.rsc"] contents=$e2eV14r; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG14r; /file/set [/file/find name="cfm/work/hosts/sw1.rsc"] contents=$e2eH14r' >/dev/null
@@ -1908,7 +1979,9 @@ r 1 '/ipv6/settings/set accept-router-advertisements=yes-if-forwarding-disabled'
 rv=$(mgr '$cfmRelease msg=" ohne IPv6" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 2 "$rv" sw1 && ok "sw1 applied v$rv (without IPv6)" || bad "apply v$rv (without IPv6): sw1 $(stat sw1 res)"
 expect 2 '[:len [/ipv6/address/find where comment~"^cfm:"]] = 0 and [:len [/ipv6/nd/find where interface~"^vlan"]] = 0 and [:len [/ipv6/dhcp-client/find where comment~"^cfm:"]] = 0 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6r:"]] = 0 and [:len [/ipv6/firewall/address-list/find where comment~"^cfm:"]] = 0 and [:len [/ipv6/firewall/filter/find where comment~"^cfm:fw6:"]] > 0' "sw1: IPv6 off again (addresses, RA, DHCPv6 client, address lists, fw6r removed; fw6 stays)"
+}
 
+s_14s() {
 step "14s. Own DNS records (dns.rsc records, DN3.3): routers always, other devices only with their own DNS server"
 # sw1 hat switch,router; cm1 nur manager (kein DNS-Server, bis er hier eingeschaltet wird). Vor 15: danach kein admin-SSH auf sw1
 mgr ':global e2eD19 [/file/get [/file/find name="cfm/work/dns.rsc"] contents]; /file/set [/file/find name="cfm/work/dns.rsc"] contents=($e2eD19 . ":set (\$cfmDns->\"records\") {\"nas.example\"={\"192.168.10.5\";\"fd00:10::5\"};\"alias.example\"=\"nas.example\"}\n")' >/dev/null
@@ -1927,7 +2000,9 @@ mgr ':global e2eD19; /file/set [/file/find name="cfm/work/dns.rsc"] contents=$e2
 rv=$(mgr '$cfmRelease msg=" dnsrec zurück" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 agentwait 2 "$rv" sw1 && expect 2 '[:len [/ip/dns/static/find where comment~"cfm:dnsrec:"]] = 0' "sw1: records removed -> entries cleaned up" || bad "sw1 apply v$rv (back)"
 agentwait 1 "$rv" cm1 || true
+}
 
+s_14t() {
 step "14t. SSH host keys (DS1.5.1): sshHostKeys=pin, wrong key, rekey, vault and restore, back to off"
 khfp() { r "$1" ":put [/ip/ssh/known-hosts/get [find where host=\"$2\"] fingerprint]" | tail -1 | tr -d ' =\r'; }
 hkfp() { r "$1" ':put [/ip/ssh/get host-key-fingerprint]' | tail -1 | tr -d ' =\r'; }
@@ -1946,7 +2021,7 @@ expect 1 '([/ip/ssh/get]->"known-hosts-validation") = true and [:len [/ip/ssh/kn
 [ -n "$(hkfp 1)" ] && [ "$(khfp 2 192.168.10.2)" = "$(hkfp 1)" ] && ok "sw1 has the current host key of cm1" || bad "sw1: key of cm1 $(khfp 2 192.168.10.2) != $(hkfp 1)"
 [ "$(khfp 1 192.168.10.21)" = "$(hkfp 2)" ] && ok "cm1 has the current host key of sw1" || bad "cm1: key of sw1 $(khfp 1 192.168.10.21) != $(hkfp 2)"
 t0=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
-for _ in $(seq 1 40); do [ "$(stat sw1 t)" != "$t0" ] && break; sleep 3; done
+waitrun sw1 "$t0"
 [ "$(stat sw1 t)" != "$t0" ] && [ "$(stat sw1 res)" = ok ] && ok "push cm1 -> sw1, pull sw1 -> cm1 and status back with host key checks" || bad "push/pull with pin: $(stat sw1 res)"
 mgr ':put ("SP=" . [$cfmSecretPush host=sw1])' | grep -q "SP=1" && ok "secret push with host key check" || bad "secret push with pin"
 mgr ':put ("HS=" . [$cfmHostKeySave])' | grep -q "HS=2" && expect 1 '[:len [/ppp/secret/find where name="cfm:hostkey.cm1"]] = 1 and [:len [/ppp/secret/find where name="cfm:hostkey.cm2"]] = 1' "vault: private host keys of cm1 and cm2" || bad "\$cfmHostKeySave"
@@ -1980,7 +2055,9 @@ agentwait 3 "$rv" cm2 || true
 sleep 15
 expect 2 '([/ip/ssh/get]->"known-hosts-validation") != true and [:len [/ip/ssh/known-hosts/find where comment~"^cfm:kh"]] = 0' "sw1: no host key check, cfm entries removed"
 expect 1 '([/ip/ssh/get]->"known-hosts-validation") != true and [:len [/ip/ssh/known-hosts/find where comment~"^cfm:kh"]] = 0' "cm1: no host key check, cfm entries removed"
+}
 
+s_15() {
 step "15. Disable the factory user admin (last: no admin SSH on sw1 afterwards)"
 # Antwort mit Markierung, weil die ssh-exec-Ausgabe mit Zeilenumbruch endet (tail -1 wäre leer)
 chk() { mgr ':global cfmExec; :local r [$cfmExec ip=192.168.10.21 cmd="'"$1"'"]; :put ("RES=" . ($r->"output"))' | sed -n 's/^RES=//p' | head -1; }
@@ -1994,7 +2071,9 @@ a=$(chk ':put [/user/get [find name=netadmin] disabled]')
 printf '#!/bin/sh\necho "Lab-Passw0rd!"\n' > "$LAB/askpass-netadmin"; chmod +x "$LAB/askpass-netadmin"
 out=$(SSH_ASKPASS="$LAB/askpass-netadmin" SSH_ASKPASS_REQUIRE=force ssh -p $((LABPORT+10)) "${O[@]}" -o PubkeyAuthentication=no netadmin@127.0.0.1 '/system script run cfm-mgr; $cfmPush host=sw1' 2>&1 | tr -d '\r')
 echo "$out" | grep -q "Push -> sw1" && ! echo "$out" | grep -q FEHLER && ok "cm1: manager commands under its own user (netadmin)" || bad "netadmin: $(echo "$out" | tail -1)"
+}
 
+s_16() {
 step "16. Manager after a reboot (DM2.1.1)"
 # Scheduler mit start-time=startup und Intervall laufen erst nach dem Intervall (Labor: mgrTick 1m) - die
 # Funktionen müssen vorher da sein, ohne /system script run cfm-mgr in der Sitzung
@@ -2006,7 +2085,9 @@ up=""; for _ in $(seq 1 20); do
   case "$o" in "T=nothing"*|"") sleep 2;; *) up=${o#*U=}; break;; esac
 done
 [ -n "$up" ] && [ "$up" -lt 55 ] && ok "cm1: manager functions present ${up} s after the start (before the first tick)" || bad "cm1: manager functions after the start: ${o:-no answer}"
+}
 
+s_17() {
 step "17. Manager modules from work/ (DM1.4, TODO 78) and lock after a rollback"
 r 1 ':global e2eMs [/file/get "cfm/work/lib/mgr-show.rsc" contents]; /file/set [/file/find name="cfm/work/lib/mgr-show.rsc"] contents=($e2eMs . "\n:global cfmE2eWork do={ :return \"neu\" }\n")' >/dev/null
 out=$(r 1 ':global cfmE2eWork; :set cfmE2eWork; /system script run cfm-mgr; :global cfmE2eWork; :put ("E=" . [$cfmE2eWork])')
@@ -2022,7 +2103,9 @@ echo "$out" | grep -q "$(tx MGR016 rb=$V | cut -c1-30)" && [ -n "$N" ] && ok "re
 [ -n "$N" ] && agentwait 1 "$N" cm1 && ok "cm1 applied v$N" || bad "cm1 Apply v${N:-?}"
 out=$(r 1 '/system script run cfm-mgr; :global cfmMgrWork; :global cfmMgrRb; :put ("W=" . [:len $cfmMgrWork] . " RB=[" . $cfmMgrRb . "]")')
 echo "$out" | grep -qx 'W=0 RB=\[\]' && ! echo "$out" | grep -q "$(txr MGR003)" && ok "cm1: flag off after the apply, installed modules equal work/lib/ (nothing loaded twice)" || { bad "cm1: loader after the apply"; echo "$out" | tail -3; }
+}
 
+s_18() {
 step "18. Port blocked by BPDU guard (TODO 100) and fleet state (TODO 99)"
 # cm1/ether2 als access (Edge, BPDU-Guard): sw1 dahinter spricht RSTP, RouterOS sperrt den Port. Zuletzt, weil sw1
 # danach bis zum Zurückstellen nicht erreichbar ist
@@ -2033,7 +2116,7 @@ agentwait 3 "$rv" cm2 || true   # sonst ändert sein Apply cfm-fleet mitten in d
 for _ in $(seq 1 20); do r 1 ':put [/interface/bridge/port/get [find interface=ether2] about]' | grep -q "BPDU guard" && break; sleep 3; done
 expect 1 '[/interface/bridge/port/get [find interface=ether2] inactive] and [/interface/bridge/port/get [find interface=ether2] about] ~ "BPDU guard"' "cm1/ether2: blocked by BPDU guard (RouterOS)"
 r 1 '/system script run cfm-agent' >/dev/null
-for _ in $(seq 1 20); do [ "$(stat cm1 bpdu)" = ether2 ] && break; sleep 3; done
+for _ in $(seq 1 20); do [ "$(statw cm1 bpdu)" = ether2 ] && break; sleep 2; done
 [ "$(stat cm1 bpdu)" = ether2 ] && ok "cm1: agent reports bpdu=ether2 in the status" || bad "cm1: bpdu in the status: '$(stat cm1 bpdu)'"
 out=$(mgr '$cfmStatus')
 echo "$out" | grep -q "^cm1 .*BPDU!" && echo "$out" | grep -q "^$(tx MGR030 x="cm1: ether2" | cut -c1-30)" && ok "\$cfmStatus: BPDU! in the table, warning below" || { bad "\$cfmStatus without BPDU warning"; echo "$out" | tail -4; }
@@ -2049,8 +2132,101 @@ agentwait 1 "$rv" cm1 || bad "cm1 apply v$rv (back)"
 r 1 '/interface/bridge/port/disable [find interface=ether2]; :delay 1s; /interface/bridge/port/enable [find interface=ether2]' >/dev/null
 for _ in $(seq 1 20); do r 1 ':put [/ping 192.168.10.21 count=1]' | tail -1 | grep -qx 1 && break; sleep 3; done
 r 1 '/system script run cfm-agent' >/dev/null
-for _ in $(seq 1 20); do [ -z "$(stat cm1 bpdu)" ] && break; sleep 3; done
+for _ in $(seq 1 20); do [ -z "$(statw cm1 bpdu)" ] && break; sleep 2; done
 [ -z "$(stat cm1 bpdu)" ] && r 1 ':put [/ping 192.168.10.21 count=2]' | tail -1 | grep -q '[12]' && ok "cm1/ether2 free again: no bpdu in the status, sw1 reachable" || bad "cm1/ether2 after resetting: bpdu='$(stat cm1 bpdu)'"
+}
 
+s_19() {
+step "19. RAM disk (DG4.7.1), dry reapply (DG2.3.2), mirror by index (DM3.4), one release at a time (DM2.5)"
+expect 2 '[:len [/disk/find where slot="cfm-ram"]] = 1 and [:len [/file/find where name="cfm-ram/out/status.json"]] = 1 and [:len [/file/find where name~"^cfm/(out|pl)(/|\$)|^cfm/[^/]+\\.mf\$"]] = 0' "sw1: manifest, status and export on the RAM disk, none of it under cfm/"
+# Lauf ohne Änderung: schreibt (fast) nichts auf die Disk; am Manager bleibt die Ablage state/ unberührt, wenn nur die Zeit neu ist
+mgr '$cfmPush host=sw1' >/dev/null; sleep 5
+m0=$(r 1 ':put [:tostr [/file/get cfm/state/sw1/status.dat last-modified]]' | tail -1); t0=$(stat sw1 seen); w0=$(r 2 ':put [/system/resource/get write-sect-since-reboot]' | tail -1)
+sleep 2; mgr '$cfmPush host=sw1' >/dev/null; for _ in $(seq 1 20); do [ "$(statw sw1 seen)" != "$t0" ] && break; sleep 1; done
+w1=$(r 2 ':put [/system/resource/get write-sect-since-reboot]' | tail -1); m1=$(r 1 ':put [:tostr [/file/get cfm/state/sw1/status.dat last-modified]]' | tail -1)
+[ "$(stat sw1 seen)" != "$t0" ] && [ $((w1 - w0)) -lt 300 ] && ok "sw1: run without a change writes $((w1 - w0)) sectors" || bad "sw1: run without a change: seen $t0 -> $(stat sw1 seen), $((w1 - w0)) sectors"
+[ -n "$m0" ] && [ "$m0" = "$m1" ] && ok "cm1: state/sw1/status.dat not rewritten for a new time only" || bad "cm1: status.dat $m0 -> $m1"
+# fälliger Reapply (t im Zustand zurückgesetzt): ohne Abweichung nur Trockenlauf, die Sicherung bleibt
+old() { r 2 ':local s [:deserialize from=json [/file/get cfm/state.json contents]]; :set ($s->"t") 1; /file/set cfm/state.json contents=[:serialize to=json $s]' >/dev/null; }
+b0=$(r 2 ':put [:tostr [/file/get cfm/pre.backup last-modified]]' | tail -1); n0=$(r 2 ':put [:len [/log/find where message~"^cfm-APL081 "]]' | tail -1)
+sleep 2; old; mgr '$cfmPush host=sw1' >/dev/null; waitfor 2 "[:len [/log/find where message~\"^cfm-APL081 \"]] > $n0" 60
+[ "$(r 2 ':put [:tostr [/file/get cfm/pre.backup last-modified]]' | tail -1)" = "$b0" ] && expect 2 "[:len [/log/find where message~\"^cfm-APL081 \"]] = $((n0 + 1))" "sw1: due reapply without a deviation only as a dry run, no new backup (APL081)" || bad "sw1: due reapply took a backup or did not run"
+# mit einer Abweichung: der richtige Apply nimmt die Handänderung zurück
+r 2 '/system/identity/set name=e2e-hand' >/dev/null; old; mgr '$cfmPush host=sw1' >/dev/null
+waitfor 2 '[/system/identity/get name] = "sw1"' 60 && ok "sw1: due reapply with a deviation applies (name back)" || bad "sw1: deviation not corrected: $(r 2 ':put [/system/identity/get name]' | tail -1)"
+# Spiegel: zweimal hintereinander, der zweite holt nichts; ein neuer Schlüssel kommt gleich mit
+mirror >/dev/null
+# bis zu dreimal: Meldet ein Gerät dazwischen einen neuen Stand, holt der Spiegel dessen Dateien zu Recht
+for _ in 1 2 3; do
+  f0=$(r 3 ':put [:len [/log/find where topics~"fetch" and message~"FINISHED"]]' | tail -1); mirror >/dev/null
+  f1=$(r 3 ':put [:len [/log/find where topics~"fetch" and message~"FINISHED"]]' | tail -1)
+  [ $((f1 - f0)) -le 2 ] && break
+done
+[ $((f1 - f0)) -le 2 ] && ok "cm2: mirror without changes fetches the index only ($((f1 - f0)) downloads)" || bad "cm2: mirror without changes: $((f1 - f0)) downloads"
+# zwei Releases zugleich: nacheinander, jede Version einmal
+v0=$(mgr ':global cfmRings; :put ([$cfmRings]->"latest")' | tail -1)
+mgr ':execute script="/system script run cfm-mgr; :global cfmRelease; \$cfmRelease msg=\" e2e-A\""; :delay 300ms; :global cfmRelease; $cfmRelease msg=" e2e-B"' >/dev/null
+for _ in $(seq 1 60); do [ "$(mgr ':global cfmRings; :put ([$cfmRings]->"latest")' | tail -1)" = $((v0 + 2)) ] && break; sleep 2; done
+out=$(mgr ":foreach v in={$((v0 + 1));$((v0 + 2))} do={ :put (\"M=\" . ([:deserialize from=json [/file/get (\"cfm/archive/v\" . \$v . \"/index.dat\") contents]]->\"msg\")) }")
+echo "$out" | grep -q "e2e-A" && echo "$out" | grep -q "e2e-B" && ok "cm1: two releases at the same time -> v$((v0 + 1)) and v$((v0 + 2)), none lost" || { bad "two releases at the same time"; echo "$out" | tail -3; }
+}
 
-echo; echo "Result: $pass ok, $fail failed"; [ $fail -eq 0 ]
+# ------------------------------------------------------------------ Ablauf
+# Grundschritte: danach stehen cm1, sw1 (switch,router) und cm2 (Backup-Manager). Jede Gruppe setzt nur sie voraus;
+# innerhalb einer Gruppe bauen die Schritte aufeinander auf
+BASE="1 2 3 4 5 6 7 8 9"
+GROUPS_=("10 11 12 13"
+         "14 14b"
+         "14c"
+         "14d 14e"
+         "14f 14g 14h"
+         "14i 14j 14k 14l 14m 19"
+         "14n 14o 14p"
+         "14r 14s 14t"
+         "15 16 17 18")
+startvms() { ./lab.sh start 3 || exit 1; for i in 1 2 3; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; done; }
+runsteps() { local id; for id in "$@"; do declare -F "s_$id" >/dev/null || { echo "unknown step $id (./e2e.sh list)"; exit 2; }; done; for id in "$@"; do "s_$id"; done; }
+result() { echo; echo "Result: $pass ok, $fail failed   ($((SECONDS / 60)) min)"; [ $fail -eq 0 ]; }
+fresh() { step "Set up VMs from scratch"; ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; startvms; }
+# Schnappschuss nach den Grundschritten: $LAB/snap (Disks samt RAM und die Dateien des Labors)
+snapshot() {
+  ./lab.sh save base && rm -rf "$LAB/snap" && mkdir -p "$LAB/snap" && cp --sparse=always "$LAB"/vm[123].qcow2 "$LAB/snap/" || { echo "snapshot failed"; exit 1; }
+  find "$LAB" -maxdepth 1 -type f ! -name 'vm*' ! -name '*.img*' ! -name '*.log' -exec cp -p {} "$LAB/snap/" \;; }
+# aus dem Schnappschuss in $LAB weiter: Uhr nachstellen (sie steht auf dem Zeitpunkt der Sicherung), Platzhalter ph1 aus
+# Schritt 3 weg (den braucht nur Schritt 13)
+restore() { # restore <Verzeichnis des Schnappschusses> <Schritte>
+  ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; cp --sparse=always "$1"/* "$LAB/" || exit 1
+  LOADVM=base ./lab.sh start 3 >/dev/null || exit 1; local i; for i in 1 2 3; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; r $i "/system/clock/set date=$(date +%F) time=$(date +%T)" >/dev/null; done
+  case " $2 " in *" 13 "*) ;; *) invdel ph1;; esac; }
+base() { fresh; runsteps $BASE; echo; echo "== Snapshot"; snapshot; }
+# Gruppen in eigenen Laboren neben diesem: $LAB/g<n>, Ports LABPORT + 100*n und LABSOCK + 100*n. JOBS = wie viele zugleich
+# (Standard: Zahl der Kerne; je Labor 3 VMs, rund 0,6 GB RAM)
+parallel() {
+  local jobs=${JOBS:-$(nproc)} n=0 g d
+  for g in "${GROUPS_[@]}"; do
+    n=$((n + 1)); while [ "$(jobs -rp | wc -l)" -ge "$jobs" ]; do sleep 2; done
+    d="$LAB/g$n"; mkdir -p "$d"; echo "== Group $n: steps $g -> $d/e2e.log"
+    ( export LAB="$d" LABPORT=$((LABPORT + 100 * n)) LABSOCK=$((LABSOCK + 100 * n)) E2E_SNAP="$LAB/snap"; ./e2e.sh group "$g" > "$d/e2e.log" 2>&1 ) &
+  done; wait
+  echo; n=0
+  for g in "${GROUPS_[@]}"; do
+    n=$((n + 1)); d="$LAB/g$n"; cat "$d/e2e.log"; grep -q '^Result: ' "$d/e2e.log" || { bad "group $n ($g) ended without a result"; }
+    pass=$((pass + $(grep -c '^  ✔' "$d/e2e.log"))); fail=$((fail + $(grep -c '^  ✘' "$d/e2e.log")))
+  done
+  echo; echo "== Summary"; n=0
+  for g in "${GROUPS_[@]}"; do n=$((n + 1)); echo "  group $n ($g): $(grep '^Result: ' "$LAB/g$n/e2e.log" || echo 'no result')"; grep '^  ✘' "$LAB/g$n/e2e.log"; done
+  result; }
+
+case "${1:-}" in
+fresh)    fresh; runsteps $BASE ${GROUPS_[*]}; result ;;
+base)     base; result ;;
+parallel) base; result; parallel ;;
+groups)   [ -f "$LAB/snap/vm1.qcow2" ] || { echo "no snapshot in $LAB/snap - first ./e2e.sh base"; exit 1; }; parallel ;;
+# only: im eigenen Verzeichnis neben dem Schnappschuss, die VMs laufen danach weiter (./lab.sh ssh mit LAB und LABPORT von dort)
+only)     snap="$LAB/snap"; [ -f "$snap/vm1.qcow2" ] || { echo "no snapshot in $snap - first ./e2e.sh base"; exit 1; }
+          export LAB="$LAB/only" LABPORT=$((LABPORT + 90 * 10)) LABSOCK=$((LABSOCK + 900)); mkdir -p "$LAB"
+          echo "(lab: LAB=$LAB LABPORT=$LABPORT LABSOCK=$LABSOCK)"; restore "$snap" "$2"; runsteps $2; result ;;
+group)    restore "$E2E_SNAP" "$2"; runsteps $2; result; rc=$?; [ $rc = 0 ] && ./lab.sh stop >/dev/null; exit $rc ;;
+list)     echo "base: $BASE"; n=0; for g in "${GROUPS_[@]}"; do n=$((n + 1)); echo "group $n: $g"; done; grep -oE '^step "[^"]*"' "$0" | sed 's/^step "/  /; s/"$//; s/\\\$/$/g' ;;
+*)        sed -n '3,17p' "$0"; exit 1 ;;
+esac

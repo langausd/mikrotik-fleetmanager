@@ -30,7 +30,9 @@ put()  { printf '#!/bin/sh\necho ""\n' > "$LAB/askpass"
 mgr()  { r 1 "/system script run cfm-mgr; $1"; }
 waitssh() { for _ in $(seq 1 60); do r "$1" ':put up' | grep -q up && return 0; sleep 2; done; return 1; }
 expect() { if r "$1" ":put ($2)" | grep -q true; then ok "$3"; else bad "$3"; fi; }
-stat() { mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$1"'/status.dat"]->"'"$2"'")]' | tail -1; }
+stat() { mgr ':global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
+# statw: vorher den Stand vom Gerät holen, statt auf den nächsten Tick zu warten
+statw() { mgr ':global cfmCollect; $cfmCollect host="'"$1"'"; :global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
 SITE="$LAB/site-lab-wizard"
 # Zeilen aller Codeblöcke im Onboarding-Plan (in Reihenfolge, Einrückung entfernt)
 plan() { python3 - "$SITE/ONBOARDING.md" <<'EOF'
@@ -72,7 +74,7 @@ sed -i -e 's/^:local clean "yes"/:local clean "no" /' "$SITE/bootstrap-manager.r
 
 if [ $fresh = 1 ]; then
   step "Set up VMs from scratch"
-  ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 3
+  ./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 3 || exit 1
 fi
 for i in 1 2 3; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; done
 r 2 '/system/identity/set name=core' >/dev/null
@@ -87,7 +89,7 @@ SFTP_OPTS="-i $LAB/lab_key ${O[*]}" SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUI
 out=$(r 1 '/import bootstrap-manager.rsc verbose=no')
 echo "$out" | grep -q "$(txr "BST025|BST026")" && ok "manager bootstrap" || { bad "manager bootstrap"; echo "$out" | tail -3; mgr '$cfmCheck' | grep -v "^ *$" | tail -8; }
 mgr '$cfmCheck' | grep -q "$(txr CHK065 err=0)" && ok "\$cfmCheck: 0 errors" || bad "\$cfmCheck reports errors"
-for _ in $(seq 1 45); do [ "$(stat cm1 v)" = 1 ] && break; sleep 4; done
+for _ in $(seq 1 45); do [ "$(statw cm1 v)" = 1 ] && break; sleep 4; done
 [ "$(stat cm1 v)" = 1 ] && ok "cm1 applied v1" || bad "cm1 Apply v1"
 expect 1 '[:len [/ip/dhcp-server/find where name=dhcp88]] = 1' "cm1: DHCP in the onboarding VLAN 88"
 expect 1 '[/system/identity/get name] = "cm1"' "cm1: identity from the wizard"
@@ -119,7 +121,7 @@ for _ in $(seq 1 90); do
   sleep 15
 done
 mgr ':put [:len [/log/find where message~"^cfm-ONB066 .*'"$(tx ONB099 nm=ob1)"'"]]' | tail -1 | grep -qx 1 && ok "onboarding finished successfully" || bad "onboarding not successful"
-for _ in $(seq 1 24); do [ "$(stat ob1 res)" = ok ] && break; sleep 5; done
+for _ in $(seq 1 24); do [ "$(statw ob1 res)" = ok ] && break; sleep 5; done
 [ "$(stat ob1 res)" = ok ] && ok "ob1 reports apply ok (v$(stat ob1 v))" || bad "ob1 Status: $(stat ob1 res)"
 for _ in $(seq 1 24); do r 1 ':put [/interface/bridge/port/get [find interface=ether3] pvid]' | tail -1 | grep -qx 1 && break; sleep 5; done
 expect 1 '[/interface/bridge/port/get [find interface=ether3] frame-types] = "admit-only-vlan-tagged"' "cm1/ether3: back to trunk"

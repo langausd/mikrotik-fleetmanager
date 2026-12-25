@@ -37,8 +37,10 @@ get()  { echo "get $2 $3" | put "$1"; }
 mgr()  { r 1 "/system script run cfm-mgr; $1"; }
 waitssh() { for _ in $(seq 1 60); do r "$1" ':put up' | grep -q up && return 0; sleep 2; done; return 1; }
 expect() { if r "$1" ":put ($2)" | grep -q true; then ok "$3"; else bad "$3"; fi; }
-stat() { mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$1"'/status.dat"]->"'"$2"'")]' | tail -1; }
-agentwait() { for _ in $(seq 1 "${4:-45}"); do mgr ':global cfmJson; :put [:tostr ([$cfmJson "cfm/state/'"$3"'/status.dat"]->"v")]' | grep -qx "$2" && return 0; sleep 4; done; return 1; }
+stat() { mgr ':global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
+# statw: vorher den Stand vom Gerät holen, statt auf den nächsten Tick zu warten
+statw() { mgr ':global cfmCollect; $cfmCollect host="'"$1"'"; :global cfmSt; :put [:tostr ([$cfmSt "'"$1"'"]->"'"$2"'")]' | tail -1; }
+agentwait() { for _ in $(seq 1 "${4:-45}"); do [ "$(statw "$3" v)" = "$2" ] && return 0; sleep 4; done; return 1; }
 pings() { r "$1" ":put [/ping $2 count=5 interval=200ms]" | tail -1 | tr -dc 0-9; }
 # LACP je Slave (monitor-slaves läuft nur interaktiv weiter: im Hintergrund in eine Datei)
 # -> "ether2:S ether3:S" (S = synchron und aktiv, - = nicht)
@@ -48,10 +50,10 @@ pushwait() { # pushwait <name> <vm>: Apply anstoßen und das Ende abwarten (Stat
   local t0; t0=$(stat "$1" t)
   for _ in $(seq 1 40); do r "$2" ':put [:len [/system/script/job/find where script="cfm-agent"]]' | tail -1 | grep -qx 0 && break; sleep 3; done
   mgr "\$cfmPush host=$1 force=yes" >/dev/null
-  for _ in $(seq 1 60); do [ "$(stat "$1" t)" != "$t0" ] && break; sleep 4; done; }
+  for _ in $(seq 1 60); do [ "$(statw "$1" t)" != "$t0" ] && break; sleep 4; done; }
 
 step "Set up VMs from scratch (5, e1000)"
-./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 5
+./lab.sh stop >/dev/null; rm -f "$LAB"/vm*.qcow2; ./lab.sh start 5 || exit 1
 for i in 1 2 3 4 5; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; done
 
 step "1. Clients cl (vm5, by hand): VRF a/b on sw1, c on sw2, IoT VLAN untagged"

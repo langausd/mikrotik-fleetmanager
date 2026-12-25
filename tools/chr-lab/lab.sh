@@ -4,6 +4,8 @@
 #   ./lab.sh stop        stoppt alle VMs
 #   ./lab.sh ssh <i> [cmd...]   SSH auf VM i (1..n), ohne cmd interaktiv
 #   ./lab.sh put <i> <local> [remote]   Datei per SFTP hochladen
+#   ./lab.sh save <name>  Schnappschuss aller laufenden VMs samt RAM (in vm<i>.qcow2), danach sind sie aus;
+#                         LOADVM=<name> ./lab.sh start [n] macht genau dort weiter
 #   ./lab.sh status
 #
 # Netz: nic0 = QEMU-User-Net (ether1, DHCP 10.0.2.x, SSH-Forward auf 22<i>0; 10.0.2.100:80 führt zu
@@ -60,6 +62,9 @@ start)
   [ -f "$CHR_IMG" ] || { echo "CHR image missing (CHR_IMG=$CHR_IMG)"; exit 1; }
   [ -f "$KEY" ] || ssh-keygen -q -t ed25519 -N "" -f "$KEY"
   cd "$LAB"   # relative Socket-Pfade (Unix-Sockets max. 108 Zeichen)
+  # reicht der Arbeitsspeicher nicht, beendet der Kernel VMs ohne ein Wort - im Test heißt es dann "not reachable"
+  free=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo 2>/dev/null || echo 0)
+  [ "$free" = 0 ] || [ "$free" -gt $((n * (MEM + 60))) ] || echo "warning: only $free MB of memory free for $n VMs" >&2
   for i in $(seq 1 "$n"); do
     disk="$LAB/vm$i.qcow2"
     [ -f "$disk" ] || qemu-img create -q -f qcow2 -b "$CHR_IMG" -F raw "$disk"
@@ -69,8 +74,9 @@ start)
       -netdev "user,id=n0,hostfwd=tcp:127.0.0.1:$(port "$i")-:22,hostfwd=tcp:127.0.0.1:$(( $(port "$i") + 8 ))-:8728$(gfwd)" \
       -device virtio-net-pci,netdev=n0,mac=52:54:00:00:0$i:01 \
       $(topo "$i" "$n") \
-      -serial unix:"vm$i.serial",server,nowait -monitor none \
-      -display none -daemonize -pidfile "vm$i.pid"
+      -serial unix:"vm$i.serial",server,nowait -monitor unix:"vm$i.mon",server,nowait \
+      ${LOADVM:+-loadvm "$LOADVM"} -display none -daemonize -pidfile "vm$i.pid" \
+      || { echo "vm$i: start failed - LABPORT $LABPORT or LABSOCK $LABSOCK already used by another lab?" >&2; exit 1; }
     echo "vm$i started (ssh port $(port "$i"))"
   done ;;
 stop)
@@ -83,6 +89,43 @@ stop)
     kill -9 "$pid" 2>/dev/null || true
     rm -f "$p"
   done; echo stopped ;;
+save)
+  # erst alle anhalten, dann sichern: So passen die Stände der VMs zueinander (offene Verbindungen, Uhr)
+  name=${2:?name}; cd "$LAB"
+  python3 - "$name" vm*.pid <<'PY'
+import os, socket, sys, time
+name, vms = sys.argv[1], []
+for p in sys.argv[2:]:
+    try:
+        os.kill(int(open(p).read()), 0)
+    except (OSError, ValueError):
+        continue
+    c = socket.socket(socket.AF_UNIX); c.connect(p[:-4] + ".mon"); c.settimeout(300)
+    vms.append((p[:-4], c))
+def cmd(c, t):
+    if t:
+        c.sendall(t.encode() + b"\n")
+    b = b""
+    while not b.rstrip().endswith(b"(qemu)"):
+        d = c.recv(65536)
+        if not d:
+            break
+        b += d
+    return b.decode(errors="replace")
+for v, c in vms:
+    cmd(c, "")
+for v, c in vms:
+    cmd(c, "stop")
+for v, c in vms:
+    o = cmd(c, "savevm " + name)
+    if "rror" in o:
+        sys.exit("%s: %s" % (v, o))
+for v, c in vms:
+    c.sendall(b"quit\n")
+time.sleep(1)
+print("saved %s: %s" % (name, " ".join(v for v, c in vms)))
+PY
+  rm -f vm*.pid ;;
 status)
   for p in "$LAB"/vm*.pid; do [ -f "$p" ] || continue; i=${p##*/vm}; i=${i%.pid}
     kill -0 "$(cat "$p")" 2>/dev/null && echo "vm$i up (port $(port "$i"))" || echo "vm$i down"; done ;;
@@ -96,5 +139,5 @@ put)
   SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUIRE=force \
     sftp -q -P "$(port "$i")" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
     -i "$KEY" admin@127.0.0.1 <<< "put $src $dst" ;;
-*) sed -n '2,12p' "$0"; exit 1 ;;
+*) sed -n '2,14p' "$0"; exit 1 ;;
 esac

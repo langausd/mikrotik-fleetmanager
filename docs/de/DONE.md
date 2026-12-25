@@ -10,6 +10,11 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-25 (Aufräumen):** TODO.md gegen TEST-STATUS und die Logbücher der Standorte geprüft. Erledigt: HTTPS am zweiten
+  Standort (25), DNS-Freischaltung und Module aus `work/` auf Hardware (73), Umschalten am Taster und aus Home Assistant
+  (65), Aufräumen abgebauter APs (58), Downgrade-Sperre von RouterOS (49, DV1.7), Pilotbetrieb (0), Labor-Wackler cm2. Die
+  Punkte 25, 55, 58, 62, 65, 73 und 102 sind in TODO.md auf ihren Rest gekürzt, der frühere Text steht unter
+  [Frühere Fassungen](#frühere-fassungen).
 * **Am 2026-12-25 (Nachtschicht, Review für 1.0):** Sicherheit: Seriennummer beim Aufnehmen geprüft, Agent mit Prüfsumme
   (DS1.3.1), Signer nur für den eigenen Gerätenamen (DS3.6.2), IPv6-Ziel `wan` ohne private Netze (DR5.3), `cfm-lease` und
   `cfm-netbox-run` nur für ihren User (DS3.7), User entfernter Geräte gelöscht (DS2.5.2), gefälschte Absender aus `mgmtExtra` bewusst so gelassen (132, DR2.6.1), private Schlüssel beim Export nicht mehr mitlesbar (131, DS2.6). Code-Kommentare englisch, Vorlagen
@@ -591,6 +596,13 @@ Die frühere Übersicht der offenen Punkte, hierher verschoben, als TODO.md auf 
   79–81, 102, 103, 108, 121.
 
 ## Erledigte Punkte
+
+**0.** ~~**Pilotbetrieb mit echter Hardware**~~ – *erledigt: Router, Switch, AP, CAPsMAN, Manager und Backup-Manager laufen an zwei
+Standorten im Betrieb; was je Funktion fehlt, steht in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)* – ein Gerät je Typ (Router, Switch, AP, Manager); deckt
+die oben genannten ungetesteten Punkte ab. Größter Risikominderer vor jedem neuen Feature.
+*Begonnen 2026-09-17* mit CRS418 (Router + Manager) und hAP ax² (AP), seit 2026-09-26 ein
+zweiter Standort mit Switches, eigenem CAPsMAN und Manager in einer VM (siehe oben). Auf Hardware
+lief der Backup-Manager am 2026-11-08 an einem Standort (Ausfalltest bestanden); VRRP mit vier Routern läuft seit 2026-10-17 an einem Standort.
 
 1. ~~**`manager.rsc` aufteilen**~~ – *erledigt (DM1.1):* `lib/mgr-core.rsc`, `mgr-enroll.rsc`,
    `mgr-onboard.rsc`, `mgr-auto.rsc` (je höchstens 21 KB statt 53 KB in einer Datei; RouterOS liest
@@ -1692,6 +1704,178 @@ Die frühere Übersicht der offenen Punkte, hierher verschoben, als TODO.md auf 
 
 ## Frühere Fassungen
 
+### 25 · WebFig per HTTPS – Rest (Stand bis 2026-12-25)
+
+25. **WebFig per HTTPS – Rest** (umgesetzt 2026-11-23: DS3.6, Zertifikate einer öffentlichen CA für `www-ssl` und
+    `api-ssl`, Schlüssel auf dem Gerät, Signer `tools/cert-signer/`; Labor `e2e.sh` 14n, Admin-Guide 11.9; Hardware
+    2026-11-23 an einem Standort mit drei Geräten bestanden, TEST-STATUS). **Offen:** zweiter Standort, danach `www` in den Management-Netzen
+    abschalten (auf Routern bleibt es für die DNS-Selbstbedienung, DN3.2); Home-Assistant-Integration auf `api-ssl` umstellen (8.20, 6.7).
+    *Meldung per `notify` bei TLS-Fehler oder Ablauf in weniger als 14 Tagen umgesetzt 1./2.12. (DS3.6.1, Labor).*
+
+### 55 · NetBox: planen und abgleichen (Stand bis 2026-12-25)
+
+55. **NetBox: planen und abgleichen** (Idee 2026-10-16; *Variante C entschieden 2026-11-24, DT2.3*; Baustein 1
+    umgesetzt 2026-11-24, siehe unten). Eine NetBox-Instanz gibt es bereits. Die beiden früheren Varianten bleiben verworfen bzw. zurückgestellt:
+    * ~~**A – Einweg-Export cfm → NetBox**~~ (nur Doku, für die Fehlersuche wenig Nutzen).
+    * ~~**B – NetBox als Quelle**~~ (NetBox erzeugt `vlans.rsc`/`leases.rsc`; widerspricht DT2.2).
+    * **C – In NetBox planen, cfm abgleichen** (Wunsch des Nutzers): In NetBox werden Geräte, Verkabelung, Ports
+      samt Portkonfiguration, VLANs, Prefixe und alle konfigurierten IPs geplant. Ein Abgleich vergleicht den Plan mit
+      dem Soll in cfm (Site-Daten) und dem Ist (Inventar, Nachbarn, Adressen am Gerät) und berichtet die Abweichungen.
+      NetBox schreibt **nicht** in die Site-Daten (DT2.2 bleibt). Wahlweise erzeugt der Abgleich einen Vorschlag
+      (Diff) für die Hostdateien, `vlans.rsc` und `leases.rsc`, den man per cfm-Editor oder `upload-seed.sh --site` übernimmt.
+      * **Gegenstücke:** Geräte (Modell, Seriennummer, Rolle, Standort) ↔ `meta/inventory.rsc`; Kabel ↔ `"links"`
+        der Hostdateien (Soll) und `$cfmLinks`/`netzplan.csv` (Ist per LLDP/MNDP), also Plan, Soll und Ist
+        nebeneinander; Portliste ↔ Interface-Vorlagen des Device-Type (NetBox Device-Type-Library) gegen die Ports
+        am Gerät; VLANs ↔ `vlans.rsc`; Prefixe ↔ Netze in `vlans.rsc`; IPs ↔ feste Leases (mit DNS-Namen),
+        statische DNS-Einträge, MGMT-Adressen, VIPs (VRRP), WireGuard-Adressen und die Adressen am Gerät.
+      * **Portkonfiguration über Custom Fields**, die alles abbilden, was cfm kennt: am Interface `cfm_port` mit dem
+        vollständigen Profil (`trunk`, `trunk-ap`, `access:<vid>`, `hybrid:<vid>`, `access-sw:<vid>`, `wan`, `off`,
+        später `vport:<vid>`, außerdem Sonderwerte wie `cage`), am Gerät `cfm_port_default` (`portDefault`) und
+        ggf. weitere Host-Schlüssel (`stpPrio`, `igmp`, `portSwitch` …). Der Abgleich prüft zusätzlich, ob der
+        native 802.1Q-Modus (access/tagged, untagged/tagged VLANs) in NetBox zum Profil passt. Dann bleibt auch die
+        normale NetBox-Ansicht aussagekräftig. Bonds gehören als LAG-Interfaces dazu.
+      * **Nur auf Wunsch, aus NetBox auslösbar:** als NetBox Custom Script („cfm-Abgleich“ je Site, Ergebnis im
+        Job-Log, Vorschlag als Datei). Die Logik steckt in einem eigenständigen `tools/netbox-compare.py`
+        (CLI, im Labor testbar), das Custom Script ruft nur auf. Kein Lauf im Manager-Tick.
+      * **Entschieden 2026-11-24:** (1) Der Abgleich läuft im NetBox-Container. Das Custom Script holt die Daten
+        selbst per SSH vom Manager (eigener Nutzer nur zum Lesen, wie `cfm-cert`; `pull-site.sh`). (2) Standortkopplung
+        und Tunnel (WireGuard, Fritz!Box) als eigene NetBox-Objekte (VPN → Tunnels mit Terminations, ab NetBox 3.7).
+        (3) Auch die Adressen, die cfm aus den Rollen berechnet, werden in NetBox geplant. Der Abgleich meldet,
+        wenn das Ergebnis abweicht. (4) Einmaliger Start-Import cfm → NetBox (Geräte, Ports mit `cfm_port`, Kabel,
+        VLANs, Prefixe, IPs, Tunnel), danach wird in NetBox gepflegt. (5) SSH-Schlüssel (und ggf. Einstellungen)
+        liegen im NetBox-Container, nicht im Repo. Das Custom Script arbeitet über das ORM und braucht kein API-Token.
+      * NetBox-Version: mindestens 3.7 (Nutzer, 2026-11-24), Tunnels also vorhanden. Im Einsatz ist **4.6.4** im
+        Container (Nutzer, 2026-11-25). Das Custom Script so schreiben, dass es unter 3.7 und 4.x läuft (Unterschiede
+        u.a. bei `log_*` und beim Ablegen von Scripts); erster echter Abgleich gegen 4.6.4 steht aus. Der Container
+        braucht für Baustein 3 SSH-Zugang zum Manager (Quelle in `mgmtExtra` oder über das MGMT-VLAN).
+        *Geklärt:* Für das Ist der Adressen braucht es keinen neuen Bericht. Der Agent legt `/export terse` ab, der
+        Manager holt es nach `state/<name>/export.rsc` (`$cfmCollect`). Daraus liest der Abgleich `/ip address`,
+        VRRP, WireGuard, Bridge-Ports und VLANs je Gerät, zusammen mit `status.json` (Modell, Seriennummer,
+        Version, Nachbarn).
+      * **Bausteine:** (1) *umgesetzt 2026-11-24:* Abgleich-Tool samt Tests. Der Manager wertet die Site-Daten selbst
+        aus (`$cfmNetbox`, `lib/mgr-netbox.rsc` → `state/netbox.json`, `state/<name>/netbox.json`), weil sie
+        RouterOS-Skripte sind; das Ist kommt aus `status.dat` (neu: Ethernet-Ports `eth`) und `export.rsc`.
+        `tools/netbox-compare.py` (REST oder gespeicherter Plan, `--manager` per SSH/SFTP als Admin) berichtet
+        Geräte, Ports, Kabel, VLANs, Prefixe, IP-Adressen und Tunnel. Tests `tools/netbox-compare-test.py` (29), Labor
+        `e2e.sh` Schritt 14 (2026-11-24: 562/563, der eine rote Punkt ein bekannter Zeitfehler, nachgestellt grün). Gegen
+        eine echte NetBox noch nicht gelaufen. (2) *vorbereitet 2026-11-25:* `tools/netbox-import.py` legt an, was in
+        NetBox fehlt (Custom Fields, Site, Typen, Rollen, VLANs, Prefixe, Geräte, Interfaces mit `cfm_port`, Kabel aus
+        `links`/LLDP, Adressen samt primary IPv4, Tunnel), ändert nichts Vorhandenes, füllt nur Leeres; Probelauf ohne
+        `--schreiben`. Tests 12 (NetBox im Speicher, Rundlauf Import → Abgleich ohne Abweichung, 3.7/4.2/4.6), mit
+        dem Labor-Stand vom 24.11. ohne Abweichung; `e2e.sh` Schritt 14 prüft das künftig mit. Gegen die echte NetBox
+        (4.6.4) noch nicht gelaufen (Token mit Schreibrecht nötig).
+        (3) *umgesetzt 2026-11-25:* `global.rsc` `netbox`={"from"=…}: der Primary-Manager bekommt den User `cfm-netbox`
+        (nur `ssh,read`, Key aus `authorized_keys.cfm-netbox`, nur von `from`, SSH-Freigabe in base) und das Skript
+        `cfm-netbox-run` (`dont-require-permissions`, startet `$cfmNetbox` und gibt die Dateien per `/file/read` in
+        Stücken aus, `$cfmNetboxOut`: der User selbst darf weder SFTP noch `/file/read`); `$cfmCheck` prüft `from` und
+        Key. `netbox-compare.py --lesend` braucht dafür einen SSH-Aufruf. Custom Script `tools/netbox/cfm_abgleich.py` (Plan per ORM, 3.7–4.6) mit Anleitung
+        `tools/netbox/README.md`, Tests (ORM-Abbildung gleich REST), `e2e.sh` Schritt 14o. (4) *umgesetzt 2026-11-26
+        (DT2.4):* `netbox-import.py --ist` pflegt Ist-Felder regelmäßig, zeigt Neues und Abweichungen,
+        `--plan-uebernehmen` legt Neues an. (5) *umgesetzt 2026-11-26 (DT2.5):* Gegenrichtung
+        NetBox → Site-Daten, `tools/netbox-adopt.py` (Diff für `hosts/*.rsc`, `leases.rsc`, `vlans.rsc`,
+        `--schreiben` ändert das Overlay lokal; Tests 9). *Echte NetBox 2026-11-28 (zweiter Standort, NetBox 4.6):*
+        Start-Import 236 angelegt, 88 ergänzt, zweiter Lauf 0, Abgleich 0 Abweichungen – dafür DT2.6 (gemeinsam
+        genutzte Netze in einer VRF, `--vrf`/`--vrf-netz`) und DT2.7 (Geräte ohne `cfm_role` und Ports ohne
+        Ethernet-Typ nur Hinweis bzw. ausgenommen). Befund: NetBox konnte Gerätetypen mit Foto nicht löschen
+        (`Permission denied` im media-Ordner des Containers). *Offen:* Übernahme (NetBox → Site-Daten) gegen die
+        echte NetBox. *Umgesetzt 1./2.12. (DT2.9, Tests):* Bonds/MLAG und WireGuard in der Übernahme,
+        `--ueberschreiben` für abweichende Plan-Werte. *`--ist` als Job umgesetzt 2026-11-30 (DT2.8):* Custom Script
+        *cfm-Ist* (ORM, planbar in NetBox).
+
+### 58 · Schaltbare SSID – Rest (Stand bis 2026-12-25)
+
+58. **Schaltbare SSID – Rest** (umgesetzt: feste Interfaces DW4.2, Neuprovisionieren DW4.3; Umstieg und
+    Rückweg im Admin-Guide 9.8; *Hardware 2026-11-04:* Grundzustand aus, Einschalten mit Ablauf nach 8 h, Aus/Ein
+    startet das Radio nicht neu – andere SSIDs ohne Unterbrechung). *Aufräumen der festen Interfaces eines abgebauten
+    AP umgesetzt 2026-12-20 (DW4.2.1, Labor `e2e.sh` 14c), Hardware offen; der Rückfall „nacheinander provisionieren“
+    entfällt (die festen Interfaces tragen).* *Hardware bestanden 2026-12-23 (zweiter Standort, cAP ax, TEST-STATUS):*
+    WIF049/WIF050, Interfaces weg, Wiederaufnahme ohne Handgriff; Admin-Guide 7.4: Inventarzeile statt nur Hostfile.
+    Offen: bleiben beim Abschalten von `capsmanRadios` feste Interfaces der eigenen Radios stehen?
+
+### 62 · Mitschnitt der Wechselvorschläge (802.11v) per Sniffer (Stand bis 2026-12-25)
+
+62. **Mitschnitt der Wechselvorschläge (802.11v) per Sniffer** (Wunsch des Nutzers, 2026-10-23; zu 61/DW2.5) –
+    Ungeklärt ist, auf welcher Seite der Wechsel scheitert: Schickt RouterOS einem Client mit FT überhaupt
+    BSS-Transition-Requests (das wireless-Debug-Log zeigt sie nicht), und wie antwortet der Client
+    (BTM-Response mit accept/reject, oder gar nicht)? Befund an einem Standort: Ein Android-Handy mit FT blieb
+    7 h unter der Schwelle trotz Vorschlag alle 5 s; ein anderes Handy mit FT wechselte bei −75 selbst. Weg:
+    `/interface/wifi/sniffer` (vorhanden ab 7.24.5; Optionen, Ausgabe als Datei oder Strom an Wireshark noch
+    prüfen) auf einem freien Radio im Kanal des betroffenen APs – das Radio fehlt so lange im Netz (z.B. einen
+    AP kurz aus dem CAPsMAN nehmen oder ein Ersatzgerät). Filter auf die MAC des Clients, Action-Frames
+    (WNM). Nutzen: Klarheit für eine Fehlermeldung an den Hersteller; wechselt der Client auf Vorschläge,
+    ließen sich `drop`/`hold` der Trennschwelle großzügiger setzen – jede harte Trennung kostet ~3 s
+    Verbindung, ein Wechsel per FT fast nichts.
+    *Vorbereitet 2026-11-22 (Hardware-Test offen, mit 97):* Optionen laut MikroTik-Doku: `/interface/wifi/sniffer
+    <Interface> pcap-file=… pcap-size-limit=… duration=… filter="…"` (libpcap-ähnlich: `addr1..3`, `type`/`subtype`,
+    Flags) oder `stream-address=` (TZSP); er hört auf dem aktuellen Kanal des Interfaces. Auswertung
+    `tools/wlan-btm.py` (tools/README): Fähigkeiten aus (Re)Association/Probe Request (BTM-Bit, 802.11k, FT, AKM),
+    Ablauf, WNM-Frames. Mit PMF (WPA3) sind BTM-Request/-Response verschlüsselt – die Frage „kann der Client BTM“
+    beantwortet dann der unverschlüsselte Association Request. Die Registration-Table zeigt keine Client-Fähigkeiten.
+    *Hardware 2026-11-22 (hAP ax³ als Mitschneider, 7.25.1):* Am vom CAPsMAN verwalteten Radio lehnt RouterOS den
+    Sniffer ab (`failure: not allowed`, auch mit Policy `sniff`); mit `/interface/wifi/cap/set enabled=no` geht er,
+    das Radio läuft dabei lokal weiter und hört trotzdem fremde Frames auf seinem Kanal (Monitor-Modus) – aber nur in
+    Funkreichweite: Ein Client am anderen Ende des Hauses fehlte ganz, direkt daneben 62 Probe Requests in 10 min.
+    Befund Android-Handy (FT): gezielte Probes für die eigene SSID ohne BTM-Bit, Wildcard-Probes teils mit – passt dazu,
+    dass es nie Vorschläge bekam; der Association Request fehlt noch. *2026-11-24:* `tools/wlan-btm.py` zeigt jede
+    Fassung getrennt (Quelle und SSID), urteilt nur nach dem Association Request und leitet FT nicht mehr aus Probe
+    Requests ab (vorher eine Fassung je Client, pauschal „BTM nein“). **Offen:** Mitschnitt mit Association Request
+    (WLAN am Handy aus/an neben dem Mitschneider), zusammen mit 97.
+    *2026-11-28:* Für 97 nicht mehr nötig – das Handy zeigt die Ursache selbst an (Samsung-Schalter je SSID, siehe
+    DONE 97), und mit Schalter aus folgte es den Vorschlägen. Offen nur noch optional: ein Mitschnitt mit
+    Association Request, um das BTM-Bit mit und ohne Schalter direkt zu sehen.
+
+### 65 · Fremdgerät mit der Haupt-SSID bzw. am gemeinsamen Dock ins Gäste-VLAN – Rest (Stand bis 2026-12-25)
+
+65. **Fremdgerät mit der Haupt-SSID bzw. am gemeinsamen Dock ins Gäste-VLAN** (Wunsch des Nutzers, 2026-10-26)
+    – *Anlass:* Ein Firmen-Laptop soll nicht ins Hauptnetz, ist aber kein richtiger Gast (kennt die
+    Haupt-SSID). Er hängt zeitweise an derselben Dockingstation wie der Admin-Laptop, der dort über
+    NetworkManager das ungetaggte Haupt-VLAN und getaggt alle übrigen VLANs nutzt (auch MGMT). Zwei Teile:
+    * **(a) WLAN** ist umgesetzt (DW2.6), auf Hardware seit 2026-11-05 an einem Standort im Betrieb (an einem CAP:
+      VLAN, Lease, Internet ja, LAN nein); offen: Roaming ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+    * **(b) Kabel am gemeinsamen Dock** – *wartet auf 802.1X* (WPA-Enterprise/RADIUS, TODO 16; *Konzept 2026-11-22 mit
+      Laborbefunden: [RADIUS.md](RADIUS.md), User Manager statt PacketFence, Fragen an den Nutzer offen*): Port mit
+      dot1x und MAC-Auth, VLAN vom RADIUS. Die einfachen Wege tragen nicht: Eine Switch-Regel je MAC
+      (`src-mac-address` + `new-vlan-id`; das Menü gibt es auf dem QCA-8386 eines hAP be³, Wirkung
+      ungetestet) scheitert, wenn das Dock für beide Laptops mit seiner eigenen MAC sendet (ohne
+      MAC-Passthrough). Den Port ungetaggt ins Gäste-VLAN zu legen (`hybrid:<gast>`, Admin-Laptop dann
+      mit getaggtem Haupt-VLAN) wäre ohne Code möglich, schickt aber jedes Gerät ohne NM-Profil ins
+      Gastnetz. **Rückfall umgesetzt 2026-11-05 (DP1.4):** Hostfile `portSwitch`, Skripte
+      `cfm-port-<name>-normal/-alt/-toggle`, optional am Reset- oder Mode-Taster; Zustand in einer Datei, die jeder
+      Apply übernimmt. Seit 2026-11-06 an einem Standort im Betrieb (hAP be³ Media): per Skript bestanden (Firmen-Laptop
+      am Dock: Pool-Adresse in 175, Internet ja, LAN nein); Reset-Taster nach dem Fix (Code + `hold-time`, von Hand
+      gesetzt) startet Skripte. Offen: Release mit dem Fix, dann Umschalten per Taster in beide Richtungen. Ohne Umschalten bleibt (b) bei 802.1X.
+
+### 73 · Feature-Module – Rest (Stand bis 2026-12-25)
+
+73. **Feature-Module – Rest** (umgesetzt: DG4.6; Labor und Hardware an einem Standort:
+    [TEST-STATUS.md](TEST-STATUS.md#bestanden)):
+    * Hardware an einem Router mit `dns.rsc`: `/system/script/get cfm-dnsreq source` prüfen
+      (Kopf `:local dur …`/`:local deny …` für cfm-DNS, Rumpf als Funktion `$dnsreq`), cfm-DNS-Freischaltung einmal
+      durchspielen; dort auch die Listen „nicht hochgeladen“/„entfernt“ von `upload-seed.sh`.
+    * *2026-11-04:* WLAN-Prüfung aus `mgr-check.rsc` nach `mgr-checkw.rsc` ausgelagert (DM1.1; 57,4 → 47,1 KB),
+      Labor 7.25 ok (Gesamttest und Übergang, TEST-STATUS), Hardware offen: erstes Release nach dem Update (der WLAN-Teil kommt aus `work/`).
+    * *2026-11-30:* `$cfmPlan` nach `mgr-show.rsc`, Übergangsprüfungen `authorized_keys` (DS3.3) und `skipDfs`
+      (DW3.10) entfernt (`mgr-check.rsc` 55,4 → 49,5 KB). Aufteilen erst, wenn es wieder eng wird. Später: die Warnung
+      „kein Gerät mit Rolle capsman – CAPsMAN bleibt übergangsweise auf dem Primary-Manager“ (DW1.5) entfernen, sobald
+      alle Standorte ein Gerät mit expliziter Rolle `capsman` haben. Nicht empfohlen:
+      RouterOS-Update/Firmware aus dem Agent (DG4.3: heikelster Pfad).
+
+### 102 · Neue Systeme von außen eintragen – Rest (Stand bis 2026-12-25)
+
+102. **Neue Systeme von außen eintragen – Rest** (umgesetzt 2026-11-26: DN1.3, Admin-Guide 11.8, `e2e.sh` 14p;
+    Fragen und Entscheidungen in DECISIONS): Hardware-Test am Primary eines Standorts mit einem PVE-Host
+    (`tools/pve/README_de.md`); REST (`/rest/execute`) bisher nur per `/execute` über SSH nachgestellt, nicht über https;
+    *umgesetzt 2026-11-30 (DN1.3.1):* Passwort für REST aus dem Vault (`user.cfm-lease`), gelöschte Gäste per Sweep
+    entfernen (`del` mit MAC). *Offen:* acme-dns: CNAME beim Anbieter per API anlegen bzw. eigenes Konto je System
+    (Änderungen am produktiven acme-dns nur nach Freigabe und Snapshot); *Editor-Hinweis, wenn `cfm-lease` während einer
+    Bearbeitung schreibt: umgesetzt 1./2.12. (DT3.1.3, Browser-Test mit Attrappe; am echten Manager offen).*
+
+### 49 · RouterOS 7.26: Downgrade-Sperre (Stand bis 2026-12-25)
+
+    * **Downgrade-Sperre im device-mode:** `allowed-versions` (7.26rc2: `7.24.4..7.*`, …); ältere Pakete
+      installiert RouterOS nicht (Log `system,error … not allowed by device-mode`), ändern nur mit Bestätigung am
+      Gerät. *Erledigt 2026-12-25 (DV1.7), die Sperre steckt schon in 7.25.3.*
+
 ### 121 · Wizard: Befunde aus dem ersten Hardware-Test, Laufender Gerätepark (Stand bis 2026-12-10)
 
 121. **Wizard: Befunde aus dem ersten Hardware-Test, Weg „Laufender Gerätepark“** (2026-12-08/09, erster Standort,
@@ -2117,6 +2301,22 @@ Stand 2026-11-03, bevor die Punkte in TODO.md auf ihren offenen Rest gekürzt wu
 
 ## Behobene Fehler
 
+* ~~**Labor-Wackler Backup-Manager cm2 in `e2e.sh` 14b/14c**~~ – *behoben 2026-12-03, bestätigt 2026-12-25* (7.25.2, 2026-11-26, TEST-STATUS): erster Lauf zwei ✘ in
+  14b (cm2 Apply v20, Backup wartet auf den SFTP des Primary), zweiter Lauf 14b grün, dafür 6 ✘ in 14c: Rolle
+  `manager-backup,ap` ohne WLAN-Teil angewendet, Folgeprüfungen ebenso. Danach am Labor dreimal von Hand richtig.
+  Vermutung: Zeitfehler mit dem Spiegel des Backups (Warnung „Spiegel unvollstaendig“ zur selben Zeit; `invrole`
+  baut die Manifeste ohne neues Release). Bei Wiederkehr vor dem Stoppen das Agent-Log von cm2 und `meta/` des
+  Spiegels sichern. *Wieder 2026-11-30* (7.25.2, erster von drei Läufen): 7 ✘ im Block „cm2 als AP“, der Agent
+  meldete `ok` mit einem älteren Stand; beide Wiederholungen grün. *Nachtschicht 2026-12-02:* `e2e.sh` sichert bei
+  einem ✘ in 14b/14c die Diagnose selbst (`$LAB/diag-cm2-<Schritt>-<Zeit>.txt`: Log, Jobs, `meta/` und `rings.dat`
+  von cm2, Sicht von cm1). Sechs frische Läufe mit 7.25.2 (einer vollständig 620/620, fünf bis vor 14d. je 395/395):
+  kein ✘, keine Diagnose. *Lauf 7 (2026-12-03):* 2 ✘ in 14b, Diagnose ausgewertet: Nach dem Release v19 zog cm2 seinen
+  Spiegel knapp 2 min lang (cm1 gab zugleich v20 heraus), der SFTP-Server von cm1 beantwortete solange den
+  Manifest-Abruf des Agenten auf cm2 nicht (`connection timeout`), nach 8+16+32+64 s „kein Manager erreichbar“.
+  Die 14c-Variante („ok“ mit älterem Stand) passt dazu: Scheitert der Primary, fragt `$cfmFetch` den nächsten
+  Manager der Liste, auf dem Backup also u.U. den eigenen, älteren Spiegel. *Behoben:* `$cfmFetch` wartet auf einem
+  Backup-Manager erst, bis dessen Spiegel fertig ist (`cfmMirBusy`, höchstens 5 min). *Bestätigt:* Die
+  Gesamttests vom 2026-12-21 (660), 24. (712) und 25. (714, 715, 731, 730) liefen in 14b und 14c ohne ✘.
 * ~~**Inventar kann alle übrigen Geräte verlieren**~~ (auch 0.9.x) – *behoben 2026-12-25 (Labor `e2e.sh` 14j, DM2.6):* Zwei
   Aufrufe von `$cfmInvLoad` zugleich teilten sich `cfmInv`, einer bekam ein leeres Inventar. Speicherte er danach, stand nur
   noch das neue Gerät darin. Im Betrieb nicht beobachtet, im Labor mit drei Skripten zugleich 53 von 1200 Aufrufen.

@@ -628,6 +628,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Freischaltung (Priorität des Masters gesenkt, kein Ausfall): eine DNS-Anfrage an die VIP ohne Antwort, danach löste
   der neue Master die Domain weiter auf, `https://dns.<domain>/` mit seinem gültigen Zertifikat; Verlängerung dort kam
   auf den anderen drei an; Rückwechsel ohne verlorene Anfrage. Nur im Labor: `cfm-XDN003` (Passwort selbst angefordert).
+  Damit auch auf Hardware geprüft: `cfm-dnsreq` als Feature-Modul (DG4.6, TODO 73; Freischaltung schon am 2026-12-06) und ein
+  Signer für die Manager zweier Standorte (DS3.6).
 * **Abgebauter AP und Wiederaufnahme** (DW4.2.1, TODO 58) – 2026-12-23, zweiter Standort: cAP ax per PoE am Switch
   abgeschaltet, aus Inventar und Hostfiles genommen; Probelauf am CAPsMAN `cfm-WIF049` mit allen sechs festen
   Interfaces (Slaves zuerst) und dem DNS-Eintrag, Release: `cfm-WIF050`, keine Interfaces mehr, alle übrigen Geräte
@@ -720,8 +722,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **Onboarding im device-mode `home`** (DO1.9, 2026-11-26, Labor grün): neues Gerät mit Werks-Modus `home` an den
   Onboarding-Port; erwartet Status `devmode` mit Anleitung und eine Meldung `onboard`. Freigabe per
   `/system/device-mode/update mode=advanced` und Mode- oder Reset-Taster, danach weiter ohne Neustart der Sitzung.
-* **Zertifikate – Rest** (DS3.6): Browser und `api-ssl` mit dem Namen (Home Assistant), Erneuern nach `renew` Tagen ohne
-  Eingriff (erstmals ~Januar 2027), Signer für einen zweiten Manager (anderer Standort).
+* **Zertifikate – Rest** (DS3.6): `api-ssl` mit dem Namen (Home Assistant), Erneuern nach `renew` Tagen ohne Eingriff
+  (erstmals ~Januar 2027).
 * **Je AP: Pool, `txPower`, Band aus** (DW3.7, 2026-11-16, Labor grün): Senkt `txPower` am CAP den Pegel wie an der
   CRS418 (Pegel an einem festen Empfänger, nicht nur `monitor`)? Übernimmt der CAP die Leistung aus der
   Master-Konfiguration des CAPsMAN, auch für die virtuellen APs? `"off"`: Regel `action=none` mit einem echten CAP,
@@ -779,8 +781,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   abgeglichen)?
 * **Feste Leases** (DN1.1): Stört eine schon dynamisch vergebene Lease derselben MAC das Anlegen der festen? (Am
   Standort vorher von Hand gelöscht.)
-* **Schaltbare SSID** (DW4.1/DW4.2, TODO 58): Aufräumen der festen Interfaces eines abgebauten AP; bleiben beim
-  Abschalten von `capsmanRadios` feste Interfaces der eigenen Radios stehen?
+* **Schaltbare SSID** (DW4.1/DW4.2, TODO 58): Bleiben beim Abschalten von `capsmanRadios` feste Interfaces der eigenen
+  Radios stehen?
 * **MLO mit FT** unter 7.25 („wifi - add fast transition support for MLD devices“, DW2.3, TODO 48). *2026-11-29:* be
   an den Wi-Fi-7-APs bestanden (DW3.11, siehe [Bestanden](#bestanden)); MLO an den eigenen Radios des CAPsMAN
   abgebrochen (Werks-MLD `mld1`). Offen: MLO an CAPs (mit `mld-datapath`), danach FT mit MLO.
@@ -815,4 +817,3 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **`asymRouting`** (DR3.2, TODO 67): Ausfall des Internet-Routers – bleiben die internen Wege?; VRRP-Wechsel;
   Portfreigabe auf einen Host mit Gateway VIP. **Netze** (DR3.2.1): bestanden 2026-11-13 (siehe oben); offen nur, dass
   die Regel mit dem `pubkey` der Standortkopplung entfällt (TODO 81).
-* **Feature-Module** (DG4.6, TODO 73): `cfm-dnsreq` auf einem Router mit `dns.rsc`.

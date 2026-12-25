@@ -149,8 +149,8 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 * **Onboarding in device-mode `home`** (DO1.9, 2026-11-26, lab green): new device with factory mode `home` on the
   onboarding port; expected status `devmode` with instructions and a message `onboard`. Release via
   `/system/device-mode/update mode=advanced` and mode or reset button, then on without restarting the session.
-* **Certificates – rest** (DS3.6): browser and `api-ssl` with the name (Home Assistant), renewal after `renew` days
-  without intervention (first ~January 2027), signer for a second manager (other site).
+* **Certificates – rest** (DS3.6): `api-ssl` with the name (Home Assistant), renewal after `renew` days without
+  intervention (first ~January 2027).
 * **Per AP: pool, `txPower`, band off** (DW3.7, 2026-11-16, lab green): does `txPower` on the CAP lower the level as on
   the CRS418 (level at a fixed receiver, not only `monitor`)? Does the CAP take the power from the master
   configuration of the CAPsMAN, also for the virtual APs? `"off"`: rule `action=none` with a real CAP, radio off in
@@ -207,8 +207,8 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   synchronized)?
 * **Fixed leases** (DN1.1): does a lease of the same MAC that was already assigned dynamically disturb creating the
   fixed one? (At the site deleted by hand beforehand.)
-* **Switchable SSID** (DW4.1/DW4.2, TODO 58): cleanup of the fixed interfaces of a removed AP; do fixed interfaces of
-  the own radios stay when `capsmanRadios` is switched off?
+* **Switchable SSID** (DW4.1/DW4.2, TODO 58): do fixed interfaces of the own radios stay when `capsmanRadios` is switched
+  off?
 * **MLO with FT** under 7.25 ("wifi - add fast transition support for MLD devices", DW2.3, TODO 48). *2026-11-29:* be
   on the Wi-Fi 7 APs passed (DW3.11, see the German version); MLO on the CAPsMAN's own radios aborted (factory MLD
   `mld1`). Open: MLO on CAPs (with `mld-datapath`), then FT with MLO.
@@ -244,4 +244,3 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 * **`asymRouting`** (DR3.2, TODO 67): failure of the internet router – do the internal paths stay?; VRRP change; port
   forward to a host with gateway VIP. **Networks** (DR3.2.1): passed 2026-11-13 (see the German version); open only
   that the rule with the `pubkey` of the site coupling goes away (TODO 81).
-* **Feature modules** (DG4.6, TODO 73): `cfm-dnsreq` on a router with `dns.rsc`.

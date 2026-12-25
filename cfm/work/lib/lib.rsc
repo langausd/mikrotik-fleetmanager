@@ -68,6 +68,11 @@
 # DNS-Einträge tragen den Namen vor dem Kommentar ("<host>#cfm:dns:<host>", TODO 118)
 :global cfmIdxPat {"/interface/wifi"="^cfm:wfb:";"/ip/dns/static"="^cfm:|^[^ #]+#cfm:"}
 
+# Menüs mit vielen Objekten: $cfmIndex liest sie in einem Zug (print as-value) nach cfmObj, $cfmEnsure vergleicht
+# dagegen und spart je unverändertem Objekt ein get (DG4.8). as-value lässt manche Eigenschaften weg, die Werte sonst
+# sind dieselben - fehlt eine oder weicht sie ab, entscheidet wie immer das get. Nicht für /system/script (Quelltexte)
+:global cfmPre {"/ip/dhcp-server/lease"=1;"/ip/dns/static"=1;"/ip/firewall/address-list"=1;"/interface/list/member"=1}
+
 # Probelauf: cfmDry=true (setzt der Agent), Meldungen landen dann in cfmPlanOut statt im Log
 :global cfmDry
 :global cfmPlanOut
@@ -260,11 +265,16 @@
 # Index "key -> id" aller cfm-getaggten Objekte eines Menüs (einmal pro Lauf)
 :global cfmIndex do={
   :global cfmIdx; :global cfmSeen; :global cfmMenus; :global cfmDry; :global cfmByName; :global cfmIdxPat
+  :global cfmPre; :global cfmObj
   :if ([:typeof ($cfmIdx->$1)] = "array") do={ :return true }
   :local pat "^cfm:"
   :if ([:len ($cfmIdxPat->$1)] > 0) do={ :set pat ($cfmIdxPat->$1) }
   # doppelt getaggte Objekte entfernen (im Probelauf nur überspringen: D=true)
   :local code (":local r ({}); :foreach i in=[" . $1 . "/find where comment~\"" . $pat . "\"] do={ :local c [:tostr [" . $1 . "/get \$i comment]]; :set c [:pick \$c ([:find \$c \"cfm:\"] + 4) [:len \$c]]; :local s [:find \$c \" \"]; :if ([:typeof \$s] = \"nil\") do={ :set s [:len \$c] }; :local k [:pick \$c 0 \$s]; :if ([:typeof (\$r->\$k)] = \"nothing\") do={ :set (\$r->\$k) \$i } else={ :if (!\$D) do={ " . $1 . "/remove \$i } } }; :return \$r")
+  :if ([:typeof ($cfmPre->$1)] != "nothing") do={
+    :global cfmPreO ({})
+    :set code (":global cfmPreO; :local r ({}); :foreach a in=[" . $1 . "/print as-value where comment~\"" . $pat . "\"] do={ :local i (\$a->\".id\"); :local c [:tostr (\$a->\"comment\")]; :set c [:pick \$c ([:find \$c \"cfm:\"] + 4) [:len \$c]]; :local s [:find \$c \" \"]; :if ([:typeof \$s] = \"nil\") do={ :set s [:len \$c] }; :local k [:pick \$c 0 \$s]; :if ([:typeof (\$r->\$k)] = \"nothing\") do={ :set (\$r->\$k) \$i; :set (\$cfmPreO->[:tostr \$i]) \$a } else={ :if (!\$D) do={ " . $1 . "/remove \$i } } }; :return \$r")
+  }
   :if ([:typeof ($cfmByName->$1)] = "array") do={
     :local bf ($cfmByName->$1->0)
     :set code (":local r ({}); :foreach i in=[" . $1 . "/find where " . $bf . "~\"" . ($cfmByName->$1->1) . "\"] do={ :set (\$r->[:tostr [" . $1 . "/get \$i " . $bf . "]]) \$i }; :return \$r")
@@ -272,6 +282,7 @@
   :local f
   :onerror e in={ :set f [:parse $code] } do={ :error ($e . " IN(index): " . $code) }
   :set ($cfmIdx->$1) [$f D=($cfmDry = true)]
+  :if ([:typeof ($cfmPre->$1)] != "nothing") do={ :global cfmPreO; :set ($cfmObj->$1) $cfmPreO; :set cfmPreO }
   :set ($cfmSeen->$1) ({})
   :if ([:typeof [:find $cfmMenus $1]] = "nil") do={ :set cfmMenus ($cfmMenus, $1) }
   :return true
@@ -279,8 +290,8 @@
 
 # Neuen Lauf beginnen: Indizes aller bekannten Menüs aufbauen, Zähler nullen
 :global cfmBegin do={
-  :global cfmIdx; :global cfmSeen; :global cfmStat; :global cfmMenus; :global cfmIndex
-  :set cfmIdx ({}); :set cfmSeen ({})
+  :global cfmIdx; :global cfmSeen; :global cfmStat; :global cfmMenus; :global cfmIndex; :global cfmObj
+  :set cfmIdx ({}); :set cfmSeen ({}); :set cfmObj ({})
   :set cfmStat {"add"=0;"set"=0;"rem"=0;"skip"=0}
   :foreach m in=$cfmMenus do={ :onerror e in={ $cfmIndex $m } do={} }
   :return true
@@ -295,7 +306,7 @@
 #  Menüs in cfmByName: k ist der Wert des Schlüsselfeldes (Name "cfm-…" bzw. Interface, steht in p), kein Kommentar
 :global cfmEnsure do={
   :global cfmIndex; :global cfmIdx; :global cfmSeen; :global cfmRun; :global cfmIds
-  :global cfmSame; :global cfmStat; :global cfmLog; :global cfmDry; :global cfmShort; :global cfmByName
+  :global cfmSame; :global cfmStat; :global cfmLog; :global cfmDry; :global cfmShort; :global cfmByName; :global cfmObj
   $cfmIndex $m
   :local bn ([:typeof ($cfmByName->$m)] = "array")
   :local tag ("cfm:" . $k)
@@ -338,6 +349,19 @@
     :set ($cfmStat->"add") (($cfmStat->"add") + 1)
     $cfmLog ({%APL061 m=$m k=$k%})
     :return $id
+  }
+  # laut Vorabliste unverändert (cfmPre): fertig ohne get; sonst gilt der Eintrag ab hier als veraltet
+  :local ob ($cfmObj->$m->[:tostr $id])
+  :if ([:typeof $ob] = "array") do={
+    :local eq ([:tostr ($ob->"comment")] = $tag)
+    :foreach kk,vv in=$p do={
+      :if ($eq) do={
+        :local cv ($ob->$kk)
+        :if ([:typeof $cv] = "nothing") do={ :set eq false } else={ :if ([:tostr $cv] != [:tostr $vv]) do={ :set eq [$cfmSame $cv $vv] } }
+      }
+    }
+    :if ($eq) do={ :return $id }
+    :set ($cfmObj->$m->[:tostr $id])
   }
   :local cur [$cfmRun ($m . "/get") I=$id]
   :local ch ({})

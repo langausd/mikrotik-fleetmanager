@@ -131,10 +131,19 @@ $cfmIndex "/interface/list/member"
 :local flap ({})
 # Nachbarsuche (LLDP/MNDP/CDP) auf allen Bridge-Ports + MGMT-VLAN: Grundlage für $cfmLinks (DU1.1)
 $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"})
+# Profile nur einmal auflösen und die Ethernet-Ports in einem Zug lesen (DG4.8): Ein Switch hat viele Ports mit
+# wenigen verschiedenen Profilen
+:local prC ({})
+:local ethD ({})
+:foreach e in=[/interface/ethernet/print as-value] do={ :set ($ethD->[:tostr ($e->"name")]) [:tostr ($e->"disabled")] }
+:global cfmShowAll
 :foreach p,spec in=$ports do={
-  :local pr
-  # Peer-Bond eines MLAG-Paars: alle VLANs getaggt, keine ungetaggten Frames (MikroTik-Doku)
-  :if ($spec = "*mlag-peer") do={ :set pr ({"tag"=[$cfmVids "*"];"untag"="";"bridge"=true;"edge"="auto";"disabled"=false;"frame"="admit-only-vlan-tagged"}) } else={ :set pr [$cfmProfile $spec] }
+  :local pr ($prC->[:tostr $spec])
+  :if ([:typeof $pr] = "nothing") do={
+    # Peer-Bond eines MLAG-Paars: alle VLANs getaggt, keine ungetaggten Frames (MikroTik-Doku)
+    :if ($spec = "*mlag-peer") do={ :set pr ({"tag"=[$cfmVids "*"];"untag"="";"bridge"=true;"edge"="auto";"disabled"=false;"frame"="admit-only-vlan-tagged"}) } else={ :set pr [$cfmProfile $spec] }
+    :set ($prC->[:tostr $spec]) $pr
+  }
   :if ($pr->"bridge") do={
     $cfmEnsure m="/interface/list/member" k=("ilm:DISC:" . $p) n=({"list"="DISC";"interface"=$p}) p=({"list"="DISC";"interface"=$p})
     :local pv 1
@@ -152,17 +161,17 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
     # TODO 109: changes pvid or frame-types on a port with hw=yes, the switch chip may keep the old state (tagged
     # frames dropped, hAP be3 Media 7.25.2) - remember the port, it is restarted after the VLAN table
     :if ([:tostr ($bpp->"hw")] != "no") do={
-      :onerror e in={
-        :local ob [/interface/bridge/port/find where interface=$p and !dynamic]
-        :if ([:len $ob] > 0) do={
-          :local og [/interface/bridge/port/get ($ob->0)]
+      # only ports cfm already manages (in the index): the first apply after the takeover changes almost every port
+      :local ob ($cfmIdx->"/interface/bridge/port"->("bp:" . $p))
+      :if ([:typeof $ob] != "nothing") do={
+        :onerror e in={
+          :local og [/interface/bridge/port/get $ob]
           :local w ""
           :if ([:tonum ($og->"pvid")] != $pv) do={ :set w ("pvid " . ($og->"pvid") . "->" . $pv) }
           :if ([:tostr ($og->"frame-types")] != [:tostr ($pr->"frame")]) do={ :set w ($w . " frame-types " . ($og->"frame-types") . "->" . ($pr->"frame")) }
-          # only ports cfm already manages (comment cfm…): the first apply after the takeover changes almost every port
-          :if ([:len $w] > 0 and [:tostr ($og->"hw")] ~ "^(true|yes)\$" and !($og->"disabled") and [:tostr ($og->"comment")] ~ "^cfm") do={ :set ($flap->$p) $w }
-        }
-      } do={}
+          :if ([:len $w] > 0 and [:tostr ($og->"hw")] ~ "^(true|yes)\$" and !($og->"disabled")) do={ :set ($flap->$p) $w }
+        } do={}
+      }
     }
     $cfmEnsure m="/interface/bridge/port" k=("bp:" . $p) n=({"interface"=$p}) p=$bpp
     :foreach vid,m in=($pr->"tag") do={
@@ -185,10 +194,10 @@ $cfmEnsure m="/interface/list" k="il:DISC" n=({"name"="DISC"}) p=({"name"="DISC"
       }
     }
   }
-  :if ([:len [/interface/ethernet/find where name=$p]] > 0) do={
+  :if ([:typeof ($ethD->$p)] != "nothing") do={
     :local dis "no"
     :if ($pr->"disabled") do={ :set dis "yes" }
-    $cfmSet m="/interface/ethernet" n=({"name"=$p}) p=({"disabled"=$dis})
+    :if ($cfmShowAll = true or (($ethD->$p) = "true") != ($pr->"disabled")) do={ $cfmSet m="/interface/ethernet" n=({"name"=$p}) p=({"disabled"=$dis}) }
   }
 }
 

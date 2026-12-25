@@ -60,6 +60,11 @@ $cfmEnsure m="/interface/list" k="il:WAN" n=({"name"="WAN"}) p=({"name"="WAN"})
 
 # --- pro VLAN: Interface, Adressen, VRRP, DHCP ---
 :local dnsN ({})
+# vorhandene cfm-Leases nach "<Server>|<Adresse>" -> {ID;MAC;Kommentar}, einmal gelesen: Ein find je Lease kostete bei
+# rund 100 Leases die Hälfte der Rolle (DG4.8)
+:local leA ({})
+:foreach o in=[/ip/dhcp-server/lease/print as-value where comment~"^cfm:lease:"] do={ :set ($leA->([:tostr ($o->"server")] . "|" . [:tostr ($o->"address")])) ({($o->".id");[:tostr ($o->"mac-address")];[:tostr ($o->"comment")]}) }
+:global cfmIdx
 :foreach vid,v in=$cfmVlans do={
   :if ([:tostr ($v->"l3")] != "no") do={
     :local ifn ("vlan" . $vid)
@@ -154,10 +159,12 @@ $cfmEnsure m="/interface/list" k="il:WAN" n=({"name"="WAN"}) p=({"name"="WAN"})
             # address") und der Apply rollte zurück. Sie vorher entfernen; steht sie selbst noch in leases.rsc, legt ihr
             # eigener Eintrag sie mit den neuen Werten wieder an. Gleiche MAC (nur umbenannt) übernimmt $cfmEnsure.
             :local lt ("cfm:lease:" . $vid . ":" . $ln)
-            :foreach o in=[/ip/dhcp-server/lease/find where server=("dhcp" . $vid) and comment~"^cfm:lease:" and address=[:toip $la] and mac-address!=$lm] do={
-              :local oc [:tostr [/ip/dhcp-server/lease/get $o comment]]
-              :if ($oc != $lt) do={
-                :if ($cfmDry != true) do={ /ip/dhcp-server/lease/remove $o }
+            :local lo ($leA->("dhcp" . $vid . "|" . $la))
+            :if ([:typeof $lo] = "array") do={
+              :local oc ($lo->2)
+              :if (($lo->1) != $lm and $oc != $lt) do={
+                # aus dem Index nehmen, sonst sucht ihr eigener Eintrag bzw. das Aufräumen am Ende die entfernte ID
+                :if ($cfmDry != true) do={ /ip/dhcp-server/lease/remove ($lo->0); :set ($cfmIdx->"/ip/dhcp-server/lease"->[:pick $oc 4 [:len $oc]]) }
                 $cfmLog ({%RTR006 oc=[:pick $oc 4 [:len $oc]] ln=$ln la=$la%})
               }
             }

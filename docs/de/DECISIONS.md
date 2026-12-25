@@ -678,6 +678,23 @@ Geräten auf Sicherung und Zustand. Kosten: Nach einem Neustart lädt der erste 
 SFTP). `free-hdd-space` zählt auf diesen Geräten den Flash; im CHR (tmpfs als `flash`) die Wurzel – APL078 ist dort nicht
 prüfbar.
 
+#### <a id="dg4.8"></a>DG4.8 · Kürzerer Import: Objekte in einem Zug lesen
+
+*2026-12-25 · Review für 1.0*
+
+**Befund:** Auf einem CRS328 als VRRP-Router dauerte der Import 27 s bei voller CPU, auf einem CRS310 15 s. Gemessen auf
+einem CHR mit denselben Daten (rund 100 Leases, 25 Ports): Teuer ist nicht das Lesen eines Objekts, sondern jedes `find`
+mit Bedingungen, denn es prüft alle Objekte des Menüs. Die Hälfte der Zeit kosteten ein `find` je Lease (Adresse schon
+an eine andere MAC vergeben?) und drei je Port.
+
+**Entscheidung:** Die Rollen lesen Leases und Ethernet-Ports einmal per `print as-value` und schlagen darin nach, ein
+Portprofil lösen sie nur einmal auf. `$cfmIndex` liest vier Menüs mit vielen Objekten (`cfmPre` in `lib.rsc`) ebenso in
+einem Zug. `$cfmEnsure` vergleicht zuerst damit: Sind alle Soll-Eigenschaften vorhanden und gleich, ist es fertig.
+`print as-value` lässt manche Eigenschaften weg, die übrigen haben Wert und Typ wie bei `get` (geprüft über alle Menüs,
+7.25.2). Fehlt eine oder weicht sie ab, entscheidet wie bisher das `get`.
+
+**Ergebnis:** unveränderter Apply auf dem CHR 500 → 235 ms. Hardware offen (`$cfmPerf`).
+
 ## <a id="dm"></a>DM · Manager
 
 ### <a id="dm1"></a>DM1 · Aufbau

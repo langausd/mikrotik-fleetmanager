@@ -78,6 +78,11 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-boot" n=({"name"="cfm-mgr-boot"}) p=
 :onerror e in={ :if ([/file/get "flash" type] ~ "^(directory|disk)\$") do={ :set mb "flash/cfm" } } do={}
 $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-tick"}) p=({"name"="cfm-mgr-onb-tick";"start-time"="startup";"interval"="1m";"on-event"=(":if ([:len [/system/script/job/find where script=\"cfm-mgr-onb-tick\"]] < 2) do={ :local s 0; :onerror e in={ :set s [/file/get \"" . $mb . "/meta/onboard.dat\" size] } do={}; :if (\$s > 2) do={ :global cfmTickBusy; :local w 0; :while (\$cfmTickBusy = true and [:len [/system/script/job/find where script=\"cfm-mgr-tick\"]] > 0 and \$w < 15) do={ :delay 2s; :set w (\$w + 1) }; :if (\$w < 15) do={ /system script run cfm-mgr; :global cfmOnbTickRun; \$cfmOnbTickRun } } } else={ :log warning \"" . {%MGR062%} . "\" }")})
 
+# Skripte mit dont-require-permissions darf jeder User mit Lesezugriff starten, auch der einer anderen Aufgabe (z.B. dns der
+# DNS-Selbstbedienung auf einem Router, der zugleich Manager ist). cfm-lease und cfm-netbox-run laufen deshalb nur,
+# solange ihr eigener User angemeldet ist (DS3.7); den Aufrufer selbst verrät RouterOS dem Skript nicht
+:local onlyU ":if ([:len [/user/active/find where name=\""
+
 # --- Signer der Zertifikate (DS3.6, global.rsc tls): User cfm-cert nur mit ssh,read (liest state/<name>/tls.csr),
 #     nur von tls.from, nur per Key (authorized_keys.cfm-cert; ohne Datei kann er sich nicht anmelden), und das Skript
 #     cfm-cert-pull, das er starten darf (dont-require-permissions, wie cfm-dnsreq) - es holt die Zertifikate
@@ -113,7 +118,8 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
   :foreach x in=($nbc->"from") do={ :local a [:tostr $x]; :if (!($a ~ "/")) do={ :set a ($a . "/32") }; :if ([:len $fa] > 0) do={ :set fa ($fa . ",") }; :set fa ($fa . $a) }
   $cfmEnsure m="/user/group" k="grp:netbox" n=({"name"="cfm-netbox"}) p=({"name"="cfm-netbox";"policy"="ssh,read"})
   $cfmEnsure m="/user" k="user:cfm-netbox" n=({"name"="cfm-netbox"}) p=({"name"="cfm-netbox";"group"="cfm-netbox";"address"=$fa;"disabled"="no"}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
-  :local src (":if ([:len [/system/script/job/find where script=\"cfm-netbox-run\"]] > 1) do={ :put \"" . {%MGR066 job="cfm-netbox-run"%} . "\"; :error \"cfm-done\" }; /system script run cfm-mgr; :global cfmNetboxOut; \$cfmNetboxOut")
+  :local src ($onlyU . "cfm-netbox\"]] = 0) do={ :put \"" . {%MGR071 job="cfm-netbox-run" u="cfm-netbox"%} . "\"; :log warning \"" . {%MGR071 job="cfm-netbox-run" u="cfm-netbox"%} . "\"; :error \"cfm-done\" }; ")
+  :set src ($src . ":if ([:len [/system/script/job/find where script=\"cfm-netbox-run\"]] > 1) do={ :put \"" . {%MGR066 job="cfm-netbox-run"%} . "\"; :error \"cfm-done\" }; /system script run cfm-mgr; :global cfmNetboxOut; \$cfmNetboxOut")
   $cfmEnsure m="/system/script" k="sys:netbox-run" n=({"name"="cfm-netbox-run"}) p=({"name"="cfm-netbox-run";"source"=$src;"policy"=$pol;"dont-require-permissions"="yes"})
   :local akx false
   :onerror e in={ :set akx ([:len [/file/get ($cfmDl . "/authorized_keys.cfm-netbox") name]] > 0) } do={}
@@ -145,7 +151,7 @@ $cfmEnsure m="/system/scheduler" k="sys:mgr-onb-tick" n=({"name"="cfm-mgr-onb-ti
   $cfmEnsure m="/user" k="user:cfm-lease" n=({"name"="cfm-lease"}) p=({"name"="cfm-lease";"group"="cfm-lease";"address"=$fa;"disabled"="no"}) a=({"password"=[:rndstr length=40 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]})
   # Erst auf einen laufenden Aufruf prüfen, dann das Argument nehmen: Ein abgewiesener Aufruf verbraucht sonst das
   # Argument eines anderen (die Werkzeuge prüfen zusätzlich, ob die Antwort ihren Namen trägt)
-  :local src ":if ([:len [/system/script/job/find where script=\"cfm-lease\"]] > 1) do={ :put \"RESULT error: cfm-lease busy\"; :error \"cfm-done\" }; :global cfmLeaseArg; :local a [:tostr \$cfmLeaseArg]; :set cfmLeaseArg; /system script run cfm-mgr; :global cfmLeaseRun; \$cfmLeaseRun \$a"
+  :local src ($onlyU . "cfm-lease\"]] = 0) do={ :put \"RESULT error: " . {%MGR071 job="cfm-lease" u="cfm-lease"%} . "\"; :log warning \"" . {%MGR071 job="cfm-lease" u="cfm-lease"%} . "\"; :error \"cfm-done\" }; :if ([:len [/system/script/job/find where script=\"cfm-lease\"]] > 1) do={ :put \"RESULT error: cfm-lease busy\"; :error \"cfm-done\" }; :global cfmLeaseArg; :local a [:tostr \$cfmLeaseArg]; :set cfmLeaseArg; /system script run cfm-mgr; :global cfmLeaseRun; \$cfmLeaseRun \$a")
   $cfmEnsure m="/system/script" k="sys:lease" n=({"name"="cfm-lease"}) p=({"name"="cfm-lease";"source"=$src;"policy"=$pol;"dont-require-permissions"="yes"})
   :local akx false
   :onerror e in={ :set akx ([:len [/file/get ($cfmDl . "/authorized_keys.cfm-lease") name]] > 0) } do={}

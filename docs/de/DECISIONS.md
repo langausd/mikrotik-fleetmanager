@@ -1175,6 +1175,19 @@ eine nachgemachte Kopfzeile im CSR.
 **Entscheidung:** Der Signer liest die CSRs base64-kodiert, eine Zeile je Gerät. Er signiert nur `<gerät>.<domain>` und
 die Namen aus `extra_names` (`TCS017`).
 
+#### <a id="ds3.7"></a>DS3.7 · Skripte mit Eigentümerrechten nur für ihren User
+
+*2026-12-25 · Review für 1.0*
+
+**Befund:** `cfm-lease` und `cfm-netbox-run` tragen `dont-require-permissions`, damit ihr eingeschränkter User sie starten
+kann. Starten konnte sie damit jeder User mit Leserecht, z.B. `cfmd-<gerät>`.
+
+**Entscheidung:** Beide laufen nur, solange ihr eigener User angemeldet ist (`/user/active`), sonst `cfm-MGR071`. Den
+Aufrufer selbst sieht ein solches Skript nicht: Als Eigentümer des Laufs nennt RouterOS den Eigentümer des Skripts.
+
+**Grenze:** Während der User angemeldet ist, könnte auch ein anderer das Skript starten. Es liest seine Eingaben aber nur
+aus der Übergabe seines Users.
+
 ## <a id="do"></a>DO · Onboarding
 
 ### <a id="do1"></a>DO1 · Werksgeräte aufnehmen

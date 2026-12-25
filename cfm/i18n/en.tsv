@@ -847,6 +847,7 @@ MGR066	-	{job} already running
 MGR067	-	 (texts not inserted: file from the source tree instead of tools/upload-seed.sh or the release archive)
 MGR069	L	{f} exists but cannot be read - stopped, otherwise version numbers would restart at 1 (copy: backup manager, archive/v*)
 MGR070	L	inventory.rsc could not be read - change refused, otherwise all other devices would be missing
+MGR071	L	{job} refused: user {u} is not logged in
 MON000	-	Web UI monitor
 MON001	-	Login expired - please log in again.
 MON002	-	Error: {err}

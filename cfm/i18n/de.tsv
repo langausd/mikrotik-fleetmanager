@@ -847,6 +847,7 @@ MGR066	-	{job} läuft bereits
 MGR067	-	 (Texte nicht eingesetzt: Datei aus dem Quellbaum statt aus tools/upload-seed.sh bzw. dem Release-Archiv)
 MGR069	L	{f} ist da, aber nicht lesbar - Abbruch, sonst begänne die Zählung der Versionen bei 1 (Sicherung: Backup-Manager, archive/v*)
 MGR070	L	inventory.rsc war nicht lesbar - Änderung abgelehnt, sonst fehlten alle übrigen Geräte
+MGR071	L	{job} abgelehnt: User {u} ist nicht angemeldet
 MON000	-	Web-Oberfläche Monitor
 MON001	-	Anmeldung abgelaufen - bitte neu anmelden.
 MON002	-	Fehler: {err}

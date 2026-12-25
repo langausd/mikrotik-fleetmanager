@@ -1410,6 +1410,7 @@ TCS013	-	{d} ({c}): signiere ({m})
 TCS014	-	Zertifikat passt nicht zum CSR
 TCS015	-	{d} ({c}): Zertifikat bereit
 TCS016	-	FEHLER {d}: {e}
+TCS017	-	{c}: Gerät {d} fordert einen fremden Namen an
 TDS000	-	Werkzeug doc-sync.py
 TDS001	-	Unbekanntes Dokument {d} (bekannt: {k}).
 TDS002	-	{d}: Datei {f} ({s}) fehlt.

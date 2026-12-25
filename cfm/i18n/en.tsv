@@ -1410,6 +1410,7 @@ TCS013	-	{d} ({c}): signing ({m})
 TCS014	-	certificate does not match the CSR
 TCS015	-	{d} ({c}): certificate ready
 TCS016	-	ERROR {d}: {e}
+TCS017	-	{c}: device {d} requests a name that is not its own
 TDS000	-	tool doc-sync.py
 TDS001	-	unknown document {d} (known: {k}).
 TDS002	-	{d}: file {f} ({s}) missing.

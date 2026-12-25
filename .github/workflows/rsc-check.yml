@@ -67,6 +67,8 @@ jobs:
         run: python3 tools/home-assistant/cfm_fleet-test.py -v
       - name: cfm_ssid.py über api-ssl (Fingerprint, CA, verify aus; DU2.1.1)
         run: python3 tools/home-assistant/cfm_ssid-test.py -v
+      - name: cfm-cert-signer.py (CSR-Übernahme, nur der eigene Gerätename)
+        run: python3 tools/cert-signer/cfm-cert-signer-test.py -v
       - name: new-site.py erzeugt eine prüfbare Site
         run: python3 tools/new-site.py "$RUNNER_TEMP/site-ci" --name cm-ci --uplink ether2 --user ci --mgmt-extra 10.0.0.0/8
       - name: Konfigurations-Wizard, Python-Generator und new-site.py --from (TODO 113, 121)

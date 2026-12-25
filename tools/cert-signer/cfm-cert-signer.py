@@ -28,6 +28,7 @@ Konfiguration (JSON):
    "testca": {"cert": "ca/int.pem", "key": "ca/int.key", "chain": "ca/int.pem", "days": 20}}
 """
 import argparse
+import base64
 import hashlib
 import json
 import os
@@ -56,6 +57,7 @@ _I18N = {
         'TCS014': 'Zertifikat passt nicht zum CSR',
         'TCS015': '{d} ({c}): Zertifikat bereit',
         'TCS016': 'FEHLER {d}: {e}',
+        'TCS017': '{c}: Gerät {d} fordert einen fremden Namen an',
     },
     'en': {
         'TCS001': 'SSH to {h}: {e}',
@@ -74,6 +76,7 @@ _I18N = {
         'TCS014': 'certificate does not match the CSR',
         'TCS015': '{d} ({c}): certificate ready',
         'TCS016': 'ERROR {d}: {e}',
+        'TCS017': '{c}: device {d} requests a name that is not its own',
     },
 }
 import os as _i18n_os  # noqa: E402
@@ -129,29 +132,30 @@ def ssh(m, command, timeout=120):
 
 
 def read_csrs(m):
-    """-> {gerät: csr_pem} vom Manager (state/<gerät>/tls.csr)."""
+    """-> {gerät: csr_pem} vom Manager (state/<gerät>/tls.csr). Der Inhalt stammt vom Gerät: base64 in einer Zeile, damit
+    er keine eigene Kopfzeile (und so einen anderen Gerätenamen) vortäuschen kann."""
     base = m.get("path", "cfm")
     rx = "^" + base + "/state/[^/]+/tls.csr\\$"
-    cmd = (':foreach f in=[/file/find where name~"%s"] do={ :put ("##CFM " . [/file/get $f name]); '
-           ':put [/file/get $f contents] }' % rx)
+    cmd = (':foreach f in=[/file/find where name~"%s"] do={ :put ("##CFM " . [/file/get $f name] . " " . '
+           '[:convert [/file/get $f contents] to=base64]) }' % rx)
     r = ssh(m, cmd)
     if r.returncode != 0:
         raise RuntimeError(T("TCS001", h=m["host"], e=(r.stderr or r.stdout).strip()[:300]))
+    return parse_csrs(r.stdout)
+
+
+def parse_csrs(text):
     out = {}
-    cur = None
-    buf = []
-    for line in r.stdout.replace("\r", "").split("\n") + ["##CFM -"]:
-        if line.startswith("##CFM "):
-            if cur:
-                mm = CSR_RE.search("\n".join(buf))
-                if mm:
-                    out[cur] = mm.group(0) + "\n"
-            name = line[6:].strip()
-            parts = name.split("/")
-            cur = parts[-2] if len(parts) >= 3 else None
-            buf = []
-        else:
-            buf.append(line)
+    for line in text.replace("\r", "").split("\n"):
+        mm = re.match(r"^##CFM (?:\S+/)?state/([^/\s]+)/tls\.csr ([A-Za-z0-9+/=]+)$", line)
+        if not mm:
+            continue
+        try:
+            pem = CSR_RE.search(base64.b64decode(mm.group(2), validate=True).decode("ascii"))
+        except ValueError:
+            continue
+        if pem:
+            out[mm.group(1)] = pem.group(0) + "\n"
     return out
 
 
@@ -263,6 +267,9 @@ def main():
                 cn, sans, pk = csr_info(pem)
                 if not any(cn.endswith("." + d) for d in domains):
                     raise ValueError(T("TCS010", c=cn, d=domains))
+                # nur der eigene Name ($cfmTlsCn: <gerät>.<domain>): Ein Gerät bekäme sonst Zertifikate für andere
+                if cn not in {dev.lower() + "." + d for d in domains}:
+                    raise ValueError(T("TCS017", c=cn, d=dev))
                 if any(s != cn and s not in extra for s in sans):
                     raise ValueError(T("TCS011", c=cn, s=[s for s in sans if s != cn and s not in extra]))
                 out = os.path.join(outdir, cn + ".pem")

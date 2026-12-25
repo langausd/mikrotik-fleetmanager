@@ -1164,6 +1164,17 @@ steht auch in `cfm-fleet` (Home Assistant).
 14 Tage, hat die Erneuerung zwei Wochen lang nicht geklappt. Ein Fehler beim CSR oder Import betrifft dagegen sofort.
 Labor: `e2e.sh` 14f.
 
+##### <a id="ds3.6.2"></a>DS3.6.2 · Signer: jedes Gerät nur mit eigenem Namen
+
+*2026-12-25 · Review für 1.0, betrifft auch 0.9.x*
+
+**Befund:** Den CSR schreibt das Gerät. Der Signer prüfte nur, ob der Name unter einer erlaubten Domain liegt. Ein
+übernommenes Gerät hätte ein gültiges Zertifikat für den Manager oder einen anderen Namen der Domain bekommen, auch über
+eine nachgemachte Kopfzeile im CSR.
+
+**Entscheidung:** Der Signer liest die CSRs base64-kodiert, eine Zeile je Gerät. Er signiert nur `<gerät>.<domain>` und
+die Namen aus `extra_names` (`TCS017`).
+
 ## <a id="do"></a>DO · Onboarding
 
 ### <a id="do1"></a>DO1 · Werksgeräte aufnehmen

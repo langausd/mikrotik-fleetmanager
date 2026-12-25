@@ -7,7 +7,7 @@ Anleitung für die Einbindung in Home Assistant (HA): Abschnitte 1–6 schalten 
 [Abschnitt 8](#8-umschaltbaren-port-schalten-dockingstation) schaltet einen Port, z.B. den einer Dockingstation, zwischen
 normalem Netz und Gastnetz um (DP1.4.1), [Abschnitt 9](#9-zustand-der-geräte-flottenzustand) zeigt den Zustand aller
 Geräte (TODO 99). Sie setzt kein Wissen über cfm oder RouterOS
-voraus. Die Netzseite richtet der Netz-Admin ein (Admin-Guide 6.7 und 6.8, Entscheidungen DW4.1 und DW4.2), die
+voraus. Die Netzseite richtet der Netz-Admin ein (Admin-Guide 11.1 und 9.8, Entscheidungen DW4.1 und DW4.2), die
 konkreten Werte bekommst du von ihm.
 
 **Ergebnis:** ein Schalter `switch.gast_wlan` mit echtem Zustand und optional Sensoren, die zeigen,
@@ -59,7 +59,7 @@ herschalten können, und keinen „Toggle bei jeder Statusänderung“.
 | Port | `8729` | RouterOS-API über TLS (api-ssl, `capsmanApi` mit `"ssl"="yes"`); ohne `ssl` `8728`, unverschlüsselt |
 | Zertifikat | Fingerprint `3f1c…` | selbstsigniertes `cfm-api` je Gerät: SHA-256 aus `/certificate print detail where name=cfm-api` (Feld `fingerprint`); mit einem Zertifikat aus `tls` stattdessen den Namen `<gerät>.<domain>` als Host |
 | User | `homeassistant` | Lese-User aus `capsmanApi` |
-| Passwort | – | dasselbe wie in der Integration „Mikrotik Router“, falls die schon eingerichtet ist (Admin-Guide 6.7) |
+| Passwort | – | dasselbe wie in der Integration „Mikrotik Router“, falls die schon eingerichtet ist (Admin-Guide 11.1) |
 | Schlüssel | `guest` | `<key>` der SSID; die Skripte heißen `cfm-ssid-guest-on/-off` |
 | SSID / Auto-Aus | `Gast` / `50h` | nur zur Anzeige |
 

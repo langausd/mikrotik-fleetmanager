@@ -12,7 +12,7 @@ Einen anderen Key als den Standard gibst du mit `SFTP_OPTS="-i ~/.ssh/<key>"` vo
 
 **Sprache der Ausgaben** (DG1.7.2): `--lang`, sonst `CFM_LANG`, sonst die Datei `lang` des Overlays, sonst die
 Sprache des Release-Archivs, sonst die Locale (`de_*` → deutsch, sonst englisch). Seit 0.9.1 sind alle Werkzeuge
-übersetzt (die Labor-Skripte in `chr-lab/` nennen ihre Prüfungen noch deutsch); bei `i18n.py` und den Build-Skripten unter `editor/` und `wizard/` ist `--lang` die Zielsprache, sie
+übersetzt (die Labor-Skripte in `chr-lab/` nennen ihre Prüfungen immer englisch); bei `i18n.py` und den Build-Skripten unter `editor/` und `wizard/` ist `--lang` die Zielsprache, sie
 antworten in `CFM_LANG` bzw. der Locale. Einzeldatei-Werkzeuge für andere Hosts (NetBox-Skript, PVE, Home Assistant,
 Zertifikate, `cfm-git-sync`, `cfm-lease.sh`) tragen ihre Texte in einem erzeugten Block mit (`i18n.py embed`, siehe
 unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst die Locale.
@@ -21,7 +21,6 @@ unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst d
 |---|---|
 | [`upload-seed.sh`](#upload-seedsh) | Framework-Code (und beim ersten Mal die Site-Daten) auf den Manager laden |
 | [`pull-site.sh`](#pull-sitesh) | Site-Daten vom Manager als Sicherung ins lokale Overlay holen |
-| [`lower-names.sh`](#lower-namessh) | einmal: Dateinamen der Geräte auf dem Manager klein schreiben (TODO 103) |
 | [`wizard/`](#wizard) | Konfigurations-Wizard im Browser: neue Site samt Onboarding-Plan, ohne Python |
 | [`new-site.py`](#new-sitepy) | eine neue Site (Overlay) aus den Beispieldaten anlegen, oder aus einer `wizard.json` |
 | [`rsc-check.py`](#rsc-checkpy) | RouterOS-Fallen in `.rsc`-Dateien finden, ohne Gerät |
@@ -175,24 +174,6 @@ tools/pull-site.sh admin@192.168.10.2 --overlay site              # holen
 * Wann: nach Änderungen am Manager, vor einem Upload mit `--site` und regelmäßig als Sicherung.
   `site/` und `site-*/` sind von Git ausgenommen. Sichere sie selbst, z.B. in einem privaten Repo.
 
-## `lower-names.sh`
-
-Einmal beim Update eines Standorts auf das Framework vom 2026-11-30 (TODO 103, Admin-Guide 8.23): Der Manager sucht
-`state/<name>/`, `meta/keys/<name>.pem` und `work/hosts/<name>.rsc` nur noch klein. Das Skript benennt vorhandene
-Ordner und Dateien per SFTP um.
-
-```bash
-tools/lower-names.sh admin@192.168.10.2 --dry-run    # zeigen, was umbenannt würde
-tools/lower-names.sh admin@192.168.10.2              # Manager-Module neu laden, umbenennen, Rest prüfen
-```
-
-* Reihenfolge: `upload-seed.sh`, dieses Skript am Primary, `$cfmRelease`; danach am Backup-Manager, sobald er das
-  Release hat. Bis dahin meldet `$cfmCheck` einen Fehler und das Release bricht ab.
-* Ordner in beiden Schreibweisen führt es zusammen (der kleine gewinnt); zwei Dateien mit verschiedenem Inhalt
-  bleiben stehen und gelten als Konflikt (Exit-Code 1). `archive/` fasst es nicht an.
-* `--port`, `--base` wie bei `upload-seed.sh`, `--no-reload` ohne Neuladen der Module. SSH-Optionen in
-  `SSH_OPTS`, SFTP-Optionen in `SFTP_OPTS`.
-
 ## `new-site.py`
 
 Legt ein neues Overlay aus den Beispieldaten an (ein fiktives Netz, MGMT-VLAN 10 mit 192.168.10.0/24) und
@@ -309,16 +290,17 @@ Abschnitt hält `docs/i18n-sync.json`. Beide Fassungen brauchen dieselben Übers
 ```bash
 tools/doc-sync.py check                    # was ist offen? (auch: Gerüst ungleich, kaputte Links, Codeblöcke)
 tools/doc-sync.py status                   # je Dokument: gleich / offen / markiert
-tools/doc-sync.py ok admin-guide 8.23      # Abschnitt nachgezogen oder nur korrigiert: bestätigen
-tools/doc-sync.py ok admin-guide 8.23 --only de  # nur die deutsche Korrektur bestätigen, Übersetzung steht aus
-tools/doc-sync.py mark admin-guide 8.23 en # englisch „Possibly outdated“ mit Link auf die deutsche Fassung
+tools/doc-sync.py ok admin-guide 8.7      # Abschnitt nachgezogen oder nur korrigiert: bestätigen
+tools/doc-sync.py ok admin-guide 8.7 --only de  # nur die deutsche Korrektur bestätigen, Übersetzung steht aus
+tools/doc-sync.py mark admin-guide 8.7 en # englisch „Possibly outdated“ mit Link auf die deutsche Fassung
 tools/doc-sync.py stub admin-guide en docs/en/admin-guide.md   # neue Sprache als Gerüst anlegen
 python3 tools/doc-sync-test.py             # Tests
 ```
 
 * Abschnittsnummer = Nummer der Überschrift; ohne Nummer Elternnummer und Position (`8.6/2`).
 * Leerzeichen, Zeilenumbrüche und reines Umnummerieren gelten nicht als Änderung.
-* Codeblöcke müssen in allen Sprachen bis auf Kommentare gleich sein (Warnung); Diagramme und Beispielausgaben
+* Codeblöcke sollen in allen Sprachen bis auf Kommentare gleich sein. Unterschiede nennt das Skript bis zum Bestätigen
+  mit `ok`, übersetzte Beispielnamen sind in Ordnung; Diagramme und Beispielausgaben
   als ` ```text ` auszeichnen, die werden übersetzt.
 * Ein offener Abschnitt mit Hinweis (`mark`, `stub`) ist für ein Release erlaubt und steht unter „Known issues“;
   `ok` entfernt den Hinweis wieder.
@@ -375,11 +357,11 @@ Lesezeichen bleibt. Die Dateien in `cfm/work/web/` nie von Hand ändern: `build.
 zur Quelle passen (läuft auch im Pre-Commit-Hook). Für Geräte mit einem Framework-Stand ohne `web/` stehen in `install.html` weiter die
 vollständigen Lesezeichen von cfm-Monitor und cfm-DNS (Code im Lesezeichen, nach jeder Fassung neu ziehen); den
 cfm-Editor gibt es nur noch über „cfm“ (DT3.1.4). Alte Lesezeichen
-„cfm-Editor“, „cfm-Monitor“ und „cfm-WLAN“ kannst du danach löschen. Mehr im Admin-Guide, 8.1, 8.10, 8.11.
+„cfm-Editor“, „cfm-Monitor“ und „cfm-WLAN“ kannst du danach löschen. Mehr im Admin-Guide, 8.1, 9.7, 8.8.
 
 ## `wizard/`
 
-Der Konfigurations-Wizard (TODO 113, Admin-Guide 6.11): `site-wizard.html` im Browser öffnen, Netz, Geräte,
+Der Konfigurations-Wizard (TODO 113, Admin-Guide 6.5): `site-wizard.html` im Browser öffnen, Netz, Geräte,
 Verkabelung und WLAN eingeben, die Site als ZIP herunterladen. Bestandsgeräte kommen aus `/export terse` der Geräte
 oder als NetBox-Export ([`netbox-export.py`](#netbox-exportpy)). Die Seite läuft ohne Netz und ohne Python.
 
@@ -452,7 +434,7 @@ tools/rf-others.py --ot ot-ctl.txt --key otbr               # Ausgabe von "ot-ct
 ```
 
 Ausgabe ist die Zeile `"others"={…}` für `wifi.rsc` und je Netz der Wert für das Energie-Feld des Wizards. Wo die
-Werte in Zigbee2MQTT, ZHA und OpenThread stehen: Admin-Guide 8.7 („Werte finden“).
+Werte in Zigbee2MQTT, ZHA und OpenThread stehen: Admin-Guide 9.5 („Werte finden“).
 
 ## `pcap-targets.py`
 
@@ -533,7 +515,7 @@ Dasselbe Schild ohne Python: Knopf „WLAN-Schild“ im cfm-Editor (DT3.4.1).
 
 ## `netbox-compare.py`
 
-Vergleicht die Planung in NetBox mit cfm und den Geräten (TODO 55, DT2.3, Admin-Guide 8.21). NetBox ist der
+Vergleicht die Planung in NetBox mit cfm und den Geräten (TODO 55, DT2.3, Admin-Guide 11.7). NetBox ist der
 Planungsstand, cfm bleibt führend: Das Tool ändert nichts, weder in NetBox noch in den Site-Daten, es berichtet nur.
 Bis 0.9.0 hieß es `netbox-abgleich.py` (Weiterleitung bis 0.9.x, seit 1.0.0 entfernt).
 
@@ -558,14 +540,14 @@ tools/netbox-compare.py --plan plan.json --state <verz>                         
   Zugriff, auch bevor `$cfmNetbox` auf dem Manager ist).
 * `--read-only [--key <datei>] [--known-hosts <datei>]`: Soll und Ist als User `cfm-netbox` holen (nur Lesen, `global.rsc` `netbox`; das Skript
   `cfm-netbox-run` gibt die Dateien aus, kein SFTP; immer das letzte Release, die Ablage kennt der Manager). So ruft es das Custom Script in `tools/netbox/` auf.
-* Token anlegen (nur lesend) und ablegen: Admin-Guide 8.21. `--ca <pem>` für eine NetBox mit eigenem Zertifikat,
+* Token anlegen (nur lesend) und ablegen: Admin-Guide 11.7. `--ca <pem>` für eine NetBox mit eigenem Zertifikat,
   `--insecure` prüft das Zertifikat nicht.
 * `--vlan-group <slug>`: VLANs aus einer VLAN-Gruppe statt der Site. Token mit `nbt_` (NetBox 4.5) geht als Bearer,
   ältere als `Token`. Nur Standardbibliothek; Tests: `tools/netbox-compare-test.py`.
 
 ## `netbox-import.py`
 
-Einmaliger Start-Import cfm → NetBox (TODO 55 Baustein 2, DT2.3, Admin-Guide 8.21): legt in NetBox an, was dort fehlt,
+Einmaliger Start-Import cfm → NetBox (TODO 55 Baustein 2, DT2.3, Admin-Guide 11.7): legt in NetBox an, was dort fehlt,
 damit danach dort geplant und mit `netbox-compare.py` verglichen werden kann.
 
 ```bash
@@ -611,7 +593,7 @@ nmcli connection up cfm-mgmt                         # verbinden
 
 Den Schlüssel legt `genkey` unter `~/.config/wireguard/<name>.key` ab (`--keyfile` ändert das, bei `connect`
 ebenso); `--keepalive 25` hält die Verbindung hinter NAT offen. Die Adresse passt zu `peers.<name>.addr` in `wireguard.rsc`. Mit VRRP ist der Endpoint die VIP des
-WAN-VLANs, der Key ist auf allen Routern derselbe. Mehr dazu im Admin-Guide, Abschnitt 8.8.
+WAN-VLANs, der Key ist auf allen Routern derselbe. Mehr dazu im Admin-Guide, Abschnitt 10.4.
 
 ## `git-host/cfm-git-sync`
 
@@ -622,7 +604,7 @@ Stand per SFTP und committet ihn in ein Git-Repo, auf Wunsch mit `git push`.
 * Einrichtung einmalig, Schritt für Schritt im Kopf des Skripts: User `cfm` auf dem Server, Key des
   Managers als Forced Command in `~cfm/.ssh/authorized_keys`, ein SFTP-User `cfm-git` auf den
   Managern, `/etc/cfm-git-sync.conf`, in `global.rsc` `"hook"={"host"=…;"user"="cfm"}`.
-* Von Hand auf dem Server: `cfm-git-sync manual`. Admin-Guide, Abschnitt 6.5.
+* Von Hand auf dem Server: `cfm-git-sync manual`. Admin-Guide, Abschnitt 11.10.
 
 ## `home-assistant/cfm_ssid.py`
 
@@ -670,7 +652,7 @@ Release, Rollback, Onboarding, VRRP, MLAG …). Anleitung: [chr-lab/README_de.md
 
 ## `cfm-lease.sh`
 
-Feste Lease von außen eintragen (TODO 102, DN1.3, Admin-Guide 8.22): ruft am Primary-Manager das Skript `cfm-lease`
+Feste Lease von außen eintragen (TODO 102, DN1.3, Admin-Guide 11.8): ruft am Primary-Manager das Skript `cfm-lease`
 auf, per SSH als User `cfm-lease` (Key, `global.rsc lease.from`) oder mit `-r` per REST (`/rest/execute`, Passwort in
 `CFM_LEASE_PW`, `lease.rest="yes"`).
 
@@ -687,7 +669,7 @@ Ausgabe: `LEASE ok vlan=… name=… mac=… ip=…`, `RELEASE v<N>` bzw. `RELEA
 ## `netbox-adopt.py`
 
 Bis 0.9.0 `netbox-uebernahme.py` (Weiterleitung bis 0.9.x, seit 1.0.0 entfernt). Gegenrichtung zu `netbox-import.py` (TODO 55,
-DT2.5, Admin-Guide 8.21): Plan aus NetBox als unified diff gegen ein
+DT2.5, Admin-Guide 11.7): Plan aus NetBox als unified diff gegen ein
 Site-Overlay – `ports`/`portDefault`/`links` der Hostfiles, Leases mit DNS-Namen und MAC, neue VLANs als Kommentar,
 LAGs als `bonds` im Hostfile bzw. als MLAG-Bond in `mlag.rsc`, Tunnel `wg-site-*` als Kommentar in `wireguard.rsc` (DT2.9).
 

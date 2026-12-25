@@ -111,7 +111,7 @@ that the device needs `/radius/incoming accept=yes`.
 ### 4.3 Certificates
 
 Own CA on the manager (`/certificate add … key-usage=key-cert-sign,crl-sign`, `sign`), from it the server certificate
-`cfm-radius` (10 years, `days-valid=3650`). The CA as `.crt` for download (`cfm/out/radius-ca.crt`) – the laptop needs
+`cfm-radius` (10 years, `days-valid=3650`). The CA as `.crt` for download (`radius-ca.crt`) – the laptop needs
 it (NetworkManager: "PEAP, MSCHAPv2, CA certificate"). Renewal: warning in `$cfmCheck` 60 days before expiry.
 Alternative EAP-TLS with a client certificate (more secure, no password, but create and export a certificate per
 laptop) → question 4.

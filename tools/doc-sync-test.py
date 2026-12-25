@@ -168,6 +168,10 @@ class DocSync(unittest.TestCase):
         self.ersetze(self.en, "$cfmStatus   # shows", "$cfmStatus detail=yes  # shows")
         self.run_("check")
         self.assertIn("Warnung guide 1.1: Codeblöcke", self.out)
+        self.run_("ok", "guide", "1.1")                 # nennt den Unterschied beim Bestätigen, danach Ruhe
+        self.assertIn("Warnung guide 1.1: Codeblöcke", self.out)
+        self.run_("check")
+        self.assertNotIn("Codeblöcke", self.out)
 
     def test_textblock_wird_uebersetzt(self):
         self.ersetze(self.de, "Ende.", "Ende.\n\n```text\nManager ─▶ Gerät\n```")

@@ -17,7 +17,7 @@ Aufruf (aus dem Wurzelverzeichnis des Repos):
   tools/doc-sync.py known-issues                   markierte Abschnitte als Markdown-Liste (Release-Notes)
 
 Ein Abschnitt ist der Text von einer Überschrift bis zur nächsten (Codeblöcke zählen nicht als Überschriften).
-Codeblöcke müssen in allen Sprachen bis auf Kommentare gleich sein (Warnung), außer ```text (Diagramme, Ausgaben).
+Codeblöcke sollen in allen Sprachen bis auf Kommentare gleich sein (Warnung bis zum Bestätigen mit ok), außer ```text (Diagramme, Ausgaben).
 Alle Fassungen eines Dokuments haben dasselbe Gerüst (Ebene und Nummer jeder Überschrift, in gleicher
 Reihenfolge). Schlüssel eines Abschnitts ist die Nummer am Anfang der Überschrift (8.23), ohne Nummer die
 Elternnummer und die Position unter ihr (8.6/2); der Text vor der ersten Überschrift heißt 0.
@@ -309,14 +309,20 @@ def bewerte(st, doc, fs):
         if stat == "offen" and ge and not nz and not ub:
             zeilen.append(T("TDS013", o=ort))
             offen = True
-    # Codeblöcke dürfen sich nur in Kommentaren unterscheiden (Warnung, kein Fehler)
-    sp = list(fs)
-    for i, a0 in enumerate(fs[erste][1]):
+    gleich = {k for k, z in zustand(st, doc, fs, paare).items() if z[0] == "gleich"}
+    return zeilen + code_unterschiede(doc, fs, lambda k: k not in gleich), offen, markiert_liste
+
+
+def code_unterschiede(doc, fs, nimm):
+    """Codeblöcke sollen sich nur in Kommentaren unterscheiden (Warnung, kein Fehler). check nennt sie nur für Abschnitte,
+    die noch nicht bestätigt sind, ok beim Bestätigen: Übersetzte Beispielnamen sind gewollt, danach stören sie nicht mehr."""
+    zeilen, sp = [], list(fs)
+    for i, a0 in enumerate(fs[sp[0]][1]):
         for s in sp[1:]:
             b = fs[s][1][i]
-            if not (a0.hinweis or b.hinweis) and a0.code() != b.code():
-                zeilen.append(T("TDS014", d=doc, k=a0.schluessel, a=erste, s=s, f=fs[s][0], z=b.zeile))
-    return zeilen, offen, markiert_liste
+            if nimm(a0.schluessel) and not (a0.hinweis or b.hinweis) and a0.code() != b.code():
+                zeilen.append(T("TDS014", d=doc, k=a0.schluessel, a=sp[0], s=s, f=fs[s][0], z=b.zeile))
+    return zeilen
 
 
 def cmd_check(st, a):
@@ -412,6 +418,8 @@ def cmd_ok(st, a):
         for k in [k for k in gesp if k not in alle]:
             del gesp[k]
     speichern(st)
+    for z in code_unterschiede(a.doc, fs, set(ziel).__contains__):
+        print(z)
     print(T("TDS023", d=a.doc, n=len(ziel)))
     return 0
 

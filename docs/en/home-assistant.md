@@ -7,13 +7,13 @@ Guide for the integration into Home Assistant (HA): sections 1–6 switch the gu
 [section 8](#8-switch-a-switchable-port-docking-station) switches a port, e.g. that of a docking station, between
 the normal network and the guest network (DP1.4.1), [section 9](#9-state-of-the-devices-fleet-state) shows the state of all
 devices (TODO 99). It assumes no knowledge of cfm or RouterOS. The network admin sets up the network side (admin
-guide 6.7 and 6.8, decisions DW4.1 and DW4.2) and gives you the concrete values.
+guide 11.1 and 9.8, decisions DW4.1 and DW4.2) and gives you the concrete values.
 
 **Result:** a switch `switch.guest_wifi` with its real state and optionally sensors that show when the guest
 Wi-Fi switches itself off again and who is connected right now.
 
 The keys and event names (`silent`, `devices` …) are fixed English values, the same in every language (since cfm
-0.9.0, DG1.7.2). The error messages of the helper scripts are still German.
+0.9.0, DG1.7.2). The helper scripts answer in the language of `CFM_LANG` or the locale.
 
 ---
 
@@ -58,7 +58,7 @@ and forth, and no "toggle on every state change".
 | Port | `8729` | RouterOS API over TLS (api-ssl, `capsmanApi` with `"ssl"="yes"`); without `ssl` `8728`, unencrypted |
 | Certificate | fingerprint `3f1c…` | self-signed `cfm-api` per device: SHA-256 from `/certificate print detail where name=cfm-api` (field `fingerprint`); with a certificate from `tls` use the name `<device>.<domain>` as host instead |
 | User | `homeassistant` | read-only user from `capsmanApi` |
-| Password | – | the same as in the integration "Mikrotik Router", if that is set up already (admin guide 6.7) |
+| Password | – | the same as in the integration "Mikrotik Router", if that is set up already (admin guide 11.1) |
 | Key | `guest` | `<key>` of the SSID; the scripts are called `cfm-ssid-guest-on/-off` |
 | SSID / auto-off | `Guest` / `50h` | for display only |
 

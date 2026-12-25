@@ -48,7 +48,7 @@ Noch nicht in Betrieb: Beispieldaten angelegt, siehe Nächste Schritte.
       in `vlans.rsc` die VLANs und in `meta/inventory.rsc` die `ip`-Werte ändern (und den
       Kopf von `bootstrap-manager.rsc`).
 - [ ] **Syslog** (optional): `syslog` in `global.rsc` ist leer (aus). Ziel nur ein echter Syslog-Server,
-      z.B. LibreNMS (Admin-Guide 8.12) – RouterOS nimmt keinen Syslog entgegen, auch der Manager nicht.
+      z.B. LibreNMS (Admin-Guide 11.5) – RouterOS nimmt keinen Syslog entgegen, auch der Manager nicht.
 - [ ] **Zugang:** `mgmtExtra` in `global.rsc` enthält deinen Admin-PC oder dessen Netz. Nicht-Router
       verwerfen alles andere.
 - [ ] **Gateway** {gw} im MGMT-VLAN vorhanden (Default-Route, DNS und NTP der Geräte), bis ein
@@ -59,7 +59,7 @@ Noch nicht in Betrieb: Beispieldaten angelegt, siehe Nächste Schritte.
       dem Gerät gibt. `hosts/{name_lower}.rsc` enthält nur den Uplink `{uplink}`.
 - [ ] **WLAN** in `wifi.rsc`: Land, SSIDs (im Test eigene Namen), Kanäle.
 - [ ] **Domain** in `global.rsc` (`domain`, Standard `internal`; nicht `.local`, das gehört mDNS).
-- [ ] **Optional:** `wireguard.rsc` (Fernzugang, nur mit Rolle `router`, Admin-Guide 8.8),
+- [ ] **Optional:** `wireguard.rsc` (Fernzugang, nur mit Rolle `router`, Admin-Guide 10.4),
       `leases.rsc` (feste DHCP-Leases und DNS-Namen, nur mit Rolle `router`, Admin-Guide Kapitel 4),
       `mlag.rsc` (MLAG-Paare, Admin-Guide Kapitel 4), `dns.rsc` (DNS der Router: Upstream, Adlisten,
       Ausnahmen, Weiterleitungen, Abfrage-Log, Selbstbedienung, Admin-Guide Kapitel 4) und `authorized_keys.<user>` (persönliche

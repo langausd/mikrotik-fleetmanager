@@ -1,6 +1,6 @@
 # NetBox Custom Scripts „cfm-Abgleich“, „cfm-Ist“ und „cfm-Export“
 
-Startet den Abgleich (TODO 55, DT2.3, Admin-Guide 8.21) aus NetBox heraus: *Anpassen → Skripte → cfm-Abgleich*,
+Startet den Abgleich (TODO 55, DT2.3, Admin-Guide 11.7) aus NetBox heraus: *Anpassen → Skripte → cfm-Abgleich*,
 Site wählen, ausführen. Das Ergebnis steht im Job-Log (je Befund eine Zeile: Fehler = Abweichung, Warnung = Hinweis)
 und als Bericht in der Ausgabe. Es ändert nichts, weder in NetBox noch in cfm.
 
@@ -77,7 +77,7 @@ es nie; eine abweichende Seriennummer steht nur im Log. Fehlen die Custom Fields
 * Einmal ausführen: *Anpassen → Skripte → cfm-Ist*, Site wählen; „Commit“ aus = Probelauf.
 * Regelmäßig: beim Ausführen *Schedule at* und *Recurs every* (Minuten, z.B. 60) setzen – NetBox legt dann einen
   wiederkehrenden Job an (*Jobs*, ab NetBox 3.5). Je Site ein Job.
-* Neue Geräte, Ports oder Adressen legt es nicht an – dafür `netbox-import.py --live --adopt-plan` (Admin-Guide 8.21).
+* Neue Geräte, Ports oder Adressen legt es nicht an – dafür `netbox-import.py --live --adopt-plan` (Admin-Guide 11.7).
 
 ## Planung für den Konfigurations-Wizard: „cfm-Export“ (DT2.11)
 

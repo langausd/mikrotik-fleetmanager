@@ -48,7 +48,7 @@ Not in operation yet: example data created, see next steps.
       in `global.rsc`, the VLANs in `vlans.rsc` and the `ip` values in `meta/inventory.rsc` (and the
       head of `bootstrap-manager.rsc`).
 - [ ] **Syslog** (optional): `syslog` in `global.rsc` is empty (off). Target only a real syslog server,
-      e.g. LibreNMS (admin guide 8.12) – RouterOS does not receive syslog, not even the manager.
+      e.g. LibreNMS (admin guide 11.5) – RouterOS does not receive syslog, not even the manager.
 - [ ] **Access:** `mgmtExtra` in `global.rsc` contains your admin PC or its network. Non-routers
       drop everything else.
 - [ ] **Gateway** {gw} present in the MGMT VLAN (default route, DNS and NTP of the devices) until a
@@ -59,7 +59,7 @@ Not in operation yet: example data created, see next steps.
       exist on the device. `hosts/{name_lower}.rsc` contains only the uplink `{uplink}`.
 - [ ] **Wi-Fi** in `wifi.rsc`: country, SSIDs (own names for the test), channels.
 - [ ] **Domain** in `global.rsc` (`domain`, default `internal`; not `.local`, that belongs to mDNS).
-- [ ] **Optional:** `wireguard.rsc` (remote access, only with role `router`, admin guide 8.8),
+- [ ] **Optional:** `wireguard.rsc` (remote access, only with role `router`, admin guide 10.4),
       `leases.rsc` (fixed DHCP leases and DNS names, only with role `router`, admin guide chapter 4),
       `mlag.rsc` (MLAG pairs, admin guide chapter 4), `dns.rsc` (DNS of the routers: upstream, adlists,
       exceptions, forwarding, query log, self-service, admin guide chapter 4) and `authorized_keys.<user>`

@@ -2,10 +2,10 @@
 
 *Deutsch: [../de/TEST-STATUS.md](../de/TEST-STATUS.md)*
 
-What is tested in the CHR lab and on real hardware and what is still open on hardware (as of 2026-12-24). This
+What is tested in the CHR lab and on real hardware and what is still open on hardware (as of 2026-12-25). This
 English version contains the overview, the devices and the open items; the detailed history of the lab and hardware
 runs is in German only ([TEST-STATUS.md](../de/TEST-STATUS.md)). How the lab tests run:
-[admin guide chapter 12](admin-guide.md#12-test-lab) and [tools/chr-lab/README.md](../../tools/chr-lab/README.md).
+[admin guide chapter 15](admin-guide.md#15-test-lab) and [tools/chr-lab/README.md](../../tools/chr-lab/README.md).
 Numbers like DW1.5 refer to [DECISIONS.md](../de/DECISIONS.md), numbers like "TODO 58" to [TODO.md](../de/TODO.md)
 (both German), quirks of RouterOS are in [ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md).
 
@@ -14,14 +14,9 @@ under "Bestanden", what is still missing under "Offen auf Hardware" – and the 
 
 ## Overview
 
-* **Lab:** with RouterOS 7.25.2 (since 2026-11-25, `e2e.sh`), 7.25.1 (before that 7.25, 7.24.2, 7.24.5, 7.25rc1 and
-  7.25rc2, the full test also with 7.26beta1) all four tests run without errors – most recently on 2026-12-21/22 commit `8843d80` for 0.9.2 with 7.25.2 (also in English), on 2026-12-20/21 the release 0.9.1 with 7.25.2 (in English except for the package download in step 13), on 2026-12-14/15 the release candidate 0.9.1 (`a0f4f4f`): all
-  scripts with 7.25.2, the full test also in English, plus full test, VRRP and onboarding with 7.24.5; before that on 2026-12-07/08 (branch `dev-0.9.1`) all four with 7.25.2 and the
-  full test and onboarding with 7.24.5 (one rare failure of the dry run under 7.25.2, cause found and fixed, confirmation 2026-12-08 all green), on 2026-12-02 the
-  full test with 7.25.2 (620), on 2026-11-30 with 7.25.1 and 7.25.2 (608), with 7.25.1 also onboarding (14/15/18),
-  VRRP (184) and MLAG (72); earlier runs back to 2026-11-08 with the full test, VRRP, LACP/MLAG/isolated VLANs and
-  onboarding with factory IP, in CAPs mode and behind an unmanaged switch (details in the German version). Radio
-  parts cannot be tested on CHR.
+* **Lab:** all tests run without errors with RouterOS 7.25.2 and 7.25.3, in German and English, most recently on 2026-12-25
+  for 1.0 (full test 714 and 715 checks, VRRP 246, MLAG 78, adoption 31 to 46 per variant, wizard 24). Radio parts cannot be tested on CHR. All earlier runs, also with 7.24.x and 7.26beta1, are listed in
+  the German version.
 * **Hardware:** cfm runs at two sites with 14 devices, all with RouterOS 7.25.2 (second site since 2026-11-28, first
   since 2026-12-01); at the second site four devices have been routing all VLANs via VRRP behind a Fritz!Box since
   17.10. The bugs found are fixed ([DONE.md](../de/DONE.md#behobene-fehler)) or listed in
@@ -70,6 +65,21 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 
 ## Open on hardware
 
+* **Review for 1.0** (2026-12-25). With the first update of a site from 0.9.2 to 1.0:
+  * **Upload:** `tools/upload-seed.sh` runs through. If a ring is still on a version before 0.9.2, it stops.
+  * **RAM disk** (DG4.7.1): after the first apply, devices without `flash/` (RB5009, CHR, hAP, cAP) have `cfm-ram` under
+    `/disk`, the log shows `cfm-APL077` once. No RAM disk on hEX and CRS328. After a reboot of a device it comes back
+    empty, `$cfmStatus` stays `ok`.
+  * **Flash** (DG4.7.1): read `write-sect-since-reboot` from `/system/resource/print` on an AP and on the manager twice,
+    a day apart, without a release. Expected: only a few sectors.
+  * **Duration** (DG4.8): `$cfmPerf` before and after the update. Imports took up to 27 s so far (CRS328), about half is
+    expected.
+  * **Reapply** (DG2.3.2): the day after, `cfm-APL081` in the log of the devices, `pre.backup` keeps its date. Devices with
+    a `post.rsc` still apply.
+  * **Mirror** (DM3.4): on the backup manager no new files under `cfm/` after a tick without changes.
+  * **Network map** (DU1.1): move a cable, `cfm-NET014` comes with one of the next ticks.
+  * **`cfm-lease`** (DS3.7): the timer on the Proxmox host still adds leases. Started by another user, `cfm-MGR071` comes.
+  * **Signer** (DS3.6.2): new script on the Linux host, one run without `TCS017`.
 * **Checking SSH host keys** (DS1.5.1, TODO 126, 2026-12-17, lab `e2e.sh` 14t, `e2e-onboard.sh pin`): first at the
   second site `"sshHostKeys"="pin"`, `$cfmCheck` (no `cfm-CHK241`), release ring by ring. Expected: `cfm-SYS030` on the
   manager, `/ip/ssh/known-hosts` with `cfm:kh:m` (managers) on every device and `cfm:kh:d` (devices) on the manager,
@@ -88,7 +98,7 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   not block 0.9.2 (user, 2026-12-24).
 * **Energy of other radio networks** (DW3.5.1, TODO 51, 2026-12-20, tool tests): `tools/rf-others.py` with real data
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA diagnostics, `ot-ctl`), values into `wifi.rsc` `others`; check
-  the UI details in Admin Guide 8.7 on the way (where Home Assistant shows the values, unverified).
+  the UI details in Admin Guide 9.5 on the way (where Home Assistant shows the values, unverified).
   *2026-12-24:* Zigbee2MQTT (2.1.3, second site, not connected to Home Assistant): `bridge/info` read, the channel
   matches `wifi.rsc`. `ot-ctl scan energy` on the Thread radio of a hAP be³ Media (7.25.2, image
   `openthread/border-router` as a container by hand, no Thread network): 16 channels, the four runs alike except for
@@ -202,9 +212,6 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   own rules without MLO; expected: own radios run, the CAPs get MLO, `mld-interface` of the own radios empty.
   *Without MLO passed 2026-12-01* (CRS418 as CAPsMAN with its own radios, no factory MLD): after the framework update
   both own radios in operation, clients back.
-* **Lowercase file names** (DM1.3.1, TODO 103, 2026-11-30, lab green): switch per site with `tools/lower-names.sh`
-  (admin guide 8.23); afterwards `$cfmCheck` without a message about the spelling, `$cfmStatus` and fetching as before.
-  Not needed at the first site (2026-12-01: all names already lowercase, release without findings); open at the second.
 * **DFS per AP** (DW3.10, TODO 92, 2026-11-21, lab green): at the second site since 2026-11-22 (v119) the channel
   objects per AP and the local copies carry `skip-dfs-channels=10min-cac` (from `"dfs"="1min-cac"`). Open: an AP with
   `10min-cac` on a weather radar channel (pin), the others without.

@@ -5,16 +5,16 @@
 This guide takes the shortest path from nothing to a manager and the first devices managed by cfm. Everything else,
 including the reasons behind each step, is in the [admin guide](admin-guide.md).
 
-> **Status 0.9.x:** cfm runs day to day at two sites with 14 devices, but it is not 1.0 yet. Try it with spare
-> devices or a CHR in a VM first, not on your production network.
+> cfm runs day to day at two sites with 14 devices. Still, try it with spare devices or a CHR in a VM first, not on your
+> production network.
 
 ## What you need
 
 * **Devices with RouterOS 7.22 or later.** One of them becomes the **manager**, e.g. an RB5009, hAP ax³, CRS3xx or a
   CHR in a VM. Small devices such as the hEX or CRS328 work fine as managed devices.
 * APs need the new `wifi` stack (ax/be). The legacy `wireless` stack is not supported.
-* **A Linux or macOS machine** (on Windows: WSL) with bash, `ssh`/`sftp` and a browser. Python 3 helps but is not
-  required. The MikroTiks themselves run nothing but RouterOS, no containers.
+* **A Linux or macOS machine** (on Windows: WSL) with bash, `ssh`/`sftp`, Python 3 and a browser. The
+  MikroTiks themselves run nothing but RouterOS, no containers.
 * **cfm itself:** unpack the [release archive](https://github.com/langausd/mikrotik-fleetmanager/releases) for your
   language (`cfm-<version>-en.tar.gz`) or clone the repository with Git.
 
@@ -86,7 +86,8 @@ $cfmSecret key=psk.<ssid> value="…"
 $cfmSecret key=vaultpw value="…"
 ```
 
-The exact keys are listed in your `ONBOARDING.md`. Keep `vaultpw` safe; without it the password backup is useless.
+The exact keys are listed in your `ONBOARDING.md`. Use a long random password for
+`vaultpw` and keep it outside the manager. Without it the password backup is useless.
 
 ## 5. Adopt devices (5 to 15 minutes each, mostly hands-off)
 
@@ -117,7 +118,7 @@ a watchdog rolls back if the manager is unreachable afterwards.
 
 * `$cfmStatus` shows which device is on which version and whether an apply failed.
 * Every device's log names errors with an ID such as `cfm-BST023`, explained in the [message catalogue](messages.md).
-* Common problems and fixes: [admin guide, troubleshooting](admin-guide.md#15-troubleshooting).
+* Common problems and fixes: [admin guide, troubleshooting](admin-guide.md#18-troubleshooting).
 * Try it without hardware: the [CHR test lab](../../tools/chr-lab/README.md) builds a small fleet in QEMU.
 
 ## Feedback

@@ -111,7 +111,7 @@ braucht das Gerät `/radius/incoming accept=yes`.
 
 Eigene CA auf dem Manager (`/certificate add … key-usage=key-cert-sign,crl-sign`, `sign`), daraus das
 Server-Zertifikat `cfm-radius` (10 Jahre, `days-valid=3650`). Die CA als `.crt` zum Herunterladen
-(`cfm/out/radius-ca.crt`) – der Laptop braucht sie (NetworkManager: „PEAP, MSCHAPv2, CA-Zertifikat“). Verlängerung: Warnung
+(`radius-ca.crt`) – der Laptop braucht sie (NetworkManager: „PEAP, MSCHAPv2, CA-Zertifikat“). Verlängerung: Warnung
 in `$cfmCheck` 60 Tage vor Ablauf. Alternative EAP-TLS mit Client-Zertifikat (sicherer, kein Passwort, aber
 Zertifikat je Laptop erzeugen und exportieren) → Frage 4.
 

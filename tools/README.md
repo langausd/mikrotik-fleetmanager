@@ -12,7 +12,7 @@ with `SFTP_OPTS="-i ~/.ssh/<key>"` before the call.
 
 **Language of the output** (DG1.7.2): `--lang`, otherwise `CFM_LANG`, otherwise the file `lang` of the overlay,
 otherwise the language of the release archive, otherwise the locale (`de_*` → German, otherwise English). Since 0.9.1
-all tools are translated (the lab scripts in `chr-lab/` still name their checks in German); for `i18n.py` and the build scripts under `editor/` and `wizard/` `--lang` is the target
+all tools are translated (the lab scripts in `chr-lab/` always name their checks in English); for `i18n.py` and the build scripts under `editor/` and `wizard/` `--lang` is the target
 language, they answer in `CFM_LANG` or the locale. Single-file tools for other hosts (NetBox script, PVE, Home
 Assistant, certificates, `cfm-git-sync`, `cfm-lease.sh`) carry their texts in a generated block (`i18n.py embed`, see
 below); there `--lang` or `CFM_LANG` applies, also in their configuration, otherwise the locale.
@@ -21,7 +21,6 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 |---|---|
 | [`upload-seed.sh`](#upload-seedsh) | load framework code (and the first time the site data) onto the manager |
 | [`pull-site.sh`](#pull-sitesh) | fetch site data from the manager into the local overlay as a backup |
-| [`lower-names.sh`](#lower-namessh) | once: write the device file names on the manager in lowercase (TODO 103) |
 | [`wizard/`](#wizard) | configuration wizard in the browser: new site with onboarding plan, without Python |
 | [`new-site.py`](#new-sitepy) | create a new site (overlay) from the example data, or from a `wizard.json` |
 | [`rsc-check.py`](#rsc-checkpy) | find RouterOS pitfalls in `.rsc` files, without a device |
@@ -170,24 +169,6 @@ tools/pull-site.sh admin@192.168.10.2 --overlay site              # fetch
 * When: after changes on the manager, before an upload with `--site` and regularly as a backup. `site/` and `site-*/`
   are excluded from Git. Back them up yourself, e.g. in a private repo.
 
-## `lower-names.sh`
-
-Once when updating a site to the framework from 2026-11-30 (TODO 103, admin guide 8.23): the manager looks for
-`state/<name>/`, `meta/keys/<name>.pem` and `work/hosts/<name>.rsc` only in lowercase. The script renames existing
-folders and files via SFTP.
-
-```bash
-tools/lower-names.sh admin@192.168.10.2 --dry-run    # show what would be renamed
-tools/lower-names.sh admin@192.168.10.2              # reload manager modules, rename, check the rest
-```
-
-* Order: `upload-seed.sh`, this script on the primary, `$cfmRelease`; then on the backup manager as soon as it has the
-  release. Until then `$cfmCheck` reports an error and the release aborts.
-* It merges folders in both spellings (the lowercase one wins); two files with different content stay and count as a
-  conflict (exit code 1). It does not touch `archive/`.
-* `--port`, `--base` as with `upload-seed.sh`, `--no-reload` without reloading the modules. SSH options in `SSH_OPTS`,
-  SFTP options in `SFTP_OPTS`.
-
 ## `new-site.py`
 
 Creates a new overlay from the example data (a fictitious network, MGMT VLAN 10 with 192.168.10.0/24) and fills in
@@ -302,16 +283,17 @@ version needs updating. Which documents belong to it and the state of the last c
 ```bash
 tools/doc-sync.py check                    # what is open? (also: skeleton differs, broken links, code blocks)
 tools/doc-sync.py status                   # per document: equal / open / marked
-tools/doc-sync.py ok admin-guide 8.23      # section updated or only corrected: confirm
-tools/doc-sync.py ok admin-guide 8.23 --only de  # confirm only the German correction, translation pending
-tools/doc-sync.py mark admin-guide 8.23 en # English "Possibly outdated" with a link to the German version
+tools/doc-sync.py ok admin-guide 8.7      # section updated or only corrected: confirm
+tools/doc-sync.py ok admin-guide 8.7 --only de  # confirm only the German correction, translation pending
+tools/doc-sync.py mark admin-guide 8.7 en # English "Possibly outdated" with a link to the German version
 tools/doc-sync.py stub admin-guide en docs/en/admin-guide.md   # create a new language as a skeleton
 python3 tools/doc-sync-test.py             # tests
 ```
 
 * Section number = number of the heading; without a number the parent number and position (`8.6/2`).
 * Whitespace, line breaks and pure renumbering do not count as a change.
-* Code blocks must be the same in all languages except for comments (warning); mark diagrams and example output as
+* Code blocks should be the same in all languages except for comments. The script names differences until you confirm
+  them with `ok`, translated example names are fine; mark diagrams and example output as
   ` ```text `, those are translated.
 * An open section with a notice (`mark`, `stub`) is allowed for a release and is listed under "Known issues"; `ok`
   removes the notice again.
@@ -367,11 +349,11 @@ or `cfm-dns.js`: `build.py`, upload with `upload-seed.sh`, release – the bookm
 hook). For devices with a framework version without `web/`, `install.html` still contains the complete bookmarks of
 cfm-Monitor and cfm-DNS (code in the bookmark, drag again after every version); the cfm-Editor is only available via
 "cfm" (DT3.1.4). You can delete old bookmarks "cfm-Editor", "cfm-Monitor" and "cfm-WLAN" afterwards. More in the
-admin guide, 8.1, 8.10, 8.11.
+admin guide, 8.1, 9.7, 8.8.
 
 ## `wizard/`
 
-The configuration wizard (TODO 113, admin guide 6.11): open `site-wizard.html` in the browser, enter network,
+The configuration wizard (TODO 113, admin guide 6.5): open `site-wizard.html` in the browser, enter network,
 devices, cabling and Wi-Fi, download the site as a ZIP. Existing devices come from `/export terse` of the devices or
 as a NetBox export ([`netbox-export.py`](#netbox-exportpy)). The page runs without network and without Python.
 
@@ -444,7 +426,7 @@ tools/rf-others.py --ot ot-ctl.txt --key otbr               # output of "ot-ctl 
 ```
 
 The output is the line `"others"={…}` for `wifi.rsc` and per network the value for the energy field of the wizard.
-Where the values are in Zigbee2MQTT, ZHA and OpenThread: admin guide 8.7 ("Finding the values").
+Where the values are in Zigbee2MQTT, ZHA and OpenThread: admin guide 9.5 ("Finding the values").
 
 ## `pcap-targets.py`
 
@@ -527,7 +509,7 @@ in the cfm-Editor (DT3.4.1).
 
 ## `netbox-compare.py`
 
-Compares the planning in NetBox with cfm and the devices (TODO 55, DT2.3, admin guide 8.21). NetBox is the planning
+Compares the planning in NetBox with cfm and the devices (TODO 55, DT2.3, admin guide 11.7). NetBox is the planning
 state, cfm stays in charge: the tool changes nothing, neither in NetBox nor in the site data, it only reports. Up to
 0.9.0 it was named `netbox-abgleich.py` (forwarding up to 0.9.x, removed in 1.0.0).
 
@@ -554,14 +536,14 @@ tools/netbox-compare.py --plan plan.json --state <verz>                         
 * `--read-only [--key <file>] [--known-hosts <file>]`: fetch intended and live state as user `cfm-netbox` (read only,
   `global.rsc` `netbox`; the script `cfm-netbox-run` outputs the files, no SFTP; always the last release, the manager
   knows the location). This is how the custom script in `tools/netbox/` calls it.
-* Create the token (read-only) and store it: admin guide 8.21. `--ca <pem>` for a NetBox with its own certificate,
+* Create the token (read-only) and store it: admin guide 11.7. `--ca <pem>` for a NetBox with its own certificate,
   `--insecure` does not check the certificate.
 * `--vlan-group <slug>`: VLANs from a VLAN group instead of the site. Tokens with `nbt_` (NetBox 4.5) go as Bearer,
   older ones as `Token`. Standard library only; tests: `tools/netbox-compare-test.py`.
 
 ## `netbox-import.py`
 
-One-time initial import cfm → NetBox (TODO 55 building block 2, DT2.3, admin guide 8.21): creates in NetBox what is
+One-time initial import cfm → NetBox (TODO 55 building block 2, DT2.3, admin guide 11.7): creates in NetBox what is
 missing there, so that planning can then happen there and be compared with `netbox-compare.py`.
 
 ```bash
@@ -608,7 +590,7 @@ nmcli connection up cfm-mgmt                         # connect
 `genkey` stores the key under `~/.config/wireguard/<name>.key` (`--keyfile` changes that, likewise with `connect`);
 `--keepalive 25` keeps the connection open behind NAT. The address matches `peers.<name>.addr` in `wireguard.rsc`.
 With VRRP the endpoint is the VIP of the WAN VLAN, the key is the same on all routers. More in the admin guide,
-section 8.8.
+section 10.4.
 
 ## `git-host/cfm-git-sync`
 
@@ -619,7 +601,7 @@ optionally with `git push`.
 * Setup once, step by step in the head of the script: user `cfm` on the server, key of the manager as a forced command
   in `~cfm/.ssh/authorized_keys`, an SFTP user `cfm-git` on the managers, `/etc/cfm-git-sync.conf`, in `global.rsc`
   `"hook"={"host"=…;"user"="cfm"}`.
-* By hand on the server: `cfm-git-sync manual`. Admin guide, section 6.5.
+* By hand on the server: `cfm-git-sync manual`. Admin guide, section 11.10.
 
 ## `home-assistant/cfm_ssid.py`
 
@@ -666,7 +648,7 @@ onboarding, VRRP, MLAG …). Guide: [chr-lab/README.md](chr-lab/README.md).
 
 ## `cfm-lease.sh`
 
-Register a fixed lease from outside (TODO 102, DN1.3, admin guide 8.22): calls the script `cfm-lease` on the primary
+Register a fixed lease from outside (TODO 102, DN1.3, admin guide 11.8): calls the script `cfm-lease` on the primary
 manager, via SSH as user `cfm-lease` (key, `global.rsc lease.from`) or with `-r` via REST (`/rest/execute`, password
 in `CFM_LEASE_PW`, `lease.rest="yes"`).
 
@@ -684,7 +666,7 @@ Proxmox: `tools/pve/`.
 ## `netbox-adopt.py`
 
 Up to 0.9.0 `netbox-uebernahme.py` (forwarding up to 0.9.x, removed in 1.0.0). Opposite direction to `netbox-import.py`
-(TODO 55, DT2.5, admin guide 8.21): plan from NetBox as a unified diff against a site overlay –
+(TODO 55, DT2.5, admin guide 11.7): plan from NetBox as a unified diff against a site overlay –
 `ports`/`portDefault`/`links` of the hostfiles, leases with DNS names and MAC, new VLANs as a comment, LAGs as `bonds`
 in the hostfile or as an MLAG bond in `mlag.rsc`, tunnels `wg-site-*` as a comment in `wireguard.rsc` (DT2.9).
 

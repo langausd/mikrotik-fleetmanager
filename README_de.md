@@ -48,7 +48,6 @@ lokale Ausnahmen bleiben möglich. Kein Ansible, kein Container, keine externe A
   Site-Daten (DT2.4–DT2.8); NetBox schreibt nichts direkt in cfm.
 * **Leases von außen:** Neue Container, VMs oder Geräte bekommen ihre feste Lease samt DNS-Namen per SSH oder REST,
   z.B. automatisch aus Proxmox (`tools/cfm-lease.sh`, `tools/pve/`, DN1.3).
-
 * **Zwei Sprachen:** Meldungen, Hilfe und Web-Oberflächen deutsch oder englisch, ein Release-Archiv je Sprache;
   jede Meldung trägt eine ID `cfm-XXXnnn`, gleich in beiden Sprachen (Katalog
   [docs/de/messages.md](docs/de/messages.md), DG1.7.2).
@@ -77,7 +76,7 @@ Inbetriebnahme, tägliche Arbeit, Notfälle, eigene Templates, Befehlsreferenz).
 Ablauf pro Gerät (`cfm-agent`, beim Boot, alle 15 min, per Push):
 Manifest holen (Fallback cm1 → cm2) → MAC prüfen → neue/geänderte Dateien laden, SHA-512 prüfen → `backup save`
 → Watchdog scharf → `lib` + Daten + Hostfile + Rollen importieren → verwaiste Objekte entfernen
-→ Erreichbarkeit bestätigen → Status/Export nach `cfm/out/` (der Manager holt sie in seinem Tick ab, `mgrTick`, Standard 10 min).
+→ Erreichbarkeit bestätigen → Status/Export bereitlegen (der Manager holt sie in seinem Tick ab, `mgrTick`, Standard 10 min).
 
 ## Verzeichnisse
 
@@ -115,7 +114,6 @@ Manifest holen (Fallback cm1 → cm2) → MAC prüfen → neue/geänderte Dateie
 | `tools/netbox/` | NetBox Custom Scripts „cfm-Abgleich“ und „cfm-Ist“ (aus NetBox heraus, DT2.3, DT2.8) |
 | `tools/cfm-lease.sh` | feste Lease von außen eintragen (SSH oder REST, DN1.3) |
 | `tools/pve/` | Proxmox-Gäste mit Tag `cfm` automatisch als Lease (Timer, Hook der Community Scripts) |
-| `tools/lower-names.sh` | einmal je Standort: Dateinamen der Geräte auf dem Manager klein schreiben (DM1.3.1) |
 | `tools/home-assistant/` | Gast-SSID und umschaltbaren Port aus Home Assistant schalten, Zustand aller Geräte als Sensor ([Anleitung](docs/de/home-assistant.md)) |
 | `tools/cert-signer/` | Signer für die Gerätezertifikate: CSRs vom Manager lesen, per certbot und acme-dns signieren (DS3.6) |
 | `tools/upgrade-mirror.py` | befristeter Spiegel für das eingebaute RouterOS-Update (Geräte ohne Internet, `$cfmUpgrade … via=mirror`) |
@@ -176,12 +174,12 @@ Der einfachste Weg mit dem Konfigurations-Wizard steht in der [Kurzanleitung](do
 | Uplink aus zwei Kabeln (LACP), redundant über zwei Switches (MLAG) | Hostfile `bonds` bzw. `mlag.rsc` → `$cfmRelease … all=yes` |
 | Zeit für IoT-Geräte mit fest eingebautem NTP-Server | `"ntp"="redirect"` am VLAN → `$cfmRelease` (DN2.2) |
 | Werbung/Tracker blocken, Ausnahmen, Namen eines anderen Standorts | `dns.rsc` (`adlists`, `allow`, `forward`) → `$cfmRelease` (DN3.1) |
-| Syslog zentral (Graylog), DNS-Log mit kurzer Aufbewahrung, Meldungen je Gerät in LibreNMS | `global.rsc` `syslog`, `dns.rsc` `log.syslog` → `$cfmRelease`; Graylog/LibreNMS einrichten (Admin-Guide 8.15) |
-| Clients schalten gesperrte Domains selbst befristet frei | `dns.rsc` `self` → `$cfmRelease`, `$cfmSecret key=user.dns`; Lesezeichen „cfm“ → cfm-DNS (Admin-Guide 8.14, DN3.2) |
+| Syslog zentral (Graylog), DNS-Log mit kurzer Aufbewahrung, Meldungen je Gerät in LibreNMS | `global.rsc` `syslog`, `dns.rsc` `log.syslog` → `$cfmRelease`; Graylog/LibreNMS einrichten (Admin-Guide 11.6) |
+| Clients schalten gesperrte Domains selbst befristet frei | `dns.rsc` `self` → `$cfmRelease`, `$cfmSecret key=user.dns`; Lesezeichen „cfm“ → cfm-DNS (Admin-Guide 10.1, DN3.2) |
 | Bandbreite eines Netzes begrenzen (z.B. Gast-WLAN) | `"limit"="50M/10M"`, optional `"limitClient"` je Client, am VLAN → `$cfmRelease` (DR2.7) |
 | IoT-Geräte voneinander trennen, auch über mehrere APs | `"isolate"="yes"` am VLAN (Ausnahmen `isolateAllow`) → `$cfmRelease` |
-| Cloud eines IoT-Geräts freigeben, nur für dieses Gerät | `global.rsc` `allow` mit `"*.hersteller-cloud.com:tcp/443"` (DNS-gefüllte Adressliste, DR2.8), `leases.rsc` `"allow"={"*liste"}` an der Lease (DR2.9) → `$cfmRelease`; Liste per Mitschnitt: Admin-Guide 8.18 |
-| Zweiten Standort koppeln (Netze, Namen) | `wireguard.rsc` `sites` (Zone je Standort), `policy` → `$cfmRelease`; öffentlicher Name per `self.ddns` (DynDNS, `$cfmSecret key=ddns.auth`); Reihenfolge Admin-Guide 8.17 (DR4.3, DR4.4) |
+| Cloud eines IoT-Geräts freigeben, nur für dieses Gerät | `global.rsc` `allow` mit `"*.hersteller-cloud.com:tcp/443"` (DNS-gefüllte Adressliste, DR2.8), `leases.rsc` `"allow"={"*liste"}` an der Lease (DR2.9) → `$cfmRelease`; Liste per Mitschnitt: Admin-Guide 10.2 |
+| Zweiten Standort koppeln (Netze, Namen) | `wireguard.rsc` `sites` (Zone je Standort), `policy` → `$cfmRelease`; öffentlicher Name per `self.ddns` (DynDNS, `$cfmSecret key=ddns.auth`); Reihenfolge Admin-Guide 10.5 (DR4.3, DR4.4) |
 | Daten prüfen | `$cfmCheck` (gibt Warnungen, Fehler und Zusammenfassung aus; läuft bei jedem `$cfmRelease`, Fehler stoppen das Release, `force=yes` übergeht sie) |
 | Schild fürs Gäste-WLAN | cfm-Editor → „WLAN-Schild“ (Passphrase aus dem Vault, Druckdialog → PDF) oder `tools/wifi-sign.py` |
 | SSID/PSK ändern | `wifi.rsc` → `$cfmRelease`; PSK: `$cfmSecret key=psk.<ssid> value=…` |
@@ -194,22 +192,22 @@ Der einfachste Weg mit dem Konfigurations-Wizard steht in der [Kurzanleitung](do
 | Manager-Schlüssel neu verteilen | `$cfmTrust` (läuft beim Enroll automatisch) |
 | Hand-Objekte finden | `$cfmAudit host=sw1` → `$cfmAudit host=sw1 op=mark sel=A2` / `op=purge sel=A5` |
 | Gerät tauschen | Ersatz bootstrappen → `$cfmEnroll name=sw1 ip=…` (neue Seriennummer wird übernommen) |
-| Manager-Ausfall | Geräte ziehen automatisch von cm2. Dauerhaft: `$cfmPromoteManager` auf cm2 |
-| RouterOS aktualisieren | `$cfmUpgrade ver=7.25 ring=0` (sofort) bzw. `host=sw1 at="2026-10-01 02:00"` (einmaliges Wartungsfenster). Der Manager lädt vorher alle Pakete und prüft den Platz der Geräte; ältere Zielversion = Downgrade. Probe: `check=yes`, Übersicht: `$cfmUpgrade`, zurückziehen: `cancel=yes`. Geräte mit 16 MB Flash: `via=internet` bzw. `via=mirror mirror=<IP>` (eingebautes Update, Spiegel `tools/upgrade-mirror.py`) |
+| Manager-Ausfall | Geräte laufen mit ihrem Stand weiter. Dauert es länger: `$cfmPromoteManager` auf cm2, dann liefert er aus (Admin-Guide 12) |
+| RouterOS aktualisieren | `$cfmUpgrade ver=7.25.3 ring=0` (sofort) bzw. `host=sw1 at="2026-10-01 02:00"` (einmaliges Wartungsfenster). Der Manager lädt vorher alle Pakete und prüft den Platz der Geräte; ältere Zielversion = Downgrade. Probe: `check=yes`, Übersicht: `$cfmUpgrade`, zurückziehen: `cancel=yes`. Geräte mit 16 MB Flash: `via=internet` bzw. `via=mirror mirror=<IP>` (eingebautes Update, Spiegel `tools/upgrade-mirror.py`) |
 | Geräteschlüssel erneuern | `$cfmRekey host=sw1` bzw. `all=yes` |
 | Archiv verkleinern | automatisch nach jedem Release (`archiveKeep`), von Hand `$cfmArchivePrune keep=5` |
 | Verkabelung prüfen, Netzplan | `$cfmLinks` (Soll einfrieren: `accept=yes`; Graphviz/CSV: `export=yes`) → `cfm/state/topology.md` |
 | Zweite Passphrase mit eigenem VLAN (PPSK) | `wifi.rsc` → `ppsk`, Release, dann `$cfmSecret key=ppsk.<ssid>.<name> value=…` |
 | WLAN-Kanäle der APs | `$cfmChannels` (live vom CAPsMAN, mit `*` markiert; auch die eigenen Radios des CAPsMAN; Warnung bei gleichem Kanal an einem Switch) |
-| Gerät finden (MAC, IP, Name, Port, AP/SSID) | `$cfmFind <text>`, Filter `host=` `port=` `ap=` `ssid=` `vlan=` `signal=-75`; im Browser: cfm-Monitor in WebFig des Managers, Reiter Suche (Admin-Guide 8.11) |
-| Clients je AP, Roaming nachvollziehen | Lesezeichen „cfm-Monitor“ in WebFig des CAPsMAN, Reiter WLAN (`tools/editor/install.html`, Admin-Guide 8.10) |
+| Gerät finden (MAC, IP, Name, Port, AP/SSID) | `$cfmFind <text>`, Filter `host=` `port=` `ap=` `ssid=` `vlan=` `signal=-75`; im Browser: cfm-Monitor in WebFig des Managers, Reiter Suche (Admin-Guide 8.8) |
+| Clients je AP, Roaming nachvollziehen | Lesezeichen „cfm-Monitor“ in WebFig des CAPsMAN, Reiter WLAN (`tools/editor/install.html`, Admin-Guide 9.7) |
 | Gast-WLAN nur bei Bedarf | `"switch"="off"` an der SSID → Release; am CAPsMAN `cfm-ssid-guest-on`/`-off` (z.B. aus Home Assistant über die API, [Anleitung](docs/de/home-assistant.md)), Auto-Aus mit `autoOff` |
 | Gerät mitschneiden (z.B. für eine `allow`-Liste) | `$cfmSniff host=<router> lease=<name> duration=12h` → Datei unter `cfm/sniff/`, auswerten mit `tools/pcap-targets.py` (DU2.3) |
-| Zertifikate der Geräte | `tls` in `global.rsc` und Signer (Admin-Guide 8.20); Stand je Gerät: `$cfmTlsStatus` |
-| Planung in NetBox abgleichen | `tools/netbox-compare.py --netbox … --site … --manager …` oder Custom Script „cfm-Abgleich“ in NetBox (Admin-Guide 8.21) |
-| Feste Lease von außen (Container, VM) | `$cfmLease add name=<n> vlan=<vid>` am Manager, von außen `tools/cfm-lease.sh` bzw. aus Proxmox `tools/pve/` (Admin-Guide 8.22) |
+| Zertifikate der Geräte | `tls` in `global.rsc` und Signer (Admin-Guide 11.9); Stand je Gerät: `$cfmTlsStatus` |
+| Planung in NetBox abgleichen | `tools/netbox-compare.py --netbox … --site … --manager …` oder Custom Script „cfm-Abgleich“ in NetBox (Admin-Guide 11.7) |
+| Feste Lease von außen (Container, VM) | `$cfmLease add name=<n> vlan=<vid>` am Manager, von außen `tools/cfm-lease.sh` bzw. aus Proxmox `tools/pve/` (Admin-Guide 11.8) |
 | Alle APs neu provisionieren (z.B. nach MLO an/aus) | am CAPsMAN `/system/script/run cfm-reprov-all` (je AP ~3 s Unterbrechung, nacheinander; DW4.3.1) |
-| Kanalplan per Scan | `$cfmWifiScan` (der CAPsMAN scannt über jeden AP und seine eigenen Radios nacheinander, Pin-Vorschlag für 2,4 GHz nach einem Kostenmodell, Admin-Guide 8.7, für 5/6 GHz Kanal und Breite je AP als Plan „wide“ und „robust“, DW3.9; Zigbee, Thread, Milight und Bluetooth aus `wifi.rsc` → `others` zählen mit, DW3.5); `host=<ap>` misst nur einen AP neu |
+| Kanalplan per Scan | `$cfmWifiScan` (der CAPsMAN scannt über jeden AP und seine eigenen Radios nacheinander, Pin-Vorschlag für 2,4 GHz nach einem Kostenmodell, Admin-Guide 9.3, für 5/6 GHz Kanal und Breite je AP als Plan „wide“ und „robust“, DW3.9; Zigbee, Thread, Milight und Bluetooth aus `wifi.rsc` → `others` zählen mit, DW3.5); `host=<ap>` misst nur einen AP neu |
 
 ## Automatisches Onboarding (Push in die Werks-Config)
 
@@ -227,7 +225,7 @@ Probe per `*.auto.rsc` mit dem Aufkleber-Passwort → Seriennummer prüfen → R
 Internet (das Onboarding-VLAN erreicht nur die MikroTik-Update-Server) → gerätespezifischer Bootstrap
 per `reset-configuration no-defaults run-after-reset` → `$cfmEnroll` → erster Apply → der Port fällt
 auf sein normales Profil zurück. Stand: `$cfmOnboardStatus`, Abbruch: `$cfmOnboardAbort`. Mehrere Geräte
-nacheinander: `$cfmOnboardQueue` (Admin-Guide 7.1).
+nacheinander: `$cfmOnboardQueue` (Admin-Guide 7.5).
 
 * Es läuft immer nur eine Sitzung gleichzeitig (alle Werksgeräte haben `192.168.88.1`).
 * Ein Fail-safe-Timer auf dem Switch setzt den Port spätestens nach `onboard.timeout` + 10 min zurück.
@@ -282,17 +280,16 @@ nacheinander: `$cfmOnboardQueue` (Admin-Guide 7.1).
 * Einzelne Dateien < 60 KB (`/file get`-Grenze), das prüft `$cfmRelease`.
 * **Bestandsgeräte:** Vor dem ersten Apply `$cfmAudit` laufen lassen. Alte Bridge-VLAN-Einträge mit
   mehreren VIDs kollidieren sonst mit den verwalteten Einträgen (per `op=purge` entfernen).
-* RouterOS ≥ 7.22 (`rosMin`); im CHR-Labor getestet mit 7.24.2, 7.24.5, 7.25rc1, 7.25rc2, 7.25, 7.25.1, 7.25.2 und
-  7.26beta1 (Einzelheiten: [docs/de/TEST-STATUS.md](docs/de/TEST-STATUS.md)). Auf
-  Hardware im Einsatz an zwei Standorten (seit 7.23.1, inzwischen alle Geräte auf 7.25 bzw. 7.25.2): CRS418 als Router und Manager, Manager als
-  CHR in einer VM, CRS328 als Core-Switch, CRS310, hAP be³ als CAPsMAN und AP, hAP ax²/ax³, cAP ax, hEX,
-  L009; an einem Standort routen vier davon (hAP be³, CHR, CRS310, CRS328) per VRRP. Ab 7.24
-  brauchen Skripte, die aus Winbox gestartet `ssh-exec` nutzen, ggf. `dont-require-permissions=yes`.
+* RouterOS ≥ 7.22 (`rosMin`), empfohlen 7.25.3. Getestet im CHR-Labor mit 7.25.2 und 7.25.3 (frühere Versionen und 7.26:
+  [docs/de/TEST-STATUS.md](docs/de/TEST-STATUS.md)). Auf Hardware im Einsatz an zwei Standorten, alle Geräte mit
+  7.25.2: CRS418 als Router und Manager, Manager als CHR in einer VM, CRS328 als Core-Switch, CRS310, hAP be³ als
+  CAPsMAN und AP, hAP ax²/ax³, cAP ax, hEX, L009; an einem Standort routen vier davon (hAP be³, CHR, CRS310, CRS328)
+  per VRRP. Ab 7.24 brauchen Skripte, die aus Winbox gestartet `ssh-exec` nutzen, ggf. `dont-require-permissions=yes`.
 * Das CHR-Labor testet alles außer echten Funkteilen (CAPsMAN-Config ja, Radios nein).
 * `$cfmPlan` überspringt `hosts/*.post.rsc` (dort sind beliebige Befehle erlaubt). Direkte Befehle in
   eigenen Rollen nur mit `:if ($cfmDry != true) do={ … }`, sonst würde der Probelauf sie ausführen.
-* RouterOS-Pakete brauchen ca. 20 MB pro Architektur und Version (`pkgPath` für USB/NVMe). Sie
-  werden nicht auf den Backup-Manager gespiegelt; offene Aufträge brauchen den Primary.
+* RouterOS-Pakete brauchen ca. 20 MB pro Architektur und Version (`pkgPath` für USB/NVMe). Offene
+  Aufträge samt Paketen spiegelt der Backup-Manager.
 * **Eigene Templates schreiben:** Objekte mit `$cfmEnsure m=<menü> k=<key> p=({…})` anlegen
   (verwaltet inkl. Aufräumen), Singletons/Built-ins mit `$cfmSet`. Code, den nur manche Sites brauchen,
   als Feature-Modul `lib/<rolle>.<feature>.rsc` und per `$cfmFeat` nur bei Nutzung laden (DG4.6). Funktionen als Anweisung **ohne**
@@ -310,5 +307,5 @@ nacheinander: `$cfmOnboardQueue` (Admin-Guide 7.1).
 diese Änderungen offen. Erweiterungen und Korrekturen bitte zurückgeben:
 [CONTRIBUTING_de.md](CONTRIBUTING_de.md) ([English](CONTRIBUTING.md)).
 Versionen nach SemVer, erstes Release `0.9.0` (Pre-Release); Regeln für Breaking Changes: DG1.6 in
-[docs/de/DECISIONS.md](docs/de/DECISIONS.md#dg1.6). Framework und Admin-Guide sind deutsch und englisch, die übrige
-Doku folgt bis `1.0.0` (DG1.7).
+[docs/de/DECISIONS.md](docs/de/DECISIONS.md#dg1.6). Framework, Werkzeuge und die Doku für Anwender gibt es deutsch und
+englisch, Entscheidungen, TODO-Liste und Release-Ablauf nur deutsch (DG1.7).

@@ -2,8 +2,8 @@
 
 *English (Überblick, Geräte, Offen auf Hardware): [../en/TEST-STATUS.md](../en/TEST-STATUS.md)*
 
-Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-24).
-Wie die Labortests laufen: [Admin-Guide Kapitel 12](admin-guide.md#12-testlabor) und
+Was im CHR-Labor und auf echter Hardware geprüft ist und was auf Hardware noch offen ist (Stand 2026-12-25).
+Wie die Labortests laufen: [Admin-Guide Kapitel 15](admin-guide.md#15-testlabor) und
 [tools/chr-lab/README_de.md](../../tools/chr-lab/README_de.md). Nummern wie DW1.5 verweisen auf
 [DECISIONS.md](DECISIONS.md), Nummern wie „TODO 58“ auf [TODO.md](TODO.md), Eigenheiten von RouterOS stehen in
 [ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md).
@@ -13,15 +13,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Überblick
 
-* **Labor:** Mit RouterOS 7.25.2 (seit 2026-11-25, `e2e.sh`), 7.25.1 (zuvor 7.25, 7.24.2, 7.24.5, 7.25rc1 und 7.25rc2, der Gesamttest auch mit 7.26beta1) laufen
-  alle vier Tests fehlerfrei – zuletzt am 2026-12-21/22 der Stand `8843d80` für 0.9.2 mit 7.25.2 (auch englisch), am 2026-12-20/21 das Release 0.9.1 mit 7.25.2 (englisch bis auf den Paket-Download in Schritt 13), am 2026-12-14/15 der Release-Kandidat 0.9.1 (`a0f4f4f`): alle Skripte mit 7.25.2,
-  der Gesamttest auch englisch, dazu Gesamttest, VRRP und Onboarding mit 7.24.5; davor am 2026-12-07/08 (Branch `dev-0.9.1`) alle vier mit 7.25.2 und Gesamttest und Onboarding mit 7.24.5
-  (ein seltener Fehlschlag im Probelauf unter 7.25.2, Ursache gefunden und behoben, Bestätigung 2026-12-08 alle grün), am 2026-12-02 der Gesamttest mit 7.25.2 (620), am 2026-11-30 mit 7.25.1 und 7.25.2 (608), mit 7.25.1 dazu
-  Onboarding (14/15/18), VRRP (184) und MLAG (72); am 2026-11-24 der Gesamttest (563 Prüfungen, ein bekannter Zeitfehler einzeln nachgestellt grün), am 2026-11-22 der Gesamttest (544), VRRP (184), MLAG (72) und das Onboarding (14/15/18), am 2026-11-21 der Gesamttest (542), am 2026-11-20 der Gesamttest (532), am 2026-11-16 der Gesamttest (485), am 2026-11-12 abends der Gesamttest (477) und drei VRRP-Router mit
-  Standortkopplung (184, dazu `asymRouting` mit Netzen DR3.2.1 und Standort ohne `pubkey` DR4.3.1), am Vormittag
-  desselben Tages der Gesamttest (477, zwei veraltete Erwartungen korrigiert) und VRRP (164); am 2026-11-08 der Gesamttest (469), VRRP (137),
-  LACP/MLAG/isolierte VLANs (72) und das Onboarding mit Werks-IP (14), im CAPs-Modus (15) und hinter einem nicht
-  verwalteten Switch (18). Funkteile lassen sich auf CHR nicht testen.
+* **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-25 für
+  1.0 (Gesamttest 714 und 715 Prüfungen, VRRP 246, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
+  unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
 * **Hardware:** cfm läuft an zwei Standorten mit 14 Geräten, alle mit RouterOS 7.25.2 (zweiter Standort seit
   2026-11-28, erster seit 2026-12-01); am zweiten routen seit dem
   17.10. vier Geräte alle VLANs per VRRP hinter einer Fritz!Box. Die gefundenen Fehler sind behoben
@@ -43,7 +37,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (mit normaler Passphrase und `ppskOnly`), WLAN-Scan, CAPsMAN-Rolle und -Umzug, AP-Rolle mit Fallback-Skript
   `cfm-fallback` (Abschalten von `slaves-static`, Abgleich von `cfm-iso` nach dem Verbinden und im Agent, DW1.12),
   Pool/`txPower`/Band aus je AP (DW3.7), Mitschnitt per `$cfmSniff`, Bestandsgeräte, Admin-Keys je User, Benachrichtigungen, Gerätesuche, NetBox-Abgleich (`$cfmNetbox`, Ethernet-Ports im Status, `tools/netbox-compare.py` gegen einen kleinen Plan, DT2.3),
-  SNMPv3, Syslog-Inhalt, Feature-Module, ein RouterOS-Downgrade auf 7.24.1 und das eingebaute Update von einem
+  SNMPv3, Syslog-Inhalt, Feature-Module, ein RouterOS-Downgrade auf 7.24.5 und das eingebaute Update von einem
   Spiegel; seit 2026-11-11 Freigaben nach Domain und je Client (Schritt 14m, DR2.8/DR2.9); seit 2026-11-16 die Ausgabe
   von `$cfmCheck` (Schritt 7), `$cfmIsPrimary` ohne Daten auf dem Backup (Schritt 10) und Manager-Module aus `work/`
   samt Sperre nach einem Rollback (Schritt 17, DM1.4); seit 2026-11-23 Zertifikate (Schritt 14n, DS3.6): Schlüssel und CSR
@@ -321,6 +315,16 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   download.mikrotik.com „Bad message“), `e2e-mlag.sh` **78/78**, `e2e-wizard.sh` **24/24**, `e2e-onboard.sh fresh`
   **33/33**, `dhcp` **30/30**, `manual` **33/33**, `devmode` **39/39**, `queue` **51/51**; Lese-Fix allein (19.12.)
   `e2e-vrrp.sh` **221/221**, `e2e.sh fresh` 659/660 (14m: Prüfung direkt nach `/file/set`, Lauf am 21.12. grün).
+* **7.25.2 und 7.25.3 (erschienen 2026-12-07), Review für 1.0, 2026-12-25:**
+  * **Gesamttest** auf dem Endstand (`bed5f3c`): 7.25.2 deutsch **714/714**, 7.25.3 englisch **715/715**, je rund 40 min mit
+    `JOBS=2`. Eine Prüfung mehr mit 7.25.3: Ein Downgrade unter die erlaubten Versionen wird abgelehnt (DV1.7).
+  * **Übrige Skripte** mit 7.25.3 (`86d75a0`): `e2e-vrrp.sh` **246/246**, `e2e-mlag.sh` **78/78**, `e2e-wizard.sh fresh`
+    **24/24**, `e2e-onboard.sh fresh` mit `key pin` **43/43**, `dhcp queue` **46/46**, `manual` **31/31**, `devmode`
+    **37/37**. Dieselben Zahlen vorher mit 7.25.2.
+  * **Gefunden und behoben** haben die Läufe unter anderem: Der Tick ließ ein Release mit Fehlern abbrechen, die es nicht
+    gab (DM2.4). Ein neues Gerät mit `flash/` ließ sich nicht aufnehmen (Fehler in 0.9.2). `$cfmPlan` blieb ohne
+    Ergebnis, wenn der Agent gerade lief (DM2.6). Mit 7.25.3 lehnt RouterOS den Downgrade auf 7.24.1 ab.
+  * **Tool-Tests** grün, auch mit `LC_ALL=C`.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 * **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `44258a5`):**
   `e2e.sh fresh` 656/663. Alle sieben ✘ haben eine Ursache: 7.26rc2 setzt im device-mode
@@ -455,7 +459,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Rand: `authentication timeout`, `FT failed`, `no cached PMK`); ein Linux-Client mit NetworkManager brauchte das
   Passwort neu. Roaming per FT ohne längere Lücke. 802.11v allein reicht nicht: Vorschläge auf 6 GHz gehen hinaus
   (`all 15` mit `count=15`), die Clients blieben trotzdem bei −78 bzw. −84; ohne Anmeldeschwelle Anmeldungen bei
-  −80…−87. Danach Schwellen wieder an (Admin-Guide 8.16).
+  −80…−87. Danach Schwellen wieder an (Admin-Guide 9.6).
 * **Backup-Manager** (`manager-backup`, DM3.1/DM3.2/DS2.5, DU4.1) – 2026-11-08 am zweiten Standort (hAP be³ Media
   als `switch,ap,manager-backup`, 7.25.1, v102–v104): Aufnahme ohne Rollback, Spiegel im Takt (live, archive, meta),
   alle `cfmd-*` gesperrt, `$cfmPlan` des Geräts ohne Änderung. Ausfalltest: Primary (CHR) gestoppt, die Geräte
@@ -527,7 +531,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `$cfmCheck` warnt bei 5660–5700 mit 80 MHz vor der Blockgrenze 5725 (5580 nicht). `$cfmWifiScan band=5` lieferte
   „breit“ und „robust“ mit fertiger Zeile `radios`; „breit“ übernommen (zwei Radios vorher Gleichkanal 5500/80,
   −52 dBm untereinander; danach `/80`, `/80`, `/40` in getrennten Blöcken). Die CAPs übernehmen die Pins erst nach
-  `cfm-reprov` am CAPsMAN (Admin-Guide 8.7), danach `$cfmChannels` live mit `*` wie geplant. Pegel an sechs Orten
+  `cfm-reprov` am CAPsMAN (Admin-Guide 9.3), danach `$cfmChannels` live mit `*` wie geplant. Pegel an sechs Orten
   vorher/nachher (2026-11-19): im Mittel gleich, Randlage leicht besser; ein Radio nach dem Wechsel auf 5180 bei
   gleicher Leistung (18 dBm) 4–10 dB schwächer, Ursache offen. Fehler im Vorschlag (Breite `/20` wegen Zusatz `/D`,
   CAPsMAN-Radio `?` in der CAC, Fehlalarm Rolle) → DW3.9.1, Hardware offen (unten).
@@ -554,7 +558,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 * **802.11v an einem Samsung-Handy** (DW2.5, TODO 97) – 2026-11-28 am zweiten Standort: Das Handy bekam nie
   Vorschläge, weil es selbst für die SSID „BTM option changed“ eingestellt hatte (Connectivity Labs, „Enhanced Wi-Fi
   compatibility“). Schalter aus: Steering-Kick auf 6 GHz, auf 5 GHz `all 3 transition requests sent` und Wechsel per FT
-  nach 1 s (Admin-Guide 8.16).
+  nach 1 s (Admin-Guide 9.6).
 * **Wi-Fi 7 (be) je AP und `cfm-reprov-alle`** (DW3.11, DW4.3.1) – 2026-11-29 am zweiten Standort (hAP be³ als
   CAPsMAN mit eigenen Radios und als CAP, 7.25.2): `"be"="5,6"` an beiden – 5 und 6 GHz senden be (CAPs übernehmen
   die geänderten Kanal-Objekte live), 2,4 GHz bleibt ax. Handy mit Wi-Fi 7 per FT ax↔be in beide Richtungen, je
@@ -623,6 +627,22 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Offen auf Hardware
 
+* **Review für 1.0** (2026-12-25, Labor siehe unter „Läufe je RouterOS-Version“). Beim ersten Update eines Standorts von
+  0.9.2 auf 1.0:
+  * **Upload:** `tools/upload-seed.sh` läuft durch. Steht ein Ring noch auf einer Version vor 0.9.2, bricht es ab.
+  * **RAM-Disk** (DG4.7.1): Nach dem ersten Apply liegt auf Geräten ohne `flash/` (RB5009, CHR, hAP, cAP) `cfm-ram` unter
+    `/disk`, das Log nennt einmal `cfm-APL077`. Auf hEX und CRS328 keine RAM-Disk. Nach einem Neustart eines Geräts kommt
+    sie leer wieder, `$cfmStatus` bleibt `ok`.
+  * **Flash** (DG4.7.1): `write-sect-since-reboot` aus `/system/resource/print` an einem AP und am Manager zweimal im
+    Abstand eines Tages ohne Release ablesen. Erwartet: nur wenige Sektoren.
+  * **Dauer** (DG4.8): `$cfmPerf` vor und nach dem Update. Importe bisher bis 27 s (CRS328), erwartet rund die Hälfte.
+  * **Reapply** (DG2.3.2): am Tag danach im Log der Geräte `cfm-APL081`, `pre.backup` behält sein Datum. Geräte mit
+    `post.rsc` wenden weiter an.
+  * **Spiegel** (DM3.4): am Backup-Manager nach einem Tick ohne Änderung keine neuen Dateien unter `cfm/`.
+  * **Netzplan** (DU1.1): ein Kabel umstecken, `cfm-NET014` kommt mit einem der nächsten Ticks.
+  * **`cfm-lease`** (DS3.7): Der Timer auf dem Proxmox-Host trägt weiter ein. Von einem anderen User gestartet kommt
+    `cfm-MGR071`.
+  * **Signer** (DS3.6.2): neues Skript auf dem Linux-Host, ein Lauf ohne `TCS017`.
 * **SSH-Host-Keys prüfen** (DS1.5.1, TODO 126, 2026-12-17, Labor `e2e.sh` 14t, `e2e-onboard.sh pin`): zuerst am zweiten
   Standort `"sshHostKeys"="pin"`, `$cfmCheck` (kein `cfm-CHK241`), Release ringweise. Erwartet: `cfm-SYS030` auf dem
   Manager, `/ip/ssh/known-hosts` mit `cfm:kh:m` (Manager) auf jedem Gerät und `cfm:kh:d` (Geräte) auf dem Manager,
@@ -638,7 +658,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   für 0.9.2 (Nutzer, 2026-12-24).
 * **Energie anderer Funknetze** (DW3.5.1, TODO 51, 2026-12-20, Tool-Tests): `tools/rf-others.py` mit echten Daten
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA-Diagnose, `ot-ctl`), Werte in `wifi.rsc` `others`; dabei die
-  Angaben zur Oberfläche im Admin-Guide 8.7 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).
+  Angaben zur Oberfläche im Admin-Guide 9.5 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).
   *2026-12-24:* Zigbee2MQTT (2.1.3, zweiter Standort, nicht in Home Assistant eingebunden): `bridge/info` gelesen, Kanal
   stimmt mit `wifi.rsc` überein. `ot-ctl scan energy` am Thread-Funkmodul eines hAP be³ Media
   (7.25.2, Image `openthread/border-router` von Hand als Container, kein Thread-Netz): 16 Kanäle, vier Läufe
@@ -754,9 +774,6 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   eigene Regeln ohne MLO; erwartet: eigene Radios laufen, die CAPs bekommen MLO, `mld-interface` der eigenen Radios
   leer. *Ohne MLO bestanden 2026-12-01* (CRS418 als CAPsMAN mit eigenen Radios, kein Werks-MLD): nach dem
   Framework-Update beide eigenen Radios in Betrieb, Clients wieder da.
-* **Dateinamen klein** (DM1.3.1, TODO 103, 2026-11-30, Labor grün): Umstieg je Standort mit `tools/lower-names.sh`
-  (Admin-Guide 8.23); danach `$cfmCheck` ohne Meldung zur Schreibweise, `$cfmStatus` und Abholung wie vorher. Am
-  ersten Standort nicht nötig (2026-12-01: alle Namen schon klein, Release ohne Befund); offen am zweiten.
 * **DFS je AP** (DW3.10, TODO 92, 2026-11-21, Labor grün): Am zweiten Standort seit 2026-11-22 (v119) tragen die
   Kanal-Objekte je AP und die lokalen Kopien `skip-dfs-channels=10min-cac` (aus `"dfs"="1min-cac"`). Offen: ein AP mit
   `10min-cac` auf einem Wetterradar-Kanal (Pin), die übrigen ohne.

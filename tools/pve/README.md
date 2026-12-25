@@ -2,7 +2,7 @@
 
 *Deutsch: [README_de.md](README_de.md)*
 
-`cfm-lease-pve.py` adds guests of a Proxmox host to cfm as a static DHCP lease (TODO 102, DN1.3, admin guide 8.22). It
+`cfm-lease-pve.py` adds guests of a Proxmox host to cfm as a static DHCP lease (TODO 102, DN1.3, admin guide 11.8). It
 runs on the PVE host as root and calls the script `cfm-lease` on the primary manager (user `cfm-lease`, key only,
 only from the address of the PVE host). The manager picks the address, writes `leases.rsc` and creates a release.
 

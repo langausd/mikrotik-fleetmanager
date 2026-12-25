@@ -5,16 +5,16 @@
 Diese Anleitung führt dich auf dem kürzesten Weg von null zu einem Manager und den ersten Geräten, die cfm
 verwaltet. Alles Weitere, auch die Gründe hinter jedem Schritt, steht im [Admin-Guide](admin-guide.md).
 
-> **Stand 0.9.x:** cfm läuft an zwei Standorten mit 14 Geräten im Alltag, ist aber noch vor 1.0. Probiere es zuerst
-> mit Testgeräten oder einem CHR in einer VM aus, nicht gleich am produktiven Netz.
+> cfm läuft an zwei Standorten mit 14 Geräten im Alltag. Probiere es trotzdem zuerst mit Testgeräten oder einem CHR in
+> einer VM aus, nicht gleich am produktiven Netz.
 
 ## Was du brauchst
 
 * **Geräte mit RouterOS 7.22 oder neuer.** Einer davon wird der **Manager**, z.B. ein RB5009, hAP ax³, CRS3xx oder ein
   CHR in einer VM. Kleine Geräte wie hEX oder CRS328 laufen als verwaltete Geräte problemlos mit.
 * APs brauchen den neuen `wifi`-Stack (ax/be). Der alte `wireless`-Stack wird nicht unterstützt.
-* **Einen Rechner mit Linux oder macOS** (unter Windows: WSL) mit bash, `ssh`/`sftp` und einem Browser.
-  Python 3 ist hilfreich, aber nicht nötig. Auf den MikroTiks selbst läuft nur RouterOS, kein Container.
+* **Einen Rechner mit Linux oder macOS** (unter Windows: WSL) mit bash, `ssh`/`sftp`, Python 3 und einem Browser.
+  Auf den MikroTiks selbst läuft nur RouterOS, kein Container.
 * **cfm selbst:** das [Release-Archiv](https://github.com/langausd/mikrotik-fleetmanager/releases) deiner Sprache
   (`cfm-<version>-de.tar.gz`) entpacken oder das Repo mit Git klonen.
 
@@ -87,8 +87,8 @@ $cfmSecret key=psk.<ssid> value="…"
 $cfmSecret key=vaultpw value="…"
 ```
 
-Die genauen Schlüssel stehen in deiner `ONBOARDING.md`. Bewahre `vaultpw` sicher auf, ohne es ist das Backup der
-Passwörter wertlos.
+Die genauen Schlüssel stehen in deiner `ONBOARDING.md`. Nimm für `vaultpw` ein langes, zufälliges Passwort und
+bewahre es außerhalb des Managers auf. Ohne es ist das Backup der Passwörter wertlos.
 
 ## 5. Geräte aufnehmen (je Gerät 5 bis 15 Minuten, meist ohne Zutun)
 
@@ -120,7 +120,7 @@ ein Watchdog rollt zurück, wenn der Manager danach nicht mehr erreichbar ist.
 
 * `$cfmStatus` zeigt, welches Gerät auf welchem Stand ist und ob ein Apply gescheitert ist.
 * Das Log jedes Geräts nennt Fehler mit einer ID wie `cfm-BST023`, erklärt im [Meldungskatalog](messages.md).
-* Häufige Probleme und Lösungen: [Admin-Guide, Fehlersuche](admin-guide.md#15-fehlersuche).
+* Häufige Probleme und Lösungen: [Admin-Guide, Fehlersuche](admin-guide.md#18-fehlersuche).
 * Ohne Hardware ausprobieren: das [CHR-Testlabor](../../tools/chr-lab/README_de.md) baut eine kleine Flotte in QEMU.
 
 ## Rückmeldung

@@ -1487,6 +1487,7 @@ TGS000	-	Werkzeug cfm-git-sync
 TGS001	-	{v} fehlt (Konfiguration {c})
 TGS002	-	kein Manager erreichbar: {e}
 TGS003	-	keine Änderung ({e})
+TGS004	-	{d} kam nicht von {h}, der letzte Stand im Repo bleibt
 THA000	-	Home-Assistant-Skripte
 THA001	-	Verbindung vom Router geschlossen
 THA002	-	unbekannter Fehler
@@ -1583,7 +1584,7 @@ TLP013	-	{v}: keine Antwort vom Manager
 TLP014	-	Fehler: {e}
 TLP015	-	hook: CTID fehlt (var_post_install der Community Scripts)
 TLP016	-	Gast {v} nicht auf diesem Knoten
-TLP017	-	cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – Leases der Proxmox-Gäste beim cfm-Manager eintragen (TODO 72); Hilfe im Kopf der Datei und in tools/pve/README.md
+TLP017	-	cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – Leases der Proxmox-Gäste beim cfm-Manager eintragen; Hilfe im Kopf der Datei und in tools/pve/README.md
 TLP018	-	{v}: Antwort gehört zu einem anderen Aufruf (zwei Aufrufe gleichzeitig), nächster Lauf versucht es wieder
 TLS000	-	TLS-Zertifikate
 TLS009	-	tls.signer ist leer (global.rsc) - nichts zu holen

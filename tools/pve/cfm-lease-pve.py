@@ -47,7 +47,7 @@ _I18N = {
         'TLP014': 'Fehler: {e}',
         'TLP015': 'hook: CTID fehlt (var_post_install der Community Scripts)',
         'TLP016': 'Gast {v} nicht auf diesem Knoten',
-        'TLP017': 'cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – Leases der Proxmox-Gäste beim cfm-Manager eintragen (TODO 72); Hilfe im Kopf der Datei und in tools/pve/README.md',
+        'TLP017': 'cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – Leases der Proxmox-Gäste beim cfm-Manager eintragen; Hilfe im Kopf der Datei und in tools/pve/README.md',
         'TLP018': '{v}: Antwort gehört zu einem anderen Aufruf (zwei Aufrufe gleichzeitig), nächster Lauf versucht es wieder',
     },
     'en': {
@@ -67,7 +67,7 @@ _I18N = {
         'TLP014': 'error: {e}',
         'TLP015': 'hook: CTID missing (var_post_install of the community scripts)',
         'TLP016': 'guest {v} not on this node',
-        'TLP017': 'cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – register leases of the Proxmox guests with the cfm manager (TODO 72); help in the head of the file and in tools/pve/README.md',
+        'TLP017': 'cfm-lease-pve.py sweep|hook|add <vmid> [--probe] [--force] – register leases of the Proxmox guests with the cfm manager; help in the head of the file and in tools/pve/README.md',
         'TLP018': '{v}: answer belongs to another call (two calls at the same time), the next run tries again',
     },
 }
@@ -204,13 +204,15 @@ def list_guests(c):
 
 
 def cluster_vmids():
-    """-> Menge aller VMIDs im Cluster (alle Knoten) oder None, wenn pvesh scheitert (dann nichts entfernen)."""
+    """-> Menge aller VMIDs im Cluster (alle Knoten) oder None, wenn pvesh scheitert oder keine nennt (dann nichts
+    entfernen)."""
     rc, so, se = run(["pvesh", "get", "/cluster/resources", "--type", "vm", "--output-format", "json"])
     if rc != 0:
         print(T("TLP002", e=se.strip()), file=sys.stderr)
         return None
     try:
-        return {str(g.get("vmid")) for g in json.loads(so or "[]") if g.get("vmid") is not None}
+        # leere Liste = Cluster-Dienst noch nicht so weit, sonst fielen alle Leases weg
+        return {str(g.get("vmid")) for g in json.loads(so or "[]") if g.get("vmid") is not None} or None
     except ValueError:
         return None
 

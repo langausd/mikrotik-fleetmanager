@@ -11,6 +11,7 @@ import json
 import pathlib
 import sys
 import shutil
+import os
 import subprocess
 import unittest
 
@@ -28,7 +29,9 @@ def diff(a, b, k=2):
     prog = src + "\nconst r = lineDiff(" + json.dumps(a) + ", " + json.dumps(b) + ", " + str(k) + ");\n"
     if GJS:
         prog += "print(JSON.stringify(r));\n"
-        out = subprocess.run([GJS, "-c", prog], capture_output=True, text=True, check=True).stdout
+        # gjs bricht bei Umlauten im Argument ab, wenn das Locale C ist
+        out = subprocess.run([GJS, "-c", prog], capture_output=True, encoding="utf-8", check=True,
+                             env={**os.environ, "LC_ALL": "C.UTF-8"}).stdout
     else:
         prog += "console.log(JSON.stringify(r));\n"
         out = subprocess.run([NODE, "-e", prog], capture_output=True, text=True, check=True).stdout

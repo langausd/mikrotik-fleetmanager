@@ -176,6 +176,15 @@ class T(unittest.TestCase):
         rc, out = self.run_main(f, ["sweep"])
         self.assertFalse(os.path.exists(os.path.join(self.d, "105.done")))
 
+    def test_sweep_leere_clusterliste(self):
+        # pvesh nennt keinen einzigen Gast (Cluster-Dienst startet noch) -> nichts entfernen
+        with open(os.path.join(self.d, "101.done"), "w") as fh:
+            fh.write("add name=web-01-lab vlan=30 mac=02:00:00:AA:BB:01\n")
+        f = Fake([], {})
+        rc, out = self.run_main(f, ["sweep"])
+        self.assertEqual([c for c in f.calls if c[0] == "ssh"], [])
+        self.assertTrue(os.path.exists(os.path.join(self.d, "101.done")))
+
     def test_sweep_name_neu_vergeben(self):
         # 101 gelöscht, 106 heißt genauso (neue VM) -> Lease bleibt, nur der alte Zustand geht
         for v, mac in (("101", "01"), ("106", "06")):

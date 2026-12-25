@@ -37,9 +37,11 @@ _cfm_text() {
     de:TGS001) printf '%s' '{v} fehlt (Konfiguration {c})';;
     de:TGS002) printf '%s' 'kein Manager erreichbar: {e}';;
     de:TGS003) printf '%s' 'keine Änderung ({e})';;
+    de:TGS004) printf '%s' '{d} kam nicht von {h}, der letzte Stand im Repo bleibt';;
     en:TGS001) printf '%s' '{v} missing (configuration {c})';;
     en:TGS002) printf '%s' 'no manager reachable: {e}';;
     en:TGS003) printf '%s' 'no change ({e})';;
+    en:TGS004) printf '%s' '{d} did not come from {h}, the last state in the repo stays';;
     *) printf '%s' "${1#*:}";;
   esac
 }
@@ -94,7 +96,11 @@ done
 
 mkdir -p "$REPO"; cd "$REPO"
 [ -d .git ] || { git init -q; printf '*.backup binary\n*.bak binary\n' > .gitattributes; }
-for d in $DIRS; do rm -rf "./$d"; [ -d "$TMP/mirror/$d" ] && cp -a "$TMP/mirror/$d" "./$d"; done
+# Fehlt ein Verzeichnis (Abbruch mitten im Holen, Backup-Manager ohne work/), bleibt der letzte Stand im Repo
+for d in $DIRS; do
+  if [ -d "$TMP/mirror/$d" ]; then rm -rf "./$d"; cp -a "$TMP/mirror/$d" "./$d"
+  elif [ -d "./$d" ]; then echo "$(T TGS004 d="$d" h="$ok")" >&2; fi
+done
 
 # Volatile Zeilen neutralisieren (Zeitstempel im Export-Header), damit Diffs echt sind
 find state -name '*.rsc' -type f -exec sed -i -E '1{/^# .* by RouterOS/d}' {} + 2>/dev/null || true

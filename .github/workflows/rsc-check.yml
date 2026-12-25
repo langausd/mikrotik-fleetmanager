@@ -69,6 +69,17 @@ jobs:
         run: python3 tools/home-assistant/cfm_ssid-test.py -v
       - name: cfm-cert-signer.py (CSR-Übernahme, nur der eigene Gerätename)
         run: python3 tools/cert-signer/cfm-cert-signer-test.py -v
+      - name: cfm-git-sync (nachgemachtes sftp) und Leases aus Proxmox
+        run: |
+          python3 tools/git-host/cfm-git-sync-test.py -v
+          python3 tools/pve/cfm-lease-pve-test.py -v
+      - name: Übrige Werkzeuge (NetBox übernehmen, NPK-Signatur, Standortdaten-Prüfung, andere Funknetze, Editor-Diff)
+        run: |
+          python3 tools/netbox-adopt-test.py -v
+          python3 tools/npk-verify-test.py -v
+          python3 tools/release-check-test.py -v
+          python3 tools/rf-others-test.py -v
+          python3 tools/editor/cfm-diff-test.py -v
       - name: new-site.py erzeugt eine prüfbare Site
         run: python3 tools/new-site.py "$RUNNER_TEMP/site-ci" --name cm-ci --uplink ether2 --user ci --mgmt-extra 10.0.0.0/8
       - name: Konfigurations-Wizard, Python-Generator und new-site.py --from (TODO 113, 121)

@@ -1,7 +1,7 @@
 # ============================================================
 # cfm lib/lib.rsc – reconciler library (device side)
 # The agent imports it first with every apply. It defines the global functions for the role templates. The Wi-Fi part
-# (CAPsMAN, local Wi-Fi profiles of the APs) is in lib/lib-wifi.rsc and only goes to the roles ap, capsman and manager
+# (CAPsMAN, local Wi-Fi profiles of the APs) is in lib/lib-wifi.rsc and only goes to the roles ap and capsman
 # (DG4.3). Code that only sites with a certain feature need is in feature modules lib/<role>.<feature>.rsc; the role
 # loads them with $cfmFeat only when they are used (DG4.6).
 #
@@ -219,15 +219,10 @@
   :return ((("," . ($cfmMf->"role") . ",") ~ ("," . $1 . ",")) or ($1 = "base"))
 }
 
-# Is this device the CAPsMAN? (DW1.5) Role capsman or named in the manifest field cm – the manager sets it: all devices
-# with role capsman, without any the primary manager.
+# Is this device the CAPsMAN? (DW1.5) Only the role capsman counts
 :global cfmIsCapsman do={
-  :global cfmMf
-  :local rl ("," . [:tostr ($cfmMf->"role")] . ",")
-  :if ($rl ~ ",capsman,") do={ :return true }
-  :local r false
-  :foreach c in=($cfmMf->"cm") do={ :if ([:tostr ($c->"n")] = [:tostr ($cfmMf->"name")]) do={ :set r true } }
-  :return $r
+  :global cfmHas
+  :return [$cfmHas "capsman"]
 }
 
 # DNS self-service over https (TODO 69, DN3.2.1): name from dns.rsc self.name (without a dot + domain, lower case) and

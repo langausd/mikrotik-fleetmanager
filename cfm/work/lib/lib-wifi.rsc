@@ -1,6 +1,6 @@
 # ============================================================
 # cfm lib/lib-wifi.rsc – Wi-Fi part of the reconciler library (device side, DG4.3)
-# Only in the manifest of the roles ap, capsman and manager ($cfmManifests); the agent imports it right after
+# Only in the manifest of the roles ap and capsman ($cfmManifests); the agent imports it right after
 # lib/lib.rsc. Switches, routers and the backup manager do not load it. The building blocks ($cfmEnsure, $cfmBlock,
 # $cfmSet …) and $cfmIsCapsman (also needed by base) are in lib/lib.rsc; its syntax traps apply here as well.
 # ============================================================
@@ -490,10 +490,9 @@
   :return $miss
 }
 
-# Render the CAPsMAN and switch it on (role capsman or, for the time being, the primary manager, DW1.5). Without
-# passphrases the service would stay on but the APs would announce SSIDs nobody can log in to – so only switch it on
-# once the secret push has set them (it then switches it on itself). Until then the APs keep transmitting with their
-# local copy (DW1.6).
+# Render the CAPsMAN and switch it on (role capsman, DW1.5). Without passphrases the service would stay on but the APs
+# would announce SSIDs nobody can log in to – so only switch it on once the secret push has set them (it then switches
+# it on itself). Until then the APs keep transmitting with their local copy (DW1.6).
 :global cfmCapsmanOn do={
   :global cfmG; :global cfmWifiRender; :global cfmBlock; :global cfmSet; :global cfmPskMissing; :global cfmWarn; :global cfmEnsure
   :local pl [$cfmWifiRender]

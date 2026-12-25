@@ -327,17 +327,12 @@
   :local s [:tostr ($1->"serial")]
   :return ([:len $s] > 0 and [:len [$cfmVaultGet ("mac." . $s)]] > 0)
 }
-# CAPsMAN devices (DW1.5): all with role capsman, without any the primary manager for the time being (role manager) ->
-# list {"n"=name;"ip"=management IP}. Is in every manifest as field cm: the role ap sets caps-man-addresses/-names from
-# it, cfmIsCapsman decides about the service with it.
+# CAPsMAN devices (DW1.5): all with role capsman -> list {"n"=name;"ip"=management IP}. Is in every manifest as field
+# cm: the role ap sets caps-man-addresses/-names from it.
 :global cfmCapsmen do={
   :local r ({})
-  :foreach rr in={",capsman,";",manager,"} do={
-    :if ([:len $r] = 0) do={
-      :foreach n,d in=$1 do={
-        :if ((("," . [:tostr ($d->"role")] . ",") ~ $rr) and [:len [:tostr ($d->"ip")]] > 0) do={ :set ($r->[:len $r]) ({"n"=$n;"ip"=[:tostr ($d->"ip")]}) }
-      }
-    }
+  :foreach n,d in=$1 do={
+    :if ((("," . [:tostr ($d->"role")] . ",") ~ ",capsman,") and [:len [:tostr ($d->"ip")]] > 0) do={ :set ($r->[:len $r]) ({"n"=$n;"ip"=[:tostr ($d->"ip")]}) }
   }
   :return $r
 }
@@ -566,9 +561,19 @@
   # APs in the inventory (TODO 58, DW4.2.1): the CAPsMAN removes fixed Wi-Fi interfaces of identities that are missing
   # here (AP dismantled, host file gone). Only in the manifest of the CAPsMAN devices
   :local apl ({})
-  :local cmset ({})
   :foreach an,ad in=$inv do={ :if (("," . [:tostr ($ad->"role")] . ",") ~ ",ap,") do={ :set ($apl->[:len $apl]) $an } }
-  :foreach c in=$cms do={ :set ($cmset->($c->"n")) 1 }
+  # Nobody has the role capsman (DW1.5.1): manifests with an empty cm would switch off the CAPsMAN and with it the Wi-Fi
+  # of a site whose primary did this without the role up to 0.9.2. The devices keep their manifests until the role is
+  # assigned. Without APs only if the primary still transmits as the CAPsMAN itself
+  :if ([:len $cms] = 0) do={
+    :local nocm ([:len $apl] > 0)
+    :if (!$nocm) do={ :onerror e in={ :set nocm ([/interface/wifi/capsman/get enabled] and [:len [/interface/wifi/find where default-name~"^wifi" and !disabled]] > 0) } do={} }
+    :if ($nocm) do={
+      :log error {%MGR073%}
+      :put {%MGR073%}
+      :return 0
+    }
+  }
   # Version per device, collect the sources (archive/vN or plan)
   :local dv ({})
   :local srcs ({})
@@ -635,7 +640,7 @@
           }
           :if ([:len $rmac] > 0) do={ :set ($m->"rmac") $rmac }
           :if ([:len $mk] > 0) do={ :set ($m->"mk") $mk }
-          :if ([:typeof ($cmset->$name)] != "nothing" or $rl ~ ",capsman,") do={ :set ($m->"aps") $apl }
+          :if ($rl ~ ",capsman,") do={ :set ($m->"aps") $apl }
           # Certificate (DS3.6, lib/mgr-tls.rsc): name, available certificate with hash; does not change the manifest
           # hash of the agent (a new certificate is not an apply)
           :if ([:len [:tostr ($cfmG->"tls"->"signer")]] > 0) do={

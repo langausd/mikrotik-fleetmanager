@@ -427,6 +427,8 @@ class Browser(unittest.TestCase, ParityMixin):
         self.assertIn("Management-Port: rtr1 Port ether3", r["qs_summary"])
         z = unzip(r["qs_dl"]["site-qs.zip"])
         self.assertEqual(z, {"site-qs/" + k: v for k, v in py_files(w).items()})
+        # APs without a device with the role capsman: the primary manager gets it (DW1.5.1)
+        self.assertIn('"role"="router,switch,capsman,manager"', z["site-qs/meta/inventory.rsc"])
         self.assertIn("user", r["qs_bad"])
         self.assertIn("Admin-Benutzer fehlt", r["qs_steperrs"])
         # Role without a router: the gateway address becomes free, the device gets a manager address

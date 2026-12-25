@@ -117,7 +117,7 @@ SFTP_OPTS="-i $LAB/lab_key ${O[*]}" SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUI
 # clean="yes" (default): reset to an empty config, afterwards the bootstrap goes on by itself. post secures the access
 # of the host through ether1 with a DHCP client (CHR usually creates it again itself after the reset, so only if it is
 # missing).
-sed -e 's/^:local uplink "ether1"/:local uplink "ether2"/' \
+sed -e 's/^:local uplink "ether1"/:local uplink "ether2"/' -e 's/^:local role "manager"/:local role "capsman,manager"/' \
     -e 's|^:local post ""|:local post ":if ([:len [/ip/dhcp-client/find where interface=ether1]] = 0) do={ /ip/dhcp-client/add interface=ether1 disabled=no }"|' \
     <(python3 "$ROOT/tools/i18n.py" expand --lang "$LANGX" "$ROOT/bootstrap/bootstrap-manager.rsc") > "$LAB/bm.rsc"
 echo "put $LAB/bm.rsc bootstrap-manager.rsc" | put 1
@@ -825,9 +825,8 @@ out=$(mgr ':global cfmCheck; :global e2eW7; /file/set [/file/find name="cfm/work
 echo "$out" | grep -q "${FEHLER}cfm-CHW052 .*sw1.*7" && echo "$out" | grep -q "${FEHLER}cfm-CHW051.*cm2" && echo "$out" | grep -q "${WARNUNG}cfm-CHW053 .*cm1 5" && echo "$out" | grep -q "${WARNUNG}cfm-CHW050.*sw1" && ok "\$cfmCheck: be per AP - band missing, no text, band off, AP without role (DW3.11)" || { bad "check be"; echo "$out" | grep -i " be "; }
 echo "$out" | grep -q "${FEHLER}cfm-CHW031.*sw1.*5.*2412" && echo "$out" | grep -q "${FEHLER}cfm-CHW029.*sw1.*2.*kanal1" && ok "\$cfmCheck: radios with wrong frequency and wrong value" || { bad "check radios"; echo "$out" | grep -i radios; }
 echo "$out" | grep -q "${FEHLER}cfm-CHW058.*cm1.*5.*40" && echo "$out" | grep -q "${WARNUNG}cfm-CHW059 .*cm1 2" && echo "$out" | grep -q "${WARNUNG}cfm-CHW040.*cm1" && ok "\$cfmCheck: txPower outside 1-30, txPower on band off, all bands off" || { bad "check txPower/off"; echo "$out" | grep -i "txPower\|off"; }
-# A manager without a device with role capsman is the CAPsMAN ($cfmCapsmen) - radios/txPower for it without a role
-# warning, for sw1 with one (TODO 95; site in transition: manager router,manager with capsmanRadios)
-! echo "$out" | grep -q "$(txr 'CHW027|CHW044|CHW050|CHW055' apn=cm1)" && echo "$out" | grep -q "${WARNUNG}cfm-CHW027 .*sw1" && ok "\$cfmCheck: radios/txPower on the manager as CAPsMAN without role warning, on sw1 with" || { bad "role warning radios/txPower"; echo "$out" | grep -i "ohne Rolle"; }
+# radios/txPower for the CAPsMAN without a role warning, for sw1 with one (TODO 95)
+! echo "$out" | grep -q "$(txr 'CHW027|CHW044|CHW050|CHW055' apn=cm1)" && echo "$out" | grep -q "${WARNUNG}cfm-CHW027 .*sw1" && ok "\$cfmCheck: radios/txPower on the CAPsMAN without role warning, on sw1 with" || { bad "role warning radios/txPower"; echo "$out" | grep -i "ohne Rolle"; }
 echo "$out" | grep -q "${WARNUNG}cfm-CHW068.*cm2.*2437.*zb" && ! echo "$out" | grep -q "cfm-CHW068.*cm2.*2412" && ok "\$cfmCheck: pool per AP covers the Zigbee channel (only the affected frequency)" || { bad "pool/Zigbee"; echo "$out" | grep -i "zb"; }
 echo "$out" | grep -q "^${HINWEIS}cfm-CHW087 .*(.*5500,5660; .*cm2 5660, ph1 5660)" && ! echo "$out" | grep -q "$(tx CHK065 err= warn= | awk '{print $NF}').*DFS" && ok "\$cfmCheck: DFS in the pool and in radios (with width) as a note (DW3.6)" || { bad "note DFS missing"; echo "$out" | grep -i "dfs\|Prüfung:"; }
 echo "$out" | grep -q "${FEHLER}cfm-CHW034 .*cm2 5=5660/80: 5660 MHz.*80 MHz.*5650-5730 MHz" && ! echo "$out" | grep -q "radios ph1 5=5660/40:" && echo "$out" | grep -q "${FEHLER}cfm-CHW030.*ph1.*2437/80" && ok "\$cfmCheck: pin above 5725 MHz refused, 5660/40 allowed, 2.4 GHz at most 40 MHz (DW3.8)" || { bad "check width per AP"; echo "$out" | grep -i "radios\|5725"; }
@@ -1101,11 +1100,21 @@ expect 2 '![/system/scheduler/get [find name="cfm-agent"] disabled]' "sw1: apply
 s_14c() {
 step "14c. CAPsMAN as its own role (DW1.5), AP with local fallback without radios (DW1.6)"
 f14=$fail
-invrole() { # invrole <old> <new>: replace a role in the inventory (value has to be unique), build the manifests anew
-  local o="\\\"role\\\"=\\\"$1\\\"" n="\\\"role\\\"=\\\"$2\\\"" l=$(( ${#1} + 9 ))
-  mgr ':local f [/file/find name="cfm/meta/inventory.rsc"]; :local c [/file/get $f contents]; :local p [:find $c "'"$o"'"]; /file/set $f contents=([:pick $c 0 $p] . "'"$n"'" . [:pick $c ($p + '"$l"') [:len $c]]); :global cfmManifests; $cfmManifests' >/dev/null; }
-mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"warn") do={ :put $e }' | grep -q "cfm-CHK191" && ok "check: transition without role capsman reported (cm1 stays CAPsMAN)" || bad "transition warning missing"
-# API read access on the CAPsMAN (DU2.1): first on cm1 (transition rule), moves with the role capsman
+invrole() { # invrole <old> <new> [<old> <new> ...]: replace roles in the inventory (values have to be unique), then build
+  # the manifests anew once - moving the role capsman without a state in between with none or two
+  local c=':local f [/file/find name="cfm/meta/inventory.rsc"]; :local c [/file/get $f contents]; :local p; ' o n l
+  while [ $# -ge 2 ]; do
+    o="\\\"role\\\"=\\\"$1\\\""; n="\\\"role\\\"=\\\"$2\\\""; l=$(( ${#1} + 9 )); shift 2
+    c="$c:set p [:find \$c \"$o\"]; :set c ([:pick \$c 0 \$p] . \"$n\" . [:pick \$c (\$p + $l) [:len \$c]]); "
+  done
+  mgr "$c"'/file/set $f contents=$c; :global cfmManifests; $cfmManifests' >/dev/null; }
+# An AP but no device with the role capsman (DW1.5.1): the check refuses, the manifests stay as they are - otherwise cm1
+# would switch off its CAPsMAN. Without an AP that is no error (site without Wi-Fi)
+out=$(mgr ':global cfmCheck; :global cfmManifests; :global cfmInvLoad; :local f [/file/find name="cfm/meta/inventory.rsc"]; :local c [/file/get $f contents]; :local mfh do={ :local h ""; :foreach x in=[/file/find where name~"^cfm/live/m/.*mf\$"] do={ :set h ($h . [:convert [/file/get $x contents] transform=sha512 to=hex]) }; :return $h }; $cfmManifests; :local a [$mfh]; :local nr ($c . ":set (\$cfmInv->\"cm1\"->\"role\") \"manager\"\n"); /file/set $f contents=$nr; :foreach e in=([$cfmCheck]->"err") do={ :put ("NOAP " . $e) }; /file/set $f contents=($nr . ":set (\$cfmInv->\"ap9\") {\"serial\"=\"SERIAL-AP9\";\"role\"=\"ap\";\"ring\"=2;\"ip\"=\"192.168.10.98\"}\n"); :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }; :put ("MF=" . [$cfmManifests]); :put ("SAME=" . ([$mfh] = $a and [:len $a] > 100)); /file/set $f contents=$c')
+echo "$out" | grep -q "ERR cfm-CHK191" && ! echo "$out" | grep -q "NOAP cfm-CHK191" && ok "check: AP without a device with role capsman refused, without an AP accepted (DW1.5.1)" || { bad "check without role capsman"; echo "$out" | tail -4; }
+echo "$out" | grep -q "^MF=0" && echo "$out" | grep -q "^SAME=true" && ok "manifests stay as they are without role capsman (cfm-MGR073)" || { bad "manifests without role capsman"; echo "$out" | tail -4; }
+expect 1 '[:typeof [:find [/file/get [/file/find name="cfm/meta/inventory.rsc"] contents] "SERIAL-AP9"]] = "nil" and [:len [/log/find where message~"^cfm-MGR073 "]] >= 1' "inventory restored, MGR073 in the log"
+# API read access on the CAPsMAN (DU2.1): first on cm1, moves with the role capsman
 mgr ':global e2eG [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG . ":set (\$cfmG->\"capsmanApi\") {\"from\"={\"10.0.2.2/32\"};\"user\"=\"hatest\"}\n")' >/dev/null
 mgr '$cfmSecret key=user.hatest value="Api-Lab-2026"' >/dev/null
 rv=$(mgr '$cfmRelease msg=" capsmanApi" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
@@ -1116,8 +1125,7 @@ expect 2 '[/ip/service/get [find name=api] disabled]' "sw1: API off (no CAPsMAN)
 expect 2 '[:len [/ip/firewall/filter/find where comment~"^cfm:fw:" and chain=forward and out-interface-list="Z-mgmt" and dst-port="8728" and src-address~"10.0.2.2"]] = 1' "sw1 (router): forward rule to the API into the MGMT zone (CAPsMAN cm1, DP1.4.1)"
 expect 1 '[/interface/wifi/provisioning/get [find where comment~"^cfm:wprov:00"] name-format] = "%I-2g"' "cm1: interface names from identity and band (name-format)"
 # CAPsMAN on sw1, cm2 additionally an AP (CHR without radios: CAP settings, profiles, passphrases)
-invrole "switch,router" "switch,router,capsman"
-invrole "manager-backup" "manager-backup,ap"
+invrole "capsman,manager" "manager" "switch,router" "switch,router,capsman" "manager-backup" "manager-backup,ap"
 out=$(mgr ':global cfmCheck; /file/add name="cfm/meta/inv2.rsc" contents=[/file/get [/file/find name="cfm/meta/inventory.rsc"] contents]; :local f [/file/find name="cfm/meta/inventory.rsc"]; :local c [/file/get $f contents]; :local p [:find $c "\"role\"=\"manager\""]; /file/set $f contents=([:pick $c 0 $p] . "\"role\"=\"manager,capsman\"" . [:pick $c ($p + 16) [:len $c]]); :foreach e in=([$cfmCheck]->"err") do={ :put $e }; /file/set $f contents=[/file/get [/file/find name="cfm/meta/inv2.rsc"] contents]; /file/remove [/file/find name="cfm/meta/inv2.rsc"]')
 echo "$out" | grep -q "cfm-CHK192" && ok "check: only one CAPsMAN (role capsman twice = error)" || { bad "duplicate role capsman not detected"; echo "$out" | tail -3; }
 applied sw1 switch,router,capsman && ok "sw1 applied as switch,router,capsman" || bad "sw1 capsman: $(stat sw1 res)"
@@ -1128,7 +1136,8 @@ expect 2 '[:len [/file/find where name="cfm/dl/web/cfm-monitor.js"]] = 1 and [:l
 expect 2 '[:len [/interface/wifi/provisioning/find where comment~"^cfm:wprov"]] >= 2 and (([:tostr [/interface/wifi/capsman/get enabled]] ~ "no|false" and [/ppp/secret/get [find name="cfm:key"] comment] ~ "sv=0\$") or ([:tostr [/interface/wifi/capsman/get enabled]] ~ "yes|true" and [:len [/interface/wifi/security/get [find name="cfm-main"] passphrase]] > 0))' "sw1: CAPsMAN rendered, stays off until the PSK (secret push requested)"
 mgr '$cfmSecretPush host=sw1' >/dev/null
 expect 2 '[:tostr [/interface/wifi/capsman/get enabled]] ~ "yes|true" and [/interface/wifi/security/get [find name="cfm-main"] passphrase] = "lab-psk-12345"' "sw1: secret push sets the PSK and switches the CAPsMAN on"
-applied cm1 && ok "cm1 applied after the move" || bad "cm1: $(stat cm1 res)"
+applied cm1 manager && ok "cm1 applied after the move" || bad "cm1: $(stat cm1 res)"
+expect 1 '[:len [/file/find where name="cfm/dl/lib/lib-wifi.rsc"]] = 0 and [:len [/file/find where name~"^cfm/dl/lib/capsman[.]"]] = 0' "cm1 (only manager): no Wi-Fi library, no modules of the role capsman (DW1.5.1)"
 expect 1 '[:tostr [/interface/wifi/capsman/get enabled]] ~ "no|false" and [:len [/interface/wifi/provisioning/find where comment~"^cfm:wprov"]] = 0 and [:len [/interface/wifi/security/find where comment~"^cfm:wsec"]] = 0' "cm1: CAPsMAN off, profiles cleaned up"
 # Managers keep the read user (fleet state cfm-fleet for Home Assistant, TODO 99)
 expect 1 '![/ip/service/get [find name=api] disabled] and [/user/get [find name=hatest] group] = "cfm-api" and [:len [/ip/firewall/filter/find where comment~"^cfm:capi"]] >= 1' "cm1: as manager keeps API, user and allow rule after the CAPsMAN moved (TODO 99)"
@@ -1230,13 +1239,13 @@ expect 3 '[:len [/interface/list/find where name="cfm-iso"]] = 0 and [:len [/sys
 # AP with wifi-qcom-ac (TODO 23): \$cfmCheck warns based on the reported packages (status changed for a moment)
 out=$(mgr ':local f [/file/find name="cfm-ram/state/cm2/status.dat"]; :local c [/file/get $f contents]; :local j [:deserialize from=json $c]; :set ($j->"pkgs") ({"routeros";"wifi-qcom-ac"}); /file/set $f contents=[:serialize to=json $j]; :global cfmCheck; :foreach e in=([$cfmCheck]->"warn") do={ :put ("W " . $e) }; /file/set $f contents=$c')
 echo "$out" | grep -q "W cfm-CHK154.*cm2" && ok "\$cfmCheck warns about wifi-qcom-ac on the AP (TODO 23)" || { bad "warning wifi-qcom-ac missing"; echo "$out" | tail -3; }
-# CAPsMAN back to cm1 (without role capsman the primary takes over): cm2 follows, renews certificates
+# CAPsMAN back to cm1: cm2 follows, renews certificates
 nc=$(r 3 ':put [:len [/certificate/find where trust-store=capsman]]' | tail -1 | tr -dc 0-9)
-invrole "switch,router,capsman" "switch,router"
+invrole "manager" "capsman,manager" "switch,router,capsman" "switch,router"
 applied sw1 && ok "sw1 applied without role capsman" || bad "sw1: $(stat sw1 res)"
 expect 2 '[:len [/file/find where name="cfm/dl/lib/lib-wifi.rsc"]] = 0 and [:len [/file/find where name="cfm/dl/lib/lib.rsc"]] = 1' "sw1 without Wi-Fi role: lib-wifi.rsc no longer in the manifest, removed from dl/ (DG4.3, DG4.4)"
 expect 2 '[:tostr [/interface/wifi/capsman/get enabled]] ~ "no|false" and [:len [/interface/wifi/provisioning/find where comment~"^cfm:wprov"]] = 0' "sw1: CAPsMAN off and cleaned up"
-applied cm1 && ok "cm1 CAPsMAN again (transition rule)" || bad "cm1: $(stat cm1 res)"
+applied cm1 capsman,manager && ok "cm1 CAPsMAN again (role capsman back)" || bad "cm1: $(stat cm1 res)"
 mgr '$cfmSecretPush host=cm1' >/dev/null
 expect 1 '[:tostr [/interface/wifi/capsman/get enabled]] ~ "yes|true" and [:len [/interface/wifi/provisioning/find where comment~"^cfm:wprov"]] >= 2' "cm1: CAPsMAN active again after the secret push"
 applied cm2 && ok "cm2 follows the CAPsMAN" || bad "cm2: $(stat cm2 res)"

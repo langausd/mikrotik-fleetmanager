@@ -910,8 +910,20 @@ def gen_plan(w, tpl):
     return "\n".join(L) + "\n"
 
 
-def generate(w, tpl):
+def with_capsman(w):
+    """With APs exactly one device needs the role capsman (DW1.5.1). If the planning does not name one, the primary
+    manager gets it; wizard.json keeps the planning as it is."""
+    cfm = cfm_devices(w)
+    mgr = primary(w)
+    if mgr is None or not any(has(d, "ap") for d in cfm) or any(has(d, "capsman") for d in cfm):
+        return w
+    role = ",".join("capsman,manager" if r == "manager" else r for r in roles(mgr))
+    return dict(w, devices=[dict(d, role=role) if d is mgr else d for d in w["devices"]])
+
+
+def generate(plan, tpl):
     """All files of the site as {path relative to the site directory: content}, fixed order."""
+    w = with_capsman(plan)
     work = tpl["work"][w["lang"]]
     f = {}
     f["global.rsc"] = gen_global(w, work["global.rsc"])
@@ -929,5 +941,5 @@ def generate(w, tpl):
     f["ONBOARDING.md"] = gen_plan(w, tpl)
     if len(queue_devs(w)) > 1:
         f["onboarding-queue.csv"] = gen_queue_csv(w)
-    f["wizard.json"] = dumps(w)
+    f["wizard.json"] = dumps(plan)
     return f

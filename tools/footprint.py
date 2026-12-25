@@ -86,7 +86,7 @@ def want(name, role, fx, ungenutzt):
     """Files of a device, replica of $cfmMfWant (mgr-mf.rsc); unused feature modules are missing"""
     rl = "," + role + ","
     w = ["lib/lib.rsc"]
-    if re.search(r",(ap|capsman|manager),", rl):
+    if re.search(r",(ap|capsman),", rl):
         w.append("lib/lib-wifi.rsc")
     w.append("lib/agent.rsc")
     if ",manager" in rl:
@@ -100,7 +100,7 @@ def want(name, role, fx, ungenutzt):
         w.append("web/cfm-monitor.js")
     if ",router," in rl:
         w.append("web/cfm-dns.js")
-    rs = ",base" + rl + ("capsman," if ",manager," in rl else "")
+    rs = ",base" + rl
     for p in sorted(fx):
         m = MODUL.match(p)
         if m and ("," + m.group(1) + ",") in rs and (p != "lib/base.sshkeys.rsc" or ak) and p not in ungenutzt:

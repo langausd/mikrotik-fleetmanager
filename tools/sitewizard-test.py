@@ -186,6 +186,19 @@ class Generate(unittest.TestCase):
         self.assertIn('"10"={"name"="MGMT";"zone"="mgmt";"net"="10.1.10.0/24"}', f["vlans.rsc"])
         self.assertIn('"managers"={"10.1.10.2"};', f["global.rsc"])
 
+    def test_capsman_default(self):
+        """With APs and no role capsman planned, the primary manager gets it (DW1.5.1); wizard.json stays as planned"""
+        f = sw.generate(w_(), self.tpl)
+        self.assertIn('"cm1"={"serial"="";"role"="switch,capsman,manager"', f["meta/inventory.rsc"].replace("SERIAL-CM1", ""))
+        self.assertIn(':local role "switch,capsman,manager"', f["bootstrap-manager.rsc"])
+        self.assertEqual(json.loads(f["wizard.json"])["devices"][2]["role"], "switch,manager")
+        w = w_()
+        w["devices"][1]["role"] = "switch,capsman"
+        self.assertIn(':local role "switch,manager"', sw.generate(w, self.tpl)["bootstrap-manager.rsc"])
+        w = w_()
+        w["devices"] = [d for d in w["devices"] if d["role"] != "ap"]
+        self.assertIn(':local role "switch,manager"', sw.generate(w, self.tpl)["bootstrap-manager.rsc"])
+
     def test_upstream_warning(self):
         w = w_()
         w["devices"][1]["state"] = "new"

@@ -336,6 +336,7 @@
   # (rollback). Conditions as in the roles, before the host files (which may change cfmG)
   :local fneed ({})
   :local rtr false
+  :local wneed false
   :foreach n,d in=$inv do={ :if (("," . [:tostr ($d->"role")] . ",") ~ ",router,") do={ :set rtr true } }
   # Router with VRRP (routerId in the host file): name of the first one, for checking the VRRP IDs ($cfmCheckNet, DR1.6)
   :local vrr ""
@@ -483,8 +484,8 @@
         }
         # own radios of the CAPsMAN (TODO 24): only have an effect on the CAPsMAN
         :if ([:tostr ($cfmHost->"capsmanRadios")] = "yes") do={
-          :local rl ("," . [:tostr ($d->"role")] . ",")
-          :if (!($rl ~ ",capsman,") and !($rl ~ ",manager,")) do={ :set ($warn->[:len $warn]) ({%CHK181 n=[$cfmLower $n]%}) }
+          :set wneed true
+          :if (!(("," . [:tostr ($d->"role")] . ",") ~ ",capsman,")) do={ :set ($warn->[:len $warn]) ({%CHK181 n=[$cfmLower $n]%}) }
         }
       }
     }
@@ -523,11 +524,16 @@
       }
     }
   }
-  # CAPsMAN (DW1.5): one at most (a second one hands out a second CA); without any the primary takes over
+  # CAPsMAN (DW1.5): exactly one as soon as there are APs or own radios (capsmanRadios) - a second one hands out a second
+  # CA, without any nobody controls the Wi-Fi (DW1.5.1)
   :if ([:len ($cfmWifi->"ssids")] > 0) do={
     :local cmn ({})
-    :foreach n,d in=$inv do={ :if (("," . [:tostr ($d->"role")] . ",") ~ ",capsman,") do={ :set ($cmn->[:len $cmn]) $n } }
-    :if ([:len $cmn] = 0) do={ :set ($warn->[:len $warn]) {%CHK191%} }
+    :foreach n,d in=$inv do={
+      :local rl ("," . [:tostr ($d->"role")] . ",")
+      :if ($rl ~ ",capsman,") do={ :set ($cmn->[:len $cmn]) $n }
+      :if ($rl ~ ",ap,") do={ :set wneed true }
+    }
+    :if ([:len $cmn] = 0 and $wneed) do={ :set ($err->[:len $err]) {%CHK191%} }
     :if ([:len $cmn] > 1) do={ :set ($err->[:len $err]) ({%CHK192 cmn=[:tostr $cmn]%}) }
   }
   # Notifications (DU4.1): URL with http(s)://, times readable

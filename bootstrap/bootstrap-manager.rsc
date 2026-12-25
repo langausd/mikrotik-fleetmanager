@@ -26,7 +26,7 @@
 :local mv 10                     ;#de MGMT-VLAN ;#en management VLAN
 :local gw "192.168.10.1"         ;#de Gateway im MGMT-VLAN (= ip bei router,manager: dann keine Route) ;#en gateway in the management VLAN (= ip with router,manager: no route then)
 :local admin "admin"             ;#de dein Admin-User (bekommt den Manager-Key für ssh-exec) ;#en your admin user (gets the manager key for ssh-exec)
-:local role "manager"            ;#de ggf. "switch,manager" oder "router,manager" ;#en if needed "switch,manager" or "router,manager"
+:local role "manager"            ;#de ggf. "switch,manager" oder "router,manager", als CAPsMAN dazu capsman ;#en if needed "switch,manager" or "router,manager", as the CAPsMAN also capsman
 :local clean "yes"               ;#de "yes" = vorher auf leere Config zurücksetzen (empfohlen), ;#en "yes" = reset to an empty config first (recommended),
                                  ;#de "no" = auf der vorhandenen Config aufbauen (Reste: $cfmAudit) ;#en "no" = build on the existing config (remains: $cfmAudit)
 :local apply "yes"               ;#de "no" = ohne ersten Apply (laufendes Gerät übernehmen, 7.3): danach ;#en "no" = without a first apply (take over a running device, 7.3): then

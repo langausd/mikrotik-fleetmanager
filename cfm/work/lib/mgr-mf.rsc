@@ -14,8 +14,8 @@
   :local rl ("," . [:tostr $role] . ",")
   :local want ({})
   :set ($want->[:len $want]) ({"lib/lib.rsc";1;1})
-  # Wi-Fi part of the library (DG4.3) only for devices that render Wi-Fi (the CAPsMAN from cm has one of these roles)
-  :if ($rl ~ ",(ap|capsman|manager),") do={ :set ($want->[:len $want]) ({"lib/lib-wifi.rsc";1;1}) }
+  # Wi-Fi part of the library (DG4.3) only for devices that render Wi-Fi
+  :if ($rl ~ ",(ap|capsman),") do={ :set ($want->[:len $want]) ({"lib/lib-wifi.rsc";1;1}) }
   :set ($want->[:len $want]) ({"lib/agent.rsc";0;1})
   # Manager functions: all modules lib/mgr-*.rsc of the version (installed by the role manager)
   :if ($rl ~ ",manager") do={
@@ -39,11 +39,9 @@
   :if ($rl ~ ",router,") do={ :set ($want->[:len $want]) ({"web/cfm-dns.js";0;0}) }
   # Feature modules (DG4.6): lib/<role>.<feature>.rsc for every role of the device and base, without importing them -
   # the role only loads a module with $cfmFeat if the device uses the feature (or reads a script body with $cfmBody).
-  # Optional (upload-seed.sh only uploads those needed). capsman.* also to the role manager: without a device with role
-  # capsman the primary manager is the CAPsMAN (DW1.5, like lib-wifi.rsc). The admin SSH keys only if the version
-  # contains an authorized_keys.<user>
+  # Optional (upload-seed.sh only uploads those needed). The admin SSH keys only if the version contains an
+  # authorized_keys.<user>
   :local rs (",base" . $rl)
-  :if ($rl ~ ",manager,") do={ :set rs ($rs . "capsman,") }
   :local ak false
   :foreach p,h in=$fx do={ :if ($p ~ "^authorized_keys\\.") do={ :set ak true } }
   :foreach p,h in=$fx do={

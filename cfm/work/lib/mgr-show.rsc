@@ -389,11 +389,11 @@
           :if ($rl ~ ("," . $r . ",") or ($r = "manager" and $rl ~ ",manager-backup,")) do={ :set hit true }
         }
         :if ($rel ~ "^lib/mgr-" and $rl ~ ",manager") do={ :set hit true }
-        :if ($rel = "lib/lib-wifi.rsc" and $rl ~ ",(ap|capsman|manager),") do={ :set hit true }
+        :if ($rel = "lib/lib-wifi.rsc" and $rl ~ ",(ap|capsman),") do={ :set hit true }
         # Feature modules of a role (DG4.6): lib/<role>.<feature>.rsc
         :if ($rel ~ "^lib/[a-z-]+\\.[a-z0-9-]+\\.rsc\$") do={
           :local fr [:pick $rel 4 [:find $rel "." 4]]
-          :if ($rl ~ ("," . $fr . ",") or ($fr = "capsman" and $rl ~ ",manager,")) do={ :set hit true }
+          :if ($rl ~ ("," . $fr . ",")) do={ :set hit true }
         }
         :if (($rel = "web/cfm-editor.js" and $rl ~ ",manager") or ($rel = "web/cfm-monitor.js" and $rl ~ ",(capsman|manager)") or ($rel = "web/cfm-dns.js" and $rl ~ ",router,")) do={ :set hit true }
       }

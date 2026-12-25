@@ -9,12 +9,9 @@
 :global cfmCheckWifi do={
   :global cfmWifi; :global cfmVlans; :global cfmProfiles; :global cfmVaultGet
   :local err ({}); :local warn ({}); :local note ({})
-  # Devices with radios in the Wi-Fi: role ap or capsman, plus the CAPsMAN devices according to $cfmCapsmen (without a
-  # device with role capsman the manager that transmits as well with capsmanRadios; TODO 95)
-  :global cfmCapsmen
+  # Devices with radios in the Wi-Fi: role ap or capsman (TODO 95)
   :local radio ({})
   :foreach n,d in=$inv do={ :if (("," . [:tostr ($d->"role")] . ",") ~ ",(ap|capsman),") do={ :set ($radio->$n) 1 } }
-  :foreach c in=[$cfmCapsmen $inv] do={ :set ($radio->[:tostr ($c->"n")]) 1 }
   # Is VLAN v in the specification ("*", zones, VIDs, "!x")? (as in $cfmCheck)
   :local inSpec do={
     :global cfmVlans

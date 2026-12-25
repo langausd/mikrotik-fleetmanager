@@ -2,7 +2,6 @@
 # Role manager – config manager (primary)
 #  * installs/updates the manager functions (modules lib/mgr-*.rsc, loader cfm-mgr)
 #  * SFTP group for devices, directory structure
-#  * CAPsMAN only for the time being, while no device has the role capsman (DW1.5)
 # Used again by manager-backup.rsc with cfmIsBackup=true.
 # ============================================================
 :global cfmG; :global cfmMf; :global cfmDl
@@ -257,13 +256,4 @@ $cfmEnsure m="/user/group" k="grp:dev" n=({"name"="cfm-dev"}) p=({"name"="cfm-de
   :local hs ""
   :if (!$backup and [:tostr ($cfmG->"sshHostKeys")] = "pin") do={ :set hs ":global cfmInvLoad; :global cfmVaultGet; :global cfmHostKeySave; :foreach n,d in=[\$cfmInvLoad] do={ :if ((\",\" . [:tostr (\$d->\"role\")] . \",\") ~ \",manager\" and [:len [\$cfmVaultGet (\"hostkey.\" . \$n)]] = 0) do={ \$cfmHostKeySave host=\$n } };" }
   :execute (":delay 5s; :onerror e in={ /system script run cfm-mgr; :global cfmKhLocal; \$cfmKhLocal; " . $hs . " } do={ :log warning (\"cfm-kh: \" . \$e) }")
-}
-
-# --- CAPsMAN (DW1.5): role capsman of its own. If no device in the inventory has this role yet, the primary stays the
-# CAPsMAN for the time being (the manager then names it in the manifest field cm). The backup no longer renders a
-# CAPsMAN – in case of a failure the role capsman moves to another device ---
-:global cfmIsCapsman; :global cfmCapsmanOn
-:if (!$backup and [$cfmIsCapsman] and ![$cfmHas "capsman"]) do={
-  :if ([:typeof $cfmCapsmanOn] = "nothing") do={ :error {%WIF033%} }
-  $cfmCapsmanOn
 }

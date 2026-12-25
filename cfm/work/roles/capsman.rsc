@@ -4,7 +4,7 @@
 #  provisioning) and switches on the service in the management VLAN. The passphrases come from the vault by secret push.
 #  Independent of the config manager: the CAPsMAN belongs on a device that does not depend on a VM. Moving it = move the
 #  role in the inventory (e.g. $cfmEnroll … role=), the APs follow through the manifest (addresses, names, certificates
-#  – role ap). Without a device with this role the primary manager stays the CAPsMAN (transition, $cfmCheck warns).
+#  – role ap). Exactly one device has this role, the manager can have it as well (switch,capsman,manager).
 # ============================================================
 :global cfmCapsmanOn
 :if ([:typeof $cfmCapsmanOn] = "nothing") do={ :error {%WIF033%} }

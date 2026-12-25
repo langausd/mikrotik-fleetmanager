@@ -351,7 +351,7 @@ CHK187	L	{mw}primary must be {n0} or {n1}
 CHK188	L	{mw}STP priority of {n0} and {n1} differs - set stpPrio in the pair
 CHK189	L	{mw}bonds {bn}: id missing (number from 1)
 CHK190	L	{mw}bonds {bn}: no ports for {x}
-CHK191	L	inventory: no device with role capsman – CAPsMAN stays on the primary manager for now (DW1.5)
+CHK191	L	inventory: no device has the role capsman - nobody controls the Wi-Fi. Give it to exactly one device, e.g. the manager: switch,capsman,manager (DW1.5.1)
 CHK192	L	inventory: role capsman assigned more than once ({cmn}) – only one CAPsMAN is supported (DW1.5)
 CHK193	L	global.rsc: notify url {nu} is not an http(s) URL
 CHK194	L	global.rsc: notify {nk}={nv} is not a time value (e.g. 30m, 14d)
@@ -434,7 +434,7 @@ CHW023	L	wifi.rsc: PPSK {k}.{e}: VLAN {vv} missing in the AP uplink profile trun
 CHW024	L	Vault: passphrase missing, $cfmSecret key=ppsk.{k}.{e} value=...
 CHW025	L	wifi.rsc: ppsk {k}.{e}: VLAN {gv} isolated differently than VLAN {sv} of the SSID - the SSID's isolation applies (DP3.1)
 CHW026	L	wifi.rsc: radios names {apn}, not in the inventory
-CHW027	L	wifi.rsc: radios names {apn} without role ap or capsman, and it is not the CAPsMAN (own radios, capsmanRadios)
+CHW027	L	wifi.rsc: radios names {apn} without role ap or capsman
 CHW028	L	wifi.rsc: radios {apn}: band {bb} missing in channels
 CHW029	L	wifi.rsc: radios {apn} {bb}={fv}: neither a frequency (MHz), a list (each with /20, /40, /80 or /160) nor off
 CHW030	L	wifi.rsc: radios {apn} 2={fv}: 2.4 GHz at most 40 MHz
@@ -451,18 +451,18 @@ CHW040	L	wifi.rsc: radios {apn}: all bands off - the AP does not transmit
 CHW041	L	wifi.rsc: channels {bb}: dfs only for 5 GHz
 CHW042	L	wifi.rsc: channels {bb}: dfs={dv} unknown (no-cac | 1min-cac | 10min-cac)
 CHW043	L	wifi.rsc: dfs names {apn}, not in the inventory
-CHW044	L	wifi.rsc: dfs names {apn} without role ap or capsman, and it is not the CAPsMAN
+CHW044	L	wifi.rsc: dfs names {apn} without role ap or capsman
 CHW045	L	wifi.rsc: dfs {apn}: only the value, without band (applies to 5 GHz), e.g. "{apn2}"="10min-cac"
 CHW046	L	wifi.rsc: dfs {apn}={dv} unknown (no-cac | 1min-cac | 10min-cac)
 CHW047	L	wifi.rsc: dfs {apn} has no effect, channels has no band 5
 CHW048	L	wifi.rsc: dfs 10min-cac on APs with fallback ({wl}): on weather radar channels (5600-5650) 5 GHz is silent for up to 10 min after every reprovisioning and in fallback
 CHW049	L	wifi.rsc: be names {apn}, not in the inventory
-CHW050	L	wifi.rsc: be names {apn} without role ap or capsman, and it is not the CAPsMAN
+CHW050	L	wifi.rsc: be names {apn} without role ap or capsman
 CHW051	L	wifi.rsc: be {apn}: bands as text, e.g. "{apn2}"="5,6"
 CHW052	L	wifi.rsc: be {apn}: band {bb} missing in channels
 CHW053	L	wifi.rsc: be {apn} {bb} has no effect, the band is off there
 CHW054	L	wifi.rsc: txPower names {apn}, not in the inventory
-CHW055	L	wifi.rsc: txPower names {apn} without role ap or capsman, and it is not the CAPsMAN
+CHW055	L	wifi.rsc: txPower names {apn} without role ap or capsman
 CHW056	L	wifi.rsc: txPower {apn}: give it per band, e.g. {{"5"=17}}
 CHW057	L	wifi.rsc: txPower {apn}: band {bb} missing in channels
 CHW058	L	wifi.rsc: txPower {apn} {bb}={v}: whole dBm 1-30
@@ -474,7 +474,7 @@ CHW063	L	wifi.rsc: others {k}: ch {ch} is neither 11-26 nor auto
 CHW064	L	wifi.rsc: others {k}: ch only applies to zigbee/thread ({t} has fixed channels)
 CHW065	L	wifi.rsc: others {k}: w {w} is not a weight (1-200)
 CHW066	L	wifi.rsc: others {k}: near names {apn}, not in the inventory
-CHW067	L	wifi.rsc: others {k}: near names {apn} without role ap or capsman, and it is not the CAPsMAN
+CHW067	L	wifi.rsc: others {k}: near names {apn} without role ap or capsman
 CHW068	L	wifi.rsc: radios {apn} 2={pf} covers {k} ({type} channel {c}, {fz} MHz)
 CHW069	L	wifi.rsc: steer: band {bb} missing in channels
 CHW070	L	wifi.rsc: steer {bb}: threshold {threshold} is not a level in dBm (-100..-40)
@@ -845,6 +845,7 @@ MGR069	L	{f} exists but cannot be read - stopped, otherwise version numbers woul
 MGR070	L	inventory.rsc could not be read or was just changed - not saved, otherwise devices would be missing. Please try again
 MGR071	L	{job} refused: user {u} is not logged in
 MGR072	L	Another release or ring promotion is still running - please try again in a moment
+MGR073	L	no device has the role capsman, but there are APs or own radios - the manifests stay as they are. Give the role to a device in the inventory, e.g. the manager (DW1.5.1)
 MON000	-	Web UI monitor
 MON001	-	Login expired - please log in again.
 MON002	-	Error: {err}

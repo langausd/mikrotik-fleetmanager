@@ -300,7 +300,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK188` | `{mw}STP-Priorität von {n0} und {n1} verschieden - stpPrio im Paar setzen` |
 | `cfm-CHK189` | `{mw}bonds {bn}: id fehlt (Zahl ab 1)` |
 | `cfm-CHK190` | `{mw}bonds {bn}: keine Ports für {x}` |
-| `cfm-CHK191` | `inventory: kein Gerät mit Rolle capsman – CAPsMAN bleibt übergangsweise auf dem Primary-Manager (DW1.5)` |
+| `cfm-CHK191` | `inventory: kein Gerät hat die Rolle capsman - niemand steuert das WLAN. Gib sie genau einem Gerät, z.B. dem Manager: switch,capsman,manager (DW1.5.1)` |
 | `cfm-CHK192` | `inventory: Rolle capsman mehrfach vergeben ({cmn}) – nur ein CAPsMAN vorgesehen (DW1.5)` |
 | `cfm-CHK193` | `global.rsc: notify url {nu} ist keine http(s)-URL` |
 | `cfm-CHK194` | `global.rsc: notify {nk}={nv} ist keine Zeitangabe (z.B. 30m, 14d)` |
@@ -384,7 +384,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHW024` | `Vault: Passphrase fehlt, $cfmSecret key=ppsk.{k}.{e} value=...` |
 | `cfm-CHW025` | `wifi.rsc: ppsk {k}.{e}: VLAN {gv} anders isoliert als VLAN {sv} der SSID - es gilt die Isolation der SSID (DP3.1)` |
 | `cfm-CHW026` | `wifi.rsc: radios nennt {apn}, nicht im Inventar` |
-| `cfm-CHW027` | `wifi.rsc: radios nennt {apn} ohne Rolle ap oder capsman und ist nicht der CAPsMAN (eigene Radios, capsmanRadios)` |
+| `cfm-CHW027` | `wifi.rsc: radios nennt {apn} ohne Rolle ap oder capsman` |
 | `cfm-CHW028` | `wifi.rsc: radios {apn}: Band {bb} fehlt in channels` |
 | `cfm-CHW029` | `wifi.rsc: radios {apn} {bb}={fv}: weder Frequenz (MHz), Liste (je mit /20, /40, /80 oder /160) noch off` |
 | `cfm-CHW030` | `wifi.rsc: radios {apn} 2={fv}: 2,4 GHz höchstens 40 MHz` |
@@ -397,18 +397,18 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHW041` | `wifi.rsc: channels {bb}: dfs nur bei 5 GHz` |
 | `cfm-CHW042` | `wifi.rsc: channels {bb}: dfs={dv} unbekannt (no-cac \| 1min-cac \| 10min-cac)` |
 | `cfm-CHW043` | `wifi.rsc: dfs nennt {apn}, nicht im Inventar` |
-| `cfm-CHW044` | `wifi.rsc: dfs nennt {apn} ohne Rolle ap oder capsman und ist nicht der CAPsMAN` |
+| `cfm-CHW044` | `wifi.rsc: dfs nennt {apn} ohne Rolle ap oder capsman` |
 | `cfm-CHW045` | `wifi.rsc: dfs {apn}: nur der Wert, ohne Band (gilt für 5 GHz), z.B. "{apn2}"="10min-cac"` |
 | `cfm-CHW046` | `wifi.rsc: dfs {apn}={dv} unbekannt (no-cac \| 1min-cac \| 10min-cac)` |
 | `cfm-CHW047` | `wifi.rsc: dfs {apn} wirkt nicht, channels hat kein Band 5` |
 | `cfm-CHW048` | `wifi.rsc: dfs 10min-cac an APs mit Fallback ({wl}): auf Wetterradar-Kanälen (5600-5650) ist 5 GHz nach jedem Neuprovisionieren und im Fallback bis zu 10 min still` |
 | `cfm-CHW049` | `wifi.rsc: be nennt {apn}, nicht im Inventar` |
-| `cfm-CHW050` | `wifi.rsc: be nennt {apn} ohne Rolle ap oder capsman und ist nicht der CAPsMAN` |
+| `cfm-CHW050` | `wifi.rsc: be nennt {apn} ohne Rolle ap oder capsman` |
 | `cfm-CHW051` | `wifi.rsc: be {apn}: Bänder als Text, z.B. "{apn2}"="5,6"` |
 | `cfm-CHW052` | `wifi.rsc: be {apn}: Band {bb} fehlt in channels` |
 | `cfm-CHW053` | `wifi.rsc: be {apn} {bb} wirkt nicht, das Band ist dort off` |
 | `cfm-CHW054` | `wifi.rsc: txPower nennt {apn}, nicht im Inventar` |
-| `cfm-CHW055` | `wifi.rsc: txPower nennt {apn} ohne Rolle ap oder capsman und ist nicht der CAPsMAN` |
+| `cfm-CHW055` | `wifi.rsc: txPower nennt {apn} ohne Rolle ap oder capsman` |
 | `cfm-CHW056` | `wifi.rsc: txPower {apn}: je Band angeben, z.B. {{"5"=17}}` |
 | `cfm-CHW057` | `wifi.rsc: txPower {apn}: Band {bb} fehlt in channels` |
 | `cfm-CHW058` | `wifi.rsc: txPower {apn} {bb}={v}: ganze dBm 1-30` |
@@ -420,7 +420,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHW064` | `wifi.rsc: others {k}: ch gilt nur für zigbee/thread ({t} hat feste Kanäle)` |
 | `cfm-CHW065` | `wifi.rsc: others {k}: w {w} ist kein Gewicht (1-200)` |
 | `cfm-CHW066` | `wifi.rsc: others {k}: near nennt {apn}, nicht im Inventar` |
-| `cfm-CHW067` | `wifi.rsc: others {k}: near nennt {apn} ohne Rolle ap oder capsman und ist nicht der CAPsMAN` |
+| `cfm-CHW067` | `wifi.rsc: others {k}: near nennt {apn} ohne Rolle ap oder capsman` |
 | `cfm-CHW068` | `wifi.rsc: radios {apn} 2={pf} überdeckt {k} ({type} Kanal {c}, {fz} MHz)` |
 | `cfm-CHW069` | `wifi.rsc: steer: Band {bb} fehlt in channels` |
 | `cfm-CHW070` | `wifi.rsc: steer {bb}: threshold {threshold} ist kein Pegel in dBm (-100..-40)` |
@@ -508,6 +508,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-MGR070` | `inventory.rsc war nicht lesbar oder wurde gerade geändert - nicht gespeichert, sonst fehlten Geräte. Bitte noch einmal` |
 | `cfm-MGR071` | `{job} abgelehnt: User {u} ist nicht angemeldet` |
 | `cfm-MGR072` | `Ein anderes Release oder ein Ring-Aufstieg läuft noch - bitte gleich noch einmal` |
+| `cfm-MGR073` | `kein Gerät hat die Rolle capsman, es gibt aber APs oder eigene Radios - die Manifeste bleiben, wie sie sind. Gib die Rolle im Inventar einem Gerät, z.B. dem Manager (DW1.5.1)` |
 
 <a id="nbx"></a>
 ## NBX – NetBox

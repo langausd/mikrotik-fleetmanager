@@ -644,8 +644,17 @@
     return L.join("\n") + "\n";
   }
 
-  function generate(w, tpl) {
-    const work = tpl.work[w.lang], f = {};
+  // With APs exactly one device needs the role capsman (DW1.5.1). If the planning does not name one, the primary manager
+  // gets it; wizard.json keeps the planning as it is
+  function withCapsman(w) {
+    const cfm = cfmDevices(w), mgr = primary(w);
+    if (!mgr || !cfm.some((d) => has(d, "ap")) || cfm.some((d) => has(d, "capsman"))) return w;
+    const role = roles(mgr).map((r) => (r === "manager" ? "capsman,manager" : r)).join(",");
+    return Object.assign({}, w, { devices: w.devices.map((d) => (d === mgr ? Object.assign({}, d, { role: role }) : d)) });
+  }
+
+  function generate(plan, tpl) {
+    const w = withCapsman(plan), work = tpl.work[w.lang], f = {};
     f["global.rsc"] = genGlobal(w, work["global.rsc"]);
     f["vlans.rsc"] = genVlans(w, work["vlans.rsc"]);
     f["wifi.rsc"] = genWifi(w, work["wifi.rsc"]);
@@ -658,7 +667,7 @@
     f["STAND.md"] = genStand(w, tpl);
     f["ONBOARDING.md"] = genPlan(w, tpl);
     if (queueDevs(w).length > 1) f["onboarding-queue.csv"] = genQueueCsv(w);
-    f["wizard.json"] = dumps(w);
+    f["wizard.json"] = dumps(plan);
     return f;
   }
 

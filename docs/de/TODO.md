@@ -1,203 +1,68 @@
 # TODO – geplante Verbesserungen
 
-## Übersicht offener Punkte (Stand 2026-12-17)
+## Übersicht offener Punkte (Stand 2026-12-25)
 
-Erledigtes steht in [DONE.md](DONE.md): der Verlauf, die erledigten Punkte mit ihren Nummern und die
-behobenen Fehler. Ist von einem Punkt nur ein Rest offen, steht er hier gekürzt auf diesen Rest, der frühere
-Text ebenfalls dort. Neue Punkte bekommen die nächste freie Nummer (zuletzt vergeben: 129). Was auf Hardware und im Labor
-geprüft ist: [TEST-STATUS.md](TEST-STATUS.md). Offen, grob nach Nutzen:
+Hier steht nur, was noch offen ist. Erledigtes mit Nummern, Verlauf und behobene Fehler: [DONE.md](DONE.md). Was auf
+Hardware noch zu prüfen ist: [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). Neue Punkte bekommen die nächste freie
+Nummer (zuletzt vergeben: 134).
 
-* **Release 0.9.1 (2026-12-21):** GitHub-Pre-Release `v0.9.1` (Notes [release-notes/0.9.1_de.md](../release-notes/0.9.1_de.md)),
-  `v0.9.1-dev` in `main` zurückgeführt. Auf Hardware bestanden: 109, 110, 111, 116, 117, 124, DG4.4.1; weiter offen
-  in TEST-STATUS „Offen auf Hardware“ und den Notes unter „Ungeprüft auf Hardware“.
-* **Release 0.9.2 (2026-12-24):** GitHub-Pre-Release `v0.9.2` (Notes [release-notes/0.9.2_de.md](../release-notes/0.9.2_de.md)),
-  Tag in `main` (1.0) gemergt. Erledigt damit 37, 51, 69, 112, 118, 128, 129; auf Hardware auch 58. Nachtrag auf
-  Hardware: 69 mit nur einem Router am ersten Standort. Bekannt offen: Downgrade-Sperre von 7.26 (49), `cfm-APL078`
-  im Labor nicht prüfbar (129).
-* **Neu 2026-11-11, Labor grün (12.11.):** Standortkopplung (15, DR4.3) mit DynDNS (DR4.4) und Freigaben nach Domain
-  bzw. je Client (20, DR2.8/DR2.9) sind umgesetzt und im Labor bestanden (`e2e-vrrp.sh` 164, `e2e.sh` 477). Nächster
-  Schritt: Rollout an beiden Standorten (Site-Overlays vorbereitet, Reihenfolge Admin-Guide 8.17), Hardware-Test (80).
-  Netinstall/Branding: Plan in [NETINSTALL.md](NETINSTALL.md), Umsetzung 79.
-  *Nachtrag 2026-11-12:* Der LAN-LAN-Tunnel der Fritz!Boxen bleibt vorerst (DR3.2.1: `asymRouting` mit Netzen, damit
-  Hosts mit Gateway VIP darüber erreichbar sind; DR4.3.1: Standort ohne `pubkey` nur vorbereitet). Reihenfolge des
-  Nutzers: erst die offenen Tests an Standort B (74, *erledigt 2026-11-28*), dann cfm-Tunnel vorbereiten, A/B-Messung
-  gegen den Fritz-Tunnel (81).
-* **Neu 2026-11-16 (Hardware), abends umgesetzt (unbeaufsichtigt, Labor):** Fallback weiterer SSIDs über eigene lokale
-  virtuelle APs und das Skript `cfm-fallback`, `slaves-static` entfällt samt Resten (84, 85 → DW1.12); `txPower`, Pool
-  je AP und Band aus (72 → DW3.7); 5-GHz-Pool der Vorlage mit DFS (87 → DW3.6); Hinweis in `upload-seed.sh` (86).
-  *Hardware 2026-11-18 (v40) bestanden* bis auf die Isolation nach dem Wiederverbinden (→ 94); offen aus DW3.7 der
-  Pegeltest von `txPower` am CAP ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
-* **Neu 2026-11-24:** 55 (NetBox) entschieden als Variante C: in NetBox planen (Geräte, Kabel, Ports mit
-  cfm-Profil als Custom Field, VLANs, Prefixe, alle IPs), Abgleich gegen Soll und Ist nur auf Wunsch, aus NetBox
-  per Custom Script auslösbar, das im NetBox-Container läuft; Tunnel als NetBox-Objekte; einmaliger Start-Import;
-  NetBox schreibt nicht in die Site-Daten (DT2.2). *Baustein 1 umgesetzt (DT2.3, Labor 562/563):* `$cfmNetbox` (Soll als JSON),
-  Ethernet-Ports im Agent-Status, `tools/netbox-compare.py` (Admin-Guide 8.21). *Baustein 2 vorbereitet (25.11.):*
-  `tools/netbox-import.py`. *2026-11-28:* Start-Import und Abgleich am zweiten Standort gegen die echte NetBox (DT2.6,
-  DT2.7, siehe 55).
-* **Neu 2026-11-25, erledigt 2026-11-26 (Nachtschicht):** 99 (Flottenzustand für Home Assistant, DU4.5), 100 (von
-  BPDU-Guard gesperrte Ports melden, DU4.4) und 101 (Onboarding prüft `device-mode`, DO1.9), dazu 98 (DR1.6); Hardware
-  offen ([TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
-* **Neu 2026-12-15 (Review für 1.0, Nutzer: offensichtliche Fixes direkt, Rest nach Rückfrage):** *umgesetzt auf
-  main:* `cfm-lease.sh` ohne Passwort in der Prozessliste, `cfm-lease` mit zwei Aufrufen zugleich (auch 0.9.1,
-  Werkzeuge), Watchdog neben einem laufenden Apply (DG2.3.1), Merker zwischen Apply und Manager-Befehlen (setzen, dann
-  prüfen), Bootstrap mit `flash/` als Disk, Übergänge vor 0.9.0 und von 0.9.0 → 0.9.1 entfernt (1.0 setzt 0.9.1
-  voraus). Labor offen. Größere Themen für Folgesitzungen: 126 (SSH-Host-Keys statt Prüfung aus, *erledigt 2026-12-17 als Schalter
-  `sshHostKeys`, DS1.5.1*), 127 (Home Assistant über
-  api-ssl, *erledigt 2026-12-17, DU2.1.1, siehe [DONE.md](DONE.md#erledigte-punkte)*); 125 (Kern-Dateien schlanker) *am selben Tag anders gelöst: Kommentare gehen nicht mehr auf die Geräte
-  (DG1.9), siehe [DONE.md](DONE.md#erledigte-punkte)*.
-* **Neu 2026-12-09 (Nutzer, Plan 1.0): 123 – Kompaktheit auf kleinen Geräten (hEX, CRS328):** `tools/footprint.py`
-  rechnet die cfm-Dateien je Gerät nach (Grenze von `/file get`, Budget), der Agent misst je Apply Dauer, RAM und
-  Größe, `$cfmPerf` zeigt sie. Offen: Labor (`e2e.sh`) und Messung auf hEX und CRS328, danach Budget festlegen.
-* **Neu 2026-12-10 (Nutzer, Befund zwischen den Standorten): 122 – DNS zum anderen Standort über das VPN des
-  Internet-Routers**, *umgesetzt am selben Tag (DR4.3.2, `sites` → `"via"="wan"`, Labor `e2e-vrrp.sh` 221/221), Overlays
-  beider Standorte vorbereitet (ohne Release), Hardware offen, siehe [DONE.md](DONE.md#erledigte-punkte)*.
-* **Neu 2026-12-08 (Nutzer, nach 0.9.1): 119 – Labor-Skripte zweisprachig** (bekannter Fehler 0.9.1), *erledigt
-  2026-12-17 anders: nur englisch (Nutzer), siehe [DONE.md](DONE.md#erledigte-punkte)*.
-* **Neu 2026-12-07 (Hardware, Prüfliste 0.9.0 abends): 118 – zwei Befunde zur Entscheidung:** doppelte Geräte in
-  Home Assistant mit Namen `cfm:dns:<host>` und Antworten an den anderen Standort per ICMP-Redirect am Router vorbei.
-  *Redirect 2026-12-08 entschieden (so lassen, DR3.2/8.13); HA: wohl ein Gerät mit zwei MACs, Prüfung beim Nutzer.*
-* **Neu 2026-12-07 (Nutzer, für 0.9.1): 117 – eigene DNS-Einträge (A, AAAA, CNAME) zentral in `dns.rsc`**, *umgesetzt
-  2026-12-07 (DN3.3), Labor bestanden (Bestätigungslauf 8.12.), Hardware bestanden 21.12. (0.9.1), siehe
-  [DONE.md](DONE.md#erledigte-punkte)*
-* **Neu 2026-12-06 (Nutzer, für 0.9.1): 116 – cfm-Editor zeigt nach abgelaufener Anmeldung leere Dateien ohne
-  Hinweis** (am ersten Standort als 110 notiert, Nummer schon vergeben; bekannter Fehler 0.9.0), *erledigt
-  2026-12-07 (Branch `dev-0.9.1`, Browser-Test `cfm-editor-browser-test.py`), Hardware bestanden 16.12. (0.9.1), siehe
-  [DONE.md](DONE.md#erledigte-punkte)*.
-* **Neu 2026-12-07 (Hardware, Prüfliste 0.9.0): 115 – sechs Fehler aus der Prüfung**, *behoben in der Nachtschicht
-  (Branch `dev-0.9.1`, siehe [DONE.md](DONE.md#erledigte-punkte))*: Lease an andere MAC, Zielport beim Onboarding,
-  Umlaute im Log, Ablage auf `flash/` als Disk, SNMP SHA256 vor 7.25, Uhr in der Probe. Hardware offen.
-* **Neu 2026-12-06 (Nutzer): 113 – Konfigurations-Wizard für neue Standorte**, *umgesetzt am selben Abend (Branch
-  `dev-0.9.1`, Labor `e2e-wizard.sh` 24/24, siehe [DONE.md](DONE.md#erledigte-punkte))*; offen bleibt **114 –
-  Onboarding-Warteschlange am Manager** (*umgesetzt 2026-12-09, DO2.4, Labor 52/52*). Nächster Schritt für
-  113: ein echter Standort mit dem Wizard.
-* **Neu 2026-12-06 (Nutzer): 112 – NetBox-Import legt Kabel zu Geräten außerhalb von cfm an**, wenn der
-  LLDP/MNDP-Nachbar eindeutig zu einem Gerät und Interface in NetBox passt; Abgleich erkennt den Alternativ-Modus
-  eines umschaltbaren Ports. *Einfache Teile im Abgleich umgesetzt 2026-12-08 (0.9.1), Import für 0.9.2.*
-* **Neu 2026-12-06 (Hardware, Prüfliste 0.9.0 am ersten Standort): 111 – Kleinigkeiten in den Ausgaben**
-  (`$cfmStatus`, `$cfmPlan`, `$cfmChannels`, Log von `cfm-drop6`); Nutzer: im Anschluss an 0.9.0 in 0.9.1 beheben.
-  *Erledigt 2026-12-08 (DR2.5.2), Hardware bestanden 17.12. (0.9.1), siehe [DONE.md](DONE.md#erledigte-punkte).*
-* **Neu 2026-12-06 (Labor, Nachtschicht 0.9.1): 110 – nach einem kurzen Master-Ausflug (DR1.5) bleiben DHCP und
-  WireGuard auf dem Backup an** (einmal in vier VRRP-Läufen, Router-Code wie 0.9.0). *Erledigt 2026-12-08 (DR1.5.1):* `on-backup` nach 7 s noch einmal;
-  Hardware bestanden 17.12. (0.9.1), siehe [DONE.md](DONE.md#erledigte-punkte).
-* *Erledigt 2026-12-06 (Nachtschicht, Branch `dev-0.9.1`):* 109 (DP1.5), Hardware bestanden 21.12. (0.9.1), siehe [DONE.md](DONE.md#erledigte-punkte).
-* **Neu 2026-12-05 (Hardware): 109 – Switch-Chip übernimmt einen Profilwechsel erst nach Aus/Ein des Bridge-Ports**
-  (hAP be³ Media, 7.25.2).
-* **Neu 2026-12-03 (Nutzer): 108 – Doku und Framework zweisprachig bis `1.0.0` (DG1.7).**
-* **Neu 2026-12-01 (Nutzer): 106 – erstes Release des Frameworks, geplant fürs Wochenende 5./6.12.** *Erledigt
-  2026-12-08: 0.9.0 als GitHub-Pre-Release, siehe [DONE.md](DONE.md#erledigte-punkte); Ablauf künftiger Releases:
-  [RELEASE.md](RELEASE.md).*
-* **Neu 2026-12-01 (Hardware, erster Standort, 7.25.2):** 104 (`$cfmWifiScan` wartet die CAC nicht ab; *umgesetzt
-  1./2.12., DW3.9.3*) und 105
-  (Tabellenköpfe: fett, Einheiten; *erledigt 1./2.12., DU1.6*); 95 auf Hardware bestanden, 96 für 5 GHz bestanden (6 GHz offen); MLO-Schutz ohne
-  MLO und das Gast-Limit je Client bestanden (TEST-STATUS). Der erste Standort braucht für 103 keinen Umstieg.
-* **2026-11-30 (Tag):** `$cfmPlan` von `mgr-check.rsc` nach `mgr-show.rsc` (73), die Übergangsprüfungen zu
-  `authorized_keys` (DS3.3) und `skipDfs` (DW3.10) entfernt; Labor `e2e.sh` 608/608 mit 7.25.1 und 7.25.2.
-* **Neu/erledigt 2026-11-30 (Nachtschicht):** MLO-Schutz für die eigenen Radios des CAPsMAN (48, DW2.3.2); 103
-  umgesetzt (DM1.3.1, `tools/lower-names.sh`, Umstieg je Standort offen); 102 Rest teilweise (DN1.3.1: Sweep
-  gelöschter Gäste, REST-Passwort aus dem Vault); 55: `--ist` als Job in NetBox (DT2.8, Custom Script *cfm-Ist*).
-* **Neu 2026-11-28:** 103 (Dateinamen der Geräte klein schreiben, Nachtrag zu DM1.3; vor dem Bau Übergang klären);
-  97 und 74 erledigt (Hardware, zweiter Standort); Fehler „PPSK-Passphrase vor dem Release“ am selben Tag behoben
-  (Labor; DONE, Behobene Fehler); 55: NetBox-Start-Import am zweiten Standort (DT2.6 VRF, DT2.7).
-* **Neu 2026-11-26:** 102 (neue Systeme von außen als Lease eintragen) *umgesetzt am selben Tag (DN1.3, Admin-Guide
-  8.22, Labor `e2e.sh` 14p)*: Skript `cfm-lease` am Primary (SSH/REST), `tools/cfm-lease.sh`, Proxmox per Timer und Hook
-  der Community Scripts (`tools/pve/`). Rest siehe 102.
-* **Neu 2026-11-22 (Nachtschicht):** 6 erledigt (Plan-Bericht über 60 KB, DONE); 62 vorbereitet (`tools/wlan-btm.py`,
-  Hardware-Test mit 97); Konzept 802.1X/RADIUS für 65b in [RADIUS.md](RADIUS.md) (Fragen an den Nutzer offen).
-* **Neu 2026-11-18 (Hardware, Rollout DW1.12):**
-  * **94 – Gast-Isolation nach dem Wiederverbinden und im Fallback** (DW1.12.2): *erledigt, Hardware bestanden
-    2026-11-23 (v42)*, siehe [DONE.md](DONE.md#erledigte-punkte).
-  * **95 – Kanalvorschlag 5 GHz auf Hardware korrigiert** (*umgesetzt 19.11. nachts, DW3.9.1, Labor; nur
-    Framework-Upload, kein Release*): `cfmScanBlk` versteht `5500/ax/Ceee/D` und `/I`; Kanal und Sendeleistung
-    werden vor dem Scan gelesen; `$cfmCheck` warnt nicht mehr bei `radios`/`txPower` für den Manager als CAPsMAN
-    (cm1). Hardware: nächster `$cfmWifiScan band=5` am Standort („Aktuell“ mit 80 MHz, keine Rollen-Warnung zu cm1);
-    6 GHz erstmals an einem Standort mit 6-GHz-Radios. *Hardware 19.11. (5 CAPs, hAP be³ als CAPsMAN, 7.25.1):
-    „Aktuell“ mit Breite und `/D`/`/I` richtig, keine Rollen-Warnung; Leistung nicht bestanden → 96.*
-* **Neu 2026-11-19 (Hardware, zweiter Standort), in der Nacht umgesetzt (unbeaufsichtigt, Labor):**
-  * **96 – `$cfmWifiScan`: Leistung, Suche, 6 GHz** (*umgesetzt 20.11., DW3.9.2, Labor; Hardware offen*):
-    1. *Leistung als EIRP:* `monitor` meldet `tx-power` am Anschluss, RouterOS zieht `min-antenna-gain` ab (hAP ax³ 8 dBm
-       auf 5745 = 14 EIRP). Der Scan liest den Gewinn mit (`g`), rechnet EIRP und sagt in „Leistung vor dem Scan“, was
-       er annimmt; an der Grenze gemessen = „Reserve bis 30 angenommen“, zählt nur 1 je dB (schwächere Radios per `txPower`).
-       `$cfmChannels` mit Spalte `DBM`.
-    2. *Suche:* Start beim laufenden Plan, beste K je AP aus verschiedenen Blöcken, Paar-Tausch.
-    3. *6 GHz/freies Spektrum:* Vorschlag auch ohne gemessene Netze, APs ohne Radio im Band übersprungen.
-    4. *Radar beobachten:* erster DFS-Pin auf Hardware (5500/80, CAC ohne Logzeile) – beim ersten Treffer Meldung und
-       Verhalten in ROUTEROS-QUIRKS festhalten.
-    5. *`minSignal`:* wirkt nur auf Bändern ohne `drop` – Admin-Guide, Vorlage und `$cfmCheck`-Hinweis.
-    Dazu (Nutzer): **MLO je SSID** (DW2.3.1, Hardware-Test ohne/mit MLO → 48), **`wifiDebug`** statt Handeintrag
-    (DU3.5), **Editor** „Kanäle“/„WLAN-Scan“ mit Übernehmen (DT3.5), Admin-Guide **8.19 WLAN-Kanäle planen**.
-    Hardware: `$cfmWifiScan band=5` am Standort (Leistungszeile plausibel, „breit“ ≤ Aktuell), `band=6` mit Vorschlag,
-    Editor-Knöpfe im Browser, `wifiDebug` am CAPsMAN, MLO-Test (48).
-* **Neu 2026-11-21:**
-  * **92 – DFS je AP** (*umgesetzt 21.11., DW3.10, Labor; Hardware offen*): `skipDfs` ersetzt durch `dfs` = höchste
-    erlaubte CAC (`no-cac` | `1min-cac` | `10min-cac`), unter `channels` und je AP (`"dfs"={"ap1"="10min-cac"}`); die
-    Kanal-Objekte je AP aus `radios` erben den Wert (bisher ohne `skip-dfs-channels`). Beide Standorte sind auf `dfs`
-    umgestellt; der Fehler zu `skipDfs` in `$cfmCheck` ist seit 2026-11-30 wieder entfernt (cfm ignoriert den
-    Schlüssel). Hardware: `cfm-5g-<AP>` mit `skip-dfs-channels` nach `dfs` (TEST-STATUS, Offen auf Hardware).
-  * **97 – 5-GHz-Steering erreicht das Handy nicht**: *erledigt 2026-11-28 (Hardware, Ursache am Client: Samsung
-    stellt 802.11v je SSID selbst ab)*, siehe [DONE.md](DONE.md#erledigte-punkte).
-* **Neu 2026-11-17 (Hardware, Entscheidungen des Nutzers), Umsetzung über Nacht:**
-  * **88 – Index unter `/interface/wifi`** (DW1.12): RouterOS zeigt dort den Kommentar des Datapaths an jedem
-    Interface ohne eigenen (`cfm:wdp…`); der Plan wollte Radios und Slaves entfernen. Fix im Arbeitsstand
-    (`cfmIdxPat`, Reste-Aufräumen ignoriert `cfm:wdp…`), Labor grün (17.11. abends, 503/504, der eine Fehler ein
-    Zeitproblem im DNS-Test); *Hardware bestanden 18.11.* (Probelauf ohne `entfernt: … wdp…`).
-  * **89 – Kanalbreite je AP und Band** (Option 2, *umgesetzt 17./18.11. DW3.8, Labor; Hardware 18.11.: Warnung
-    zur Blockgrenze wie erwartet, Kanalplan mit `/80` und `/40` läuft*): `radios` `"5"="5500/80"` – ohne `/` gilt die Breite aus
-    `channels`. `$cfmCheck`: Block darf nicht über 5725 MHz (EU) reichen. Anlass: ap1 und ap2 im selben 80-MHz-Block
-    132–144, der bis 5730 reicht; nur zwei zulässige 80-MHz-Blöcke für drei APs, die sich hören.
-  * **90 – Vorlage DW3.6 korrigieren** (*umgesetzt, DW3.8: Pool 5180–5240, 5500–5560*): 5660–5700 im Pool nur bis 40 MHz (80 MHz → 5650–5730).
-  * **91 – `$cfmChannels`/`$cfmWifiScan`** (*umgesetzt: live vom CAPsMAN mit `*`, ohne virtuelle APs, Switch-Spalte; Hardware 18.11.: zeigt den neuen Plan nach `cfm-reprov`*): Status und live (`monitor`) wichen ab, die Kanäle wechselten am Abend
-    mehrfach (2,4 GHz: ap1 2437 → 2462, ap2 2412 → 2437 – löst der Scan selbst eine Neuwahl aus?); prüfen, woher
-    der Status die Kanäle nimmt und wie alt sie sind. Virtuelle APs (wifi9–17) als leere Zeilen, Spalte SWITCH bei cm1
-    „ap1“.
-  * **93 – `$cfmWifiScan` mit Vorschlag für 5 GHz** (Nutzer; *umgesetzt in der Nacht 17./18.11., DW3.9, mit 6 GHz,
-    Labor; erster Einsatz 18.11.: Plan „breit“ übernommen, Fehler → 95*): Kandidaten je AP = Primärkanal × Breite aus dem Pool,
-    Nebenbedingungen (EU-Bandgrenzen, `skipDfs`, DFS/CAC im Fallback, Sendeleistung je Teilband), Überlappung der
-    belegten Blöcke statt nur des Primärkanals, fremde Netze mit ihrer Breite aus dem Scan. Setzt 89 voraus. Erst
-    Konzept mit Fragen an den Nutzer, dann Umsetzung. **Konzept (Entwurf 2026-11-17):**
-    1. *Kandidaten* je AP: (Primärfrequenz, Breite) mit Primärkanal im Pool bzw. Pin-Liste des AP und vollständigem
-       Block in einem zulässigen Teilband (5150–5250, 5250–5350, 5470–5725; 5725–5850 nur, wenn im Pool), ohne
-       Wetterradar 5600–5650 (außer Erlaubnis je AP, 92). Breiten bis `width` aus `channels`. Drei APs ≈ 15 Kandidaten
-       je AP → ~3400 Pläne, vollständig; ab 5 APs reihum wie bei 2,4 GHz.
-    2. *Störung* = Überlappung der belegten Blöcke in MHz (statt Kanalabstand), gewichtet mit `w(Signal) = s + 95`;
-       fremde Netze mit dem Block aus dem Scan (`5700/ax/eeCe` → 80 MHz 5650–5730), eigene Nachbarn doppelt. Nur ein
-       Bruchteil der Überlappung zählt, wenn ein fremdes Netz nur seinen Nebenkanal bei uns hat? (Frage A)
-    3. *Nutzen der Breite*: Bonus je AP proportional zur Breite (40 = 1, 80 = 2, 160 = 3?) mal einem Gewicht `bw`
-       (Frage B: wie viel Störung ist eine Verdopplung der Breite wert?).
-    4. *Sendeleistung*: Bonus, wenn das Teilband mehr EIRP erlaubt und das Radio sie ausschöpft (Landeslimit aus
-       `monitor` → `tx-power` je Kanal ist bekannt, sobald der AP dort sendete; sonst Tabelle EU: 23/23/30 dBm)
-       (Frage C: Tabelle fest oder gemessen?).
-    5. *DFS*: Malus für DFS an APs mit Fallback (60 s CAC), höher bei Wetterradar (600 s); am CAPsMAN-Gerät selbst 0
-       (Frage D: fester Malus oder Schalter „AP darf DFS“ je AP?).
-    6. *Ausgabe*: zwei Pläne – „breit“ (bw hoch) und „robust“ (bw niedrig, keine Überlappung eigener APs) – je mit
-       Zeile `radios` (Pins mit `/<Breite>`, 2,4-GHz-Pins der letzten Messung übernommen) und den Kosten-Anteilen.
-    **Entscheidungen (Nutzer, 2026-11-17):** A – Überlappung mit unserem Primär-20-MHz voll, sonst ×0,5 × Anteil der MHz;
-    B – zwei Pläne „breit“ (Bonus je Verdopplung ≈ fremdes Netz −75 dBm voll überlappend, w = 20) und „robust“ (kein
-    Breitenbonus, eigene APs ohne Überlappung); C – Leistung gemessen (`tx-power` aus `monitor` je Radio und Teilband,
-    soweit bekannt), sonst EU-Tabelle begrenzt auf das bekannte Maximum des Radios, Bonus je dB; D – DFS-Malus nur an
-    APs mit Fallback (Rolle `ap`), Wetterradar höher, CAPsMAN-Gerät ohne Malus; E – **6 GHz gleich mit** (PSC-Raster,
-    kein DFS; Test an einem Standort mit zwei 6-GHz-Radios). **Umgesetzt** wie entschieden; abweichend vom Entwurf
-    oben: Kandidaten aus dem Pool, `all=yes` für alle EU-Kanäle (der Pool aus TODO 90 enthält 5660 nicht mehr);
-    Suche über die je AP besten K Kandidaten statt aller ~3400 Pläne, danach zwei Runden reihum.
-* **74 erledigt 2026-11-28** (Hardware, zweiter Standort; am ersten Standort schon vorher): Fallback der Gast-SSID mit
-  Rückkehr und Isolation, zwei Gäste an verschiedenen APs, PPSK mit normaler und eigener Passphrase samt AP-Wechsel,
-  siehe [DONE.md](DONE.md#erledigte-punkte).
-* **Vorbereitet, Test nur mit Hardware vor Ort** (Code fertig, standardmäßig aus): 39 (Steering je Band +
-  Mindestsignal, DW2.4) läuft seit 2026-10-17 an einem Standort ([TEST-STATUS.md](TEST-STATUS.md#bestanden)).
-* **Nur mit Hardware:** die Punkte unter „Offen auf Hardware“ in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). Das eingebaute Update
-  (38, DV1.5) lief über den Spiegel (hEX) und per `via=internet` (CRS, 7.25).
-* **RouterOS 7.25:** stable seit 2026-10-22, beide Standorte seit 2026-10-26/28 darauf, der zweite seit 2026-11-28
-  auf 7.25.2 ([TEST-STATUS.md](TEST-STATUS.md)); offen aus 48: MLO an den CAPs, danach FT für MLD (DW2.3).
-* **Im Einsatz an einem Standort:** 25 (Zertifikate für WebFig/API, DS3.6, seit 2026-11-23; Rest siehe 25).
-* **Zurückgestellt:** 22 (Disk-Logging
-  – ein externer Syslog-Server ist geplant; *seit 2026-11-01 an einem Standort in Betrieb, Graylog 8.15*).
-* **Vorbereitet, Test nur mit Hardware:** MLAG auf CRS3xx (Hardware-Offload, Ausfall eines Knotens,
-  Umbau im laufenden Betrieb), isolierte VLANs an echten APs (seit 2026-11-04 im Betrieb an einem Standort; der
-  CAPsMAN gibt `interface-list` **nicht** an die CAPs weiter; zwei Gäste an verschiedenen APs bestanden 2026-11-28,
-  es greift die Schlussregel `drop`) und an Switch-Ports mit `hw=no`.
-* **Größere Ausbauten:** 13, 14, 16, 18 sowie 79 (Netinstall-Station und Branding-Paket, Plan in
-  [NETINSTALL.md](NETINSTALL.md)).
-* **Offen im Verbesserungsplan:** 13, 14, 16, 18, 21–23, 25, 48, 49, 54, 55, 58, 62, 63, 65, 67, 68, 73, 75,
-  79–81, 102, 103, 108, 121.
+**Vor 1.0**
+
+| Nr. | Punkt | Was fehlt |
+|---|---|---|
+| 123 | Kompaktheit auf hEX und CRS328 | mit 1.0 messen (`$cfmPerf`): Import halb so lang (DG4.8), weniger Flash (DG4.7.1) |
+| 25 | WebFig nur per HTTPS | zweiter Standort, danach `www` im Management abschalten |
+| 131 | Privater Host-Key kurz als Datei | klären, ob ein lesender User ihn in dieser Sekunde holen kann |
+| 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken, Labor grün: an beiden Standorten ringweise einspielen |
+
+**Sicherheit**
+
+| Nr. | Punkt | Was fehlt |
+|---|---|---|
+| 130 | Altes Manifest noch einmal ausliefern | entscheiden, ob der Agent ältere Versionen ablehnt |
+| 132 | Gefälschte Absender aus dem Management-Netz | auf Routern Pakete mit Management-Absender an anderen Interfaces verwerfen |
+| 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |
+
+**Falls es noch ein 0.9.3 gibt:** Diese Fixe betreffen auch 0.9.2 und lassen sich einzeln übernehmen: **neue Geräte mit
+`flash/` lassen sich mit 0.9.2 nicht aufnehmen** (`2cb8105`, Abhilfe `/file/add type=directory name=flash/cfm`), Aufnahme mit
+geprüfter Seriennummer (DS1.3.1, `ce90edc`), Signer nur für den eigenen Namen (DS3.6.2, `d87f4e7`), IPv6-Ziel `wan` (DR5.3,
+`3db64ff`), `cfm-lease` und `cfm-netbox-run` nur für ihren User (DS3.7, `614566c`), Sperre für die
+gemeinsamen Daten (DM2.4, `$cfmDataLock`: Der Tick konnte ein Release mit Fehlern abbrechen lassen, die es nicht gibt),
+**Inventar lesen ohne gemeinsame Globale** (DM2.6, `$cfmParseVar`/`$cfmInvSave`: Mit Pech blieb nach einer Aufnahme nur das
+neue Gerät im Inventar).
+
+**WLAN**
+
+| Nr. | Punkt | Was fehlt |
+|---|---|---|
+| 48 | MLO (Wi-Fi 7) mit schnellem Roaming | an einem AP testen, dann über eigene Radios des CAPsMAN entscheiden |
+| 58 | Schaltbare SSID | bleiben beim Abschalten von `capsmanRadios` Interfaces stehen? |
+| 62 | Mitschnitt der Wechselvorschläge | nur noch optional |
+| 23 | APs mit `wifi-qcom-ac` | erst mit einem solchen Gerät |
+
+**Netz und Standorte**
+
+| Nr. | Punkt | Was fehlt |
+|---|---|---|
+| 80, 81 | Standortkopplung | Messung gegen den Tunnel der Internet-Router, danach entscheiden; DynDNS per Anbieter-API |
+| 67 | VIP als Gateway | Ausfall des Internet-Routers prüfen; Ziel: Transfernetz |
+| 13 | IPv6 | Hardware; VRRP, feste Adressen, isolierte VLANs |
+| 68, 63 | DNS und Zeit | alte Resolver abbauen; OpenBeken-Uhrzeit prüfen |
+
+**Betrieb und Werkzeuge**
+
+| Nr. | Punkt | Was fehlt |
+|---|---|---|
+| 79 | Branding-Paket und Netinstall | Paket bauen, Hardware |
+| 49 | RouterOS 7.26 | mit stable: Befundliste abarbeiten |
+| 121 | Wizard für laufende Netze | zweiter Durchlauf auf Hardware |
+| 55 | NetBox | Übernahme (`netbox-adopt.py`) gegen die echte NetBox |
+| 102 | Leases aus Proxmox | Hardware; CNAME beim DNS-Anbieter automatisch anlegen |
+| 54 | LibreNMS | Geräte per API anlegen |
+| 73, 75, 21 | Kleinere Prüfungen auf Hardware | siehe unten |
+| 18 | Git als Arbeitsort mit Review | nur bei mehreren Admins |
+| 22 | Log auf Disk | zurückgestellt, der Syslog-Server deckt das ab |
+| 133 | Code-Kommentare englisch | entscheiden, ob vor 1.x |
 
 ## Onboarding: weitere Wege in den Onboarding-Zustand
 
@@ -309,7 +174,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
 
 ### Größere Ausbauten
 
-13. **IPv6 – Rest** (*Grundgerüst umgesetzt 2026-12-03, DR5.1, Admin-Guide 8.24, Labor `e2e.sh` 14r*: Präfix fest oder
+13. **IPv6 – Rest** (*Grundgerüst umgesetzt 2026-12-03, DR5.1, Admin-Guide 10.6, Labor `e2e.sh` 14r*: Präfix fest oder
     per DHCPv6-PD, ULA, SLAAC mit DNS im RA, Firewall nach Zonen). Offen: Hardware (TEST-STATUS); IPv6 mit VRRP
     (Umschalten von RA und Firewall-Zustand, PD je Router); Freigaben je Client für IPv6 (DR2.9;
     Freigabelisten und `mtupdate`: DR5.2, Labor grün 10.12.); isolierte VLANs (DP3.1); feste Adressen/DNS-Namen für IPv6; IPv6 auf den Management-Adressen der Geräte.
@@ -351,7 +216,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     (aus den gemeldeten Paketen), wenn ein AP das Paket hat.*
 <!-- -->
 25. **WebFig per HTTPS – Rest** (umgesetzt 2026-11-23: DS3.6, Zertifikate einer öffentlichen CA für `www-ssl` und
-    `api-ssl`, Schlüssel auf dem Gerät, Signer `tools/cert-signer/`; Labor `e2e.sh` 14n, Admin-Guide 8.20; Hardware
+    `api-ssl`, Schlüssel auf dem Gerät, Signer `tools/cert-signer/`; Labor `e2e.sh` 14n, Admin-Guide 11.9; Hardware
     2026-11-23 an einem Standort mit drei Geräten bestanden, TEST-STATUS). **Offen:** zweiter Standort, danach `www` in den Management-Netzen
     abschalten (auf Routern bleibt es für die DNS-Selbstbedienung, DN3.2); Home-Assistant-Integration auf `api-ssl` umstellen (8.20, 6.7).
     *Meldung per `notify` bei TLS-Fehler oder Ablauf in weniger als 14 Tagen umgesetzt 1./2.12. (DS3.6.1, Labor).*
@@ -383,9 +248,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     Befunde aus 7.26rc2, die cfm betreffen (zu tun mit stable):
     * **Downgrade-Sperre im device-mode:** `allowed-versions` (7.26rc2: `7.24.4..7.*`, …); ältere Pakete
       installiert RouterOS nicht (Log `system,error … not allowed by device-mode`), ändern nur mit Bestätigung am
-      Gerät. `$cfmUpgrade` prüft das nicht, der Agent meldet nach dem Neustart nur `APL057`. Mit stable:
-      `allowed-versions` in den Gerätestatus, `$cfmUpgrade`/`check=yes` lehnt ein Ziel außerhalb ab, der Agent nennt
-      den Grund. Labor: Downgrade-Ziel in `e2e.sh` 13 von 7.24.1 auf eine erlaubte Version (7.24.5) anheben.
+      Gerät. *Erledigt 2026-12-25 (DV1.7), die Sperre steckt schon in 7.25.3.*
     * **wifi: CAPsMAN-Interfaces nach Radioverlust nicht entfernbar** – behoben in 7.26; unter 7.25 kann das Aufräumen
       von TODO 58 (DW4.2.1) an solchen Interfaces `WIF051` melden. Auf Hardware beobachten.
     * **wifi-qcom: antenna-gain wirkt auf die Sendeleistung** – `txPower` je AP (DW3.7) und die Prüfung der Grenzen
@@ -411,9 +274,9 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       setting to the switch port menu“ (cfm setzt beides nicht).
 <!-- -->
 <!-- -->
-54. **LibreNMS – Rest** (umgesetzt: DU4.3, Admin-Guide 8.12; SNMP und Syslog auf Hardware bestanden,
+54. **LibreNMS – Rest** (umgesetzt: DU4.3, Admin-Guide 11.5; SNMP und Syslog auf Hardware bestanden,
     [TEST-STATUS.md](TEST-STATUS.md#bestanden)): Geräte per LibreNMS-API aus dem Inventar anlegen (Nutzer: später;
-    von Hand geht `lnms device:add --v3` mit den v3-Daten aus den Einstellungen, Admin-Guide 8.12). Ungeprüft:
+    von Hand geht `lnms device:add --v3` mit den v3-Daten aus den Einstellungen, Admin-Guide 11.5). Ungeprüft:
     was das `wifi`-Paket direkt am CAP per SNMP liefert (der CAPsMAN zeigt keine Clients – Signal/SSID bleiben
     bei `$cfmFind`/cfm-Monitor). Standorte, die nur per WireGuard erreichbar sind: Peer für den
     LibreNMS-Server. Die Netzanbindung (zweite Schnittstelle im MGMT-VLAN, entschieden 2026-10-16) steht in
@@ -487,7 +350,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
         *cfm-Ist* (ORM, planbar in NetBox).
 <!-- -->
 58. **Schaltbare SSID – Rest** (umgesetzt: feste Interfaces DW4.2, Neuprovisionieren DW4.3; Umstieg und
-    Rückweg im Admin-Guide 6.8; *Hardware 2026-11-04:* Grundzustand aus, Einschalten mit Ablauf nach 8 h, Aus/Ein
+    Rückweg im Admin-Guide 9.8; *Hardware 2026-11-04:* Grundzustand aus, Einschalten mit Ablauf nach 8 h, Aus/Ein
     startet das Radio nicht neu – andere SSIDs ohne Unterbrechung). *Aufräumen der festen Interfaces eines abgebauten
     AP umgesetzt 2026-12-20 (DW4.2.1, Labor `e2e.sh` 14c), Hardware offen; der Rückfall „nacheinander provisionieren“
     entfällt (die festen Interfaces tragen).* *Hardware bestanden 2026-12-23 (zweiter Standort, cAP ax, TEST-STATUS):*
@@ -544,12 +407,12 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
       am Dock: Pool-Adresse in 175, Internet ja, LAN nein); Reset-Taster nach dem Fix (Code + `hold-time`, von Hand
       gesetzt) startet Skripte. Offen: Release mit dem Fix, dann Umschalten per Taster in beide Richtungen. Ohne Umschalten bleibt (b) bei 802.1X.
 <!-- -->
-67. **VIP als Gateway – Rest** (umgesetzt: `asymRouting`, DR3.2, Admin-Guide 8.13; TCP ins Internet auf
+67. **VIP als Gateway – Rest** (umgesetzt: `asymRouting`, DR3.2, Admin-Guide 10.3; TCP ins Internet auf
     Hardware bestanden 2026-10-31; 2026-11-12 auch für Netze hinter dem Internet-Router, DR3.2.1): **Offen:** Ausfall
     des Internet-Routers – bleiben die internen Wege?; VRRP-Wechsel; Portfreigabe auf einen Host mit Gateway VIP
     (DR3.2.1 auf Hardware bestanden 2026-11-13, [TEST-STATUS.md](TEST-STATUS.md#bestanden)). **Ziel danach:** Transfernetz für den
     Internet-Router (dann VIP für alle, zweiter Anschluss als Backup möglich), der Schalter entfällt.
-68. **DNS der Router – Rest** (umgesetzt: DN3.1, Abfrage-Log per Syslog an Graylog, Admin-Guide 8.15;
+68. **DNS der Router – Rest** (umgesetzt: DN3.1, Abfrage-Log per Syslog an Graylog, Admin-Guide 11.6;
     Hardware: [TEST-STATUS.md](TEST-STATUS.md#bestanden)): die Resolver-Container eines Standorts nach dem
     Parallelbetrieb abbauen; Namensschema der Standorte für `forward` (später, mit einem Standort-VPN der
     Router); DoH als Option. Selbstbedienung: 69.
@@ -585,7 +448,7 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     Maker (Nutzer, bis 19.12.), Hardware.
 80. **DynDNS per Anbieter-API** (`wireguard.rsc` `self.ddns.type="api"`, DR4.4): Schalter und Prüfung sind da, der
     Anbieter (Cloudflare, deSEC, Hetzner …) ist noch offen – bis dahin `dyndns2` (die meisten Anbieter, auch deSEC)
-    oder `cloud`. Dazu aus 15 offen: Hardware-Test der Standortkopplung an beiden Standorten (Admin-Guide 8.17),
+    oder `cloud`. Dazu aus 15 offen: Hardware-Test der Standortkopplung an beiden Standorten (Admin-Guide 10.5),
     `mgmt`↔`mgmt` über den Tunnel (bewusst nicht freigegeben, 2026-11-11), Namen der Standorte: B wechselt die
     Domain auf eine Subdomain von A (`b.example.net`) (Let's Encrypt später).
 81. **A/B-Messung Fritz-Tunnel gegen cfm-Standortkopplung** (Nutzer, 2026-11-12): Beide Standorte bekommen die
@@ -597,86 +460,13 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     Durchsatz in beide Richtungen (iperf3, ein und vier Streams), Latenz und Jitter (Ping 100×), CPU der Router beider Standorte
     unter Last, je ein Host mit Gateway VIP und einer mit Fritz!Box-Gateway in A. Danach Entscheidung (Nutzer), welcher
     Tunnel bleibt; beim cfm-Tunnel den `asymRouting`-Eintrag entfernen, beim Fritz-Tunnel `pubkey` wieder leer.
-102. **Neue Systeme von außen eintragen – Rest** (umgesetzt 2026-11-26: DN1.3, Admin-Guide 8.22, `e2e.sh` 14p;
+102. **Neue Systeme von außen eintragen – Rest** (umgesetzt 2026-11-26: DN1.3, Admin-Guide 11.8, `e2e.sh` 14p;
     Fragen und Entscheidungen in DECISIONS): Hardware-Test am Primary eines Standorts mit einem PVE-Host
     (`tools/pve/README_de.md`); REST (`/rest/execute`) bisher nur per `/execute` über SSH nachgestellt, nicht über https;
     *umgesetzt 2026-11-30 (DN1.3.1):* Passwort für REST aus dem Vault (`user.cfm-lease`), gelöschte Gäste per Sweep
     entfernen (`del` mit MAC). *Offen:* acme-dns: CNAME beim Anbieter per API anlegen bzw. eigenes Konto je System
     (Änderungen am produktiven acme-dns nur nach Freigabe und Snapshot); *Editor-Hinweis, wenn `cfm-lease` während einer
     Bearbeitung schreibt: umgesetzt 1./2.12. (DT3.1.3, Browser-Test mit Attrappe; am echten Manager offen).*
-103. **Dateinamen der Geräte klein schreiben** – *umgesetzt 2026-11-30 (DM1.3.1, Admin-Guide 8.23, Labor `e2e.sh`
-    14q)*: Pfade unter `state/`, `meta/keys/`, `work/hosts/` aus `$cfmLower`, ohne Rückgriff auf die alte
-    Schreibweise; Umstieg einmal mit `tools/lower-names.sh`. Offen: Umstieg am zweiten Standort (Hardware); der
-    erste brauchte keinen (2026-12-01: alle Namen schon klein, Release ohne Befund).
-108. **Doku und Framework zweisprachig (englisch/deutsch) bis `1.0.0`** (Nutzer, 2026-12-03, DG1.7;
-    *entschieden 5.12., DG1.7.2: IDs `cfm-XXXnnn` mit Maschinenwerten `:wert` direkt dahinter, Quelle nur mit
-    Schlüsseln, Generator Pflicht, benannte Platzhalter, `0.9.0` schon zweisprachig – Umsetzung Nachtschicht 5./6.12.*). Schema
-    (4.12. umgestellt): `docs/en/` und `docs/de/` mit gleichen englischen Dateinamen, in der Wurzel `<name>.md`
-    englisch und `<name>_de.md` deutsch, gegenseitig verlinkt; neue Dokumente ab sofort so (erledigt:
-    `CONTRIBUTING.md`). Vorher zu klären und umzubauen:
-    * **Doku:** Reihenfolge (README, Admin-Guide, RELEASE und Release-Notes zuerst; DECISIONS, TODO, DONE,
-      TEST-STATUS als Arbeitsprotokolle eher nur deutsch oder nur englisch?). *Entschieden 4.12. (DG1.7.1): Der
-      Admin-Guide bleibt eine Datei je Sprache und wird zuerst übersetzt; `tools/doc-sync.py` verfolgt beide
-      Fassungen abschnittsweise per Hash (gleiches Gerüst aus nummerierten Überschriften, `docs/i18n-sync.json`,
-      Warnung im pre-commit-Hook, `release-check.py --release`). Erfasst: Admin-Guide (`docs/de/`,
-      `docs/en/`; *4.12. vollständig übersetzt, alle 83 Abschnitte bestätigt*), CONTRIBUTING. Feste Begriffe: [GLOSSARY.md](../GLOSSARY.md).*
-    * **Framework:** Meldungen im Log, `$cfmCheck`, `$cfmStatus`, Hilfe der Manager-Befehle, Web-Oberflächen
-      (Editor, Monitor, cfm-DNS, WLAN-Schild). *Entschieden 4.12. (Nutzer, DG1.7):* Sprache je Site über zwei
-      Varianten der Dateien aus einem Release-Skript, der Admin installiert eine davon; keine Config-Option. Quelle
-      (*Nutzer 4.12.*): Schlüssel im Code, Texte in einer zentralen Tabelle je Sprache; das Release-Skript setzt die
-      Texte beim Erzeugen ein (auf dem Gerät kein Nachschlagen). Bei Log-Meldungen ist das Kürzel der Schlüssel.
-      Eigene Feature-Module dürfen eine eigene Tabelle mitbringen. Zu klären beim Bau: Platzhalter für Werte in
-      Meldungen, wie
-      `upload-seed.sh` und `$cfmMgrFromWork` die Variante wählen (auch ohne Release, direkt aus Git), Prüfung auf
-      fehlende Übersetzungen, Web-Oberflächen. *Nutzer 4.12.:* Die englische Doku zitiert Meldungen und Ausgaben schon
-      englisch (Hinweis oben im Guide), jedes Paar stand in GLOSSARY.md („Framework output“, *seit 5.12. ersetzt durch die Tabellen `cfm/i18n/` und den Katalog `docs/<sprache>/messages.md`, DG1.7.2*) – Quelle
-      der englischen Tabelle. Schlüssel und Feldnamen der Site-Daten sind schon englisch; deutsche
-      Werte in der Vorlage (z.B. Zonennamen) sind kein Breaking Change (DG1.6), nur Doku.
-    * **Kürzel für Log-Meldungen** (*entschieden 4.12., DG1.7*): jede Meldung beginnt mit einem festen,
-      maschinenlesbaren Kürzel, gleich in beiden Sprachen; der Text dahinter ist frei. Zu klären: Format (Vorschlag:
-      Bereich und Nummer, z.B. `[APL012]`), Liste der Kürzel in der Doku, `$cfmLog` nimmt Kürzel und Text getrennt,
-      `rsc-check.py` prüft, dass keine Meldung ohne Kürzel bleibt. Bestehende Auswertungen (Log-Präfixe der Firewall
-      wie `cfm-drop6f`, Felder, die `tools/` oder Home Assistant lesen) bleiben fest. Kann schon vor der
-      Übersetzung kommen.
-    * **Code-Kommentare:** englisch umschreiben oder deutsch lassen? (Betrifft keine Nutzer, aber Beiträge.)
-    * Was Befehlsnamen oder die Schreibweise der Site-Daten ändert, vor `1.0.0` erledigen (danach Breaking Change,
-      DG1.6). Die Kürzel vor `1.0.0` einführen, damit Auswertungen ab dann darauf bauen können; Meldungstexte und
-      Vorlage lassen sich auch später übersetzen.
-    * *Entschieden 5.12. (Nutzer, DG1.7.2):* Maschinenwerte und Werkzeug-Optionen (auch NetBox) englisch, Soll/Ist
-      = `intended`/`live`; Tabelle mit Umlauten, Generator schreibt `:log`/`:error` in ASCII um. Umgesetzt 5.12.
-      (DG1.7.2 „Umgesetzt“). **Für 0.9.1 (Nutzer 5.12.):** NetBox-Seite – Custom Fields `cfm_ist_*` (Daten in
-      NetBox, Umbenennen braucht eine Migration), JSON von `netbox-abgleich.py --json` (`bereich`, `art`, `objekt`;
-      Werte `abweichung`/`hinweis`/`info`) und Plan-Datei, Dateinamen `netbox-abgleich.py`/`-uebernahme.py`.
-      *Entschieden 6.12. (Nutzer):* Custom Fields umbenennen mit Migration (`cfm_live_ros`, `cfm_live_seen`,
-      `cfm_live_neighbor`; `netbox-import.py --live` legt die neuen an, übernimmt die Werte, löscht die alten),
-      Werkzeuge `netbox-compare.py`, `netbox-import.py`, `netbox-adopt.py` (alte Namen als Weiterleitung mit
-      Warnung bis 1.0.0), Version bleibt `0.9.1` (alte Namen gehen mit Warnung weiter). Dazu in 0.9.1: übrige
-      Werkzeuge übersetzen, Doku englisch (ROUTEROS-QUIRKS, RADIUS, NETINSTALL, TEST-STATUS, tools/README), 109.
-    * *Aus der Umstellung (Nachtschicht 5./6.12.), erledigt 5.12. (Stand vorher, portSwitch und Vorlage bleiben):* deutsche Maschinenwerte und Namen, die
-      Code, Home Assistant oder Werkzeuge lesen (nicht nur der Nutzer): portSwitch-Zustände `normal`/`alt`/`toggle`
-      (Hostfile-Schlüssel `alt`, Skripte `cfm-port-<nm>-alt`), Plan-Namen `breit`/`robust` von `$cfmWifiScan`,
-      Schlüssel von `cfm-fleet` (`stumm`, `seit`, `soll`, `ist`, `lizenz`, `meldungen`, `geraete`), Webhook-`ev`
-      `stumm`/`lizenz`, Dateien `netzplan.md/.dot/.csv` mit CSV-Kopf `geraet_a;port_a;…`, Lease-Protokoll (`LEASE`,
-      `RELEASE`, `ERGEBNIS fehler: …`), Beispielwerte der Vorlage (`drucker`, `gast`, `kameras`). Umbenannt (nur vom
-      Nutzer aufgerufen): `$cfmSniff dauer=` → `duration=`. Link-Zustände in `$cfmLinks`/CSV jetzt englische Codes
-      (`new`, `missing`, `external`, `oneway`), Anzeige übersetzt. Werkzeuge: übersetzt `upload-seed.sh`,
-      `pull-site.sh`, `lower-names.sh`, `new-site.py` (STAND.md-Vorlage je Sprache), `wifi-sign.py`,
-      `pcap-ziele.py` (Option `--list` neben `--liste`; *seit 2026-12-17 `pcap-targets.py`, der alte Name leitet bis 1.0 mit Warnung weiter*), `wg-client-setup.sh`, `upgrade-mirror.py`; noch deutsch die NetBox-Werkzeuge
-      (dazu deutsche Optionen `--schreiben`, `--lesend`, `--unsicher`, `--ist`, `--plan-uebernehmen`,
-      `--ueberschreiben`, `--plan-speichern`: englische Namen als Alias?), wlan-btm, cert-signer,
-      home-assistant (Fehlermeldungen), pve, cfm-git-sync sowie die Entwicklerwerkzeuge (rsc-check, release-check,
-      doc-sync, feature-module, i18n.py, chr-lab). Dateiname `STAND.md` bleibt in beiden Sprachen. Doku englisch:
-      README, CONTRIBUTING, Admin-Guide, home-assistant, Release-Notes; offen bis `1.0.0` ROUTEROS-QUIRKS, RADIUS,
-      NETINSTALL, TEST-STATUS, tools/README (chr-lab/README englisch, deutsch `README_de.md`; Arbeitsakten DECISIONS/TODO/DONE bleiben deutsch).
-      doc-sync warnt bei home-assistant über Codeblöcke, die sich nicht nur in Kommentaren unterscheiden – dort
-      absichtlich (übersetzte Entitätsnamen). Code-Kommentare deutsch (neue englisch).
-    * **Texte zur Entscheidung (Nachtschicht 5./6.12.):** *deutsch:* Log-Texte mischen Umlaute (94 Einträge mit
-      Flag `L`) und Umschrift `ae/oe/ue` (88, wegen DU3.4 „Log nur ASCII“) – Vorschlag: Tabellen einheitlich mit
-      Umlauten, der Generator schreibt `L`-Texte in `.rsc` beim Bauen in ASCII um; Befehls- und Skriptnamen wie
-      `cfm-reprov-alle` stehen in Meldungen beider Sprachen (siehe Liste oben). *englisch:* `enrolled`/`Enroll` in den
-      Onboarding-Meldungen (ONB033–036, APL014) neben „adopt“ aus GLOSSARY – Befehl heißt `$cfmEnroll`, Vorschlag:
-      „enrolled“ für den Befehl lassen, im Fließtext „adopt“; „Secret push“ als fester Begriff in GLOSSARY
-      aufnehmen; die WLAN-Schild-Überschrift (EDT096) ist absichtlich zweisprachig.
 121. **Wizard: Befunde aus dem ersten Hardware-Test, Weg „Laufender Gerätepark“ – Rest** (2026-12-08/09, erster
     Standort, vier Geräte, Nachfolger von 113). 1.–5. umgesetzt (10.12., Entwurfs-PR; früherer Text in
     [DONE.md](DONE.md#frühere-fassungen)): Manager im Bestand ohne Reset und ohne ersten Apply, Router-Manager ohne
@@ -685,3 +475,24 @@ Alle erledigt (zuletzt 6 am 2026-11-22), siehe [DONE.md](DONE.md#erledigte-punkt
     auf Hardware prüfen (Sammeldatei aus der SSH-Schleife, Bootstrap mit `apply="no"` auf einem laufenden Manager).
     6. (Vorbelegung Rolle/Ring) und 7. (SSID-Schlüssel abfragen) erledigt mit PR 5 (Einsteigerpfad).
     Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.
+130. **Altes Manifest noch einmal ausliefern** (Review 2026-12-25): Ein Manifest ist mit dem Schlüssel des Geräts
+    unterschrieben, sagt aber nicht, dass es das neueste ist. Ohne `sshHostKeys` `pin` könnte jemand im Management-Netz ein
+    früher mitgelesenes Manifest samt Dateien noch einmal ausliefern und das Gerät auf einen alten Stand bringen.
+    Vorschlag: Der Agent lehnt eine kleinere Version ab als die zuletzt angewendete (`$cfmRollback` vergibt immer eine neue
+    Nummer). Gefahr: Nach Verlust von `rings.dat` beginnt der Manager wieder bei v1, dann nähmen die Geräte nichts mehr an.
+    Dafür bräuchte es einen Ausweg (`$cfmPush … force=yes`). Mit `pin` als Standard entfällt der Angriff weitgehend.
+131. **Privater Host-Key kurz als Datei** (Review 2026-12-25): `$cfmEnroll`, `$cfmRekey` und das Sichern des Host-Keys
+    exportieren den privaten Schlüssel eines Geräts für etwa eine Sekunde als Datei (`cfm-hv_…`, `cfm-uk_…`, `cfm-rk_…`).
+    Zu klären, ob ein User mit reinem Lesezugriff (`cfmd-<name>`, Gruppe `cfm-dev`) ihn in dieser Zeit per SFTP holen
+    kann. Test im Labor vorbereitet, noch nicht gelaufen. Falls ja: Dateiname zufällig, oder die SFTP-User so lange
+    sperren.
+132. **Gefälschte Absender aus dem Management-Netz** (Review 2026-12-25): Die Adressliste `cfm-mgmt` lässt Pakete nach
+    Absenderadresse zu. Ein Gerät in einem anderen VLAN kann eine solche Adresse eintragen. Eine TCP-Verbindung kommt so
+    nicht zustande, einzelne UDP-Pakete (SNMP) kämen durch. Abhilfe auf Routern: `rp-filter=loose` bzw. eine Regel, die
+    Management-Absender nur am Management-Interface und an `mgmtExtra` annimmt.
+133. **Code-Kommentare englisch** (Rest von 108): Doku, Meldungen und Werkzeuge gibt es in beiden Sprachen, die Kommentare im
+    Code sind überwiegend deutsch. Das betrifft nur Leute, die mitentwickeln. Entscheiden, ob und wann.
+134. **RouterOS 7.25.3** (erschienen 2026-12-07, gefunden 2026-12-25): enthält „improve security measures“ mit drei CVEs,
+    dazu Fixe für SSH, Port-Zustände im Switch-Chip nach einem Neustart und die Verzögerung nach falschen Anmeldungen. Labor mit
+    7.25.3 grün ([TEST-STATUS.md](TEST-STATUS.md)). Offen: ringweise einspielen. Danach gehen Downgrades nur noch bis
+    7.24.4 (DV1.7).

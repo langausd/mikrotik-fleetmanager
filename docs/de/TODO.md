@@ -11,7 +11,6 @@ Nummer (zuletzt vergeben: 136).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 123 | Kompaktheit auf hEX und CRS328 | mit 1.0 messen (`$cfmPerf`): Import halb so lang (DG4.8), weniger Flash (DG4.7.1) |
-| 130 | Host-Keys prüfen | `sshHostKeys` `pin` am zweiten Standort, während rc1 dort läuft |
 | 25 | WebFig nur per HTTPS | Home Assistant auf `api-ssl`; `www` im Management abschalten hält 1.0 nicht auf |
 | 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken, Labor grün: ringweise einspielen |
 
@@ -19,7 +18,7 @@ Nummer (zuletzt vergeben: 136).
 
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
-| 130 | Host-Keys prüfen als Standard | nach dem zweiten Standort (oben) am ersten einschalten, danach zum Standard machen |
+| 130 | Host-Keys prüfen als Standard | am zweiten Standort bestanden (26.12.); am ersten einschalten, Aufnahme damit prüfen, danach zum Standard machen |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |
 
 **WLAN**

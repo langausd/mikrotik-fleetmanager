@@ -672,7 +672,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   * **Schlüssel-Sperre** (DS2.6): `$cfmHostKeySave` am Primary, danach sind alle User wieder frei (`/user/print where
     disabled`), `$cfmStatus` bleibt `ok`, Home Assistant verbindet sich neu.
   * **Signer** (DS3.6.2): neues Skript auf dem Linux-Host, ein Lauf ohne `TCS017`.
-* **SSH-Host-Keys prüfen** (DS1.5.1, TODO 126, 2026-12-17, Labor `e2e.sh` 14t, `e2e-onboard.sh pin`): zuerst am zweiten
+* **SSH-Host-Keys prüfen** (DS1.5.1, TODO 126, 2026-12-17, Labor `e2e.sh` 14t, `e2e-onboard.sh pin`) – am 2026-12-26 am
+  zweiten Standort (1.0.0-rc2, 11 Geräte, 7.25.2) bestanden: Release ringweise, Push, Secret-Push, Host-Keys der Manager im
+  Vault, `$cfmRekey host=<ap> sftp=yes`; ein Gerät lehnt einen nicht hinterlegten Schlüssel ab. Dabei TODO 136 gefunden. Offen:
+  Aufnahme mit `pin`, erster Standort. Ablauf: zuerst am zweiten
   Standort `"sshHostKeys"="pin"`, `$cfmCheck` (kein `cfm-CHK241`), Release ringweise. Erwartet: `cfm-SYS030` auf dem
   Manager, `/ip/ssh/known-hosts` mit `cfm:kh:m` (Manager) auf jedem Gerät und `cfm:kh:d` (Geräte) auf dem Manager,
   `$cfmStatus` alle `ok`, `$cfmPush`/`$cfmSecretPush` gehen. Dann `$cfmHostKeySave` (Vault), ein Onboarding bzw.

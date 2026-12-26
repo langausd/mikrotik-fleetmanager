@@ -267,7 +267,7 @@ Two rules for all files:
 | `users` | admin users → group. Passwords: `$cfmSecret key=user.<name>` | |
 | `adminUser` | `disable`: switch off the factory user `admin` as soon as a user of your own is active. `keep`: leave it alone | `disable` |
 | `services` | enabled IP services with port, cfm switches off all others. Names as in RouterOS: `ssh`, `winbox`, `www` (not `http`), `www-ssl`, `api`, `api-ssl`, `telnet`, `ftp`, `reverse-proxy` | `ssh`, `winbox` |
-| `sshHostKeys` | `pin`: devices and managers check each other's SSH host keys (RouterOS 7.25 or later, chapter 13). Recommended, but not yet tried on hardware | empty (off) |
+| `sshHostKeys` | `pin`: devices and managers check each other's SSH host keys (RouterOS 7.25 or later, chapter 13). Recommended | empty (off) |
 | `mgrPath` | directory on the manager | `cfm` |
 
 **Network and services**
@@ -1973,8 +1973,8 @@ not placed where anyone can reach it.
 **Checking SSH host keys** (`"sshHostKeys"="pin"`, RouterOS 7.25 or later). Without this setting, someone in the
 management VLAN could pose as a manager or as a device. They still cannot forge manifests, at most deliver an old one
 once more. Secrets are protected as well, unless someone sits right between the two and alters the traffic, only `pin`
-protects against that. We recommend the setting,
-but have not tried it on hardware yet. To enable: set the value, `$cfmCheck`, release. Back: delete the value, release.
+protects against that. We recommend the setting. On hardware
+it runs at one site with eleven devices; adopting new devices with it has only been checked in the lab. To enable: set the value, `$cfmCheck`, release. Back: delete the value, release.
 The vault keeps the managers' keys in case one is replaced.
 
 **Renewing SSH keys** with `$cfmRekey host=<device> sftp=yes`, the managers last. Your own SSH then reports a changed

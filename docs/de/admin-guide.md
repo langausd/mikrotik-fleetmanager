@@ -267,7 +267,7 @@ Zwei Regeln für alle Dateien:
 | `users` | Admin-Benutzer → Gruppe. Passwörter: `$cfmSecret key=user.<name>` | |
 | `adminUser` | `disable`: Werks-User `admin` abschalten, sobald ein eigener Benutzer aktiv ist. `keep`: nicht anfassen | `disable` |
 | `services` | eingeschaltete IP-Dienste mit Port, alle anderen schaltet cfm ab. Namen wie in RouterOS: `ssh`, `winbox`, `www` (nicht `http`), `www-ssl`, `api`, `api-ssl`, `telnet`, `ftp`, `reverse-proxy` | `ssh`, `winbox` |
-| `sshHostKeys` | `pin`: Geräte und Manager prüfen gegenseitig ihre SSH-Host-Keys (ab RouterOS 7.25, Kapitel 13). Empfohlen, aber noch nicht auf Hardware erprobt | leer (aus) |
+| `sshHostKeys` | `pin`: Geräte und Manager prüfen gegenseitig ihre SSH-Host-Keys (ab RouterOS 7.25, Kapitel 13). Empfohlen | leer (aus) |
 | `mgrPath` | Verzeichnis auf dem Manager | `cfm` |
 
 **Netz und Dienste**
@@ -1982,7 +1982,8 @@ nicht für jeden zugänglich aufgestellt.
 **SSH-Host-Keys prüfen** (`"sshHostKeys"="pin"`, ab RouterOS 7.25). Ohne diese Einstellung könnte sich im
 Management-VLAN jemand als Manager oder als Gerät ausgeben. Manifeste kann er trotzdem nicht fälschen, höchstens ein
 altes noch einmal ausliefern. Auch Secrets sind geschützt, außer jemand sitzt genau zwischen beiden und verändert den
-Verkehr, davor schützt nur `pin`. Wir empfehlen die Einstellung, haben sie aber noch nicht auf Hardware erprobt.
+Verkehr, davor schützt nur `pin`. Wir empfehlen die Einstellung. Auf Hardware läuft sie an einem
+Standort mit elf Geräten; neue Geräte damit aufzunehmen ist bisher nur im Labor geprüft.
 Einschalten: Wert setzen, `$cfmCheck`, releasen. Zurück: Wert löschen, releasen. Der Vault hebt die Schlüssel der Manager für den Fall eines Austauschs auf.
 
 **SSH-Schlüssel erneuern** mit `$cfmRekey host=<gerät> sftp=yes`, die Manager zuletzt. Dein eigenes SSH meldet danach

@@ -398,6 +398,21 @@ policy cm1
 r 2 '/interface/ethernet/enable ether2' >/dev/null; r 3 '/interface/ethernet/enable ether2' >/dev/null; sleep 10
 state 2 "r1 (wieder)"
 
+step "9b. DHCP and WireGuard do not match the VRRP state (TODO 135, DR1.5.2): cfm-vrrp corrects it within a minute"
+# The cause cannot be forced (running=true for more than 7 s after an excursion of the same second, only seen on an overloaded
+# test computer), so set the result by hand: services on on the backup r2, off on the master r1. rtr7 <vm> = number of corrections
+rtr7() { r "$1" ':put ("R=" . [:len [/log/find where message~"^cfm-RTR007 "]])' | grep -o 'R=[0-9]*' | tr -dc 0-9; }
+expect 3 '[:len [/system/scheduler/find where name="cfm-vrrp" and interval=1m and !disabled]] = 1' "r2: scheduler cfm-vrrp every minute"
+[ "$(rtr7 1)$(rtr7 2)$(rtr7 3)" = 000 ] && ok "cfm-vrrp quiet during all changes up to here (excursion, failover, reboot)" || bad "cfm-vrrp interfered: cm1 $(rtr7 1), r1 $(rtr7 2), r2 $(rtr7 3)"
+r 3 '/ip/dhcp-server/enable [find name=dhcp20]; /interface/wireguard/enable [find name=wg-admin or name=wg-site-site2]; /ip/route/disable [find comment="cfm:rt:wg"]' >/dev/null
+[ "$(dhcpon 3)" = 1 ] && [ "$(wgstate 3)" = "an/aus" ] || bad "r2: services not on: DHCP $(dhcpon 3), WG $(wgstate 3)"
+for _ in $(seq 1 30); do [ "$(dhcpon 3)" = 0 ] && [ "$(wgstate 3)" = "aus/an" ] && break; sleep 3; done
+[ "$(dhcpon 3)" = 0 ] && [ "$(wgstate 3)" = "aus/an" ] && [ "$(sitestate 3)" = "aus/vip" ] && [ "$(rtr7 3)" -ge 1 ] && ok "backup r2: DHCP and both tunnels off again by itself, reported" || bad "r2: DHCP $(dhcpon 3), WG $(wgstate 3), site $(sitestate 3), reports $(rtr7 3)"
+r 2 '/ip/dhcp-server/disable [find name=dhcp20 or name=dhcp30]; /interface/wireguard/disable [find name=wg-admin or name=wg-site-site2]' >/dev/null
+for _ in $(seq 1 30); do [ "$(dhcpon 2)" = 3 ] && [ "$(wgstate 2)" = "an/aus" ] && break; sleep 3; done
+[ "$(dhcpon 2)" = 3 ] && [ "$(wgstate 2)" = "an/aus" ] && [ "$(sitestate 2)" = "an/tun" ] && ok "master r1: DHCP and both tunnels on again by itself" || bad "r1: DHCP $(dhcpon 2), WG $(wgstate 2), site $(sitestate 2)"
+state 2 "r1 (nach dem Abgleich)"
+
 step "10. Idempotence of the routers and of sw1"
 for n in r1 r2 cm1 sw1; do
   case $n in r1) vm=2;; r2) vm=3;; cm1) vm=1;; sw1) vm=5;; esac

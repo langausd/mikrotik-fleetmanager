@@ -638,6 +638,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-RTR004` | `asymRouting: Zone {asymZ} hat NAT ins Internet (policy) - notrack nicht gesetzt (DR3.2)` |
 | `cfm-RTR005` | `asymRouting: {as} geht durch den Standort-Tunnel {tun} - notrack nicht gesetzt (DR3.2.1)` |
 | `cfm-RTR006` | `{oc} belegt die Adresse {la} von {ln} mit anderer MAC - entfernt, damit {ln} angelegt werden kann` |
+| `cfm-RTR007` | `VRRP: DHCP oder WireGuard passten nicht zum Zustand, starte neu: ` |
 
 <a id="sec"></a>
 ## SEC – Vault und Secrets

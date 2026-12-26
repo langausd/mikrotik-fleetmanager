@@ -1189,6 +1189,7 @@ RTR003	L	wireguard.rsc self.ddns type api ist noch nicht umgesetzt (DR4.4) - kei
 RTR004	L	asymRouting: Zone {asymZ} hat NAT ins Internet (policy) - notrack nicht gesetzt (DR3.2)
 RTR005	L	asymRouting: {as} geht durch den Standort-Tunnel {tun} - notrack nicht gesetzt (DR3.2.1)
 RTR006	L	{oc} belegt die Adresse {la} von {ln} mit anderer MAC - entfernt, damit {ln} angelegt werden kann
+RTR007	L	VRRP: DHCP oder WireGuard passten nicht zum Zustand, starte neu: 
 SCN000	-	Funkscan
 SCN001	-	wifi.rsc nicht ladbar - kein Vorschlag: {e}
 SCN002	-	kein Vorschlag: channels "{bd}" fehlt in wifi.rsc

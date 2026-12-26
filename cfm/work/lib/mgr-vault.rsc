@@ -1,7 +1,7 @@
 # ============================================================
 # cfm lib/mgr-vault.rsc – manager functions: vault, secrets, identity check, device keys
 #   $cfmSecret key=<k> value=<v>, $cfmSecretPush [host=<n>], $cfmVaultBackup,
-#   $cfmRekey host=<n>|all=yes [sftp=yes]; internal $cfmVaultGet/$cfmVaultSet, $cfmChallenge (DS1.4),
+#   $cfmRekey host=<n>|all=yes [sftp=yes]; internal $cfmVaultGet/$cfmVaultSet/$cfmVaultBump, $cfmChallenge (DS1.4),
 #   $cfmWgKeyPair/$cfmWgKey [k=site] (shared WireGuard key of the routers, DR4.2; site coupling DR4.3)
 #   (overview of all commands: lib/mgr-core.rsc)
 # ============================================================
@@ -17,6 +17,15 @@
   :if ([:len [/ppp/secret/find where name=$n]] = 0) do={
     /ppp/secret/add name=$n password=$2 disabled=yes service=any comment="cfm-sys:vault"
   } else={ /ppp/secret/set [find where name=$n] password=$2 }
+}
+# Count up the vault version (meta/vault.dat "ver"): only then do the backup manager ($cfmSecretSync) and the vault backup
+# (tick) fetch a new entry. After every $cfmVaultSet whose caller does not write vault.dat itself (DS2.3.1)
+:global cfmVaultBump do={
+  :global cfmJson; :global cfmWrite; :global cfmMB
+  :local f ([$cfmMB] . "/meta/vault.dat")
+  :local vj [$cfmJson $f]
+  :set ($vj->"ver") ([:tonum ($vj->"ver")] + 1)
+  $cfmWrite $f [:serialize to=json $vj]
 }
 :global cfmSecret do={
   :global cfmVaultSet; :global cfmJson; :global cfmWrite; :global cfmMB
@@ -287,8 +296,8 @@
 # ---------- Renew device keys (DS1.4, only by command) ----------
 # Not during an apply: its rollback backup is encrypted with the old key.
 :global cfmRekey do={
-  :global cfmInvLoad; :global cfmChallenge; :global cfmExec; :global cfmVaultSet; :global cfmManifests
-  :global cfmJson; :global cfmWrite; :global cfmMB; :global cfmIsPrimary; :global cfmEnrolled; :global cfmHostName
+  :global cfmInvLoad; :global cfmChallenge; :global cfmExec; :global cfmVaultSet; :global cfmVaultBump; :global cfmManifests
+  :global cfmIsPrimary; :global cfmEnrolled; :global cfmHostName
   :local hn [$cfmHostName $host]; :local host $hn
   :if (![$cfmIsPrimary]) do={ :error {%MGR014%} }
   :if ([:len $host] = 0 and $all != "yes") do={ :error {%SEC019%} }
@@ -322,10 +331,7 @@
   :if ($n > 0) do={
     # Sign the manifests again; increase the vault version so that backup manager and vault backup follow
     $cfmManifests
-    :local f ([$cfmMB] . "/meta/vault.dat")
-    :local vj [$cfmJson $f]
-    :set ($vj->"ver") ([:tonum ($vj->"ver")] + 1)
-    $cfmWrite $f [:serialize to=json $vj]
+    $cfmVaultBump
   }
   :return $n
 }

@@ -79,7 +79,7 @@
   :if ([:len [:tostr $ring]] > 0) do={ :set ($d->"ring") [:tonum $ring] }
   :set ($inv->$name) $d
   $cfmInvSave $inv
-  :if ([:len $pw] > 0) do={ $cfmVaultSet ("init." . $serial) $pw }
+  :if ([:len $pw] > 0) do={ :global cfmVaultBump; $cfmVaultSet ("init." . $serial) $pw; $cfmVaultBump }
   :local v ([$cfmRings]->"latest")
   :global cfmFileEx
   :if (![$cfmFileEx ([$cfmMB] . "/archive/v" . $v . "/hosts/" . [$cfmLower $name] . ".rsc")]) do={

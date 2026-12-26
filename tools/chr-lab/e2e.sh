@@ -86,6 +86,11 @@ cm2diag() { # cm2diag <name>: flaky backup manager (TODO, known issues): log and
 agentwait() { # wait until the agent on vm $1 has reported v$2 ($3 = name); $4 = seconds (default 180)
   local e=$((SECONDS + ${4:-180}))
   while [ $SECONDS -lt $e ]; do [ "$(statw "$3" v)" = "$2" ] && return 0; sleep 1; done; return 1; }
+# Vault entries on the backup manager: ssync = secret sync of the tick right away (without its 15 min pause), vver = vault
+# version, vh <vm> <key> = hash of the entry
+ssync() { mgr ':global cfmSpTry; :set cfmSpTry ({}); :global cfmCollect; $cfmCollect; :global cfmSecretSync; $cfmSecretSync' >/dev/null; }
+vver() { mgr ':global cfmJson; :put ("V=" . [:tostr ([$cfmJson "cfm/meta/vault.dat"]->"ver")])' | grep -o 'V=.*'; }
+vh() { r "$1" ':put ("H=" . [:convert [/ppp/secret/get [find where name="cfm:'"$2"'"] password] transform=md5 to=hex])' | grep -oE 'H=[0-9a-f]{32}'; }
 applied() { # applied <name> [role]: force a run and wait for it, true with res=ok. Before that wait until no
   # agent run is going any more (otherwise "agent already running", the forced run only comes by retry). Up to 3
   # attempts: if cm2 as the backup is synchronizing its mirror right now, the fetch of the agent from the primary
@@ -1085,6 +1090,7 @@ agentwait 2 "$rv" sw1 || true   # sw1 gets the release as well (all=yes): wait f
 expect 3 '[:len [/ip/route/find where dst-address="0.0.0.0/0" and static]] = 1 and [:tostr [/ip/route/get [find where comment="cfm:rt:default"] gateway]] = "192.168.10.1" and [/interface/bridge/get bridge frame-types] = "admit-only-vlan-tagged" and !([:tostr [/interface/bridge/vlan/get [find where comment="cfm:bv:20"] tagged]] ~ "bridge")' "cm2: without overrides the MGMT gateway again, tagged only, VLAN 20 without bridge"
 # Enroll without a first apply: scheduler off, no agent run, dry run possible; an apply switches it on
 t0=$(stat sw1 t)
+vv0=$(vver)
 mgr '$cfmEnroll name=sw1 ip=192.168.10.21 noapply=yes' | grep -q "$(txr ONB033)" && ok "sw1: enroll with noapply" || bad "sw1: enroll with noapply"
 expect 2 '[/system/scheduler/get [find name="cfm-agent"] disabled]' "sw1: agent scheduler off after noapply"
 sleep 20
@@ -1093,6 +1099,11 @@ mgr '$cfmPlan host=sw1' | grep -q "# Plan sw1" && ok "sw1: dry run after noapply
 t1=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 waitrun sw1 "$t1"
 expect 2 '![/system/scheduler/get [find name="cfm-agent"] disabled]' "sw1: apply switches the agent scheduler on again"
+# The new device key also has to reach the backup manager, without another change of a secret (DS2.3.1, second site
+# 2026-12-26: a device adopted after the backup was missing there, it could not have managed it)
+[ "$(vver)" != "$vv0" ] && ok "enroll counts up the vault version" || bad "enroll: vault version still $vv0"
+ssync; sn=$(mgr ':global cfmInvLoad; :put ("S=" . ([$cfmInvLoad]->"sw1"->"serial"))' | grep -o 'S=.*' | cut -d= -f2-)
+[ -n "$(vh 1 "mac.$sn")" ] && [ "$(vh 3 "mac.$sn")" = "$(vh 1 "mac.$sn")" ] && ok "cm2 has the new device key of sw1" || bad "cm2: device key of sw1 $(vh 3 "mac.$sn") != $(vh 1 "mac.$sn")"
 
 [ "$fail" != "$f14" ] && cm2diag 14b
 }
@@ -2096,6 +2107,8 @@ waitrun sw1 "$t0"
 [ "$(stat sw1 t)" != "$t0" ] && [ "$(stat sw1 res)" = ok ] && ok "push cm1 -> sw1, pull sw1 -> cm1 and status back with host key checks" || bad "push/pull with pin: $(stat sw1 res)"
 mgr ':put ("SP=" . [$cfmSecretPush host=sw1])' | grep -q "SP=1" && ok "secret push with host key check" || bad "secret push with pin"
 mgr ':put ("HS=" . [$cfmHostKeySave])' | grep -q "HS=2" && expect 1 '[:len [/ppp/secret/find where name="cfm:hostkey.cm1"]] = 1 and [:len [/ppp/secret/find where name="cfm:hostkey.cm2"]] = 1' "vault: private host keys of cm1 and cm2" || bad "\$cfmHostKeySave"
+ssync; [ -n "$(vh 1 hostkey.cm1)" ] && [ "$(vh 3 hostkey.cm1)" = "$(vh 1 hostkey.cm1)" ] && ok "backup manager has the private host key of cm1 (DS2.3.1)" || bad "cm2: hostkey.cm1 $(vh 3 hostkey.cm1) != $(vh 1 hostkey.cm1)"
+vv0=$(vver); mgr '$cfmHostKeySave' >/dev/null; [ "$(vver)" = "$vv0" ] && ok "\$cfmHostKeySave without a change: same vault version" || bad "\$cfmHostKeySave counts up without a change: $vv0 -> $(vver)"
 # wrong key on sw1: SFTP to cm1 refused, $cfmTrust repairs it
 r 2 '/ip/ssh/known-hosts/remove [find where host="192.168.10.2" or host="::ffff:192.168.10.2"]; /ip/ssh/known-hosts/add host=192.168.10.2 key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKnHlTziq2QWwz0S2P2tHaqqLbnz0gWdehAafAPv5ukf" comment="cfm:kh:m"' >/dev/null
 khfetch | grep -q "host key not trusted" && ok "sw1 refuses cm1 with a wrong host key" || bad "sw1 accepted a wrong host key of cm1"

@@ -280,7 +280,7 @@
 # ---------- Onboarding ----------
 :global cfmEnroll do={
   :global cfmLower
-  :global cfmMB; :global cfmExec; :global cfmInvLoad; :global cfmInvSave; :global cfmVaultSet
+  :global cfmMB; :global cfmExec; :global cfmInvLoad; :global cfmInvSave; :global cfmVaultSet; :global cfmVaultBump
   :global cfmManifests; :global cfmWrite; :global cfmRings; :global cfmG; :global cfmLoadData; :global cfmHostName
   :local nn [$cfmHostName $name]
   :if ([:len $nn] > 0 and $nn != $name) do={ :put ({%ONB022 name=$name nn=$nn%}) }
@@ -344,6 +344,7 @@
   # 4) create the MAC key, store it in the vault and write it to the device over SSH
   :local k [:rndstr length=64 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]
   $cfmVaultSet ("mac." . $serial) $k
+  $cfmVaultBump
   $cfmManifests
   # from here on the device counts as adopted: with pin enter its key instead of the trusted address
   $cfmKhLocal
@@ -556,7 +557,7 @@
 # Store the private host key of a manager in the vault (hostkey.<n>): prv = PEM, otherwise fetch it from the manager
 # (ssh-exec; the primary at itself without SSH). For $cfmHostKeySave and enroll/key change
 :global cfmHostKeyVault do={
-  :global cfmVaultSet; :global cfmPemB64; :global cfmExec; :global cfmBetween; :global cfmInvLoad
+  :global cfmVaultSet; :global cfmVaultGet; :global cfmVaultBump; :global cfmPemB64; :global cfmExec; :global cfmBetween; :global cfmInvLoad
   :local p [:tostr $prv]
   :if ([:len $p] = 0) do={
     :local d ([$cfmInvLoad]->$name)
@@ -577,7 +578,7 @@
   }
   :local b [$cfmPemB64 $p]
   :if ([:len $b] < 40) do={ :return false }
-  $cfmVaultSet ("hostkey." . $name) $b
+  :if ([$cfmVaultGet ("hostkey." . $name)] != $b) do={ $cfmVaultSet ("hostkey." . $name) $b; $cfmVaultBump }
   :return true
 }
 # $cfmHostKeySave [host=<manager>]: save the private host keys of all managers (or one) in the vault

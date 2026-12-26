@@ -45,6 +45,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   an `www-ssl`/`api-ssl`, Erneuern mit neuem Schlüssel, Aufräumen; seit 2026-11-26 die VRRP-IDs in `$cfmCheck` (Schritt 9, DR1.6), der API-User
   auf beiden Managern und `cfm_fleet.py` über die API (14c, DU4.5) sowie ein von BPDU-Guard gesperrter Port in Status,
   `$cfmStatus` und `cfm-fleet` (Schritt 18, DU4.4).
+  Seit 2026-12-26 das Notfall-Kit (Schritt 20, DM3.5): Gerät ohne Konfiguration, Skript über die serielle Konsole
+  (`console.py`), Sicherung vom Manager aus, Neuaufnahme.
 * `tools/editor/cfm-qr-test.py`: QR-Encoder des WLAN-Schilds (gjs erzeugt, libzbar dekodiert), auch in der CI.
 * `tools/editor/cfm-radios-test.py`: Kanalvorschlag in `wifi.rsc` übernehmen (node; nur das gescannte Band, Rückweg-Kommentar), auch in der CI.
 * `e2e-onboard.sh`: automatisches Onboarding mit Werks-IP (14 Prüfungen), im CAPs-Modus per DHCP (15), hinter
@@ -348,6 +350,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     wieder vor.
   * **Rote Läufe durch den Testrechner:** Mit drei Laboren zugleich und vollem Swap kamen in MLAG 10 und in einem VRRP-Lauf 10
     Fehlschläge dazu. MLAG war danach grün. Hinter dem VRRP-Lauf steckt ein Rennen, siehe TODO 135.
+* **Notfall-Kit, 7.25.2 (2026-12-26, `e2e.sh` Schritt 20):** deutsch und englisch je 13/13. Gerät per Reset geleert, Skript
+  über die serielle Konsole eingefügt, letzte Sicherung vom Manager aus geladen, Stand neu angewendet; dasselbe ohne Sicherung
+  mit der Datei auf dem Gerät und `$cfmEnroll`. Von Hand dazu: zwei getippte Zeilen auf dem Gerät in der Mitte (der VLAN-Trunk
+  zwischen den beiden anderen geht wieder, 0 → 3 von 3 Pings), der Primary-Manager selbst geleert und vom Backup-Manager aus
+  zurückgeholt (Vault und Module wieder da), beide Wege mit `sshHostKeys` `pin`, das Skript auf 7.24.4. Dabei TODO 137 gefunden.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 * **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `44258a5`):**
   `e2e.sh fresh` 656/663. Alle sieben ✘ haben eine Ursache: 7.26rc2 setzt im device-mode
@@ -672,6 +679,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   * **Schlüssel-Sperre** (DS2.6): `$cfmHostKeySave` am Primary, danach sind alle User wieder frei (`/user/print where
     disabled`), `$cfmStatus` bleibt `ok`, Home Assistant verbindet sich neu.
   * **Signer** (DS3.6.2): neues Skript auf dem Linux-Host, ein Lauf ohne `TCS017`.
+* **Notfall-Kit** (DM3.5, 2026-12-26, Labor `e2e.sh` 20): noch an keinem echten Gerät eingespielt. Ablauf: ein entbehrliches Gerät
+  mit serieller Konsole, `pre.backup` vorher herunterladen, `/system/reset-configuration no-defaults=yes skip-backup=yes`. Prüfen:
+  Sind die Dateien noch da? `/import …/rescue.rsc`, danach eingefügt mit 100 ms je Zeile (gehen Zeichen verloren?), Ports und
+  VLANs wie vorher, Befehle vom Manager. Dazu ein Reset per Taster (überleben die Dateien? TODO 138).
 * **SSH-Host-Keys prüfen** (DS1.5.1, TODO 126, 2026-12-17, Labor `e2e.sh` 14t, `e2e-onboard.sh pin`) – am 2026-12-26 am
   zweiten Standort (1.0.0-rc2, 11 Geräte, 7.25.2) bestanden: Release ringweise, Push, Secret-Push, Host-Keys der Manager im
   Vault, `$cfmRekey host=<ap> sftp=yes`; ein Gerät lehnt einen nicht hinterlegten Schlüssel ab. Dabei TODO 136 gefunden. Offen:

@@ -2246,6 +2246,45 @@ out=$(mgr ":foreach v in={$((v0 + 1));$((v0 + 2))} do={ :put (\"M=\" . ([:deseri
 echo "$out" | grep -q "e2e-A" && echo "$out" | grep -q "e2e-B" && ok "cm1: two releases at the same time -> v$((v0 + 1)) and v$((v0 + 2)), none lost" || { bad "two releases at the same time"; echo "$out" | tail -3; }
 }
 
+s_20() {
+step "20. Emergency kit (tools/rescue-kit.py): sw1 without a configuration, back through the console"
+local k="$LAB/kit" v0 h0 o
+rm -rf "$k"; SFTP_OPTS="-i $LAB/lab_key ${O[*]}" CFM_LANG=$LANGX python3 "$ROOT/tools/rescue-kit.py" --manager admin@127.0.0.1 --port $((LABPORT+10)) --out "$k" >"$LAB/kit.log" 2>&1
+[ -s "$k/sw1.rsc" ] && [ -s "$k/cm1.rsc" ] && [ -s "$k/cm2.rsc" ] && [ -s "$k/index.html" ] && ok "kit from state/ on cm1: page and three scripts" || { bad "kit incomplete"; cat "$LAB/kit.log"; }
+# commands from the page as somebody would copy them; $1 = device, $2 = which block of its section
+kitcmd() { python3 - "$k/index.html" "$1" "$2" <<'PY'
+import html, re, sys
+t = open(sys.argv[1], encoding="utf-8").read()
+sec = t[t.index('<section class="dev" id="%s">' % sys.argv[2]):]
+print(html.unescape(re.findall(r"<pre id=[^>]*>(.*?)</pre>", sec[:sec.index("</section>")], re.S)[int(sys.argv[3])]))
+PY
+}
+shape() { r 2 ':foreach i in=[/interface/bridge/port/find] do={ :put ([/interface/bridge/port/get $i interface] . " " . [/interface/bridge/port/get $i pvid] . " " . [/interface/bridge/port/get $i frame-types]) }; :foreach i in=[/interface/bridge/vlan/find where !dynamic] do={ :put ([:tostr [/interface/bridge/vlan/get $i vlan-ids]] . " " . [:tostr [/interface/bridge/vlan/get $i tagged]]) }; :put [/interface/bridge/get bridge vlan-filtering]' | sort; }
+wipe() { timeout 20 ./lab.sh ssh 2 '/system/reset-configuration no-defaults=yes skip-backup=yes' >/dev/null 2>&1; sleep 15; }
+back() { waitfor 1 "[/ping 192.168.10.21 count=2] = 2" "${1:-120}"; }
+echo "put $k/sw1.rsc cfm/rescue.rsc" | put 2
+out=$(r 2 '/import cfm/rescue.rsc'); echo "$out" | grep -q "$(txr TRK012)" && ok "running device: script stops without a change" || { bad "script on a running device"; echo "$out" | tail -3; }
+v0=$(stat sw1 v); h0=$(shape); wipe
+python3 console.py "$LAB/vm2.serial" < "$k/sw1.rsc" > "$LAB/kit-console.txt"
+grep -q "^$(txr TRK013) sw1, " "$LAB/kit-console.txt" && ok "script pasted into the serial console" || { bad "serial console"; tail -20 "$LAB/kit-console.txt"; }
+back && ok "cm1 reaches sw1 again" || bad "sw1 not reachable after the script"
+o=$(shape); [ "$o" = "$h0" ] && ok "ports and VLANs as before" || { bad "ports and VLANs differ"; diff <(echo "$h0") <(echo "$o"); }
+expect 2 '[:len [/file/find where name="cfm/pre.backup" or name="cfm/rescue.rsc"]] = 2' "files of sw1 have survived the reset"
+r 1 "$(kitcmd sw1 1)" > "$LAB/kit-restore.txt"; sleep 20
+waitfor 2 '[:len [/system/scheduler/find where name="cfm-agent"]] = 1' 120 && ok "backup loaded from the manager, the key stays in the vault" || { bad "backup not loaded"; cat "$LAB/kit-restore.txt"; }
+back; mgr "$(kitcmd sw1 2)" >/dev/null; waitfor 2 "[:len [/log/find where message~\"^cfm-APL070:$v0 \"]] > 0" 180 && [ "$(statw sw1 v)" = "$v0" ] && [ "$(stat sw1 res)" = ok ] && ok "last version v$v0 applied again" || bad "sw1: v$(stat sw1 v) $(stat sw1 res)"
+# without a backup: file on the device, then adopt again
+r 2 '/file/remove cfm/pre.backup' >/dev/null
+out=$(r 1 "$(kitcmd sw1 1)"); echo "$out" | grep -q "$(txr TRK016)" && ok "without a backup: clear message, nothing changed" || bad "without a backup: $(echo "$out" | tail -1)"
+wipe
+printf '/import cfm/rescue.rsc\n' | python3 console.py "$LAB/vm2.serial" | grep -q "^$(txr TRK013) sw1, " && back && ok "one line at the console: script from the device" || bad "import at the console"
+mgr '$cfmEnroll name=sw1 ip=192.168.10.21' | grep -q "Enrolled" && ok "adopted again under the same name" || bad "Enroll sw1"
+# its state file survived and says v$v0 is applied, so only force brings the rest back
+mgr "$(kitcmd sw1 2)" >/dev/null
+waitfor 2 "[:len [/log/find where message~\"^cfm-APL070:$v0 \"]] > 0" 240 && [ "$(statw sw1 res)" = ok ] && expect 2 '[:len [/ip/firewall/filter/find]] > 5 and [:len [/ip/route/find where comment="cfm:rt:default"]] < 2' "everything of cfm back (v$v0)" || bad "sw1 after enroll: v$(stat sw1 v) $(stat sw1 res)"
+o=$(shape); [ "$o" = "$h0" ] && ok "ports and VLANs as before (adopted)" || { bad "ports and VLANs differ (adopted)"; diff <(echo "$h0") <(echo "$o"); }
+}
+
 # ------------------------------------------------------------------ Procedure
 # Base steps: afterwards cm1, sw1 (switch,router) and cm2 (backup manager) are up. Every group only requires them;
 # within a group the steps build on each other
@@ -2258,7 +2297,8 @@ GROUPS_=("10 11 12 13"
          "14i 14j 14k 14l 14m 19"
          "14n 14o 14p"
          "14r 14s 14t"
-         "15 16 17 18")
+         "15 16 17 18"
+         "20")
 startvms() { ./lab.sh start 3 || exit 1; for i in 1 2 3; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; done; }
 runsteps() { local id; for id in "$@"; do declare -F "s_$id" >/dev/null || { echo "unknown step $id (./e2e.sh list)"; exit 2; }; done; for id in "$@"; do "s_$id"; done; }
 result() { echo; echo "Result: $pass ok, $fail failed   ($((SECONDS / 60)) min)"; [ $fail -eq 0 ]; }

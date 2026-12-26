@@ -1065,6 +1065,31 @@ Inventar oder Ringe ändern. Der Backup holt zuerst das Verzeichnis und dann nur
 neuen Version kopiert er aus der vorherigen. Im Verzeichnis steht auch der letzte Tick des Primary, daran erkennt der
 Backup dessen Ausfall (DU4.1). Fehlt es (Primary noch auf 0.9.2), spiegelt er wie bisher.
 
+#### <a id="dm3.5"></a>DM3.5 · Notfall-Kit für ein Gerät ohne Konfiguration
+
+*2026-12-26 · Nutzer (nach einem Ausfall am zweiten Standort)*
+
+**Befund:** Der zentrale Switch kam nach einem RouterOS-Update ohne Konfiguration hoch (Ursache offen). Damit stand das ganze
+Netz, kein AP hatte Verbindung, und der Manager war nur über die Konsole seines Hosts erreichbar. `pre.backup` lag noch auf dem
+Switch, das Passwort dafür aber im Vault, und zum Abtippen ist es zu lang. Ohne die Datei hätte eine Grundkonfiguration
+von Hand eingetippt werden müssen.
+
+**Optionen (gewählt fett):** `pre.backup` vor RouterOS-Updates löschen, damit mehr Flash frei ist (verworfen: Gerade diese
+Datei war die Rettung) · **Notfall-Kit mit Übersicht und Skript je Gerät** (Nutzer). Ablage: **PC und Gerät** · nur PC.
+Erzeuger: **Werkzeug am PC** · Manager bei jedem Release. Geräteschlüssel: **keine Geheimnisse im Kit** · zusätzliche
+verschlüsselte Datei. Version: **1.0, weil nur Werkzeug und Doku dazukommen** · 1.0.1 · 1.1.
+
+**Entscheidung:** `tools/rescue-kit.py` baut aus `state/` des Managers (Status und Export jedes Geräts) eine Seite, die ohne
+Netz funktioniert, und je Gerät ein Skript mit Ports, Bridge, VLANs, Management-Adresse und dem Benutzer `cfm` samt
+öffentlichen Schlüsseln der Manager. `--to-devices` legt es auch auf die Geräte. Danach lädt der Manager per `ssh-exec` die
+letzte Sicherung des Geräts, das Passwort nimmt er selbst aus dem Vault. `$cfmEnroll` ist nur der Ersatzweg: Es vergibt
+einen neuen Geräteschlüssel, das alte `pre.backup` ist danach nicht mehr zu öffnen.
+
+**Begründung:** Der Export enthält alles in der Form, die RouterOS wieder annimmt, das Werkzeug muss die Regeln der Rollen
+nicht nachbauen. Weil jeder Weg über die Konsole ohne Geheimnis auskommt, darf das Kit gedruckt neben dem Rack hängen. Auch
+ohne Kit helfen zwei getippte Zeilen (alle Ports in eine Bridge ohne VLAN-Filter), denn eine solche Bridge reicht
+getaggte Frames unverändert weiter. Offen: das Skript auch nach einem Werksreset starten (Branding-Paket, TODO 138).
+
 ## <a id="ds"></a>DS · Sicherheit
 
 ### <a id="ds1"></a>DS1 · Identität und Integrität

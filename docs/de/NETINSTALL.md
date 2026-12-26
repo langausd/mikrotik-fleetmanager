@@ -181,3 +181,8 @@ die Rolle `router`: `/user/group set cfm-dns skin=cfm-dns`, sobald `skins/cfm-dn
   produktives Gerät geht: Installation mit Option an bzw. aus (Config danach unverändert?), danach Reset-Taster und
   `reset-configuration` (Stub läuft?), Netinstall mit `-r` (Stub läuft?). Dabei auch: Bleibt das Paket bei einem
   RouterOS-Update über `$cfmUpgrade` installiert?
+* **O9** Zurückgesetztes Gerät mit `cfm/rescue.rsc` (Skript aus dem Notfall-Kit, DM3.5, TODO 138): Soll der Stub es
+  starten? Dann hat das Gerät nach dem Reset wieder Ports, VLANs und Management-Adresse, und ein zentraler Switch
+  verteilt das Netz weiter. Dagegen spricht ein Reset, mit dem ein Gerät an einen anderen Platz soll: Es käme mit alter
+  Adresse hoch und nicht ins Onboarding. Mögliche Trennung: Reset-Taster startet das Skript, ein Reset im CAP-Modus oder
+  nach dem Löschen der Datei führt ins Onboarding. Vorher auf Hardware prüfen, ob die Dateien den Reset per Taster überleben.

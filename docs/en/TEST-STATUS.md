@@ -84,6 +84,10 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   * **Key guard** (DS2.6): `$cfmHostKeySave` on the primary, afterwards all users are enabled again (`/user/print where
     disabled`), `$cfmStatus` stays `ok`, Home Assistant reconnects.
   * **Signer** (DS3.6.2): new script on the Linux host, one run without `TCS017`.
+* **Emergency kit** (DM3.5, 2026-12-26, lab `e2e.sh` 20): not yet used on a real device. Procedure: a device you can spare with a
+  serial console, download `pre.backup` first, `/system/reset-configuration no-defaults=yes skip-backup=yes`. Check: are the files
+  still there? `/import …/rescue.rsc`, then pasted with 100 ms per line (do characters get lost?), ports and VLANs as
+  before, commands from the manager. Also a reset by button (do the files survive? TODO 138).
 * **Checking SSH host keys** (DS1.5.1, TODO 126, 2026-12-17, lab `e2e.sh` 14t, `e2e-onboard.sh pin`) – passed on 2026-12-26
   at the second site (1.0.0-rc2, 11 devices, 7.25.2): release ring by ring, push, secret push, the managers' host keys in the
   vault, `$cfmRekey host=<ap> sftp=yes`; a device refuses a key it does not know. TODO 136 was found on the way. Open:

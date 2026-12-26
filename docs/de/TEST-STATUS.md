@@ -348,6 +348,14 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     wieder vor.
   * **Rote Läufe durch den Testrechner:** Mit drei Laboren zugleich und vollem Swap kamen in MLAG 10 und in einem VRRP-Lauf 10
     Fehlschläge dazu. MLAG war danach grün. Hinter dem VRRP-Lauf steckt ein Rennen, siehe TODO 135.
+* **7.25.2, Stand für 1.0.1, 2026-12-26** (`66242ad`, Abgleich der VRRP-Dienste DR1.5.2, Vault-Version DS2.3.1):
+  * **Gesamttest** deutsch **737/737**, neu in 14b und 14t: Der Backup-Manager bekommt den Schlüssel eines neu aufgenommenen
+    Geräts und die Host-Keys der Manager.
+  * **VRRP** deutsch 260/261, Wiederholung **261/261**, neu Schritt 9b. Das ✘ war die REST-Anfrage in Schritt 15: Der Router
+    hatte die Freischaltung ausgeführt und weitergegeben, die Antwort kam als Fehler an. Kam nicht wieder; der Test zeigt jetzt
+    den Fehlertext.
+  * **Nachstellen von TODO 135** ohne Treffer: rund 800 Wechsel Master → Backup in derselben Sekunde (3 CHR, 10 VLANs), zum
+    größten Teil mit überlastetem Router.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 * **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `44258a5`):**
   `e2e.sh fresh` 656/663. Alle sieben ✘ haben eine Ursache: 7.26rc2 setzt im device-mode

@@ -35,7 +35,6 @@ Nummer (zuletzt vergeben: 136).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 80, 81 | Standortkopplung | Messung gegen den Tunnel der Internet-Router, danach entscheiden; DynDNS per Anbieter-API |
-| 135 | VRRP: DHCP und WireGuard bleiben selten auf dem dritten Router an | Rennen beim Wechsel, bisher zweimal im Labor; Behebung in 1.0.1 |
 | 67 | VIP als Gateway | Ausfall des Internet-Routers prüfen; Ziel: Transfernetz |
 | 13 | IPv6 | Hardware; VRRP, feste Adressen, isolierte VLANs |
 | 68, 63 | DNS und Zeit | alte Resolver abbauen; OpenBeken-Uhrzeit prüfen |
@@ -44,7 +43,6 @@ Nummer (zuletzt vergeben: 136).
 
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
-| 136 | Backup-Manager ohne neue Geräteschlüssel | Vault-Version bei Aufnahme und `$cfmHostKeySave` hochzählen, für 1.0.1 |
 | 79 | Branding-Paket und Netinstall | Paket bauen, Hardware |
 | 49 | RouterOS 7.26 | mit stable: Befundliste abarbeiten |
 | 121 | Wizard für laufende Netze | zweiter Durchlauf auf Hardware |
@@ -309,17 +307,3 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     dazu Fixe für SSH, Port-Zustände im Switch-Chip nach einem Neustart und die Verzögerung nach falschen Anmeldungen. Labor mit
     7.25.3 grün ([TEST-STATUS.md](TEST-STATUS.md)). Offen: ringweise einspielen. Danach gehen Downgrades nur noch bis
     7.24.4 (DV1.7).
-135. **VRRP: Nach einem Wechsel bleiben DHCP und WireGuard selten auf einem Backup an** (Rest von 110, DR1.5.1; Labor 2026-12-25,
-    `e2e-vrrp.sh` Schritt 6, 7.25.2): r1 fällt aus, cm1 (dritter Router) wird Master und in derselben Sekunde wieder Backup.
-    `on-master` fand `running` nach 5 s trotzdem wahr und schaltete `dhcp20`, `wg-admin` und den Standort-Tunnel ein, die
-    Wiederholung von `on-backup` nach 7 s schaltete nicht ab. So blieb es bis zum nächsten echten Wechsel, eine
-    Anfrage durch den Tunnel scheiterte. *Nachstellen gelang nicht:* 90 Wechsel mit r1 aus/an (in 40 davon 2600 Proben, nie
-    `running` und `backup` zugleich wahr) und 25-mal cm1 für 1,6 s eingefroren. Aufgetreten nur bei stark ausgelastetem Testrechner. Wege: `on-master`
-    und `on-backup` zusätzlich nach `backup` fragen; oder ein Minuten-Takt auf Routern mit VRRP, der auf einem Backup abschaltet.
-    *Entscheidung 2026-12-26 (Nutzer):* in 1.0 als bekannter Fehler, Behebung in 1.0.1 (Branch `v1.0.1-dev`).
-136. **Backup-Manager bekommt neue Vault-Einträge nicht von selbst** (Hardware 2026-12-26, seit es den Backup-Manager gibt):
-    `$cfmEnroll` (`mac.<SN>`), die Registrierung mit Passwort (`init.<SN>`) und `$cfmHostKeySave` (`hostkey.<name>`) schreiben in
-    den Vault, zählen aber `ver` in `meta/vault.dat` nicht hoch. `$cfmSecretSync` und das Vault-Backup sehen deshalb nichts
-    Neues, bis sich irgendein Secret ändert. An einem Standort fehlte so ein im Dezember aufgenommenes Gerät auf dem
-    Backup-Manager; aufgefallen, weil er mit `sshHostKeys` `pin` dessen Host-Key nicht eintrug. Nach `$cfmPromoteManager` könnte
-    er für dieses Gerät keine Manifeste signieren. Abhilfe bis dahin: `$cfmSecretPush host=<backup>` und `$cfmVaultBackup`.

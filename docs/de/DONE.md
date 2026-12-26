@@ -1,6 +1,6 @@
 # Erledigt
 
-Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 134).
+Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 136).
 Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
@@ -10,6 +10,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-26 (Pflege-Release 1.0.1):** 135 (Router mit VRRP vergleichen jede Minute Zustand und Dienste, DR1.5.2) und 136
+  (neue Vault-Einträge erreichen Backup-Manager und Vault-Backup, DS2.3.1) im Labor bestanden, Hardware folgt.
 * **Am 2026-12-25 (Release 1.0 vorbereiten):** 73 abgeschlossen. Ohne ein Gerät mit der Rolle `capsman` ist niemand mehr CAPsMAN
   (DW1.5.1), `$cfmCheck` und `$cfmManifests` fangen das ab, Vorlage und Wizard geben die Rolle dem Manager. Aus dem Rest von
   73 bleibt nichts offen: Wird `mgr-check.rsc` wieder zu groß, warnt `rsc-check.py`.
@@ -1704,6 +1706,22 @@ lief der Backup-Manager am 2026-11-08 an einem Standort (Ausfalltest bestanden);
 133. ~~**Code-Kommentare englisch**~~ – *erledigt 2026-12-25 (DG1.7.4, Nutzer)* (Rest von 108): Doku, Meldungen und Werkzeuge
     gab es in beiden Sprachen, die Kommentare im Code waren überwiegend deutsch. Jetzt sind sie überall englisch, die Vorlagen
     tragen beide Sprachen (`#de …`/`#en …`), der Generator behält die des Standorts. Code vorher und nachher verglichen.
+135. ~~**VRRP: Nach einem Wechsel bleiben DHCP und WireGuard selten auf einem Backup an**~~ – *erledigt 2026-12-26 mit 1.0.1
+    (DR1.5.2, Labor; Hardware offen)* (Rest von 110, DR1.5.1; Labor 2026-12-25,
+    `e2e-vrrp.sh` Schritt 6, 7.25.2): r1 fällt aus, cm1 (dritter Router) wird Master und in derselben Sekunde wieder Backup.
+    `on-master` fand `running` nach 5 s trotzdem wahr und schaltete `dhcp20`, `wg-admin` und den Standort-Tunnel ein, die
+    Wiederholung von `on-backup` nach 7 s schaltete nicht ab. So blieb es bis zum nächsten echten Wechsel, eine
+    Anfrage durch den Tunnel scheiterte. *Nachstellen gelang nicht:* 90 Wechsel mit r1 aus/an (in 40 davon 2600 Proben, nie
+    `running` und `backup` zugleich wahr) und 25-mal cm1 für 1,6 s eingefroren. Aufgetreten nur bei stark ausgelastetem Testrechner. Wege: `on-master`
+    und `on-backup` zusätzlich nach `backup` fragen; oder ein Minuten-Takt auf Routern mit VRRP, der auf einem Backup abschaltet.
+    *Entscheidung 2026-12-26 (Nutzer):* in 1.0 als bekannter Fehler, Behebung in 1.0.1 (Branch `v1.0.1-dev`).
+136. ~~**Backup-Manager bekommt neue Vault-Einträge nicht von selbst**~~ – *erledigt 2026-12-26 mit 1.0.1 (DS2.3.1, Labor;
+    Hardware offen)* (Hardware 2026-12-26, seit es den Backup-Manager gibt):
+    `$cfmEnroll` (`mac.<SN>`), die Registrierung mit Passwort (`init.<SN>`) und `$cfmHostKeySave` (`hostkey.<name>`) schreiben in
+    den Vault, zählen aber `ver` in `meta/vault.dat` nicht hoch. `$cfmSecretSync` und das Vault-Backup sehen deshalb nichts
+    Neues, bis sich irgendein Secret ändert. An einem Standort fehlte so ein im Dezember aufgenommenes Gerät auf dem
+    Backup-Manager; aufgefallen, weil er mit `sshHostKeys` `pin` dessen Host-Key nicht eintrug. Nach `$cfmPromoteManager` könnte
+    er für dieses Gerät keine Manifeste signieren. Abhilfe bis dahin: `$cfmSecretPush host=<backup>` und `$cfmVaultBackup`.
 
 ## Frühere Fassungen
 

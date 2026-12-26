@@ -1225,6 +1225,26 @@ womöglich kleinere Nummern aus.
 
 **Umsetzung:** Vault-Einträge sind deaktivierte `/ppp secret` namens `cfm:<key>`. Das Passwortfeld ist *sensitive*: Es fehlt im Export, ist aber im AES-verschlüsselten `/system backup` enthalten (zentrales Passwort). `$cfmVaultBackup` legt es in `vault/` ab, der Git-Hook spiegelt es.
 
+##### <a id="ds2.3.1"></a>DS2.3.1 · Jeder neue Vault-Eintrag zählt die Version hoch
+
+*2026-12-26 · Befund auf Hardware (TODO 136), Behebung in 1.0.1*
+
+**Frage:** Backup-Manager und Vault-Backup holen sich den Vault nur, wenn `ver` in `meta/vault.dat` steigt. Das tat bisher nur
+`$cfmSecret` und `$cfmRekey`. Aufnahme (`mac.<SN>`), Registrierung mit Passwort (`init.<SN>`) und `$cfmHostKeySave`
+(`hostkey.<name>`) schrieben still. An einem Standort fehlte ein Gerät deshalb fast drei Wochen auf dem Backup-Manager; nach
+einer Übernahme hätte er ihm kein Manifest signieren können. Und der mit DS1.5.1 versprochene Host-Key des Primary kam dort
+nicht von selbst an.
+
+**Entscheidung:** `$cfmVaultBump` zählt hoch, aufgerufen von allen drei Wegen und von `$cfmRekey`. `$cfmHostKeySave` nur, wenn
+sich der Schlüssel geändert hat.
+
+**Verworfen:** eigene Version nur für Backup-Manager (ein zweiter Zähler für einen seltenen Vorgang) · in `$cfmVaultSet` selbst
+hochzählen (`$cfmSecret` und `$cfmWgKey` schreiben `vault.dat` danach mit weiteren Feldern und überschrieben den Wert).
+
+**Begründung:** Nach einer Aufnahme bekommen dadurch alle Geräte einmal den Secret-Push. Er setzt dieselben Werte noch einmal,
+`$cfmRekey` macht es seit jeher so. Bestehende Lücken schließt der nächste Eintrag oder einmal
+`$cfmSecretPush host=<backup-manager>`. Labor: `e2e.sh` 14b und 14t.
+
 #### <a id="ds2.4"></a>DS2.4 · Externe Sicherung über einen Git-Host
 
 *2026-09-11 · alt D13*
@@ -2008,6 +2028,32 @@ Die Rolle fragte für den DHCP-Server den Zustand des VRRP-Interface ab; im Prob
 **Verworfen:** `on-master` prüft nach der Wartezeit zusätzlich, ob ein anderer Master zu hören ist (genauer, aber aufwendiger und im Labor schwer nachzustellen) · nur beobachten.
 
 **Begründung:** Abschalten auf einem Backup ist ungefährlich; ist er nach 7 s wieder Master, bleibt alles an. Wie bei DR1.5 startet die geänderte `on-backup` das VRRP-Interface beim ersten Release einmal neu (kurzer Wechsel je VLAN, Release-Notes 0.9.1). Umsetzung: Rolle `router`, Labor `e2e-vrrp.sh`.
+
+#### <a id="dr1.5.2"></a>DR1.5.2 · Dienste und VRRP-Zustand jede Minute vergleichen
+
+*2026-12-26 · Nutzer (TODO 135: Behebung in 1.0.1), Weg technisch*
+
+**Frage:** Im Labor (7.25.2, drei Labore zugleich, Swap voll) wurde der dritte Router in derselben Sekunde Master und wieder
+Backup. `on-master` fand `running` nach 5 s trotzdem wahr und schaltete DHCP und die Tunnel ein, die Wiederholung von
+`on-backup` nach 7 s (DR1.5.1) fand es immer noch wahr und schaltete nicht ab. Betroffen war eins von drei VLANs mit demselben
+Ausflug. Beide Skripte fragen nur je einmal; liegt die Antwort von RouterOS länger daneben, bleibt der falsche Zustand bis zum
+nächsten Wechsel oder Apply.
+
+**Entscheidung:** Das Skript `cfm-vrrp` läuft auf Routern mit VRRP jede Minute und vergleicht je VLAN `running` mit DHCP, im
+WAN-VLAN auch mit `wg-admin` und `wg-site-*`. Passt es nicht, prüft es nach 8 s noch einmal, länger als beide Wartezeiten, damit
+ein normaler Wechsel oder ein Ausflug nicht zählt. Passt es dann immer noch nicht, startet es `on-master` bzw. `on-backup`
+dieses Interfaces und meldet `cfm-RTR007`. Das wirkt in beide Richtungen: Ein Master ohne DHCP wäre schlimmer als zwei Router mit.
+
+**Verworfen:** in `on-master`/`on-backup` zusätzlich `backup` abfragen (`running` und `backup` waren in 2600 Proben nie zugleich
+wahr, die Abfrage hilft also kaum; und jede Änderung an den Skripten startet beim Update die VRRP-Interfaces neu, DR1.5) ·
+längere Wartezeiten (derselbe Einwand, und die Grenze ist unbekannt) · nur der tägliche Reapply (bis zu einem Tag zwei
+DHCP-Server).
+
+**Begründung:** Die Ursache ließ sich nicht nachstellen: rund 800 Wechsel Master → Backup in derselben Sekunde auf einem
+eigenen Aufbau (3 CHR, 10 VLANs), zum größten Teil mit überlastetem Router (15 % einer CPU), ohne einen Treffer. Der Abgleich
+braucht sie nicht zu kennen. Im Normalfall liest er nur, schreibt also nichts auf den Flash. Grenze: Meldet RouterOS dauerhaft
+einen falschen Zustand, hilft auch er nicht. Wer DHCP am Master von Hand abschaltet, hat es nach einer Minute zurück; dafür
+gibt es `dhcp` in `vlans.rsc`. Labor: `e2e-vrrp.sh` 9b.
 
 #### <a id="dr1.6"></a>DR1.6 · VRRP-IDs über VID 255 vorab prüfen
 
@@ -4988,3 +5034,10 @@ Nutzer abends: Der Übergang „CAPsMAN auf dem Primary-Manager“ (TODO 73) kom
 Labor neu. Ist es grün, geht 1.0.0-rc1 noch am selben Abend ringweise an den zweiten Standort. Getaggt wird nach ungefähr
 einem Tag ohne Befund (DT1.3). In dieser Zeit werden dort auch `sshHostKeys` `pin`, Home Assistant über api-ssl und RouterOS
 7.25.3 geprüft, der Tag wartet aber nicht darauf. Der erste Standort bekommt am 28.12. gleich 1.0 statt 0.9.2.
+
+### Pflege-Release 1.0.1 (2026-12-26)
+
+Nutzer: Der VRRP-Fehler aus dem Labor (TODO 135) hält 1.0 nicht auf, er steht dort als bekannter Fehler. 1.0.1 folgt bald
+danach, der Branch `v1.0.1-dev` entsteht schon vor dem Tag von 1.0.0. Dazu kommt der Befund vom selben Tag, dass dem
+Backup-Manager neue Geräteschlüssel fehlen (TODO 136). Geprüft wird 1.0.1 am ersten Standort und danach am zweiten, denn nur
+dort läuft VRRP.

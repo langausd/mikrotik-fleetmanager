@@ -1,6 +1,6 @@
-name: "Umfrage 1.0"
+name: "Umfrage"
 description: "Was soll ein Config-Manager für MikroTik-Flotten können? (ca. 5 Minuten)"
-title: "Umfrage 1.0"
+title: "Umfrage"
 labels: ["umfrage"]
 body:
   - type: markdown
@@ -114,28 +114,28 @@ body:
   - type: checkboxes
     id: q13
     attributes:
-      label: "13. Was ist dir wichtig? (beliebig viele; einige gibt es schon, einige sind geplant)"
+      label: "13. Was ist dir wichtig? (beliebig viele, auch was es schon gibt; ✔ heißt in 1.0 dabei, eingeklammert teilweise)"
       options:
-        - label: "Wizard für einen neuen Standort (Netze, VLANs, WLAN in wenigen Schritten)"
-        - label: "neue Geräte per Knopfdruck aufnehmen (Onboarding-Warteschlange am Manager)"
-        - label: "Branding-Paket: nach Reset landet ein Gerät automatisch wieder im Onboarding"
+        - label: "Wizard für einen neuen Standort (Netze, VLANs, WLAN in wenigen Schritten) ✔"
+        - label: "neue Geräte per Knopfdruck aufnehmen (Onboarding-Warteschlange am Manager) ✔"
+        - label: "Branding-Paket: nach Reset landet ein Gerät automatisch wieder im Onboarding ✔"
         - label: "Netinstall-Station: Neuinstallation in fester RouterOS-Version ohne Handarbeit"
-        - label: "VLANs und Port-Profile zentral pflegen"
-        - label: "WLAN zentral (CAPsMAN, Gastnetz, PPSK)"
+        - label: "VLANs und Port-Profile zentral pflegen ✔"
+        - label: "WLAN zentral (CAPsMAN, Gastnetz, PPSK) ✔"
         - label: "WPA2/WPA3-Enterprise"
         - label: "zentrale Admin-Anmeldung per RADIUS"
-        - label: "IPv6 vollständig (auch mit VRRP, Freigaben je Client)"
-        - label: "Redundanz: VRRP-Router, Backup-Manager"
-        - label: "Standorte per WireGuard koppeln"
-        - label: "RouterOS-Updates zentral und gestaffelt"
-        - label: "Backup vor jeder Änderung, automatischer Rollback"
-        - label: "Handänderungen an Geräten erkennen (Audit)"
-        - label: "Benachrichtigungen (Mail, Telegram o.ä.)"
-        - label: "Home-Assistant-Anbindung"
-        - label: "NetBox-Anbindung"
+        - label: "IPv6 vollständig (auch mit VRRP, Freigaben je Client) (✔)"
+        - label: "Redundanz: VRRP-Router, Backup-Manager ✔"
+        - label: "Standorte per WireGuard koppeln ✔"
+        - label: "RouterOS-Updates zentral und gestaffelt ✔"
+        - label: "Backup vor jeder Änderung, automatischer Rollback ✔"
+        - label: "Handänderungen an Geräten erkennen (Audit) ✔"
+        - label: "Benachrichtigungen (Mail, Telegram o.ä.) (✔)"
+        - label: "Home-Assistant-Anbindung ✔"
+        - label: "NetBox-Anbindung ✔"
         - label: "Git als Arbeitsort mit Review vor dem Release"
-        - label: "Übersicht/Monitoring der Flotte im Browser"
-        - label: "eigene DNS-Einträge zentral"
+        - label: "Übersicht/Monitoring der Flotte im Browser (✔)"
+        - label: "eigene DNS-Einträge zentral ✔"
         - label: "mehrere Admins mit unterschiedlichen Rechten"
   - type: textarea
     id: q14
@@ -152,7 +152,7 @@ body:
   - type: dropdown
     id: q17
     attributes:
-      label: "17. Würdest du eine Vorabversion von 1.0 testen?"
+      label: "17. Würdest du neue Versionen vorab testen?"
       options:
         - "ja, im Labor/CHR"
         - "ja, auf echten Geräten"
@@ -161,3 +161,16 @@ body:
     id: q18
     attributes:
       label: "18. Kontakt"
+  - type: dropdown
+    id: q19
+    attributes:
+      label: "19. Hast du cfm schon ausprobiert?"
+      options:
+        - "nein, bisher unbekannt"
+        - "nein, nur gelesen"
+        - "ja, im Labor/CHR"
+        - "ja, auf echten Geräten"
+  - type: textarea
+    id: q20
+    attributes:
+      label: "20. Was hat geklappt, wo bist du hängen geblieben?"

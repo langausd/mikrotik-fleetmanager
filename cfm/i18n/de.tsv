@@ -2010,11 +2010,11 @@ TRS001	-	rsc-strip.py <work-verzeichnis> … – Kommentare und Einrückung aus 
 TRS002	-	{f}: nach dem Entfernen der Kommentare wäre der Code ein anderer – Datei bleibt unverändert (Fehler in rsc-strip.py, bitte melden)
 TRS003	-	Kommentare entfernt: {n} Dateien in lib/ und roles/, {a} KB -> {b} KB
 TSU000	-	Werkzeug survey.py
-TSU001	-	Auswertung der Umfrage zu 1.0
+TSU001	-	Auswertung der Umfrage
 TSU002	-	{n} Antworten.
 TSU003	-	Antwort
 TSU004	-	Stimmen
-TSU005	-	survey.py [--github [--repo besitzer/name]] [antwort.md …] [--lang de|en] [--contacts] [-o bericht.md] – Antworten auf die Umfrage zu 1.0 auswerten
+TSU005	-	survey.py [--github [--repo besitzer/name]] [antwort.md …] [--lang de|en] [--contacts] [-o bericht.md] – Antworten auf die Umfrage auswerten
 TSU006	-	{f}: nicht lesbar ({e})
 TSU007	-	Issues von {repo} nicht abrufbar: {e}
 TUM000	-	Werkzeug upgrade-mirror.py

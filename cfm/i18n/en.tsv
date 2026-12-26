@@ -2010,11 +2010,11 @@ TRS001	-	rsc-strip.py <work-dir> … – remove comments and indentation from li
 TRS002	-	{f}: removing the comments would change the code – file left unchanged (bug in rsc-strip.py, please report)
 TRS003	-	Comments removed: {n} files in lib/ and roles/, {a} KB -> {b} KB
 TSU000	-	Tool survey.py
-TSU001	-	Results of the survey on 1.0
+TSU001	-	Results of the survey
 TSU002	-	{n} responses.
 TSU003	-	Answer
 TSU004	-	Votes
-TSU005	-	survey.py [--github [--repo owner/name]] [answer.md …] [--lang de|en] [--contacts] [-o report.md] – evaluate the answers to the survey on 1.0
+TSU005	-	survey.py [--github [--repo owner/name]] [answer.md …] [--lang de|en] [--contacts] [-o report.md] – evaluate the answers to the survey
 TSU006	-	{f}: not readable ({e})
 TSU007	-	could not fetch issues of {repo}: {e}
 TUM000	-	tool upgrade-mirror.py

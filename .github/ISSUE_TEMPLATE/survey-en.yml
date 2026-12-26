@@ -1,6 +1,6 @@
-name: "Survey 1.0"
+name: "Survey"
 description: "What should a config manager for MikroTik fleets do? (about 5 minutes)"
-title: "Survey 1.0"
+title: "Survey"
 labels: ["umfrage"]
 body:
   - type: markdown
@@ -114,28 +114,28 @@ body:
   - type: checkboxes
     id: q13
     attributes:
-      label: "13. What matters to you? (tick any; some exist already, some are planned)"
+      label: "13. What matters to you? (tick any, including what exists already; ✔ means part of 1.0, in brackets partly)"
       options:
-        - label: "wizard for a new site (networks, VLANs, Wi-Fi in a few steps)"
-        - label: "adopt new devices at the push of a button (onboarding queue on the manager)"
-        - label: "branding package: after a reset a device returns to onboarding on its own"
+        - label: "wizard for a new site (networks, VLANs, Wi-Fi in a few steps) ✔"
+        - label: "adopt new devices at the push of a button (onboarding queue on the manager) ✔"
+        - label: "branding package: after a reset a device returns to onboarding on its own ✔"
         - label: "netinstall station: reinstall with a fixed RouterOS version, hands-off"
-        - label: "manage VLANs and port profiles centrally"
-        - label: "central Wi-Fi (CAPsMAN, guest network, PPSK)"
+        - label: "manage VLANs and port profiles centrally ✔"
+        - label: "central Wi-Fi (CAPsMAN, guest network, PPSK) ✔"
         - label: "WPA2/WPA3 Enterprise"
         - label: "central admin login via RADIUS"
-        - label: "full IPv6 (including VRRP, per-client rules)"
-        - label: "redundancy: VRRP routers, backup manager"
-        - label: "link sites via WireGuard"
-        - label: "central, staged RouterOS updates"
-        - label: "backup before every change, automatic rollback"
-        - label: "detect manual changes on devices (audit)"
-        - label: "notifications (mail, Telegram or similar)"
-        - label: "Home Assistant integration"
-        - label: "NetBox integration"
+        - label: "full IPv6 (including VRRP, per-client rules) (✔)"
+        - label: "redundancy: VRRP routers, backup manager ✔"
+        - label: "link sites via WireGuard ✔"
+        - label: "central, staged RouterOS updates ✔"
+        - label: "backup before every change, automatic rollback ✔"
+        - label: "detect manual changes on devices (audit) ✔"
+        - label: "notifications (mail, Telegram or similar) (✔)"
+        - label: "Home Assistant integration ✔"
+        - label: "NetBox integration ✔"
         - label: "Git as workspace with review before release"
-        - label: "fleet overview/monitoring in the browser"
-        - label: "own DNS records, managed centrally"
+        - label: "fleet overview/monitoring in the browser (✔)"
+        - label: "own DNS records, managed centrally ✔"
         - label: "several admins with different permissions"
   - type: textarea
     id: q14
@@ -152,7 +152,7 @@ body:
   - type: dropdown
     id: q17
     attributes:
-      label: "17. Would you test a 1.0 pre-release?"
+      label: "17. Would you test new versions before their release?"
       options:
         - "yes, in a lab/CHR"
         - "yes, on real devices"
@@ -161,3 +161,16 @@ body:
     id: q18
     attributes:
       label: "18. Contact"
+  - type: dropdown
+    id: q19
+    attributes:
+      label: "19. Have you tried cfm already?"
+      options:
+        - "no, did not know it"
+        - "no, only read about it"
+        - "yes, in a lab/CHR"
+        - "yes, on real devices"
+  - type: textarea
+    id: q20
+    attributes:
+      label: "20. What worked, where did you get stuck?"

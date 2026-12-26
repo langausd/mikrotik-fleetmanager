@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Tests for tools/survey.py: evaluation of the survey about 1.0 from issues and filled-in copies, both languages."""
+"""Tests for tools/survey.py: evaluation of the survey from issues and filled-in copies, both languages."""
 import contextlib
 import importlib.util
 import io
+import json
 import pathlib
 import re
 import unittest
+import unittest.mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 _spec = importlib.util.spec_from_file_location("survey", pathlib.Path(__file__).with_name("survey.py"))
@@ -59,7 +61,7 @@ def ausfuellen(lang, ersetzungen):
 class Bogen(unittest.TestCase):
     def test_sprachen_gleich_aufgebaut(self):
         de, en = sv.bogen("de"), sv.bogen("en")
-        self.assertEqual(sorted(de), list(range(1, 19)))
+        self.assertEqual(sorted(de), list(range(1, 21)))
         self.assertEqual(sorted(de), sorted(en))
         for nr in de:
             self.assertEqual(len(de[nr]["opts"]), len(en[nr]["opts"]), nr)
@@ -120,6 +122,22 @@ class Auswerten(unittest.TestCase):
         self.assertNotIn(6, a.frei)
         self.assertEqual(sum(v for (nr, _i), v in a.zahl.items() if nr == 13), 2)
         self.assertNotIn("jemand@example.org", a.bericht("en", sv.i18n.translator("en")))
+
+    def test_marken_und_titel(self):
+        # copies from before 1.0 have no marks "✔", the issues were called "Umfrage 1.0"/"Survey 1.0": count both
+        neu = (ROOT / "docs/de/SURVEY.md").read_text(encoding="utf-8")
+        self.assertIn("Redundanz: VRRP-Router, Backup-Manager ✔", neu)
+        alt = re.sub(r" \(?✔\)?$", "", neu, flags=re.M)
+        a = sv.Auswertung()
+        for t in (neu, alt):
+            a.datei(t.replace("* [ ] Redundanz", "* [x] Redundanz").replace("[ ] ja, im Labor/CHR", "[x] ja, im Labor/CHR"), "x")
+        self.assertEqual(a.n, 2)
+        self.assertEqual([v for (nr, _i), v in a.zahl.items() if nr == 13], [2])
+        self.assertEqual(a.frei, {})
+        antwort = [{"title": t, "body": ""} for t in ("Umfrage", "Umfrage 1.0", "Survey", "Survey 1.0", "Umfragewerte", "Bug")]
+        with unittest.mock.patch.object(sv.urllib.request, "urlopen") as u:
+            u.return_value.__enter__.return_value = io.StringIO(json.dumps(antwort))
+            self.assertEqual([i["title"] for i in sv.issues("x/y", T)], ["Umfrage", "Umfrage 1.0", "Survey", "Survey 1.0"])
 
     def test_aufruf(self):
         with contextlib.redirect_stderr(io.StringIO()):

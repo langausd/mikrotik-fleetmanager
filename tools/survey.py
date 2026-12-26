@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""survey – evaluate answers to the survey about 1.0 (docs/en/SURVEY.md, plan for 1.0 step 4).
+"""survey – evaluate answers to the survey (docs/en/SURVEY.md).
 
 Reads answers from two sources and adds them up, no matter in which language they were filled in:
-  * GitHub issues from the forms "Umfrage 1.0" / "Survey 1.0" (.github/ISSUE_TEMPLATE/), with --github
+  * GitHub issues from the forms "Umfrage" / "Survey" (.github/ISSUE_TEMPLATE/), with --github
   * filled-in copies of SURVEY.md (sent back by mail, boxes as [x]), as files
 
 Usage:
@@ -54,7 +54,8 @@ def bogen(lang):
 
 
 def norm(t):
-    return re.sub(r"\s+", " ", t.replace("`", "")).strip().lower()
+    # without the marks "✔"/"(✔)" (already part of 1.0): copies from before 1.0 do not have them yet
+    return re.sub(r"\s+", " ", re.sub(r"\(?✔\)?", "", t.replace("`", ""))).strip().lower()
 
 
 class Auswertung:
@@ -189,7 +190,7 @@ def issues(repo, T):
         url = f"https://api.github.com/repos/{repo}/issues?state=all&per_page=100&page={seite}"
         with urllib.request.urlopen(urllib.request.Request(url, headers=kopf), timeout=30) as r:
             teil = json.load(r)
-        out += [i for i in teil if "pull_request" not in i and re.match(r"^(Umfrage|Survey) 1\.0", i.get("title") or "")]
+        out += [i for i in teil if "pull_request" not in i and re.match(r"^(Umfrage|Survey)\b", i.get("title") or "")]
         if len(teil) < 100:
             return out
         seite += 1

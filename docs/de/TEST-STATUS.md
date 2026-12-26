@@ -680,7 +680,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Manager, `/ip/ssh/known-hosts` mit `cfm:kh:m` (Manager) auf jedem Gerät und `cfm:kh:d` (Geräte) auf dem Manager,
   `$cfmStatus` alle `ok`, `$cfmPush`/`$cfmSecretPush` gehen. Dann `$cfmHostKeySave` (Vault), ein Onboarding bzw.
   `$cfmEnroll` eines Bestandsgeräts, `$cfmRekey host=<ap> sftp=yes`. Zurück: Schlüssel löschen, releasen.
-* **Home Assistant über api-ssl** (DU2.1.1, TODO 127, 2026-12-17, Labor `e2e.sh`, `cfm_ssid-test.py`): an einem Standort
+* **Home Assistant über api-ssl** (DU2.1.1, TODO 127, 2026-12-17, Labor `e2e.sh`, `cfm_ssid-test.py`) – am 2026-12-26 am zweiten
+  Standort mit Zertifikaten aus `tls` bestanden: Integration, Gast-WLAN und Dock-Port über 8729 mit Prüfung des Namens in den
+  Skripten, danach `"plain"` weg und 8728 zu, Home Assistant ohne Ausfall. Offen: selbstsigniertes `cfm-api` mit Fingerprint.
+  Ablauf dafür: an einem Standort
   mit `capsmanApi` erst `"ssl"="yes";"plain"="yes"`. Erwartet: `cfm-SYS023` mit Fingerprint auf CAPsMAN, Managern und
   Geräten mit `portSwitch` (auf einem hEX unter 5 s), 8728 und 8729 offen. Dann `cfm_ssid.json` auf `"ssl": true` mit
   `"fingerprint"` (je Host), die HA-Integration „Mikrotik Router“ auf 8729 mit SSL ohne Prüfung; Gast-WLAN, Port und

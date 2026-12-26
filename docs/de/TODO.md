@@ -11,7 +11,6 @@ Nummer (zuletzt vergeben: 136).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 123 | Kompaktheit auf hEX und CRS328 | mit 1.0 messen (`$cfmPerf`): Import halb so lang (DG4.8), weniger Flash (DG4.7.1) |
-| 25 | WebFig nur per HTTPS | Home Assistant auf `api-ssl`; `www` im Management abschalten hält 1.0 nicht auf |
 | 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken, Labor grün: ringweise einspielen |
 
 **Sicherheit**
@@ -19,6 +18,7 @@ Nummer (zuletzt vergeben: 136).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 130 | Host-Keys prüfen als Standard | am zweiten Standort bestanden (26.12.); am ersten einschalten, Aufnahme damit prüfen, danach zum Standard machen |
+| 25 | WebFig nur per HTTPS | `www` in den Management-Netzen abschalten |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |
 
 **WLAN**
@@ -171,8 +171,8 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     (aus den gemeldeten Paketen), wenn ein AP das Paket hat.*
 <!-- -->
 25. **WebFig per HTTPS – Rest** (umgesetzt: DS3.6, Admin-Guide 11.9; auf Hardware an beiden Standorten bestanden, zuletzt
-    2026-12-23): `www` in den Management-Netzen abschalten (auf Routern bleibt es für die DNS-Selbstbedienung, DN3.2);
-    Home Assistant auf `api-ssl` umstellen (mit 1.0, DU2.1.1, Ablauf in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+    2026-12-23): `www` in den Management-Netzen abschalten (auf Routern bleibt es für die DNS-Selbstbedienung, DN3.2).
+    Home Assistant läuft seit 2026-12-26 am zweiten Standort über `api-ssl` (DU2.1.1).
 <!-- -->
 48. **RouterOS 7.25 – Rest** (Befunde und Changelog-Durchsicht: [DONE.md](DONE.md#frühere-fassungen),
     Läufe: [TEST-STATUS.md](TEST-STATUS.md)): **FT für MLD-Geräte** („wifi - add fast transition support for MLD

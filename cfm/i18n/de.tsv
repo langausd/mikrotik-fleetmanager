@@ -1999,6 +1999,8 @@ TRK014	-	Ports
 TRK015	-	{n} Geräte im Kit: {out}
 TRK016	-	keine Sicherung auf dem Gerät
 TRK017	-	Keine Schlüssel der Manager gefunden. Mit diesen Skripten kommen die Manager nicht auf die Geräte.
+TRK018	-	**Kein anderer Manager da?** Dieses Gerät hat auch ein Backup mit seinem ganzen Vault. Damit kommt es allein zurück, das Skript oben ist dann nicht nötig. RouterOS fragt nach dem Passwort, das ist `vaultpw`:
+TRK019	-	Nach dem Neustart den letzten Stand anwenden wie oben. Zeigt `$cfmStatus` ein Gerät als nicht aufgenommen, ist es jünger als das Backup: Nimm es mit `$cfmEnroll` neu auf.
 TRK020	-	Kopieren
 TRK021	-	Kopiert
 TRK022	-	Stand {stamp}. Enthält keine Passwörter und keine privaten Schlüssel. Erzeug das Kit neu, wenn sich Ports, VLANs oder Geräte geändert haben, und leg es dorthin, wo du auch ohne Netz herankommst.
@@ -2013,7 +2015,7 @@ TRK030	-	**Skript einfügen:** Es steht unten beim Gerät. Stell für die seriel
 TRK031	-	**Von Hand tippen:** Diese zwei Zeilen verbinden alle Ports. Danach laufen die VLANs auf den Trunks wieder, nur die Geräte an den Access-Ports noch nicht. Oft reicht das, um wieder an den Manager und an dieses Kit zu kommen. Weg a oder b geht danach trotzdem noch.
 TRK032	-	**Das Gerät hat die Werks-Konfiguration** (Adresse 192.168.88.1)? Dann leer sie zuerst und mach nach dem Neustart mit a oder b weiter:
 TRK033	-	3. Den Rest zurückholen
-TRK034	-	Jetzt erreichen die Manager das Gerät wieder: {m}. Öffne dort mit deinem eigenen Benutzer (nicht `admin`) ein Terminal und füg die beiden Befehle ein, die unten beim Gerät stehen. Mit dem ersten lädt es seine letzte Sicherung `pre.backup` und startet neu. Das Passwort dafür holt der Manager selbst aus seinem Vault. Der zweite spielt den letzten Stand wieder ein, denn die Sicherung ist von kurz davor. Ist ein Manager das betroffene Gerät, nimm den anderen.
+TRK034	-	Jetzt erreichen die Manager das Gerät wieder: {m}. Öffne dort mit deinem eigenen Benutzer (nicht `admin`) ein Terminal und füg die beiden Befehle ein, die unten beim Gerät stehen. Mit dem ersten lädt es seine letzte Sicherung `pre.backup` und startet neu. Das Passwort dafür holt der Manager selbst aus seinem Vault. Der zweite spielt den letzten Stand wieder ein, denn die Sicherung ist von kurz davor. Ist ein Manager selbst betroffen, nimm den anderen. Gibt es keinen, steht der Weg bei diesem Gerät.
 TRK035	-	Kommst du mit dem Laptop nicht ins Management (VLAN {vid})? Dann stell am Gerät einen freien Port um, z.B. `/interface/bridge/port/set [find where interface=ether8] pvid={vid} frame-types=admit-all`, und gib dem Laptop eine feste Adresse aus dem Management-Netz.
 TRK036	-	**Es gibt keine Sicherung, oder sie lässt sich nicht laden?** Dann nimm das Gerät am Manager neu auf: `$cfmEnroll name=<Gerät> ip=<IP>`, danach der zweite Befehl von unten. Damit kommt alles zurück, was cfm verwaltet, aber nichts, was du am Gerät von Hand eingestellt hast. Probier zuerst die Sicherung: Beim Aufnehmen bekommt das Gerät einen neuen Schlüssel, die alte Sicherung ist danach nicht mehr zu öffnen.
 TRK037	-	Geräte

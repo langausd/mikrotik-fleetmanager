@@ -1974,6 +1974,9 @@ Nimm ein solches Gerät nicht gleich mit `$cfmEnroll` neu auf: Es bekommt dabei 
 lässt sich nicht mehr öffnen. Gibt es keine Sicherung mehr, ist das der richtige Weg. Danach brauchst du einmal
 `$cfmPush host=<gerät> force=yes`, sonst hält es die Version für schon angewendet.
 
+**Trifft es deinen einzigen Manager,** ist auch sein Vault weg. Er kommt mit seinem eigenen Backup zurück, das du nur mit `vaultpw`
+öffnen kannst. Die Befehle stehen im Kit bei diesem Gerät. Die Datei muss dafür auf `.backup` enden, nicht auf `.bak`.
+
 **Der Primary-Manager fällt aus.** Alle Geräte laufen mit ihrem Stand weiter, nur Änderungen gehen nicht. Der
 Backup-Manager meldet den Ausfall. Dauert es länger, übernimmt er:
 
@@ -1984,8 +1987,9 @@ Backup-Manager meldet den Ausfall. Dauert es länger, übernimmt er:
 
 **Beide Manager sind verloren.** Alles Nötige liegt im Git-Repo (11.10), sofern du es eingerichtet hast: `work/`,
 `meta/`, `archive/` und das Backup des Vaults unter `vault/`. Setz einen neuen Manager auf und spiel es zurück. Das
-Backup des Vaults öffnest du mit `vaultpw`, am sichersten auf einem Gerät desselben Modells. Ob dabei alle Schlüssel
-zurückkommen, ist nicht getestet. Fehlen sie, nimmst du die Geräte neu auf (Kapitel 7), ihre Konfiguration kommt wieder aus dem Archiv.
+Backup des Vaults öffnest du mit `vaultpw`, am sichersten auf einem Gerät desselben Modells. Ob dabei auf
+einem anderen Gerät alle Schlüssel zurückkommen, ist nicht getestet. Fehlen sie, nimmst du die Geräte neu auf (Kapitel 7),
+ihre Konfiguration kommt wieder aus dem Archiv.
 
 **Der Manager wurde ersetzt, und die Geräte lehnen ihn ab** („host key not trusted“). Das passiert nur mit
 `"sshHostKeys"="pin"`. `$cfmHostKeyRestore name=<alter-name>` spielt den alten Schlüssel aus dem Vault ein.

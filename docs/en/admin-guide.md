@@ -1964,6 +1964,9 @@ Do not adopt such a device again with `$cfmEnroll` right away: it gets a new key
 opened. If there is no backup any more, this is the right way. Afterwards you need `$cfmPush host=<device> force=yes` once,
 otherwise it assumes that the version is already applied.
 
+**If it is your only manager,** its vault is gone too. It comes back with its own backup, which you can only open with
+`vaultpw`. You find the commands in the kit at this device. For this, the name of the file has to end in `.backup`, not in `.bak`.
+
 **The primary manager fails.** All devices continue with their state, only changes are impossible. The backup manager
 reports the failure. If it takes longer, it takes over:
 
@@ -1974,9 +1977,9 @@ reports the failure. If it takes longer, it takes over:
 
 **Both managers are lost.** Everything you need is in the Git repository (11.10), if you have set it up: `work/`,
 `meta/`, `archive/` and the backup of the vault under `vault/`. Set up a new manager and restore it. You open the backup
-of the vault with `vaultpw`, most reliably on a device of the same model. Whether all keys come back that
-way has not been tested. If you lack them, adopt the devices again
-(chapter 7), their configuration comes from the archive.
+of the vault with `vaultpw`, most reliably on a device of the same model. Whether all keys come back on another
+device that way has not been tested. If you lack them, adopt the devices again (chapter 7), their configuration comes from
+the archive.
 
 **The manager was replaced, and the devices reject it** ("host key not trusted"). This only happens with
 `"sshHostKeys"="pin"`. `$cfmHostKeyRestore name=<old-name>` imports the old key from the vault.

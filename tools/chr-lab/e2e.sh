@@ -2283,6 +2283,13 @@ mgr '$cfmEnroll name=sw1 ip=192.168.10.21' | grep -q "Enrolled" && ok "adopted a
 mgr "$(kitcmd sw1 2)" >/dev/null
 waitfor 2 "[:len [/log/find where message~\"^cfm-APL070:$v0 \"]] > 0" 240 && [ "$(statw sw1 res)" = ok ] && expect 2 '[:len [/ip/firewall/filter/find]] > 5 and [:len [/ip/route/find where comment="cfm:rt:default"]] < 2' "everything of cfm back (v$v0)" || bad "sw1 after enroll: v$(stat sw1 v) $(stat sw1 res)"
 o=$(shape); [ "$o" = "$h0" ] && ok "ports and VLANs as before (adopted)" || { bad "ports and VLANs differ (adopted)"; diff <(echo "$h0") <(echo "$o"); }
+# the only manager without a configuration: back with its own vault backup, the password is asked for at the console
+mgr '$cfmVaultBackup' >/dev/null
+timeout 20 ./lab.sh ssh 1 '/system/reset-configuration no-defaults=yes skip-backup=yes' >/dev/null 2>&1; sleep 15; waitssh 1
+r 1 "$(kitcmd cm1 3 | head -1)" >/dev/null; r 1 "$(kitcmd cm1 3 | tail -1) password=vault-lab-pw" | tail -1; sleep 20; waitssh 1
+waitfor 1 '[:len [/system/script/find where name~"^cfm-mgr-"]] > 10' 60 && [ "$(mgr ':global cfmVaultGet; :put [$cfmVaultGet "vaultpw"]' | tail -1)" = vault-lab-pw ] && ok "cm1 restored from its own vault backup" || bad "cm1 not restored from the vault backup"
+mgr "$(kitcmd cm1 2)" >/dev/null; sleep 5; waitfor 1 '[:len [/system/script/job/find where script="cfm-agent"]] = 0' 120
+[ "$(statw cm1 res)" = ok ] && [ "$(statw sw1 res)" = ok ] && [ "$(statw cm2 res)" = ok ] && ok "cm1 collects the status of all devices again" || bad "status after the restore: cm1 $(stat cm1 res), sw1 $(stat sw1 res), cm2 $(stat cm2 res)"
 }
 
 # ------------------------------------------------------------------ Procedure

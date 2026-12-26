@@ -175,6 +175,8 @@ class Kit(unittest.TestCase):
                 self.assertTrue("<td>192.168.30.0/24</td><td>192.168.30.1</td>" in h, "missing in index.html")
                 self.assertTrue("<td>192.168.10.0/24</td><td>192.168.10.1</td>" in h, "missing in index.html")
                 self.assertTrue("mac.SN1" in h, "missing in index.html")
+                self.assertEqual(h.count("vault/"), 3)                            # only at the manager
+                self.assertTrue('load name="cfm/vault/Core-vault.backup"' in h, "missing in index.html")
                 self.assertEqual(sorted(re.findall(r'data-t="(c\d+)"', h)), sorted(re.findall(r'<pre id="(c\d+)"', h)))
 
     def test_order_by_links(self):

@@ -1999,6 +1999,8 @@ TRK014	-	ports
 TRK015	-	{n} devices in the kit: {out}
 TRK016	-	no backup on the device
 TRK017	-	No keys of the managers found. With these scripts the managers do not get onto the devices.
+TRK018	-	**No other manager?** This device also has a backup with its complete vault. It can come back on its own with that, the script above is not needed then. RouterOS asks for the password, which is `vaultpw`:
+TRK019	-	After the restart apply the last version as above. If `$cfmStatus` shows a device as not adopted, it is newer than the backup: adopt it again with `$cfmEnroll`.
 TRK020	-	Copy
 TRK021	-	Copied
 TRK022	-	As of {stamp}. Contains no passwords and no private keys. Create the kit again when ports, VLANs or devices have changed, and keep it where you can reach it without a network.
@@ -2013,7 +2015,7 @@ TRK030	-	**Paste the script:** You find it below at the device. For the serial c
 TRK031	-	**Type it by hand:** These two lines connect all ports. The VLANs on the trunks work again after that, only the devices on access ports do not yet. Often this is enough to get back to the manager and to this kit. Way a or b still works afterwards.
 TRK032	-	**The device has the factory configuration** (address 192.168.88.1)? Then clear it first and go on with a or b after the restart:
 TRK033	-	3. Restore the rest
-TRK034	-	Now the managers reach the device again: {m}. Open a terminal there with your own user (not `admin`) and paste the two commands that you find below at the device. With the first one it loads its last backup `pre.backup` and restarts. The manager takes the password for it from its vault by itself. The second one applies the last version again, because the backup is from just before it. If a manager is the affected device, use the other one.
+TRK034	-	Now the managers reach the device again: {m}. Open a terminal there with your own user (not `admin`) and paste the two commands that you find below at the device. With the first one it loads its last backup `pre.backup` and restarts. The manager takes the password for it from its vault by itself. The second one applies the last version again, because the backup is from just before it. If a manager itself is affected, use the other one. If there is none, you find the way at this device.
 TRK035	-	Your laptop does not get into the management network (VLAN {vid})? Then change a free port on the device, e.g. `/interface/bridge/port/set [find where interface=ether8] pvid={vid} frame-types=admit-all`, and give the laptop a fixed address from the management network.
 TRK036	-	**There is no backup, or it cannot be loaded?** Then adopt the device again on the manager: `$cfmEnroll name=<device> ip=<IP>`, followed by the second command from below. This brings back everything cfm manages, but nothing you set on the device by hand. Try the backup first: when it is adopted, the device gets a new key, and the old backup cannot be opened any more.
 TRK037	-	Devices

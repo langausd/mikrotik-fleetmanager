@@ -333,7 +333,13 @@ def rich(t):
     return re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", t)
 
 
-def page(devs, vlans, title, stamp, lang):
+def vault_cmd(d, base):
+    """A manager restores itself from $cfmVaultBackup (password vaultpw). RouterOS only loads files named .backup"""
+    f = "%s/vault/%s-vault" % (base, d.name)
+    return '/file/set [find where name="%s.bak"] name="%s.backup"\n/system/backup/load name="%s.backup"' % (f, f, f)
+
+
+def page(devs, vlans, title, stamp, lang, base="cfm"):
     n = [0]
     e = html.escape
 
@@ -396,6 +402,10 @@ def page(devs, vlans, title, stamp, lang):
         o.append(block(restore_cmd(d)))
         o.append("<p>%s</p>\n" % rich(T("TRK059")))
         o.append(block("$cfmPush host=%s force=yes" % d.name))
+        if "manager" in str(d.st.get("role", "")).split(","):      # the backup manager has none
+            o.append("<p>%s</p>\n" % rich(T("TRK018")))
+            o.append(block(vault_cmd(d, base)))
+            o.append("<p>%s</p>\n" % rich(T("TRK019")))
         o.append("</section>\n")
     o.append("<script>%s</script></body></html>\n" % JS)
     return "".join(o)
@@ -472,7 +482,7 @@ def site_vlans(devs):
     return r, gw
 
 
-def build(devs, out, title, stamp, lang, keys=()):
+def build(devs, out, title, stamp, lang, keys=(), base="cfm"):
     """Writes the kit; devices with the most connections come first (that is where to start)"""
     names = {d.name for d in devs}
     links = {d.name: len({str(x[1]) for x in d.st.get("nb") or [] if len(x) > 1 and str(x[1]) in names}) for d in devs}
@@ -485,7 +495,7 @@ def build(devs, out, title, stamp, lang, keys=()):
         with open(os.path.join(out, d.file + ".rsc"), "w", encoding="utf-8", newline="\n") as f:
             f.write(d.text)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
-        f.write(page(devs, vlans, title, stamp, lang))
+        f.write(page(devs, vlans, title, stamp, lang, base))
 
 
 # ---------------------------------------------------------------- SFTP
@@ -562,7 +572,7 @@ def main(argv=None):
         print(T("TRK005", d=a.state or a.manager), file=sys.stderr)
         return 2
     title = a.title or T("TRK006")
-    build(devs, a.out, title, stamp, lang, keys)
+    build(devs, a.out, title, stamp, lang, keys, a.base)
     rc = 0
     if not keys and not any(d.keys for d in devs):
         print(T("TRK017"))
@@ -573,7 +583,7 @@ def main(argv=None):
             err = to_device(d, user, a.port, a.out)
             print(T("TRK008", name=d.name, e=err) if err else T("TRK007", name=d.name, f=d.dir + "/rescue.rsc"))
             rc = 1 if err else rc
-        build(devs, a.out, title, stamp, lang, keys)       # now with the path on the devices
+        build(devs, a.out, title, stamp, lang, keys, a.base)       # now with the path on the devices
     if bad:
         print(T("TRK009", n=", ".join(bad)))
         rc = 1

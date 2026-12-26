@@ -350,11 +350,12 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     wieder vor.
   * **Rote Läufe durch den Testrechner:** Mit drei Laboren zugleich und vollem Swap kamen in MLAG 10 und in einem VRRP-Lauf 10
     Fehlschläge dazu. MLAG war danach grün. Hinter dem VRRP-Lauf steckt ein Rennen, siehe TODO 135.
-* **Notfall-Kit, 7.25.2 (2026-12-26, `e2e.sh` Schritt 20):** deutsch und englisch je 13/13. Gerät per Reset geleert, Skript
+* **Notfall-Kit, 7.25.2 (2026-12-26, `e2e.sh` Schritt 20):** deutsch und englisch je 15/15. Gerät per Reset geleert, Skript
   über die serielle Konsole eingefügt, letzte Sicherung vom Manager aus geladen, Stand neu angewendet; dasselbe ohne Sicherung
-  mit der Datei auf dem Gerät und `$cfmEnroll`. Von Hand dazu: zwei getippte Zeilen auf dem Gerät in der Mitte (der VLAN-Trunk
-  zwischen den beiden anderen geht wieder, 0 → 3 von 3 Pings), der Primary-Manager selbst geleert und vom Backup-Manager aus
-  zurückgeholt (Vault und Module wieder da), beide Wege mit `sshHostKeys` `pin`, das Skript auf 7.24.4. Dabei TODO 137 gefunden.
+  mit der Datei auf dem Gerät und `$cfmEnroll`; der Primary-Manager allein aus seinem Vault-Backup. Von Hand dazu: zwei
+  getippte Zeilen auf dem Gerät in der Mitte (der VLAN-Trunk zwischen den beiden anderen geht wieder, 0 → 3 von 3 Pings), der
+  Primary-Manager geleert und vom Backup-Manager aus zurückgeholt (Vault und Module wieder da), beide Wege mit `sshHostKeys`
+  `pin`, das Skript auf 7.24.4 und auf einer VM mit 28 Ports. Dabei TODO 137 gefunden.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 * **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `44258a5`):**
   `e2e.sh fresh` 656/663. Alle sieben ✘ haben eine Ursache: 7.26rc2 setzt im device-mode

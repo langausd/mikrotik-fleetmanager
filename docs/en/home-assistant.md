@@ -288,6 +288,8 @@ with a static lease under its name, the other one under its DHCP name.
   switchable port).
 * `"verify": false` in `cfm_ssid.json` encrypts but does not check who answers. Better `"fingerprint"` or a
   certificate from `tls` with a name.
+* The HA integration "Mikrotik Router" (as of v2.3) checks the certificate against the public CAs, but not whether the name
+  in it matches the host. The cfm scripts check both.
 * The port is open on the CAPsMAN and on devices with a switchable port only for the addresses from
   `capsmanApi.from`.
 * Whoever can read `cfm_ssid.json` can switch the guest Wi-Fi and the ports and read the configuration of these

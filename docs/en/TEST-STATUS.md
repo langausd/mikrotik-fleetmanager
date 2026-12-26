@@ -84,12 +84,18 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   * **Key guard** (DS2.6): `$cfmHostKeySave` on the primary, afterwards all users are enabled again (`/user/print where
     disabled`), `$cfmStatus` stays `ok`, Home Assistant reconnects.
   * **Signer** (DS3.6.2): new script on the Linux host, one run without `TCS017`.
-* **Checking SSH host keys** (DS1.5.1, TODO 126, 2026-12-17, lab `e2e.sh` 14t, `e2e-onboard.sh pin`): first at the
+* **Checking SSH host keys** (DS1.5.1, TODO 126, 2026-12-17, lab `e2e.sh` 14t, `e2e-onboard.sh pin`) – passed on 2026-12-26
+  at the second site (1.0.0-rc2, 11 devices, 7.25.2): release ring by ring, push, secret push, the managers' host keys in the
+  vault, `$cfmRekey host=<ap> sftp=yes`; a device refuses a key it does not know. TODO 136 was found on the way. Open:
+  adopting with `pin`, first site. Procedure: first at the
   second site `"sshHostKeys"="pin"`, `$cfmCheck` (no `cfm-CHK241`), release ring by ring. Expected: `cfm-SYS030` on the
   manager, `/ip/ssh/known-hosts` with `cfm:kh:m` (managers) on every device and `cfm:kh:d` (devices) on the manager,
   `$cfmStatus` all `ok`, `$cfmPush`/`$cfmSecretPush` work. Then `$cfmHostKeySave` (vault), an onboarding or
   `$cfmEnroll` of an existing device, `$cfmRekey host=<ap> sftp=yes`. Back: delete the key, release.
-* **Home Assistant over api-ssl** (DU2.1.1, TODO 127, 2026-12-17, lab `e2e.sh`, `cfm_ssid-test.py`): at a site with
+* **Home Assistant over api-ssl** (DU2.1.1, TODO 127, 2026-12-17, lab `e2e.sh`, `cfm_ssid-test.py`) – passed on 2026-12-26 at the
+  second site with certificates from `tls`: integration, guest Wi-Fi and dock port over 8729, the scripts also check the name,
+  then `"plain"` removed and 8728 closed, Home Assistant without an outage. Open: self-signed `cfm-api` with a fingerprint.
+  Procedure for that: at a site with
   `capsmanApi` first `"ssl"="yes";"plain"="yes"`. Expected: `cfm-SYS023` with the fingerprint on the CAPsMAN, the
   managers and devices with `portSwitch` (under 5 s on a hEX), 8728 and 8729 open. Then `cfm_ssid.json` to
   `"ssl": true` with `"fingerprint"` (per host), the HA integration "Mikrotik Router" to 8729 with SSL without

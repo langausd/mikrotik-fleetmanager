@@ -70,7 +70,6 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   Open:
   * **First site:** update from 0.9.2 to 1.0. If a ring is still on a version before 0.9.2, `tools/upload-seed.sh` stops.
     Afterwards all devices `ok`, `cfm-APL077` once on devices without `flash/`.
-  * **Network map** (DU1.1): move a cable, `cfm-NET014` comes with one of the next ticks.
   * **`cfm-lease`** (DS3.7): the timer on the Proxmox host still adds leases. Started by another user, `cfm-MGR071` comes.
   * **Device users** (DS2.5.2): if devices have been removed before, `cfm-ONB140` in the log of both managers after two
     ticks.

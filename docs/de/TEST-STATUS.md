@@ -679,6 +679,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     Geräte mit `post.rsc` wenden wieder an, alle mit null Änderungen und ohne Speicherfehler, auch der CRS328.
   * **Spiegel** (DM3.4): zwei Stunden ohne neue Dateien unter `cfm/` am Backup-Manager.
   * **Geräte-User** (DS2.5.2): alle `cfmd-<name>` noch da. **Schlüssel-Sperre** (DS2.6): nach dem Apply alle User frei.
+  * **Netzplan** (DU1.1): ein Gerät am CRS328 auf einen anderen Port gesteckt, `cfm-NET014` meldete „fehlt“ nach 24 und „neu“
+    nach 23 min. `$cfmLinks accept=yes` übernahm danach die neue Verkabelung.
   * **Signer** (DS3.6.2): neues Skript, Lauf ohne `TCS017`, alle Zertifikate `ok`. Ein neuer Antrag kam noch nicht.
 
 ## Offen auf Hardware
@@ -687,7 +689,6 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   [Bestanden](#bestanden). Offen:
   * **Erster Standort:** Update von 0.9.2 auf 1.0. Steht ein Ring noch auf einer Version vor 0.9.2, bricht
     `tools/upload-seed.sh` ab. Danach alle Geräte `ok`, auf Geräten ohne `flash/` einmal `cfm-APL077`.
-  * **Netzplan** (DU1.1): ein Kabel umstecken, `cfm-NET014` kommt mit einem der nächsten Ticks.
   * **`cfm-lease`** (DS3.7): Der Timer auf dem Proxmox-Host trägt weiter ein. Von einem anderen User gestartet kommt
     `cfm-MGR071`.
   * **Geräte-User** (DS2.5.2): Wurden schon Geräte entfernt, nach zwei Ticks `cfm-ONB140` im Log beider Manager.

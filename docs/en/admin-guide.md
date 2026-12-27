@@ -494,6 +494,9 @@ Fixed addresses per VLAN. The name also becomes a DNS name (`printer.<domain>`):
   with NAT. The rules of the zone stay as they are.
 * **Moving to another VLAN:** the MAC may appear in several VLANs, the name may not. Give the old entry another name in
   the meantime (`printer-old`) and delete it afterwards.
+* **Device already on the network:** it keeps its previous address, often even after a reboot, while the name already points
+  to the new one. After the release, remove the old lease on the router that currently serves DHCP (with VRRP the master):
+  `/ip/dhcp-server/lease/remove [find where dynamic and address=192.168.30.57]`. Then reconnect or reboot the device.
 
 Without entries the file says `:global cfmLeases ({})`. Leases can also be added from outside, e.g. from Proxmox (11.8).
 

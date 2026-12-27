@@ -15,7 +15,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 * **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-27 für
   1.0 (Gesamttest 749 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24) und 1.0.1 (Gesamttest 753,
-  VRRP 261, Aufnahme 44). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
+  VRRP 261, der Rest wie bei 1.0). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
   unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
 * **Hardware:** cfm läuft an zwei Standorten mit 14 Geräten, alle mit RouterOS 7.25.2 (zweiter Standort seit
   2026-11-28, erster seit 2026-12-01); am zweiten routen seit dem
@@ -368,7 +368,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   * **Gesamttest** deutsch **748/753**. Alle fünf ✘ in 14n haben eine Ursache im Test: Die Test-CA stellt für 20 Tage aus, der
     Test verlangt die Erneuerung ab 25 Tagen, also liegt immer ein CSR bereit, und er holte den alten eine Sekunde zu früh ab.
     Er wartet jetzt auf den neuen (`ab7d22e`); 14n danach dreimal **25/25**.
-  * **VRRP** englisch **261/261**, **Aufnahme** `key pin` deutsch **44/44**.
+  * **VRRP** englisch **261/261**, **MLAG** deutsch **78/78**, **Wizard** deutsch **24/24**. **Aufnahme:** `key pin` deutsch
+    **44/44**, `dhcp queue` englisch **46/46**, `manual` deutsch **31/31**, `devmode` englisch **37/37**.
   * **Schritt 20** auch auf 7.25.2 **16/16**, jetzt ohne den Umweg über einen zweiten Push. Eine RAM-Disk, von der nur die Hülle
     übrig ist, erkennt der Agent auf 7.23.1, 7.24.4 und 7.25.2.
 * **Notfall-Kit, 7.25.2 (2026-12-26, `e2e.sh` Schritt 20):** deutsch und englisch je 15/15. Gerät per Reset geleert, Skript

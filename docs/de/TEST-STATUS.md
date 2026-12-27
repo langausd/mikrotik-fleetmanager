@@ -13,8 +13,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Überblick
 
-* **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-26 für
-  1.0 (Gesamttest 733 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
+* **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-27 für
+  1.0 (Gesamttest 749 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24) und 1.0.1 (Gesamttest 753,
+  VRRP 261, Aufnahme 44). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
   unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
 * **Hardware:** cfm läuft an zwei Standorten mit 14 Geräten, alle mit RouterOS 7.25.2 (zweiter Standort seit
   2026-11-28, erster seit 2026-12-01); am zweiten routen seit dem
@@ -358,6 +359,18 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     den Fehlertext.
   * **Nachstellen von TODO 135** ohne Treffer: rund 800 Wechsel Master → Backup in derselben Sekunde (3 CHR, 10 VLANs), zum
     größten Teil mit überlastetem Router.
+* **7.25.3, Stand für 1.0 mit Notfall-Kit, 2026-12-27** (`f6d46f1`):
+  * **Gesamttest** englisch **749/749** in zwei Teilen: 700 im ersten Lauf, die 49 der Gruppe 7 (14n, 14o, 14p) danach einzeln.
+    Im ersten Lauf waren ihre Ports noch von liegen gebliebenen VMs eines anderen Laufs belegt, die Gruppe startete gar nicht.
+  * In 14n wartet der Test bei der Wiederholung auf den neuen CSR. Ohne diese Korrektur (nur am Test, auf dem Branch für 1.0.1)
+    kann er den alten erwischen und fünf Prüfungen rot melden.
+* **7.25.3, Stand für 1.0.1, 2026-12-27** (`9057a29`, dazu die Neuaufnahme nach verlorener Konfiguration DM3.5.1):
+  * **Gesamttest** deutsch **748/753**. Alle fünf ✘ in 14n haben eine Ursache im Test: Die Test-CA stellt für 20 Tage aus, der
+    Test verlangt die Erneuerung ab 25 Tagen, also liegt immer ein CSR bereit, und er holte den alten eine Sekunde zu früh ab.
+    Er wartet jetzt auf den neuen (`ab7d22e`); 14n danach dreimal **25/25**.
+  * **VRRP** englisch **261/261**, **Aufnahme** `key pin` deutsch **44/44**.
+  * **Schritt 20** auch auf 7.25.2 **16/16**, jetzt ohne den Umweg über einen zweiten Push. Eine RAM-Disk, von der nur die Hülle
+    übrig ist, erkennt der Agent auf 7.23.1, 7.24.4 und 7.25.2.
 * **Notfall-Kit, 7.25.2 (2026-12-26, `e2e.sh` Schritt 20):** deutsch und englisch je 15/15. Gerät per Reset geleert, Skript
   über die serielle Konsole eingefügt, letzte Sicherung vom Manager aus geladen, Stand neu angewendet; dasselbe ohne Sicherung
   mit der Datei auf dem Gerät und `$cfmEnroll`; der Primary-Manager allein aus seinem Vault-Backup. Von Hand dazu: zwei

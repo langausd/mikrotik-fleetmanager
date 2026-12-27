@@ -185,3 +185,8 @@ puts skins under `skins/`). Without the skin the user lands in an almost empty W
   goes onto a production device: installation with the option on or off (config unchanged afterwards?), then reset
   button and `reset-configuration` (does the stub run?), Netinstall with `-r` (does the stub run?). Also: does the
   package stay installed during a RouterOS update via `$cfmUpgrade`?
+* **O9** Reset device with `cfm/rescue.rsc` (script from the emergency kit, DM3.5, TODO 138): should the stub run it? Then
+  the device has its ports, VLANs and management address again after the reset, and a central switch keeps the network
+  connected. A reset that is meant to move a device to another place speaks against it: it would come up with the old
+  address and not get into onboarding. A possible distinction: the reset button runs the script, a reset into CAP mode
+  or after deleting the file leads to onboarding. Check on hardware first whether the files survive a reset by button.

@@ -1065,6 +1065,31 @@ Inventar oder Ringe ändern. Der Backup holt zuerst das Verzeichnis und dann nur
 neuen Version kopiert er aus der vorherigen. Im Verzeichnis steht auch der letzte Tick des Primary, daran erkennt der
 Backup dessen Ausfall (DU4.1). Fehlt es (Primary noch auf 0.9.2), spiegelt er wie bisher.
 
+#### <a id="dm3.5"></a>DM3.5 · Notfall-Kit für ein Gerät ohne Konfiguration
+
+*2026-12-26 · Nutzer (nach einem Ausfall am zweiten Standort)*
+
+**Befund:** Der zentrale Switch kam nach einem RouterOS-Update ohne Konfiguration hoch (Ursache offen). Damit stand das ganze
+Netz, kein AP hatte Verbindung, und der Manager war nur über die Konsole seines Hosts erreichbar. `pre.backup` lag noch auf dem
+Switch, das Passwort dafür aber im Vault, und zum Abtippen ist es zu lang. Ohne die Datei hätte eine Grundkonfiguration
+von Hand eingetippt werden müssen.
+
+**Optionen (gewählt fett):** `pre.backup` vor RouterOS-Updates löschen, damit mehr Flash frei ist (verworfen: Gerade diese
+Datei war die Rettung) · **Notfall-Kit mit Übersicht und Skript je Gerät** (Nutzer). Ablage: **PC und Gerät** · nur PC.
+Erzeuger: **Werkzeug am PC** · Manager bei jedem Release. Geräteschlüssel: **keine Geheimnisse im Kit** · zusätzliche
+verschlüsselte Datei. Version: **1.0, weil nur Werkzeug und Doku dazukommen** · 1.0.1 · 1.1.
+
+**Entscheidung:** `tools/rescue-kit.py` baut aus `state/` des Managers (Status und Export jedes Geräts) eine Seite, die ohne
+Netz funktioniert, und je Gerät ein Skript mit Ports, Bridge, VLANs, Management-Adresse und dem Benutzer `cfm` samt
+öffentlichen Schlüsseln der Manager. `--to-devices` legt es auch auf die Geräte. Danach lädt der Manager per `ssh-exec` die
+letzte Sicherung des Geräts, das Passwort nimmt er selbst aus dem Vault. `$cfmEnroll` ist nur der Ersatzweg: Es vergibt
+einen neuen Geräteschlüssel, das alte `pre.backup` ist danach nicht mehr zu öffnen.
+
+**Begründung:** Der Export enthält alles in der Form, die RouterOS wieder annimmt, das Werkzeug muss die Regeln der Rollen
+nicht nachbauen. Weil jeder Weg über die Konsole ohne Geheimnis auskommt, darf das Kit gedruckt neben dem Rack hängen. Auch
+ohne Kit helfen zwei getippte Zeilen (alle Ports in eine Bridge ohne VLAN-Filter), denn eine solche Bridge reicht
+getaggte Frames unverändert weiter. Offen: das Skript auch nach einem Werksreset starten (Branding-Paket, TODO 138).
+
 ## <a id="ds"></a>DS · Sicherheit
 
 ### <a id="ds1"></a>DS1 · Identität und Integrität
@@ -4988,3 +5013,11 @@ Nutzer abends: Der Übergang „CAPsMAN auf dem Primary-Manager“ (TODO 73) kom
 Labor neu. Ist es grün, geht 1.0.0-rc1 noch am selben Abend ringweise an den zweiten Standort. Getaggt wird nach ungefähr
 einem Tag ohne Befund (DT1.3). In dieser Zeit werden dort auch `sshHostKeys` `pin`, Home Assistant über api-ssl und RouterOS
 7.25.3 geprüft, der Tag wartet aber nicht darauf. Der erste Standort bekommt am 28.12. gleich 1.0 statt 0.9.2.
+
+### Release 1.0.0 (2026-12-27)
+
+Nutzer: taggen, pushen und veröffentlichen, sobald der Kabeltest (Netzplan, DU1.1) als letzter Punkt der Prüfliste bestanden
+ist. DT1.3 mit 1.0.0-rc2: seit dem 26.12. nachts an elf Geräten, der Code auf den Geräten ist bis auf die Versionszeile derselbe.
+Das Notfall-Kit (DM3.5) kam danach noch dazu, weil es nur Werkzeug und Doku ist. Bewusst mit bekannten Fehlern veröffentlicht:
+135, 136 und 137 folgen mit 1.0.1. Die Konfiguration, die der CRS328 beim Update auf RouterOS 7.25.3 verlor, hielt das Release
+nicht auf. Die Ursache ist offen, dafür gibt es das Kit und einen Hinweis in den Notes.

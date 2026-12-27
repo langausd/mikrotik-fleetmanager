@@ -13,11 +13,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 ## Überblick
 
-* **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-26 für
-  1.0 (Gesamttest 733 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
+* **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-27 für
+  1.0 (Gesamttest 749 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
   unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
-* **Hardware:** cfm läuft an zwei Standorten mit 14 Geräten, alle mit RouterOS 7.25.2 (zweiter Standort seit
-  2026-11-28, erster seit 2026-12-01); am zweiten routen seit dem
+* **Hardware:** cfm läuft an zwei Standorten mit 15 Geräten, am zweiten seit dem 2026-12-26 mit 1.0.0-rc2 und RouterOS
+  7.25.3 (elf Geräte), am ersten noch mit 0.9.2-dev und 7.25.2 (vier Geräte); am zweiten routen seit dem
   17.10. vier Geräte alle VLANs per VRRP hinter einer Fritz!Box. Die gefundenen Fehler sind behoben
   ([DONE.md](DONE.md#behobene-fehler)) oder stehen in [TODO.md](TODO.md#bekannte-fehler) unter „Bekannte Fehler“.
 * **Noch nicht auf Hardware:** Beförderung und Rekey mit dem Backup-Manager (Spiegel und Ausfallmeldung am
@@ -45,6 +45,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   an `www-ssl`/`api-ssl`, Erneuern mit neuem Schlüssel, Aufräumen; seit 2026-11-26 die VRRP-IDs in `$cfmCheck` (Schritt 9, DR1.6), der API-User
   auf beiden Managern und `cfm_fleet.py` über die API (14c, DU4.5) sowie ein von BPDU-Guard gesperrter Port in Status,
   `$cfmStatus` und `cfm-fleet` (Schritt 18, DU4.4).
+  Seit 2026-12-26 das Notfall-Kit (Schritt 20, DM3.5): Gerät ohne Konfiguration, Skript über die serielle Konsole
+  (`console.py`), Sicherung vom Manager aus, Neuaufnahme.
 * `tools/editor/cfm-qr-test.py`: QR-Encoder des WLAN-Schilds (gjs erzeugt, libzbar dekodiert), auch in der CI.
 * `tools/editor/cfm-radios-test.py`: Kanalvorschlag in `wifi.rsc` übernehmen (node; nur das gescannte Band, Rückweg-Kommentar), auch in der CI.
 * `e2e-onboard.sh`: automatisches Onboarding mit Werks-IP (14 Prüfungen), im CAPs-Modus per DHCP (15), hinter
@@ -348,6 +350,17 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     wieder vor.
   * **Rote Läufe durch den Testrechner:** Mit drei Laboren zugleich und vollem Swap kamen in MLAG 10 und in einem VRRP-Lauf 10
     Fehlschläge dazu. MLAG war danach grün. Hinter dem VRRP-Lauf steckt ein Rennen, siehe TODO 135.
+* **7.25.3, Stand für 1.0 mit Notfall-Kit, 2026-12-27** (`f6d46f1`):
+  * **Gesamttest** englisch **749/749** in zwei Teilen: 700 im ersten Lauf, die 49 der Gruppe 7 (14n, 14o, 14p) danach einzeln.
+    Im ersten Lauf waren ihre Ports noch von liegen gebliebenen VMs eines anderen Laufs belegt, die Gruppe startete gar nicht.
+  * In 14n wartet der Test bei der Wiederholung auf den neuen CSR. Ohne diese Korrektur (nur am Test, auf dem Branch für 1.0.1)
+    kann er den alten erwischen und fünf Prüfungen rot melden.
+* **Notfall-Kit, 7.25.2 (2026-12-26, `e2e.sh` Schritt 20):** deutsch und englisch je 15/15. Gerät per Reset geleert, Skript
+  über die serielle Konsole eingefügt, letzte Sicherung vom Manager aus geladen, Stand neu angewendet; dasselbe ohne Sicherung
+  mit der Datei auf dem Gerät und `$cfmEnroll`; der Primary-Manager allein aus seinem Vault-Backup. Von Hand dazu: zwei
+  getippte Zeilen auf dem Gerät in der Mitte (der VLAN-Trunk zwischen den beiden anderen geht wieder, 0 → 3 von 3 Pings), der
+  Primary-Manager geleert und vom Backup-Manager aus zurückgeholt (Vault und Module wieder da), beide Wege mit `sshHostKeys`
+  `pin`, das Skript auf 7.24.4 und auf einer VM mit 28 Ports. Dabei TODO 137 gefunden.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 * **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `44258a5`):**
   `e2e.sh fresh` 656/663. Alle sieben ✘ haben eine Ursache: 7.26rc2 setzt im device-mode
@@ -362,18 +375,23 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 * **Erster Standort (Pilot ab 2026-09-17):** ein CRS418 als Router, Primary-Manager und CAPsMAN mit eigenen Radios,
   zwei hAP ax² als APs (seit 2026-11-25 ein dritter, per Onboarding aufgenommen) – Haupt-, Legacy-, Gast- und Test-SSID, Gast-VLAN mit Bandbreitenlimit, WireGuard.
-* **Zweiter Standort (ab 2026-09-20/26):** zehn Geräte – der Manager als CHR in einer VM (PVE, Karte je VLAN; dabei
+* **Zweiter Standort (ab 2026-09-20/26):** elf Geräte (das elfte, ein hEX S, seit 2026-12-07) – der Manager als CHR in einer VM (PVE, Karte je VLAN; dabei
   kamen DP1.2, die Namensprüfung im Bootstrap, der Host-Key-Typ nach Reset und der Schutz des Inventars dazu),
   ein CRS328 als Core-Switch (übernommen ohne Reset, DO2.1), ein CRS310 als Switch der Server, ein hAP be³ als
   CAPsMAN mit eigenen Radios, APs (hAP be³, hAP ax³, cAP ax) mit lokalem Fallback, hEX und L009 als Switches. Seit
   dem 17.10. routen vier Geräte (hAP be³, CHR, CRS310, CRS328) alle VLANs per VRRP hinter einer Fritz!Box als
   Internet-Gateway, mit DHCP, festen Leases, DNS-Namen, DNS-Resolver und WireGuard-Zugang; LibreNMS und Graylog
   lesen mit.
-* RouterOS: alle Geräte 7.25.2 – am zweiten Standort seit 2026-11-28, am ersten seit 2026-12-01 (der dritte AP kam
-  schon mit 7.25.2 aus dem Onboarding); vorher seit 7.23.1.
+* RouterOS: am zweiten Standort 7.25.3 seit 2026-12-26 (7.25.2 seit 2026-11-28), am ersten 7.25.2 seit 2026-12-01 (der
+  dritte AP kam schon mit 7.25.2 aus dem Onboarding); vorher seit 7.23.1.
 
 ### Läufe mit RouterOS 7.25
 
+* **Zweiter Standort, 7.25.3 (2026-12-26, 11 Geräte, cfm 1.0.0-rc2):** `$cfmUpgrade` je Gerät samt Firmware, das nächste erst
+  nach `ok` des vorigen. Zehn Geräte ohne Befund, hEX, hEX S und CRS328 mit `via=internet`. Der CRS328 (16 MB Flash, 1,2 MB
+  frei) kam danach **ohne Konfiguration** hoch, die Dateien auf dem Flash waren noch da. Wiederhergestellt über die serielle
+  Konsole aus `pre.backup`, danach v155 neu angewendet. Ursache offen (bekannter Fehler in den Notes zu 1.0.0), daraus
+  entstand das Notfall-Kit (DM3.5).
 * **Erster Standort, 7.25.2 (2026-12-01, 3 Geräte; der dritte AP hatte es schon):** Probe ok, die Pakete lud der
   Manager beim ersten Auftrag selbst; je Gerät einzeln, CRS418 (Router, Manager, CAPsMAN) zuletzt, Firmware
   angeglichen. Keine Meldung „Bridge-Ports werden neu gestartet“ nach dem Neustart der CRS418.
@@ -649,35 +667,49 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `ok`. Zurück: Inventarzeile und Hostfiles wieder hinein, Release, PoE an – der cAP holte den Release selbst
   (der Push an das ausgeschaltete Gerät scheiterte erwartungsgemäß), der CAPsMAN legte die sechs Interfaces unter
   denselben Namen wieder fest an, abgeschaltete SSID weiter aus, alle zehn Geräte `ok`, ohne Handgriff am Gerät.
+* **Update von 0.9.2 auf 1.0** (Review für 1.0) – 2026-12-26/27, zweiter Standort, elf Geräte, 1.0.0-rc2, zuerst 7.25.2, ab
+  dem 26.12. mittags 7.25.3:
+  * **Upload und Release** ringweise ohne Fehler, alle elf `ok`, seitdem keine Fehlermeldung von cfm im Log des Managers.
+  * **RAM-Disk** (DG4.7.1): `cfm-ram` an CHR, hAP, cAP und L009, keine an hEX und CRS328.
+  * **Flash** (DG4.7.1): 28 h nach dem Neustart 600 bis 900 Sektoren an cAP ax, hAP ax³, L009 und hEX S (ein zweiter hAP ax³
+    2300), am Manager 60 bis 80 je Minute (virtuelle Platte).
+  * **Dauer** (DG4.8), Import ohne Änderungen, 0.9.2 mit 7.25.2 → 1.0 mit 7.25.3: CRS328 63,3 → 9,4 s, hAP be³ 10,0 → 6,3 s,
+    hEX 6,5 → 5,6 s. Auf dem hEX bleibt der Gewinn also klein.
+  * **Reapply** (DG2.3.2): L009, hEX S und CRS310 melden nach einem Tag `cfm-APL081`, `pre.backup` behält sein Datum. Die acht
+    Geräte mit `post.rsc` wenden wieder an, alle mit null Änderungen und ohne Speicherfehler, auch der CRS328.
+  * **Spiegel** (DM3.4): zwei Stunden ohne neue Dateien unter `cfm/` am Backup-Manager.
+  * **Geräte-User** (DS2.5.2): alle `cfmd-<name>` noch da. **Schlüssel-Sperre** (DS2.6): nach dem Apply alle User frei.
+  * **Netzplan** (DU1.1): ein Gerät am CRS328 auf einen anderen Port gesteckt, `cfm-NET014` meldete „fehlt“ nach 24 und „neu“
+    nach 23 min. `$cfmLinks accept=yes` übernahm danach die neue Verkabelung.
+  * **Signer** (DS3.6.2): neues Skript, Lauf ohne `TCS017`, alle Zertifikate `ok`. Ein neuer Antrag kam noch nicht.
 
 ## Offen auf Hardware
 
-* **Review für 1.0** (2026-12-25, Labor siehe unter „Läufe je RouterOS-Version“). Beim ersten Update eines Standorts von
-  0.9.2 auf 1.0:
-  * **Upload:** `tools/upload-seed.sh` läuft durch. Steht ein Ring noch auf einer Version vor 0.9.2, bricht es ab.
-  * **RAM-Disk** (DG4.7.1): Nach dem ersten Apply liegt auf Geräten ohne `flash/` (RB5009, CHR, hAP, cAP) `cfm-ram` unter
-    `/disk`, das Log nennt einmal `cfm-APL077`. Auf hEX und CRS328 keine RAM-Disk. Nach einem Neustart eines Geräts kommt
-    sie leer wieder, `$cfmStatus` bleibt `ok`.
-  * **Flash** (DG4.7.1): `write-sect-since-reboot` aus `/system/resource/print` an einem AP und am Manager zweimal im
-    Abstand eines Tages ohne Release ablesen. Erwartet: nur wenige Sektoren.
-  * **Dauer** (DG4.8): `$cfmPerf` vor und nach dem Update. Importe bisher bis 27 s (CRS328), erwartet rund die Hälfte.
-  * **Reapply** (DG2.3.2): am Tag danach im Log der Geräte `cfm-APL081`, `pre.backup` behält sein Datum. Geräte mit
-    `post.rsc` wenden weiter an.
-  * **Spiegel** (DM3.4): am Backup-Manager nach einem Tick ohne Änderung keine neuen Dateien unter `cfm/`.
-  * **Netzplan** (DU1.1): ein Kabel umstecken, `cfm-NET014` kommt mit einem der nächsten Ticks.
+* **Review für 1.0** (2026-12-25, Labor siehe unter „Läufe je RouterOS-Version“): am zweiten Standort bestanden, siehe
+  [Bestanden](#bestanden). Offen:
+  * **Erster Standort:** Update von 0.9.2 auf 1.0. Steht ein Ring noch auf einer Version vor 0.9.2, bricht
+    `tools/upload-seed.sh` ab. Danach alle Geräte `ok`, auf Geräten ohne `flash/` einmal `cfm-APL077`.
   * **`cfm-lease`** (DS3.7): Der Timer auf dem Proxmox-Host trägt weiter ein. Von einem anderen User gestartet kommt
     `cfm-MGR071`.
-  * **Geräte-User** (DS2.5.2): Wurden schon Geräte entfernt, nach zwei Ticks `cfm-ONB140` im Log beider Manager, die User
-    aller übrigen Geräte bleiben.
-  * **Schlüssel-Sperre** (DS2.6): `$cfmHostKeySave` am Primary, danach sind alle User wieder frei (`/user/print where
-    disabled`), `$cfmStatus` bleibt `ok`, Home Assistant verbindet sich neu.
-  * **Signer** (DS3.6.2): neues Skript auf dem Linux-Host, ein Lauf ohne `TCS017`.
-* **SSH-Host-Keys prüfen** (DS1.5.1, TODO 126, 2026-12-17, Labor `e2e.sh` 14t, `e2e-onboard.sh pin`): zuerst am zweiten
+  * **Geräte-User** (DS2.5.2): Wurden schon Geräte entfernt, nach zwei Ticks `cfm-ONB140` im Log beider Manager.
+  * **Schlüssel-Sperre** (DS2.6): Home Assistant am Primary verbindet sich nach `$cfmHostKeySave` neu.
+  * **Signer** (DS3.6.2): Erneuerung eines Zertifikats mit dem neuen Skript.
+* **Notfall-Kit** (DM3.5, 2026-12-26, Labor `e2e.sh` 20): noch an keinem echten Gerät eingespielt. Ablauf: ein entbehrliches Gerät
+  mit serieller Konsole, `pre.backup` vorher herunterladen, `/system/reset-configuration no-defaults=yes skip-backup=yes`. Prüfen:
+  Sind die Dateien noch da? `/import …/rescue.rsc`, danach eingefügt mit 100 ms je Zeile (gehen Zeichen verloren?), Ports und
+  VLANs wie vorher, Befehle vom Manager. Dazu ein Reset per Taster (überleben die Dateien? TODO 138).
+* **SSH-Host-Keys prüfen** (DS1.5.1, TODO 126, 2026-12-17, Labor `e2e.sh` 14t, `e2e-onboard.sh pin`) – am 2026-12-26 am
+  zweiten Standort (1.0.0-rc2, 11 Geräte, 7.25.2) bestanden: Release ringweise, Push, Secret-Push, Host-Keys der Manager im
+  Vault, `$cfmRekey host=<ap> sftp=yes`; ein Gerät lehnt einen nicht hinterlegten Schlüssel ab. Dabei TODO 136 gefunden. Offen:
+  Aufnahme mit `pin`, erster Standort. Ablauf: zuerst am zweiten
   Standort `"sshHostKeys"="pin"`, `$cfmCheck` (kein `cfm-CHK241`), Release ringweise. Erwartet: `cfm-SYS030` auf dem
   Manager, `/ip/ssh/known-hosts` mit `cfm:kh:m` (Manager) auf jedem Gerät und `cfm:kh:d` (Geräte) auf dem Manager,
   `$cfmStatus` alle `ok`, `$cfmPush`/`$cfmSecretPush` gehen. Dann `$cfmHostKeySave` (Vault), ein Onboarding bzw.
   `$cfmEnroll` eines Bestandsgeräts, `$cfmRekey host=<ap> sftp=yes`. Zurück: Schlüssel löschen, releasen.
-* **Home Assistant über api-ssl** (DU2.1.1, TODO 127, 2026-12-17, Labor `e2e.sh`, `cfm_ssid-test.py`): an einem Standort
+* **Home Assistant über api-ssl** (DU2.1.1, TODO 127, 2026-12-17, Labor `e2e.sh`, `cfm_ssid-test.py`) – am 2026-12-26 am zweiten
+  Standort mit Zertifikaten aus `tls` bestanden: Integration, Gast-WLAN und Dock-Port über 8729 mit Prüfung des Namens in den
+  Skripten, danach `"plain"` weg und 8728 zu, Home Assistant ohne Ausfall. Offen: selbstsigniertes `cfm-api` mit Fingerprint.
+  Ablauf dafür: an einem Standort
   mit `capsmanApi` erst `"ssl"="yes";"plain"="yes"`. Erwartet: `cfm-SYS023` mit Fingerprint auf CAPsMAN, Managern und
   Geräten mit `portSwitch` (auf einem hEX unter 5 s), 8728 und 8729 offen. Dann `cfm_ssid.json` auf `"ssl": true` mit
   `"fingerprint"` (je Host), die HA-Integration „Mikrotik Router“ auf 8729 mit SSL ohne Prüfung; Gast-WLAN, Port und

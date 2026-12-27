@@ -33,6 +33,7 @@ unten); dort gilt `--lang` bzw. `CFM_LANG`, auch in ihrer Konfiguration, sonst d
 | [`release-build.py`](#release-buildpy) | Release-Archive bauen, eines je Sprache (`cfm-<version>-<sprache>.tar.gz`) |
 | [`doc-sync.py`](#doc-syncpy) | Übersetzungen der Doku abschnittsweise verfolgen: was ist in einer Sprache nachzuziehen? |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor und cfm-DNS als Lesezeichen für WebFig |
+| [`rescue-kit.py`](#rescue-kitpy) | Notfall-Kit: Übersicht des Standorts und je Gerät ein Skript für die Konsole, falls es seine Konfiguration verliert |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS-Update für Geräte ohne Internet |
 | [`rf-others.py`](#rf-otherspy) | andere Funknetze (Zigbee, Thread …) für `wifi.rsc` `others`: Kanal und Energie aus Zigbee2MQTT, ZHA, OpenThread |
 | [`npk-verify.py`](#npk-verifypy) | RouterOS-Pakete vor dem Hochladen prüfen (NPK-Kennung, SHA-256 von MikroTik) |
@@ -380,6 +381,30 @@ oder als NetBox-Export ([`netbox-export.py`](#netbox-exportpy)). Die Seite läuf
   `wizard-test.py` prüft, dass sie aus denselben `wizard.json` byteweise dieselben Dateien erzeugen (in node, sonst
   Firefox oder Chromium headless), dazu die Bedienung der Seite samt Schnellstart, das ZIP und das Einlesen von Exporten (Firefox, sonst Chromium). Im Labor:
   `chr-lab/e2e-wizard.sh`.
+
+## `rescue-kit.py`
+
+Baut das Notfall-Kit für den Fall, dass ein Gerät seine Konfiguration verliert und das Netz steht (Admin-Guide 12). Die
+Daten sind schon da: Der Manager sammelt nach jedem Anwenden Status und Export jedes Geräts unter `state/`.
+
+```bash
+tools/rescue-kit.py --manager <user>@<manager> --out site/rescue-kit                 # nur der Ordner am PC
+tools/rescue-kit.py --manager <user>@<manager> --out site/rescue-kit --to-devices    # dazu das Skript auf jedes Gerät
+tools/rescue-kit.py --state <dir> --out site/rescue-kit                              # aus einer Kopie, z.B. cfm-git-sync
+```
+
+* **`index.html`:** Anleitung, Geräte, VLANs und Ports mit dem, was daran hängt. Braucht kein Netz, lässt sich ausdrucken.
+* **`<gerät>.rsc`:** Name, Ports, Bridge mit VLANs, Management-Adresse und der Benutzer `cfm` mit den öffentlichen Schlüsseln
+  der Manager. Es ändert nichts, wenn auf dem Gerät noch eine Konfiguration von cfm läuft. Router-Funktionen und WLAN fehlen,
+  die kommen mit der Sicherung zurück.
+* **`--to-devices`** legt das Skript als `cfm/rescue.rsc` auf jedes Gerät, an Geräten mit Ordner `flash` als
+  `flash/cfm/rescue.rsc`. Dafür brauchst du an jedem Gerät einen Benutzer mit SSH-Schlüssel und Gruppe `full`
+  (`--device-user`, sonst derselbe wie bei `--manager`).
+
+Aus dem Export kommen nur Ports, Bridge, VLANs, Management-Adresse und öffentliche Schlüssel ins Kit, keine Passwörter. Es
+zeigt aber den Aufbau deines Netzes, leg es also nicht öffentlich ab. Klappt alles, endet das Werkzeug mit 0; fehlt ein
+Gerät, nennt es den Namen und endet mit 1. Weitere Optionen: `--title`, `--port`, `--base`, `--lang`. Tests:
+`tools/rescue-kit-test.py`, im Labor Schritt 20 von `e2e.sh`.
 
 ## `upgrade-mirror.py`
 

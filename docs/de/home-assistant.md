@@ -295,6 +295,8 @@ MAC mit fester Lease unter ihrem Namen, die andere unter ihrem DHCP-Namen.
   nichts ändern außer über die Schalt-Skripte (Gast-WLAN am CAPsMAN, `cfm-port-*` an Geräten mit umschaltbarem Port).
 * `"verify": false` in `cfm_ssid.json` verschlüsselt, prüft aber nicht, wer antwortet. Besser `"fingerprint"` oder ein
   Zertifikat aus `tls` mit Namen.
+* Die HA-Integration „Mikrotik Router“ (Stand v2.3) prüft das Zertifikat gegen die öffentlichen CAs, aber nicht, ob der Name
+  darin zum Host passt. Die Skripte von cfm prüfen beides.
 * Der Port ist am CAPsMAN und an Geräten mit umschaltbarem Port nur für die Adressen aus `capsmanApi.from` offen.
 * Wer `cfm_ssid.json` lesen kann, kann das Gast-WLAN und die Ports schalten und die Konfiguration dieser Geräte
   lesen (ohne Passwörter der WLANs).

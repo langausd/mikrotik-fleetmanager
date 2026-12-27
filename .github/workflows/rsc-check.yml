@@ -87,5 +87,7 @@ jobs:
           python3 tools/sitewizard-test.py -v
           python3 tools/wizard/import-test.py -v
           python3 tools/wizard/wizard-test.py -v
+      - name: Notfall-Kit (rescue-kit.py, Skript und Seite aus Status und Export)
+        run: python3 tools/rescue-kit-test.py -v
       - name: Auswertung der Umfrage zu 1.0 (survey.py)
         run: python3 tools/survey-test.py -v

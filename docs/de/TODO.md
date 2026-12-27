@@ -1,25 +1,18 @@
 # TODO – geplante Verbesserungen
 
-## Übersicht offener Punkte (Stand 2026-12-25)
+## Übersicht offener Punkte (Stand 2026-12-27)
 
 Hier steht nur, was noch offen ist. Erledigtes mit Nummern, Verlauf und behobene Fehler: [DONE.md](DONE.md). Was auf
 Hardware noch zu prüfen ist: [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). Neue Punkte bekommen die nächste freie
-Nummer (zuletzt vergeben: 136).
-
-**Vor 1.0**
-
-| Nr. | Punkt | Was fehlt |
-|---|---|---|
-| 123 | Kompaktheit auf hEX und CRS328 | mit 1.0 messen (`$cfmPerf`): Import halb so lang (DG4.8), weniger Flash (DG4.7.1) |
-| 130 | Host-Keys prüfen | `sshHostKeys` `pin` am zweiten Standort, während rc1 dort läuft |
-| 25 | WebFig nur per HTTPS | Home Assistant auf `api-ssl`; `www` im Management abschalten hält 1.0 nicht auf |
-| 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken, Labor grün: ringweise einspielen |
+Nummer (zuletzt vergeben: 138).
 
 **Sicherheit**
 
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
-| 130 | Host-Keys prüfen als Standard | nach dem zweiten Standort (oben) am ersten einschalten, danach zum Standard machen |
+| 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken; am zweiten Standort eingespielt (26.12.), am ersten offen |
+| 130 | Host-Keys prüfen als Standard | am zweiten Standort bestanden (26.12.); am ersten einschalten, Aufnahme damit prüfen, danach zum Standard machen |
+| 25 | WebFig nur per HTTPS | `www` in den Management-Netzen abschalten |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |
 
 **WLAN**
@@ -46,6 +39,8 @@ Nummer (zuletzt vergeben: 136).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 136 | Backup-Manager ohne neue Geräteschlüssel | Vault-Version bei Aufnahme und `$cfmHostKeySave` hochzählen, für 1.0.1 |
+| 137 | Neuaufnahme nach verlorener Konfiguration | leere Hülle der RAM-Disk erkennen, nach `$cfmEnroll` erzwungen anwenden, für 1.0.1 |
+| 138 | Grundkonfiguration nach einem Werksreset | Stub des Branding-Pakets startet das Skript aus dem Notfall-Kit |
 | 79 | Branding-Paket und Netinstall | Paket bauen, Hardware |
 | 49 | RouterOS 7.26 | mit stable: Befundliste abarbeiten |
 | 121 | Wizard für laufende Netze | zweiter Durchlauf auf Hardware |
@@ -172,8 +167,8 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     (aus den gemeldeten Paketen), wenn ein AP das Paket hat.*
 <!-- -->
 25. **WebFig per HTTPS – Rest** (umgesetzt: DS3.6, Admin-Guide 11.9; auf Hardware an beiden Standorten bestanden, zuletzt
-    2026-12-23): `www` in den Management-Netzen abschalten (auf Routern bleibt es für die DNS-Selbstbedienung, DN3.2);
-    Home Assistant auf `api-ssl` umstellen (mit 1.0, DU2.1.1, Ablauf in [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware)).
+    2026-12-23): `www` in den Management-Netzen abschalten (auf Routern bleibt es für die DNS-Selbstbedienung, DN3.2).
+    Home Assistant läuft seit 2026-12-26 am zweiten Standort über `api-ssl` (DU2.1.1).
 <!-- -->
 48. **RouterOS 7.25 – Rest** (Befunde und Changelog-Durchsicht: [DONE.md](DONE.md#frühere-fassungen),
     Läufe: [TEST-STATUS.md](TEST-STATUS.md)): **FT für MLD-Geräte** („wifi - add fast transition support for MLD
@@ -324,3 +319,16 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     Neues, bis sich irgendein Secret ändert. An einem Standort fehlte so ein im Dezember aufgenommenes Gerät auf dem
     Backup-Manager; aufgefallen, weil er mit `sshHostKeys` `pin` dessen Host-Key nicht eintrug. Nach `$cfmPromoteManager` könnte
     er für dieses Gerät keine Manifeste signieren. Abhilfe bis dahin: `$cfmSecretPush host=<backup>` und `$cfmVaultBackup`.
+137. **Ein Gerät, das seine Konfiguration verloren hat, bleibt nach `$cfmEnroll` ohne Konfiguration** (Labor 2026-12-26,
+    `e2e.sh` Schritt 20, seit 1.0.0-rc1): Zwei Ursachen, beide nur, wenn die Dateien auf dem Gerät überlebt haben. (a) Auf
+    Geräten ohne `flash/` bleibt der Einhängepunkt der RAM-Disk `cfm-ram` als leere Hülle stehen
+    ([ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md)). `$cfmRamD` prüft nur den Typ der Datei und hält sie für die Disk, jeder Abruf des
+    Manifests scheitert, bis das Gerät neu startet. Die Aufnahme über das Onboarding-VLAN ist nicht betroffen, sie startet
+    das Gerät zweimal neu. Fix: auch den Eintrag in `/disk` prüfen. (b) `state.json` nennt die alte Version als angewendet, der
+    erste Lauf ändert deshalb nichts. Fix: `$cfmEnroll` startet den Agenten mit `force`. Bis dahin: Skript aus dem
+    Notfall-Kit (legt die Disk neu an), danach `$cfmPush host=<n> force=yes`.
+138. **Grundkonfiguration nach einem Werksreset** (Nutzer 2026-12-26, DM3.5): Der Stub des Branding-Pakets (79) soll
+    `cfm/rescue.rsc` starten, wenn die Datei auf dem Gerät liegt, sonst wie geplant ins Onboarding gehen
+    ([NETINSTALL.md](NETINSTALL.md) O9). Zu klären: Wer ein Gerät absichtlich zurücksetzt, um es woanders einzusetzen, will
+    die alte Konfiguration nicht wiederhaben. Bei dem Ausfall am 2026-12-26 hat RouterOS keine Default-Konfiguration
+    geladen, der Stub wäre dort also nicht gelaufen. Er ersetzt das Notfall-Kit nicht.

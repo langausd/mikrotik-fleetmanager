@@ -140,6 +140,10 @@ Ausgabe der Testskripte selbst ist englisch.
 `./notify-sink.py 8099 /tmp/meldungen.jsonl` schreibt jede Meldung als JSON-Zeile in die Datei. Die
 VMs erreichen deinen Rechner als `10.0.2.2`, also `notify.url` = `http://10.0.2.2:8099/`.
 
+`console.py` tippt ein Skript in die serielle Konsole einer VM, wie jemand am Rack: `./console.py $LAB/vm2.serial < skript.rsc`.
+Er meldet sich als `admin` ohne Passwort an und wartet nach jeder Zeile 0,1 s (`PAUSE`). Der Gesamttest prüft damit das
+Notfall-Kit (Schritt 20).
+
 ## 9. Fehlersuche
 
 | Meldung | Ursache und Abhilfe |

@@ -10,6 +10,11 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-27:** Release `1.0.0` auf GitHub, das erste ohne Pre-Release (Tag `v1.0.0` auf `v1.0.0-dev`, Kriterium DT1.3: rc2
+  gut einen Tag am zweiten Standort mit elf Geräten ohne Befund, der gegen das Release spricht; Labor siehe
+  [TEST-STATUS.md](TEST-STATUS.md#läufe-je-routeros-version)). 123 abgeschlossen: Import ohne Änderungen mit 1.0 auf dem CRS328
+  9,4 statt 63,3 s, auf dem hEX nur 5,6 statt 6,5 s. Neu dabei das Notfall-Kit (DM3.5), nachdem der CRS328 beim Update auf
+  RouterOS 7.25.3 seine Konfiguration verlor. 135, 136 und 137 folgen mit 1.0.1.
 * **Am 2026-12-25 (Release 1.0 vorbereiten):** 73 abgeschlossen. Ohne ein Gerät mit der Rolle `capsman` ist niemand mehr CAPsMAN
   (DW1.5.1), `$cfmCheck` und `$cfmManifests` fangen das ab, Vorlage und Wizard geben die Rolle dem Manager. Aus dem Rest von
   73 bleibt nichts offen: Wird `mgr-check.rsc` wieder zu groß, warnt `rsc-check.py`.

@@ -364,6 +364,9 @@
   :set c ($c . "/system/script/remove [find where name=\"cfm-conf\"]; /system/script/add name=cfm-conf policy=read comment=\"cfm-sys:conf\" source=\"" . $conf . "\";")
   :set c ($c . "/tool/fetch url=\"sftp://" . $p0 . "/" . ($cfmG->"mgrPath") . "/archive/v" . $v . "/lib/agent.rsc\" user=" . $du . " dst-path=cfm/agent-init.rsc as-value; :delay 1s; :local ax [/file/get cfm/agent-init.rsc contents]; /file/remove cfm/agent-init.rsc; :if ([:convert \$ax transform=sha512 to=hex] != \"" . $ah . "\") do={ :error \"agent.rsc: hash\" };")
   :set c ($c . "/system/script/remove [find where name=\"cfm-agent\"]; /system/script/add name=cfm-agent comment=\"cfm-sys:agent\" policy=ftp,reboot,read,write,policy,test,password,sensitive source=\$ax;")
+  # Device that has lost its configuration but not its files (TODO 137): state.json still says that the version is
+  # applied. Forget that (hash and "bad"), so the first run applies everything like on a new device; unreadable: remove
+  :set c ($c . ":foreach f in=[/file/find where name=\"cfm/state.json\" or name=\"flash/cfm/state.json\"] do={ :onerror e in={ :local s [:deserialize from=json [/file/get \$f contents]]; :set (\$s->\"mfh\"); :set (\$s->\"bad\"); /file/set \$f contents=[:serialize to=json \$s] } do={ :onerror e2 in={ /file/remove \$f } do={} } };")
   # noapply=yes: check an existing device first - scheduler off, no first run. Afterwards $cfmPlan host=<n>, apply with
   # $cfmExec ip=<ip> cmd="/system/scheduler/enable [find name=cfm-agent]" + $cfmPush host=<n>
   :local sdis "no"; :if ($noapply = "yes") do={ :set sdis "yes" }

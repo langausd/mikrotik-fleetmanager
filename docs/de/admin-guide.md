@@ -1971,8 +1971,8 @@ Ports, VLANs oder Geräte geändert haben, und vor jedem RouterOS-Update. Mit `-
 Geräten selbst. Mehr in [tools/README_de.md](../../tools/README_de.md#rescue-kitpy).
 
 Nimm ein solches Gerät nicht gleich mit `$cfmEnroll` neu auf: Es bekommt dabei einen neuen Schlüssel, und seine Sicherung
-lässt sich nicht mehr öffnen. Gibt es keine Sicherung mehr, ist das der richtige Weg. Danach brauchst du einmal
-`$cfmPush host=<gerät> force=yes`, sonst hält es die Version für schon angewendet.
+lässt sich nicht mehr öffnen. Gibt es keine Sicherung mehr, ist das der richtige Weg. Das Gerät wendet danach alles an wie
+ein neues.
 
 **Trifft es deinen einzigen Manager,** ist auch sein Vault weg. Er kommt mit seinem eigenen Backup zurück, das du nur mit `vaultpw`
 öffnen kannst. Die Befehle stehen im Kit bei diesem Gerät. Die Datei muss dafür auf `.backup` enden, nicht auf `.bak`.

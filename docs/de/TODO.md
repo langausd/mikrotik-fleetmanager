@@ -43,7 +43,6 @@ Nummer (zuletzt vergeben: 138).
 
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
-| 137 | Neuaufnahme nach verlorener Konfiguration | leere Hülle der RAM-Disk erkennen, nach `$cfmEnroll` erzwungen anwenden, für 1.0.1 |
 | 138 | Grundkonfiguration nach einem Werksreset | Stub des Branding-Pakets startet das Skript aus dem Notfall-Kit |
 | 79 | Branding-Paket und Netinstall | Paket bauen, Hardware |
 | 49 | RouterOS 7.26 | mit stable: Befundliste abarbeiten |
@@ -309,14 +308,6 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     dazu Fixe für SSH, Port-Zustände im Switch-Chip nach einem Neustart und die Verzögerung nach falschen Anmeldungen. Labor mit
     7.25.3 grün ([TEST-STATUS.md](TEST-STATUS.md)). Offen: ringweise einspielen. Danach gehen Downgrades nur noch bis
     7.24.4 (DV1.7).
-137. **Ein Gerät, das seine Konfiguration verloren hat, bleibt nach `$cfmEnroll` ohne Konfiguration** (Labor 2026-12-26,
-    `e2e.sh` Schritt 20, seit 1.0.0-rc1): Zwei Ursachen, beide nur, wenn die Dateien auf dem Gerät überlebt haben. (a) Auf
-    Geräten ohne `flash/` bleibt der Einhängepunkt der RAM-Disk `cfm-ram` als leere Hülle stehen
-    ([ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md)). `$cfmRamD` prüft nur den Typ der Datei und hält sie für die Disk, jeder Abruf des
-    Manifests scheitert, bis das Gerät neu startet. Die Aufnahme über das Onboarding-VLAN ist nicht betroffen, sie startet
-    das Gerät zweimal neu. Fix: auch den Eintrag in `/disk` prüfen. (b) `state.json` nennt die alte Version als angewendet, der
-    erste Lauf ändert deshalb nichts. Fix: `$cfmEnroll` startet den Agenten mit `force`. Bis dahin: Skript aus dem
-    Notfall-Kit (legt die Disk neu an), danach `$cfmPush host=<n> force=yes`.
 138. **Grundkonfiguration nach einem Werksreset** (Nutzer 2026-12-26, DM3.5): Der Stub des Branding-Pakets (79) soll
     `cfm/rescue.rsc` starten, wenn die Datei auf dem Gerät liegt, sonst wie geplant ins Onboarding gehen
     ([NETINSTALL.md](NETINSTALL.md) O9). Zu klären: Wer ein Gerät absichtlich zurücksetzt, um es woanders einzusetzen, will

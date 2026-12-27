@@ -1,6 +1,6 @@
 # Erledigt
 
-Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 136).
+Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 138).
 Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
@@ -10,6 +10,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-27 (Pflege-Release 1.0.1):** 137 (Neuaufnahme eines Geräts, das nur seine Konfiguration verloren hat, DM3.5.1)
+  im Labor bestanden.
 * **Am 2026-12-26 (Pflege-Release 1.0.1):** 135 (Router mit VRRP vergleichen jede Minute Zustand und Dienste, DR1.5.2) und 136
   (neue Vault-Einträge erreichen Backup-Manager und Vault-Backup, DS2.3.1) im Labor bestanden, Hardware folgt.
 * **Am 2026-12-25 (Release 1.0 vorbereiten):** 73 abgeschlossen. Ohne ein Gerät mit der Rolle `capsman` ist niemand mehr CAPsMAN
@@ -1722,6 +1724,16 @@ lief der Backup-Manager am 2026-11-08 an einem Standort (Ausfalltest bestanden);
     Neues, bis sich irgendein Secret ändert. An einem Standort fehlte so ein im Dezember aufgenommenes Gerät auf dem
     Backup-Manager; aufgefallen, weil er mit `sshHostKeys` `pin` dessen Host-Key nicht eintrug. Nach `$cfmPromoteManager` könnte
     er für dieses Gerät keine Manifeste signieren. Abhilfe bis dahin: `$cfmSecretPush host=<backup>` und `$cfmVaultBackup`.
+137. ~~**Ein Gerät, das seine Konfiguration verloren hat, bleibt nach `$cfmEnroll` ohne Konfiguration**~~ – *erledigt
+    2026-12-27 mit 1.0.1 (DM3.5.1, Labor)* (Labor 2026-12-26,
+    `e2e.sh` Schritt 20, seit 1.0.0-rc1): Zwei Ursachen, beide nur, wenn die Dateien auf dem Gerät überlebt haben. (a) Auf
+    Geräten ohne `flash/` bleibt der Einhängepunkt der RAM-Disk `cfm-ram` als leere Hülle stehen
+    ([ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md)). `$cfmRamD` prüft nur den Typ der Datei und hält sie für die Disk, jeder Abruf des
+    Manifests scheitert, bis das Gerät neu startet. Die Aufnahme über das Onboarding-VLAN ist nicht betroffen, sie startet
+    das Gerät zweimal neu. Fix: auch den Eintrag in `/disk` prüfen. (b) `state.json` nennt die alte Version als angewendet, der
+    erste Lauf ändert deshalb nichts. Fix: `$cfmEnroll` startet den Agenten mit `force`. Bis dahin: Skript aus dem
+    Notfall-Kit (legt die Disk neu an), danach `$cfmPush host=<n> force=yes`.
+    *Umgesetzt:* (a) wie vorgeschlagen, (b) `$cfmEnroll` löscht den gemerkten Hash im `state.json` des Geräts statt `force`.
 
 ## Frühere Fassungen
 

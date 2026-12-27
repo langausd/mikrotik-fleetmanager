@@ -1961,8 +1961,7 @@ VLANs or devices have changed, and before every RouterOS update. With `--to-devi
 themselves. More in [tools/README.md](../../tools/README.md#rescue-kitpy).
 
 Do not adopt such a device again with `$cfmEnroll` right away: it gets a new key then, and its backup can no longer be
-opened. If there is no backup any more, this is the right way. Afterwards you need `$cfmPush host=<device> force=yes` once,
-otherwise it assumes that the version is already applied.
+opened. If there is no backup any more, this is the right way. The device then applies everything like a new one.
 
 **If it is your only manager,** its vault is gone too. It comes back with its own backup, which you can only open with
 `vaultpw`. You find the commands in the kit at this device. For this, the name of the file has to end in `.backup`, not in `.bak`.

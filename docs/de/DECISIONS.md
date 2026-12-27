@@ -1090,6 +1090,21 @@ nicht nachbauen. Weil jeder Weg über die Konsole ohne Geheimnis auskommt, darf 
 ohne Kit helfen zwei getippte Zeilen (alle Ports in eine Bridge ohne VLAN-Filter), denn eine solche Bridge reicht
 getaggte Frames unverändert weiter. Offen: das Skript auch nach einem Werksreset starten (Branding-Paket, TODO 138).
 
+##### <a id="dm3.5.1"></a>DM3.5.1 · Neuaufnahme nach verlorener Konfiguration
+
+*2026-12-27 · technisch, nicht abgefragt (TODO 137)*
+
+**Befund (Labor):** Verliert ein Gerät seine Konfiguration, aber nicht seine Dateien, blieb es nach `$cfmEnroll` ohne
+Konfiguration. Auf Geräten ohne `flash/` hielt der Agent die leere Hülle der RAM-Disk (DG4.7.1) für die Disk und konnte dort
+nichts schreiben. Außerdem nannte `state.json` die Version weiter als angewendet.
+
+**Entscheidung:** `$cfmRamD` verlangt zusätzlich einen eingehängten Eintrag in `/disk` und legt die Disk sonst neu an.
+`$cfmEnroll` löscht im `state.json` des Geräts den Hash des letzten Manifests und die Sperre `bad`. Der erste Lauf wendet
+dann alles an wie auf einem neuen Gerät. Alles andere darin bleibt (Zertifikat, Firmware, Auftrag für ein Update).
+
+**Verworfen:** den ersten Lauf mit `force` starten. Scheitert er, etwa weil der Manager gerade nicht antwortet, ändert der
+nächste Lauf nach Plan wieder nichts. Auch nach `noapply=yes` fehlte es.
+
 ## <a id="ds"></a>DS · Sicherheit
 
 ### <a id="ds1"></a>DS1 · Identität und Integrität

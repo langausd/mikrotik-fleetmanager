@@ -2289,11 +2289,13 @@ back; mgr "$(kitcmd sw1 2)" >/dev/null; waitfor 2 "[:len [/log/find where messag
 # without a backup: file on the device, then adopt again
 r 2 '/file/remove cfm/pre.backup' >/dev/null
 out=$(r 1 "$(kitcmd sw1 1)"); echo "$out" | grep -q "$(txr TRK016)" && ok "without a backup: clear message, nothing changed" || bad "without a backup: $(echo "$out" | tail -1)"
+# here without the line for the RAM disk: the agent has to cope with the empty shell cfm-ram by itself (TODO 137)
+grep -v 'slot=cfm-ram' "$k/sw1.rsc" > "$LAB/kit-noram.rsc"; echo "put $LAB/kit-noram.rsc cfm/rescue.rsc" | put 2
 wipe
 printf '/import cfm/rescue.rsc\n' | python3 console.py "$LAB/vm2.serial" | grep -q "^$(txr TRK013) sw1, " && back && ok "one line at the console: script from the device" || bad "import at the console"
+expect 2 '[:tostr [/file/get "cfm-ram" type]] = "disk" and [:len [/disk/find]] = 0' "cfm-ram is only the shell of the RAM disk"
 mgr '$cfmEnroll name=sw1 ip=192.168.10.21' | grep -q "Enrolled" && ok "adopted again under the same name" || bad "Enroll sw1"
-# its state file survived and says v$v0 is applied, so only force brings the rest back
-mgr "$(kitcmd sw1 2)" >/dev/null
+# its state file survived and says v$v0 is applied - $cfmEnroll makes the device forget that, no force needed (TODO 137)
 waitfor 2 "[:len [/log/find where message~\"^cfm-APL070:$v0 \"]] > 0" 240 && [ "$(statw sw1 res)" = ok ] && expect 2 '[:len [/ip/firewall/filter/find]] > 5 and [:len [/ip/route/find where comment="cfm:rt:default"]] < 2' "everything of cfm back (v$v0)" || bad "sw1 after enroll: v$(stat sw1 v) $(stat sw1 res)"
 o=$(shape); [ "$o" = "$h0" ] && ok "ports and VLANs as before (adopted)" || { bad "ports and VLANs differ (adopted)"; diff <(echo "$h0") <(echo "$o"); }
 # the only manager without a configuration: back with its own vault backup, the password is asked for at the console

@@ -1,22 +1,16 @@
 # TODO – geplante Verbesserungen
 
-## Übersicht offener Punkte (Stand 2026-12-25)
+## Übersicht offener Punkte (Stand 2026-12-27)
 
 Hier steht nur, was noch offen ist. Erledigtes mit Nummern, Verlauf und behobene Fehler: [DONE.md](DONE.md). Was auf
 Hardware noch zu prüfen ist: [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). Neue Punkte bekommen die nächste freie
 Nummer (zuletzt vergeben: 138).
 
-**Vor 1.0**
-
-| Nr. | Punkt | Was fehlt |
-|---|---|---|
-| 123 | Kompaktheit auf hEX und CRS328 | mit 1.0 messen (`$cfmPerf`): Import halb so lang (DG4.8), weniger Flash (DG4.7.1) |
-| 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken, Labor grün: ringweise einspielen |
-
 **Sicherheit**
 
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
+| 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken; am zweiten Standort eingespielt (26.12.), am ersten offen |
 | 130 | Host-Keys prüfen als Standard | am zweiten Standort bestanden (26.12.); am ersten einschalten, Aufnahme damit prüfen, danach zum Standard machen |
 | 25 | WebFig nur per HTTPS | `www` in den Management-Netzen abschalten |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |

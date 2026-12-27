@@ -293,6 +293,6 @@ one after the other: `$cfmOnboardQueue` (admin guide 7.5).
 
 [Mozilla Public License 2.0](LICENSE). Any use is allowed; if you pass on modified cfm files, you disclose those
 changes. Please contribute extensions and fixes back: [CONTRIBUTING.md](CONTRIBUTING.md)
-([Deutsch](CONTRIBUTING_de.md)). Versions follow SemVer, first release `0.9.0` (pre-release); rules for breaking
+([Deutsch](CONTRIBUTING_de.md)). Versions follow SemVer, stable since `1.0.0`; rules for breaking
 changes: DG1.6 in [docs/de/DECISIONS.md](docs/de/DECISIONS.md#dg1.6). Framework, tools and user documentation are
 available in English and German; decisions, to-do list and release procedure are in German only (DG1.7).

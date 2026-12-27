@@ -306,6 +306,6 @@ nacheinander: `$cfmOnboardQueue` (Admin-Guide 7.5).
 [SALTO Systems](https://support.saltosystems.com/de/xs4face/system-documents/software/licences/mpl-2/), [Kopie im Internet Archive](https://web.archive.org/web/20260713152037/https://support.saltosystems.com/de/xs4face/system-documents/software/licences/mpl-2/)). Jede Nutzung ist erlaubt; wer geänderte Dateien von cfm weitergibt, legt
 diese Änderungen offen. Erweiterungen und Korrekturen bitte zurückgeben:
 [CONTRIBUTING_de.md](CONTRIBUTING_de.md) ([English](CONTRIBUTING.md)).
-Versionen nach SemVer, erstes Release `0.9.0` (Pre-Release); Regeln für Breaking Changes: DG1.6 in
+Versionen nach SemVer, stabil seit `1.0.0`; Regeln für Breaking Changes: DG1.6 in
 [docs/de/DECISIONS.md](docs/de/DECISIONS.md#dg1.6). Framework, Werkzeuge und die Doku für Anwender gibt es deutsch und
 englisch, Entscheidungen, TODO-Liste und Release-Ablauf nur deutsch (DG1.7).

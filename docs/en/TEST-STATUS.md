@@ -18,10 +18,11 @@ under "Bestanden", what is still missing under "Offen auf Hardware" – and the 
   for 1.0 (full test 749 checks, VRRP 255, MLAG 78, adoption 31 to 46 per variant, wizard 24) and
   1.0.1 (full test 753, VRRP 261, the rest as for 1.0). Radio parts cannot be tested on CHR. All earlier runs, also with 7.24.x and 7.26beta1, are listed in
   the German version.
-* **Hardware:** cfm runs at two sites with 14 devices, all with RouterOS 7.25.2 (second site since 2026-11-28, first
-  since 2026-12-01); at the second site four devices have been routing all VLANs via VRRP behind a Fritz!Box since
-  17.10. The bugs found are fixed ([DONE.md](../de/DONE.md#behobene-fehler)) or listed in
-  [TODO.md](../de/TODO.md#bekannte-fehler) under "Bekannte Fehler" (known bugs).
+* **Hardware:** cfm runs at two sites with 15 devices, at the second one with 1.0.0-rc2 and RouterOS 7.25.3 since
+  2026-12-26 (eleven devices), at the first one still with 0.9.2-dev and 7.25.2 (four devices); at the second site four
+  devices have been routing all VLANs via VRRP behind a Fritz!Box since 17.10. The bugs found are fixed
+  ([DONE.md](../de/DONE.md#behobene-fehler)) or listed in [TODO.md](../de/TODO.md#bekannte-fehler) under "Bekannte Fehler"
+  (known bugs).
 * **Not yet on hardware:** promotion and rekey with the backup manager (mirror and failure message passed on
   2026-11-08), onboarding against factory configs of routers and CRS switches, `txPower`/band off per AP (DW3.7),
   LACP bonds, MLAG and isolated VLANs on switches (DP2.1, DP2.2, DP3.1), plus single questions under
@@ -47,14 +48,14 @@ German only: [Läufe je RouterOS-Version](../de/TEST-STATUS.md#läufe-je-routero
 * **First site (pilot from 2026-09-17):** a CRS418 as router, primary manager and CAPsMAN with its own radios, two
   hAP ax² as APs (since 2026-11-25 a third one, taken over via onboarding) – main, legacy, guest and test SSID, guest
   VLAN with bandwidth limit, WireGuard.
-* **Second site (from 2026-09-20/26):** ten devices – the manager as CHR in a VM (PVE, one card per VLAN; this brought
+* **Second site (from 2026-09-20/26):** eleven devices (the eleventh, a hEX S, since 2026-12-07) – the manager as CHR in a VM (PVE, one card per VLAN; this brought
   DP1.2, the name check in the bootstrap, the host key type after a reset and the protection of the inventory), a
   CRS328 as core switch (taken over without a reset, DO2.1), a CRS310 as switch of the servers, a hAP be³ as CAPsMAN
   with its own radios, APs (hAP be³, hAP ax³, cAP ax) with local fallback, hEX and L009 as switches. Since 17.10. four
   devices (hAP be³, CHR, CRS310, CRS328) route all VLANs via VRRP behind a Fritz!Box as internet gateway, with DHCP,
   fixed leases, DNS names, DNS resolver and WireGuard access; LibreNMS and Graylog read along.
-* RouterOS: all devices 7.25.2 – at the second site since 2026-11-28, at the first since 2026-12-01 (the third AP
-  already came with 7.25.2 out of the onboarding); before that since 7.23.1.
+* RouterOS: at the second site 7.25.3 since 2026-12-26 (7.25.2 since 2026-11-28), at the first 7.25.2 since 2026-12-01 (the
+  third AP already came with 7.25.2 out of the onboarding); before that since 7.23.1.
 
 ### Runs with RouterOS 7.25
 
@@ -66,25 +67,15 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 
 ## Open on hardware
 
-* **Review for 1.0** (2026-12-25). With the first update of a site from 0.9.2 to 1.0:
-  * **Upload:** `tools/upload-seed.sh` runs through. If a ring is still on a version before 0.9.2, it stops.
-  * **RAM disk** (DG4.7.1): after the first apply, devices without `flash/` (RB5009, CHR, hAP, cAP) have `cfm-ram` under
-    `/disk`, the log shows `cfm-APL077` once. No RAM disk on hEX and CRS328. After a reboot of a device it comes back
-    empty, `$cfmStatus` stays `ok`.
-  * **Flash** (DG4.7.1): read `write-sect-since-reboot` from `/system/resource/print` on an AP and on the manager twice,
-    a day apart, without a release. Expected: only a few sectors.
-  * **Duration** (DG4.8): `$cfmPerf` before and after the update. Imports took up to 27 s so far (CRS328), about half is
-    expected.
-  * **Reapply** (DG2.3.2): the day after, `cfm-APL081` in the log of the devices, `pre.backup` keeps its date. Devices with
-    a `post.rsc` still apply.
-  * **Mirror** (DM3.4): on the backup manager no new files under `cfm/` after a tick without changes.
-  * **Network map** (DU1.1): move a cable, `cfm-NET014` comes with one of the next ticks.
+* **Review for 1.0** (2026-12-25): passed at the second site, see [Bestanden](../de/TEST-STATUS.md#bestanden) (German only).
+  Open:
+  * **First site:** update from 0.9.2 to 1.0. If a ring is still on a version before 0.9.2, `tools/upload-seed.sh` stops.
+    Afterwards all devices `ok`, `cfm-APL077` once on devices without `flash/`.
   * **`cfm-lease`** (DS3.7): the timer on the Proxmox host still adds leases. Started by another user, `cfm-MGR071` comes.
   * **Device users** (DS2.5.2): if devices have been removed before, `cfm-ONB140` in the log of both managers after two
-    ticks, the users of all other devices stay.
-  * **Key guard** (DS2.6): `$cfmHostKeySave` on the primary, afterwards all users are enabled again (`/user/print where
-    disabled`), `$cfmStatus` stays `ok`, Home Assistant reconnects.
-  * **Signer** (DS3.6.2): new script on the Linux host, one run without `TCS017`.
+    ticks.
+  * **Key guard** (DS2.6): Home Assistant reconnects to the primary after `$cfmHostKeySave`.
+  * **Signer** (DS3.6.2): renewing a certificate with the new script.
 * **Emergency kit** (DM3.5, 2026-12-26, lab `e2e.sh` 20): not yet used on a real device. Procedure: a device you can spare with a
   serial console, download `pre.backup` first, `/system/reset-configuration no-defaults=yes skip-backup=yes`. Check: are the files
   still there? `/import …/rescue.rsc`, then pasted with 100 ms per line (do characters get lost?), ports and VLANs as

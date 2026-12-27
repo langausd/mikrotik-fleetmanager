@@ -1884,9 +1884,11 @@ rv=$(mgr '$cfmRelease msg=" self.name" all=yes' | grep -o 'Release v[0-9]*' | tr
 agentwait 2 "$rv" sw1 && ok "sw1 applied v$rv (self.name)" || bad "Apply v$rv (self.name): sw1 $(stat sw1 res)"
 mgr '$cfmSecretPush host=sw1' >/dev/null
 expect 2 '[/ip/dns/static/get [find where name="dns.internal" and type="A"] address] = 192.168.10.21 and [:tostr [/ip/service/get [find name="www" and !dynamic] available-from]] ~ "192.168.20.0/24"' "sw1: A record dns.internal, www for the zones until the certificate is there"
-for _ in $(seq 1 45); do r 2 ':put [:len [/file/find where name="cfm-ram/out/tls.csr"]]' | tail -1 | grep -qx 1 && break; sleep 4; done
-mgr ':global cfmCollect; $cfmCollect' >/dev/null
-get 1 cfm/state/sw1/tls.csr "$T/csr-sw1.pem"
+# with renew=25 and 20 days from the test CA there is always a CSR already, first still the old one: wait for the new names
+for _ in $(seq 1 45); do
+  mgr ':global cfmCollect; $cfmCollect' >/dev/null; get 1 cfm/state/sw1/tls.csr "$T/csr-sw1.pem"
+  openssl req -in "$T/csr-sw1.pem" -noout -text 2>/dev/null | grep -q "DNS:sw1.internal, DNS:dns.internal" && break; sleep 4
+done
 openssl req -in "$T/csr-sw1.pem" -noout -text 2>/dev/null | grep -q "DNS:sw1.internal, DNS:dns.internal" && ok "CSR of sw1 names sw1.internal and dns.internal" || { bad "CSR without dns.internal"; openssl req -in "$T/csr-sw1.pem" -noout -text 2>&1 | grep -A1 "Alternative" | tail -2; }
 o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
 echo "$o" | grep -q "dns.internal" && ! echo "$o" | grep -q "$(txr TCS015 d=sw1 c=sw1.internal)" && ok "signer without extra_names rejects the additional name" || { bad "signer signs without extra_names"; echo "$o" | tail -3; }

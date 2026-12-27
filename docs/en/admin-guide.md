@@ -1100,6 +1100,7 @@ $cfmUpgrade cancel=yes ring=1                           # withdraw a job
 The manager downloads all packages needed from MikroTik, checks the free space on every device and distributes them. The
 devices reboot and then report the result. Only the manager needs internet access. If the packages do not fit on a
 device, it gets no job, the others do. Go ring by ring, and watch the network for a day or two after ring 0.
+Before updating a central switch: create the emergency kit again (chapter 12), have a laptop and a console cable ready.
 
 * **Older version = downgrade.** The configuration is kept. From RouterOS 7.25.3 on, however, a device only accepts
   versions from 7.24.4 on, plus the last ones of 7.23 and 6.49. cfm knows these limits and issues no job otherwise.
@@ -1936,7 +1937,35 @@ the computer's address in `mgmtExtra`.
 | **A switch of an MLAG pair fails** | dual-connected devices continue over the other one | replace the device (7.4) |
 | **An adoption hangs** | it ends after 60 minutes, the port goes back | read `$cfmOnboardStatus` and the log, `$cfmOnboardAbort` |
 | **A RouterOS update fails** | the device stays on the old version | read the log on the device, issue a new job |
+| **A device has lost its configuration** | – | bring it back with the emergency kit, see below |
 | **The inventory is gone or overwritten** | the devices keep running with their state | get it back from the overlay or Git. Otherwise `$cfmEnroll name=<n> ip=<ip> role=<role> ring=<r>` per device, which reads the serial number again |
+
+**A device has lost its configuration,** e.g. through a reset or an error during a RouterOS update: it runs, but it is
+called `MikroTik` and has no address. If this happens to the central switch, the whole network is down, and you cannot reach the
+manager either. The **emergency kit** is made for this. Create it while everything is running:
+
+```bash
+tools/rescue-kit.py --manager admin@192.168.10.2 --out site/rescue-kit --to-devices
+```
+
+It consists of a page for the browser or a printout (`index.html`) with the addresses, VLANs and ports of all devices, and one
+script per device. In an emergency the page guides you through two steps:
+
+1. **On the device,** at the serial console or with WinBox: one line or the pasted script restores ports, VLANs and
+   management. From then on the network works again, and the manager reaches the device.
+2. **On the manager:** two commands to copy load the last backup of the device and apply the current version. The manager
+   takes the key of the backup from its vault, you do not have to type anything.
+
+The kit contains no passwords. It belongs on the laptop you take to the rack in an emergency. Create it again when ports,
+VLANs or devices have changed, and before every RouterOS update. With `--to-devices` the script is also on the devices
+themselves. More in [tools/README.md](../../tools/README.md#rescue-kitpy).
+
+Do not adopt such a device again with `$cfmEnroll` right away: it gets a new key then, and its backup can no longer be
+opened. If there is no backup any more, this is the right way. Afterwards you need `$cfmPush host=<device> force=yes` once,
+otherwise it assumes that the version is already applied.
+
+**If it is your only manager,** its vault is gone too. It comes back with its own backup, which you can only open with
+`vaultpw`. You find the commands in the kit at this device. For this, the name of the file has to end in `.backup`, not in `.bak`.
 
 **The primary manager fails.** All devices continue with their state, only changes are impossible. The backup manager
 reports the failure. If it takes longer, it takes over:
@@ -1948,9 +1977,9 @@ reports the failure. If it takes longer, it takes over:
 
 **Both managers are lost.** Everything you need is in the Git repository (11.10), if you have set it up: `work/`,
 `meta/`, `archive/` and the backup of the vault under `vault/`. Set up a new manager and restore it. You open the backup
-of the vault with `vaultpw`, most reliably on a device of the same model. Whether all keys come back that
-way has not been tested. If you lack them, adopt the devices again
-(chapter 7), their configuration comes from the archive.
+of the vault with `vaultpw`, most reliably on a device of the same model. Whether all keys come back on another
+device that way has not been tested. If you lack them, adopt the devices again (chapter 7), their configuration comes from
+the archive.
 
 **The manager was replaced, and the devices reject it** ("host key not trusted"). This only happens with
 `"sshHostKeys"="pin"`. `$cfmHostKeyRestore name=<old-name>` imports the old key from the vault.

@@ -1982,6 +1982,66 @@ TRF030	-	another radio network? (y/n)
 TRF031	-	No file given - interactive. Where to find the values: admin guide 9.5 (other radio networks).
 TRF032	-	For wifi.rsc (replaces "others"={{}}):
 TRF033	-	wizard, energy for {k}: {f}
+TRK000	-	Tool rescue-kit.py
+TRK001	-	Emergency kit: overview of the site and one script per device that sets up the basic configuration at the console
+TRK002	-	{dest}: {b}/state not readable ({e})
+TRK003	-	arrived different from what was sent
+TRK004	-	give either --manager or --state
+TRK005	-	{d}: no devices with status and export found
+TRK006	-	Emergency kit
+TRK007	-	{name}: script is on the device as {f}
+TRK008	-	{name}: script not on the device ({e})
+TRK009	-	Not in the kit, status or export missing: {n}
+TRK010	-	Emergency script for {name}, as of {stamp} (tools/rescue-kit.py)
+TRK011	-	Sets up ports, VLANs and management. The manager restores the rest afterwards, see index.html
+TRK012	-	A configuration of cfm is running here, nothing changed
+TRK013	-	Done:
+TRK014	-	ports
+TRK015	-	{n} devices in the kit: {out}
+TRK016	-	no backup on the device
+TRK017	-	No keys of the managers found. With these scripts the managers do not get onto the devices.
+TRK018	-	**No other manager?** This device also has a backup with its complete vault. It can come back on its own with that, the script above is not needed then. RouterOS asks for the password, which is `vaultpw`:
+TRK019	-	After the restart apply the last version as above. If `$cfmStatus` shows a device as not adopted, it is newer than the backup: adopt it again with `$cfmEnroll`.
+TRK020	-	Copy
+TRK021	-	Copied
+TRK022	-	As of {stamp}. Contains no passwords and no private keys. Create the kit again when ports, VLANs or devices have changed, and keep it where you can reach it without a network.
+TRK023	-	When a device has lost its configuration
+TRK024	-	**How to recognize it:** The device runs and the ports are lit, but it is called `MikroTik` and has no IP address. If several devices are affected, start with the topmost one in the table. Most of the others are connected there.
+TRK025	-	1. Get to the device
+TRK026	-	Use the serial console (115200 baud, 8N1), or a cable in a free port and WinBox via the MAC address. User `admin`, without a password or with the one from the sticker. Answer the question about the license with `n` and the one for a new password with Ctrl+C.
+TRK027	-	2. Set up the basic configuration
+TRK028	-	Take the first way that works:
+TRK029	-	**File on the device:** `/import flash/cfm/rescue.rsc`, on devices without a folder `flash` `/import cfm/rescue.rsc`. Files are often still there when the configuration is gone.
+TRK030	-	**Paste the script:** You find it below at the device. For the serial console, set a pause of 100 ms per line in the terminal program, otherwise characters can get lost.
+TRK031	-	**Type it by hand:** These two lines connect all ports. The VLANs on the trunks work again after that, only the devices on access ports do not yet. Often this is enough to get back to the manager and to this kit. Way a or b still works afterwards.
+TRK032	-	**The device has the factory configuration** (address 192.168.88.1)? Then clear it first and go on with a or b after the restart:
+TRK033	-	3. Restore the rest
+TRK034	-	Now the managers reach the device again: {m}. Open a terminal there with your own user (not `admin`) and paste the two commands that you find below at the device. With the first one it loads its last backup `pre.backup` and restarts. The manager takes the password for it from its vault by itself. The second one applies the last version again, because the backup is from just before it. If a manager itself is affected, use the other one. If there is none, you find the way at this device.
+TRK035	-	Your laptop does not get into the management network (VLAN {vid})? Then change a free port on the device, e.g. `/interface/bridge/port/set [find where interface=ether8] pvid={vid} frame-types=admit-all`, and give the laptop a fixed address from the management network.
+TRK036	-	**There is no backup, or it cannot be loaded?** Then adopt the device again on the manager: `$cfmEnroll name=<device> ip=<IP>`, followed by the second command from below. This brings back everything cfm manages, but nothing you set on the device by hand. Try the backup first: when it is adopted, the device gets a new key, and the old backup cannot be opened any more.
+TRK037	-	Devices
+TRK038	-	Name
+TRK039	-	Role
+TRK040	-	Model
+TRK041	-	Serial number
+TRK042	-	Network
+TRK043	-	trunk
+TRK044	-	hybrid
+TRK045	-	access
+TRK046	-	not in the bridge
+TRK047	-	off
+TRK048	-	{model}, serial number {serial}, management `{ip}` in VLAN {vid}, last applied v{v}
+TRK049	-	Label
+TRK050	-	Connected
+TRK051	-	untagged
+TRK052	-	tagged
+TRK053	-	Kind
+TRK054	-	On the device: basic configuration
+TRK055	-	or
+TRK056	-	Not in the script, because it only exists with the full configuration: {w}
+TRK057	-	On the manager: restore the rest
+TRK058	-	Load the last backup, the device restarts:
+TRK059	-	As soon as it is back (about 2 minutes), apply the last version:
 TRL000	-	tool release-check.py
 TRL001	-	site name
 TRL002	-	MAC

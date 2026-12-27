@@ -1982,6 +1982,66 @@ TRF030	-	Weiteres Funknetz? (j/n)
 TRF031	-	Keine Datei angegeben - interaktiv. Wo die Werte stehen: Admin-Guide 9.5 (Andere Funknetze).
 TRF032	-	Für wifi.rsc (ersetzt "others"={{}}):
 TRF033	-	Wizard, Energie für {k}: {f}
+TRK000	-	Werkzeug rescue-kit.py
+TRK001	-	Notfall-Kit: Übersicht des Standorts und je Gerät ein Skript, das an der Konsole die Grundkonfiguration herstellt
+TRK002	-	{dest}: {b}/state nicht lesbar ({e})
+TRK003	-	kam anders an als gesendet
+TRK004	-	entweder --manager oder --state angeben
+TRK005	-	{d}: keine Geräte mit Status und Export gefunden
+TRK006	-	Notfall-Kit
+TRK007	-	{name}: Skript liegt als {f} auf dem Gerät
+TRK008	-	{name}: Skript nicht auf dem Gerät ({e})
+TRK009	-	Nicht im Kit, Status oder Export fehlen: {n}
+TRK010	-	Notfall-Skript für {name}, Stand {stamp} (tools/rescue-kit.py)
+TRK011	-	Stellt Ports, VLANs und Management her. Den Rest spielt danach der Manager ein, Anleitung in index.html
+TRK012	-	Hier läuft eine Konfiguration von cfm, nichts geändert
+TRK013	-	Fertig:
+TRK014	-	Ports
+TRK015	-	{n} Geräte im Kit: {out}
+TRK016	-	keine Sicherung auf dem Gerät
+TRK017	-	Keine Schlüssel der Manager gefunden. Mit diesen Skripten kommen die Manager nicht auf die Geräte.
+TRK018	-	**Kein anderer Manager da?** Dieses Gerät hat auch ein Backup mit seinem ganzen Vault. Damit kommt es allein zurück, das Skript oben ist dann nicht nötig. RouterOS fragt nach dem Passwort, das ist `vaultpw`:
+TRK019	-	Nach dem Neustart den letzten Stand anwenden wie oben. Zeigt `$cfmStatus` ein Gerät als nicht aufgenommen, ist es jünger als das Backup: Nimm es mit `$cfmEnroll` neu auf.
+TRK020	-	Kopieren
+TRK021	-	Kopiert
+TRK022	-	Stand {stamp}. Enthält keine Passwörter und keine privaten Schlüssel. Erzeug das Kit neu, wenn sich Ports, VLANs oder Geräte geändert haben, und leg es dorthin, wo du auch ohne Netz herankommst.
+TRK023	-	Wenn ein Gerät seine Konfiguration verloren hat
+TRK024	-	**Woran du es erkennst:** Das Gerät läuft und die Ports leuchten, aber es heißt `MikroTik` und hat keine IP-Adresse. Sind mehrere Geräte betroffen, fang mit dem obersten in der Tabelle an. Dort hängen die meisten anderen.
+TRK025	-	1. Ans Gerät kommen
+TRK026	-	Über die serielle Konsole (115200 Baud, 8N1) oder mit einem Kabel an einem freien Port und WinBox über die MAC-Adresse. Benutzer `admin`, ohne Passwort oder mit dem vom Aufkleber. Die Frage nach der Lizenz beantwortest du mit `n`, die nach einem neuen Passwort mit Strg+C.
+TRK027	-	2. Grundkonfiguration herstellen
+TRK028	-	Nimm den ersten Weg, der geht:
+TRK029	-	**Datei auf dem Gerät:** `/import flash/cfm/rescue.rsc`, an Geräten ohne Ordner `flash` `/import cfm/rescue.rsc`. Dateien sind oft noch da, wenn die Konfiguration weg ist.
+TRK030	-	**Skript einfügen:** Es steht unten beim Gerät. Stell für die serielle Konsole im Terminalprogramm eine Pause von 100 ms je Zeile ein, sonst können Zeichen verloren gehen.
+TRK031	-	**Von Hand tippen:** Diese zwei Zeilen verbinden alle Ports. Danach laufen die VLANs auf den Trunks wieder, nur die Geräte an den Access-Ports noch nicht. Oft reicht das, um wieder an den Manager und an dieses Kit zu kommen. Weg a oder b geht danach trotzdem noch.
+TRK032	-	**Das Gerät hat die Werks-Konfiguration** (Adresse 192.168.88.1)? Dann leer sie zuerst und mach nach dem Neustart mit a oder b weiter:
+TRK033	-	3. Den Rest zurückholen
+TRK034	-	Jetzt erreichen die Manager das Gerät wieder: {m}. Öffne dort mit deinem eigenen Benutzer (nicht `admin`) ein Terminal und füg die beiden Befehle ein, die unten beim Gerät stehen. Mit dem ersten lädt es seine letzte Sicherung `pre.backup` und startet neu. Das Passwort dafür holt der Manager selbst aus seinem Vault. Der zweite spielt den letzten Stand wieder ein, denn die Sicherung ist von kurz davor. Ist ein Manager selbst betroffen, nimm den anderen. Gibt es keinen, steht der Weg bei diesem Gerät.
+TRK035	-	Kommst du mit dem Laptop nicht ins Management (VLAN {vid})? Dann stell am Gerät einen freien Port um, z.B. `/interface/bridge/port/set [find where interface=ether8] pvid={vid} frame-types=admit-all`, und gib dem Laptop eine feste Adresse aus dem Management-Netz.
+TRK036	-	**Es gibt keine Sicherung, oder sie lässt sich nicht laden?** Dann nimm das Gerät am Manager neu auf: `$cfmEnroll name=<Gerät> ip=<IP>`, danach der zweite Befehl von unten. Damit kommt alles zurück, was cfm verwaltet, aber nichts, was du am Gerät von Hand eingestellt hast. Probier zuerst die Sicherung: Beim Aufnehmen bekommt das Gerät einen neuen Schlüssel, die alte Sicherung ist danach nicht mehr zu öffnen.
+TRK037	-	Geräte
+TRK038	-	Name
+TRK039	-	Rolle
+TRK040	-	Modell
+TRK041	-	Seriennummer
+TRK042	-	Netz
+TRK043	-	Trunk
+TRK044	-	Hybrid
+TRK045	-	Access
+TRK046	-	nicht in der Bridge
+TRK047	-	aus
+TRK048	-	{model}, Seriennummer {serial}, Management `{ip}` in VLAN {vid}, zuletzt angewendet v{v}
+TRK049	-	Beschriftung
+TRK050	-	Angeschlossen
+TRK051	-	ungetaggt
+TRK052	-	getaggt
+TRK053	-	Art
+TRK054	-	Am Gerät: Grundkonfiguration
+TRK055	-	oder
+TRK056	-	Nicht im Skript, weil es erst mit der vollen Konfiguration existiert: {w}
+TRK057	-	Am Manager: den Rest zurückholen
+TRK058	-	Letzte Sicherung laden, das Gerät startet dabei neu:
+TRK059	-	Sobald es wieder da ist (etwa 2 Minuten), den letzten Stand anwenden:
 TRL000	-	Werkzeug release-check.py
 TRL001	-	Standortname
 TRL002	-	MAC

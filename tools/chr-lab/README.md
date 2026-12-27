@@ -139,6 +139,10 @@ the test scripts themselves is English.
 `./notify-sink.py 8099 /tmp/messages.jsonl` writes every message as a JSON line into the file. The VMs reach your
 machine as `10.0.2.2`, so `notify.url` = `http://10.0.2.2:8099/`.
 
+`console.py` types a script into the serial console of a VM, like somebody at the rack: `./console.py $LAB/vm2.serial < script.rsc`.
+It logs in as `admin` without a password and waits 0.1 s after every line (`PAUSE`). The full test checks the emergency
+kit with it (step 20).
+
 ## 9. Troubleshooting
 
 | Message | Cause and remedy |

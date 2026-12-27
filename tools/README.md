@@ -33,6 +33,7 @@ below); there `--lang` or `CFM_LANG` applies, also in their configuration, other
 | [`release-build.py`](#release-buildpy) | build release archives, one per language (`cfm-<version>-<language>.tar.gz`) |
 | [`doc-sync.py`](#doc-syncpy) | track translations of the docs per section: what needs updating in a language? |
 | [`editor/`](#editor) | cfm-Editor, cfm-Monitor and cfm-DNS as bookmarks for WebFig |
+| [`rescue-kit.py`](#rescue-kitpy) | emergency kit: overview of the site and one console script per device, in case it loses its configuration |
 | [`upgrade-mirror.py`](#upgrade-mirrorpy) | RouterOS update for devices without internet |
 | [`rf-others.py`](#rf-otherspy) | other radio networks (Zigbee, Thread …) for `wifi.rsc` `others`: channel and energy from Zigbee2MQTT, ZHA, OpenThread |
 | [`npk-verify.py`](#npk-verifypy) | check RouterOS packages before uploading (NPK signature, SHA-256 from MikroTik) |
@@ -372,6 +373,31 @@ as a NetBox export ([`netbox-export.py`](#netbox-exportpy)). The page runs witho
   `wizard-test.py` checks that they produce byte-identical files from the same `wizard.json` (in node, otherwise
   Firefox or Chromium headless), plus the operation of the page including the quick start, the ZIP and reading exports (Firefox, otherwise Chromium). In the lab:
   `chr-lab/e2e-wizard.sh`.
+
+## `rescue-kit.py`
+
+Builds the emergency kit for the case that a device loses its configuration and the network is down (admin guide 12). The data
+is already there: after every apply the manager collects the status and export of every device under `state/`.
+
+```bash
+tools/rescue-kit.py --manager <user>@<manager> --out site/rescue-kit                 # only the folder on the PC
+tools/rescue-kit.py --manager <user>@<manager> --out site/rescue-kit --to-devices    # also the script on every device
+tools/rescue-kit.py --state <dir> --out site/rescue-kit                              # from a copy, e.g. cfm-git-sync
+```
+
+* **`index.html`:** instructions, devices, VLANs and ports with what is connected to them. Works without a network and can be
+  printed.
+* **`<device>.rsc`:** name, ports, bridge with VLANs, management address and the user `cfm` with the public keys of the
+  managers. It changes nothing if a configuration of cfm is still running on the device. Router functions and Wi-Fi are
+  missing, they come back with the backup.
+* **`--to-devices`** puts the script on every device as `cfm/rescue.rsc`, on devices with a folder `flash` as
+  `flash/cfm/rescue.rsc`. For this you need a user with an SSH key and group `full` on every device (`--device-user`,
+  otherwise the same as with `--manager`).
+
+Only ports, bridge, VLANs, management address and public keys go from the export into the kit, no passwords. It does show the
+structure of your network though, so do not store it publicly. The tool ends with 0 if everything worked; if a device is missing,
+it names it and ends with 1. More options: `--title`, `--port`, `--base`, `--lang`. Tests: `tools/rescue-kit-test.py`, in
+the lab step 20 of `e2e.sh`.
 
 ## `upgrade-mirror.py`
 

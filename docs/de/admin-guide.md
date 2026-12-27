@@ -1105,6 +1105,7 @@ $cfmUpgrade cancel=yes ring=1                           # Auftrag zurückziehen
 Der Manager lädt alle nötigen Pakete von MikroTik, prüft den freien Platz auf jedem Gerät und verteilt sie. Die Geräte
 starten neu und melden danach das Ergebnis. Nur der Manager braucht Internet. Passen die Pakete nicht auf ein Gerät,
 bekommt es keinen Auftrag, die übrigen schon. Geh ringweise vor und schau dir nach Ring 0 ein, zwei Tage das Netz an.
+Vor dem Update eines zentralen Switches: Notfall-Kit neu erzeugen (Kapitel 12), Laptop und Konsolenkabel bereitlegen.
 
 * **Ältere Version = Downgrade.** Die Konfiguration bleibt erhalten. Ab RouterOS 7.25.3 nimmt ein Gerät allerdings nur
   noch Versionen ab 7.24.4 an, dazu die letzten von 7.23 und 6.49. cfm kennt diese Grenzen und erteilt sonst keinen
@@ -1946,7 +1947,35 @@ der nur dieses Skript starten darf, ein Lese-Benutzer `cfm-git` auf dem Manager,
 | **Ein Switch eines MLAG-Paars fällt aus** | doppelt angeschlossene Geräte laufen über den anderen weiter | Gerät tauschen (7.4) |
 | **Eine Aufnahme hängt** | sie endet nach 60 Minuten, der Port fällt zurück | `$cfmOnboardStatus` und Log lesen, `$cfmOnboardAbort` |
 | **Ein RouterOS-Update schlägt fehl** | das Gerät bleibt auf der alten Version | Log am Gerät lesen, neuen Auftrag erteilen |
+| **Ein Gerät hat seine Konfiguration verloren** | – | mit dem Notfall-Kit zurückholen, siehe unten |
 | **Das Inventar ist weg oder überschrieben** | die Geräte laufen mit ihrem Stand weiter | aus dem Overlay oder Git zurückholen. Sonst je Gerät `$cfmEnroll name=<n> ip=<ip> role=<rolle> ring=<r>`, das liest die Seriennummer neu |
+
+**Ein Gerät hat seine Konfiguration verloren,** z.B. durch einen Reset oder einen Fehler beim RouterOS-Update: Es läuft,
+heißt aber `MikroTik` und hat keine Adresse. Trifft es den zentralen Switch, steht das ganze Netz, und auch der Manager ist
+nicht mehr erreichbar. Dafür gibt es das **Notfall-Kit**. Erzeug es, solange alles läuft:
+
+```bash
+tools/rescue-kit.py --manager admin@192.168.10.2 --out site/rescue-kit --to-devices
+```
+
+Es besteht aus einer Seite für Browser oder Ausdruck (`index.html`) mit Adressen, VLANs und Ports aller Geräte und einem
+Skript je Gerät. Im Notfall führt dich die Seite durch zwei Schritte:
+
+1. **Am Gerät,** an der seriellen Konsole oder mit WinBox: Eine Zeile oder das eingefügte Skript stellt Ports, VLANs und
+   Management wieder her. Ab da läuft das Netz wieder, und der Manager erreicht das Gerät.
+2. **Am Manager:** Zwei Befehle zum Kopieren laden die letzte Sicherung des Geräts und wenden den aktuellen Stand an. Den
+   Schlüssel der Sicherung nimmt der Manager aus seinem Vault, du musst nichts abtippen.
+
+Das Kit enthält keine Passwörter. Es gehört auf den Laptop, mit dem du im Notfall am Rack stehst. Erzeug es neu, wenn sich
+Ports, VLANs oder Geräte geändert haben, und vor jedem RouterOS-Update. Mit `--to-devices` liegt das Skript auch auf den
+Geräten selbst. Mehr in [tools/README_de.md](../../tools/README_de.md#rescue-kitpy).
+
+Nimm ein solches Gerät nicht gleich mit `$cfmEnroll` neu auf: Es bekommt dabei einen neuen Schlüssel, und seine Sicherung
+lässt sich nicht mehr öffnen. Gibt es keine Sicherung mehr, ist das der richtige Weg. Danach brauchst du einmal
+`$cfmPush host=<gerät> force=yes`, sonst hält es die Version für schon angewendet.
+
+**Trifft es deinen einzigen Manager,** ist auch sein Vault weg. Er kommt mit seinem eigenen Backup zurück, das du nur mit `vaultpw`
+öffnen kannst. Die Befehle stehen im Kit bei diesem Gerät. Die Datei muss dafür auf `.backup` enden, nicht auf `.bak`.
 
 **Der Primary-Manager fällt aus.** Alle Geräte laufen mit ihrem Stand weiter, nur Änderungen gehen nicht. Der
 Backup-Manager meldet den Ausfall. Dauert es länger, übernimmt er:
@@ -1958,8 +1987,9 @@ Backup-Manager meldet den Ausfall. Dauert es länger, übernimmt er:
 
 **Beide Manager sind verloren.** Alles Nötige liegt im Git-Repo (11.10), sofern du es eingerichtet hast: `work/`,
 `meta/`, `archive/` und das Backup des Vaults unter `vault/`. Setz einen neuen Manager auf und spiel es zurück. Das
-Backup des Vaults öffnest du mit `vaultpw`, am sichersten auf einem Gerät desselben Modells. Ob dabei alle Schlüssel
-zurückkommen, ist nicht getestet. Fehlen sie, nimmst du die Geräte neu auf (Kapitel 7), ihre Konfiguration kommt wieder aus dem Archiv.
+Backup des Vaults öffnest du mit `vaultpw`, am sichersten auf einem Gerät desselben Modells. Ob dabei auf
+einem anderen Gerät alle Schlüssel zurückkommen, ist nicht getestet. Fehlen sie, nimmst du die Geräte neu auf (Kapitel 7),
+ihre Konfiguration kommt wieder aus dem Archiv.
 
 **Der Manager wurde ersetzt, und die Geräte lehnen ihn ab** („host key not trusted“). Das passiert nur mit
 `"sshHostKeys"="pin"`. `$cfmHostKeyRestore name=<alter-name>` spielt den alten Schlüssel aus dem Vault ein.

@@ -2,9 +2,9 @@
 
 *English: [../en/RADIUS.md](../en/RADIUS.md)*
 
-Stand 2026-11-22, Entwurf aus der Nachtschicht, **noch nicht entschieden und nicht umgesetzt**. Auftrag des Nutzers:
+Entwurf vom 2026-11-22, seit 2026-12-28 **in den Grundzügen entschieden** ([Abschnitt 7](#7-entscheidungen-und-offene-punkte)), nicht umgesetzt. Auftrag des Nutzers:
 den User Manager von RouterOS und PacketFence in einem externen Container vergleichen, den User Manager genauer planen,
-Ziel zuerst 802.1X am gemeinsamen Dock-Port (65b). Offene Fragen an den Nutzer: [Abschnitt 7](#7-offene-fragen).
+Ziel zuerst 802.1X am gemeinsamen Dock-Port (65b).
 Hintergrund: [TODO.md](TODO.md) 14, 16, 65; [DECISIONS.md](DECISIONS.md) DP1.4 (umschaltbarer Port als Rückfall).
 
 ## 1. Ziel und Ausgangslage
@@ -52,16 +52,36 @@ certificate found`). Zu Beginn jeder EAP-Anmeldung lehnt der User Manager einmal
 PEAP normal. Zum Trennen per CoA erreichte der User Manager den Authenticator nicht („NAS not responding“) – dafür
 braucht das Gerät `/radius/incoming accept=yes`.
 
+**Nachtrag, zweiter Versuch (CHR 7.25.3, 2026-12-28):** wieder zwei VMs, Anmeldung per EAP-TLS mit Zertifikaten einer eigenen CA auf
+dem Manager. Gast- und Reject-VLAN sind dasselbe VLAN (40).
+
+| Fall | Ergebnis |
+|---|---|
+| H EAP-TLS, Zertifikat aus unserer CA, Name = Benutzer | VLAN 10 nach 4 s |
+| I Zertifikat aus unserer CA mit dem Namen eines anderen Benutzers | abgelehnt („name verification failed“), der Port bleibt zu |
+| J Fremdes EAP-TLS-Zertifikat, oder Benutzer unbekannt | 5 von 5 Mal nach 4 s im Gäste-VLAN |
+| K Fremdes PEAP- oder TTLS-Profil, vertraut unserer CA nicht | **uneinheitlich:** 23 von 35 Mal nach 3 bis 6 s im Gäste-VLAN, 12 Mal blieb der Port 40 bis 60 s und länger zu |
+| L Benutzer abgeschaltet | neue Anmeldung → Gäste-VLAN; eine laufende Sitzung bleibt, bis `/user-manager/session/close-session` sie trennt (nach 2 s weg, spätestens 8 s danach im Gäste-VLAN) |
+| M Zertifikat widerrufen (`issued-revoke`), Benutzer an | **wird trotzdem angenommen** |
+| N `reauth-timeout=1m` | über drei Neuanmeldungen keine Störung |
+| O Client meldet sich ab, Link bleibt oben | nach höchstens 35 s im Gäste-VLAN |
+
+Zu K: Es hängt am Client. Meldet er den Abbruch der TLS-Anmeldung („unknown CA certificate“), schickt der User Manager eine
+Ablehnung. Verstummt er, läuft die Anmeldung in einen Timeout ohne Ablehnung, das ist der Fall F von oben. Weder nur
+EAP-TLS in allen Gruppen noch `server-fail-vlan-id` half, und ob der Benutzer bekannt ist, spielt keine Rolle. `close-session` braucht
+`/radius/incoming accept=yes` am Gerät. RouterOS stellt Zertifikate höchstens bis 2038-01-18 aus, auch mit größerem `days-valid`.
+
 **Folgen für den Entwurf:**
 
 1. **Am Dot1X-Port keine statisch getaggten VLANs**, sonst kommt jedes abgewiesene Gerät per Tag hinein (B, E). Der
    Admin-Laptop bekommt am Dock nur sein ungetaggtes VLAN vom RADIUS; MGMT erreicht er geroutet (Firewall-Regel für
-   seine Adresse) oder über WLAN/Konsole wie heute im alt-Zustand von DP1.4. → Frage 1.
-2. **Firmen-Laptop mit eigenem 802.1X-Profil** sperrt den Port (F). Hat er keins, greift der Fallback nach ~3 ×
-   `retrans-timeout`. → Frage 2; sonst bleibt der Umschalter DP1.4 als Rückfall.
+   seine Adresse) oder über WLAN/Konsole wie heute im alt-Zustand von DP1.4. → entschieden: WireGuard.
+2. **Firmen-Laptop mit eigenem 802.1X-Profil:** Mit EAP-TLS landet er im Gäste-VLAN (J), mit PEAP kann er den Port
+   sperren (F, K). Er hat ein eigenes Profil (Nutzer). Welches, und ob er dann verstummt, zeigt nur ein Test mit ihm.
+   Bis dahin bleibt der Umschalter DP1.4 als Rückfall.
 3. **Link bleibt beim Wechsel am Dock oben?** Dann gilt die alte Anmeldung weiter, bis `reauth-timeout` abläuft (G) –
    der Firmen-Laptop säße so lange im Haupt-VLAN. `reauth-timeout` kurz (60 s) oder Hardware-Test, ob das Dock den
-   Link beim Abziehen trennt. → Frage 3.
+   Link beim Abziehen trennt. → offen, Test am Dock.
 4. MAC-Einträge im User Manager mit `shared-users` > 1 (oder unbegrenzt), sonst Reject beim Re-Auth (G).
 
 ## 4. Entwurf für cfm
@@ -83,12 +103,14 @@ braucht das Gerät `/radius/incoming accept=yes`.
 
 ```
 :global cfmRadius {
-  "groups"={"admin"={"vlan"="lan";"eap"="peap"};"gast"={"vlan"="guest";"mac"="yes"}};
+  "groups"={"admin"={"vlan"="lan";"eap"="tls"};"gast"={"vlan"="guest";"mac"="yes"}};
   "users"={"admin-laptop"={"group"="admin"};"02:00:00:00:00:aa"={"group"="gast"}}
 }
 ```
 
-  Passwörter nur im Vault (`radius.<user>`, `$cfmSecret`), das gemeinsame RADIUS-Secret als `radius.secret`.
+  Mit `"eap"="tls"` gibt es kein Passwort, der Name des Benutzers ist der Name im Zertifikat (4.3). `"disabled"="yes"`
+  sperrt ihn. Passwörter für andere Verfahren stehen nur im Vault (`radius.<user>`, `$cfmSecret`), das gemeinsame
+  RADIUS-Secret als `radius.secret`.
 
 ### 4.2 Rollen
 
@@ -109,11 +131,19 @@ braucht das Gerät `/radius/incoming accept=yes`.
 
 ### 4.3 Zertifikate
 
-Eigene CA auf dem Manager (`/certificate add … key-usage=key-cert-sign,crl-sign`, `sign`), daraus das
-Server-Zertifikat `cfm-radius` (10 Jahre, `days-valid=3650`). Die CA als `.crt` zum Herunterladen
-(`radius-ca.crt`) – der Laptop braucht sie (NetworkManager: „PEAP, MSCHAPv2, CA-Zertifikat“). Verlängerung: Warnung
-in `$cfmCheck` 60 Tage vor Ablauf. Alternative EAP-TLS mit Client-Zertifikat (sicherer, kein Passwort, aber
-Zertifikat je Laptop erzeugen und exportieren) → Frage 4.
+Eigene CA auf dem Manager (`/certificate/add … key-usage=key-cert-sign,crl-sign`, `sign`), daraus das Server-Zertifikat
+`cfm-radius` und je Benutzer ein Client-Zertifikat. Alle laufen so lange, wie RouterOS es zulässt (bis 2038-01-18). Eine
+Erneuerung ist damit im Normalfall nicht nötig, `$cfmCheck` warnt ein Jahr vorher.
+
+* **Ausstellen:** ein Befehl am Manager (Arbeitsname `$cfmRadiusCert user=<name>`) erzeugt das Zertifikat und legt es mit
+  einem Einmal-Passwort als `.p12` zum Herunterladen ab. Darin steckt auch die CA, der Laptop braucht sonst nichts
+  (NetworkManager: „TLS“, Identität = Name des Benutzers).
+* **Sperren:** ein Befehl (Arbeitsname `$cfmRadiusLock user=<name>`) schaltet den Benutzer sofort ab und trennt seine
+  Sitzungen (L), `"disabled"="yes"` in `radius.rsc` hält das fest. Das Zertifikat zu widerrufen genügt nicht (M). Fremden
+  nützt ein gestohlenes Zertifikat nur unter dem Namen, der darin steht (I).
+* **Vorschlag, noch nicht entschieden:** Ausstellen und Sperren am Manager statt mit einem externen Werkzeug. Die CA für das
+  Server-Zertifikat braucht er ohnehin, und gesperrt wird in jedem Fall dort, wo der Benutzer steht. Der Preis: Der private
+  Schlüssel der CA liegt auf dem Manager. Wer den Manager übernimmt, könnte Benutzer aber auch ohne ihn anlegen.
 
 ### 4.4 Backup-Manager
 
@@ -129,7 +159,7 @@ hAP mini).
 
 ## 5. Umsetzungsschritte (Vorschlag)
 
-1. Entscheidungen (Abschnitt 7), dann DECISIONS-Eintrag.
+1. Test mit dem Firmen-Laptop (Abschnitt 7), dann DECISIONS-Eintrag.
 2. Code: Manager-Modul `manager.radius`, Gerätemodul `base.dot1x`, Profil `dot1x`, `$cfmCheck`, Admin-Guide-Kapitel.
 3. Labor: `e2e.sh` mit User Manager auf cm1 (Paket in `tools/chr-lab/` wie die übrigen Pakete), Dot1X-Port an sw1,
    Supplicant auf einer weiteren VM – Fälle A–G aus Abschnitt 3 als Prüfungen.
@@ -143,15 +173,22 @@ hAP mini).
 Profil `dot1x` aus den Hostfiles, `radius` aus `global.rsc`, `radius.rsc` löschen, Release: Die Rollen entfernen
 `/interface/dot1x/server`, `/radius` mit `cfm:`-Kommentar und die User-Manager-Einträge; das Paket bleibt installiert.
 
-## 7. Offene Fragen
+## 7. Entscheidungen und offene Punkte
 
-1. **MGMT für den Admin-Laptop am Dock:** Am Dot1X-Port gibt es keine getaggten VLANs (Folge 1). Reicht MGMT geroutet
-   aus dem Haupt-VLAN (Firewall-Freigabe für die Adresse des Admin-Laptops), oder soll der Admin-Laptop sich in ein
-   eigenes Admin-VLAN anmelden?
-2. **Hat der Firmen-Laptop ein eigenes 802.1X-Profil für Kabel?** Dann sperrt er den Port (Fall F) – der Umschalter
-   DP1.4 bliebe für ihn nötig. Prüfen: Windows-Dienst „Automatische Konfiguration (verkabelt)“ / `netsh lan show
-   profiles`.
-3. **Trennt das Dock den Link, wenn ein Laptop abgezogen wird?** Sonst gilt die alte Anmeldung bis zum Re-Auth
+**Entschieden (Nutzer, 2026-12-28):**
+
+1. **MGMT für den Admin-Laptop am Dock** geht über WireGuard, ohne eigene Freigabe. Für Notfälle bleibt am Standort immer ein
+   Port mit dem Management-VLAN, getaggt oder ungetaggt; ein beliebiger Trunk- oder Hybrid-Port genügt.
+2. **EAP-TLS mit Zertifikat** und langer Laufzeit, ohne regelmäßige Erneuerung, aber mit Sperre für den Notfall.
+3. **Geräte ohne oder mit falscher Anmeldung** kommen ins Gäste-VLAN (`guest` = `reject`).
+4. **Der Firmen-Laptop hat ein eigenes 802.1X-Profil** für Kabel. Solange der Test unten aussteht, bleibt DP1.4.
+
+**Offen:**
+
+1. **Test mit dem Firmen-Laptop**, bevor Code entsteht: Welches Verfahren nutzt sein Profil (`netsh lan show profiles`, „EAP
+   type“)? Landet er an einem Port mit `/interface/dot1x/server` im Gäste-VLAN, auch nach mehrmaligem Umstecken? Dafür
+   genügt ein freies Testgerät mit dem Paket `user-manager`. Bleibt er hängen, entweder bei DP1.4 bleiben oder den Port per
+   Skript nach etwa 30 s ohne Anmeldung ins Gäste-VLAN stellen, bis der Link abfällt.
+2. **Trennt das Dock den Link, wenn ein Laptop abgezogen wird?** Sonst gilt die alte Anmeldung bis zur nächsten
    (Vorschlag 60 s). Test vor Ort: `/interface/ethernet/monitor ether5` beim Abziehen.
-4. **PEAP mit Passwort oder EAP-TLS mit Client-Zertifikat** für den Admin-Laptop?
-5. **Gast-VLAN für Geräte ohne Supplicant** (`guest`) gleich dem Reject-VLAN, oder Geräte ohne 802.1X ganz sperren?
+3. **Ausstellen und Sperren** am Manager oder mit einem externen Werkzeug (Vorschlag in 4.3)?

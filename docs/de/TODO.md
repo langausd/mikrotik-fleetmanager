@@ -13,7 +13,7 @@ Nummer (zuletzt vergeben: 138).
 | 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken; am zweiten Standort eingespielt (26.12.), am ersten offen |
 | 130 | Host-Keys prüfen als Standard | am zweiten Standort bestanden (26.12.); am ersten einschalten, Aufnahme damit prüfen, danach zum Standard machen |
 | 25 | WebFig nur per HTTPS | `www` in den Management-Netzen abschalten |
-| 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |
+| 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Grundzüge entschieden (28.12.); Test mit dem Firmen-Laptop ([RADIUS.md](RADIUS.md) Abschnitt 7), dann Umsetzung |
 
 **WLAN**
 

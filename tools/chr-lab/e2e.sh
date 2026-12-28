@@ -867,6 +867,20 @@ for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script=
 r 1 '/interface/wifi/security/multi-passphrase/set [find comment="cfm:mpp:iot"] passphrase="falsch-12345"' >/dev/null
 applied cm1 && ok "cm1 applied again (entry differed)" || bad "cm1: $(stat cm1 res)"
 expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot"] passphrase] = "lab-iot-psk-1" and [:len [/log/find where message~"^cfm-WIF013 .*iot"]] >= 1' "cm1: role aligns the group entry with the profile"
+# Length of the passphrases (TODO 49, DW2.2.2): on an SSID with PPSK RouterOS refuses anything outside 8-64 (error), for
+# WPA2 without PPSK a warning, for WPA3 alone nothing. The values only go into the vault (same version, no secret push)
+r 1 '/file/remove [find where name="e2e-pw.rsc"]; :onerror e in={ /interface/wifi/security/multi-passphrase/add group="e2epw" passphrase="kurz123" } do={ :put ("PPSK7 " . $e) }; /interface/wifi/security/multi-passphrase/remove [find where group="e2epw"]' 2>/dev/null | grep -q "PPSK7 .*shorter than 8" && ok "RouterOS refuses a PPSK passphrase with 7 characters" || bad "RouterOS takes a PPSK passphrase with 7 characters - check DW2.2.2"
+pwck() { # pwck <psk.main> <psk.iot> <ppsk.iot.gast> [sec of main] -> CHW090/CHW091 with vault key, one per line
+  mgr ':global cfmVaultSet; :global cfmVaultGet; :global cfmCheck; :local o ({}); :foreach k in={"psk.main";"psk.iot";"ppsk.iot.gast"} do={ :set ($o->$k) [$cfmVaultGet $k] }; :local f [/file/find name="cfm/work/wifi.rsc"]; :local w [/file/get $f contents]; :if ("'"${4:-}"'" != "") do={ /file/set $f contents=($w . ":set (\$cfmWifi->\"ssids\"->\"main\"->\"sec\") \"'"${4:-}"'\"\n") }; $cfmVaultSet "psk.main" "'"$1"'"; $cfmVaultSet "psk.iot" "'"$2"'"; $cfmVaultSet "ppsk.iot.gast" "'"$3"'"; :local c [$cfmCheck]; :foreach k,v in=$o do={ $cfmVaultSet $k $v }; /file/set $f contents=$w; :foreach e in=($c->"err") do={ :put ("ERR " . $e) }; :foreach e in=($c->"warn") do={ :put ("W " . $e) }' | grep -E '^(ERR|W) cfm-CHW09|kurz123' | grep -oE '^(ERR|W) cfm-CHW09[01]|(psk|ppsk)\.[a-z.]+:|kurz123' | tr -d ':' | paste -sd' ' | sed 's/ \(ERR\|W\) /\n\1 /g' | sort; }
+c63=$(printf 'a%.0s' $(seq 1 63))
+out=$(pwck kurz123 kurz123 kurz123)
+[ "$out" = "$(printf 'ERR cfm-CHW091 ppsk.iot.gast\nERR cfm-CHW091 psk.iot\nW cfm-CHW090 psk.main')" ] && ok "\$cfmCheck: 7 characters: error with PPSK, warning for WPA2, no passphrase in the text" || { bad "passphrase length 7"; echo "$out"; }
+out=$(pwck "${c63}b" "${c63}b" "${c63}b")
+[ "$out" = "$(printf 'W cfm-CHW090 ppsk.iot.gast\nW cfm-CHW090 psk.iot\nW cfm-CHW090 psk.main')" ] && ok "\$cfmCheck: 64 characters: warning, also with PPSK" || { bad "passphrase length 64"; echo "$out"; }
+out=$(pwck "${c63}bc" "${c63}bc" "${c63}bc" wpa3-psk)
+[ "$out" = "$(printf 'ERR cfm-CHW091 ppsk.iot.gast\nERR cfm-CHW091 psk.iot')" ] && ok "\$cfmCheck: 65 characters: error with PPSK, nothing for WPA3 alone" || { bad "passphrase length 65 / WPA3"; echo "$out"; }
+[ -z "$(pwck acht8888 "$c63" acht8888)" ] && ok "\$cfmCheck: 8 and 63 characters without a message" || bad "message at 8 or 63 characters: $(pwck acht8888 "$c63" acht8888)"
+expect 1 '[/ppp/secret/get [find name="cfm:psk.iot"] password] = "lab-iot-psk-1" and [/ppp/secret/get [find name="cfm:ppsk.iot.gast"] password] = "PPSK-Gast-2026"' "vault restored after the length checks"
 # Diagnosis for the rare failure "no answer from the dry run" (7.25.2, 2 of ~7 runs, APL015 from agent.rsc): cfm log
 # with time, jobs, agent configuration and per manager a fetch of the plan manifest by hand. E2E_DIAG_MARK: file that
 # the failure creates (a repeat loop then stops the VMs)
@@ -2093,6 +2107,9 @@ hkfp() { r "$1" ':put [/ip/ssh/get host-key-fingerprint]' | tail -1 | tr -d ' =\
 # khfetch: fetch sw1 -> cm1 as cfm with $cfmExec from cm1 (from the admin console /tool/fetch would use the key of the
 # admin, only cfm has it - TODO 35); fetches a file of the download (names of manifests are obfuscated)
 khfetch() { mgr ':global cfmExec; :local c ":onerror e in={ /tool/fetch url=\"sftp://192.168.10.2/cfm/dl/vlans.rsc\" user=cfmd-sw1 dst-path=e2e-kh.txt as-value; :put FETCH-OK } do={ :put (\"FETCH-ERR \" . \$e) }; /file/remove [find where name=\"e2e-kh.txt\"]"; :put ("KF=" . ([$cfmExec ip=192.168.10.21 cmd=$c]->"output"))' | sed -n 's/^KF=//p'; }
+# not set: warning that pin becomes the default (TODO 130, DS1.5.2); "off" is a decision, pin needs none
+hkw() { mgr ':global e2eGk [/file/get [/file/find name="cfm/work/global.rsc"] contents]; :global cfmCheck; :local f [/file/find name="cfm/work/global.rsc"]; /file/set $f contents=($e2eGk . ":set (\$cfmG->\"sshHostKeys\") \"'"$1"'\"\n"); :local c [$cfmCheck]; /file/set $f contents=$e2eGk; :local n 0; :foreach e in=($c->"warn") do={ :if ($e ~ "^cfm-CHK248 ") do={ :set n ($n + 1) } }; :local x 0; :foreach e in=($c->"err") do={ :if ($e ~ "sshHostKeys") do={ :set x ($x + 1) } }; :put ("HK=" . $n . "/" . $x)' | tr -d '\r' | sed -n 's/^HK=//p'; }
+[ "$(hkw "") $(hkw off) $(hkw pin) $(hkw nein)" = "1/0 0/0 0/0 0/1" ] && ok "\$cfmCheck: sshHostKeys not set warns (CHK248), off and pin do not, anything else is an error" || bad "CHK248: empty $(hkw ""), off $(hkw off), pin $(hkw pin), other $(hkw nein)"
 mgr ':global e2eGk [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eGk . ":set (\$cfmG->\"sshHostKeys\") \"pin\"\n")' >/dev/null
 out=$(mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "^ERR" && { bad "\$cfmCheck with pin"; echo "$out" | grep "^ERR" | head -3; } || ok "\$cfmCheck: pin without errors (every manager address has a host key)"

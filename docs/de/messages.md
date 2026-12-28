@@ -343,7 +343,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK236` | `{dn}self name und addr gehören zusammen, addr als IPv4-Adresse (name={sn}, addr={sa})` |
 | `cfm-CHK237` | `{dn}self name {sn} ohne tls.signer oder www-ssl in services - die Selbstbedienung bleibt bei http` |
 | `cfm-CHK238` | `capsmanApi: "sslPort" ist keine Zahl ({csp})` |
-| `cfm-CHK239` | `global.rsc sshHostKeys: "pin" oder leer, nicht "{shk}"` |
+| `cfm-CHK239` | `global.rsc sshHostKeys: "pin" oder "off", nicht "{shk}"` |
 | `cfm-CHK240` | `global.rsc hook.hostKey: OpenSSH-Format "ssh-ed25519 AAAA..." (z.B. aus ssh-keyscan -t ed25519 <host>)` |
 | `cfm-CHK241` | `sshHostKeys=pin: keine Adresse aus managers gehört zu einem Manager mit Host-Key im Inventar - die Geräte erreichten danach keinen Manager mehr` |
 | `cfm-CHK242` | `sshHostKeys=pin: privater Host-Key von {n} nicht im Vault - $cfmHostKeySave host={n} (für den Ersatz des Managers, $cfmHostKeyRestore)` |
@@ -352,6 +352,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHK245` | `capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"` |
 | `cfm-CHK246` | `capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 11.1)` |
 | `cfm-CHK247` | `capsmanApi: "plain" wirkt nur mit "ssl"="yes"` |
+| `cfm-CHK248` | `global.rsc sshHostKeys ist nicht gesetzt, SSH-Host-Keys bleiben ungeprüft. In einem späteren Release wird "pin" Standard - jetzt mit "pin" einschalten (Admin-Guide 13) oder mit "off" bewusst aus lassen` |
 
 <a id="chw"></a>
 ## CHW – Prüfung der WLAN-Daten ($cfmCheck)
@@ -439,6 +440,8 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-CHW087` | `{s}): nach jedem Start eines Radios dort mindestens 60 s kein 5 GHz (CAC), bei Radar Kanalwechsel - auch im lokalen Fallback der APs` |
 | `cfm-CHW088` | `wifi.rsc others {k}: energy gilt nur für zigbee und thread (Typ {t}), wird ignoriert` |
 | `cfm-CHW089` | `wifi.rsc others {k}: energy als {{"11"=-82;...}} - Kanal 11 bis 26, ganze Zahl von -100 bis 100 (dBm oder Prozent)` |
+| `cfm-CHW090` | `Vault: {key}: WPA2 verlangt 8 bis 63 Zeichen, RouterOS erzwingt das ab 7.26 - $cfmSecret key={key} value=...` |
+| `cfm-CHW091` | `Vault: {key}: an einer SSID mit PPSK nimmt RouterOS nur 8 bis 64 Zeichen an, sonst scheitern Apply oder Secret-Push - $cfmSecret key={key} value=...` |
 
 <a id="dns"></a>
 ## DNS – DNS-Freischaltung

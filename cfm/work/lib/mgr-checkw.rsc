@@ -89,7 +89,19 @@
       :if ([:len ($cfmWifi->"ppsk"->$k)] = 0) do={ :set ($err->[:len $err]) ({%CHW010 k=$k%}) }
       :if ($k = [:tostr ($cfmWifi->"master")]) do={ :set ($err->[:len $err]) ({%CHW011 k=$k%}) }
     } else={
-      :if ([:len [$cfmVaultGet ("psk." . $k)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHW012 k=$k%}) }
+      :local n [:len [$cfmVaultGet ("psk." . $k)]]
+      :if ($n = 0) do={ :set ($warn->[:len $warn]) ({%CHW012 k=$k%}) } else={
+        # Length (TODO 49, DW2.2.2): WPA2-PSK takes 8 to 63 characters, enforced from RouterOS 7.26 on; WPA3 alone has
+        # no such limit. With PPSK the passphrase is a group entry as well, there RouterOS already refuses it outside 8-64
+        :local sec [:tostr ($s->"sec")]
+        :if ([:len $sec] = 0) do={ :set sec [:tostr ($cfmWifi->"defaults"->"sec")] }
+        :foreach b,c in=($cfmWifi->"channels") do={
+          :if ([:tostr ($c->"sec")] ~ "wpa2" and ($k = [:tostr ($cfmWifi->"master")] or ("," . ($s->"bands") . ",") ~ ("," . $b . ","))) do={ :set sec "wpa2-psk" }
+        }
+        :if ([:typeof ($cfmWifi->"ppsk"->$k)] = "array" and ($n < 8 or $n > 64)) do={ :set ($err->[:len $err]) ({%CHW091 key=("psk." . $k)%}) } else={
+          :if ($sec ~ "wpa2" and ($n < 8 or $n > 63)) do={ :set ($warn->[:len $warn]) ({%CHW090 key=("psk." . $k)%}) }
+        }
+      }
     }
   }
   # 6 GHz requires WPA3 with PMF (no WPA2 transition): security per band in the channel entry (sec/pmf)
@@ -150,7 +162,11 @@
       :if ([:typeof ($cfmVlans->$vv)] != "array") do={ :set ($err->[:len $err]) ({%CHW022 k=$k e=$e vv=$vv%}) } else={
         :if ([:len $apTag] > 0 and ![$inSpec $apTag v=$vv]) do={ :set ($warn->[:len $warn]) ({%CHW023 k=$k e=$e vv=$vv%}) }
       }
-      :if ([:len [$cfmVaultGet ("ppsk." . $k . "." . $e)]] = 0) do={ :set ($warn->[:len $warn]) ({%CHW024 k=$k e=$e%}) }
+      :local n [:len [$cfmVaultGet ("ppsk." . $k . "." . $e)]]
+      :if ($n = 0) do={ :set ($warn->[:len $warn]) ({%CHW024 k=$k e=$e%}) } else={
+        :if ($n < 8 or $n > 64) do={ :set ($err->[:len $err]) ({%CHW091 key=("ppsk." . $k . "." . $e)%}) }
+        :if ($n = 64) do={ :set ($warn->[:len $warn]) ({%CHW090 key=("ppsk." . $k . "." . $e)%}) }
+      }
     }
   }
   # PPSK: the Wi-Fi interface filters all clients of an SSID the same way - groups isolated differently than the SSID

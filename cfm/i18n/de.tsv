@@ -398,7 +398,7 @@ CHK235	L	{dn}self name {sn} ist kein gültiger Name (Label oder voller Name, kle
 CHK236	L	{dn}self name und addr gehören zusammen, addr als IPv4-Adresse (name={sn}, addr={sa})
 CHK237	L	{dn}self name {sn} ohne tls.signer oder www-ssl in services - die Selbstbedienung bleibt bei http
 CHK238	L	capsmanApi: "sslPort" ist keine Zahl ({csp})
-CHK239	L	global.rsc sshHostKeys: "pin" oder leer, nicht "{shk}"
+CHK239	L	global.rsc sshHostKeys: "pin" oder "off", nicht "{shk}"
 CHK240	L	global.rsc hook.hostKey: OpenSSH-Format "ssh-ed25519 AAAA..." (z.B. aus ssh-keyscan -t ed25519 <host>)
 CHK241	L	sshHostKeys=pin: keine Adresse aus managers gehört zu einem Manager mit Host-Key im Inventar - die Geräte erreichten danach keinen Manager mehr
 CHK242	L	sshHostKeys=pin: privater Host-Key von {n} nicht im Vault - $cfmHostKeySave host={n} (für den Ersatz des Managers, $cfmHostKeyRestore)
@@ -407,6 +407,7 @@ CHK244	L	sshHostKeys=pin: zur Adresse {ip} aus managers gibt es keinen Manager m
 CHK245	L	capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"
 CHK246	L	capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 11.1)
 CHK247	L	capsmanApi: "plain" wirkt nur mit "ssl"="yes"
+CHK248	L	global.rsc sshHostKeys ist nicht gesetzt, SSH-Host-Keys bleiben ungeprüft. In einem späteren Release wird "pin" Standard - jetzt mit "pin" einschalten (Admin-Guide 13) oder mit "off" bewusst aus lassen
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
 CHW002	L	wifi.rsc: SSID-Schlüssel cap ist reserviert (Datapath cfm-cap der APs, DW1.3)
@@ -497,6 +498,8 @@ CHW086	-	{s}Pool {dc}
 CHW087	L	{s}): nach jedem Start eines Radios dort mindestens 60 s kein 5 GHz (CAC), bei Radar Kanalwechsel - auch im lokalen Fallback der APs
 CHW088	L	wifi.rsc others {k}: energy gilt nur für zigbee und thread (Typ {t}), wird ignoriert
 CHW089	L	wifi.rsc others {k}: energy als {{"11"=-82;...}} - Kanal 11 bis 26, ganze Zahl von -100 bis 100 (dBm oder Prozent)
+CHW090	L	Vault: {key}: WPA2 verlangt 8 bis 63 Zeichen, RouterOS erzwingt das ab 7.26 - $cfmSecret key={key} value=...
+CHW091	L	Vault: {key}: an einer SSID mit PPSK nimmt RouterOS nur 8 bis 64 Zeichen an, sonst scheitern Apply oder Secret-Push - $cfmSecret key={key} value=...
 DNS000	-	DNS-Freischaltung
 DNS010	L	:{res}:{d}:{req} {t}
 DNU000	-	Web-Oberfläche DNS-Freischaltung

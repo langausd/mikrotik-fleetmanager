@@ -1231,6 +1231,10 @@ Standard machen** · so lassen
 Versionsprüfung stünde im Notfall im Weg: Ein beförderter Backup-Manager oder ein Manager ohne `rings.dat` liefert
 womöglich kleinere Nummern aus.
 
+**Nachtrag 2026-12-27 (Nutzer):** Die Warnung vor dem neuen Standard kommt schon mit 1.0.1. Ohne Eintrag `sshHostKeys` in
+`global.rsc` meldet `$cfmCheck` `cfm-CHK248`. `"off"` galt schon als „aus“, heißt jetzt „bewusst aus“ und bleibt es auch, wenn
+`pin` Standard wird. Am Verhalten ändert 1.0.1 nichts.
+
 ### <a id="ds2"></a>DS2 · Secrets und Sicherung
 
 #### <a id="ds2.1"></a>DS2.1 · Rück-Export ohne Secrets
@@ -3036,6 +3040,24 @@ WireGuard; Benutzerpasswörter lassen sich nicht lesen): Jede Änderung eines PP
 
 **Begründung:** So verhält sich eine SSID mit PPSK wie erwartet (normale Passphrase → VLAN der SSID); der Handtest
 am 2026-11-04 bestätigte den Eintrag ohne VLAN. Rückbau: Eintrag und Schlüssel entfernen, dann gilt wieder nur PPSK.
+
+##### <a id="dw2.2.2"></a>DW2.2.2 · Länge der Passphrasen prüfen
+
+*2026-12-27 · Nutzer (TODO 49), für 1.0.1*
+
+**Frage:** RouterOS 7.26 erzwingt für WPA2-PSK 8 bis 63 Zeichen. `$cfmCheck` sah bisher nur, ob eine Passphrase im Vault fehlt.
+Warnung oder Fehler?
+
+**Entscheidung:** Fehler nur, wo RouterOS heute schon ablehnt: an SSIDs mit PPSK außerhalb von 8 bis 64 Zeichen (`cfm-CHW091`),
+für die PPSK-Einträge und für die normale Passphrase der SSID, die dort auch ein Eintrag ist (DW2.2.1). Der Secret-Push oder
+der Apply am CAPsMAN scheiterte sonst. Sonst Warnung (`cfm-CHW090`), wenn eines der Bänder WPA2 anbietet. Nichts bei reinem
+WPA3, dafür gilt die Regel nicht. Die Meldung nennt den Schlüssel im Vault, nie den Wert oder seine Länge.
+
+**Begründung:** Ein Fehler für alle hielte nach einem Pflege-Release Releases an, die heute durchgehen (DG1.6). Am Profil
+nimmt auch 7.26rc4 jede Länge an ([Eigenheiten](ROUTEROS-QUIRKS.md)), was dann am Radio passiert, ist offen. Mit 7.26 stable
+nachsehen und die Schwere neu bewerten.
+
+**Verworfen:** Prüfung in `$cfmSecret` (kennt die SSID und ihre Sicherheit nicht).
 
 #### <a id="dw2.3"></a>DW2.3 · Wi-Fi 7 (MLO) und 6 GHz
 
@@ -5081,3 +5103,7 @@ Nutzer: Der VRRP-Fehler aus dem Labor (TODO 135) hält 1.0 nicht auf, er steht d
 danach, der Branch `v1.0.1-dev` entsteht schon vor dem Tag von 1.0.0. Dazu kommt der Befund vom selben Tag, dass dem
 Backup-Manager neue Geräteschlüssel fehlen (TODO 136). Geprüft wird 1.0.1 am ersten Standort und danach am zweiten, denn nur
 dort läuft VRRP.
+
+*Nachtrag 2026-12-27 (Nutzer):* Zwei neue Prüfungen in `$cfmCheck` kommen noch hinein, die Warnung zu `sshHostKeys` (TODO 130,
+DS1.5.2) und die Länge der WLAN-Passphrasen (aus TODO 49, DW2.2.2). Streng nach DG1.6 wären das neue Funktionen für 1.1. Sie
+ändern aber kein Verhalten, und die Warnung nützt nur, wenn sie früh kommt.

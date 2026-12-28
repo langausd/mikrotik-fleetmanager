@@ -11,7 +11,7 @@ Nummer (zuletzt vergeben: 138).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken; am zweiten Standort eingespielt (26.12.), am ersten offen |
-| 130 | Host-Keys prüfen als Standard | am zweiten Standort bestanden (26.12.); am ersten einschalten, Aufnahme damit prüfen, danach zum Standard machen |
+| 130 | Host-Keys prüfen als Standard | am zweiten Standort bestanden (26.12.); am ersten einschalten, Aufnahme damit prüfen, danach zum Standard machen. `$cfmCheck` warnt ab 1.0.1 |
 | 25 | WebFig nur per HTTPS | `www` in den Management-Netzen abschalten |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |
 
@@ -199,7 +199,8 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
       stable dort nachprüfen.
     * **ssh: Exitcode bei fehlgeschlagenem Befehl** – `$cfmExec` und `tools/` werten Exitcodes aus; mit stable prüfen,
       ob ein bisher „grüner“ Aufruf jetzt scheitert. **ssh: ECDSA-Schlüssel** – DS3.3 lässt drei Typen zu, ggf. erweitern.
-    * **WPA2-Passwort 8–63 Zeichen erzwungen** (`$cfmCheck` prüft die Länge der WLAN-Passwörter im Vault noch nicht – ergänzen), **WPA3-Übergang lehnt Clients ohne MFP ab** (Hinweis
+    * **WPA2-Passwort 8–63 Zeichen erzwungen** (`$cfmCheck` prüft die Länge seit 1.0.1, DW2.2.2; mit stable an einem AP nachsehen, was bei
+      einer zu kurzen passiert, dann Warnung oder Fehler neu bewerten), **WPA3-Übergang lehnt Clients ohne MFP ab** (Hinweis
       im Admin-Guide), **REST-Login ohne Policy `api`** behoben (DN3.2.1 nutzt REST), **console: Größenangaben G/M**
       (DNS `cache-size`), **wireguard: ohne Peers nicht mehr running**, **netinstall aus dem Update-Kanal** (TODO 79),
       **Zertifikat per PEM einfügen**, **SNMP AES-256** (DU4.3), **system: VRF für Paket-Updates** (DV1.5).
@@ -296,8 +297,9 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.
 130. **Host-Keys prüfen als Standard** (DS1.5.1, DS1.5.2, Entscheidung 2026-12-25): `"sshHostKeys"="pin"` verhindert auch, dass
     jemand ein altes Manifest noch einmal ausliefert. Nach dem Update auf 1.0 zuerst am zweiten Standort einschalten,
-    Ablauf in [TEST-STATUS.md](TEST-STATUS.md), dann am ersten. Läuft es dort, in einem späteren Release Standard, ein
-    Release vorher mit Warnung (DG1.6).
+    Ablauf in [TEST-STATUS.md](TEST-STATUS.md), dann am ersten. Läuft es dort, in einem späteren Release Standard. Die Warnung
+    davor (`cfm-CHK248` ohne Eintrag) kommt mit 1.0.1. Zu klären: Der neue Standard ändert das Verhalten bestehender Sites,
+    nach DG1.6 wäre das erst mit 2.0 erlaubt.
 134. **RouterOS 7.25.3** (erschienen 2026-12-07, gefunden 2026-12-25): enthält „improve security measures“ mit drei CVEs,
     dazu Fixe für SSH, Port-Zustände im Switch-Chip nach einem Neustart und die Verzögerung nach falschen Anmeldungen. Labor mit
     7.25.3 grün ([TEST-STATUS.md](TEST-STATUS.md)). Offen: ringweise einspielen. Danach gehen Downgrades nur noch bis

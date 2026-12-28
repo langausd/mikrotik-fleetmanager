@@ -267,7 +267,7 @@ Zwei Regeln für alle Dateien:
 | `users` | Admin-Benutzer → Gruppe. Passwörter: `$cfmSecret key=user.<name>` | |
 | `adminUser` | `disable`: Werks-User `admin` abschalten, sobald ein eigener Benutzer aktiv ist. `keep`: nicht anfassen | `disable` |
 | `services` | eingeschaltete IP-Dienste mit Port, alle anderen schaltet cfm ab. Namen wie in RouterOS: `ssh`, `winbox`, `www` (nicht `http`), `www-ssl`, `api`, `api-ssl`, `telnet`, `ftp`, `reverse-proxy` | `ssh`, `winbox` |
-| `sshHostKeys` | `pin`: Geräte und Manager prüfen gegenseitig ihre SSH-Host-Keys (ab RouterOS 7.25, Kapitel 13). Empfohlen | leer (aus) |
+| `sshHostKeys` | `pin`: Geräte und Manager prüfen gegenseitig ihre SSH-Host-Keys (ab RouterOS 7.25, Kapitel 13). Empfohlen. `off`: bewusst aus. Leer ist auch aus, `$cfmCheck` warnt dann | leer (aus) |
 | `mgrPath` | Verzeichnis auf dem Manager | `cfm` |
 
 **Netz und Dienste**
@@ -411,7 +411,7 @@ richtigen AP bringst und SSIDs schaltest, erklärt Kapitel 9.
 
 | Schlüssel | Bedeutung |
 |---|---|
-| `ssids` | je SSID ein kurzer Schlüssel (nur `a-z`, `0-9`) mit `ssid`, `vlan` und `bands`. Passphrase: `$cfmSecret key=psk.<schlüssel>` |
+| `ssids` | je SSID ein kurzer Schlüssel (nur `a-z`, `0-9`) mit `ssid`, `vlan` und `bands`. Passphrase: `$cfmSecret key=psk.<schlüssel>`, für WPA2 mit 8 bis 63 Zeichen |
 | `master` | die wichtigste SSID. Sie sendet auf allen Bändern und auch dann weiter, wenn der CAPsMAN ausfällt (9.1) |
 | `defaults` | Vorgaben für alle SSIDs: `sec`, `ft`, `ftOverDs` (schnelles Roaming), `pmf`, `isolation`, `rrm`, `wnm` |
 | `fallback="yes"` | an einer SSID: auch diese sendet beim Ausfall des CAPsMAN weiter (9.1) |
@@ -2017,7 +2017,8 @@ Management-VLAN jemand als Manager oder als Gerät ausgeben. Manifeste kann er t
 altes noch einmal ausliefern. Auch Secrets sind geschützt, außer jemand sitzt genau zwischen beiden und verändert den
 Verkehr, davor schützt nur `pin`. Wir empfehlen die Einstellung. Auf Hardware läuft sie an einem
 Standort mit elf Geräten; neue Geräte damit aufzunehmen ist bisher nur im Labor geprüft.
-Einschalten: Wert setzen, `$cfmCheck`, releasen. Zurück: Wert löschen, releasen. Der Vault hebt die Schlüssel der Manager für den Fall eines Austauschs auf.
+Einschalten: Wert setzen, `$cfmCheck`, releasen. Zurück: `"off"` setzen, releasen. In einem späteren Release wird `pin`
+Standard; ohne Eintrag warnt `$cfmCheck` deshalb (`cfm-CHK248`), mit `pin` oder `off` nicht. Der Vault hebt die Schlüssel der Manager für den Fall eines Austauschs auf.
 
 **SSH-Schlüssel erneuern** mit `$cfmRekey host=<gerät> sftp=yes`, die Manager zuletzt. Dein eigenes SSH meldet danach
 einmal einen geänderten Schlüssel (`ssh-keygen -R <adresse>`). Mit Git-Sicherung braucht auch der Git-Host den neuen

@@ -10,6 +10,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-28 (Pflege-Release 1.0.1):** Aus 49 die Länge der WLAN-Passphrasen in `$cfmCheck` (DW2.2.2), aus 130 die Warnung
+  ohne `sshHostKeys` (DS1.5.2), beides im Labor bestanden. Offen bleibt in 130 der neue Standard `"pin"`.
 * **Am 2026-12-27 (Pflege-Release 1.0.1):** 137 (Neuaufnahme eines Geräts, das nur seine Konfiguration verloren hat, DM3.5.1)
   im Labor bestanden.
 * **Am 2026-12-26 (Pflege-Release 1.0.1):** 135 (Router mit VRRP vergleichen jede Minute Zustand und Dienste, DR1.5.2) und 136

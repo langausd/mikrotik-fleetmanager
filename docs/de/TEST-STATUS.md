@@ -14,8 +14,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 ## Überblick
 
 * **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-27 für
-  1.0 (Gesamttest 749 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24) und 1.0.1 (Gesamttest 753,
-  VRRP 261, der Rest wie bei 1.0). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
+  1.0 (Gesamttest 749 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24) und am 2026-12-28 für 1.0.1
+  (Gesamttest 761, VRRP 261, der Rest wie bei 1.0). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
   unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
 * **Hardware:** cfm läuft an zwei Standorten mit 15 Geräten, am zweiten seit dem 2026-12-26 mit 1.0.0-rc2 und RouterOS
   7.25.3 (elf Geräte), am ersten noch mit 0.9.2-dev und 7.25.2 (vier Geräte); am zweiten routen seit dem
@@ -372,6 +372,19 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     **44/44**, `dhcp queue` englisch **46/46**, `manual` deutsch **31/31**, `devmode` englisch **37/37**.
   * **Schritt 20** auch auf 7.25.2 **16/16**, jetzt ohne den Umweg über einen zweiten Push. Eine RAM-Disk, von der nur die Hülle
     übrig ist, erkennt der Agent auf 7.23.1, 7.24.4 und 7.25.2.
+* **7.25.3, Stand für 1.0.1 mit den neuen Prüfungen in `$cfmCheck`, 2026-12-28** (`6ff3349`, TODO 49 und 130), die
+  Testskripte im ersten Lauf ohne ✘:
+  * **Gesamttest** deutsch **761/761**, neu in 14 die Länge der WLAN-Passphrasen (DW2.2.2) und in 14t die Warnung ohne
+    `sshHostKeys` (`cfm-CHK248`). Englisch dazu die Grundschritte **119/119** und 14 mit 14t **212/212**.
+  * **VRRP** englisch **261/261**, **MLAG** deutsch **78/78**, **Wizard** deutsch **24/24**. **Aufnahme:** `key pin` deutsch
+    **44/44**, `dhcp queue` englisch **46/46**, `manual` deutsch **31/31**, `devmode` englisch **37/37**.
+  * **Update 0.9.2-dev → 1.0.1 ohne Umweg über 1.0.0** (7.25.2, ein Router als Manager und CAPsMAN, ein AP, mit den Daten
+    des ersten Standorts): Rolle `capsman` noch unter 0.9.2-dev ohne Änderung am Gerät, Release ringweise,
+    Kontroll-Release 0/0/0, `$cfmRollback` auf 0.9.2-dev und wieder vor. Beide Geräte jedes Mal `ok`, die WLAN-Objekte
+    dieselben. Die vier ✘ des eigens geschriebenen Skripts lagen am Skript (falsche Versionsnummer erwartet, zu früh
+    geprüft), von Hand geprüft. Auf dem AP kommt die RAM-Disk erst mit dem zweiten Lauf des Agents. Echte Radios fehlen im
+    Labor.
+  * **WPA2-Passphrasen** nimmt RouterOS 7.25.3 und auch 7.26rc4 auf CHR in jeder Länge an, bei PPSK nur 8 bis 64 Zeichen.
 * **Notfall-Kit, 7.25.2 (2026-12-26, `e2e.sh` Schritt 20):** deutsch und englisch je 15/15. Gerät per Reset geleert, Skript
   über die serielle Konsole eingefügt, letzte Sicherung vom Manager aus geladen, Stand neu angewendet; dasselbe ohne Sicherung
   mit der Datei auf dem Gerät und `$cfmEnroll`; der Primary-Manager allein aus seinem Vault-Backup. Von Hand dazu: zwei

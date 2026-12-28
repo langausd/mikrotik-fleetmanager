@@ -80,9 +80,10 @@ only EAP-TLS in all groups nor `server-fail-vlan-id` helped, and whether the use
 2. **Company laptop with its own 802.1X profile:** with EAP-TLS it ends up in the guest VLAN (J), with PEAP it can block
    the port (F, K). It has a profile of its own (user). Which one, and whether it falls silent, only a test with it can
    show. Until then the switch DP1.4 stays as a fallback.
-3. **Does the link stay up when switching at the dock?** Then the old login stays valid until `reauth-timeout`
-   expires (G) – the company laptop would sit in the main VLAN for that long. Short `reauth-timeout` (60 s) or a
-   hardware test whether the dock drops the link when unplugging. → open, test at the dock.
+3. **The link stays up when unplugging at the dock** (hardware 2026-12-28, `ether5` of the hAP be³ Media, 1 Gbit/s): nine minutes
+   without a laptop, no link down, the dock did not send a single byte. So the old login stays valid until `reauth-timeout`
+   expires (G) – another laptop would sit in the VLAN of the previous one for that long. Hence a short `reauth-timeout` (60 s, N
+   and O). If the VLAN changes without the link going down, the laptop may keep its old address. → test with both laptops.
 4. MAC entries in the User Manager with `shared-users` > 1 (or unlimited), otherwise reject at re-auth (G).
 
 ## 4. Design for cfm
@@ -164,7 +165,7 @@ devices (hAP lite, hAP mini).
 2. Code: manager module `manager.radius`, device module `base.dot1x`, profile `dot1x`, `$cfmCheck`, admin guide chapter.
 3. Lab: `e2e.sh` with User Manager on cm1 (package in `tools/chr-lab/` like the other packages), Dot1X port on sw1,
    supplicant on another VM – cases A–G from section 3 as checks.
-4. Hardware: dock port at one site, both laptops, switching at the dock (link up?), re-auth; the switch DP1.4 stays
+4. Hardware: dock port at one site, both laptops, switching at the dock (the link stays up), new address after the switch, re-auth; the switch DP1.4 stays
    until then.
 5. Then WPA Enterprise (16) with the same users and groups (`Mikrotik-Wireless-VLANID` or tunnel attributes on the
    CAPsMAN) and admin login via RADIUS (14).
@@ -189,7 +190,8 @@ Remove profile `dot1x` from the hostfiles, `radius` from `global.rsc`, delete `r
 1. **Test with the company laptop** before any code is written: which method does its profile use (`netsh lan show profiles`,
    "EAP type")? Does it end up in the guest VLAN on a port with `/interface/dot1x/server`, also after replugging several
    times? A spare test device with the package `user-manager` is enough. If it gets stuck, either stay with DP1.4 or have
-   a script put the port into the guest VLAN after about 30 s without a login, until the link goes down.
-2. **Does the dock drop the link when a laptop is unplugged?** Otherwise the old login stays valid until the next one
-   (proposal 60 s). Test on site: `/interface/ethernet/monitor ether5` while unplugging.
+   a script put the port into the guest VLAN after about 30 s without a login. The way back could not use the link going down,
+   which does not happen at the dock (section 3, consequence 3), but `rx-byte` standing still.
+2. **Plugging in and switching at the dock:** the link stays up when unplugged. Not measured yet: whether it drops briefly when
+   plugging in, whether both laptops show the same MAC address and whether they fetch a new address after a change of the VLAN.
 3. **Issuing and locking** on the manager or with an external tool (proposal in 4.3)?

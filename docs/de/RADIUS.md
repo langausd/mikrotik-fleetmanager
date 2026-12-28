@@ -79,9 +79,10 @@ EAP-TLS in allen Gruppen noch `server-fail-vlan-id` half, und ob der Benutzer be
 2. **Firmen-Laptop mit eigenem 802.1X-Profil:** Mit EAP-TLS landet er im Gäste-VLAN (J), mit PEAP kann er den Port
    sperren (F, K). Er hat ein eigenes Profil (Nutzer). Welches, und ob er dann verstummt, zeigt nur ein Test mit ihm.
    Bis dahin bleibt der Umschalter DP1.4 als Rückfall.
-3. **Link bleibt beim Wechsel am Dock oben?** Dann gilt die alte Anmeldung weiter, bis `reauth-timeout` abläuft (G) –
-   der Firmen-Laptop säße so lange im Haupt-VLAN. `reauth-timeout` kurz (60 s) oder Hardware-Test, ob das Dock den
-   Link beim Abziehen trennt. → offen, Test am Dock.
+3. **Der Link bleibt beim Abziehen am Dock oben** (Hardware 2026-12-28, `ether5` am hAP be³ Media, 1 Gbit/s): neun Minuten ohne
+   Laptop, kein Link-Abbruch, das Dock sendete kein Byte mehr. Die alte Anmeldung gilt also weiter, bis `reauth-timeout`
+   abläuft (G) – ein anderer Laptop säße so lange im VLAN des vorigen. Deshalb `reauth-timeout` kurz (60 s, N und O). Wechselt
+   dabei das VLAN ohne Link-Abbruch, kann der Laptop seine alte Adresse behalten. → Test mit beiden Laptops.
 4. MAC-Einträge im User Manager mit `shared-users` > 1 (oder unbegrenzt), sonst Reject beim Re-Auth (G).
 
 ## 4. Entwurf für cfm
@@ -163,7 +164,7 @@ hAP mini).
 2. Code: Manager-Modul `manager.radius`, Gerätemodul `base.dot1x`, Profil `dot1x`, `$cfmCheck`, Admin-Guide-Kapitel.
 3. Labor: `e2e.sh` mit User Manager auf cm1 (Paket in `tools/chr-lab/` wie die übrigen Pakete), Dot1X-Port an sw1,
    Supplicant auf einer weiteren VM – Fälle A–G aus Abschnitt 3 als Prüfungen.
-4. Hardware: Dock-Port an einem Standort, beide Laptops, Wechsel am Dock (Link oben?), Re-Auth; Umschalter DP1.4
+4. Hardware: Dock-Port an einem Standort, beide Laptops, Wechsel am Dock (der Link bleibt oben), neue Adresse nach dem Wechsel, Re-Auth; Umschalter DP1.4
    bleibt bis dahin.
 5. Danach WPA-Enterprise (16) mit denselben Benutzern und Gruppen (`Mikrotik-Wireless-VLANID` bzw. Tunnel-Attribute am
    CAPsMAN) und Admin-Anmeldung per RADIUS (14).
@@ -188,7 +189,8 @@ Profil `dot1x` aus den Hostfiles, `radius` aus `global.rsc`, `radius.rsc` lösch
 1. **Test mit dem Firmen-Laptop**, bevor Code entsteht: Welches Verfahren nutzt sein Profil (`netsh lan show profiles`, „EAP
    type“)? Landet er an einem Port mit `/interface/dot1x/server` im Gäste-VLAN, auch nach mehrmaligem Umstecken? Dafür
    genügt ein freies Testgerät mit dem Paket `user-manager`. Bleibt er hängen, entweder bei DP1.4 bleiben oder den Port per
-   Skript nach etwa 30 s ohne Anmeldung ins Gäste-VLAN stellen, bis der Link abfällt.
-2. **Trennt das Dock den Link, wenn ein Laptop abgezogen wird?** Sonst gilt die alte Anmeldung bis zur nächsten
-   (Vorschlag 60 s). Test vor Ort: `/interface/ethernet/monitor ether5` beim Abziehen.
+   Skript nach etwa 30 s ohne Anmeldung ins Gäste-VLAN stellen. Zurück ginge es nicht mit dem Link-Abbruch, der kommt am
+   Dock nicht (Abschnitt 3, Folge 3), sondern wenn `rx-byte` stehen bleibt.
+2. **Anstecken und Wechsel am Dock:** Abgezogen bleibt der Link oben. Noch nicht gemessen: ob er beim Anstecken kurz abfällt,
+   ob beide Laptops dieselbe MAC-Adresse zeigen und ob sie nach einem VLAN-Wechsel eine neue Adresse holen.
 3. **Ausstellen und Sperren** am Manager oder mit einem externen Werkzeug (Vorschlag in 4.3)?

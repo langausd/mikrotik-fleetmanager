@@ -2005,7 +2005,7 @@ not placed where anyone can reach it.
 management VLAN could pose as a manager or as a device. They still cannot forge manifests, at most deliver an old one
 once more. Secrets are protected as well, unless someone sits right between the two and alters the traffic, only `pin`
 protects against that. We recommend the setting. On hardware
-it runs at one site with eleven devices; adopting new devices with it has only been checked in the lab. To enable: set the value, `$cfmCheck`, release. Back: set `"off"`, release.
+it runs at two sites with 15 devices; adopting new devices with it has only been checked in the lab. To enable: set the value, `$cfmCheck`, release. Back: set `"off"`, release.
 `pin` becomes the default in a later release; without an entry `$cfmCheck` therefore warns (`cfm-CHK248`), with `pin` or `off` it does not.
 The vault keeps the managers' keys in case one is replaced.
 

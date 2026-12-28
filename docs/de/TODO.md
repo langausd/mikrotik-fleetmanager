@@ -11,7 +11,7 @@ Nummer (zuletzt vergeben: 138).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken; am zweiten Standort eingespielt (26.12.), am ersten offen |
-| 130 | Host-Keys prüfen als Standard | am zweiten Standort bestanden (26.12.); am ersten einschalten, Aufnahme damit prüfen, danach zum Standard machen. `$cfmCheck` warnt ab 1.0.1 |
+| 130 | Host-Keys prüfen als Standard | an beiden Standorten bestanden (26. und 28.12.); Aufnahme damit prüfen, danach zum Standard machen. `$cfmCheck` warnt ab 1.0.1 |
 | 25 | WebFig nur per HTTPS | `www` in den Management-Netzen abschalten |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Fragen in [RADIUS.md](RADIUS.md) beantworten, dann Umsetzung |
 
@@ -296,8 +296,8 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     6. (Vorbelegung Rolle/Ring) und 7. (SSID-Schlüssel abfragen) erledigt mit PR 5 (Einsteigerpfad).
     Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.
 130. **Host-Keys prüfen als Standard** (DS1.5.1, DS1.5.2, Entscheidung 2026-12-25): `"sshHostKeys"="pin"` verhindert auch, dass
-    jemand ein altes Manifest noch einmal ausliefert. Nach dem Update auf 1.0 zuerst am zweiten Standort einschalten,
-    Ablauf in [TEST-STATUS.md](TEST-STATUS.md), dann am ersten. Läuft es dort, in einem späteren Release Standard. Die Warnung
+    jemand ein altes Manifest noch einmal ausliefert. Läuft seit 26.12. am zweiten und seit 28.12. am ersten Standort
+    ([TEST-STATUS.md](TEST-STATUS.md)), die Aufnahme damit ist auf Hardware noch offen. Danach in einem späteren Release Standard. Die Warnung
     davor (`cfm-CHK248` ohne Eintrag) kommt mit 1.0.1. Zu klären: Der neue Standard ändert das Verhalten bestehender Sites,
     nach DG1.6 wäre das erst mit 2.0 erlaubt.
 134. **RouterOS 7.25.3** (erschienen 2026-12-07, gefunden 2026-12-25): enthält „improve security measures“ mit drei CVEs,

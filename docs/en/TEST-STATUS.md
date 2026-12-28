@@ -80,9 +80,10 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   before, commands from the manager. Also a reset by button (do the files survive? TODO 138).
 * **Checking SSH host keys** (DS1.5.1, TODO 126, 2026-12-17, lab `e2e.sh` 14t, `e2e-onboard.sh pin`) – passed on 2026-12-26
   at the second site (1.0.0-rc2, 11 devices, 7.25.2): release ring by ring, push, secret push, the managers' host keys in the
-  vault, `$cfmRekey host=<ap> sftp=yes`; a device refuses a key it does not know. TODO 136 was found on the way. Open:
-  adopting with `pin`, first site. Procedure: first at the
-  second site `"sshHostKeys"="pin"`, `$cfmCheck` (no `cfm-CHK241`), release ring by ring. Expected: `cfm-SYS030` on the
+  vault, `$cfmRekey host=<ap> sftp=yes`; a device refuses a key it does not know. TODO 136 was found on the way. On
+  2026-12-28 also at the first site (1.0.1-rc1, one manager, three APs, 7.25.2): keys compared beforehand, release ring by ring,
+  another release with the check switched on, push, secret push; cfm put the host key of the manager into the vault by itself.
+  Open: adopting with `pin`. Procedure: `"sshHostKeys"="pin"`, `$cfmCheck` (no `cfm-CHK241`), release ring by ring. Expected: `cfm-SYS030` on the
   manager, `/ip/ssh/known-hosts` with `cfm:kh:m` (managers) on every device and `cfm:kh:d` (devices) on the manager,
   `$cfmStatus` all `ok`, `$cfmPush`/`$cfmSecretPush` work. Then `$cfmHostKeySave` (vault), an onboarding or
   `$cfmEnroll` of an existing device, `$cfmRekey host=<ap> sftp=yes`. Back: delete the key, release.

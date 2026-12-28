@@ -737,9 +737,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   VLANs wie vorher, Befehle vom Manager. Dazu ein Reset per Taster (überleben die Dateien? TODO 138).
 * **SSH-Host-Keys prüfen** (DS1.5.1, TODO 126, 2026-12-17, Labor `e2e.sh` 14t, `e2e-onboard.sh pin`) – am 2026-12-26 am
   zweiten Standort (1.0.0-rc2, 11 Geräte, 7.25.2) bestanden: Release ringweise, Push, Secret-Push, Host-Keys der Manager im
-  Vault, `$cfmRekey host=<ap> sftp=yes`; ein Gerät lehnt einen nicht hinterlegten Schlüssel ab. Dabei TODO 136 gefunden. Offen:
-  Aufnahme mit `pin`, erster Standort. Ablauf: zuerst am zweiten
-  Standort `"sshHostKeys"="pin"`, `$cfmCheck` (kein `cfm-CHK241`), Release ringweise. Erwartet: `cfm-SYS030` auf dem
+  Vault, `$cfmRekey host=<ap> sftp=yes`; ein Gerät lehnt einen nicht hinterlegten Schlüssel ab. Dabei TODO 136 gefunden. Am
+  2026-12-28 auch am ersten Standort (1.0.1-rc1, ein Manager, drei APs, 7.25.2): Schlüssel vorher verglichen, Release ringweise,
+  ein weiteres Release mit eingeschalteter Prüfung, Push, Secret-Push; den Host-Key des Managers legte cfm selbst in den Vault.
+  Offen: Aufnahme mit `pin`. Ablauf: `"sshHostKeys"="pin"`, `$cfmCheck` (kein `cfm-CHK241`), Release ringweise. Erwartet: `cfm-SYS030` auf dem
   Manager, `/ip/ssh/known-hosts` mit `cfm:kh:m` (Manager) auf jedem Gerät und `cfm:kh:d` (Geräte) auf dem Manager,
   `$cfmStatus` alle `ok`, `$cfmPush`/`$cfmSecretPush` gehen. Dann `$cfmHostKeySave` (Vault), ein Onboarding bzw.
   `$cfmEnroll` eines Bestandsgeräts, `$cfmRekey host=<ap> sftp=yes`. Zurück: Schlüssel löschen, releasen.

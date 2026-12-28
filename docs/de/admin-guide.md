@@ -2015,8 +2015,8 @@ nicht für jeden zugänglich aufgestellt.
 **SSH-Host-Keys prüfen** (`"sshHostKeys"="pin"`, ab RouterOS 7.25). Ohne diese Einstellung könnte sich im
 Management-VLAN jemand als Manager oder als Gerät ausgeben. Manifeste kann er trotzdem nicht fälschen, höchstens ein
 altes noch einmal ausliefern. Auch Secrets sind geschützt, außer jemand sitzt genau zwischen beiden und verändert den
-Verkehr, davor schützt nur `pin`. Wir empfehlen die Einstellung. Auf Hardware läuft sie an einem
-Standort mit elf Geräten; neue Geräte damit aufzunehmen ist bisher nur im Labor geprüft.
+Verkehr, davor schützt nur `pin`. Wir empfehlen die Einstellung. Auf Hardware läuft sie an zwei
+Standorten mit 15 Geräten; neue Geräte damit aufzunehmen ist bisher nur im Labor geprüft.
 Einschalten: Wert setzen, `$cfmCheck`, releasen. Zurück: `"off"` setzen, releasen. In einem späteren Release wird `pin`
 Standard; ohne Eintrag warnt `$cfmCheck` deshalb (`cfm-CHK248`), mit `pin` oder `off` nicht. Der Vault hebt die Schlüssel der Manager für den Fall eines Austauschs auf.
 

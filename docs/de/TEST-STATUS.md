@@ -17,8 +17,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   1.0 (Gesamttest 749 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24) und am 2026-12-28 für 1.0.1
   (Gesamttest 761, VRRP 261, der Rest wie bei 1.0). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
   unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
-* **Hardware:** cfm läuft an zwei Standorten mit 15 Geräten, am zweiten seit dem 2026-12-26 mit 1.0.0-rc2 und RouterOS
-  7.25.3 (elf Geräte), am ersten noch mit 0.9.2-dev und 7.25.2 (vier Geräte); am zweiten routen seit dem
+* **Hardware:** cfm läuft an zwei Standorten mit 15 Geräten, am zweiten seit dem 2026-12-27 mit 1.0.0 und RouterOS
+  7.25.3 (elf Geräte), am ersten seit dem 2026-12-28 mit 1.0.1-rc1 und 7.25.2 (vier Geräte); am zweiten routen seit dem
   17.10. vier Geräte alle VLANs per VRRP hinter einer Fritz!Box. Die gefundenen Fehler sind behoben
   ([DONE.md](DONE.md#behobene-fehler)) oder stehen in [TODO.md](TODO.md#bekannte-fehler) unter „Bekannte Fehler“.
 * **Noch nicht auf Hardware:** Beförderung und Rekey mit dem Backup-Manager (Spiegel und Ausfallmeldung am
@@ -691,6 +691,15 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   auf den anderen drei an; Rückwechsel ohne verlorene Anfrage. Nur im Labor: `cfm-XDN003` (Passwort selbst angefordert).
   Damit auch auf Hardware geprüft: `cfm-dnsreq` als Feature-Modul (DG4.6, TODO 73; Freischaltung schon am 2026-12-06) und ein
   Signer für die Manager zweier Standorte (DS3.6).
+* **DNS-Selbstbedienung per https mit nur einem Router** (DN3.2.1, TODO 69) – 2026-12-28, erster Standort, CRS418, 7.25.2,
+  1.0.1-rc1: neuer CSR gleich beim Apply, Zertifikat mit beiden Namen nach gut 3 min (`cfm-XTL009`), danach `www-ssl` für die
+  Zone auf und `www` zu. Im Browser aus dem Test-Netz: Domain gesperrt, `https://dns.<domain>/` ohne Warnung, http zu,
+  Freischaltung sofort wirksam (`cfm-DNS010:allowed`). Keine Weitergabe versucht (weder `cfm-XDQ010` noch `cfm-XDQ011`).
+* **Update von 0.9.2-dev direkt auf 1.0.1-rc1** – 2026-12-28, erster Standort, ein CRS418 (Router, CAPsMAN, Manager) und drei
+  hAP ax², 7.25.2: zuerst das Notfall-Kit auf alle vier Geräte (DM3.5), dann die Rolle `capsman` noch unter 0.9.2-dev
+  (Probelauf 0/0/0). Probelauf mit 1.0.1 wie im Labor (Manager `add=2;rem=1;set=25`, AP `set=2`), nichts unter
+  `/interface/wifi`. Release ringweise und Kontroll-Release: alle vier `ok`, 20 Clients vorher und nachher, keine Fehler im Log.
+  Hier nicht prüfbar: VRRP (TODO 135), Backup-Manager (136) und die Neuaufnahme (137). `cfm-APL077` nicht nachgesehen.
 * **Abgebauter AP und Wiederaufnahme** (DW4.2.1, TODO 58) – 2026-12-23, zweiter Standort: cAP ax per PoE am Switch
   abgeschaltet, aus Inventar und Hostfiles genommen; Probelauf am CAPsMAN `cfm-WIF049` mit allen sechs festen
   Interfaces (Slaves zuerst) und dem DNS-Eintrag, Release: `cfm-WIF050`, keine Interfaces mehr, alle übrigen Geräte
@@ -717,8 +726,6 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 * **Review für 1.0** (2026-12-25, Labor siehe unter „Läufe je RouterOS-Version“): am zweiten Standort bestanden, siehe
   [Bestanden](#bestanden). Offen:
-  * **Erster Standort:** Update von 0.9.2 auf 1.0. Steht ein Ring noch auf einer Version vor 0.9.2, bricht
-    `tools/upload-seed.sh` ab. Danach alle Geräte `ok`, auf Geräten ohne `flash/` einmal `cfm-APL077`.
   * **`cfm-lease`** (DS3.7): Der Timer auf dem Proxmox-Host trägt weiter ein. Von einem anderen User gestartet kommt
     `cfm-MGR071`.
   * **Geräte-User** (DS2.5.2): Wurden schon Geräte entfernt, nach zwei Ticks `cfm-ONB140` im Log beider Manager.
@@ -744,9 +751,6 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Geräten mit `portSwitch` (auf einem hEX unter 5 s), 8728 und 8729 offen. Dann `cfm_ssid.json` auf `"ssl": true` mit
   `"fingerprint"` (je Host), die HA-Integration „Mikrotik Router“ auf 8729 mit SSL ohne Prüfung; Gast-WLAN, Port und
   Flottenzustand schalten bzw. lesen. Zuletzt `"plain"` weg: 8728 zu, `$cfmCheck` ohne `cfm-CHK246`.
-* **DNS-Selbstbedienung, Rest** (DN3.2.1, TODO 69): Mit vier Routern und VRRP bestanden (siehe „Bestanden“,
-  2026-12-24). Offen: https mit nur einem Router am ersten Standort (im Labor bestanden, `e2e.sh` 14n). Kein Hindernis
-  für 0.9.2 (Nutzer, 2026-12-24).
 * **Energie anderer Funknetze** (DW3.5.1, TODO 51, 2026-12-20, Tool-Tests): `tools/rf-others.py` mit echten Daten
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA-Diagnose, `ot-ctl`), Werte in `wifi.rsc` `others`; dabei die
   Angaben zur Oberfläche im Admin-Guide 9.5 prüfen (wo die Werte in Home Assistant stehen, ungeprüft).

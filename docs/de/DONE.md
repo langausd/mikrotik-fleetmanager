@@ -11,7 +11,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 ## Verlauf
 
 * **Am 2026-12-28 (Pflege-Release 1.0.1):** Aus 49 die Länge der WLAN-Passphrasen in `$cfmCheck` (DW2.2.2), aus 130 die Warnung
-  ohne `sshHostKeys` (DS1.5.2), beides im Labor bestanden. Offen bleibt in 130 der neue Standard `"pin"`.
+  ohne `sshHostKeys` (DS1.5.2), beides im Labor bestanden. Offen bleibt in 130 der neue Standard `"pin"`. Auf Hardware: Update
+  von 0.9.2-dev direkt auf 1.0.1-rc1 und 69 mit nur einem Router.
 * **Am 2026-12-27 (Pflege-Release 1.0.1):** 137 (Neuaufnahme eines Geräts, das nur seine Konfiguration verloren hat, DM3.5.1)
   im Labor bestanden.
 * **Am 2026-12-26 (Pflege-Release 1.0.1):** 135 (Router mit VRRP vergleichen jede Minute Zustand und Dienste, DR1.5.2) und 136
@@ -1087,7 +1088,7 @@ lief der Backup-Manager am 2026-11-08 an einem Standort (Ausfalltest bestanden);
 69. ~~**DNS-Selbstbedienung – Rest**~~ – *umgesetzt 2026-12-20 (DN3.2.1, Admin-Guide 8.14):* Anmeldung per https unter
     `self.name` (A-Eintrag auf `self.addr`, zweiter Name im Zertifikat der Router, Signer `extra_names`; http für die
     Zonen zu, sobald das Zertifikat ihn trägt); befristete Freischaltungen reicht der annehmende Router per REST an die
-    anderen weiter. Labor `e2e.sh` 14n, `e2e-vrrp.sh` 15; Hardware 2026-12-24 mit vier Routern bestanden, mit nur einem offen (TEST-STATUS). Früher: `www-ssl` für die
+    anderen weiter. Labor `e2e.sh` 14n, `e2e-vrrp.sh` 15; Hardware 2026-12-24 mit vier Routern bestanden, 2026-12-28 mit nur einem (TEST-STATUS). Früher: `www-ssl` für die
     Anmeldung; befristete Freischaltung auch auf den anderen Routern (VRRP-Wechsel).
 70. ~~**Umlaute im Syslog**~~ – *umgesetzt 2026-11-01 (DU3.4):* Log-Meldungen (`:log`, `$cfmLog`, `$cfmWarn`,
     `:error` des Agenten, Bootstrap) in ASCII, `rsc-check` Regel `log-ascii`; Labor-Greps angepasst; `e2e.sh` 405 grün. –

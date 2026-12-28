@@ -18,8 +18,8 @@ under "Bestanden", what is still missing under "Offen auf Hardware" – and the 
   for 1.0 (full test 749 checks, VRRP 255, MLAG 78, adoption 31 to 46 per variant, wizard 24) and on 2026-12-28 for
   1.0.1 (full test 761, VRRP 261, the rest as for 1.0). Radio parts cannot be tested on CHR. All earlier runs, also with 7.24.x and 7.26beta1, are listed in
   the German version.
-* **Hardware:** cfm runs at two sites with 15 devices, at the second one with 1.0.0-rc2 and RouterOS 7.25.3 since
-  2026-12-26 (eleven devices), at the first one still with 0.9.2-dev and 7.25.2 (four devices); at the second site four
+* **Hardware:** cfm runs at two sites with 15 devices, at the second one with 1.0.0 and RouterOS 7.25.3 since
+  2026-12-27 (eleven devices), at the first one with 1.0.1-rc1 and 7.25.2 since 2026-12-28 (four devices); at the second site four
   devices have been routing all VLANs via VRRP behind a Fritz!Box since 17.10. The bugs found are fixed
   ([DONE.md](../de/DONE.md#behobene-fehler)) or listed in [TODO.md](../de/TODO.md#bekannte-fehler) under "Bekannte Fehler"
   (known bugs).
@@ -69,8 +69,6 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
 
 * **Review for 1.0** (2026-12-25): passed at the second site, see [Bestanden](../de/TEST-STATUS.md#bestanden) (German only).
   Open:
-  * **First site:** update from 0.9.2 to 1.0. If a ring is still on a version before 0.9.2, `tools/upload-seed.sh` stops.
-    Afterwards all devices `ok`, `cfm-APL077` once on devices without `flash/`.
   * **`cfm-lease`** (DS3.7): the timer on the Proxmox host still adds leases. Started by another user, `cfm-MGR071` comes.
   * **Device users** (DS2.5.2): if devices have been removed before, `cfm-ONB140` in the log of both managers after two
     ticks.
@@ -97,11 +95,6 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   `"ssl": true` with `"fingerprint"` (per host), the HA integration "Mikrotik Router" to 8729 with SSL without
   verification; switch or read guest Wi-Fi, port and fleet state. Finally drop `"plain"`: 8728 closed, `$cfmCheck`
   without `cfm-CHK246`.
-* **DNS self-service, rest** (DN3.2.1, TODO 69): passed on 2026-12-24 at the second site (four routers with VRRP:
-  certificates with both names, login via https, unblock on all routers without a false `cfm-XDQ010`, temporary unblock
-  still active after a VRRP switch and back). Lab only: the router requests a missing `cfm:dnsui` itself
-  (`cfm-XDN003`). Still open: https with a single router at the first site (passed in the lab, `e2e.sh` 14n). Does
-  not block 0.9.2 (user, 2026-12-24).
 * **Energy of other radio networks** (DW3.5.1, TODO 51, 2026-12-20, tool tests): `tools/rf-others.py` with real data
   (Zigbee2MQTT `configuration.yaml`/`bridge/info`, ZHA diagnostics, `ot-ctl`), values into `wifi.rsc` `others`; check
   the UI details in Admin Guide 9.5 on the way (where Home Assistant shows the values, unverified).

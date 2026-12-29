@@ -179,6 +179,35 @@ class Kit(unittest.TestCase):
                 self.assertTrue('load name="cfm/vault/Core-vault.backup"' in h, "missing in index.html")
                 self.assertEqual(sorted(re.findall(r'data-t="(c\d+)"', h)), sorted(re.findall(r'<pre id="(c\d+)"', h)))
 
+    def test_netinstall(self):
+        """Command with the packages of the device, nothing for CHR or for names that do not belong into a shell"""
+        def cmd(**kv):
+            return rk.netinstall_cmd(rk.Device(dict(CORE_ST, **dict({"arch": "arm64", "pkgs": ["wifi-qcom", "routeros"]}, **kv)), CORE))
+        self.assertEqual(cmd(), "sudo ./netinstall-cli -a 192.168.88.3 -v -e routeros-7.25.3-arm64.npk wifi-qcom-7.25.3-arm64.npk")
+        self.assertTrue(cmd(arch="x86_64", ros="7.26rc4 (testing)", pkgs=["routeros"]).endswith(" -e routeros-7.26rc4.npk"))
+        self.assertEqual([cmd(model="CHR QEMU"), cmd(pkgs=[]), cmd(pkgs="routeros"), cmd(pkgs=["x;reboot"]), cmd(arch="a b"),
+                          cmd(ros="7.25$(id)"), rk.netinstall_cmd(rk.Device(CORE_ST, CORE))], [""] * 7)
+        d = rk.Device(CORE_ST, CORE)
+        self.assertEqual(rk.copy_cmds(d, "cfm", "netadmin")[0], "scp -r netadmin@192.168.10.2:cfm .")
+        self.assertTrue(rk.copy_cmds(d, "cfm", "")[1].endswith(" cfm admin@192.168.88.1:"))
+        self.assertTrue(rk.copy_cmds(d, "flash/cfm", "")[0].endswith(":flash/cfm ."))
+        self.assertTrue(rk.copy_cmds(d, "flash/cfm", "")[1].endswith(" cfm admin@192.168.88.1:flash/"))
+
+    def test_netinstall_on_the_page(self):
+        for lang in ("de", "en"):
+            with self.subTest(lang=lang), tempfile.TemporaryDirectory() as t:
+                st, out, hw = os.path.join(t, "state"), os.path.join(t, "kit"), {"arch": "arm64", "pkgs": ["routeros"]}
+                write_state(st)
+                for n, x in (("core", CORE_ST), ("ap1", AP_ST)):
+                    pathlib.Path(st, n, "status.dat").write_text(json.dumps(dict(x, **hw)), encoding="utf-8")
+                self.assertEqual(self.run_main("--state", st, "--out", out, "--lang", lang)[0], 0)
+                h = pathlib.Path(out, "index.html").read_text(encoding="utf-8")
+                self.assertEqual(h.count("netinstall-cli -a"), 2)
+                self.assertEqual((h.count(">scp -r "), h.count("address=192.168.88.1/24")), (2, 1))          # only the manager
+                self.assertGreater(h.index(">scp -r "), h.index('load name="cfm/vault/Core-vault.backup"'))
+                self.assertIsNone(re.search(r"GEHEIM|TRK0|https?://", h))
+                self.assertEqual(sorted(re.findall(r'data-t="(c\d+)"', h)), sorted(re.findall(r'<pre id="(c\d+)"', h)))
+
     def test_order_by_links(self):
         with tempfile.TemporaryDirectory() as t:
             st = os.path.join(t, "state")

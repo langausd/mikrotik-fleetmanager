@@ -47,7 +47,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   auf beiden Managern und `cfm_fleet.py` über die API (14c, DU4.5) sowie ein von BPDU-Guard gesperrter Port in Status,
   `$cfmStatus` und `cfm-fleet` (Schritt 18, DU4.4).
   Seit 2026-12-26 das Notfall-Kit (Schritt 20, DM3.5): Gerät ohne Konfiguration, Skript über die serielle Konsole
-  (`console.py`), Sicherung vom Manager aus, Neuaufnahme.
+  (`console.py`), Sicherung vom Manager aus, Neuaufnahme. Seit 2026-12-29 auch der einzige Manager ohne seine Dateien, wie nach
+  Netinstall (DM3.5.2).
 * `tools/editor/cfm-qr-test.py`: QR-Encoder des WLAN-Schilds (gjs erzeugt, libzbar dekodiert), auch in der CI.
 * `tools/editor/cfm-radios-test.py`: Kanalvorschlag in `wifi.rsc` übernehmen (node; nur das gescannte Band, Rückweg-Kommentar), auch in der CI.
 * `e2e-onboard.sh`: automatisches Onboarding mit Werks-IP (14 Prüfungen), im CAPs-Modus per DHCP (15), hinter
@@ -385,6 +386,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
     geprüft), von Hand geprüft. Auf dem AP kommt die RAM-Disk erst mit dem zweiten Lauf des Agents. Echte Radios fehlen im
     Labor.
   * **WPA2-Passphrasen** nimmt RouterOS 7.25.3 und auch 7.26rc4 auf CHR in jeder Länge an, bei PPSK nur 8 bis 64 Zeichen.
+* **Notfall-Kit mit Netinstall, 7.25.3 (2026-12-29, DM3.5.2):** Grundschritte **119/119** und Schritt 20 **21/21**, deutsch. Neu: Der
+  Primary-Manager verliert Konfiguration und Dateien, bekommt die Kopie von `cfm/` und sein Vault-Backup zurück. Host-Key und
+  Versionen sind wieder da, das nächste Release zählt weiter. Der erste Lauf hatte ein ✘, weil der Test auch `cfm-ram` weg
+  haben wollte; diese leere Hülle lässt RouterOS nicht löschen. Von Hand dazu `netinstall-cli` 7.25.3 mit den Optionen aus dem Kit an
+  einer leeren x86-VM: `admin` ohne Passwort, Ordner per `scp` hin und zurück gleich.
 * **Notfall-Kit, 7.25.2 (2026-12-26, `e2e.sh` Schritt 20):** deutsch und englisch je 15/15. Gerät per Reset geleert, Skript
   über die serielle Konsole eingefügt, letzte Sicherung vom Manager aus geladen, Stand neu angewendet; dasselbe ohne Sicherung
   mit der Datei auf dem Gerät und `$cfmEnroll`; der Primary-Manager allein aus seinem Vault-Backup. Von Hand dazu: zwei
@@ -735,6 +741,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   mit serieller Konsole, `pre.backup` vorher herunterladen, `/system/reset-configuration no-defaults=yes skip-backup=yes`. Prüfen:
   Sind die Dateien noch da? `/import …/rescue.rsc`, danach eingefügt mit 100 ms je Zeile (gehen Zeichen verloren?), Ports und
   VLANs wie vorher, Befehle vom Manager. Dazu ein Reset per Taster (überleben die Dateien? TODO 138).
+  **Netinstall** (DM3.5.2, seit 2026-12-29 im Kit): an einem Gerät mit Aufkleber-Passwort den Befehl aus dem Kit nehmen, über den
+  Port `BOOT` oder `ether1` starten, einmal mit Strg+E und einmal mit dem Reset-Taster. Kommt `admin` danach ohne Passwort hinein?
 * **SSH-Host-Keys prüfen** (DS1.5.1, TODO 126, 2026-12-17, Labor `e2e.sh` 14t, `e2e-onboard.sh pin`) – am 2026-12-26 am
   zweiten Standort (1.0.0-rc2, 11 Geräte, 7.25.2) bestanden: Release ringweise, Push, Secret-Push, Host-Keys der Manager im
   Vault, `$cfmRekey host=<ap> sftp=yes`; ein Gerät lehnt einen nicht hinterlegten Schlüssel ab. Dabei TODO 136 gefunden. Am

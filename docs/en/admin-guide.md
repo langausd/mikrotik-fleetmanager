@@ -1969,6 +1969,15 @@ opened. If there is no backup any more, this is the right way. The device then a
 **If it is your only manager,** its vault is gone too. It comes back with its own backup, which you can only open with
 `vaultpw`. You find the commands in the kit at this device. For this, the name of the file has to end in `.backup`, not in `.bak`.
 
+**You do not get in as `admin`?** After a press of the reset button the factory password applies again. You find it on the
+sticker of the device, on the box and in the quick guide. If you do not have it, install RouterOS again with Netinstall and an empty
+configuration, after that `admin` has no password. The steps and the command for every device are in the kit (step 4).
+Netinstall erases all files on the device. So put these on the laptop beforehand:
+
+* Netinstall and the RouterOS packages listed in the kit at the device.
+* With only one manager, a copy of its files: `scp -r admin@<manager>:cfm .`, a new one before every RouterOS update. It also
+  contains the backup of the vault, so you need `vaultpw` as well.
+
 **The primary manager fails.** All devices continue with their state, only changes are impossible. The backup manager
 reports the failure. If it takes longer, it takes over:
 

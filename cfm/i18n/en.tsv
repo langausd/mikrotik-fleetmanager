@@ -2011,7 +2011,7 @@ TRK022	-	As of {stamp}. Contains no passwords and no private keys. Create the ki
 TRK023	-	When a device has lost its configuration
 TRK024	-	**How to recognize it:** The device runs and the ports are lit, but it is called `MikroTik` and has no IP address. If several devices are affected, start with the topmost one in the table. Most of the others are connected there.
 TRK025	-	1. Get to the device
-TRK026	-	Use the serial console (115200 baud, 8N1), or a cable in a free port and WinBox via the MAC address. User `admin`, without a password or with the one from the sticker. Answer the question about the license with `n` and the one for a new password with Ctrl+C.
+TRK026	-	Use the serial console (115200 baud, 8N1), or a cable in a free port and WinBox via the MAC address. User `admin`, without a password or with the one from the sticker (if neither works: step 4). Answer the question about the license with `n` and the one for a new password with Ctrl+C.
 TRK027	-	2. Set up the basic configuration
 TRK028	-	Take the first way that works:
 TRK029	-	**File on the device:** `/import flash/cfm/rescue.rsc`, on devices without a folder `flash` `/import cfm/rescue.rsc`. Files are often still there when the configuration is gone.
@@ -2045,6 +2045,19 @@ TRK056	-	Not in the script, because it only exists with the full configuration: 
 TRK057	-	On the manager: restore the rest
 TRK058	-	Load the last backup, the device restarts:
 TRK059	-	As soon as it is back (about 2 minutes), apply the last version:
+TRK060	-	4. No access? Netinstall
+TRK061	-	No password works for `admin`, or the device does not start any more? Then install RouterOS again over the network cable with Netinstall. After that you get in as `admin` without a password. **All files on the device are lost,** also the backup `pre.backup`. So take this way last.
+TRK062	-	**Beforehand, while the internet works:** Download Netinstall and the packages listed at the device from mikrotik.com/download and put everything into a folder next to this kit.
+TRK063	-	**Connect the PC:** with a cable directly to the port labeled `BOOT`, otherwise to `ether1`. Give the PC the fixed address 192.168.88.2/24 on this connection.
+TRK064	-	**Start Netinstall on the PC,** the command for Linux is below at the device. On Windows, select the same packages in the program and turn off `Keep Old Configuration` and `Apply Default Config`.
+TRK065	-	**Start the device from the network:** Disconnect the power, turn it on again and hold Ctrl+E at the serial console. Without a console, keep the reset button pressed while you turn it on, until the LED first flashes, then stays on and then goes out. If you release it earlier, the device only resets its configuration.
+TRK066	-	**Go on with step 1,** now without a password, and with 2b. There is no backup any more, so adopt the device again right away in step 3. If it was your only manager, go on at its section below instead.
+TRK067	-	Only without access: Netinstall
+TRK068	-	On the PC, in the folder with Netinstall and the packages (step 4):
+TRK069	-	**No other manager?** Then its files are missing after Netinstall too: inventory, versions and the backup of the vault. So get a copy onto the PC **while everything is running,** and a new one before every RouterOS update:
+TRK070	-	In an emergency, enter this on the device after Netinstall, so that the PC reaches it at 192.168.88.1:
+TRK071	-	Put the copy back from the PC. There is no password, just press Enter when you are asked for it:
+TRK072	-	Then load the backup of the vault and apply the last version as described above.
 TRL000	-	tool release-check.py
 TRL001	-	site name
 TRL002	-	MAC

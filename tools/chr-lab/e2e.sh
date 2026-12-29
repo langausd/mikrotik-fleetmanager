@@ -2324,6 +2324,20 @@ r 1 "$(kitcmd cm1 3 | head -1)" >/dev/null; r 1 "$(kitcmd cm1 3 | tail -1) passw
 waitfor 1 '[:len [/system/script/find where name~"^cfm-mgr-"]] > 10' 60 && [ "$(mgr ':global cfmVaultGet; :put [$cfmVaultGet "vaultpw"]' | tail -1)" = vault-lab-pw ] && ok "cm1 restored from its own vault backup" || bad "cm1 not restored from the vault backup"
 mgr "$(kitcmd cm1 2)" >/dev/null; sleep 5; waitfor 1 '[:len [/system/script/job/find where script="cfm-agent"]] = 0' 120
 [ "$(statw cm1 res)" = ok ] && [ "$(statw sw1 res)" = ok ] && [ "$(statw cm2 res)" = ok ] && ok "cm1 collects the status of all devices again" || bad "status after the restore: cm1 $(stat cm1 res), sw1 $(stat sw1 res), cm2 $(stat cm2 res)"
+# after Netinstall its files are gone as well: copy of cfm/ from before (scp -r as in the kit), then the vault backup
+local c="$LAB/kit-copy" hk n
+cpy() { printf '#!/bin/sh\necho ""\n' > "$LAB/askpass"; SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUIRE=force timeout 120 scp -q -r "${O[@]}" -i "$LAB/lab_key" -P $((LABPORT+10)) "$@"; }
+hkey() { ssh-keyscan -t ed25519 -p $((LABPORT+10)) 127.0.0.1 2>/dev/null | cut -d' ' -f3; }
+rm -rf "$c"; mkdir -p "$c"; mgr '$cfmVaultBackup' >/dev/null; v0=$(mgr ':global cfmRings; :put ([$cfmRings]->"latest")' | tail -1); hk=$(hkey)
+cpy admin@127.0.0.1:cfm "$c/" && [ -s "$c/cfm/meta/rings.dat" ] && [ -s "$c/cfm/vault/cm1-vault.bak" ] && ok "copy of cfm/ on the PC ($(find "$c" -type f | wc -l) files)" || bad "copy of cfm/ incomplete"
+timeout 20 ./lab.sh ssh 1 '/system/reset-configuration no-defaults=yes skip-backup=yes' >/dev/null 2>&1; sleep 15; waitssh 1
+r 1 '/file/remove [find where name~"^cfm"]; :delay 1s' >/dev/null; expect 1 '[:len [/file/find where name~"^cfm" and name!="cfm-ram"]] = 0 and [:len [/file/find where name~"^cfm-ram/"]] = 0 and [:len [/system/script/find]] = 0' "cm1 like after Netinstall: no configuration, no files (only the empty shell cfm-ram stays, RouterOS does not remove it)"
+cpy "$c/cfm" admin@127.0.0.1: && ok "copy back on cm1 as admin without a password" || bad "copy not back on cm1"
+r 1 "$(kitcmd cm1 3 | head -1)" >/dev/null; r 1 "$(kitcmd cm1 3 | tail -1) password=vault-lab-pw" | tail -1; sleep 20; waitssh 1
+waitfor 1 '[:len [/system/script/find where name~"^cfm-mgr-"]] > 10' 60; mgr "$(kitcmd cm1 2)" >/dev/null; sleep 5; waitfor 1 '[:len [/system/script/job/find where script="cfm-agent"]] = 0' 120
+[ "$(statw cm1 res)" = ok ] && [ "$(statw sw1 res)" = ok ] && [ "$(statw cm2 res)" = ok ] && [ "$(hkey)" = "$hk" ] && ok "cm1 is back with its data and the same host key" || bad "after Netinstall: cm1 $(stat cm1 res), sw1 $(stat sw1 res), cm2 $(stat cm2 res), host key $([ "$(hkey)" = "$hk" ] && echo same || echo different)"
+n=$(mgr '$cfmRelease msg=" kit" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+[ "$n" = $((v0 + 1)) ] && for _ in $(seq 1 40); do [ "$(statw sw1 v)" = "$n" ] && break; sleep 3; done; [ "$(stat sw1 v)" = "$n" ] && [ "$(stat sw1 res)" = ok ] && ok "next release goes on with v$n, sw1 applies it" || bad "release after Netinstall: v$n instead of v$((v0 + 1)), sw1 v$(stat sw1 v) $(stat sw1 res)"
 }
 
 # ------------------------------------------------------------------ Procedure

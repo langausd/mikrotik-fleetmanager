@@ -1105,6 +1105,23 @@ dann alles an wie auf einem neuen Gerät. Alles andere darin bleibt (Zertifikat,
 **Verworfen:** den ersten Lauf mit `force` starten. Scheitert er, etwa weil der Manager gerade nicht antwortet, ändert der
 nächste Lauf nach Plan wieder nichts. Auch nach `noapply=yes` fehlte es.
 
+##### <a id="dm3.5.2"></a>DM3.5.2 · Netinstall als Weg ohne Passwort
+
+*2026-12-29 · Nutzer*
+
+**Befund:** Das Kit setzte voraus, dass man an der Konsole hineinkommt. Setzt der Reset-Taster ein Gerät zurück, gilt aber
+wieder das Passwort vom Aufkleber, und im Rack ist der oft nicht zu lesen. Am laufenden Gerät lässt es sich laut Forum nicht auslesen,
+`$defconfPassword` gibt es nur im Skript der Werks-Konfiguration.
+
+**Entscheidung:** Das Kit beschreibt Netinstall mit leerer Konfiguration (`-e`) als letzten Weg, danach hat `admin` kein
+Passwort. Der Befehl steht bei jedem Gerät fertig da, Version, Architektur und Pakete kommen aus `status.dat`. Beim einzigen
+Manager kommt der Weg für seine Dateien dazu: vorher eine Kopie von `cfm/` per `scp`, danach zurückspielen und das Backup des
+Vaults laden. Ohne die Kopie fehlen Inventar und Versionen.
+
+**Technisch:** `-a 192.168.88.3` statt `-i`, dann sucht `netinstall-cli` den Anschluss selbst. Kein `--mac`: `status.dat`
+nennt die MAC der Bridge, gestartet wird mit der des Ports `BOOT` oder `ether1`. Die Werte meldet das Gerät, der Befehl läuft
+als root, deshalb kommen nur einfache Namen hinein.
+
 ## <a id="ds"></a>DS · Sicherheit
 
 ### <a id="ds1"></a>DS1 · Identität und Integrität

@@ -2,7 +2,8 @@
 """rescue-kit – emergency kit for a site: what you need when a device has lost its configuration and the network is down.
 
 Writes a folder that works without any network (laptop, printout):
-  index.html      steps for an emergency, all devices, VLANs and ports, per device the script to copy
+  index.html      steps for an emergency, all devices, VLANs and ports, per device the script to copy and the command for
+                  Netinstall (no password for admin)
   <device>.rsc    basic configuration of the device for the console: name, ports, bridge with VLANs, management address
                   and the user cfm with the public keys of the managers. Then the manager reaches the device again and
                   restores the rest.
@@ -326,6 +327,10 @@ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).
 """
 
 
+BRIDGE = ("/interface/bridge/add name=bridge\n"
+          ":foreach i in=[/interface/ethernet/find] do={/interface/bridge/port/add bridge=bridge interface=$i}")
+
+
 def rich(t):
     """Text of the tables -> HTML: `code` and **bold**"""
     t = html.escape(t, quote=False)
@@ -339,7 +344,28 @@ def vault_cmd(d, base):
     return '/file/set [find where name="%s.bak"] name="%s.backup"\n/system/backup/load name="%s.backup"' % (f, f, f)
 
 
-def page(devs, vlans, title, stamp, lang, base="cfm"):
+def netinstall_cmd(d):
+    """Netinstall with an empty configuration (admin without a password) and the packages of the device; "" if the status
+    does not name them and for CHR. The values come from the device and end up in a root shell: only plain names pass."""
+    ver, arch = str(d.st.get("ros", "")).split(" ")[0], str(d.st.get("arch", ""))
+    pkgs = d.st.get("pkgs") if isinstance(d.st.get("pkgs"), list) else []
+    if not pkgs or str(d.st.get("model", "")).startswith("CHR") or not re.fullmatch(r"\d+(\.\d+)+((alpha|beta|rc)\d+)?", ver):
+        return ""
+    names = ["routeros"] + sorted({str(p) for p in pkgs} - {"routeros"})
+    if not all(re.fullmatch(r"[a-z0-9][a-z0-9_-]*", x) for x in names + [arch]):
+        return ""
+    end = "-%s%s.npk" % (ver, "" if arch.startswith("x86") else "-" + arch)      # x86 has no suffix
+    return "sudo ./netinstall-cli -a 192.168.88.3 -v -e " + " ".join(x + end for x in names)
+
+
+def copy_cmds(d, base, user):
+    """All files of a manager to the PC and back (scp -r). The address after Netinstall is new, so is the host key"""
+    top, _, name = base.rpartition("/")
+    return ("scp -r %s@%s:%s ." % (user or "admin", d.ip, base),
+            "scp -r -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null %s admin@192.168.88.1:%s" % (name, top and top + "/"))
+
+
+def page(devs, vlans, title, stamp, lang, base="cfm", user=""):
     n = [0]
     e = html.escape
 
@@ -367,12 +393,15 @@ def page(devs, vlans, title, stamp, lang, base="cfm"):
     o.append("<h3>%s</h3>\n<p>%s</p>\n<ol type=a>\n" % (e(T("TRK027")), rich(T("TRK028"))))
     o.append("<li>%s</li>\n<li>%s</li>\n<li>%s\n%s</li>\n</ol>\n" % (
         rich(T("TRK029")), rich(T("TRK030")), rich(T("TRK031")),
-        block("/interface/bridge/add name=bridge\n:foreach i in=[/interface/ethernet/find] do={/interface/bridge/port/add bridge=bridge interface=$i}")))
+        block(BRIDGE)))
     o.append("<p>%s</p>\n" % rich(T("TRK032")))
     o.append("<pre>/system/reset-configuration no-defaults=yes skip-backup=yes</pre>\n")
     o.append("<h3>%s</h3>\n<p>%s</p>\n<p>%s</p>\n<p>%s</p>\n" % (
         e(T("TRK033")), rich(T("TRK034", m=", ".join("%s (%s)" % (d.name, d.ip) for d in mgrs) or "–")),
         rich(T("TRK035", vid=mvid)), rich(T("TRK036"))))
+    o.append("<h3>%s</h3>\n<p>%s</p>\n<ol type=a>\n%s</ol>\n" % (
+        e(T("TRK060")), rich(T("TRK061")),
+        "".join("<li>%s</li>\n" % rich(x) for x in (T("TRK062"), T("TRK063"), T("TRK064"), T("TRK065"), T("TRK066")))))
     # Overview
     o.append("<h2>%s</h2>\n" % e(T("TRK037")))
     o.append(table([T("TRK038"), "IP", T("TRK039"), T("TRK040"), T("TRK041"), "MAC", "RouterOS"],
@@ -402,10 +431,21 @@ def page(devs, vlans, title, stamp, lang, base="cfm"):
         o.append(block(restore_cmd(d)))
         o.append("<p>%s</p>\n" % rich(T("TRK059")))
         o.append(block("$cfmPush host=%s force=yes" % d.name))
-        if "manager" in str(d.st.get("role", "")).split(","):      # the backup manager has none
+        mgr, ni = "manager" in str(d.st.get("role", "")).split(","), netinstall_cmd(d)      # not the backup manager
+        if mgr:
             o.append("<p>%s</p>\n" % rich(T("TRK018")))
             o.append(block(vault_cmd(d, base)))
             o.append("<p>%s</p>\n" % rich(T("TRK019")))
+        if ni:
+            o.append("<h3>%s</h3>\n<p>%s</p>\n" % (e(T("TRK067")), rich(T("TRK068"))))
+            o.append(block(ni))
+        if ni and mgr:
+            get, put = copy_cmds(d, base, user)
+            for text, cmd in ((T("TRK069"), get), (T("TRK070"), BRIDGE + "\n/ip/address/add address=192.168.88.1/24 interface=bridge"),
+                              (T("TRK071"), put)):
+                o.append("<p>%s</p>\n" % rich(text))
+                o.append(block(cmd))
+            o.append("<p>%s</p>\n" % rich(T("TRK072")))
         o.append("</section>\n")
     o.append("<script>%s</script></body></html>\n" % JS)
     return "".join(o)
@@ -482,7 +522,7 @@ def site_vlans(devs):
     return r, gw
 
 
-def build(devs, out, title, stamp, lang, keys=(), base="cfm"):
+def build(devs, out, title, stamp, lang, keys=(), base="cfm", user=""):
     """Writes the kit; devices with the most connections come first (that is where to start)"""
     names = {d.name for d in devs}
     links = {d.name: len({str(x[1]) for x in d.st.get("nb") or [] if len(x) > 1 and str(x[1]) in names}) for d in devs}
@@ -495,7 +535,7 @@ def build(devs, out, title, stamp, lang, keys=(), base="cfm"):
         with open(os.path.join(out, d.file + ".rsc"), "w", encoding="utf-8", newline="\n") as f:
             f.write(d.text)
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as f:
-        f.write(page(devs, vlans, title, stamp, lang, base))
+        f.write(page(devs, vlans, title, stamp, lang, base, user))
 
 
 # ---------------------------------------------------------------- SFTP
@@ -572,18 +612,19 @@ def main(argv=None):
         print(T("TRK005", d=a.state or a.manager), file=sys.stderr)
         return 2
     title = a.title or T("TRK006")
-    build(devs, a.out, title, stamp, lang, keys, a.base)
+    muser = a.manager.split("@")[0] if a.manager and "@" in a.manager else ""
+    build(devs, a.out, title, stamp, lang, keys, a.base, muser)
     rc = 0
     if not keys and not any(d.keys for d in devs):
         print(T("TRK017"))
         rc = 1
     if a.to_devices:
-        user = a.device_user or (a.manager.split("@")[0] if a.manager and "@" in a.manager else "")
+        user = a.device_user or muser
         for d in devs:
             err = to_device(d, user, a.port, a.out)
             print(T("TRK008", name=d.name, e=err) if err else T("TRK007", name=d.name, f=d.dir + "/rescue.rsc"))
             rc = 1 if err else rc
-        build(devs, a.out, title, stamp, lang, keys, a.base)       # now with the path on the devices
+        build(devs, a.out, title, stamp, lang, keys, a.base, muser)       # now with the path on the devices
     if bad:
         print(T("TRK009", n=", ".join(bad)))
         rc = 1

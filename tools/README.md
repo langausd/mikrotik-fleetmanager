@@ -388,7 +388,7 @@ tools/rescue-kit.py --state <dir> --out site/rescue-kit                         
 ```
 
 * **`index.html`:** instructions, devices, VLANs and ports with what is connected to them. Works without a network and can be
-  printed.
+  printed. In case you do not get in as `admin`, every device also has the command for Netinstall with its packages, a CHR does not.
 * **`<device>.rsc`:** name, ports, bridge with VLANs, management address and the user `cfm` with the public keys of the
   managers. It changes nothing if a configuration of cfm is still running on the device. Router functions and Wi-Fi are
   missing, they come back with the backup.

@@ -395,7 +395,8 @@ tools/rescue-kit.py --manager <user>@<manager> --out site/rescue-kit --to-device
 tools/rescue-kit.py --state <dir> --out site/rescue-kit                              # aus einer Kopie, z.B. cfm-git-sync
 ```
 
-* **`index.html`:** Anleitung, Geräte, VLANs und Ports mit dem, was daran hängt. Braucht kein Netz, lässt sich ausdrucken.
+* **`index.html`:** Anleitung, Geräte, VLANs und Ports mit dem, was daran hängt. Braucht kein Netz, lässt sich ausdrucken. Falls
+  du nicht als `admin` hineinkommst, steht bei jedem Gerät auch der Befehl für Netinstall mit seinen Paketen, bei einem CHR nicht.
 * **`<gerät>.rsc`:** Name, Ports, Bridge mit VLANs, Management-Adresse und der Benutzer `cfm` mit den öffentlichen Schlüsseln
   der Manager. Es ändert nichts, wenn auf dem Gerät noch eine Konfiguration von cfm läuft. Router-Funktionen und WLAN fehlen,
   die kommen mit der Sicherung zurück.

@@ -1980,6 +1980,15 @@ ein neues.
 **Trifft es deinen einzigen Manager,** ist auch sein Vault weg. Er kommt mit seinem eigenen Backup zurück, das du nur mit `vaultpw`
 öffnen kannst. Die Befehle stehen im Kit bei diesem Gerät. Die Datei muss dafür auf `.backup` enden, nicht auf `.bak`.
 
+**Du kommst nicht als `admin` hinein?** Nach einem Druck auf den Reset-Taster gilt wieder das Passwort ab Werk. Es steht auf dem
+Aufkleber des Geräts, auf dem Karton und im Quick Guide. Hast du es nicht, installierst du RouterOS mit Netinstall und leerer
+Konfiguration neu, danach hat `admin` kein Passwort. Die Schritte und den Befehl für jedes Gerät findest du im Kit (Schritt 4).
+Netinstall löscht alle Dateien auf dem Gerät. Leg deshalb vorher auf den Laptop:
+
+* Netinstall und die RouterOS-Pakete, die im Kit beim Gerät stehen.
+* Bei nur einem Manager eine Kopie seiner Dateien: `scp -r admin@<manager>:cfm .`, vor jedem RouterOS-Update neu. Darin steckt
+  auch das Backup des Vaults, du brauchst dazu also `vaultpw`.
+
 **Der Primary-Manager fällt aus.** Alle Geräte laufen mit ihrem Stand weiter, nur Änderungen gehen nicht. Der
 Backup-Manager meldet den Ausfall. Dauert es länger, übernimmt er:
 

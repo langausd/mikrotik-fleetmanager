@@ -78,6 +78,8 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   serial console, download `pre.backup` first, `/system/reset-configuration no-defaults=yes skip-backup=yes`. Check: are the files
   still there? `/import …/rescue.rsc`, then pasted with 100 ms per line (do characters get lost?), ports and VLANs as
   before, commands from the manager. Also a reset by button (do the files survive? TODO 138).
+  **Netinstall** (DM3.5.2, in the kit since 2026-12-29): take the command from the kit on a device with a sticker password, start it
+  over the port `BOOT` or `ether1`, once with Ctrl+E and once with the reset button. Does `admin` get in without a password then?
 * **Checking SSH host keys** (DS1.5.1, TODO 126, 2026-12-17, lab `e2e.sh` 14t, `e2e-onboard.sh pin`) – passed on 2026-12-26
   at the second site (1.0.0-rc2, 11 devices, 7.25.2): release ring by ring, push, secret push, the managers' host keys in the
   vault, `$cfmRekey host=<ap> sftp=yes`; a device refuses a key it does not know. TODO 136 was found on the way. On

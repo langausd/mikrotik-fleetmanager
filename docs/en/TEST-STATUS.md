@@ -19,7 +19,7 @@ under "Bestanden", what is still missing under "Offen auf Hardware" – and the 
   1.0.1 (full test 761, VRRP 261, the rest as for 1.0). Radio parts cannot be tested on CHR. All earlier runs, also with 7.24.x and 7.26beta1, are listed in
   the German version.
 * **Hardware:** cfm runs at two sites with 15 devices, at the second one with 1.0.0 and RouterOS 7.25.3 since
-  2026-12-27 (eleven devices), at the first one with 1.0.1-rc1 and 7.25.2 since 2026-12-28 (four devices); at the second site four
+  2026-12-27 (eleven devices), at the first one with 1.0.1-rc1 since 2026-12-28 and 7.25.3 since 2026-12-29 (four devices); at the second site four
   devices have been routing all VLANs via VRRP behind a Fritz!Box since 17.10. The bugs found are fixed
   ([DONE.md](../de/DONE.md#behobene-fehler)) or listed in [TODO.md](../de/TODO.md#bekannte-fehler) under "Bekannte Fehler"
   (known bugs).
@@ -54,8 +54,8 @@ German only: [Läufe je RouterOS-Version](../de/TEST-STATUS.md#läufe-je-routero
   with its own radios, APs (hAP be³, hAP ax³, cAP ax) with local fallback, hEX and L009 as switches. Since 17.10. four
   devices (hAP be³, CHR, CRS310, CRS328) route all VLANs via VRRP behind a Fritz!Box as internet gateway, with DHCP,
   fixed leases, DNS names, DNS resolver and WireGuard access; LibreNMS and Graylog read along.
-* RouterOS: at the second site 7.25.3 since 2026-12-26 (7.25.2 since 2026-11-28), at the first 7.25.2 since 2026-12-01 (the
-  third AP already came with 7.25.2 out of the onboarding); before that since 7.23.1.
+* RouterOS: at the second site 7.25.3 since 2026-12-26 (7.25.2 since 2026-11-28), at the first 7.25.3 since 2026-12-29 (7.25.2 since
+  2026-12-01, the third AP already came with 7.25.2 out of the onboarding); before that since 7.23.1.
 
 ### Runs with RouterOS 7.25
 

@@ -178,7 +178,7 @@
    "sections": {
     "/1": {"de": "3e599b7afa3d4e40", "en": "7fcc1d1ac78096a4"},
     "/1/1": {"de": "d0e6868f73426048", "en": "fd33afd707d90715"},
-    "/1/2": {"de": "fad3da6a5b522245", "en": "39ed4af335fb628b"}
+    "/1/2": {"de": "bbd81fd84b4bfa59", "en": "c40369c42f322ceb"}
    }
   },
   "radius": {
@@ -218,13 +218,13 @@
    "files": {"de": "docs/de/TEST-STATUS.md", "en": "docs/en/TEST-STATUS.md"},
    "sections": {
     "/1": {"de": "3bdb719272efcd7e", "en": "3dfef156a3784f2c"},
-    "/1/1": {"de": "26dca3d5b42b756a", "en": "a6f8b088904158b8"},
+    "/1/1": {"de": "cea0fdefcd1b81e6", "en": "201dc667a56b6057"},
     "/1/2": {"de": "8cea3eb2b60a5608", "en": "0ece45de9a7096b3"},
     "/1/2/1": {"de": "166f640dfbbd6b53", "en": "d258b17108d90219"},
     "/1/2/2": {"de": "fff75531fddabd9a", "en": "e4f02c5422982410"},
     "/1/3": {"de": "7975300f01bc46f8", "en": "7975300f01bc46f8"},
-    "/1/3/1": {"de": "5e1f055dda169bdd", "en": "b28d1fb053079a7c"},
-    "/1/3/2": {"de": "cc9620d5660ed169", "en": "35dee3f81d0ce4bc"},
+    "/1/3/1": {"de": "252bc21ef0e71902", "en": "b08d14c3942fc323"},
+    "/1/3/2": {"de": "f509223d9aa37726", "en": "35dee3f81d0ce4bc"},
     "/1/3/3": {"de": "a69af0e187864757", "en": "eadce80cf8a46580"},
     "/1/4": {"de": "4a650f376b378dc7", "en": "d1a569fd2bc88c1b"}
    }

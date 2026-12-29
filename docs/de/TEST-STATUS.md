@@ -18,7 +18,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (Gesamttest 761, VRRP 261, der Rest wie bei 1.0). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
   unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
 * **Hardware:** cfm läuft an zwei Standorten mit 15 Geräten, am zweiten seit dem 2026-12-27 mit 1.0.0 und RouterOS
-  7.25.3 (elf Geräte), am ersten seit dem 2026-12-28 mit 1.0.1-rc1 und 7.25.2 (vier Geräte); am zweiten routen seit dem
+  7.25.3 (elf Geräte), am ersten seit dem 2026-12-28 mit 1.0.1-rc1, seit dem 2026-12-29 mit 7.25.3 (vier Geräte); am zweiten routen seit dem
   17.10. vier Geräte alle VLANs per VRRP hinter einer Fritz!Box. Die gefundenen Fehler sind behoben
   ([DONE.md](DONE.md#behobene-fehler)) oder stehen in [TODO.md](TODO.md#bekannte-fehler) unter „Bekannte Fehler“.
 * **Noch nicht auf Hardware:** Beförderung und Rekey mit dem Backup-Manager (Spiegel und Ausfallmeldung am
@@ -418,11 +418,15 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   dem 17.10. routen vier Geräte (hAP be³, CHR, CRS310, CRS328) alle VLANs per VRRP hinter einer Fritz!Box als
   Internet-Gateway, mit DHCP, festen Leases, DNS-Namen, DNS-Resolver und WireGuard-Zugang; LibreNMS und Graylog
   lesen mit.
-* RouterOS: am zweiten Standort 7.25.3 seit 2026-12-26 (7.25.2 seit 2026-11-28), am ersten 7.25.2 seit 2026-12-01 (der
-  dritte AP kam schon mit 7.25.2 aus dem Onboarding); vorher seit 7.23.1.
+* RouterOS: am zweiten Standort 7.25.3 seit 2026-12-26 (7.25.2 seit 2026-11-28), am ersten 7.25.3 seit 2026-12-29 (7.25.2 seit
+  2026-12-01, der dritte AP kam schon mit 7.25.2 aus dem Onboarding); vorher seit 7.23.1.
 
 ### Läufe mit RouterOS 7.25
 
+* **Erster Standort, 7.25.3 (2026-12-29, 4 Geräte, cfm 1.0.1-rc1):** `$cfmUpgrade` je Gerät samt Firmware, der CRS418 (Router,
+  CAPsMAN, einziger Manager) zuletzt. Alle `ok`, `$cfmPlan` danach null, die Radios auf ihren Kanälen, keine Meldung „Bridge-Ports werden
+  neu gestartet“. Vorher Notfall-Kit, Vault-Backup und eine Kopie der Dateien des Managers. Seine alten Pakete in `cfm/pkg` von Hand
+  gelöscht: Sie liegen dort, bis kein Gerät die alte Version mehr hat, und der Manager braucht die neuen zweimal (Ablage und Installation).
 * **Zweiter Standort, 7.25.3 (2026-12-26, 11 Geräte, cfm 1.0.0-rc2):** `$cfmUpgrade` je Gerät samt Firmware, das nächste erst
   nach `ok` des vorigen. Zehn Geräte ohne Befund, hEX, hEX S und CRS328 mit `via=internet`. Der CRS328 (16 MB Flash, 1,2 MB
   frei) kam danach **ohne Konfiguration** hoch, die Dateien auf dem Flash waren noch da. Wiederhergestellt über die serielle

@@ -11,7 +11,7 @@ Nummer (zuletzt vergeben: 138).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken; am zweiten Standort eingespielt (26.12.), am ersten offen |
-| 130 | Host-Keys prüfen als Standard | am zweiten Standort bestanden (26.12.); am ersten einschalten, Aufnahme damit prüfen, danach zum Standard machen |
+| 130 | Host-Keys prüfen als Standard | an beiden Standorten bestanden (26. und 28.12.); Aufnahme damit prüfen, danach zum Standard machen. `$cfmCheck` warnt ab 1.0.1 |
 | 25 | WebFig nur per HTTPS | `www` in den Management-Netzen abschalten |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Grundzüge entschieden (28.12.); Test mit dem Firmen-Laptop ([RADIUS.md](RADIUS.md) Abschnitt 7), dann Umsetzung |
 
@@ -29,7 +29,6 @@ Nummer (zuletzt vergeben: 138).
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
 | 80, 81 | Standortkopplung | Messung gegen den Tunnel der Internet-Router, danach entscheiden; DynDNS per Anbieter-API |
-| 135 | VRRP: DHCP und WireGuard bleiben selten auf dem dritten Router an | Rennen beim Wechsel, bisher zweimal im Labor; Behebung in 1.0.1 |
 | 67 | VIP als Gateway | Ausfall des Internet-Routers prüfen; Ziel: Transfernetz |
 | 13 | IPv6 | Hardware; VRRP, feste Adressen, isolierte VLANs |
 | 68, 63 | DNS und Zeit | alte Resolver abbauen; OpenBeken-Uhrzeit prüfen |
@@ -38,8 +37,6 @@ Nummer (zuletzt vergeben: 138).
 
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
-| 136 | Backup-Manager ohne neue Geräteschlüssel | Vault-Version bei Aufnahme und `$cfmHostKeySave` hochzählen, für 1.0.1 |
-| 137 | Neuaufnahme nach verlorener Konfiguration | leere Hülle der RAM-Disk erkennen, nach `$cfmEnroll` erzwungen anwenden, für 1.0.1 |
 | 138 | Grundkonfiguration nach einem Werksreset | Stub des Branding-Pakets startet das Skript aus dem Notfall-Kit |
 | 79 | Branding-Paket und Netinstall | Paket bauen, Hardware |
 | 49 | RouterOS 7.26 | mit stable: Befundliste abarbeiten |
@@ -202,7 +199,8 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
       stable dort nachprüfen.
     * **ssh: Exitcode bei fehlgeschlagenem Befehl** – `$cfmExec` und `tools/` werten Exitcodes aus; mit stable prüfen,
       ob ein bisher „grüner“ Aufruf jetzt scheitert. **ssh: ECDSA-Schlüssel** – DS3.3 lässt drei Typen zu, ggf. erweitern.
-    * **WPA2-Passwort 8–63 Zeichen erzwungen** (`$cfmCheck` prüft die Länge der WLAN-Passwörter im Vault noch nicht – ergänzen), **WPA3-Übergang lehnt Clients ohne MFP ab** (Hinweis
+    * **WPA2-Passwort 8–63 Zeichen erzwungen** (`$cfmCheck` prüft die Länge seit 1.0.1, DW2.2.2; mit stable an einem AP nachsehen, was bei
+      einer zu kurzen passiert, dann Warnung oder Fehler neu bewerten), **WPA3-Übergang lehnt Clients ohne MFP ab** (Hinweis
       im Admin-Guide), **REST-Login ohne Policy `api`** behoben (DN3.2.1 nutzt REST), **console: Größenangaben G/M**
       (DNS `cache-size`), **wireguard: ohne Peers nicht mehr running**, **netinstall aus dem Update-Kanal** (TODO 79),
       **Zertifikat per PEM einfügen**, **SNMP AES-256** (DU4.3), **system: VRF für Paket-Updates** (DV1.5).
@@ -298,35 +296,14 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     6. (Vorbelegung Rolle/Ring) und 7. (SSID-Schlüssel abfragen) erledigt mit PR 5 (Einsteigerpfad).
     Wege NetBox-Script und `netbox-export.py` (W2/W3) noch nicht getestet.
 130. **Host-Keys prüfen als Standard** (DS1.5.1, DS1.5.2, Entscheidung 2026-12-25): `"sshHostKeys"="pin"` verhindert auch, dass
-    jemand ein altes Manifest noch einmal ausliefert. Nach dem Update auf 1.0 zuerst am zweiten Standort einschalten,
-    Ablauf in [TEST-STATUS.md](TEST-STATUS.md), dann am ersten. Läuft es dort, in einem späteren Release Standard, ein
-    Release vorher mit Warnung (DG1.6).
+    jemand ein altes Manifest noch einmal ausliefert. Läuft seit 26.12. am zweiten und seit 28.12. am ersten Standort
+    ([TEST-STATUS.md](TEST-STATUS.md)), die Aufnahme damit ist auf Hardware noch offen. Danach in einem späteren Release Standard. Die Warnung
+    davor (`cfm-CHK248` ohne Eintrag) kommt mit 1.0.1. Zu klären: Der neue Standard ändert das Verhalten bestehender Sites,
+    nach DG1.6 wäre das erst mit 2.0 erlaubt.
 134. **RouterOS 7.25.3** (erschienen 2026-12-07, gefunden 2026-12-25): enthält „improve security measures“ mit drei CVEs,
     dazu Fixe für SSH, Port-Zustände im Switch-Chip nach einem Neustart und die Verzögerung nach falschen Anmeldungen. Labor mit
     7.25.3 grün ([TEST-STATUS.md](TEST-STATUS.md)). Offen: ringweise einspielen. Danach gehen Downgrades nur noch bis
     7.24.4 (DV1.7).
-135. **VRRP: Nach einem Wechsel bleiben DHCP und WireGuard selten auf einem Backup an** (Rest von 110, DR1.5.1; Labor 2026-12-25,
-    `e2e-vrrp.sh` Schritt 6, 7.25.2): r1 fällt aus, cm1 (dritter Router) wird Master und in derselben Sekunde wieder Backup.
-    `on-master` fand `running` nach 5 s trotzdem wahr und schaltete `dhcp20`, `wg-admin` und den Standort-Tunnel ein, die
-    Wiederholung von `on-backup` nach 7 s schaltete nicht ab. So blieb es bis zum nächsten echten Wechsel, eine
-    Anfrage durch den Tunnel scheiterte. *Nachstellen gelang nicht:* 90 Wechsel mit r1 aus/an (in 40 davon 2600 Proben, nie
-    `running` und `backup` zugleich wahr) und 25-mal cm1 für 1,6 s eingefroren. Aufgetreten nur bei stark ausgelastetem Testrechner. Wege: `on-master`
-    und `on-backup` zusätzlich nach `backup` fragen; oder ein Minuten-Takt auf Routern mit VRRP, der auf einem Backup abschaltet.
-    *Entscheidung 2026-12-26 (Nutzer):* in 1.0 als bekannter Fehler, Behebung in 1.0.1 (Branch `v1.0.1-dev`).
-136. **Backup-Manager bekommt neue Vault-Einträge nicht von selbst** (Hardware 2026-12-26, seit es den Backup-Manager gibt):
-    `$cfmEnroll` (`mac.<SN>`), die Registrierung mit Passwort (`init.<SN>`) und `$cfmHostKeySave` (`hostkey.<name>`) schreiben in
-    den Vault, zählen aber `ver` in `meta/vault.dat` nicht hoch. `$cfmSecretSync` und das Vault-Backup sehen deshalb nichts
-    Neues, bis sich irgendein Secret ändert. An einem Standort fehlte so ein im Dezember aufgenommenes Gerät auf dem
-    Backup-Manager; aufgefallen, weil er mit `sshHostKeys` `pin` dessen Host-Key nicht eintrug. Nach `$cfmPromoteManager` könnte
-    er für dieses Gerät keine Manifeste signieren. Abhilfe bis dahin: `$cfmSecretPush host=<backup>` und `$cfmVaultBackup`.
-137. **Ein Gerät, das seine Konfiguration verloren hat, bleibt nach `$cfmEnroll` ohne Konfiguration** (Labor 2026-12-26,
-    `e2e.sh` Schritt 20, seit 1.0.0-rc1): Zwei Ursachen, beide nur, wenn die Dateien auf dem Gerät überlebt haben. (a) Auf
-    Geräten ohne `flash/` bleibt der Einhängepunkt der RAM-Disk `cfm-ram` als leere Hülle stehen
-    ([ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md)). `$cfmRamD` prüft nur den Typ der Datei und hält sie für die Disk, jeder Abruf des
-    Manifests scheitert, bis das Gerät neu startet. Die Aufnahme über das Onboarding-VLAN ist nicht betroffen, sie startet
-    das Gerät zweimal neu. Fix: auch den Eintrag in `/disk` prüfen. (b) `state.json` nennt die alte Version als angewendet, der
-    erste Lauf ändert deshalb nichts. Fix: `$cfmEnroll` startet den Agenten mit `force`. Bis dahin: Skript aus dem
-    Notfall-Kit (legt die Disk neu an), danach `$cfmPush host=<n> force=yes`.
 138. **Grundkonfiguration nach einem Werksreset** (Nutzer 2026-12-26, DM3.5): Der Stub des Branding-Pakets (79) soll
     `cfm/rescue.rsc` starten, wenn die Datei auf dem Gerät liegt, sonst wie geplant ins Onboarding gehen
     ([NETINSTALL.md](NETINSTALL.md) O9). Zu klären: Wer ein Gerät absichtlich zurücksetzt, um es woanders einzusetzen, will

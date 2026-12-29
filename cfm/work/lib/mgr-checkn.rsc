@@ -214,6 +214,8 @@
   # Host keys (DS1.5.1): "sshHostKeys"="pin" needs a manager with a host key for every address in managers - otherwise
   # the release would cut the devices off from the manager
   :local shk [:tostr ($cfmG->"sshHostKeys")]
+  # "pin" becomes the default in a later release (DS1.5.2, TODO 130): warn until the site decides, "off" is a decision
+  :if ([:len $shk] = 0) do={ :set ($warn->[:len $warn]) {%CHK248%} }
   :if ([:len $shk] > 0 and $shk != "pin" and $shk != "off") do={ :set ($err->[:len $err]) ({%CHK239 shk=$shk%}) }
   :local hhk [:tostr ($cfmG->"hook"->"hostKey")]
   :if ([:len $hhk] > 0 and !($hhk ~ "^ssh-[a-z0-9-]+ [A-Za-z0-9+/=]+\$")) do={ :set ($err->[:len $err]) {%CHK240%} }

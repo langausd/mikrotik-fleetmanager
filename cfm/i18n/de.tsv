@@ -398,7 +398,7 @@ CHK235	L	{dn}self name {sn} ist kein gültiger Name (Label oder voller Name, kle
 CHK236	L	{dn}self name und addr gehören zusammen, addr als IPv4-Adresse (name={sn}, addr={sa})
 CHK237	L	{dn}self name {sn} ohne tls.signer oder www-ssl in services - die Selbstbedienung bleibt bei http
 CHK238	L	capsmanApi: "sslPort" ist keine Zahl ({csp})
-CHK239	L	global.rsc sshHostKeys: "pin" oder leer, nicht "{shk}"
+CHK239	L	global.rsc sshHostKeys: "pin" oder "off", nicht "{shk}"
 CHK240	L	global.rsc hook.hostKey: OpenSSH-Format "ssh-ed25519 AAAA..." (z.B. aus ssh-keyscan -t ed25519 <host>)
 CHK241	L	sshHostKeys=pin: keine Adresse aus managers gehört zu einem Manager mit Host-Key im Inventar - die Geräte erreichten danach keinen Manager mehr
 CHK242	L	sshHostKeys=pin: privater Host-Key von {n} nicht im Vault - $cfmHostKeySave host={n} (für den Ersatz des Managers, $cfmHostKeyRestore)
@@ -407,6 +407,7 @@ CHK244	L	sshHostKeys=pin: zur Adresse {ip} aus managers gibt es keinen Manager m
 CHK245	L	capsmanApi: "ssl" ist "yes" oder "no", nicht "{cs}"
 CHK246	L	capsmanApi ohne "ssl"="yes": das Passwort des API-Users geht beim Login unverschlüsselt durchs Netz - "ssl"="yes" empfohlen (api-ssl, Admin-Guide 11.1)
 CHK247	L	capsmanApi: "plain" wirkt nur mit "ssl"="yes"
+CHK248	L	global.rsc sshHostKeys ist nicht gesetzt, SSH-Host-Keys bleiben ungeprüft. In einem späteren Release wird "pin" Standard - jetzt mit "pin" einschalten (Admin-Guide 13) oder mit "off" bewusst aus lassen
 CHW000	-	Prüfung der WLAN-Daten ($cfmCheck)
 CHW001	L	wifi.rsc: SSID {k}: VLAN {vv} fehlt in vlans.rsc
 CHW002	L	wifi.rsc: SSID-Schlüssel cap ist reserviert (Datapath cfm-cap der APs, DW1.3)
@@ -497,6 +498,8 @@ CHW086	-	{s}Pool {dc}
 CHW087	L	{s}): nach jedem Start eines Radios dort mindestens 60 s kein 5 GHz (CAC), bei Radar Kanalwechsel - auch im lokalen Fallback der APs
 CHW088	L	wifi.rsc others {k}: energy gilt nur für zigbee und thread (Typ {t}), wird ignoriert
 CHW089	L	wifi.rsc others {k}: energy als {{"11"=-82;...}} - Kanal 11 bis 26, ganze Zahl von -100 bis 100 (dBm oder Prozent)
+CHW090	L	Vault: {key}: WPA2 verlangt 8 bis 63 Zeichen, RouterOS erzwingt das ab 7.26 - $cfmSecret key={key} value=...
+CHW091	L	Vault: {key}: an einer SSID mit PPSK nimmt RouterOS nur 8 bis 64 Zeichen an, sonst scheitern Apply oder Secret-Push - $cfmSecret key={key} value=...
 DNS000	-	DNS-Freischaltung
 DNS010	L	:{res}:{d}:{req} {t}
 DNU000	-	Web-Oberfläche DNS-Freischaltung
@@ -1189,6 +1192,7 @@ RTR003	L	wireguard.rsc self.ddns type api ist noch nicht umgesetzt (DR4.4) - kei
 RTR004	L	asymRouting: Zone {asymZ} hat NAT ins Internet (policy) - notrack nicht gesetzt (DR3.2)
 RTR005	L	asymRouting: {as} geht durch den Standort-Tunnel {tun} - notrack nicht gesetzt (DR3.2.1)
 RTR006	L	{oc} belegt die Adresse {la} von {ln} mit anderer MAC - entfernt, damit {ln} angelegt werden kann
+RTR007	L	VRRP: DHCP oder WireGuard passten nicht zum Zustand, starte neu: 
 SCN000	-	Funkscan
 SCN001	-	wifi.rsc nicht ladbar - kein Vorschlag: {e}
 SCN002	-	kein Vorschlag: channels "{bd}" fehlt in wifi.rsc
@@ -2007,7 +2011,7 @@ TRK022	-	Stand {stamp}. Enthält keine Passwörter und keine privaten Schlüssel
 TRK023	-	Wenn ein Gerät seine Konfiguration verloren hat
 TRK024	-	**Woran du es erkennst:** Das Gerät läuft und die Ports leuchten, aber es heißt `MikroTik` und hat keine IP-Adresse. Sind mehrere Geräte betroffen, fang mit dem obersten in der Tabelle an. Dort hängen die meisten anderen.
 TRK025	-	1. Ans Gerät kommen
-TRK026	-	Über die serielle Konsole (115200 Baud, 8N1) oder mit einem Kabel an einem freien Port und WinBox über die MAC-Adresse. Benutzer `admin`, ohne Passwort oder mit dem vom Aufkleber. Die Frage nach der Lizenz beantwortest du mit `n`, die nach einem neuen Passwort mit Strg+C.
+TRK026	-	Über die serielle Konsole (115200 Baud, 8N1) oder mit einem Kabel an einem freien Port und WinBox über die MAC-Adresse. Benutzer `admin`, ohne Passwort oder mit dem vom Aufkleber (passt beides nicht: Schritt 4). Die Frage nach der Lizenz beantwortest du mit `n`, die nach einem neuen Passwort mit Strg+C.
 TRK027	-	2. Grundkonfiguration herstellen
 TRK028	-	Nimm den ersten Weg, der geht:
 TRK029	-	**Datei auf dem Gerät:** `/import flash/cfm/rescue.rsc`, an Geräten ohne Ordner `flash` `/import cfm/rescue.rsc`. Dateien sind oft noch da, wenn die Konfiguration weg ist.
@@ -2041,6 +2045,19 @@ TRK056	-	Nicht im Skript, weil es erst mit der vollen Konfiguration existiert: {
 TRK057	-	Am Manager: den Rest zurückholen
 TRK058	-	Letzte Sicherung laden, das Gerät startet dabei neu:
 TRK059	-	Sobald es wieder da ist (etwa 2 Minuten), den letzten Stand anwenden:
+TRK060	-	4. Kein Zugang? Netinstall
+TRK061	-	Passt kein Passwort für `admin`, oder startet das Gerät nicht mehr? Dann installierst du RouterOS mit Netinstall über das Netzwerkkabel neu. Danach kommst du als `admin` ohne Passwort hinein. **Dabei gehen alle Dateien auf dem Gerät verloren,** auch die Sicherung `pre.backup`. Nimm diesen Weg deshalb zuletzt.
+TRK062	-	**Vorher, solange das Internet geht:** Lade Netinstall und die Pakete, die beim Gerät stehen, von mikrotik.com/download und leg alles in einen Ordner neben dieses Kit.
+TRK063	-	**PC anschließen:** mit einem Kabel direkt an den Port mit der Beschriftung `BOOT`, sonst an `ether1`. Gib dem PC an diesem Anschluss die feste Adresse 192.168.88.2/24.
+TRK064	-	**Netinstall am PC starten,** der Befehl für Linux steht unten beim Gerät. Unter Windows wählst du im Programm dieselben Pakete aus und schaltest `Keep Old Configuration` und `Apply Default Config` ab.
+TRK065	-	**Das Gerät über das Netz starten:** Strom weg, wieder einschalten und an der seriellen Konsole Strg+E halten. Ohne Konsole hältst du den Reset-Taster beim Einschalten gedrückt, bis die LED erst blinkt, dann leuchtet und dann ausgeht. Lässt du früher los, setzt das Gerät nur seine Konfiguration zurück.
+TRK066	-	**Weiter mit Schritt 1,** jetzt ohne Passwort, und mit 2b. Eine Sicherung gibt es nicht mehr, nimm das Gerät in Schritt 3 also gleich neu auf. War es dein einziger Manager, geht es stattdessen unten bei ihm weiter.
+TRK067	-	Nur ohne Zugang: Netinstall
+TRK068	-	Am PC, im Ordner mit Netinstall und den Paketen (Schritt 4):
+TRK069	-	**Kein anderer Manager da?** Dann fehlen nach Netinstall auch seine Dateien: Inventar, Versionen und das Backup des Vaults. Hol dir deshalb eine Kopie auf den PC, **solange alles läuft,** und vor jedem RouterOS-Update eine neue:
+TRK070	-	Im Notfall nach Netinstall am Gerät eingeben, damit der PC es unter 192.168.88.1 erreicht:
+TRK071	-	Am PC die Kopie zurückspielen. Ein Passwort gibt es nicht, drück bei der Frage danach nur Enter:
+TRK072	-	Dann das Backup des Vaults laden und den letzten Stand anwenden, wie oben beschrieben.
 TRL000	-	Werkzeug release-check.py
 TRL001	-	Standortname
 TRL002	-	MAC

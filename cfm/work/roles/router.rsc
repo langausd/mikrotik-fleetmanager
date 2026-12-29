@@ -69,6 +69,8 @@ $cfmEnsure m="/interface/list" k="il:WAN" n=({"name"="WAN"}) p=({"name"="WAN"})
   :set ($leK->[:tostr ($o->"comment")]) $sa
 }
 :global cfmIdx
+# VLANs whose services follow the VRRP master ("20";"30"), for cfm-vrrp below
+:local vrS ""
 :foreach vid,v in=$cfmVlans do={
   :if ([:tostr ($v->"l3")] != "no") do={
     :local ifn ("vlan" . $vid)
@@ -106,6 +108,7 @@ $cfmEnsure m="/interface/list" k="il:WAN" n=({"name"="WAN"}) p=({"name"="WAN"})
           :set om ($om . "/interface/wireguard/enable [find name=wg-admin]; /ip/route/disable [find comment=\"cfm:rt:wg\"]; /interface/wireguard/enable [find name~\"^wg-site-\"]")
           :set ob ($ob . "/interface/wireguard/disable [find name=wg-admin]; /ip/route/enable [find comment=\"cfm:rt:wg\"]; /interface/wireguard/disable [find name~\"^wg-site-\"]")
         }
+        :if ([:len $om] > 0) do={ :set vrS ($vrS . ";\"" . $vid . "\"") }
         # Only after 5 s and only if it is still master then: a starting backup does not hear the master at first and is
         # master itself for about 2 s (found at a site, DR1.5); on-backup at once
         :if ([:len $om] > 0) do={ :set om (":delay 5s; :if ([/interface/vrrp/get [find name=vrrp" . $vid . "] running]) do={ " . $om . " }") }
@@ -183,6 +186,23 @@ $cfmEnsure m="/interface/list" k="il:WAN" n=({"name"="WAN"}) p=({"name"="WAN"})
       }
     }
   }
+}
+
+# --- VRRP: compare state and services once a minute (TODO 135, DR1.5.2). On an overloaded router RouterOS still returned
+# running=true to on-master after 5 s and to on-backup after 7 s although it was a backup again within the same second: DHCP and
+# WireGuard stayed on on two routers until the next change. If they do not match the state, and still do not 8 s later (longer
+# than both waiting times, so a normal change does not count), cfm-vrrp runs on-master or on-backup of the interface again. In the
+# normal case it only reads; without VRRP the GC removes both ---
+:if ([:len $vrS] > 0) do={
+  :local src (":local chk do={ :local r ({}); :foreach v in={" . [:pick $vrS 1 [:len $vrS]] . "} do={ :foreach i in=[/interface/vrrp/find where name=(\"vrrp\" . \$v) and !disabled] do={\n")
+  :set src ($src . "  :local on [/interface/vrrp/get \$i running]; :local n [:len [/ip/dhcp-server/find where name=(\"dhcp\" . \$v) and disabled=\$on]]\n")
+  :set src ($src . "  :if (\$v = \"" . $wgV . "\") do={ :set n (\$n + [:len [/interface/wireguard/find where (name=\"wg-admin\" or name~\"^wg-site-\") and disabled=\$on]]) }\n")
+  :set src ($src . "  :if (\$n > 0) do={ :set (\$r->(\"vrrp\" . \$v)) \$on } } }; :return \$r }\n")
+  :set src ($src . ":local a [\$chk]\n:if ([:len \$a] > 0) do={ :delay 8s; :foreach n,on in=[\$chk] do={ :if ((\$a->\$n) = \$on) do={\n")
+  :set src ($src . "  :local s \"on-backup\"; :local c [/interface/vrrp/get [find name=\$n] on-backup]\n  :if (\$on) do={ :set s \"on-master\"; :set c [/interface/vrrp/get [find name=\$n] on-master] }\n")
+  :set src ($src . "  :log warning (\"" . {%RTR007%} . "\" . \$n . \" \" . \$s); :execute \$c } } }\n")
+  $cfmEnsure m="/system/script" k="sys:vrrp" n=({"name"="cfm-vrrp"}) p=({"name"="cfm-vrrp";"source"=$src;"policy"="read,write,test"})
+  $cfmEnsure m="/system/scheduler" k="sys:vrrp" n=({"name"="cfm-vrrp"}) p=({"name"="cfm-vrrp";"interval"="1m";"start-time"="startup";"on-event"="/system/script/run cfm-vrrp";"policy"="read,write,test"})
 }
 
 # --- Bandwidth limit per VLAN (DR2.7): feature module lib/router.limit.rsc (DG4.6), only if a VLAN has limit or

@@ -79,6 +79,8 @@ tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootst
   cfm-Editor), fetch it first with `pull-site.sh`, otherwise it is gone. Hostfiles come only from the overlay; if the
   overlay lacks a file directly in `work/` (e.g. `mlag.rsc`), the script takes the template and names it. It likewise
   names port profiles of the template that are missing in the `profiles.rsc` of the overlay (only a note, TODO 100).
+* Hostfiles you deleted in the overlay stay on the manager and thus in the next release. Delete them there by hand:
+  `/file/remove cfm/work/hosts/<name>.post.rsc`. `$cfmDiff` then lists them under "removed".
 * `--seed-inventory` also loads `meta/inventory.rsc`. That only makes sense the very first time and aborts as soon as
   real serial numbers are on the manager (`--force` overwrites anyway).
 * `--bootstrap [file]` puts the bootstrap file into the root directory of the device (without a value:
@@ -386,7 +388,7 @@ tools/rescue-kit.py --state <dir> --out site/rescue-kit                         
 ```
 
 * **`index.html`:** instructions, devices, VLANs and ports with what is connected to them. Works without a network and can be
-  printed.
+  printed. In case you do not get in as `admin`, every device also has the command for Netinstall with its packages, a CHR does not.
 * **`<device>.rsc`:** name, ports, bridge with VLANs, management address and the user `cfm` with the public keys of the
   managers. It changes nothing if a configuration of cfm is still running on the device. Router functions and Wi-Fi are
   missing, they come back with the backup.

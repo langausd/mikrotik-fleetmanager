@@ -86,6 +86,11 @@ cm2diag() { # cm2diag <name>: flaky backup manager (TODO, known issues): log and
 agentwait() { # wait until the agent on vm $1 has reported v$2 ($3 = name); $4 = seconds (default 180)
   local e=$((SECONDS + ${4:-180}))
   while [ $SECONDS -lt $e ]; do [ "$(statw "$3" v)" = "$2" ] && return 0; sleep 1; done; return 1; }
+# Vault entries on the backup manager: ssync = secret sync of the tick right away (without its 15 min pause), vver = vault
+# version, vh <vm> <key> = hash of the entry
+ssync() { mgr ':global cfmSpTry; :set cfmSpTry ({}); :global cfmCollect; $cfmCollect; :global cfmSecretSync; $cfmSecretSync' >/dev/null; }
+vver() { mgr ':global cfmJson; :put ("V=" . [:tostr ([$cfmJson "cfm/meta/vault.dat"]->"ver")])' | grep -o 'V=.*'; }
+vh() { r "$1" ':put ("H=" . [:convert [/ppp/secret/get [find where name="cfm:'"$2"'"] password] transform=md5 to=hex])' | grep -oE 'H=[0-9a-f]{32}'; }
 applied() { # applied <name> [role]: force a run and wait for it, true with res=ok. Before that wait until no
   # agent run is going any more (otherwise "agent already running", the forced run only comes by retry). Up to 3
   # attempts: if cm2 as the backup is synchronizing its mirror right now, the fetch of the agent from the primary
@@ -862,6 +867,20 @@ for _ in $(seq 1 40); do r 1 ':put ([:len [/system/script/job/find where script=
 r 1 '/interface/wifi/security/multi-passphrase/set [find comment="cfm:mpp:iot"] passphrase="falsch-12345"' >/dev/null
 applied cm1 && ok "cm1 applied again (entry differed)" || bad "cm1: $(stat cm1 res)"
 expect 1 '[/interface/wifi/security/multi-passphrase/get [find comment="cfm:mpp:iot"] passphrase] = "lab-iot-psk-1" and [:len [/log/find where message~"^cfm-WIF013 .*iot"]] >= 1' "cm1: role aligns the group entry with the profile"
+# Length of the passphrases (TODO 49, DW2.2.2): on an SSID with PPSK RouterOS refuses anything outside 8-64 (error), for
+# WPA2 without PPSK a warning, for WPA3 alone nothing. The values only go into the vault (same version, no secret push)
+r 1 '/file/remove [find where name="e2e-pw.rsc"]; :onerror e in={ /interface/wifi/security/multi-passphrase/add group="e2epw" passphrase="kurz123" } do={ :put ("PPSK7 " . $e) }; /interface/wifi/security/multi-passphrase/remove [find where group="e2epw"]' 2>/dev/null | grep -q "PPSK7 .*shorter than 8" && ok "RouterOS refuses a PPSK passphrase with 7 characters" || bad "RouterOS takes a PPSK passphrase with 7 characters - check DW2.2.2"
+pwck() { # pwck <psk.main> <psk.iot> <ppsk.iot.gast> [sec of main] -> CHW090/CHW091 with vault key, one per line
+  mgr ':global cfmVaultSet; :global cfmVaultGet; :global cfmCheck; :local o ({}); :foreach k in={"psk.main";"psk.iot";"ppsk.iot.gast"} do={ :set ($o->$k) [$cfmVaultGet $k] }; :local f [/file/find name="cfm/work/wifi.rsc"]; :local w [/file/get $f contents]; :if ("'"${4:-}"'" != "") do={ /file/set $f contents=($w . ":set (\$cfmWifi->\"ssids\"->\"main\"->\"sec\") \"'"${4:-}"'\"\n") }; $cfmVaultSet "psk.main" "'"$1"'"; $cfmVaultSet "psk.iot" "'"$2"'"; $cfmVaultSet "ppsk.iot.gast" "'"$3"'"; :local c [$cfmCheck]; :foreach k,v in=$o do={ $cfmVaultSet $k $v }; /file/set $f contents=$w; :foreach e in=($c->"err") do={ :put ("ERR " . $e) }; :foreach e in=($c->"warn") do={ :put ("W " . $e) }' | grep -E '^(ERR|W) cfm-CHW09|kurz123' | grep -oE '^(ERR|W) cfm-CHW09[01]|(psk|ppsk)\.[a-z.]+:|kurz123' | tr -d ':' | paste -sd' ' | sed 's/ \(ERR\|W\) /\n\1 /g' | sort; }
+c63=$(printf 'a%.0s' $(seq 1 63))
+out=$(pwck kurz123 kurz123 kurz123)
+[ "$out" = "$(printf 'ERR cfm-CHW091 ppsk.iot.gast\nERR cfm-CHW091 psk.iot\nW cfm-CHW090 psk.main')" ] && ok "\$cfmCheck: 7 characters: error with PPSK, warning for WPA2, no passphrase in the text" || { bad "passphrase length 7"; echo "$out"; }
+out=$(pwck "${c63}b" "${c63}b" "${c63}b")
+[ "$out" = "$(printf 'W cfm-CHW090 ppsk.iot.gast\nW cfm-CHW090 psk.iot\nW cfm-CHW090 psk.main')" ] && ok "\$cfmCheck: 64 characters: warning, also with PPSK" || { bad "passphrase length 64"; echo "$out"; }
+out=$(pwck "${c63}bc" "${c63}bc" "${c63}bc" wpa3-psk)
+[ "$out" = "$(printf 'ERR cfm-CHW091 ppsk.iot.gast\nERR cfm-CHW091 psk.iot')" ] && ok "\$cfmCheck: 65 characters: error with PPSK, nothing for WPA3 alone" || { bad "passphrase length 65 / WPA3"; echo "$out"; }
+[ -z "$(pwck acht8888 "$c63" acht8888)" ] && ok "\$cfmCheck: 8 and 63 characters without a message" || bad "message at 8 or 63 characters: $(pwck acht8888 "$c63" acht8888)"
+expect 1 '[/ppp/secret/get [find name="cfm:psk.iot"] password] = "lab-iot-psk-1" and [/ppp/secret/get [find name="cfm:ppsk.iot.gast"] password] = "PPSK-Gast-2026"' "vault restored after the length checks"
 # Diagnosis for the rare failure "no answer from the dry run" (7.25.2, 2 of ~7 runs, APL015 from agent.rsc): cfm log
 # with time, jobs, agent configuration and per manager a fetch of the plan manifest by hand. E2E_DIAG_MARK: file that
 # the failure creates (a repeat loop then stops the VMs)
@@ -1085,6 +1104,7 @@ agentwait 2 "$rv" sw1 || true   # sw1 gets the release as well (all=yes): wait f
 expect 3 '[:len [/ip/route/find where dst-address="0.0.0.0/0" and static]] = 1 and [:tostr [/ip/route/get [find where comment="cfm:rt:default"] gateway]] = "192.168.10.1" and [/interface/bridge/get bridge frame-types] = "admit-only-vlan-tagged" and !([:tostr [/interface/bridge/vlan/get [find where comment="cfm:bv:20"] tagged]] ~ "bridge")' "cm2: without overrides the MGMT gateway again, tagged only, VLAN 20 without bridge"
 # Enroll without a first apply: scheduler off, no agent run, dry run possible; an apply switches it on
 t0=$(stat sw1 t)
+vv0=$(vver)
 mgr '$cfmEnroll name=sw1 ip=192.168.10.21 noapply=yes' | grep -q "$(txr ONB033)" && ok "sw1: enroll with noapply" || bad "sw1: enroll with noapply"
 expect 2 '[/system/scheduler/get [find name="cfm-agent"] disabled]' "sw1: agent scheduler off after noapply"
 sleep 20
@@ -1093,6 +1113,11 @@ mgr '$cfmPlan host=sw1' | grep -q "# Plan sw1" && ok "sw1: dry run after noapply
 t1=$(stat sw1 t); mgr '$cfmPush host=sw1 force=yes' >/dev/null
 waitrun sw1 "$t1"
 expect 2 '![/system/scheduler/get [find name="cfm-agent"] disabled]' "sw1: apply switches the agent scheduler on again"
+# The new device key also has to reach the backup manager, without another change of a secret (DS2.3.1, second site
+# 2026-12-26: a device adopted after the backup was missing there, it could not have managed it)
+[ "$(vver)" != "$vv0" ] && ok "enroll counts up the vault version" || bad "enroll: vault version still $vv0"
+ssync; sn=$(mgr ':global cfmInvLoad; :put ("S=" . ([$cfmInvLoad]->"sw1"->"serial"))' | grep -o 'S=.*' | cut -d= -f2-)
+[ -n "$(vh 1 "mac.$sn")" ] && [ "$(vh 3 "mac.$sn")" = "$(vh 1 "mac.$sn")" ] && ok "cm2 has the new device key of sw1" || bad "cm2: device key of sw1 $(vh 3 "mac.$sn") != $(vh 1 "mac.$sn")"
 
 [ "$fail" != "$f14" ] && cm2diag 14b
 }
@@ -1873,9 +1898,11 @@ rv=$(mgr '$cfmRelease msg=" self.name" all=yes' | grep -o 'Release v[0-9]*' | tr
 agentwait 2 "$rv" sw1 && ok "sw1 applied v$rv (self.name)" || bad "Apply v$rv (self.name): sw1 $(stat sw1 res)"
 mgr '$cfmSecretPush host=sw1' >/dev/null
 expect 2 '[/ip/dns/static/get [find where name="dns.internal" and type="A"] address] = 192.168.10.21 and [:tostr [/ip/service/get [find name="www" and !dynamic] available-from]] ~ "192.168.20.0/24"' "sw1: A record dns.internal, www for the zones until the certificate is there"
-for _ in $(seq 1 45); do r 2 ':put [:len [/file/find where name="cfm-ram/out/tls.csr"]]' | tail -1 | grep -qx 1 && break; sleep 4; done
-mgr ':global cfmCollect; $cfmCollect' >/dev/null
-get 1 cfm/state/sw1/tls.csr "$T/csr-sw1.pem"
+# with renew=25 and 20 days from the test CA there is always a CSR already, first still the old one: wait for the new names
+for _ in $(seq 1 45); do
+  mgr ':global cfmCollect; $cfmCollect' >/dev/null; get 1 cfm/state/sw1/tls.csr "$T/csr-sw1.pem"
+  openssl req -in "$T/csr-sw1.pem" -noout -text 2>/dev/null | grep -q "DNS:sw1.internal, DNS:dns.internal" && break; sleep 4
+done
 openssl req -in "$T/csr-sw1.pem" -noout -text 2>/dev/null | grep -q "DNS:sw1.internal, DNS:dns.internal" && ok "CSR of sw1 names sw1.internal and dns.internal" || { bad "CSR without dns.internal"; openssl req -in "$T/csr-sw1.pem" -noout -text 2>&1 | grep -A1 "Alternative" | tail -2; }
 o=$(python3 "$ROOT/tools/cert-signer/cfm-cert-signer.py" -c "$T/signer.json" 2>&1)
 echo "$o" | grep -q "dns.internal" && ! echo "$o" | grep -q "$(txr TCS015 d=sw1 c=sw1.internal)" && ok "signer without extra_names rejects the additional name" || { bad "signer signs without extra_names"; echo "$o" | tail -3; }
@@ -2080,6 +2107,9 @@ hkfp() { r "$1" ':put [/ip/ssh/get host-key-fingerprint]' | tail -1 | tr -d ' =\
 # khfetch: fetch sw1 -> cm1 as cfm with $cfmExec from cm1 (from the admin console /tool/fetch would use the key of the
 # admin, only cfm has it - TODO 35); fetches a file of the download (names of manifests are obfuscated)
 khfetch() { mgr ':global cfmExec; :local c ":onerror e in={ /tool/fetch url=\"sftp://192.168.10.2/cfm/dl/vlans.rsc\" user=cfmd-sw1 dst-path=e2e-kh.txt as-value; :put FETCH-OK } do={ :put (\"FETCH-ERR \" . \$e) }; /file/remove [find where name=\"e2e-kh.txt\"]"; :put ("KF=" . ([$cfmExec ip=192.168.10.21 cmd=$c]->"output"))' | sed -n 's/^KF=//p'; }
+# not set: warning that pin becomes the default (TODO 130, DS1.5.2); "off" is a decision, pin needs none
+hkw() { mgr ':global e2eGk [/file/get [/file/find name="cfm/work/global.rsc"] contents]; :global cfmCheck; :local f [/file/find name="cfm/work/global.rsc"]; /file/set $f contents=($e2eGk . ":set (\$cfmG->\"sshHostKeys\") \"'"$1"'\"\n"); :local c [$cfmCheck]; /file/set $f contents=$e2eGk; :local n 0; :foreach e in=($c->"warn") do={ :if ($e ~ "^cfm-CHK248 ") do={ :set n ($n + 1) } }; :local x 0; :foreach e in=($c->"err") do={ :if ($e ~ "sshHostKeys") do={ :set x ($x + 1) } }; :put ("HK=" . $n . "/" . $x)' | tr -d '\r' | sed -n 's/^HK=//p'; }
+[ "$(hkw "") $(hkw off) $(hkw pin) $(hkw nein)" = "1/0 0/0 0/0 0/1" ] && ok "\$cfmCheck: sshHostKeys not set warns (CHK248), off and pin do not, anything else is an error" || bad "CHK248: empty $(hkw ""), off $(hkw off), pin $(hkw pin), other $(hkw nein)"
 mgr ':global e2eGk [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eGk . ":set (\$cfmG->\"sshHostKeys\") \"pin\"\n")' >/dev/null
 out=$(mgr ':global cfmCheck; :foreach e in=([$cfmCheck]->"err") do={ :put ("ERR " . $e) }')
 echo "$out" | grep -q "^ERR" && { bad "\$cfmCheck with pin"; echo "$out" | grep "^ERR" | head -3; } || ok "\$cfmCheck: pin without errors (every manager address has a host key)"
@@ -2096,6 +2126,8 @@ waitrun sw1 "$t0"
 [ "$(stat sw1 t)" != "$t0" ] && [ "$(stat sw1 res)" = ok ] && ok "push cm1 -> sw1, pull sw1 -> cm1 and status back with host key checks" || bad "push/pull with pin: $(stat sw1 res)"
 mgr ':put ("SP=" . [$cfmSecretPush host=sw1])' | grep -q "SP=1" && ok "secret push with host key check" || bad "secret push with pin"
 mgr ':put ("HS=" . [$cfmHostKeySave])' | grep -q "HS=2" && expect 1 '[:len [/ppp/secret/find where name="cfm:hostkey.cm1"]] = 1 and [:len [/ppp/secret/find where name="cfm:hostkey.cm2"]] = 1' "vault: private host keys of cm1 and cm2" || bad "\$cfmHostKeySave"
+ssync; [ -n "$(vh 1 hostkey.cm1)" ] && [ "$(vh 3 hostkey.cm1)" = "$(vh 1 hostkey.cm1)" ] && ok "backup manager has the private host key of cm1 (DS2.3.1)" || bad "cm2: hostkey.cm1 $(vh 3 hostkey.cm1) != $(vh 1 hostkey.cm1)"
+vv0=$(vver); mgr '$cfmHostKeySave' >/dev/null; [ "$(vver)" = "$vv0" ] && ok "\$cfmHostKeySave without a change: same vault version" || bad "\$cfmHostKeySave counts up without a change: $vv0 -> $(vver)"
 # wrong key on sw1: SFTP to cm1 refused, $cfmTrust repairs it
 r 2 '/ip/ssh/known-hosts/remove [find where host="192.168.10.2" or host="::ffff:192.168.10.2"]; /ip/ssh/known-hosts/add host=192.168.10.2 key="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKnHlTziq2QWwz0S2P2tHaqqLbnz0gWdehAafAPv5ukf" comment="cfm:kh:m"' >/dev/null
 khfetch | grep -q "host key not trusted" && ok "sw1 refuses cm1 with a wrong host key" || bad "sw1 accepted a wrong host key of cm1"
@@ -2276,11 +2308,13 @@ back; mgr "$(kitcmd sw1 2)" >/dev/null; waitfor 2 "[:len [/log/find where messag
 # without a backup: file on the device, then adopt again
 r 2 '/file/remove cfm/pre.backup' >/dev/null
 out=$(r 1 "$(kitcmd sw1 1)"); echo "$out" | grep -q "$(txr TRK016)" && ok "without a backup: clear message, nothing changed" || bad "without a backup: $(echo "$out" | tail -1)"
+# here without the line for the RAM disk: the agent has to cope with the empty shell cfm-ram by itself (TODO 137)
+grep -v 'slot=cfm-ram' "$k/sw1.rsc" > "$LAB/kit-noram.rsc"; echo "put $LAB/kit-noram.rsc cfm/rescue.rsc" | put 2
 wipe
 printf '/import cfm/rescue.rsc\n' | python3 console.py "$LAB/vm2.serial" | grep -q "^$(txr TRK013) sw1, " && back && ok "one line at the console: script from the device" || bad "import at the console"
+expect 2 '[:tostr [/file/get "cfm-ram" type]] = "disk" and [:len [/disk/find]] = 0' "cfm-ram is only the shell of the RAM disk"
 mgr '$cfmEnroll name=sw1 ip=192.168.10.21' | grep -q "Enrolled" && ok "adopted again under the same name" || bad "Enroll sw1"
-# its state file survived and says v$v0 is applied, so only force brings the rest back
-mgr "$(kitcmd sw1 2)" >/dev/null
+# its state file survived and says v$v0 is applied - $cfmEnroll makes the device forget that, no force needed (TODO 137)
 waitfor 2 "[:len [/log/find where message~\"^cfm-APL070:$v0 \"]] > 0" 240 && [ "$(statw sw1 res)" = ok ] && expect 2 '[:len [/ip/firewall/filter/find]] > 5 and [:len [/ip/route/find where comment="cfm:rt:default"]] < 2' "everything of cfm back (v$v0)" || bad "sw1 after enroll: v$(stat sw1 v) $(stat sw1 res)"
 o=$(shape); [ "$o" = "$h0" ] && ok "ports and VLANs as before (adopted)" || { bad "ports and VLANs differ (adopted)"; diff <(echo "$h0") <(echo "$o"); }
 # the only manager without a configuration: back with its own vault backup, the password is asked for at the console
@@ -2290,6 +2324,20 @@ r 1 "$(kitcmd cm1 3 | head -1)" >/dev/null; r 1 "$(kitcmd cm1 3 | tail -1) passw
 waitfor 1 '[:len [/system/script/find where name~"^cfm-mgr-"]] > 10' 60 && [ "$(mgr ':global cfmVaultGet; :put [$cfmVaultGet "vaultpw"]' | tail -1)" = vault-lab-pw ] && ok "cm1 restored from its own vault backup" || bad "cm1 not restored from the vault backup"
 mgr "$(kitcmd cm1 2)" >/dev/null; sleep 5; waitfor 1 '[:len [/system/script/job/find where script="cfm-agent"]] = 0' 120
 [ "$(statw cm1 res)" = ok ] && [ "$(statw sw1 res)" = ok ] && [ "$(statw cm2 res)" = ok ] && ok "cm1 collects the status of all devices again" || bad "status after the restore: cm1 $(stat cm1 res), sw1 $(stat sw1 res), cm2 $(stat cm2 res)"
+# after Netinstall its files are gone as well: copy of cfm/ from before (scp -r as in the kit), then the vault backup
+local c="$LAB/kit-copy" hk n
+cpy() { printf '#!/bin/sh\necho ""\n' > "$LAB/askpass"; SSH_ASKPASS="$LAB/askpass" SSH_ASKPASS_REQUIRE=force timeout 120 scp -q -r "${O[@]}" -i "$LAB/lab_key" -P $((LABPORT+10)) "$@"; }
+hkey() { ssh-keyscan -t ed25519 -p $((LABPORT+10)) 127.0.0.1 2>/dev/null | cut -d' ' -f3; }
+rm -rf "$c"; mkdir -p "$c"; mgr '$cfmVaultBackup' >/dev/null; v0=$(mgr ':global cfmRings; :put ([$cfmRings]->"latest")' | tail -1); hk=$(hkey)
+cpy admin@127.0.0.1:cfm "$c/" && [ -s "$c/cfm/meta/rings.dat" ] && [ -s "$c/cfm/vault/cm1-vault.bak" ] && ok "copy of cfm/ on the PC ($(find "$c" -type f | wc -l) files)" || bad "copy of cfm/ incomplete"
+timeout 20 ./lab.sh ssh 1 '/system/reset-configuration no-defaults=yes skip-backup=yes' >/dev/null 2>&1; sleep 15; waitssh 1
+r 1 '/file/remove [find where name~"^cfm"]; :delay 1s' >/dev/null; expect 1 '[:len [/file/find where name~"^cfm" and name!="cfm-ram"]] = 0 and [:len [/file/find where name~"^cfm-ram/"]] = 0 and [:len [/system/script/find]] = 0' "cm1 like after Netinstall: no configuration, no files (only the empty shell cfm-ram stays, RouterOS does not remove it)"
+cpy "$c/cfm" admin@127.0.0.1: && ok "copy back on cm1 as admin without a password" || bad "copy not back on cm1"
+r 1 "$(kitcmd cm1 3 | head -1)" >/dev/null; r 1 "$(kitcmd cm1 3 | tail -1) password=vault-lab-pw" | tail -1; sleep 20; waitssh 1
+waitfor 1 '[:len [/system/script/find where name~"^cfm-mgr-"]] > 10' 60; mgr "$(kitcmd cm1 2)" >/dev/null; sleep 5; waitfor 1 '[:len [/system/script/job/find where script="cfm-agent"]] = 0' 120
+[ "$(statw cm1 res)" = ok ] && [ "$(statw sw1 res)" = ok ] && [ "$(statw cm2 res)" = ok ] && [ "$(hkey)" = "$hk" ] && ok "cm1 is back with its data and the same host key" || bad "after Netinstall: cm1 $(stat cm1 res), sw1 $(stat sw1 res), cm2 $(stat cm2 res), host key $([ "$(hkey)" = "$hk" ] && echo same || echo different)"
+n=$(mgr '$cfmRelease msg=" kit" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+[ "$n" = $((v0 + 1)) ] && for _ in $(seq 1 40); do [ "$(statw sw1 v)" = "$n" ] && break; sleep 3; done; [ "$(stat sw1 v)" = "$n" ] && [ "$(stat sw1 res)" = ok ] && ok "next release goes on with v$n, sw1 applies it" || bad "release after Netinstall: v$n instead of v$((v0 + 1)), sw1 v$(stat sw1 v) $(stat sw1 res)"
 }
 
 # ------------------------------------------------------------------ Procedure

@@ -51,16 +51,22 @@
 # RAM disk "cfm-ram" for short-lived data (DG4.7.1): on devices whose root is the flash (hAP, cAP, CRS with NAND, CHR)
 # every run would otherwise write manifest and status to the flash. Creates it if missing; returns "cfm-ram" or "" if
 # RouterOS does not create one. Same version in lib/agent.rsc and lib/mgr-core.rsc
+# The file type alone is not enough: a device that has lost its configuration keeps the mount point as a read-only
+# shell, still of type "disk", until the next reboot (TODO 137). Creating the disk again mounts it there
 :global cfmRamD do={
-  :local ok false
-  :onerror e in={ :set ok ([:tostr [/file/get "cfm-ram" type]] = "disk") } do={}
+  :local up do={
+    :local r false
+    :onerror e in={ :set r ([:tostr [/file/get "cfm-ram" type]] = "disk" and [:len [/disk/find where slot="cfm-ram" and mounted]] > 0) } do={}
+    :return $r
+  }
+  :local ok [$up]
   :if (!$ok) do={
     :onerror e in={
       :local f [:parse "/disk/add type=tmpfs slot=cfm-ram tmpfs-max-size=32M"]
       $f
       # it is only mounted a moment later
       :local w 0
-      :while (!$ok and $w < 10) do={ :delay 300ms; :set w ($w + 1); :onerror e2 in={ :set ok ([:tostr [/file/get "cfm-ram" type]] = "disk") } do={} }
+      :while (!$ok and $w < 10) do={ :delay 300ms; :set w ($w + 1); :set ok [$up] }
     } do={}
   }
   :if ($ok) do={ :return "cfm-ram" }

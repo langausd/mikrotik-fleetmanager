@@ -80,6 +80,8 @@ tools/upload-seed.sh admin@192.168.10.2 --overlay site --seed-inventory --bootst
   dem Overlay; fehlt dem Overlay eine Datei direkt in `work/` (z.B. `mlag.rsc`), nimmt das Skript die
   Vorlage und nennt sie. Ebenso nennt es Port-Profile der Vorlage, die in der `profiles.rsc` des Overlays fehlen
   (nur ein Hinweis, TODO 100).
+* Hostfiles, die du im Overlay gelöscht hast, bleiben auf dem Manager und damit im nächsten Release. Lösch sie dort von Hand:
+  `/file/remove cfm/work/hosts/<name>.post.rsc`. `$cfmDiff` zeigt sie danach unter „entfernt“.
 * `--seed-inventory` lädt auch `meta/inventory.rsc`. Das ist nur beim allerersten Mal sinnvoll und
   bricht ab, sobald auf dem Manager echte Seriennummern stehen (`--force` überschreibt trotzdem).
 * `--bootstrap [datei]` legt die Bootstrap-Datei ins Wurzelverzeichnis des Geräts (ohne Angabe:
@@ -393,7 +395,8 @@ tools/rescue-kit.py --manager <user>@<manager> --out site/rescue-kit --to-device
 tools/rescue-kit.py --state <dir> --out site/rescue-kit                              # aus einer Kopie, z.B. cfm-git-sync
 ```
 
-* **`index.html`:** Anleitung, Geräte, VLANs und Ports mit dem, was daran hängt. Braucht kein Netz, lässt sich ausdrucken.
+* **`index.html`:** Anleitung, Geräte, VLANs und Ports mit dem, was daran hängt. Braucht kein Netz, lässt sich ausdrucken. Falls
+  du nicht als `admin` hineinkommst, steht bei jedem Gerät auch der Befehl für Netinstall mit seinen Paketen, bei einem CHR nicht.
 * **`<gerät>.rsc`:** Name, Ports, Bridge mit VLANs, Management-Adresse und der Benutzer `cfm` mit den öffentlichen Schlüsseln
   der Manager. Es ändert nichts, wenn auf dem Gerät noch eine Konfiguration von cfm läuft. Router-Funktionen und WLAN fehlen,
   die kommen mit der Sicherung zurück.

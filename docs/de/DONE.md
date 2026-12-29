@@ -1,6 +1,6 @@
 # Erledigt
 
-Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 134).
+Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 138).
 Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
@@ -10,6 +10,13 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-28 (Pflege-Release 1.0.1):** Aus 49 die Länge der WLAN-Passphrasen in `$cfmCheck` (DW2.2.2), aus 130 die Warnung
+  ohne `sshHostKeys` (DS1.5.2), beides im Labor bestanden. Offen bleibt in 130 der neue Standard `"pin"`. Auf Hardware: Update
+  von 0.9.2-dev direkt auf 1.0.1-rc1 und 69 mit nur einem Router.
+* **Am 2026-12-27 (Pflege-Release 1.0.1):** 137 (Neuaufnahme eines Geräts, das nur seine Konfiguration verloren hat, DM3.5.1)
+  im Labor bestanden.
+* **Am 2026-12-26 (Pflege-Release 1.0.1):** 135 (Router mit VRRP vergleichen jede Minute Zustand und Dienste, DR1.5.2) und 136
+  (neue Vault-Einträge erreichen Backup-Manager und Vault-Backup, DS2.3.1) im Labor bestanden, Hardware folgt.
 * **Am 2026-12-27:** Release `1.0.0` auf GitHub, das erste ohne Pre-Release (Tag `v1.0.0` auf `v1.0.0-dev`, Kriterium DT1.3: rc2
   gut einen Tag am zweiten Standort mit elf Geräten ohne Befund, der gegen das Release spricht; Labor siehe
   [TEST-STATUS.md](TEST-STATUS.md#läufe-je-routeros-version)). 123 abgeschlossen: Import ohne Änderungen mit 1.0 auf dem CRS328
@@ -1081,7 +1088,7 @@ lief der Backup-Manager am 2026-11-08 an einem Standort (Ausfalltest bestanden);
 69. ~~**DNS-Selbstbedienung – Rest**~~ – *umgesetzt 2026-12-20 (DN3.2.1, Admin-Guide 8.14):* Anmeldung per https unter
     `self.name` (A-Eintrag auf `self.addr`, zweiter Name im Zertifikat der Router, Signer `extra_names`; http für die
     Zonen zu, sobald das Zertifikat ihn trägt); befristete Freischaltungen reicht der annehmende Router per REST an die
-    anderen weiter. Labor `e2e.sh` 14n, `e2e-vrrp.sh` 15; Hardware 2026-12-24 mit vier Routern bestanden, mit nur einem offen (TEST-STATUS). Früher: `www-ssl` für die
+    anderen weiter. Labor `e2e.sh` 14n, `e2e-vrrp.sh` 15; Hardware 2026-12-24 mit vier Routern bestanden, 2026-12-28 mit nur einem (TEST-STATUS). Früher: `www-ssl` für die
     Anmeldung; befristete Freischaltung auch auf den anderen Routern (VRRP-Wechsel).
 70. ~~**Umlaute im Syslog**~~ – *umgesetzt 2026-11-01 (DU3.4):* Log-Meldungen (`:log`, `$cfmLog`, `$cfmWarn`,
     `:error` des Agenten, Bootstrap) in ASCII, `rsc-check` Regel `log-ascii`; Labor-Greps angepasst; `e2e.sh` 405 grün. –
@@ -1709,6 +1716,32 @@ lief der Backup-Manager am 2026-11-08 an einem Standort (Ausfalltest bestanden);
 133. ~~**Code-Kommentare englisch**~~ – *erledigt 2026-12-25 (DG1.7.4, Nutzer)* (Rest von 108): Doku, Meldungen und Werkzeuge
     gab es in beiden Sprachen, die Kommentare im Code waren überwiegend deutsch. Jetzt sind sie überall englisch, die Vorlagen
     tragen beide Sprachen (`#de …`/`#en …`), der Generator behält die des Standorts. Code vorher und nachher verglichen.
+135. ~~**VRRP: Nach einem Wechsel bleiben DHCP und WireGuard selten auf einem Backup an**~~ – *erledigt 2026-12-26 mit 1.0.1
+    (DR1.5.2, Labor; Hardware offen)* (Rest von 110, DR1.5.1; Labor 2026-12-25,
+    `e2e-vrrp.sh` Schritt 6, 7.25.2): r1 fällt aus, cm1 (dritter Router) wird Master und in derselben Sekunde wieder Backup.
+    `on-master` fand `running` nach 5 s trotzdem wahr und schaltete `dhcp20`, `wg-admin` und den Standort-Tunnel ein, die
+    Wiederholung von `on-backup` nach 7 s schaltete nicht ab. So blieb es bis zum nächsten echten Wechsel, eine
+    Anfrage durch den Tunnel scheiterte. *Nachstellen gelang nicht:* 90 Wechsel mit r1 aus/an (in 40 davon 2600 Proben, nie
+    `running` und `backup` zugleich wahr) und 25-mal cm1 für 1,6 s eingefroren. Aufgetreten nur bei stark ausgelastetem Testrechner. Wege: `on-master`
+    und `on-backup` zusätzlich nach `backup` fragen; oder ein Minuten-Takt auf Routern mit VRRP, der auf einem Backup abschaltet.
+    *Entscheidung 2026-12-26 (Nutzer):* in 1.0 als bekannter Fehler, Behebung in 1.0.1 (Branch `v1.0.1-dev`).
+136. ~~**Backup-Manager bekommt neue Vault-Einträge nicht von selbst**~~ – *erledigt 2026-12-26 mit 1.0.1 (DS2.3.1, Labor;
+    Hardware offen)* (Hardware 2026-12-26, seit es den Backup-Manager gibt):
+    `$cfmEnroll` (`mac.<SN>`), die Registrierung mit Passwort (`init.<SN>`) und `$cfmHostKeySave` (`hostkey.<name>`) schreiben in
+    den Vault, zählen aber `ver` in `meta/vault.dat` nicht hoch. `$cfmSecretSync` und das Vault-Backup sehen deshalb nichts
+    Neues, bis sich irgendein Secret ändert. An einem Standort fehlte so ein im Dezember aufgenommenes Gerät auf dem
+    Backup-Manager; aufgefallen, weil er mit `sshHostKeys` `pin` dessen Host-Key nicht eintrug. Nach `$cfmPromoteManager` könnte
+    er für dieses Gerät keine Manifeste signieren. Abhilfe bis dahin: `$cfmSecretPush host=<backup>` und `$cfmVaultBackup`.
+137. ~~**Ein Gerät, das seine Konfiguration verloren hat, bleibt nach `$cfmEnroll` ohne Konfiguration**~~ – *erledigt
+    2026-12-27 mit 1.0.1 (DM3.5.1, Labor)* (Labor 2026-12-26,
+    `e2e.sh` Schritt 20, seit 1.0.0-rc1): Zwei Ursachen, beide nur, wenn die Dateien auf dem Gerät überlebt haben. (a) Auf
+    Geräten ohne `flash/` bleibt der Einhängepunkt der RAM-Disk `cfm-ram` als leere Hülle stehen
+    ([ROUTEROS-QUIRKS.md](ROUTEROS-QUIRKS.md)). `$cfmRamD` prüft nur den Typ der Datei und hält sie für die Disk, jeder Abruf des
+    Manifests scheitert, bis das Gerät neu startet. Die Aufnahme über das Onboarding-VLAN ist nicht betroffen, sie startet
+    das Gerät zweimal neu. Fix: auch den Eintrag in `/disk` prüfen. (b) `state.json` nennt die alte Version als angewendet, der
+    erste Lauf ändert deshalb nichts. Fix: `$cfmEnroll` startet den Agenten mit `force`. Bis dahin: Skript aus dem
+    Notfall-Kit (legt die Disk neu an), danach `$cfmPush host=<n> force=yes`.
+    *Umgesetzt:* (a) wie vorgeschlagen, (b) `$cfmEnroll` löscht den gemerkten Hash im `state.json` des Geräts statt `force`.
 
 ## Frühere Fassungen
 

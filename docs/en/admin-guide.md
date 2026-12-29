@@ -267,7 +267,7 @@ Two rules for all files:
 | `users` | admin users → group. Passwords: `$cfmSecret key=user.<name>` | |
 | `adminUser` | `disable`: switch off the factory user `admin` as soon as a user of your own is active. `keep`: leave it alone | `disable` |
 | `services` | enabled IP services with port, cfm switches off all others. Names as in RouterOS: `ssh`, `winbox`, `www` (not `http`), `www-ssl`, `api`, `api-ssl`, `telnet`, `ftp`, `reverse-proxy` | `ssh`, `winbox` |
-| `sshHostKeys` | `pin`: devices and managers check each other's SSH host keys (RouterOS 7.25 or later, chapter 13). Recommended | empty (off) |
+| `sshHostKeys` | `pin`: devices and managers check each other's SSH host keys (RouterOS 7.25 or later, chapter 13). Recommended. `off`: off on purpose. Empty is off as well, but `$cfmCheck` warns | empty (off) |
 | `mgrPath` | directory on the manager | `cfm` |
 
 **Network and services**
@@ -409,7 +409,7 @@ clients to the right AP and switch SSIDs.
 
 | Key | Meaning |
 |---|---|
-| `ssids` | per SSID a short key (only `a-z`, `0-9`) with `ssid`, `vlan` and `bands`. Passphrase: `$cfmSecret key=psk.<key>` |
+| `ssids` | per SSID a short key (only `a-z`, `0-9`) with `ssid`, `vlan` and `bands`. Passphrase: `$cfmSecret key=psk.<key>`, for WPA2 with 8 to 63 characters |
 | `master` | the most important SSID. It is on the air on all bands and keeps running when the CAPsMAN fails (9.1) |
 | `defaults` | defaults for all SSIDs: `sec`, `ft`, `ftOverDs` (fast roaming), `pmf`, `isolation`, `rrm`, `wnm` |
 | `fallback="yes"` | on an SSID: this one also keeps running when the CAPsMAN fails (9.1) |
@@ -494,6 +494,9 @@ Fixed addresses per VLAN. The name also becomes a DNS name (`printer.<domain>`):
   with NAT. The rules of the zone stay as they are.
 * **Moving to another VLAN:** the MAC may appear in several VLANs, the name may not. Give the old entry another name in
   the meantime (`printer-old`) and delete it afterwards.
+* **Device already on the network:** it keeps its previous address, often even after a reboot, while the name already points
+  to the new one. After the release, remove the old lease on the router that currently serves DHCP (with VRRP the master):
+  `/ip/dhcp-server/lease/remove [find where dynamic and address=192.168.30.57]`. Then reconnect or reboot the device.
 
 Without entries the file says `:global cfmLeases ({})`. Leases can also be added from outside, e.g. from Proxmox (11.8).
 
@@ -1961,11 +1964,19 @@ VLANs or devices have changed, and before every RouterOS update. With `--to-devi
 themselves. More in [tools/README.md](../../tools/README.md#rescue-kitpy).
 
 Do not adopt such a device again with `$cfmEnroll` right away: it gets a new key then, and its backup can no longer be
-opened. If there is no backup any more, this is the right way. Afterwards you need `$cfmPush host=<device> force=yes` once,
-otherwise it assumes that the version is already applied.
+opened. If there is no backup any more, this is the right way. The device then applies everything like a new one.
 
 **If it is your only manager,** its vault is gone too. It comes back with its own backup, which you can only open with
 `vaultpw`. You find the commands in the kit at this device. For this, the name of the file has to end in `.backup`, not in `.bak`.
+
+**You do not get in as `admin`?** After a press of the reset button the factory password applies again. You find it on the
+sticker of the device, on the box and in the quick guide. If you do not have it, install RouterOS again with Netinstall and an empty
+configuration, after that `admin` has no password. The steps and the command for every device are in the kit (step 4).
+Netinstall erases all files on the device. So put these on the laptop beforehand:
+
+* Netinstall and the RouterOS packages listed in the kit at the device.
+* With only one manager, a copy of its files: `scp -r admin@<manager>:cfm .`, a new one before every RouterOS update. It also
+  contains the backup of the vault, so you need `vaultpw` as well.
 
 **The primary manager fails.** All devices continue with their state, only changes are impossible. The backup manager
 reports the failure. If it takes longer, it takes over:
@@ -2003,7 +2014,8 @@ not placed where anyone can reach it.
 management VLAN could pose as a manager or as a device. They still cannot forge manifests, at most deliver an old one
 once more. Secrets are protected as well, unless someone sits right between the two and alters the traffic, only `pin`
 protects against that. We recommend the setting. On hardware
-it runs at one site with eleven devices; adopting new devices with it has only been checked in the lab. To enable: set the value, `$cfmCheck`, release. Back: delete the value, release.
+it runs at two sites with 15 devices; adopting new devices with it has only been checked in the lab. To enable: set the value, `$cfmCheck`, release. Back: set `"off"`, release.
+`pin` becomes the default in a later release; without an entry `$cfmCheck` therefore warns (`cfm-CHK248`), with `pin` or `off` it does not.
 The vault keeps the managers' keys in case one is replaced.
 
 **Renewing SSH keys** with `$cfmRekey host=<device> sftp=yes`, the managers last. Your own SSH then reports a changed

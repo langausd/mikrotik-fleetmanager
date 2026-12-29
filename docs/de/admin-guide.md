@@ -267,7 +267,7 @@ Zwei Regeln für alle Dateien:
 | `users` | Admin-Benutzer → Gruppe. Passwörter: `$cfmSecret key=user.<name>` | |
 | `adminUser` | `disable`: Werks-User `admin` abschalten, sobald ein eigener Benutzer aktiv ist. `keep`: nicht anfassen | `disable` |
 | `services` | eingeschaltete IP-Dienste mit Port, alle anderen schaltet cfm ab. Namen wie in RouterOS: `ssh`, `winbox`, `www` (nicht `http`), `www-ssl`, `api`, `api-ssl`, `telnet`, `ftp`, `reverse-proxy` | `ssh`, `winbox` |
-| `sshHostKeys` | `pin`: Geräte und Manager prüfen gegenseitig ihre SSH-Host-Keys (ab RouterOS 7.25, Kapitel 13). Empfohlen | leer (aus) |
+| `sshHostKeys` | `pin`: Geräte und Manager prüfen gegenseitig ihre SSH-Host-Keys (ab RouterOS 7.25, Kapitel 13). Empfohlen. `off`: bewusst aus. Leer ist auch aus, `$cfmCheck` warnt dann | leer (aus) |
 | `mgrPath` | Verzeichnis auf dem Manager | `cfm` |
 
 **Netz und Dienste**
@@ -411,7 +411,7 @@ richtigen AP bringst und SSIDs schaltest, erklärt Kapitel 9.
 
 | Schlüssel | Bedeutung |
 |---|---|
-| `ssids` | je SSID ein kurzer Schlüssel (nur `a-z`, `0-9`) mit `ssid`, `vlan` und `bands`. Passphrase: `$cfmSecret key=psk.<schlüssel>` |
+| `ssids` | je SSID ein kurzer Schlüssel (nur `a-z`, `0-9`) mit `ssid`, `vlan` und `bands`. Passphrase: `$cfmSecret key=psk.<schlüssel>`, für WPA2 mit 8 bis 63 Zeichen |
 | `master` | die wichtigste SSID. Sie sendet auf allen Bändern und auch dann weiter, wenn der CAPsMAN ausfällt (9.1) |
 | `defaults` | Vorgaben für alle SSIDs: `sec`, `ft`, `ftOverDs` (schnelles Roaming), `pmf`, `isolation`, `rrm`, `wnm` |
 | `fallback="yes"` | an einer SSID: auch diese sendet beim Ausfall des CAPsMAN weiter (9.1) |
@@ -496,6 +496,9 @@ Feste Adressen je VLAN. Der Name wird zugleich DNS-Name (`drucker.<domain>`):
   mit NAT. Die Regeln der Zone bleiben, wie sie sind.
 * **Umzug in ein anderes VLAN:** Die MAC darf in mehreren VLANs stehen, der Name nicht. Gib dem alten Eintrag so lange
   einen anderen Namen (`drucker-alt`) und lösch ihn danach.
+* **Gerät hängt schon im Netz:** Es behält seine bisherige Adresse, oft auch nach einem Neustart, während der Name schon auf
+  die neue zeigt. Lösch nach dem Release auf dem Router, der gerade DHCP gibt (mit VRRP der Master), das alte Lease:
+  `/ip/dhcp-server/lease/remove [find where dynamic and address=192.168.30.57]`. Danach das Gerät neu verbinden oder neu starten.
 
 Ohne Einträge steht dort `:global cfmLeases ({})`. Leases lassen sich auch von außen eintragen, etwa aus Proxmox (11.8).
 
@@ -1971,11 +1974,20 @@ Ports, VLANs oder Geräte geändert haben, und vor jedem RouterOS-Update. Mit `-
 Geräten selbst. Mehr in [tools/README_de.md](../../tools/README_de.md#rescue-kitpy).
 
 Nimm ein solches Gerät nicht gleich mit `$cfmEnroll` neu auf: Es bekommt dabei einen neuen Schlüssel, und seine Sicherung
-lässt sich nicht mehr öffnen. Gibt es keine Sicherung mehr, ist das der richtige Weg. Danach brauchst du einmal
-`$cfmPush host=<gerät> force=yes`, sonst hält es die Version für schon angewendet.
+lässt sich nicht mehr öffnen. Gibt es keine Sicherung mehr, ist das der richtige Weg. Das Gerät wendet danach alles an wie
+ein neues.
 
 **Trifft es deinen einzigen Manager,** ist auch sein Vault weg. Er kommt mit seinem eigenen Backup zurück, das du nur mit `vaultpw`
 öffnen kannst. Die Befehle stehen im Kit bei diesem Gerät. Die Datei muss dafür auf `.backup` enden, nicht auf `.bak`.
+
+**Du kommst nicht als `admin` hinein?** Nach einem Druck auf den Reset-Taster gilt wieder das Passwort ab Werk. Es steht auf dem
+Aufkleber des Geräts, auf dem Karton und im Quick Guide. Hast du es nicht, installierst du RouterOS mit Netinstall und leerer
+Konfiguration neu, danach hat `admin` kein Passwort. Die Schritte und den Befehl für jedes Gerät findest du im Kit (Schritt 4).
+Netinstall löscht alle Dateien auf dem Gerät. Leg deshalb vorher auf den Laptop:
+
+* Netinstall und die RouterOS-Pakete, die im Kit beim Gerät stehen.
+* Bei nur einem Manager eine Kopie seiner Dateien: `scp -r admin@<manager>:cfm .`, vor jedem RouterOS-Update neu. Darin steckt
+  auch das Backup des Vaults, du brauchst dazu also `vaultpw`.
 
 **Der Primary-Manager fällt aus.** Alle Geräte laufen mit ihrem Stand weiter, nur Änderungen gehen nicht. Der
 Backup-Manager meldet den Ausfall. Dauert es länger, übernimmt er:
@@ -2012,9 +2024,10 @@ nicht für jeden zugänglich aufgestellt.
 **SSH-Host-Keys prüfen** (`"sshHostKeys"="pin"`, ab RouterOS 7.25). Ohne diese Einstellung könnte sich im
 Management-VLAN jemand als Manager oder als Gerät ausgeben. Manifeste kann er trotzdem nicht fälschen, höchstens ein
 altes noch einmal ausliefern. Auch Secrets sind geschützt, außer jemand sitzt genau zwischen beiden und verändert den
-Verkehr, davor schützt nur `pin`. Wir empfehlen die Einstellung. Auf Hardware läuft sie an einem
-Standort mit elf Geräten; neue Geräte damit aufzunehmen ist bisher nur im Labor geprüft.
-Einschalten: Wert setzen, `$cfmCheck`, releasen. Zurück: Wert löschen, releasen. Der Vault hebt die Schlüssel der Manager für den Fall eines Austauschs auf.
+Verkehr, davor schützt nur `pin`. Wir empfehlen die Einstellung. Auf Hardware läuft sie an zwei
+Standorten mit 15 Geräten; neue Geräte damit aufzunehmen ist bisher nur im Labor geprüft.
+Einschalten: Wert setzen, `$cfmCheck`, releasen. Zurück: `"off"` setzen, releasen. In einem späteren Release wird `pin`
+Standard; ohne Eintrag warnt `$cfmCheck` deshalb (`cfm-CHK248`), mit `pin` oder `off` nicht. Der Vault hebt die Schlüssel der Manager für den Fall eines Austauschs auf.
 
 **SSH-Schlüssel erneuern** mit `$cfmRekey host=<gerät> sftp=yes`, die Manager zuletzt. Dein eigenes SSH meldet danach
 einmal einen geänderten Schlüssel (`ssh-keygen -R <adresse>`). Mit Git-Sicherung braucht auch der Git-Host den neuen

@@ -280,7 +280,7 @@
 # ---------- Onboarding ----------
 :global cfmEnroll do={
   :global cfmLower
-  :global cfmMB; :global cfmExec; :global cfmInvLoad; :global cfmInvSave; :global cfmVaultSet
+  :global cfmMB; :global cfmExec; :global cfmInvLoad; :global cfmInvSave; :global cfmVaultSet; :global cfmVaultBump
   :global cfmManifests; :global cfmWrite; :global cfmRings; :global cfmG; :global cfmLoadData; :global cfmHostName
   :local nn [$cfmHostName $name]
   :if ([:len $nn] > 0 and $nn != $name) do={ :put ({%ONB022 name=$name nn=$nn%}) }
@@ -344,6 +344,7 @@
   # 4) create the MAC key, store it in the vault and write it to the device over SSH
   :local k [:rndstr length=64 from="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"]
   $cfmVaultSet ("mac." . $serial) $k
+  $cfmVaultBump
   $cfmManifests
   # from here on the device counts as adopted: with pin enter its key instead of the trusted address
   $cfmKhLocal
@@ -363,6 +364,9 @@
   :set c ($c . "/system/script/remove [find where name=\"cfm-conf\"]; /system/script/add name=cfm-conf policy=read comment=\"cfm-sys:conf\" source=\"" . $conf . "\";")
   :set c ($c . "/tool/fetch url=\"sftp://" . $p0 . "/" . ($cfmG->"mgrPath") . "/archive/v" . $v . "/lib/agent.rsc\" user=" . $du . " dst-path=cfm/agent-init.rsc as-value; :delay 1s; :local ax [/file/get cfm/agent-init.rsc contents]; /file/remove cfm/agent-init.rsc; :if ([:convert \$ax transform=sha512 to=hex] != \"" . $ah . "\") do={ :error \"agent.rsc: hash\" };")
   :set c ($c . "/system/script/remove [find where name=\"cfm-agent\"]; /system/script/add name=cfm-agent comment=\"cfm-sys:agent\" policy=ftp,reboot,read,write,policy,test,password,sensitive source=\$ax;")
+  # Device that has lost its configuration but not its files (TODO 137): state.json still says that the version is
+  # applied. Forget that (hash and "bad"), so the first run applies everything like on a new device; unreadable: remove
+  :set c ($c . ":foreach f in=[/file/find where name=\"cfm/state.json\" or name=\"flash/cfm/state.json\"] do={ :onerror e in={ :local s [:deserialize from=json [/file/get \$f contents]]; :set (\$s->\"mfh\"); :set (\$s->\"bad\"); /file/set \$f contents=[:serialize to=json \$s] } do={ :onerror e2 in={ /file/remove \$f } do={} } };")
   # noapply=yes: check an existing device first - scheduler off, no first run. Afterwards $cfmPlan host=<n>, apply with
   # $cfmExec ip=<ip> cmd="/system/scheduler/enable [find name=cfm-agent]" + $cfmPush host=<n>
   :local sdis "no"; :if ($noapply = "yes") do={ :set sdis "yes" }
@@ -556,7 +560,7 @@
 # Store the private host key of a manager in the vault (hostkey.<n>): prv = PEM, otherwise fetch it from the manager
 # (ssh-exec; the primary at itself without SSH). For $cfmHostKeySave and enroll/key change
 :global cfmHostKeyVault do={
-  :global cfmVaultSet; :global cfmPemB64; :global cfmExec; :global cfmBetween; :global cfmInvLoad
+  :global cfmVaultSet; :global cfmVaultGet; :global cfmVaultBump; :global cfmPemB64; :global cfmExec; :global cfmBetween; :global cfmInvLoad
   :local p [:tostr $prv]
   :if ([:len $p] = 0) do={
     :local d ([$cfmInvLoad]->$name)
@@ -577,7 +581,7 @@
   }
   :local b [$cfmPemB64 $p]
   :if ([:len $b] < 40) do={ :return false }
-  $cfmVaultSet ("hostkey." . $name) $b
+  :if ([$cfmVaultGet ("hostkey." . $name)] != $b) do={ $cfmVaultSet ("hostkey." . $name) $b; $cfmVaultBump }
   :return true
 }
 # $cfmHostKeySave [host=<manager>]: save the private host keys of all managers (or one) in the vault

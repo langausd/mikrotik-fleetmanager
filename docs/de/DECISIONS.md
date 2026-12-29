@@ -1090,6 +1090,38 @@ nicht nachbauen. Weil jeder Weg über die Konsole ohne Geheimnis auskommt, darf 
 ohne Kit helfen zwei getippte Zeilen (alle Ports in eine Bridge ohne VLAN-Filter), denn eine solche Bridge reicht
 getaggte Frames unverändert weiter. Offen: das Skript auch nach einem Werksreset starten (Branding-Paket, TODO 138).
 
+##### <a id="dm3.5.1"></a>DM3.5.1 · Neuaufnahme nach verlorener Konfiguration
+
+*2026-12-27 · technisch, nicht abgefragt (TODO 137)*
+
+**Befund (Labor):** Verliert ein Gerät seine Konfiguration, aber nicht seine Dateien, blieb es nach `$cfmEnroll` ohne
+Konfiguration. Auf Geräten ohne `flash/` hielt der Agent die leere Hülle der RAM-Disk (DG4.7.1) für die Disk und konnte dort
+nichts schreiben. Außerdem nannte `state.json` die Version weiter als angewendet.
+
+**Entscheidung:** `$cfmRamD` verlangt zusätzlich einen eingehängten Eintrag in `/disk` und legt die Disk sonst neu an.
+`$cfmEnroll` löscht im `state.json` des Geräts den Hash des letzten Manifests und die Sperre `bad`. Der erste Lauf wendet
+dann alles an wie auf einem neuen Gerät. Alles andere darin bleibt (Zertifikat, Firmware, Auftrag für ein Update).
+
+**Verworfen:** den ersten Lauf mit `force` starten. Scheitert er, etwa weil der Manager gerade nicht antwortet, ändert der
+nächste Lauf nach Plan wieder nichts. Auch nach `noapply=yes` fehlte es.
+
+##### <a id="dm3.5.2"></a>DM3.5.2 · Netinstall als Weg ohne Passwort
+
+*2026-12-29 · Nutzer*
+
+**Befund:** Das Kit setzte voraus, dass man an der Konsole hineinkommt. Setzt der Reset-Taster ein Gerät zurück, gilt aber
+wieder das Passwort vom Aufkleber, und im Rack ist der oft nicht zu lesen. Am laufenden Gerät lässt es sich laut Forum nicht auslesen,
+`$defconfPassword` gibt es nur im Skript der Werks-Konfiguration.
+
+**Entscheidung:** Das Kit beschreibt Netinstall mit leerer Konfiguration (`-e`) als letzten Weg, danach hat `admin` kein
+Passwort. Der Befehl steht bei jedem Gerät fertig da, Version, Architektur und Pakete kommen aus `status.dat`. Beim einzigen
+Manager kommt der Weg für seine Dateien dazu: vorher eine Kopie von `cfm/` per `scp`, danach zurückspielen und das Backup des
+Vaults laden. Ohne die Kopie fehlen Inventar und Versionen.
+
+**Technisch:** `-a 192.168.88.3` statt `-i`, dann sucht `netinstall-cli` den Anschluss selbst. Kein `--mac`: `status.dat`
+nennt die MAC der Bridge, gestartet wird mit der des Ports `BOOT` oder `ether1`. Die Werte meldet das Gerät, der Befehl läuft
+als root, deshalb kommen nur einfache Namen hinein.
+
 ## <a id="ds"></a>DS · Sicherheit
 
 ### <a id="ds1"></a>DS1 · Identität und Integrität
@@ -1216,6 +1248,10 @@ Standard machen** · so lassen
 Versionsprüfung stünde im Notfall im Weg: Ein beförderter Backup-Manager oder ein Manager ohne `rings.dat` liefert
 womöglich kleinere Nummern aus.
 
+**Nachtrag 2026-12-27 (Nutzer):** Die Warnung vor dem neuen Standard kommt schon mit 1.0.1. Ohne Eintrag `sshHostKeys` in
+`global.rsc` meldet `$cfmCheck` `cfm-CHK248`. `"off"` galt schon als „aus“, heißt jetzt „bewusst aus“ und bleibt es auch, wenn
+`pin` Standard wird. Am Verhalten ändert 1.0.1 nichts.
+
 ### <a id="ds2"></a>DS2 · Secrets und Sicherung
 
 #### <a id="ds2.1"></a>DS2.1 · Rück-Export ohne Secrets
@@ -1249,6 +1285,26 @@ womöglich kleinere Nummern aus.
 **Verworfen:** Vault-Datei mit Skript-Crypto
 
 **Umsetzung:** Vault-Einträge sind deaktivierte `/ppp secret` namens `cfm:<key>`. Das Passwortfeld ist *sensitive*: Es fehlt im Export, ist aber im AES-verschlüsselten `/system backup` enthalten (zentrales Passwort). `$cfmVaultBackup` legt es in `vault/` ab, der Git-Hook spiegelt es.
+
+##### <a id="ds2.3.1"></a>DS2.3.1 · Jeder neue Vault-Eintrag zählt die Version hoch
+
+*2026-12-26 · Befund auf Hardware (TODO 136), Behebung in 1.0.1*
+
+**Frage:** Backup-Manager und Vault-Backup holen sich den Vault nur, wenn `ver` in `meta/vault.dat` steigt. Das tat bisher nur
+`$cfmSecret` und `$cfmRekey`. Aufnahme (`mac.<SN>`), Registrierung mit Passwort (`init.<SN>`) und `$cfmHostKeySave`
+(`hostkey.<name>`) schrieben still. An einem Standort fehlte ein Gerät deshalb fast drei Wochen auf dem Backup-Manager; nach
+einer Übernahme hätte er ihm kein Manifest signieren können. Und der mit DS1.5.1 versprochene Host-Key des Primary kam dort
+nicht von selbst an.
+
+**Entscheidung:** `$cfmVaultBump` zählt hoch, aufgerufen von allen drei Wegen und von `$cfmRekey`. `$cfmHostKeySave` nur, wenn
+sich der Schlüssel geändert hat.
+
+**Verworfen:** eigene Version nur für Backup-Manager (ein zweiter Zähler für einen seltenen Vorgang) · in `$cfmVaultSet` selbst
+hochzählen (`$cfmSecret` und `$cfmWgKey` schreiben `vault.dat` danach mit weiteren Feldern und überschrieben den Wert).
+
+**Begründung:** Nach einer Aufnahme bekommen dadurch alle Geräte einmal den Secret-Push. Er setzt dieselben Werte noch einmal,
+`$cfmRekey` macht es seit jeher so. Bestehende Lücken schließt der nächste Eintrag oder einmal
+`$cfmSecretPush host=<backup-manager>`. Labor: `e2e.sh` 14b und 14t.
 
 #### <a id="ds2.4"></a>DS2.4 · Externe Sicherung über einen Git-Host
 
@@ -2033,6 +2089,32 @@ Die Rolle fragte für den DHCP-Server den Zustand des VRRP-Interface ab; im Prob
 **Verworfen:** `on-master` prüft nach der Wartezeit zusätzlich, ob ein anderer Master zu hören ist (genauer, aber aufwendiger und im Labor schwer nachzustellen) · nur beobachten.
 
 **Begründung:** Abschalten auf einem Backup ist ungefährlich; ist er nach 7 s wieder Master, bleibt alles an. Wie bei DR1.5 startet die geänderte `on-backup` das VRRP-Interface beim ersten Release einmal neu (kurzer Wechsel je VLAN, Release-Notes 0.9.1). Umsetzung: Rolle `router`, Labor `e2e-vrrp.sh`.
+
+#### <a id="dr1.5.2"></a>DR1.5.2 · Dienste und VRRP-Zustand jede Minute vergleichen
+
+*2026-12-26 · Nutzer (TODO 135: Behebung in 1.0.1), Weg technisch*
+
+**Frage:** Im Labor (7.25.2, drei Labore zugleich, Swap voll) wurde der dritte Router in derselben Sekunde Master und wieder
+Backup. `on-master` fand `running` nach 5 s trotzdem wahr und schaltete DHCP und die Tunnel ein, die Wiederholung von
+`on-backup` nach 7 s (DR1.5.1) fand es immer noch wahr und schaltete nicht ab. Betroffen war eins von drei VLANs mit demselben
+Ausflug. Beide Skripte fragen nur je einmal; liegt die Antwort von RouterOS länger daneben, bleibt der falsche Zustand bis zum
+nächsten Wechsel oder Apply.
+
+**Entscheidung:** Das Skript `cfm-vrrp` läuft auf Routern mit VRRP jede Minute und vergleicht je VLAN `running` mit DHCP, im
+WAN-VLAN auch mit `wg-admin` und `wg-site-*`. Passt es nicht, prüft es nach 8 s noch einmal, länger als beide Wartezeiten, damit
+ein normaler Wechsel oder ein Ausflug nicht zählt. Passt es dann immer noch nicht, startet es `on-master` bzw. `on-backup`
+dieses Interfaces und meldet `cfm-RTR007`. Das wirkt in beide Richtungen: Ein Master ohne DHCP wäre schlimmer als zwei Router mit.
+
+**Verworfen:** in `on-master`/`on-backup` zusätzlich `backup` abfragen (`running` und `backup` waren in 2600 Proben nie zugleich
+wahr, die Abfrage hilft also kaum; und jede Änderung an den Skripten startet beim Update die VRRP-Interfaces neu, DR1.5) ·
+längere Wartezeiten (derselbe Einwand, und die Grenze ist unbekannt) · nur der tägliche Reapply (bis zu einem Tag zwei
+DHCP-Server).
+
+**Begründung:** Die Ursache ließ sich nicht nachstellen: rund 800 Wechsel Master → Backup in derselben Sekunde auf einem
+eigenen Aufbau (3 CHR, 10 VLANs), zum größten Teil mit überlastetem Router (15 % einer CPU), ohne einen Treffer. Der Abgleich
+braucht sie nicht zu kennen. Im Normalfall liest er nur, schreibt also nichts auf den Flash. Grenze: Meldet RouterOS dauerhaft
+einen falschen Zustand, hilft auch er nicht. Wer DHCP am Master von Hand abschaltet, hat es nach einer Minute zurück; dafür
+gibt es `dhcp` in `vlans.rsc`. Labor: `e2e-vrrp.sh` 9b.
 
 #### <a id="dr1.6"></a>DR1.6 · VRRP-IDs über VID 255 vorab prüfen
 
@@ -2975,6 +3057,24 @@ WireGuard; Benutzerpasswörter lassen sich nicht lesen): Jede Änderung eines PP
 
 **Begründung:** So verhält sich eine SSID mit PPSK wie erwartet (normale Passphrase → VLAN der SSID); der Handtest
 am 2026-11-04 bestätigte den Eintrag ohne VLAN. Rückbau: Eintrag und Schlüssel entfernen, dann gilt wieder nur PPSK.
+
+##### <a id="dw2.2.2"></a>DW2.2.2 · Länge der Passphrasen prüfen
+
+*2026-12-27 · Nutzer (TODO 49), für 1.0.1*
+
+**Frage:** RouterOS 7.26 erzwingt für WPA2-PSK 8 bis 63 Zeichen. `$cfmCheck` sah bisher nur, ob eine Passphrase im Vault fehlt.
+Warnung oder Fehler?
+
+**Entscheidung:** Fehler nur, wo RouterOS heute schon ablehnt: an SSIDs mit PPSK außerhalb von 8 bis 64 Zeichen (`cfm-CHW091`),
+für die PPSK-Einträge und für die normale Passphrase der SSID, die dort auch ein Eintrag ist (DW2.2.1). Der Secret-Push oder
+der Apply am CAPsMAN scheiterte sonst. Sonst Warnung (`cfm-CHW090`), wenn eines der Bänder WPA2 anbietet. Nichts bei reinem
+WPA3, dafür gilt die Regel nicht. Die Meldung nennt den Schlüssel im Vault, nie den Wert oder seine Länge.
+
+**Begründung:** Ein Fehler für alle hielte nach einem Pflege-Release Releases an, die heute durchgehen (DG1.6). Am Profil
+nimmt auch 7.26rc4 jede Länge an ([Eigenheiten](ROUTEROS-QUIRKS.md)), was dann am Radio passiert, ist offen. Mit 7.26 stable
+nachsehen und die Schwere neu bewerten.
+
+**Verworfen:** Prüfung in `$cfmSecret` (kennt die SSID und ihre Sicherheit nicht).
 
 #### <a id="dw2.3"></a>DW2.3 · Wi-Fi 7 (MLO) und 6 GHz
 
@@ -5021,3 +5121,14 @@ ist. DT1.3 mit 1.0.0-rc2: seit dem 26.12. nachts an elf Geräten, der Code auf d
 Das Notfall-Kit (DM3.5) kam danach noch dazu, weil es nur Werkzeug und Doku ist. Bewusst mit bekannten Fehlern veröffentlicht:
 135, 136 und 137 folgen mit 1.0.1. Die Konfiguration, die der CRS328 beim Update auf RouterOS 7.25.3 verlor, hielt das Release
 nicht auf. Die Ursache ist offen, dafür gibt es das Kit und einen Hinweis in den Notes.
+
+### Pflege-Release 1.0.1 (2026-12-26)
+
+Nutzer: Der VRRP-Fehler aus dem Labor (TODO 135) hält 1.0 nicht auf, er steht dort als bekannter Fehler. 1.0.1 folgt bald
+danach, der Branch `v1.0.1-dev` entsteht schon vor dem Tag von 1.0.0. Dazu kommt der Befund vom selben Tag, dass dem
+Backup-Manager neue Geräteschlüssel fehlen (TODO 136). Geprüft wird 1.0.1 am ersten Standort und danach am zweiten, denn nur
+dort läuft VRRP.
+
+*Nachtrag 2026-12-27 (Nutzer):* Zwei neue Prüfungen in `$cfmCheck` kommen noch hinein, die Warnung zu `sshHostKeys` (TODO 130,
+DS1.5.2) und die Länge der WLAN-Passphrasen (aus TODO 49, DW2.2.2). Streng nach DG1.6 wären das neue Funktionen für 1.1. Sie
+ändern aber kein Verhalten, und die Warnung nützt nur, wenn sie früh kommt.

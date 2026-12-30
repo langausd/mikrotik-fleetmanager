@@ -1667,6 +1667,9 @@ networks may go (`"lan"="*wan,b"`).
 **If there is already a VPN between the internet routers,** add `"via"="wan"` for the time being. Then the names of the
 other site work even before the move. After step 3, switch the old VPN off right away.
 
+**Domains:** the two sites need different domains, one may lie below the other (`b.example.net` below `example.net`).
+Whatever a site then does not know in its own domain, it asks its internet DNS.
+
 **Checking:** `/interface/wireguard/peers/print` shows under `last-handshake` whether the tunnel is alive. The routers
 resolve names of the other site through the tunnel. Its management (management VLAN) is deliberately not reachable.
 

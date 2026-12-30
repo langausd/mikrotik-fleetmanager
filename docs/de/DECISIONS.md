@@ -2459,7 +2459,7 @@ der Router gehen über ihre Standardroute an den Internet-Router zurück (Verkeh
 asymmetrischer Weg). `$cfmShow` nennt den Zustand und lässt den Vorschlag für Routen am Internet-Router weg – dort
 führt dessen VPN die Netze. Eine Domain des einen Standorts unter der des anderen (`b.example` unter `example`) ist
 unkritisch: Eigene A-Einträge der Router gehen einer weitergeleiteten Oberdomain vor (Labor 7.25.2,
-[ROUTEROS-QUIRKS](ROUTEROS-QUIRKS.md)). Prüfung: `via` nur `wan` (Fehler), `via` mit `pubkey` (Warnung); CHK010 entfällt
+[ROUTEROS-QUIRKS](ROUTEROS-QUIRKS.md)) – *überholt, das gilt nur für bekannte Namen und A-Abfragen, siehe DR4.3.3.* Prüfung: `via` nur `wan` (Fehler), `via` mit `pubkey` (Warnung); CHK010 entfällt
 mit `via=wan`. Labor: `e2e-vrrp.sh` 5d (Weiterleitung und Freigabe ohne `pubkey`, Anfrage vom Internet-Router aus
 dem Standort-Netz beantwortet, aus einem anderen Netz nicht; mit `pubkey` keine Freigabe mehr, Hinweis in der Prüfung).
 
@@ -2476,6 +2476,35 @@ ist das Gateway nicht erreichbar, auch nicht mit Host-Route), `dst-nat` VIP:53 a
 weiter auf `vrrp<WAN>`), Weiterleitung an die echten Adressen der Router statt der VIP (geht, aber die Gegenseite
 müsste sie kennen, kein HA über die VIP). Mit DHCP am WAN (kein festes Gateway) legt cfm nichts an. Labor:
 `e2e-vrrp.sh` 5d mit `:delay` nach der NAT-Regel und Zähler; Tabelle, Route und Regeln verschwinden mit `pubkey`.
+
+##### <a id="dr4.3.3"></a>DR4.3.3 · Eigene Domain unter der eines anderen Standorts
+
+*2026-12-30 · TODO 139, Befund zwischen zwei Standorten*
+
+**Frage:** Standort B heißt `b.example`, Standort A `example`, beide leiten die Domain des anderen weiter. Was B unter seiner
+eigenen Domain nicht selbst beantwortet, passt auf die Weiterleitung von `example` und geht an A. A schickt es als
+`b.example` zurück an B, und so weiter, bis die Abfrage nach etwa 10 s abläuft. Das trifft unbekannte Namen, aber auch
+AAAA- und HTTPS-Abfragen **bekannter** Namen, die Browser und Betriebssysteme neben der A-Abfrage stellen.
+
+**Optionen (gewählt fett):** **B leitet seine eigene Domain an den eigenen Upstream (`FWD`, `cfm:dnsown`, Forwarder
+`cfm-upstream`), aber nur, wenn sie unter der eines gekoppelten Standorts liegt** · `NXDOMAIN` für die eigene Domain (keine
+Abfrage nach außen, aber Namen, die nur im öffentlichen DNS stehen, wären intern weg, und AAAA bekannter Namen bekäme
+„gibt es nicht“ statt „keine Adresse“) · A schickt B nichts zurück, was von B kommt (A sieht nur den Router von B, nicht den
+Ursprung; geht mit statischen Einträgen nicht) · nur dokumentieren und von Hand in `dns.rsc` `forward` eintragen (hilft nicht,
+wenn der Eintrag hinter der Weiterleitung des Standorts landet).
+
+**Begründung:** So verhält sich B wie ohne Kopplung: Unbekanntes in der eigenen Domain geht an den Upstream. Es reicht, wenn
+der Standort mit der längeren Domain die Schleife beendet, der andere braucht nichts. RouterOS nimmt bei `match-subdomain`
+den ersten Treffer der Liste, nicht die längste Domain. Deshalb setzt der Router die Weiterleitungen der Standorte und den
+eigenen Eintrag ans Ende der Liste, die längere Domain zuerst, und prüft das bei jedem Apply (`cfm-XST006` im Log, wenn er
+etwas verschiebt). Sonst verdeckten sie Einträge für einen Teil der Domain, die ein späteres Release hinten anfügt (`records`
+mit `sub`, `forward`). Das hilft auch bei mehreren Standorten, deren Domains ineinander liegen. Gibt es für die eigene
+Domain schon eine Weiterleitung (`allow` oder `forward` in `dns.rsc`, `allow` mit `*.` in `global.rsc`, von Hand), gilt
+diese, denn RouterOS lehnt einen gleichen zweiten Eintrag ab. Fällt der Eintrag aus `dns.rsc` weg, übernimmt der Router ihn im
+selben Apply als seinen. Ohne bekannten Upstream (DHCP am WAN, noch keine Adresse) legt
+cfm nichts an. Nebenwirkung: Mit dem eigenen Eintrag antwortet RouterOS auf unbekannte Namen der eigenen Domain mit
+„keine Adresse“ (`NOERROR`) statt `NXDOMAIN`. Labor: zwei CHR gegeneinander
+(vorher 10 s bis zum Fehler, danach 0,02 s), `e2e-vrrp.sh` 5d.
 
 #### <a id="dr4.4"></a>DR4.4 · DynDNS-Client auf den Routern
 

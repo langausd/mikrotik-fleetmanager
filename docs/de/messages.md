@@ -917,6 +917,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-XST002` | `Standort {sn}: Endpoint {eh} nicht auflösbar - Tunnel wartet auf die Gegenstelle bzw. cfm-wgsite` |
 | `cfm-XST003` | `Standort {sn}: pubkey fehlt - nur vorbereitet, ohne Routen und DNS (eigener Schlüssel: wgsitepub in $cfmShow)` |
 | `cfm-XST005` | `Standortkopplung: ` |
+| `cfm-XST006` | `DNS-Weiterleitungen der Standorte ans Ende der Liste gesetzt, längere Domain zuerst (DR4.3.3)` |
 
 <a id="xwg"></a>
 ## XWG – Feature-Modul `lib/router.wg.rsc`

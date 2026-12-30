@@ -1,16 +1,15 @@
 # TODO – geplante Verbesserungen
 
-## Übersicht offener Punkte (Stand 2026-12-27)
+## Übersicht offener Punkte (Stand 2026-12-30)
 
 Hier steht nur, was noch offen ist. Erledigtes mit Nummern, Verlauf und behobene Fehler: [DONE.md](DONE.md). Was auf
 Hardware noch zu prüfen ist: [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). Neue Punkte bekommen die nächste freie
-Nummer (zuletzt vergeben: 138).
+Nummer (zuletzt vergeben: 139).
 
 **Sicherheit**
 
 | Nr. | Punkt | Was fehlt |
 |---|---|---|
-| 134 | RouterOS 7.25.3 | schließt drei Sicherheitslücken; am zweiten Standort eingespielt (26.12.), am ersten offen |
 | 130 | Host-Keys prüfen als Standard | an beiden Standorten bestanden (26. und 28.12.); Aufnahme damit prüfen, danach zum Standard machen. `$cfmCheck` warnt ab 1.0.1 |
 | 25 | WebFig nur per HTTPS | `www` in den Management-Netzen abschalten |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Grundzüge entschieden (28.12.); Test mit dem Firmen-Laptop ([RADIUS.md](RADIUS.md) Abschnitt 7), dann Umsetzung |
@@ -300,10 +299,6 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     ([TEST-STATUS.md](TEST-STATUS.md)), die Aufnahme damit ist auf Hardware noch offen. Danach in einem späteren Release Standard. Die Warnung
     davor (`cfm-CHK248` ohne Eintrag) kommt mit 1.0.1. Zu klären: Der neue Standard ändert das Verhalten bestehender Sites,
     nach DG1.6 wäre das erst mit 2.0 erlaubt.
-134. **RouterOS 7.25.3** (erschienen 2026-12-07, gefunden 2026-12-25): enthält „improve security measures“ mit drei CVEs,
-    dazu Fixe für SSH, Port-Zustände im Switch-Chip nach einem Neustart und die Verzögerung nach falschen Anmeldungen. Labor mit
-    7.25.3 grün ([TEST-STATUS.md](TEST-STATUS.md)). Offen: ringweise einspielen. Danach gehen Downgrades nur noch bis
-    7.24.4 (DV1.7).
 138. **Grundkonfiguration nach einem Werksreset** (Nutzer 2026-12-26, DM3.5): Der Stub des Branding-Pakets (79) soll
     `cfm/rescue.rsc` starten, wenn die Datei auf dem Gerät liegt, sonst wie geplant ins Onboarding gehen
     ([NETINSTALL.md](NETINSTALL.md) O9). Zu klären: Wer ein Gerät absichtlich zurücksetzt, um es woanders einzusetzen, will

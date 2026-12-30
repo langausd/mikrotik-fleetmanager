@@ -161,6 +161,8 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   change with a standing tunnel, Fritz!Box routes for clients with the internet router as gateway, DNS names of the
   other side. *2026-11-13:* both sites prepared without `pubkey`, cloud DDNS reports (see the German version); the
   tunnel itself follows with measurement B (TODO 81).
+* **Own domain below that of another site** (DR4.3.3, TODO 139, lab 2026-12-30): release with 1.1 at the site with the longer
+  domain, then query an unknown name and AAAA of a known name from both sides. Both must be answered at once.
 * **Permits by domain and per client** (DR2.8, DR2.9, 2026-11-11; lab green 2026-11-12): does a real IoT device fill
   the address list via the router DNS (TTL, `address-list-extra-time`)? Rule with address + MAC on a VRRP router;
   `tuya` list at one site switched to domains (*rolled out 2026-11-13*: static entries out, `dnsal:` entries at the

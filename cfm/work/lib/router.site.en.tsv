@@ -4,3 +4,4 @@ XST002	L	Site {sn}: endpoint {eh} not resolvable - tunnel waits for the other si
 XST003	L	Site {sn}: pubkey missing - only prepared, without routes and DNS (own key: wgsitepub in $cfmShow)
 XST004	-	# cfm (role router, DR4.3): resolve endpoint names of the site-to-site link, set the address on change. Every apply rewrites it\n
 XST005	L	Site-to-site link: 
+XST006	L	DNS forwarding of the sites moved to the end of the list, longer domain first (DR4.3.3)

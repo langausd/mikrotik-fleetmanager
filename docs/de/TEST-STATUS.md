@@ -59,7 +59,7 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   VIP, `asymRouting`, Ausfall und Rückkehr des Masters, kurzer Master-Ausflug eines Backups, Ausfall zweier Router;
   seit 2026-11-11 Standortkopplung (Schritt 5d: Gegenstelle in einer VRF auf inet, Schlüssel, Tunnel am Master, Routen
   über die VIP, Policy, DNS-Weiterleitung; 6/7: Tunnel folgt dem Master; 12: Abbau) und DynDNS gegen `fake-ddns.py`
-  (DR4.3, DR4.4).
+  (DR4.3, DR4.4); seit 2026-12-30 dort auch die eigene Domain unter der des Standorts (DR4.3.3).
 * `e2e-mlag.sh`: LACP-Bonds, MLAG-Paar, isolierte VLANs und Aus/Ein eines Client-Ports nach dem Profilwechsel
   (TODO 109; 5 VMs, e1000-Karten).
 * `e2e-wizard.sh`: Konfigurations-Wizard (TODO 113): Site aus `wizard-lab.json` per `new-site.py --from`, Manager,
@@ -391,6 +391,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Versionen sind wieder da, das nächste Release zählt weiter. Der erste Lauf hatte ein ✘, weil der Test auch `cfm-ram` weg
   haben wollte; diese leere Hülle lässt RouterOS nicht löschen. Von Hand dazu `netinstall-cli` 7.25.3 mit den Optionen aus dem Kit an
   einer leeren x86-VM: `admin` ohne Passwort, Ordner per `scp` hin und zurück gleich.
+* **Eigene Domain unter der eines gekoppelten Standorts, 7.25.3 (2026-12-30, DR4.3.3, TODO 139):** `e2e-vrrp.sh` deutsch **272/272**,
+  neu in 5d: Reihenfolge der Weiterleitungen, Auflösung über den eigenen Upstream, vorhandener Eintrag von Hand, veralteter Eintrag
+  aus `dns.rsc`, später angefügter Eintrag mit Subdomains, Abbau. Zwei Läufe davor scheiterten an den Testdaten (Domain des
+  Standorts ohne Punkt, `cfm-CHK021`). Von Hand dazu zwei Router, die sich gegenseitig weiterleiten: vorher 10 s bis zum Fehler,
+  danach 0,02 s. Die übrigen Testskripte liefen nicht neu, geändert ist nur das Modul für die Standortkopplung und sein Aufruf.
 * **Notfall-Kit, 7.25.2 (2026-12-26, `e2e.sh` Schritt 20):** deutsch und englisch je 15/15. Gerät per Reset geleert, Skript
   über die serielle Konsole eingefügt, letzte Sicherung vom Manager aus geladen, Stand neu angewendet; dasselbe ohne Sicherung
   mit der Datei auf dem Gerät und `$cfmEnroll`; der Primary-Manager allein aus seinem Vault-Backup. Von Hand dazu: zwei
@@ -828,6 +833,9 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   stehendem Tunnel, Fritz!Box-Routen für Clients mit dem Internet-Router als Gateway, DNS-Namen der Gegenseite.
   *2026-11-13:* beide Standorte vorbereitet ohne `pubkey`, Cloud-DDNS meldet (siehe oben); der Tunnel selbst folgt mit
   der Messung B (TODO 81).
+* **Eigene Domain unter der eines anderen Standorts** (DR4.3.3, TODO 139, Labor 2026-12-30): Release mit 1.1 am Standort mit
+  der längeren Domain, danach an beiden Seiten einen unbekannten Namen und AAAA eines bekannten Namens abfragen. Beides muss
+  sofort beantwortet werden.
 * **Freigaben nach Domain und je Client** (DR2.8, DR2.9, 2026-11-11; Labor grün 2026-11-12): Füllt ein echtes IoT-Gerät die Adressliste über
   den Router-DNS (TTL, `address-list-extra-time`)? Regel mit Adresse + MAC an einem VRRP-Router; `tuya`-Liste an
   einem Standort auf Domains umgestellt (*2026-11-13 ausgerollt*: statische Einträge raus, `dnsal:`-Einträge am

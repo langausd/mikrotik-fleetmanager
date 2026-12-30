@@ -17,8 +17,8 @@
 # reachable afterwards?), short master excursion of a backup without DHCP/WG (DR1.5), reboot of the master, failure of
 # two routers. Site coupling (DR4.3): other side "site2" on inet (WireGuard wgs in a VRF with 192.168.77.0/24), first
 # only prepared without a pubkey (DR4.3.1), then tunnel on the master, routes through the management VIP on the backups,
-# zone site2 in the policy, DNS forwarding, asymRouting left out for its network (DR3.2.1); DynDNS (DR4.4) against
-# fake-ddns.py on the host.
+# zone site2 in the policy, DNS forwarding (also with the own domain below that of the site, DR4.3.3), asymRouting left
+# out for its network (DR3.2.1); DynDNS (DR4.4) against fake-ddns.py on the host.
 # Data: seed-vrrp/ (overlay over cfm/work).
 #   ./e2e-vrrp.sh [fresh]      fresh = VM disks new from the CHR image (default: always new)
 # ------------------------------------------------------------------
@@ -267,7 +267,7 @@ r 4 '/ip/address/add address=192.168.77.1/24 interface=wgs' >/dev/null
 spub=$(r 4 ':put ("K=" . [/interface/wireguard/get [find name=wgs] public-key])' | grep -o 'K=.*' | cut -d= -f2-)
 rm -f "$LAB/ddns.jsonl"; python3 ./fake-ddns.py $((LABPORT+92)) "$LAB/ddns.jsonl" "lab:geheim" & dpid=$!
 # first prepared without a pubkey (DR4.3.1, as at a real site: the key of the other side comes with its first release)
-wgsite() { printf ':global cfmWg {"listenPort"=13231;"net"="192.168.250.0/24";"peers"={"adm"={"pubkey"="%s";"addr"=2}};"self"={"name"="lab";"ddns"={"type"="dyndns2";"url"="http://10.0.2.2:%s/nic/update";"name"="lab.dyn.example";"ipUrl"="http://10.0.2.2:%s/ip";"interval"="1m"}};"sites"={"site2"={"pubkey"="%s";"endpoint"="site2.lab:13232";"nets"={"192.168.77.0/24"};"domain"="site2.lab";"dns"="192.168.77.1"%s}}}\n' "$cpub" $((LABPORT+92)) $((LABPORT+92)) "$1" "${2:+;\"via\"=\"$2\"}" > "$LAB/wg-site.rsc"
+wgsite() { printf ':global cfmWg {"listenPort"=13231;"net"="192.168.250.0/24";"peers"={"adm"={"pubkey"="%s";"addr"=2}};"self"={"name"="lab";"ddns"={"type"="dyndns2";"url"="http://10.0.2.2:%s/nic/update";"name"="lab.dyn.example";"ipUrl"="http://10.0.2.2:%s/ip";"interval"="1m"}};"sites"={"site2"={"pubkey"="%s";"endpoint"="site2.lab:13232";"nets"={"192.168.77.0/24"};"domain"="%s";"dns"="192.168.77.1"%s}}}\n' "$cpub" $((LABPORT+92)) $((LABPORT+92)) "$1" "${3:-site2.lab}" "${2:+;\"via\"=\"$2\"}" > "$LAB/wg-site.rsc"
   echo "put $LAB/wg-site.rsc cfm/work/wireguard.rsc" | put 1; }
 wgsite ""
 for n in r1 r2 cm1; do mgr ':local f [/file/find name="cfm/work/hosts/'$n'.rsc"]; /file/set $f contents=([/file/get $f contents] . ":set (\$cfmG->\"policy\"->\"site2\") \"lan,iot\"; :set (\$cfmG->\"policy\"->\"lan\") \"iot,guest,wan,site2\"\n")' >/dev/null; done
@@ -296,7 +296,13 @@ echo "$out" | grep -q "# Plan r1" && [ "$(echo "$out" | grep -c "cfm-CHK010")" =
 # through the internet router (DR4.3.2, via=wan): DNS forwarding and DNS from the networks of the site on the WAN, still
 # without tunnel and routes, without a warning. Request from the internet router with a source in the site network
 # (src-nat)
-wgsite "" wan
+# In this release the own domain b.example.net lies below the domain of the site (example.net, DR4.3.3): the resolver of
+# the site is not reachable here, so every name that ends up there runs into the timeout. inet answers
+# pub.b.example.net as the upstream; r2 already has an entry of its own for b.example.net by hand
+wgsite "" wan example.net
+mgr ':global e2eG5d [/file/get [/file/find name="cfm/work/global.rsc"] contents]; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eG5d . "\n:set (\$cfmG->\"domain\") \"b.example.net\"\n")' >/dev/null
+r 4 '/ip/dns/static/add name=pub.b.example.net address=203.0.113.9' >/dev/null
+r 3 '/ip/dns/static/add name=b.example.net type=FWD forward-to=192.168.20.1 match-subdomain=yes' >/dev/null
 out=$(mgr ':global cfmCheck; :local c [$cfmCheck]; :put ("E=" . [:len ($c->"err")]); :foreach e in=($c->"warn") do={ :put ("W " . $e) }')
 echo "$out" | grep -q "^E=0" && ! echo "$out" | grep -q "W cfm-CHK010 " && ok "check: via=wan without pubkey without warning CHK010 (DR4.3.2)" || { bad "check via=wan"; echo "$out" | grep -E "^E=|CHK010|CHK23" | head -4; }
 mgr '$cfmRelease all=yes' >/dev/null
@@ -306,6 +312,28 @@ for i in 2 3 1; do
   # TODO 128: answers of the VIP to the site network via the table cfm-wan (default via the WAN gateway)
   expect $i '[/routing/table/get [find where name="cfm-wan" and comment="cfm:rtab:wan"] fib] and [:len [/ip/route/find where comment="cfm:rtw:wan" and routing-table="cfm-wan" and dst-address="0.0.0.0/0" and gateway="192.168.20.1"]] = 1 and [:len [/ip/firewall/mangle/find where comment~"^cfm:mgl:site:site2:0:" and chain=output and action=mark-routing and new-routing-mark="cfm-wan" and src-port="53" and dst-address="192.168.77.0/24"]] = 2' "vm$i: via=wan - table cfm-wan, route via the WAN gateway, mark-routing for answers from port 53 to 192.168.77.0/24 (udp+tcp, TODO 128)"
 done
+# Own domain below the domain of the site (DR4.3.3, TODO 139). fwdorder <vm>: the last two entries with subdomains
+fwdorder() { r "$1" ':local l [/ip/dns/static/find where !dynamic and match-subdomain]; :local o ""; :foreach i in=[:pick $l ([:len $l] - 2) [:len $l]] do={ :set o ($o . [/ip/dns/static/get $i name] . ">" . [/ip/dns/static/get $i forward-to] . " ") }; :put ("O=" . $o)' | grep -o 'O=.*' | cut -d= -f2-; }
+res() { r "$1" ':onerror e in={ :put ("R=" . [:resolve domain-name="'"$2"'" server=127.0.0.1]) } do={ :put "R=-" }' | grep -o 'R=.*' | cut -d= -f2; }
+for i in 2 1; do
+  o=$(fwdorder $i); [ "$o" = "b.example.net>cfm-upstream example.net>192.168.77.1 " ] && expect $i '[:len [/ip/dns/static/find where comment="cfm:dnsown"]] = 1 and [:len [/ip/dns/forwarders/find where name="cfm-upstream" and comment="cfm:dnsfw:upstream"]] = 1' "vm$i: own domain b.example.net to the own upstream, in front of example of the site (DR4.3.3)" || bad "vm$i: order of the DNS forwarding: $o"
+done
+o=$(fwdorder 3); [ "$o" = "b.example.net>192.168.20.1 example.net>192.168.77.1 " ] && expect 3 '[:len [/ip/dns/static/find where comment="cfm:dnsown"]] = 0' "r2: own entry for b.example.net by hand stays, none from cfm (DR4.3.3)" || bad "r2: order of the DNS forwarding: $o"
+t0=$(date +%s); a=$(res 2 pub.b.example.net); t1=$(($(date +%s)-t0))
+[ "$a" = 203.0.113.9 ] && [ $t1 -le 5 ] && ok "r1: pub.b.example.net (not an own entry) resolved through the own upstream, not sent to the site ($t1 s)" || bad "r1: pub.b.example.net -> $a after $t1 s"
+# an entry with subdomains that comes later ends up behind and is hidden - the next apply puts the forwarding behind it
+r 2 '/ip/dns/static/add name=dev.b.example.net address=203.0.113.10 match-subdomain=yes' >/dev/null
+[ "$(res 2 x.dev.b.example.net)" = 203.0.113.10 ] && bad "r1: entry behind the forwarding is found - the lab does not show the case" || ok "r1: later entry dev.b.example.net is hidden by the forwarding of b.example.net (RouterOS takes the first match)"
+for _ in $(seq 1 40); do r 2 ':put ([:len [/system/script/job/find where script="cfm-agent"]] + [:len [/system/scheduler/find where name~"^cfm-(apfollow|mgr-follow)"]])' | tail -1 | grep -qx 0 && break; sleep 3; done
+# r2 at the same time: the entry by hand becomes one from dns.rsc forward that is no longer there - taken over at once
+r 3 '/ip/dns/static/set [find where name=b.example.net] comment="cfm:dnsfwd:b.example.net"' >/dev/null
+t0=$(stat r1 t); t2=$(stat r2 t); mgr '$cfmPush host=r1 force=yes; $cfmPush host=r2 force=yes' >/dev/null
+for _ in $(seq 1 45); do [ "$(statw r1 t)" != "$t0" ] && [ "$(statw r2 t)" != "$t2" ] && break; sleep 4; done
+o=$(fwdorder 3); [ "$o" = "b.example.net>cfm-upstream example.net>192.168.77.1 " ] && expect 3 '[:len [/ip/dns/static/find where name="b.example.net"]] = 1 and [:len [/ip/dns/static/find where comment="cfm:dnsown"]] = 1' "r2: outdated entry from dns.rsc for b.example.net taken over in the same apply" || bad "r2: order after the apply: $o"
+o=$(fwdorder 2); a=$(res 2 x.dev.b.example.net)
+[ "$o" = "b.example.net>cfm-upstream example.net>192.168.77.1 " ] && [ "$a" = 203.0.113.10 ] && expect 2 '[:len [/log/find where message~"^cfm-XST006"]] >= 1' "r1: next apply moves the forwarding to the end, x.dev.b.example.net resolves" || bad "r1: after the apply: order $o, x.dev.b.example.net -> $a"
+r 2 ':local l [/log/find where message~"^cfm-APL070"]; :put [/log/get [:pick $l ([:len $l] - 1)] message]' | tail -1 | grep -q "add=0;rem=0;set=0" && ok "r1: apart from that no changes" || bad "r1: renewed apply with changes"
+r 2 '/ip/dns/static/remove [find where name=dev.b.example.net]' >/dev/null
 out=$(mgr '$cfmShow host=r1')
 echo "$out" | grep -q "$(txr SHW071 t='.*site2.*')" && ! echo "$out" | grep -q "192.168.77.0/24 -> " && ok "\$cfmShow: site2 via the internet router, no route proposal" || { bad "\$cfmShow via=wan"; echo "$out" | grep -A1 "site2" | head -4; }
 dn=$(r 2 ':put [/ip/dns/static/get [:pick [find where comment~"#cfm:dns:" and type="A"] 0] name]' | tail -1)
@@ -319,6 +347,7 @@ a=$(wandnsq 192.168.98.9); b=$(wandnsq 192.168.77.9)
 r 4 '/ip/firewall/nat/remove [find comment=lab-dns]' >/dev/null
 # now with the key of the other side; via=wan stays -> without effect, note in the check
 wgsite "$spub" wan
+mgr ':global e2eG5d; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eG5d' >/dev/null
 out=$(mgr ':global cfmCheck; :local c [$cfmCheck]; :put ("E=" . [:len ($c->"err")]); :foreach e in=($c->"warn") do={ :put ("W " . $e) }')
 echo "$out" | grep -q "^E=0" && echo "$out" | grep -q "W cfm-CHK040 .*VLAN 20.*192.168.77.0/24.*site2" && ok "check: asymRouting network = network of a site with pubkey -> warning (DR3.2.1)" || { bad "check asymRouting against sites"; echo "$out" | grep -i "asym\|^E=" | head -4; }
 echo "$out" | grep -q "$(txr CHK234 sw='.*site2: ')" && ok "check: via=wan with pubkey -> note (DR4.3.2)" || { bad "check via=wan with pubkey"; echo "$out" | grep -E "site2" | head -4; }
@@ -333,6 +362,7 @@ expect 2 '[:len [/log/find where message~"^cfm-RTR005 .*192.168.77.0/24.*site2"]
 expect 2 '[:tostr [/interface/wireguard/peers/get [find where comment~"^cfm:wgp:site:site2"] endpoint-address]] = "198.51.100.1" and [/interface/wireguard/peers/get [find where comment~"^cfm:wgp:site:site2"] endpoint-port] = 13232 and [:tostr [/interface/wireguard/peers/get [find where comment~"^cfm:wgp:site:site2"] allowed-address]] = "192.168.77.0/24"' "r1: peer with endpoint site2.lab resolved via the upstream (198.51.100.1:13232), allowed-address = networks of the site"
 expect 2 '[:len [/ip/firewall/nat/find where comment~"^cfm:nat" and action=dst-nat and dst-address="192.168.20.2" and dst-port="13232" and to-addresses="192.168.20.251"]] = 1' "r1: dst-nat VIP:13232 to its own address (the remote side stays on the VIP)"
 expect 2 '[:len [/system/scheduler/find where name="cfm-wgsite" and comment~"^cfm:"]] = 1 and [:len [/system/script/find where name="cfm-wgsite" and source~"site2.lab"]] = 1 and [:len [/interface/list/member/find where list="Z-site2" and interface="wg-site-site2"]] = 1 and [:len [/ip/firewall/filter/find where comment~"^cfm:fw" and chain=input and protocol="udp" and dst-port="13232" and action=accept]] = 1' "r1: script cfm-wgsite (resolve names again), wg-site-site2 in Z-site2, UDP 13232 open"
+for i in 2 3 1; do expect $i '[:len [/ip/dns/static/find where comment="cfm:dnsown"]] = 0 and [:len [/ip/dns/forwarders/find where name="cfm-upstream"]] = 0 and [:len [/ip/dns/static/find where comment="cfm:dnssite:site2"]] = 1' "vm$i: domain of the site no longer above the own one - entry for the own domain and forwarder removed (DR4.3.3)"; done
 expect 2 '[/ip/dns/static/get [find where name="site2.lab" and type="FWD"] forward-to] = "192.168.77.1" and [/ip/dns/static/get [find where name="site2.lab" and type="FWD"] match-subdomain]' "r1: names *.site2.lab go to 192.168.77.1 through the tunnel"
 expect 5 '[:len [/ip/route/find where comment="cfm:rt:site:site2:0" and dst-address="192.168.77.0/24" and gateway="192.168.10.1" and !disabled]] = 1' "sw1 (own exit): route to the site via the MGMT VIP"
 r 4 "/interface/wireguard/peers/add interface=wgs public-key=\"$k1\" endpoint-address=192.168.20.2 endpoint-port=13232 allowed-address=192.168.20.0/24,192.168.30.0/24,192.168.40.0/24,192.168.10.0/24 persistent-keepalive=5s; :foreach a in={\"192.168.20.0/24\";\"192.168.30.0/24\";\"192.168.40.0/24\";\"192.168.10.0/24\"} do={ /ip/route/add dst-address=\$a gateway=wgs@site2 routing-table=site2 }" >/dev/null

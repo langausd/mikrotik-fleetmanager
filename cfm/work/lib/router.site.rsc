@@ -10,7 +10,8 @@
 #  * routes to its networks through the interface; with VRRP additionally with distance 10 through the management VIP:
 #    on the backups the tunnel is off (on-master/on-backup like wg-admin), the route through the interface inactive, the
 #    one through the VIP takes effect - without switching by script
-#  * DNS forwarding of its domain to its resolver ("domain" -> "dns", FWD with match-subdomain)
+#  * DNS forwarding of its domain to its resolver ("domain" -> "dns", FWD with match-subdomain); if the own domain lies
+#    below it, the own domain goes to the own upstream before that (DR4.3.3)
 #  Without a pubkey (other side not set up yet) the site is only prepared: interface, key, zone and open port yes,
 #  routes and DNS forwarding no - otherwise traffic to its networks would end in the tunnel without a peer, even if they
 #  can be reached in another way until the switch (e.g. through a VPN of the internet router, DR4.3.1).
@@ -24,14 +25,20 @@
 # All routers of a site have the same private key (vault wg.site, secret push; public "wgsitepub" in the manifest). If
 # an interface differs, the role requests the secret push (sv=0, like DR4.2).
 # From the role: cfmCtx->"wgV" = VLAN of the WAN with VRRP (empty = single router), "mv" = management VLAN, "up" =
-# upstream, "wgw" = WAN gateway (empty with DHCP on the WAN)
+# first upstream, "dup" = all upstreams (empty with DHCP on the WAN and no servers in dns.rsc), "wgw" = WAN gateway
+# (empty with DHCP on the WAN)
 # ============================================================
-:global cfmWg; :global cfmMf; :global cfmCtx; :global cfmDry
-:global cfmEnsure; :global cfmNet; :global cfmLog; :global cfmWarn
+:global cfmG; :global cfmWg; :global cfmMf; :global cfmCtx; :global cfmDry
+:global cfmEnsure; :global cfmNet; :global cfmLog; :global cfmWarn; :global cfmAllowEntry; :global cfmSeen
 :local wgV [:tostr ($cfmCtx->"wgV")]
 :local mv [:tostr ($cfmCtx->"mv")]
 :local up [:tostr ($cfmCtx->"up")]
+:local dup ($cfmCtx->"dup")
 :local wgw [:tostr ($cfmCtx->"wgw")]
+# DNS forwarding of the sites, sorted from the longest to the shortest domain (key = 900 - length, then the domain)
+:local fwd ({})
+:local own [:tostr ($cfmG->"domain")]
+:local below false
 # Networks of the sites through the WAN (via=wan without a pubkey) for the DNS answers of the VIP
 :local wanNets ({})
 # with VRRP only on on the master of the WAN VLAN (like wg-admin; afterwards on-master/on-backup switch it)
@@ -101,12 +108,50 @@
     :local dom [:tostr ($sd->"domain")]
     :local dns [:tostr ($sd->"dns")]
     :if ([:len $dom] > 0 and [:len $dns] > 0) do={
-      $cfmEnsure m="/ip/dns/static" k=("dnssite:" . $sn) n=({"name"=$dom;"type"="FWD"}) p=({"name"=$dom;"type"="FWD";"forward-to"=$dns;"match-subdomain"="yes"})
+      :local id [$cfmEnsure m="/ip/dns/static" k=("dnssite:" . $sn) n=({"name"=$dom;"type"="FWD"}) p=({"name"=$dom;"type"="FWD";"forward-to"=$dns;"match-subdomain"="yes"})]
+      :set ($fwd->([:tostr (900 - [:len $dom])] . $dom)) $id
+      :local cut ([:len $own] - [:len $dom] - 1)
+      :if ($cut > 0) do={ :if ([:pick $own $cut [:len $own]] = ("." . $dom)) do={ :set below true } }
     }
   }
   :if ([:len $pk] = 0 and [:tostr ($sd->"via")] = "wan") do={
     :local i 0
     :foreach n in=($sd->"nets") do={ :set ($wanNets->[:len $wanNets]) ({$sn;$i;[:tostr $n]}); :set i ($i + 1) }
+  }
+}
+# Own domain below the domain of a site (b.example under example, DR4.3.3): what the own entries do not answer (unknown
+# names, AAAA/HTTPS of known ones) would go to the site, which sends it back here - until the query times out. So the own
+# domain ends at the own upstream. Not if another entry already forwards it (dns.rsc allow/forward, global.rsc allow
+# "*.domain", by hand): that one counts, and RouterOS rejects an identical second one. An entry from dns.rsc that this
+# run did not confirm is about to go (GC) - it is taken over
+:if ($below and [:len $up] > 0) do={
+  :local has false
+  :foreach i in=[/ip/dns/static/find where !dynamic and name=$own and type="FWD"] do={
+    :local c [:tostr [/ip/dns/static/get $i comment]]
+    :if (!($c ~ "^cfm:(dnsown\$|dnsfwd:|dnsallow:)") or [:typeof ($cfmSeen->"/ip/dns/static"->[:pick $c 4 [:len $c]])] != "nothing") do={ :set has true }
+  }
+  :foreach ln,lst in=($cfmG->"allow") do={ :foreach h in=$lst do={ :if ([:tostr ([$cfmAllowEntry $ln $h]->"w")] = $own) do={ :set has true } } }
+  :if (!$has) do={
+    :local ft $up
+    :if ([:len $dup] > 0) do={
+      :set ft "cfm-upstream"
+      $cfmEnsure m="/ip/dns/forwarders" k="dnsfw:upstream" n=({"name"="cfm-upstream"}) p=({"name"="cfm-upstream";"dns-servers"=$dup})
+    }
+    :set ($fwd->([:tostr (900 - [:len $own])] . $own)) [$cfmEnsure m="/ip/dns/static" k="dnsown" n=({"name"=$own;"type"="FWD"}) p=({"name"=$own;"type"="FWD";"forward-to"=$ft;"match-subdomain"="yes"})]
+  }
+}
+# RouterOS takes the first matching entry with match-subdomain, not the longest domain (ROUTEROS-QUIRKS). So these
+# entries belong at the end of the list, the longer domain first: own entries for a part of these domains (records with
+# sub, forward) stay in front of them, even if a later release adds them. Permissions of the self-service (dnsui:) come
+# and go, they do not count
+:if ([:len $fwd] > 0 and $cfmDry != true) do={
+  :local have [/ip/dns/static/find where !dynamic and match-subdomain and !(comment~"^dnsui:")]
+  :local i ([:len $have] - [:len $fwd])
+  :local good true
+  :foreach dk,id in=$fwd do={ :if ([:tostr ($have->$i)] != [:tostr $id]) do={ :set good false }; :set i ($i + 1) }
+  :if (!$good) do={
+    :foreach dk,id in=$fwd do={ /ip/dns/static/move $id }
+    $cfmLog ({%XST006%})
   }
 }
 # DNS answers of the VIP to sites through the WAN (DR4.3.2, TODO 128): only with VRRP and a fixed WAN gateway. On the

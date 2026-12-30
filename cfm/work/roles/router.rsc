@@ -327,7 +327,7 @@ $cfmSet m="/system/ntp/server" p=({"enabled"="yes"})
 :local up1 ""
 :if ([:len $dup] > 0) do={ :set up1 [:tostr [:pick [:toarray $dup] 0]] } else={ :onerror e in={ :set up1 [:tostr [:pick [:toarray [/ip/dns/get dynamic-servers]] 0]] } do={} }
 :if ($siteOn) do={
-  :set cfmCtx ({"wgV"=$wgV;"mv"=$mv;"up"=$up1;"wgw"=[:tostr ($cfmHost->"wan"->"gw")]}); $cfmFeat "router.site"
+  :set cfmCtx ({"wgV"=$wgV;"mv"=$mv;"up"=$up1;"dup"=$dup;"wgw"=[:tostr ($cfmHost->"wan"->"gw")]}); $cfmFeat "router.site"
 }
 # --- DynDNS (DR4.4, wireguard.rsc self.ddns): type "cloud" = MikroTik cloud name per device (<SN>.sn.mynetname.net);
 # type "dyndns2" = script cfm-ddns (body lib/router.ddns.rsc) reports the public address to the provider, only on the

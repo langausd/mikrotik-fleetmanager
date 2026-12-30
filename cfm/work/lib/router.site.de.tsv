@@ -4,3 +4,4 @@ XST002	L	Standort {sn}: Endpoint {eh} nicht auflösbar - Tunnel wartet auf die G
 XST003	L	Standort {sn}: pubkey fehlt - nur vorbereitet, ohne Routen und DNS (eigener Schlüssel: wgsitepub in $cfmShow)
 XST004	-	# cfm (Rolle router, DR4.3): Endpoint-Namen der Standortkopplung auflösen, Adresse bei Änderung setzen. Jeder Apply schreibt es neu\n
 XST005	L	Standortkopplung: 
+XST006	L	DNS-Weiterleitungen der Standorte ans Ende der Liste gesetzt, längere Domain zuerst (DR4.3.3)

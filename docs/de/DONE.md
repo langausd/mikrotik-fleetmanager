@@ -1,6 +1,6 @@
 # Erledigt
 
-Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 138).
+Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 139).
 Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
@@ -10,6 +10,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-30 (für 1.1.0):** 139 (DNS-Schleife zwischen Standorten mit verschachtelter Domain, DR4.3.3) im Labor bestanden,
+  Hardware folgt. 134 abgeschlossen: RouterOS 7.25.3 läuft seit dem 29.12. an beiden Standorten.
 * **Am 2026-12-28 (Pflege-Release 1.0.1):** Aus 49 die Länge der WLAN-Passphrasen in `$cfmCheck` (DW2.2.2), aus 130 die Warnung
   ohne `sshHostKeys` (DS1.5.2), beides im Labor bestanden. Offen bleibt in 130 der neue Standard `"pin"`. Auf Hardware: Update
   von 0.9.2-dev direkt auf 1.0.1-rc1 und 69 mit nur einem Router.
@@ -1716,6 +1718,10 @@ lief der Backup-Manager am 2026-11-08 an einem Standort (Ausfalltest bestanden);
 133. ~~**Code-Kommentare englisch**~~ – *erledigt 2026-12-25 (DG1.7.4, Nutzer)* (Rest von 108): Doku, Meldungen und Werkzeuge
     gab es in beiden Sprachen, die Kommentare im Code waren überwiegend deutsch. Jetzt sind sie überall englisch, die Vorlagen
     tragen beide Sprachen (`#de …`/`#en …`), der Generator behält die des Standorts. Code vorher und nachher verglichen.
+134. ~~**RouterOS 7.25.3**~~ – *erledigt 2026-12-29, an beiden Standorten eingespielt* (erschienen 2026-12-07, gefunden
+    2026-12-25): enthält „improve security measures“ mit drei CVEs, dazu Fixe für SSH, Port-Zustände im Switch-Chip nach einem
+    Neustart und die Verzögerung nach falschen Anmeldungen. Labor mit 7.25.3 grün ([TEST-STATUS.md](TEST-STATUS.md)). Downgrades
+    gehen damit nur noch bis 7.24.4 (DV1.7).
 135. ~~**VRRP: Nach einem Wechsel bleiben DHCP und WireGuard selten auf einem Backup an**~~ – *erledigt 2026-12-26 mit 1.0.1
     (DR1.5.2, Labor; Hardware offen)* (Rest von 110, DR1.5.1; Labor 2026-12-25,
     `e2e-vrrp.sh` Schritt 6, 7.25.2): r1 fällt aus, cm1 (dritter Router) wird Master und in derselben Sekunde wieder Backup.
@@ -1742,6 +1748,13 @@ lief der Backup-Manager am 2026-11-08 an einem Standort (Ausfalltest bestanden);
     erste Lauf ändert deshalb nichts. Fix: `$cfmEnroll` startet den Agenten mit `force`. Bis dahin: Skript aus dem
     Notfall-Kit (legt die Disk neu an), danach `$cfmPush host=<n> force=yes`.
     *Umgesetzt:* (a) wie vorgeschlagen, (b) `$cfmEnroll` löscht den gemerkten Hash im `state.json` des Geräts statt `force`.
+139. ~~**Gekoppelte Standorte schicken sich DNS-Abfragen im Kreis**~~ – *erledigt 2026-12-30 mit 1.1.0 (DR4.3.3, Labor; Hardware
+    offen)* (Hardware 2026-12-29, zwei Standorte): Liegt die Domain des einen Standorts unter der des anderen (`b.example` unter
+    `example`), gehen Abfragen, die B in seiner eigenen Domain nicht beantwortet, an A und von dort zurück, bis sie ablaufen.
+    Betroffen sind unbekannte Namen und AAAA- und HTTPS-Abfragen bekannter Namen, an beiden Standorten. Jetzt endet die eigene
+    Domain am eigenen Upstream (`cfm:dnsown`), und die Weiterleitungen stehen in fester Reihenfolge am Ende der Liste. Bis dahin
+    von Hand: am Router mit der längeren Domain einen `FWD` für die eigene Domain mit `match-subdomain=yes` an den Upstream
+    anlegen und **vor** den des anderen Standorts schieben.
 
 ## Frühere Fassungen
 

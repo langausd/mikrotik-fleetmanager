@@ -1677,6 +1677,9 @@ wohin deine Netze dürfen (`"lan"="*wan,b"`).
 **Gibt es schon ein VPN zwischen den Internet-Routern,** trag vorübergehend `"via"="wan"` dazu. Dann funktionieren die
 Namen des anderen Standorts schon vor dem Umzug. Nach Schritt 3 schaltest du das alte VPN ab, gleich danach.
 
+**Domains:** Beide Standorte brauchen verschiedene Domains, die eine darf unter der anderen liegen (`b.example.net` unter
+`example.net`). Was ein Standort dann in seiner eigenen Domain nicht kennt, fragt er bei seinem Internet-DNS nach.
+
 **Prüfen:** `/interface/wireguard/peers/print` zeigt unter `last-handshake`, ob der Tunnel lebt. Namen des anderen
 Standorts lösen die Router über den Tunnel auf. Seine Verwaltung (Management-VLAN) ist bewusst nicht erreichbar.
 

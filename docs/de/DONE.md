@@ -10,6 +10,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-30 (Pflege-Release 1.0.1):** 135 auf Hardware bestanden (zweiter Standort, vier Router mit VRRP). 1.0.1-rc1 läuft
+  damit an beiden Standorten.
 * **Am 2026-12-28 (Pflege-Release 1.0.1):** Aus 49 die Länge der WLAN-Passphrasen in `$cfmCheck` (DW2.2.2), aus 130 die Warnung
   ohne `sshHostKeys` (DS1.5.2), beides im Labor bestanden. Offen bleibt in 130 der neue Standard `"pin"`. Auf Hardware: Update
   von 0.9.2-dev direkt auf 1.0.1-rc1 und 69 mit nur einem Router.
@@ -1717,7 +1719,7 @@ lief der Backup-Manager am 2026-11-08 an einem Standort (Ausfalltest bestanden);
     gab es in beiden Sprachen, die Kommentare im Code waren überwiegend deutsch. Jetzt sind sie überall englisch, die Vorlagen
     tragen beide Sprachen (`#de …`/`#en …`), der Generator behält die des Standorts. Code vorher und nachher verglichen.
 135. ~~**VRRP: Nach einem Wechsel bleiben DHCP und WireGuard selten auf einem Backup an**~~ – *erledigt 2026-12-26 mit 1.0.1
-    (DR1.5.2, Labor; Hardware offen)* (Rest von 110, DR1.5.1; Labor 2026-12-25,
+    (DR1.5.2, Labor; Hardware 2026-12-30)* (Rest von 110, DR1.5.1; Labor 2026-12-25,
     `e2e-vrrp.sh` Schritt 6, 7.25.2): r1 fällt aus, cm1 (dritter Router) wird Master und in derselben Sekunde wieder Backup.
     `on-master` fand `running` nach 5 s trotzdem wahr und schaltete `dhcp20`, `wg-admin` und den Standort-Tunnel ein, die
     Wiederholung von `on-backup` nach 7 s schaltete nicht ab. So blieb es bis zum nächsten echten Wechsel, eine

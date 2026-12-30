@@ -17,8 +17,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   1.0 (Gesamttest 749 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24) und am 2026-12-28 für 1.0.1
   (Gesamttest 761, VRRP 261, der Rest wie bei 1.0). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
   unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
-* **Hardware:** cfm läuft an zwei Standorten mit 15 Geräten, am zweiten seit dem 2026-12-27 mit 1.0.0 und RouterOS
-  7.25.3 (elf Geräte), am ersten seit dem 2026-12-28 mit 1.0.1-rc1, seit dem 2026-12-29 mit 7.25.3 (vier Geräte); am zweiten routen seit dem
+* **Hardware:** cfm läuft an zwei Standorten mit 15 Geräten, überall mit 1.0.1-rc1 und RouterOS 7.25.3, am ersten (vier Geräte)
+  seit dem 2026-12-29, am zweiten (elf Geräte) seit dem 2026-12-30; am zweiten routen seit dem
   17.10. vier Geräte alle VLANs per VRRP hinter einer Fritz!Box. Die gefundenen Fehler sind behoben
   ([DONE.md](DONE.md#behobene-fehler)) oder stehen in [TODO.md](TODO.md#bekannte-fehler) unter „Bekannte Fehler“.
 * **Noch nicht auf Hardware:** Beförderung und Rekey mit dem Backup-Manager (Spiegel und Ausfallmeldung am
@@ -710,6 +710,15 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   (Probelauf 0/0/0). Probelauf mit 1.0.1 wie im Labor (Manager `add=2;rem=1;set=25`, AP `set=2`), nichts unter
   `/interface/wifi`. Release ringweise und Kontroll-Release: alle vier `ok`, 20 Clients vorher und nachher, keine Fehler im Log.
   Hier nicht prüfbar: VRRP (TODO 135), Backup-Manager (136) und die Neuaufnahme (137). `cfm-APL077` nicht nachgesehen.
+* **Update von 1.0.0 auf 1.0.1-rc1** – 2026-12-30, zweiter Standort, elf Geräte, 7.25.3: Release ringweise in acht Minuten, alle elf
+  `ok`, kein Neustart. Geändert wie im Probelauf: überall der Agent, auf den vier Routern neu Skript und Zeitplan `cfm-vrrp`, auf den
+  beiden Managern die Manager-Module. Ping an die VIP 221/221 und DNS 45/45, während der VRRP-Master dran war. Der Vault war auf beiden
+  Managern schon vorher gleich, TODO 136 zeigt sich also erst bei der nächsten Aufnahme.
+* **VRRP-Wechsel und Abgleich** (DR1.5.2, TODO 135) – 2026-12-30, zweiter Standort, vier Router, 1.0.1-rc1: Master (hAP be³) per Priorität auf
+  die CHR gewechselt, nach etwa 1 s in allen Netzen, mit DHCP, `wg-admin` und Standort-Tunnel; Ping 270/270, eine DNS-Anfrage ohne
+  Antwort. Die beiden Switches waren dabei für einen Augenblick Master (der Fall aus TODO 135), DHCP und WireGuard blieben dort aus,
+  der Abgleich hatte nichts zu tun. Zurück: Ping 196/196, DNS 124/124. Danach DHCP eines Netzes auf dem Master von Hand aus: nach 28 s
+  wieder an, `cfm-RTR007` im Log. Nur im Labor: DHCP, das auf einem Backup an geblieben ist.
 * **Abgebauter AP und Wiederaufnahme** (DW4.2.1, TODO 58) – 2026-12-23, zweiter Standort: cAP ax per PoE am Switch
   abgeschaltet, aus Inventar und Hostfiles genommen; Probelauf am CAPsMAN `cfm-WIF049` mit allen sechs festen
   Interfaces (Slaves zuerst) und dem DNS-Eintrag, Release: `cfm-WIF050`, keine Interfaces mehr, alle übrigen Geräte

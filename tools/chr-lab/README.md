@@ -12,7 +12,8 @@ Background: DT1.1 in [DECISIONS](../../docs/de/DECISIONS.md) (German), admin gui
 
 * Linux with KVM: `/dev/kvm` must exist, and your user must be allowed to use it (usually group `kvm`:
   `sudo usermod -aG kvm $USER`, then log in again).
-* Packages (Debian/Ubuntu): `qemu-system-x86 qemu-utils openssh-client python3 netcat-openbsd`.
+* Packages (Debian/Ubuntu): `qemu-system-x86 qemu-utils openssh-client python3 netcat-openbsd`. For step 21 (Git backup)
+  also `openssh-server` and `git`; without `sshd` the test skips it. The service need not run, the test starts its own.
 * Memory: 256 MB per VM (`MEM`), 3 to 5 VMs depending on the test, `e2e.sh parallel` starts several labs.
 * Space in `~/.cache`: under 1 GB, for `e2e.sh parallel` 2 to 3 GB, because every group copies the snapshot. Groups
   without a failure delete their copy again. Below 2 GB `lab.sh` starts nothing any more.

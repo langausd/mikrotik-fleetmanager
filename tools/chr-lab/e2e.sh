@@ -2401,8 +2401,9 @@ hkey21 "$(cut -d' ' -f1,2 "$g/host.pub")"
 n=$(mgr '$cfmRelease msg=" pin, right key" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
 grep -q "^release v$n " "$g/events" && ok "right host key: counts for this very release" || { bad "release v$n with the right host key"; glog | tail -2; }
 agentwait 1 "$n" cm1; agentwait 2 "$n" sw1; sleep 5
-gwait "^cfm-MGR007 .*: OK [0-9a-f]{7,} " 1 && ok "short runs answer with the commit" || { bad "no answer with a commit"; glog | tail -4; }
+echo "WAIT=50" >> "$g/conf"   # now without a background run: enough for the few files that have changed
 b0=$(blob vault); gev '$cfmVaultBackup' "vault " '[ "$(blob vault)" != "$b0" ]' && ok "right host key: event arrives with pin" || { bad "pin with the right host key: $(gsee)"; glog | tail -2; }
+gwait "^cfm-MGR007 .*vault: OK [0-9a-f]{7,} vault" 5 && ok "run within the waiting time: answer with the commit" || { bad "no answer with a commit"; glog | tail -4; }
 # back
 mgr ':global e2eGg; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eGg' >/dev/null
 n=$(mgr '$cfmRelease msg=" git host off" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9); agentwait 1 "$n" cm1 && agentwait 2 "$n" sw1 || bad "apply v$n: cm1 $(stat cm1 res), sw1 $(stat sw1 res)"

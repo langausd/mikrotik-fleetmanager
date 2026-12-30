@@ -12,7 +12,8 @@ Hintergrund: DT1.1 in [DECISIONS](../../docs/de/DECISIONS.md), Admin-Guide Absch
 
 * Linux mit KVM: `/dev/kvm` muss existieren, und dein User muss es benutzen dürfen (meist Gruppe
   `kvm`: `sudo usermod -aG kvm $USER`, danach neu anmelden).
-* Pakete (Debian/Ubuntu): `qemu-system-x86 qemu-utils openssh-client python3 netcat-openbsd`.
+* Pakete (Debian/Ubuntu): `qemu-system-x86 qemu-utils openssh-client python3 netcat-openbsd`. Für Schritt 21 (Git-Sicherung) auch
+  `openssh-server` und `git`; ohne `sshd` überspringt ihn der Test. Der Dienst muss nicht laufen, der Test startet einen eigenen.
 * Arbeitsspeicher: 256 MB je VM (`MEM`), je nach Test 3 bis 5 VMs, `e2e.sh parallel` startet mehrere Labore.
 * Platz in `~/.cache`: unter 1 GB, für `e2e.sh parallel` 2 bis 3 GB, denn jede Gruppe kopiert den Schnappschuss. Gruppen
   ohne Fehlschlag räumen ihre Kopie wieder weg. Unter 2 GB startet `lab.sh` nichts mehr.

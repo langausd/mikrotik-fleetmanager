@@ -1,6 +1,6 @@
 # Erledigt
 
-Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 139).
+Was aus [TODO.md](TODO.md) erledigt ist, mit den Nummern der Punkte (neue Punkte in TODO.md zählen weiter, zuletzt 142).
 Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-STATUS.md](TEST-STATUS.md).
 
 * [Verlauf](#verlauf) – was wann erledigt wurde, neueste oben
@@ -10,6 +10,8 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-31 (für 1.1.0):** 140 (Sicherung in ein Git-Repo, ganze Kette vom Manager bis zum Push, DS2.4) und 141 (der
+  Manager räumt vor seinem eigenen RouterOS-Update auf, DV1.8) im Labor bestanden, Hardware folgt.
 * **Am 2026-12-30 (für 1.1.0):** 139 (DNS-Schleife zwischen Standorten mit verschachtelter Domain, DR4.3.3) im Labor bestanden,
   Hardware folgt. 134 abgeschlossen: RouterOS 7.25.3 läuft seit dem 29.12. an beiden Standorten.
 * **Am 2026-12-28 (Pflege-Release 1.0.1):** Aus 49 die Länge der WLAN-Passphrasen in `$cfmCheck` (DW2.2.2), aus 130 die Warnung
@@ -1755,6 +1757,16 @@ lief der Backup-Manager am 2026-11-08 an einem Standort (Ausfalltest bestanden);
     Domain am eigenen Upstream (`cfm:dnsown`), und die Weiterleitungen stehen in fester Reihenfolge am Ende der Liste. Bis dahin
     von Hand: am Router mit der längeren Domain einen `FWD` für die eigene Domain mit `match-subdomain=yes` an den Upstream
     anlegen und **vor** den des anderen Standorts schieben.
+140. ~~**Hook vom Manager zum Git-Host**~~ – *erledigt 2026-12-31 mit 1.1.0 (DS2.4, Labor; Hardware offen)*: Getestet war bisher nur
+    der Abruf durch `cfm-git-sync`, nicht der Aufruf durch den Manager. Befunde im Labor: (a) `ssh-exec` bricht nach 60 s ab, der
+    Manager meldet dann einen Fehler, obwohl der Abgleich durchläuft; (b) jedes Ereignis lud alle Versionen neu; (c) ein
+    Fehlercode der Gegenseite stand nur als Info im Log; (d) nach einem gescheiterten `git push` blieb der Commit liegen, bis sich
+    wieder etwas änderte; (e) die Anleitung ließ den Schlüssel des Managers mit `ssh-keygen -i -m PKCS8` umwandeln, das geht mit
+    Ed25519 nicht; (f) ein neuer `hook.hostKey` galt erst ab dem übernächsten Ereignis. Alle behoben.
+141. ~~**Der Manager hat beim eigenen Update zu wenig Platz**~~ – *erledigt 2026-12-31 mit 1.1.0 (DV1.8, Entscheidung Nutzer 30.12.,
+    Labor; Hardware offen)* (Hardware 2026-12-29): Der Manager kommt meist als Letzter dran. Dann liegen im Flash die Pakete seiner
+    alten Version, die der neuen und deren Kopie zum Installieren. Jetzt löscht `$cfmUpgrade` die alten, wenn sonst weniger als 20 MB
+    frei blieben und kein anderes Gerät sie noch hat.
 
 ## Frühere Fassungen
 

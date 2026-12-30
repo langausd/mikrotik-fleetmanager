@@ -1185,6 +1185,9 @@ ROS043	-	free ?
 ROS044	-	free {x}
 ROS045	-	needed ?
 ROS046	-	{name}: RouterOS does not allow {ver} there (device-mode allowed-versions {av}) - no job
+ROS047	L	{name}: packages {ver} deleted ({del}), otherwise less than 20 MB would stay free during the update
+ROS048	-	{name}: the job deletes the packages {ver} first ({del}), otherwise less than 20 MB would stay free during the update
+ROS049	-	{name}: less than 20 MB would stay free during the update, and {by} still needs the packages {ver}. Update the other devices first, then the manager clears them away itself
 RTR000	-	Role router
 RTR001	L	allow: *.domain needs an upstream (wan.dns or dns.rsc servers) - domain allow rules not created (DR2.8)
 RTR002	-	# cfm (role router, DR4.4): DynDNS update via dyndns2 - only on the master of the WAN VLAN, only for a new address. Every apply rewrites it\n
@@ -1495,6 +1498,9 @@ TGS001	-	{v} missing (configuration {c})
 TGS002	-	no manager reachable: {e}
 TGS003	-	no change ({e})
 TGS004	-	{d} did not come from {h}, the last state in the repo stays
+TGS005	-	commit is in the repo, but git push failed (the next run makes up for it): {e}
+TGS006	-	the previous run failed: {e} (this one goes on in the background)
+TGS007	-	takes longer, goes on in the background ({e})
 THA000	-	Home Assistant scripts
 THA001	-	connection closed by the router
 THA002	-	unknown error

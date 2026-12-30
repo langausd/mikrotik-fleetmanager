@@ -1185,6 +1185,9 @@ ROS043	-	frei ?
 ROS044	-	frei {x}
 ROS045	-	Bedarf ?
 ROS046	-	{name}: RouterOS lässt {ver} dort nicht zu (device-mode allowed-versions {av}) - kein Auftrag
+ROS047	L	{name}: Pakete {ver} gelöscht ({del}), sonst blieben beim Update weniger als 20 MB frei
+ROS048	-	{name}: der Auftrag löscht vorher die Pakete {ver} ({del}), sonst blieben beim Update weniger als 20 MB frei
+ROS049	-	{name}: beim Update blieben weniger als 20 MB frei, und {by} braucht die Pakete {ver} noch. Erst die anderen Geräte aktualisieren, dann räumt der Manager sie selbst weg
 RTR000	-	Rolle router
 RTR001	L	allow: *.domain braucht einen Upstream (wan.dns oder dns.rsc servers) - Domain-Freigaben nicht angelegt (DR2.8)
 RTR002	-	# cfm (Rolle router, DR4.4): DynDNS-Update nach dyndns2 - nur auf dem Master des WAN-VLANs, nur bei neuer Adresse. Jeder Apply schreibt es neu\n
@@ -1495,6 +1498,9 @@ TGS001	-	{v} fehlt (Konfiguration {c})
 TGS002	-	kein Manager erreichbar: {e}
 TGS003	-	keine Änderung ({e})
 TGS004	-	{d} kam nicht von {h}, der letzte Stand im Repo bleibt
+TGS005	-	Commit liegt im Repo, aber git push ist gescheitert (der nächste Lauf holt es nach): {e}
+TGS006	-	der vorige Lauf ist gescheitert: {e} (der jetzige läuft im Hintergrund weiter)
+TGS007	-	dauert länger, läuft im Hintergrund weiter ({e})
 THA000	-	Home-Assistant-Skripte
 THA001	-	Verbindung vom Router geschlossen
 THA002	-	unbekannter Fehler

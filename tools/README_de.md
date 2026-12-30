@@ -635,6 +635,10 @@ Stand per SFTP und committet ihn in ein Git-Repo, auf Wunsch mit `git push`.
 * Einrichtung einmalig, Schritt für Schritt im Kopf des Skripts: User `cfm` auf dem Server, Key des
   Managers als Forced Command in `~cfm/.ssh/authorized_keys`, ein SFTP-User `cfm-git` auf den
   Managern, `/etc/cfm-git-sync.conf`, in `global.rsc` `"hook"={"host"=…;"user"="cfm"}`.
+* Versionen unter `archive/` holt es nur, wenn sie im Repo fehlen oder sich geändert haben.
+* RouterOS wartet höchstens 60 s auf eine Antwort. Dauert ein Lauf länger als `WAIT` (20 s), geht er im Hintergrund weiter.
+  Scheitert er dort, meldet es der nächste Aufruf; der letzte Fehler steht in `<REPO>.err`. Ein gescheiterter `git push` wird
+  beim nächsten Lauf nachgeholt.
 * Von Hand auf dem Server: `cfm-git-sync manual`. Admin-Guide, Abschnitt 11.10.
 
 ## `home-assistant/cfm_ssid.py`

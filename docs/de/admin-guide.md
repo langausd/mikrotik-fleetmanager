@@ -1117,6 +1117,8 @@ Vor dem Update eines zentralen Switches: Notfall-Kit neu erzeugen (Kapitel 12), 
 * **Fenster verpasst** oder **fehlgeschlagen:** Das Gerät versucht es nicht von selbst noch einmal. Log am Gerät lesen,
   neuen Auftrag erteilen.
 * **Der Backup-Manager** spiegelt offene Aufträge samt Paketen. Nach einer Beförderung laden die Geräte dort weiter.
+* **Den Manager zuletzt.** Blieben bei seinem eigenen Update weniger als 20 MB frei, löscht er vorher die Pakete seiner
+  bisherigen Version, sofern kein anderes Gerät sie noch hat. Liegen die neuen Pakete schon da, kündigt `check=yes` das an.
 
 **Geräte mit 16 MB Speicher** (hEX, CRS328 …) haben für die Pakete meist zu wenig Platz. Sie nutzen das eingebaute
 Update von RouterOS, das direkt in den Arbeitsspeicher lädt:
@@ -1938,7 +1940,12 @@ eine Historie und im Ernstfall alles für einen neuen Manager.
 
 Die Anleitung steht am Anfang von `tools/git-host/cfm-git-sync`. In Kurzform: ein Benutzer `cfm` auf dem Linux-Rechner,
 der nur dieses Skript starten darf, ein Lese-Benutzer `cfm-git` auf dem Manager, in `global.rsc`
-`"hook"={"host"=…;"user"="cfm"}` und die Adresse des Rechners in `mgmtExtra`.
+`"hook"={"host"=…;"user"="cfm"}` (mit `sshHostKeys` auch `hostKey`) und die Adresse des Rechners in `mgmtExtra`. Damit
+erreicht er die Verwaltung aller Geräte, nimm also keinen Rechner, auf dem noch vieles andere läuft.
+
+Was der Rechner geantwortet hat, steht im Log des Managers: `cfm-MGR007` mit dem Commit oder dem Hinweis, dass der Abgleich
+im Hintergrund weiterläuft, `cfm-MGR008` als Warnung, wenn etwas gescheitert ist. Ein Release läuft in jedem Fall weiter. Ist
+der Rechner nicht erreichbar, dauert es bis zu eine Minute länger.
 
 ---
 ## 12. Sicherheitsnetze und Notfälle

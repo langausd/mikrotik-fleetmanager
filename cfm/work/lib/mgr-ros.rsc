@@ -133,6 +133,39 @@
   :return $n
 }
 
+# The manager itself is usually the last one on the old version: $cfmPkgPrune keeps its packages (its version is still in
+# use), and during its own update the old packages, the new ones and their copy in the root lie side by side. If less than
+# 20 MB stayed free ($need = bytes of the copy), delete the packages of its running version $ver - unless another device
+# still has it or an order names it (DV1.8). dry=yes: only calculate -> {"free"=bytes free (afterwards);"del"=bytes
+# deleted;"by"=device that still needs them}. Not with pkgPath (other storage) or a flash/ directory (root in RAM)
+:global cfmPkgSelf do={
+  :global cfmSt; :global cfmMB; :global cfmPkgDir; :global cfmInvLoad; :global cfmJson; :global cfmG
+  :local r ({"free"=[/system/resource/get free-hdd-space];"del"=0;"by"=""})
+  :if ([:len [:tostr ($cfmG->"pkgPath")]] > 0 or [$cfmMB] ~ "^flash/") do={ :return $r }
+  :if ((($r->"free") - $need) >= 20971520) do={ :return $r }
+  :local vd ([$cfmPkgDir] . "/" . $ver)
+  :local n 0
+  :foreach f in=[/file/find where name~("^" . $vd . "/")] do={ :set n ($n + [:tonum [/file/get $f size]]) }
+  :if ($n = 0) do={ :return $r }
+  :local me [/system/identity/get name]
+  :foreach name,d in=[$cfmInvLoad] do={
+    :local v [:tostr ([$cfmSt $name]->"ros")]
+    :if ($name != $me and [:pick $v 0 [:find ($v . " ") " "]] = $ver) do={ :set ($r->"by") $name }
+  }
+  :foreach name,o in=[$cfmJson ([$cfmMB] . "/meta/upgrade.dat")] do={
+    :if ($name != $me and [:pick [:tostr ($o->"rv")] 1 99] = $ver) do={ :set ($r->"by") $name }
+  }
+  :if ([:len ($r->"by")] > 0) do={ :return $r }
+  :set ($r->"del") $n
+  :if ($dry = "yes") do={ :set ($r->"free") (($r->"free") + $n) } else={
+    :foreach f in=[/file/find where name~("^" . $vd . "/")] do={ /file/remove $f }
+    :onerror e in={ /file/remove [find where name=$vd] } do={}
+    :delay 1s
+    :set ($r->"free") [/system/resource/get free-hdd-space]
+  }
+  :return $r
+}
+
 # Is version $1 in one of the ranges $2 (device-mode allowed-versions, "7.24.4..7.*,7.23.7..7.23.*")? "*" stands for any
 # continuation, an entry without ".." for exactly this version. A value in another form holds nothing up (7.25.2 names
 # "7186604..7ffffff,7.23.7+,6.49.22+" and installed 7.24.1 nevertheless, lab 2026-12-25)
@@ -304,6 +337,20 @@
       :if ([:typeof $g] = "array") do={ :set sum ($sum + [:tonum ($g->1)]) } else={ :set unk true }
     }
     :local fs [:tostr ($pl->"fs")]
+    # the manager itself: its value of now, and make room if it gets tight (DV1.8)
+    :local note ""
+    :if ($name = [/system/identity/get name] and !$unk and [:len $fs] > 0) do={
+      :global cfmPkgSelf
+      :local ps [$cfmPkgSelf ver=($pl->"cur") need=$sum dry=$check]
+      :set fs [:tostr ($ps->"free")]
+      :if (($ps->"del") > 0) do={
+        :if ($chk) do={ :set note ({%ROS048 name=$name ver=($pl->"cur") del=[$cfmMiB ($ps->"del")]%}) } else={
+          :set note ({%ROS047 name=$name ver=($pl->"cur") del=[$cfmMiB ($ps->"del")]%})
+          :log info $note
+        }
+      }
+      :if ([:len ($ps->"by")] > 0) do={ :set note ({%ROS049 name=$name ver=($pl->"cur") by=($ps->"by")%}) }
+    }
     :local vd "ok"
     :local fstxt {%ROS043%}
     :if ([:len $fs] > 0) do={
@@ -314,6 +361,7 @@
     :if (!$unk) do={ :set ntxt ({%ROS026 sum=[$cfmMiB $sum]%}) }
     :if ($unk) do={ :set vd {%ROS027%} }
     :put ([$cfmPad $name 12] . [$cfmPad (($pl->"cur") . " -> " . $ver) 20] . [$cfmPad ($pl->"how") 10] . [$cfmPad ($pl->"arch") 8] . [$cfmPad $ntxt 18] . [$cfmPad $fstxt 16] . $vd)
+    :if ([:len $note] > 0) do={ :put $note }
   }
   :if ($chk) do={
     :if ([:len $mhint] > 0) do={ :global cfmPutLines; $cfmPutLines $mhint } else={ :put ({%ROS028%} . $pdir . "/") }

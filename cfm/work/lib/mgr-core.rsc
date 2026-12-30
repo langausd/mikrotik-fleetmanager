@@ -488,9 +488,15 @@
   :if ([:len [:tostr ($h->"host")]] = 0) do={ :return "" }
   :local hv "-"; :if ([:len [:tostr $ver]] > 0) do={ :set hv ("v" . $ver) }
   :local hh "-"; :if ([:len [:tostr $host]] > 0) do={ :set hh $host }
+  # a new hook.hostKey counts at once, not only after this release has been applied on the manager (DS1.5.1)
+  :global cfmKhLocal; :if ([:len [:tostr ($h->"hostKey")]] > 0) do={ :onerror e in={ $cfmKhLocal } do={} }
   :onerror e in={
     :local r [/system/ssh-exec address=($h->"host") user=($h->"user") command=($ev . " " . $hv . " " . $hh) as-value]
-    :log info ({%MGR007 ev=$ev output=[:pick ($r->"output") 0 200]%})
+    # an error of the other side comes as an exit code, not as :onerror
+    :local ec [:tostr ($r->"exit-code")]
+    :if ([:len $ec] = 0 or $ec = "0") do={ :log info ({%MGR007 ev=$ev output=[:pick ($r->"output") 0 200]%}) } else={
+      :log warning ({%MGR008 ev=$ev e=[:pick ($r->"output") 0 200]%})
+    }
   } do={ :log warning ({%MGR008 ev=$ev e=$e%}) }
   :return ""
 }

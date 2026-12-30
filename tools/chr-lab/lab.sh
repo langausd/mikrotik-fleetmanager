@@ -9,7 +9,8 @@
 #   ./lab.sh status
 #
 # Network: nic0 = QEMU user net (ether1, DHCP 10.0.2.x, SSH forward to 22<i>0; 10.0.2.100:80 leads to
-#       127.0.0.1:LABPORT+90 on the host, where tools/upgrade-mirror.py listens in the test, DV1.5),
+#       127.0.0.1:LABPORT+90 on the host, where tools/upgrade-mirror.py listens in the test, DV1.5; 10.0.2.101:22 leads to
+#       LABPORT+91, the SSH server that plays the Git host, DS2.4),
 #       star: vm1 ether2..etherN <-> vm2..vmN ether2 (trunks), other topologies with LABLINKS (topo()).
 #       vm1 has to start first (listens), "start" starts in this order.
 # Needs a CHR image (raw .img) in $CHR_IMG or in the working directory $LAB.
@@ -25,8 +26,9 @@ export LABPORT=${LABPORT:-2200} LABSOCK=${LABSOCK:-12000}
 mkdir -p "$LAB"
 
 port() { echo $((LABPORT + $1 * 10)); }
-# Forwarding 10.0.2.100:80 -> host LABPORT+90 (mirror for the built-in update), only with nc
-gfwd() { command -v nc >/dev/null && echo ",guestfwd=tcp:10.0.2.100:80-cmd:nc 127.0.0.1 $((LABPORT + 90))"; }
+# Forwarding 10.0.2.100:80 -> host LABPORT+90 (mirror for the built-in update) and 10.0.2.101:22 -> LABPORT+91 (Git host),
+# only with nc
+gfwd() { command -v nc >/dev/null && echo ",guestfwd=tcp:10.0.2.100:80-cmd:nc 127.0.0.1 $((LABPORT + 90)),guestfwd=tcp:10.0.2.101:22-cmd:nc 127.0.0.1 $((LABPORT + 91))"; }
 
 # Topology: point-to-point links (TCP socket), default star: vm1 (manager) has ether2..etherN to vm2..vmN (ether2 each).
 # LABLINKS="1-2 2-3 2-3 2-4 3-4" sets the links freely (per link a pair of VM numbers, smaller one first; twice = two

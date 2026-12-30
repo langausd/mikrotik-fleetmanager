@@ -2340,6 +2340,107 @@ n=$(mgr '$cfmRelease msg=" kit" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-
 [ "$n" = $((v0 + 1)) ] && for _ in $(seq 1 40); do [ "$(statw sw1 v)" = "$n" ] && break; sleep 3; done; [ "$(stat sw1 v)" = "$n" ] && [ "$(stat sw1 res)" = ok ] && ok "next release goes on with v$n, sw1 applies it" || bad "release after Netinstall: v$n instead of v$((v0 + 1)), sw1 v$(stat sw1 v) $(stat sw1 res)"
 }
 
+s_21() {
+step "21. Git host (DS2.4): the manager calls cfm-git-sync over SSH, it fetches the state, commits and pushes"
+local g="$LAB/git" gp=$((LABPORT + 91)) S="$ROOT/tools/git-host/cfm-git-sync" sd n v v0 t w b0 out
+sd=$(command -v sshd || echo /usr/sbin/sshd); [ -x "$sd" ] || { echo "  (skipped: no sshd on this computer)"; return; }
+gsshd() { "$sd" -f "$g/sshd_config" -E "$g/sshd.log"; }
+gstop() { [ -f "$g/sshd.pid" ] && kill "$(cat "$g/sshd.pid")" 2>/dev/null; rm -f "$g/sshd.pid"; }
+glog() { r 1 ':foreach l in=[/log/find where message~"^cfm-MGR00[78] "] do={ :put [/log/get $l message] }'; }   # MGR007 answer, MGR008 failed
+gwait() { local e=$((SECONDS + ${2:-40})); while [ $SECONDS -lt $e ]; do glog | grep -qE "$1" && return 0; sleep 1; done; return 1; }
+gwarn() { glog | grep -c '^cfm-MGR008 '; }
+gcom() { local e=$((SECONDS + ${2:-150})); while [ $SECONDS -lt $e ]; do git -C "$g/remote.git" log --format=%s main 2>/dev/null | grep -q "^cfm: $1" && return 0; sleep 1; done; return 1; }
+gset() { mgr ':global e2eGg; :if ([:typeof $e2eGg] != "str") do={ :set e2eGg [/file/get [/file/find name="cfm/work/global.rsc"] contents] }; /file/set [/file/find name="cfm/work/global.rsc"] contents=($e2eGg . "'"$1"'")' >/dev/null; }
+gcheck() { mgr ':global cfmCheck; :local c [$cfmCheck]; :foreach e in=($c->"err") do={ :put ("ERR " . $e) }; :foreach e in=($c->"warn") do={ :put ("WARN " . $e) }' | grep -E '^(ERR|WARN) '; }
+gstop; rm -rf "$g"; mkdir -p "$g"; ssh-keygen -q -t ed25519 -N "" -f "$g/host"; ssh-keygen -q -t ed25519 -N "" -f "$g/id"; git init -q --bare -b main "$g/remote.git"
+printf 'Port %s\nListenAddress 127.0.0.1\nHostKey %s/host\nAuthorizedKeysFile %s/authorized_keys\nPasswordAuthentication no\nKbdInteractiveAuthentication no\nUsePAM no\nStrictModes no\nPidFile %s/sshd.pid\n' "$gp" "$g" "$g" "$g" > "$g/sshd_config"
+printf 'MGR_HOSTS="127.0.0.1"\nMGR_PORT=%s\nREPO=%s/repo\nSSH_KEY=%s/id\nSSH_OPTS="%s"\nGIT_REMOTE=%s/remote.git\nCFM_LANG=%s\n' $((LABPORT + 10)) "$g" "$g" "-o UserKnownHostsFile=$g/known_hosts -o StrictHostKeyChecking=yes" "$g" "$LANGX" > "$g/conf"
+# set up as in the head of cfm-git-sync: key line from the manager, read user on the manager
+# the key the manager logs in with is its host key (DS1.4): the same line serves known_hosts of the Git host
+n=$(mgr ':global cfmHostKey; :put [$cfmHostKey name=cm1]' | grep '^ssh-ed25519 ')
+echo "[127.0.0.1]:$((LABPORT + 10)) $n" > "$g/known_hosts"
+echo "command=\"echo \\\"\$SSH_ORIGINAL_COMMAND\\\" >> $g/events; env CFM_GIT_CONF=$g/conf $S\",no-pty,no-port-forwarding,no-agent-forwarding $n cfm-manager" > "$g/authorized_keys"
+ssh-keygen -lf "$g/authorized_keys" >/dev/null 2>&1 && [ -n "$n" ] && ok "key line for authorized_keys from the manager" || bad "\$cfmHostKey: $n"
+echo "put $g/id.pub e2e-git.pub" | put 1
+r 1 '/user/add name=cfm-git group=cfm-dev password=[:rndstr length=40] comment="cfm-sys:git"; /user/ssh-keys/import user=cfm-git public-key-file=e2e-git.pub' >/dev/null
+gsshd; sleep 1
+gset ':set (\$cfmG->\"hook\") {\"host\"=\"10.0.2.101\";\"user\"=\"'"$USER"'\"}\n'
+out=$(gcheck); echo "$out" | grep -q '^ERR' && { bad "\$cfmCheck with hook"; echo "$out" | head -3; } || ok "\$cfmCheck: hook without errors"
+t=$SECONDS; v=$(mgr '$cfmRelease msg=" git host" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9); t=$((SECONDS - t))
+gwait "^cfm-MGR007 .*release: OK " && ok "release v$v: the Git host has answered ($t s for \$cfmRelease)" || { bad "hook release"; glog | tail -3; tail -3 "$g/sshd.log"; }
+# SFTP from a CHR is slow: the first run takes longer than the manager waits and goes on in the background
+gcom "release v$v -" && ok "commit pushed to the remote" || bad "remote: $(git -C "$g/remote.git" log --oneline --all 2>&1 | head -3)"
+git -C "$g/remote.git" show main:work/global.rsc 2>/dev/null | grep -q '10.0.2.101' && [ -n "$(git -C "$g/remote.git" ls-tree -r --name-only main -- "archive/v$v" meta/inventory.rsc meta/keys state | sed 's#/.*##' | sort -u | paste -sd ' ' | grep -x 'archive meta state')" ] && ok "site data, archive, inventory and device exports are in the repo" || bad "contents: $(git -C "$g/remote.git" ls-tree --name-only main | paste -sd ' ')"
+[ -z "$(git -C "$g/remote.git" ls-tree -r --name-only main | grep -E '^(live|plan|pkg)/')" ] && ok "no derived files (live/, plan/, pkg/) in the repo" || bad "derived files in the repo"
+# further events: vault backup, new device exports, promote and rollback
+# gev <command> <event> '<check>' [seconds]: the command brings this call to the Git host, and after that the check is true (a
+# run that is going on already may take the new state along, so there is not always a commit with this name)
+gev() { local n0 e; n0=$(wc -l < "$g/events"); mgr "$1" >/dev/null; e=$((SECONDS + ${4:-150})); while [ $SECONDS -lt $e ]; do tail -n +$((n0 + 1)) "$g/events" | grep -q "^$2" && eval "$3" && return 0; sleep 1; done; return 1; }
+gsee() { echo "calls: $(tail -4 "$g/events" | paste -sd'|')  commits: $(git -C "$g/remote.git" log -4 --format=%s main | paste -sd'|')"; }
+blob() { git -C "$g/remote.git" rev-parse "main:$1" 2>/dev/null; }
+b0=$(blob vault)
+gev '$cfmVaultBackup' "vault " '[ -n "$(blob vault)" ] && [ "$(blob vault)" != "$b0" ]' && ok "event vault: encrypted backup committed" || bad "event vault: $(gsee)"
+[ -d "$g/repo/archive/v$v" ] && [ ! -e "$g/repo.err" ] && ok "released versions kept in the repo, no error left behind" || bad "repo after the second run: $(cat "$g/repo.err" 2>&1)"
+v0=$v; mgr '$cfmRelease msg=" git ring0"' >/dev/null; v=$(mgr ':global cfmRings; :put ([$cfmRings]->"latest")' | tail -1 | tr -dc 0-9)
+gev '$cfmPromote ring=1' "promote v$v ring1" 'git -C "$g/remote.git" show main:meta/rings.dat | grep -qE "\"r1\":\"?v?$v[,\"}]"' && ok "event promote: ring 1 on v$v" || bad "event promote: $(gsee)"
+gev '$cfmRollback ver='"$v0"' all=yes' "rollback v$((v + 1)) from-v$v0" '[ -n "$(blob "archive/v$((v + 1))/index.dat")" ]' && ok "event rollback to v$v0: v$((v + 1)) is in the repo" || bad "event rollback: $(gsee)"
+v=$((v + 1)); agentwait 1 "$v" cm1 && agentwait 2 "$v" sw1 && ok "cm1 and sw1 applied v$v" || bad "apply v$v: cm1 $(stat cm1 res), sw1 $(stat sw1 res)"
+expect 1 '[:len [/user/find where name="cfm-git" and group="cfm-dev"]] = 1 and [:len [/user/ssh-keys/find where user="cfm-git"]] = 1' "cm1: read user cfm-git survives the apply"
+# Git host switched off: release goes on, warning in the log
+gstop; sleep 1; w=$(gwarn); t=$SECONDS; n=$(mgr '$cfmRelease msg=" without git host" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9); t=$((SECONDS - t))
+[ "$n" = $((v + 1)) ] && [ "$(gwarn)" = $((w + 1)) ] && ok "Git host off: release v$n all the same, warning in the log ($t s)" || { bad "release without the Git host: v$n"; glog | tail -2; }
+gsshd; sleep 1
+# host keys pinned: wrong key of the Git host refused, right one accepted (DS1.5.1)
+gset ':set (\$cfmG->\"sshHostKeys\") \"pin\"\n:set (\$cfmG->\"hook\") {\"host\"=\"10.0.2.101\";\"user\"=\"'"$USER"'\"}\n'
+gcheck | grep -q '^WARN cfm-CHK243 ' && ok "\$cfmCheck: pin without hook.hostKey reported" || bad "pin without hook.hostKey: $(gcheck | head -2)"
+hkey21() { gset ':set (\$cfmG->\"sshHostKeys\") \"pin\"\n:set (\$cfmG->\"hook\") {\"host\"=\"10.0.2.101\";\"user\"=\"'"$USER"'\";\"hostKey\"=\"'"$1"'\"}\n'; }
+hkey21 "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKnHlTziq2QWwz0S2P2tHaqqLbnz0gWdehAafAPv5ukf"
+n=$(mgr '$cfmRelease msg=" pin, wrong key" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9); agentwait 1 "$n" cm1; agentwait 2 "$n" sw1; sleep 5
+w=$(gwarn); gev '$cfmVaultBackup' "vault " true 10 && bad "wrong host key of the Git host accepted" || { [ "$(gwarn)" -gt "$w" ] && ok "wrong host key of the Git host refused" || { bad "wrong host key: no warning"; glog | tail -2; }; }
+hkey21 "$(cut -d' ' -f1,2 "$g/host.pub")"
+n=$(mgr '$cfmRelease msg=" pin, right key" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9)
+grep -q "^release v$n " "$g/events" && ok "right host key: counts for this very release" || { bad "release v$n with the right host key"; glog | tail -2; }
+agentwait 1 "$n" cm1; agentwait 2 "$n" sw1; sleep 5
+gwait "^cfm-MGR007 .*: OK [0-9a-f]{7,} " 1 && ok "short runs answer with the commit" || { bad "no answer with a commit"; glog | tail -4; }
+b0=$(blob vault); gev '$cfmVaultBackup' "vault " '[ "$(blob vault)" != "$b0" ]' && ok "right host key: event arrives with pin" || { bad "pin with the right host key: $(gsee)"; glog | tail -2; }
+# back
+mgr ':global e2eGg; /file/set [/file/find name="cfm/work/global.rsc"] contents=$e2eGg' >/dev/null
+n=$(mgr '$cfmRelease msg=" git host off" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9); agentwait 1 "$n" cm1 && agentwait 2 "$n" sw1 || bad "apply v$n: cm1 $(stat cm1 res), sw1 $(stat sw1 res)"
+r 1 '/user/remove [find where name="cfm-git"]' >/dev/null; gstop
+}
+
+s_22() {
+step "22. RouterOS update of the manager itself (DV1.8): the packages of its running version go when space gets tight"
+local cur S so f k st n p="cfm/pkg/7.24.5/routeros-7.24.5.npk" op
+cur=$(r 1 ':put [/system/resource/get version]' | head -1 | cut -d' ' -f1); op="cfm/pkg/$cur/routeros-$cur.npk"
+has() { expect 1 "[:len [/file/find where name=\"$1\"]] = $2" "$3"; }
+ups() { mgr ':onerror e in={ $cfmUpgrade ver=7.24.5 host=cm1 '"$1"' } do={ :put ("ERR " . $e) }'; }
+# fake packages (only the NPK signature is right): the new one 16 MB, the old one so large that 15 MB would stay free
+S=$((16 * 1048576)); npk() { { printf '\x1e\xf1\xd0\xba'; head -c $(($1 - 4)) /dev/zero; } > "$LAB/npk"; echo "put $LAB/npk $2" | put 1; }
+r 1 ':foreach d in={"cfm/pkg/7.24.5";"cfm/pkg/'"$cur"'"} do={ :onerror e in={ /file/add name=$d type=directory } do={} }' >/dev/null
+f=$(r 1 ':put [/system/resource/get free-hdd-space]' | tail -1 | tr -dc 0-9); so=$((f - 2 * S - 15 * 1048576))
+[ "$so" -gt 1048576 ] || { bad "lab disk too full for the test: $f bytes free"; return; }
+npk "$S" "$p"; ups check=yes > "$LAB/ups0.txt"
+grep "^cm1 " "$LAB/ups0.txt" | grep -q ' ok$' && ! grep -q "$(txr "ROS048|ROS049" name=cm1)" "$LAB/ups0.txt" && ok "enough space: no word about old packages" || { bad "check with enough space"; cat "$LAB/ups0.txt"; }
+npk "$so" "$op"
+ups check=yes > "$LAB/ups1.txt"; grep -q "$(txr ROS049 name=cm1 ver="$cur" by='.*')" "$LAB/ups1.txt" && ok "tight, but another device still runs $cur: packages stay, note" || { bad "note on a device with the old version"; cat "$LAB/ups1.txt"; }
+# the other devices are on the new version already (reported version set for a moment)
+k=':global cfmRead; :global cfmJson; :global cfmWrite; :foreach h in={"sw1";"cm2"} do={ :local f ("cfm-ram/state/" . $h . "/status.dat"); :local s [$cfmJson $f]; :set ($s->"ros") "7.24.5 (stable)"; $cfmWrite $f [:serialize to=json $s] }; '
+mgr "$k"'$cfmUpgrade ver=7.24.5 host=cm1 check=yes' > "$LAB/ups2.txt"
+grep -q "$(txr ROS048 name=cm1 ver="$cur" del='.*')" "$LAB/ups2.txt" && grep "^cm1 " "$LAB/ups2.txt" | grep -q ' ok$' && ok "check=yes announces the deletion" || { bad "announcement"; cat "$LAB/ups2.txt"; }
+has "$op" 1 "check=yes leaves the packages in place"
+st=$(date -d "$(r 1 ':put ([/system/clock/get date] . " " . [/system/clock/get time])' | head -1) 1 hour" '+%Y-%m-%d %H:%M')
+mgr "$k"'$cfmUpgrade ver=7.24.5 host=cm1 at="'"$st"'"' > "$LAB/ups3.txt"
+grep -q "$(txr ROS047 name=cm1 ver="$cur" del='.*')" "$LAB/ups3.txt" && grep -q "$(txr ROS032 name=cm1 how=downgrade ver=7.24.5 w="am $st")" "$LAB/ups3.txt" && ok "order: old packages deleted first, order placed" || { bad "order with little space"; cat "$LAB/ups3.txt"; }
+has "$op" 0 "packages of $cur are gone"; has "$p" 1 "packages of the new version are there"
+expect 1 '[:len [/log/find where message~"^cfm-ROS047 "]] = 1' "deletion is in the log"
+waitfor 1 '[:len [/file/find where name="routeros-7.24.5.npk"]] = 1 and [:len [/system/scheduler/find where name="cfm-upgrade"]] = 1' 240 && ok "agent of cm1 has loaded the package, reboot planned" || bad "agent of cm1: $(stat cm1 upg)"
+n=$(r 1 ':put [/system/resource/get free-hdd-space]' | tail -1 | tr -dc 0-9); [ "$n" -gt 20971520 ] && ok "more than 20 MB free before the reboot ($((n / 1048576)) MB)" || bad "only $((n / 1048576)) MB free"
+mgr '$cfmUpgrade cancel=yes host=cm1' >/dev/null
+waitfor 1 '[:len [/system/scheduler/find where name="cfm-upgrade"]] = 0 and [:len [/file/find where name="routeros-7.24.5.npk"]] = 0' 120 && ok "order withdrawn: package and reboot gone" || bad "order of cm1 not withdrawn"
+mgr '$cfmPkgPrune' >/dev/null
+}
+
 # ------------------------------------------------------------------ Procedure
 # Base steps: afterwards cm1, sw1 (switch,router) and cm2 (backup manager) are up. Every group only requires them;
 # within a group the steps build on each other
@@ -2353,7 +2454,8 @@ GROUPS_=("10 11 12 13"
          "14n 14o 14p"
          "14r 14s 14t"
          "15 16 17 18"
-         "20")
+         "20"
+         "21 22")
 startvms() { ./lab.sh start 3 || exit 1; for i in 1 2 3; do waitssh $i || { echo "vm$i not reachable"; exit 1; }; done; }
 runsteps() { local id; for id in "$@"; do declare -F "s_$id" >/dev/null || { echo "unknown step $id (./e2e.sh list)"; exit 2; }; done; for id in "$@"; do "s_$id"; done; }
 result() { echo; echo "Result: $pass ok, $fail failed   ($((SECONDS / 60)) min)"; [ $fail -eq 0 ]; }

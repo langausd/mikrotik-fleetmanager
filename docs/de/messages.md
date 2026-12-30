@@ -630,6 +630,7 @@ Erzeugt von `tools/i18n.py catalog` aus `cfm/i18n/de.tsv` und den Tabellen der F
 | `cfm-ROS029` | `Update abgebrochen: {mhint}` |
 | `cfm-ROS033` | `RouterOS-Auftrag {ver} für {plan} Geräte` |
 | `cfm-ROS034` | `RouterOS {name} -> {tv} erledigt` |
+| `cfm-ROS047` | `{name}: Pakete {ver} gelöscht ({del}), sonst blieben beim Update weniger als 20 MB frei` |
 
 <a id="rtr"></a>
 ## RTR – Rolle router

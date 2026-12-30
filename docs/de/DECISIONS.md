@@ -1316,6 +1316,13 @@ hochzählen (`$cfmSecret` und `$cfmWgKey` schreiben `vault.dat` danach mit weite
 
 **Umsetzung:** Hook-Events: `release`, `rollback`, `promote`, `state` (neue Geräte-Exporte, entprellt), `audit`, `vault`, `onboard`. Der Git-Host holt per SFTP und committet (`tools/git-host/cfm-git-sync`).
 
+*Nachtrag 2026-12-31 (TODO 140, technisch, nicht abgefragt):* Erster Lauf der ganzen Kette im Labor (`e2e.sh` Schritt 21).
+`ssh-exec` wartet genau 60 s auf das Ende des Befehls; danach meldete der Manager einen Fehler, obwohl der Abgleich
+durchlief. Der Git-Host antwortet deshalb nach höchstens `WAIT` Sekunden und arbeitet im Hintergrund weiter. Er holt nur noch
+Versionen, die im Repo fehlen oder einen anderen Index haben (vorher jedes Mal alle, im Labor 4,4 von 6,7 MB). Ein
+Fehlercode der Gegenseite steht jetzt als Warnung `cfm-MGR008` im Log, vorher als Info. Ein neuer `hook.hostKey` gilt schon
+für das Release, das ihn einführt. Der Benutzer `cfm-git` (Gruppe `cfm-dev`: `ssh,ftp,read`) darf per SFTP wirklich nur lesen.
+
 #### <a id="ds2.5"></a>DS2.5 · SFTP-Schlüssel rotieren, Geräte-User auf dem Backup
 
 *2026-10-08 · alt D67*
@@ -1845,6 +1852,25 @@ einer älteren startet es neu und bleibt auf seiner Version. cfm meldete danach 
 Auftrag und nennt den Grund, auch mit `check=yes`. Die übrigen Geräte bekommen ihren Auftrag. Hat jemand am Gerät
 `install-any-version` freigegeben, gilt keine Grenze. Angaben in anderer Form (7.25.2: `7186604..7ffffff,7.23.7+,…`)
 halten nichts auf.
+
+#### <a id="dv1.8"></a>DV1.8 · Der Manager räumt vor seinem eigenen Update auf
+
+*2026-12-30 · Nutzer (TODO 141)*
+
+**Befund:** Der Manager wird meist als Letzter aktualisiert. `$cfmPkgPrune` lässt die Pakete einer Version liegen, solange ein
+Gerät sie installiert hat, also genau die seiner eigenen. Beim Update liegen dann drei Sätze im Flash: der alte, der neue und
+die Kopie des neuen im Wurzelverzeichnis, die RouterOS installiert. Auf einem CRS418 blieben so rechnerisch 7 MB frei.
+
+**Optionen (gewählt fett):** Pakete der laufenden Version vor dem eigenen Update immer löschen · **nur wenn es eng wird** · nur
+warnen
+
+**Entscheidung:** `$cfmUpgrade` löscht die Pakete der laufenden Version des Managers, wenn nach dem Laden weniger als 20 MB
+frei blieben **und** kein anderes Gerät diese Version noch hat (auch kein offener Auftrag sie nennt). Es meldet das und schreibt
+es ins Log (`cfm-ROS047`), `check=yes` kündigt es nur an. Braucht ein anderes Gerät die Pakete noch, bleiben sie, mit Hinweis.
+Wer viel Platz hat oder Pakete nach `pkgPath` legt, behält sie als Rückweg.
+
+**Umsetzung:** `$cfmPkgSelf` (`lib/mgr-ros.rsc`). Zählt für den Manager der freie Platz von jetzt statt des gemeldeten, weil der
+Status vom letzten Lauf stammt und die eben geladenen Pakete nicht kennt. Labor: `e2e.sh` Schritt 22.
 
 ## <a id="dp"></a>DP · Ports und VLANs
 

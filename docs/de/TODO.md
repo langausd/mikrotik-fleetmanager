@@ -1,10 +1,10 @@
 # TODO – geplante Verbesserungen
 
-## Übersicht offener Punkte (Stand 2026-12-30)
+## Übersicht offener Punkte (Stand 2026-12-31)
 
 Hier steht nur, was noch offen ist. Erledigtes mit Nummern, Verlauf und behobene Fehler: [DONE.md](DONE.md). Was auf
 Hardware noch zu prüfen ist: [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). Neue Punkte bekommen die nächste freie
-Nummer (zuletzt vergeben: 139).
+Nummer (zuletzt vergeben: 142).
 
 **Sicherheit**
 
@@ -12,6 +12,7 @@ Nummer (zuletzt vergeben: 139).
 |---|---|---|
 | 130 | Host-Keys prüfen als Standard | an beiden Standorten bestanden (26. und 28.12.); Aufnahme damit prüfen, danach zum Standard machen. `$cfmCheck` warnt ab 1.0.1 |
 | 25 | WebFig nur per HTTPS | `www` in den Management-Netzen abschalten |
+| 142 | Git-Host nur an den Manager lassen | entscheiden: eigene Regel statt `mgmtExtra`, `cfm-git` durch cfm verwaltet |
 | 14, 16, 65 | Zentrale Anmeldung (RADIUS), WPA-Enterprise, 802.1X am Kabel | Grundzüge entschieden (28.12.); Test mit dem Firmen-Laptop ([RADIUS.md](RADIUS.md) Abschnitt 7), dann Umsetzung |
 
 **WLAN**
@@ -304,3 +305,9 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     ([NETINSTALL.md](NETINSTALL.md) O9). Zu klären: Wer ein Gerät absichtlich zurücksetzt, um es woanders einzusetzen, will
     die alte Konfiguration nicht wiederhaben. Bei dem Ausfall am 2026-12-26 hat RouterOS keine Default-Konfiguration
     geladen, der Stub wäre dort also nicht gelaufen. Er ersetzt das Notfall-Kit nicht.
+142. **Git-Host nur an den Manager lassen** (Befund 2026-12-31 bei 140, DS2.4): Der Git-Host holt den Stand per SFTP und steht dafür
+    in `mgmtExtra`. Damit erreicht er SSH, Winbox und WebFig **aller** Geräte. Für Signer, NetBox und Leases gibt es schon engere
+    Wege (`tls.from`, DS3.6; `lease.from`, DN1.3): SSH nur am Manager, nur von diesen Adressen, Benutzer durch cfm verwaltet.
+    Vorschlag: genauso für `hook` – aus `hook.host` entsteht die Regel am Manager, und `cfm-git` legt cfm selbst an
+    (Schlüssel aus `authorized_keys.cfm-git`). Zu entscheiden: automatisch aus `hook.host` oder mit eigenem Schalter
+    `hook.from`; gilt das auch am Backup-Manager?

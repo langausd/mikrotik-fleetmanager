@@ -632,6 +632,10 @@ optionally with `git push`.
 * Setup once, step by step in the head of the script: user `cfm` on the server, key of the manager as a forced command
   in `~cfm/.ssh/authorized_keys`, an SFTP user `cfm-git` on the managers, `/etc/cfm-git-sync.conf`, in `global.rsc`
   `"hook"={"host"=…;"user"="cfm"}`.
+* It only fetches versions under `archive/` that are missing in the repo or have changed.
+* RouterOS waits 60 s at most for an answer. If a run takes longer than `WAIT` (20 s), it goes on in the background. If it
+  fails there, the next call reports it; the last error is in `<REPO>.err`. A failed `git push` is made up for by the next
+  run.
 * By hand on the server: `cfm-git-sync manual`. Admin guide, section 11.10.
 
 ## `home-assistant/cfm_ssid.py`

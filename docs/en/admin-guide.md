@@ -1110,6 +1110,8 @@ Before updating a central switch: create the emergency kit again (chapter 12), h
 * **Pre-releases** (`7.26beta3`, `7.26rc1`) work the same way.
 * **Window missed** or **failed:** the device does not try again by itself. Read the log on the device, issue a new job.
 * **The backup manager** mirrors open jobs including the packages. After a promotion the devices continue there.
+* **The manager last.** If less than 20 MB would stay free during its own update, it first deletes the packages of its
+  current version, unless another device still has it. If the new packages are already there, `check=yes` announces this.
 
 **Devices with 16 MB of storage** (hEX, CRS328 …) usually have too little space for the packages. They use the built-in
 RouterOS update, which loads straight into memory:
@@ -1927,8 +1929,13 @@ stores it as a commit: data, versions, the configuration of every device and the
 gives you a history and, in an emergency, everything for a new manager.
 
 The instructions are at the top of `tools/git-host/cfm-git-sync`. In short: a user `cfm` on the Linux computer that may
-only start this script, a read-only user `cfm-git` on the manager, in `global.rsc` `"hook"={"host"=…;"user"="cfm"}` and
-the computer's address in `mgmtExtra`.
+only start this script, a read-only user `cfm-git` on the manager, in `global.rsc` `"hook"={"host"=…;"user"="cfm"}` (with
+`sshHostKeys` also `hostKey`) and the computer's address in `mgmtExtra`. This lets it reach the management of all devices, so
+do not use a computer that runs a lot of other things.
+
+The computer's answer is in the manager's log: `cfm-MGR007` with the commit or the note that the run goes on in the
+background, `cfm-MGR008` as a warning if something failed. A release goes on in any case. If the computer cannot be reached,
+it takes up to one minute longer.
 
 ---
 ## 12. Safety nets and emergencies

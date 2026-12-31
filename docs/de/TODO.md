@@ -4,7 +4,7 @@
 
 Hier steht nur, was noch offen ist. Erledigtes mit Nummern, Verlauf und behobene Fehler: [DONE.md](DONE.md). Was auf
 Hardware noch zu prüfen ist: [TEST-STATUS.md](TEST-STATUS.md#offen-auf-hardware). Neue Punkte bekommen die nächste freie
-Nummer (zuletzt vergeben: 142).
+Nummer (zuletzt vergeben: 143).
 
 **Sicherheit**
 
@@ -42,6 +42,7 @@ Nummer (zuletzt vergeben: 142).
 | 49 | RouterOS 7.26 | mit stable: Befundliste abarbeiten |
 | 121 | Wizard für laufende Netze | zweiter Durchlauf auf Hardware |
 | 55 | NetBox | Übernahme (`netbox-adopt.py`) gegen die echte NetBox |
+| 143 | Mehr Komfort im cfm-Editor | mindestens automatisches Einrücken; dazu Farben, Klammern, Vervollständigung mit Kurzhilfe |
 | 102 | Leases aus Proxmox | Hardware; CNAME beim DNS-Anbieter automatisch anlegen |
 | 54 | LibreNMS | Geräte per API anlegen |
 | 75, 21 | Kleinere Prüfungen auf Hardware | `$cfmSniff mirror=`, USB-Stick und Dateiliste |
@@ -313,3 +314,15 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
     Vorschlag: genauso für `hook` – aus `hook.host` entsteht die Regel am Manager, und `cfm-git` legt cfm selbst an
     (Schlüssel aus `authorized_keys.cfm-git`). Zu entscheiden: automatisch aus `hook.host` oder mit eigenem Schalter
     `hook.from`; gilt das auch am Backup-Manager?
+143. **Mehr Komfort im cfm-Editor** (Nutzer 2026-12-31, DT3.1): Heute ist das Eingabefeld ein einfaches `textarea`, nur Tab fügt zwei
+    Leerzeichen ein. Gewünscht, in dieser Reihenfolge:
+    1. **Automatisches Einrücken** (Minimum): Enter übernimmt die Einrückung, nach `{` eine Stufe tiefer, `}` wieder zurück; Tab und
+       Umschalt+Tab für markierte Zeilen.
+    2. **Klammern und Anführungszeichen ergänzen**, zusammengehörige Klammern hervorheben.
+    3. **Syntax-Farben** für Schlüssel, Texte, Zahlen, Kommentare.
+    4. **Vervollständigung und Kurzhilfe** zum gerade bearbeiteten Eintrag: erlaubte Schlüssel und Werte je Datei, dazu VLANs, Profile
+       und Hostnamen aus den eigenen Daten, mit Verweis auf den Admin-Guide.
+
+    Zu klären: selbst bauen oder eine fertige Bibliothek (nichts aus dem Netz laden, Größenlimit der Fassung fürs Gerät in
+    `tools/editor/build.py`); woher die Liste der Schlüssel kommt, damit sie nicht neben `$cfmCheck` und Anleitung veraltet;
+    Rückgängig (Strg+Z) muss nach jeder automatischen Ergänzung weiter funktionieren.

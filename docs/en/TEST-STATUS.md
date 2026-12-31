@@ -16,7 +16,8 @@ under "Bestanden", what is still missing under "Offen auf Hardware" – and the 
 
 * **Lab:** all tests run without errors with RouterOS 7.25.2 and 7.25.3, in German and English, most recently on 2026-12-27
   for 1.0 (full test 749 checks, VRRP 255, MLAG 78, adoption 31 to 46 per variant, wizard 24) and on 2026-12-28 for
-  1.0.1 (full test 761, VRRP 261, the rest as for 1.0). Radio parts cannot be tested on CHR. All earlier runs, also with 7.24.x and 7.26beta1, are listed in
+  1.0.1 (full test 761, VRRP 261, the rest as for 1.0). The development state 1.1 ran on 2026-12-31 with 7.25.3 (full test 795
+  checks, VRRP 272). Radio parts cannot be tested on CHR. All earlier runs, also with 7.24.x and 7.26beta1, are listed in
   the German version.
 * **Hardware:** cfm runs at two sites with 15 devices, everywhere with 1.0.1-rc1 and RouterOS 7.25.3, at the first one (four devices)
   since 2026-12-29, at the second one (eleven devices) since 2026-12-30; at the second site four
@@ -199,7 +200,10 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   for 25 s (on one day only one on 2.4 GHz). Check specifically: keep a client below the threshold for 2 min, `count`
   as a number, log `wireless,debug`.
 * **Packages on the backup manager** (TODO 7): mirror of open jobs and loading after a promotion.
-* **Hook manager → Git host** via `ssh-exec` (the pull side `cfm-git-sync` is tested).
+* **Hook manager → Git host** (DS2.4, TODO 140): in the lab the whole chain up to the push passed, on hardware so far only
+  fetching from the manager and the import by hand.
+* **RouterOS update of the manager when space is tight** (DV1.8, TODO 141): passed in the lab, open on a real manager with
+  little storage.
 * **Role `router` on a CRS with L3 hardware offloading** (DR1.2): does it switch `l3-hw-offloading` off, does VRRP run
   afterwards, and is there a dropout in routed traffic when switching?
 * **Fixed NAT address** (`wan@<address>`, DR2.3) with VRRP: does the address move with the master, and does the new

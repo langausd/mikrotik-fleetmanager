@@ -523,7 +523,17 @@ $cfmSet m="/tool/mac-server/mac-winbox" p=({"allowed-interface-list"="MGMT"})
 :if ($caNeed and [:len $caId] = 0) do={
   :if ($cfmDry = true) do={ $cfmLog ({%SYS022%}) } else={
     :onerror e in={
-      /certificate/add name="cfm-api" common-name=[/system/identity/get name] key-size=prime256v1 days-valid=3650 key-usage=digital-signature,key-agreement,key-cert-sign,tls-server
+      # 7.26 calls the curve secp256r1 and warns about prime256v1, 7.25 only knows prime256v1. As a variable: a value that
+      # RouterOS does not know would otherwise stop the import of the whole file
+      :local cadd false
+      :foreach cv in={"secp256r1";"prime256v1"} do={
+        :if (!$cadd) do={
+          :onerror e1 in={
+            /certificate/add name="cfm-api" common-name=[/system/identity/get name] key-size=$cv days-valid=3650 key-usage=digital-signature,key-agreement,key-cert-sign,tls-server
+            :set cadd true
+          } do={ :if ($cv = "prime256v1") do={ :error $e1 } }
+        }
+      }
       /certificate/sign cfm-api
       /certificate/set cfm-api trusted=no
       $cfmLog ({%SYS023 fp=[/certificate/get cfm-api fingerprint]%})

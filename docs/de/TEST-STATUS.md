@@ -15,7 +15,8 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
 
 * **Labor:** Alle Tests laufen fehlerfrei mit RouterOS 7.25.2 und 7.25.3, deutsch und englisch, zuletzt am 2026-12-27 für
   1.0 (Gesamttest 749 Prüfungen, VRRP 255, MLAG 78, Aufnahme 31 bis 46 je Variante, Wizard 24) und am 2026-12-28 für 1.0.1
-  (Gesamttest 761, VRRP 261, der Rest wie bei 1.0). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
+  (Gesamttest 761, VRRP 261, der Rest wie bei 1.0). Der Entwicklungsstand 1.1 lief am 2026-12-31 mit 7.25.3 (Gesamttest 795
+  Prüfungen, VRRP 272). Funkteile lassen sich auf CHR nicht testen. Alle früheren Läufe, auch mit 7.24.x und 7.26beta1, stehen
   unter [Läufe je RouterOS-Version](#läufe-je-routeros-version).
 * **Hardware:** cfm läuft an zwei Standorten mit 15 Geräten, überall mit 1.0.1-rc1 und RouterOS 7.25.3, am ersten (vier Geräte)
   seit dem 2026-12-29, am zweiten (elf Geräte) seit dem 2026-12-30; am zweiten routen seit dem
@@ -391,6 +392,14 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Versionen sind wieder da, das nächste Release zählt weiter. Der erste Lauf hatte ein ✘, weil der Test auch `cfm-ram` weg
   haben wollte; diese leere Hülle lässt RouterOS nicht löschen. Von Hand dazu `netinstall-cli` 7.25.3 mit den Optionen aus dem Kit an
   einer leeren x86-VM: `admin` ohne Passwort, Ordner per `scp` hin und zurück gleich.
+* **7.25.3, Entwicklungsstand 1.1.0-dev, 2026-12-31** (`cdc3dd9`; TODO 139, 140, 141):
+  * **Gesamttest** deutsch **794/795**. Neu sind Schritt 21 (Git-Host: Der Manager ruft `cfm-git-sync` per SSH, dazu Host aus, falscher und
+    richtiger Host-Key, Beförderung im Ring, Rollback) und 22 (Pakete des Managers bei wenig Platz, 11 Prüfungen). Das eine ✘ lag am
+    Test: Er erwartete bei ausgeschaltetem Git-Host genau eine Warnung, der Tick meldete aber noch ein zweites Ereignis. Mit
+    `938bf83` Schritt 21 deutsch und englisch je **18/18**.
+  * **VRRP** deutsch und englisch je **272/272**, **MLAG** englisch **78/78**, **Wizard** deutsch **24/24**. **Aufnahme:** `key pin`
+    englisch **44/44**, `dhcp queue` deutsch **46/46**, `manual` englisch **31/31**, `devmode` deutsch **37/37**.
+  * **Danach geändert:** der Kurvenname für das Zertifikat `cfm-api` (TODO 49). Schritt 14c dafür noch einmal, 7.25.3 deutsch **64/64**.
 * **Eigene Domain unter der eines gekoppelten Standorts, 7.25.3 (2026-12-30, DR4.3.3, TODO 139):** `e2e-vrrp.sh` deutsch **272/272**,
   neu in 5d: Reihenfolge der Weiterleitungen, Auflösung über den eigenen Upstream, vorhandener Eintrag von Hand, veralteter Eintrag
   aus `dns.rsc`, später angefügter Eintrag mit Subdomains, Abbau. Zwei Läufe davor scheiterten an den Testdaten (Domain des
@@ -882,7 +891,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   lag (an einem Tag nur einer auf 2,4 GHz). Gezielt prüfen: Client 2 min unter der Schwelle halten, `count` als
   Zahl, Log `wireless,debug`.
 * **Pakete auf dem Backup-Manager** (TODO 7): Spiegel offener Aufträge und Laden nach einer Beförderung.
-* **Hook Manager → Git-Host** per `ssh-exec` (die Pull-Seite `cfm-git-sync` ist getestet).
+* **Hook Manager → Git-Host** (DS2.4, TODO 140): im Labor die ganze Kette bis zum Push bestanden, auf Hardware bisher nur das
+  Holen vom Manager und der Import von Hand.
+* **RouterOS-Update des Managers bei wenig Platz** (DV1.8, TODO 141): im Labor bestanden, auf einem echten Manager mit knappem
+  Speicher offen.
 * **Rolle `router` auf einem CRS mit L3-Hardware-Offloading** (DR1.2): Schaltet sie `l3-hw-offloading` ab, läuft
   VRRP danach, und gibt es beim Umschalten einen Aussetzer im gerouteten Verkehr?
 * **Feste NAT-Adresse** (`wan@<Adresse>`, DR2.3) bei VRRP: Wandert die Adresse mit dem Master, und übernimmt der neue

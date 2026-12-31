@@ -190,6 +190,8 @@ Behobene Fehler: [DONE.md](DONE.md#behobene-fehler).
 49. **RouterOS 7.26** – 7.26beta1 (Kanal development, 2026-10-01): `e2e.sh` im Labor grün; 7.26rc2 (2026-12-08):
     `e2e.sh` 656/663, alle ✘ durch die Downgrade-Sperre (seit 7.25.3, DV1.7, [TEST-STATUS.md](TEST-STATUS.md#läufe-je-routeros-version)).
     Entscheidung 20.12.: nur Labor und Changelog, neue Funktionen erst mit 7.26 stable.
+    7.26rc4 (2026-12-31): benennt die Kurve `prime256v1` in `secp256r1` um; `base` nimmt für das Zertifikat `cfm-api` seit 1.1 den Namen,
+    den das Gerät kennt. Mit 1.0.x steht unter 7.26 nach dem ersten Apply eine Warnung im Log, sonst ohne Folgen.
     Befunde aus 7.26rc2, die cfm betreffen (zu tun mit stable):
     * **wifi: CAPsMAN-Interfaces nach Radioverlust nicht entfernbar** – behoben in 7.26; unter 7.25 kann das Aufräumen
       von TODO 58 (DW4.2.1) an solchen Interfaces `WIF051` melden. Auf Hardware beobachten.

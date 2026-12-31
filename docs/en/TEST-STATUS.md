@@ -200,8 +200,6 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   for 25 s (on one day only one on 2.4 GHz). Check specifically: keep a client below the threshold for 2 min, `count`
   as a number, log `wireless,debug`.
 * **Packages on the backup manager** (TODO 7): mirror of open jobs and loading after a promotion.
-* **Hook manager → Git host** (DS2.4, TODO 140): in the lab the whole chain up to the push passed, on hardware so far only
-  fetching from the manager and the import by hand.
 * **RouterOS update of the manager when space is tight** (DV1.8, TODO 141): passed in the lab, open on a real manager with
   little storage.
 * **Role `router` on a CRS with L3 hardware offloading** (DR1.2): does it switch `l3-hw-offloading` off, does VRRP run

@@ -737,6 +737,11 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   Antwort. Die beiden Switches waren dabei für einen Augenblick Master (der Fall aus TODO 135), DHCP und WireGuard blieben dort aus,
   der Abgleich hatte nichts zu tun. Zurück: Ping 196/196, DNS 124/124. Danach DHCP eines Netzes auf dem Master von Hand aus: nach 28 s
   wieder an, `cfm-RTR007` im Log. Nur im Labor: DHCP, das auf einem Backup an geblieben ist.
+* **Hook Manager → Git-Host** (DS2.4) – 2026-12-31, zweiter Standort, Manager 1.0.1-rc1, `cfm-git-sync` von 1.1.0-dev in einem
+  Debian-13-Container mit Push auf einen eigenen Git-Server: `$cfmVaultBackup` ruft den Git-Host per `ssh-exec`, `cfm-MGR007 Hook vault: OK
+  <commit>` im Log, der Commit kommt auf dem Server an, ein Abgleich dauert 1,5 s. Der Zugang zum Manager läuft hier über `tls.from`; der
+  Container erreicht damit kein anderes Gerät. Beim ersten Release mit `hook` je Ereignis einmal `cfm-MGR008 … host key not trusted`
+  (Release und zwei Promotes), bis der Manager das Release selbst angewendet hatte. Noch offen: ein Release mit schon bekanntem Schlüssel.
 * **Abgebauter AP und Wiederaufnahme** (DW4.2.1, TODO 58) – 2026-12-23, zweiter Standort: cAP ax per PoE am Switch
   abgeschaltet, aus Inventar und Hostfiles genommen; Probelauf am CAPsMAN `cfm-WIF049` mit allen sechs festen
   Interfaces (Slaves zuerst) und dem DNS-Eintrag, Release: `cfm-WIF050`, keine Interfaces mehr, alle übrigen Geräte
@@ -895,8 +900,6 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   lag (an einem Tag nur einer auf 2,4 GHz). Gezielt prüfen: Client 2 min unter der Schwelle halten, `count` als
   Zahl, Log `wireless,debug`.
 * **Pakete auf dem Backup-Manager** (TODO 7): Spiegel offener Aufträge und Laden nach einer Beförderung.
-* **Hook Manager → Git-Host** (DS2.4, TODO 140): im Labor die ganze Kette bis zum Push bestanden, auf Hardware bisher nur das
-  Holen vom Manager und der Import von Hand.
 * **RouterOS-Update des Managers bei wenig Platz** (DV1.8, TODO 141): im Labor bestanden, auf einem echten Manager mit knappem
   Speicher offen.
 * **Rolle `router` auf einem CRS mit L3-Hardware-Offloading** (DR1.2): Schaltet sie `l3-hw-offloading` ab, läuft

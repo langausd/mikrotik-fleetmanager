@@ -411,6 +411,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   getippte Zeilen auf dem Gerät in der Mitte (der VLAN-Trunk zwischen den beiden anderen geht wieder, 0 → 3 von 3 Pings), der
   Primary-Manager geleert und vom Backup-Manager aus zurückgeholt (Vault und Module wieder da), beide Wege mit `sshHostKeys`
   `pin`, das Skript auf 7.24.4 und auf einer VM mit 28 Ports. Dabei TODO 137 gefunden.
+* **7.26rc4 (Kanal testing), Entwicklungsstand 1.1.0-dev, 2026-12-31** (`cdc3dd9`, Schritt 21 mit `938bf83`): Gesamttest englisch
+  **794/795**. Das ✘ war ein echter Befund in 14c: 7.26 benennt die Kurve `prime256v1` in `secp256r1` um und warnt beim Import von
+  `base.rsc`. Nach der Behebung Grundschritte **119/119** und 14c **64/64**. Die Downgrade-Prüfungen, an denen 7.26rc2 scheiterte,
+  sind mit DV1.7 grün. VRRP, MLAG, Wizard und Aufnahme liefen mit 7.26rc4 nicht.
 * **7.26beta1 (Kanal development, 2026-10-12):** `e2e.sh` grün (292); Changelog-Punkte: TODO 49.
 * **7.26rc2 (Kanal testing, erschienen 2026-12-08; Lauf 2026-12-20/21, Branch `v0.9.2-dev`, Stand `44258a5`):**
   `e2e.sh fresh` 656/663. Alle sieben ✘ haben eine Ursache: 7.26rc2 setzt im device-mode

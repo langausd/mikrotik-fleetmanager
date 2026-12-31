@@ -10,6 +10,7 @@ Begründungen stehen in [DECISIONS.md](DECISIONS.md), Testergebnisse in [TEST-ST
 
 ## Verlauf
 
+* **Am 2026-12-31:** Release 1.0.1. Der zweite Standort lief 25 Stunden mit 1.0.1-rc1 ohne Befund, dazu der Hook zum Git-Host.
 * **Am 2026-12-30 (Pflege-Release 1.0.1):** 135 auf Hardware bestanden (zweiter Standort, vier Router mit VRRP). 1.0.1-rc1 läuft
   damit an beiden Standorten.
 * **Am 2026-12-28 (Pflege-Release 1.0.1):** Aus 49 die Länge der WLAN-Passphrasen in `$cfmCheck` (DW2.2.2), aus 130 die Warnung

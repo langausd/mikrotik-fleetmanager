@@ -714,6 +714,10 @@ Hardware-Ergebnis mit Datum unter [Bestanden](#bestanden), was noch fehlt unter 
   `ok`, kein Neustart. Geändert wie im Probelauf: überall der Agent, auf den vier Routern neu Skript und Zeitplan `cfm-vrrp`, auf den
   beiden Managern die Manager-Module. Ping an die VIP 221/221 und DNS 45/45, während der VRRP-Master dran war. Der Vault war auf beiden
   Managern schon vorher gleich, TODO 136 zeigt sich also erst bei der nächsten Aufnahme.
+* **Betrieb mit 1.0.1-rc1** – 2026-12-30 abends bis 2026-12-31 abends (25 Stunden), zweiter Standort, elf Geräte: zwei weitere Releases an alle, alle
+  elf `ok`, keine Fehler in den Logs, kein `cfm-RTR007` (VRRP-Router), `cfm-vrrp` läuft auf allen vier Routern jede Minute, DHCP und
+  WireGuard nur auf dem Master an. Der Log-Speicher des Managers reicht nur etwa sechs Stunden zurück, er ist morgens
+  und abends geprüft, also nicht lückenlos. Der tägliche Reapply war wegen der Releases dazwischen nicht fällig.
 * **VRRP-Wechsel und Abgleich** (DR1.5.2, TODO 135) – 2026-12-30, zweiter Standort, vier Router, 1.0.1-rc1: Master (hAP be³) per Priorität auf
   die CHR gewechselt, nach etwa 1 s in allen Netzen, mit DHCP, `wg-admin` und Standort-Tunnel; Ping 270/270, eine DNS-Anfrage ohne
   Antwort. Die beiden Switches waren dabei für einen Augenblick Master (der Fall aus TODO 135), DHCP und WireGuard blieben dort aus,

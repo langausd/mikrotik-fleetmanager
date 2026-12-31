@@ -197,7 +197,6 @@ German only: [Bestanden](../de/TEST-STATUS.md#bestanden).
   for 25 s (on one day only one on 2.4 GHz). Check specifically: keep a client below the threshold for 2 min, `count`
   as a number, log `wireless,debug`.
 * **Packages on the backup manager** (TODO 7): mirror of open jobs and loading after a promotion.
-* **Hook manager → Git host** via `ssh-exec` (the pull side `cfm-git-sync` is tested).
 * **Role `router` on a CRS with L3 hardware offloading** (DR1.2): does it switch `l3-hw-offloading` off, does VRRP run
   afterwards, and is there a dropout in routed traffic when switching?
 * **Fixed NAT address** (`wan@<address>`, DR2.3) with VRRP: does the address move with the master, and does the new

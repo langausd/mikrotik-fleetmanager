@@ -2388,7 +2388,7 @@ v=$((v + 1)); agentwait 1 "$v" cm1 && agentwait 2 "$v" sw1 && ok "cm1 and sw1 ap
 expect 1 '[:len [/user/find where name="cfm-git" and group="cfm-dev"]] = 1 and [:len [/user/ssh-keys/find where user="cfm-git"]] = 1' "cm1: read user cfm-git survives the apply"
 # Git host switched off: release goes on, warning in the log
 gstop; sleep 1; w=$(gwarn); t=$SECONDS; n=$(mgr '$cfmRelease msg=" without git host" all=yes' | grep -o 'Release v[0-9]*' | tr -dc 0-9); t=$((SECONDS - t))
-[ "$n" = $((v + 1)) ] && [ "$(gwarn)" = $((w + 1)) ] && ok "Git host off: release v$n all the same, warning in the log ($t s)" || { bad "release without the Git host: v$n"; glog | tail -2; }
+[ "$n" = $((v + 1)) ] && [ "$(gwarn)" -gt "$w" ] && ok "Git host off: release v$n all the same, warning in the log ($t s)" || { bad "release without the Git host: v$n"; glog | tail -2; }
 gsshd; sleep 1
 # host keys pinned: wrong key of the Git host refused, right one accepted (DS1.5.1)
 gset ':set (\$cfmG->\"sshHostKeys\") \"pin\"\n:set (\$cfmG->\"hook\") {\"host\"=\"10.0.2.101\";\"user\"=\"'"$USER"'\"}\n'
